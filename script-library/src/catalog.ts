@@ -439,21 +439,24 @@ export interface WordedScript extends LibraryScript {
 }
 
 /**
- * The catalog of `group` under `view`: its title and intro, the block of
- * each of `scripts` (visible ones of that group, in order), then each
- * composition whose every script is among them.
+ * The catalog of `group` under `view`: its title, `together` (what the
+ * library says of running these scripts together, where it says anything),
+ * its intro, the block of each of `scripts` (visible ones of that group, in
+ * order), then each composition whose every script is among them.
  */
 export function renderCatalog(
   group: string,
   scripts: readonly WordedScript[],
   use: UsePieces | undefined,
   view: ProviderView,
+  together?: string,
 ): string {
   const names = new Set(scripts.map((script) => script.name));
   const caller = uriRunnable(view, 'model') ? 'model' : 'script';
   return [
     `# Script library: ${group}`,
     '',
+    ...(together === undefined ? [] : [together, '']),
     ...(use === undefined || use.intro === '' ? [] : [use.intro, '']),
     ...scripts.flatMap(({ header, pieces }) => [
       pieces.block,

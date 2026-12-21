@@ -1,7 +1,7 @@
 /**
  * The library script header (spec §4): the script's typed header (lib's
  * `parseScriptHeader`) and the library's own tags — `@calls`, `@runs`,
- * `@after`, `@set`, `@group` —, read by plain code.
+ * `@stores`, `@set`, `@group` —, read by plain code.
  *
  * Runs in the unit suite: nothing leaves the process.
  */
@@ -59,7 +59,7 @@ describe('parseHeader', () => {
     ]);
     assert.deepEqual(header.callsWhenServed, ['GetSqlQuery']);
     assert.deepEqual(header.runs, []);
-    assert.deepEqual(header.after, []);
+    assert.deepEqual(header.stores, []);
     assert.equal('kind' in header, false);
     assert.equal(header.set, 'core');
     assert.equal(header.group, 'analysis');
@@ -94,23 +94,30 @@ describe('parseHeader', () => {
     assert.equal(cloud.kind, 'cloud');
   });
 
-  it('reads @after: the scripts whose results its args take', () => {
+  it('reads @stores: the kinds of data it stores', () => {
     const header = parseHeader(
       FULL.replace(
         '@set core',
-        '@after analysis/corpus\n * @after analysis/development\n * @set core',
+        '@stores corpus-index\n * @stores code-facts.enhancement_calls\n * @set core',
       ),
     );
     assert.ok(!('problems' in header), JSON.stringify(header));
-    assert.deepEqual(header.after, ['analysis/corpus', 'analysis/development']);
-    assert.deepEqual(header.runs, []);
+    assert.deepEqual(header.stores, [
+      'corpus-index',
+      'code-facts.enhancement_calls',
+    ]);
+    assert.equal('after' in header, false);
   });
 
-  it('names an @after it cannot read', () => {
-    for (const text of ['corpus', 'a/b/c', '/corpus', 'analysis/', '']) {
+  it('names a @stores it cannot read', () => {
+    for (const text of ['Corpus', 'corpus_index', 'a/b', 'a b', '-a', '']) {
       assert.deepEqual(
-        parseHeader(FULL.replace('@set core', `@after ${text}\n * @set core`)),
-        { problems: ['@after names <group>/<name>'] },
+        parseHeader(FULL.replace('@set core', `@stores ${text}\n * @set core`)),
+        {
+          problems: [
+            '@stores names a kebab-case kind, with a .part where it stores a part',
+          ],
+        },
         text,
       );
     }

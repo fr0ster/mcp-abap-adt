@@ -40,6 +40,7 @@
  * @calls HandlerVersionHistory list
  * @calls WriteResource
  * @calls [HandlerBatch]
+ * @stores development
  * @set compact
  * @group analysis
  */

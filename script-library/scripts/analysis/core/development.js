@@ -43,6 +43,7 @@
  * @calls WriteResource
  * @calls [CreateReadEnvelope]
  * @calls [ExecuteReadEnvelope]
+ * @stores development
  * @set core
  * @group analysis
  */

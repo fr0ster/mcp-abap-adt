@@ -7,8 +7,8 @@
  *   "type": "object",
  *   "description": "Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved.",
  *   "properties": {
- *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "development": {"type": "string", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
+ *     "development": {"type": "string", "dataKind": "development", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
  *   },
  *   "required": ["index"]
  * }
@@ -31,8 +31,6 @@
  * }
  * @calls ReadResource
  * @calls WriteResource
- * @after analysis/corpus
- * @after analysis/development
  * @set compact
  * @group analysis
  */

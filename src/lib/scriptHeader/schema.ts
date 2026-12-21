@@ -6,7 +6,10 @@
  * Keywords: `type` (one of `string`, `number`, `integer`, `boolean`,
  * `object`, `array`, `null`, or a list of them), `enum`, `properties`,
  * `required`, `additionalProperties` (a boolean), `items`, `anyOf`, and the
- * annotations `description`, `title`, `default` and `examples`. Any other
+ * annotations `description`, `title`, `default`, `examples` and `dataKind`
+ * (the kind of data an arg takes, a kebab-case name with a `.part` where it
+ * takes a part of that data: `corpus-index`, `code-facts.enhancement_calls`;
+ * words for the model, never checked at a run). Any other
  * keyword is refused when the header is read: a constraint the server
  * would not check is never declared.
  */
@@ -36,6 +39,8 @@ export interface ScriptSchema {
   readonly items?: ScriptSchema | undefined;
   readonly anyOf?: readonly ScriptSchema[] | undefined;
   readonly description?: string | undefined;
+  /** The kind of data the value is: `corpus-index`, `code-facts.enhancement_calls`. */
+  readonly dataKind?: string | undefined;
 }
 
 const ANNOTATIONS: readonly string[] = [
@@ -43,7 +48,38 @@ const ANNOTATIONS: readonly string[] = [
   'title',
   'default',
   'examples',
+  'dataKind',
 ];
+
+/** Whether `text` is lower-case letters and digits, from `extra` too, in runs that `separator` joins. */
+function joinedRuns(text: string, separator: string, extra: string): boolean {
+  const runs = separator === '' ? [text] : text.split(separator);
+  return runs.every(
+    (run) =>
+      run !== '' &&
+      [...run].every(
+        (character) =>
+          (character >= 'a' && character <= 'z') ||
+          (character >= '0' && character <= '9') ||
+          extra.includes(character),
+      ),
+  );
+}
+
+/**
+ * Whether `text` names a kind of data: a kebab-case name
+ * (`corpus-index`), with `.` and a part (`code-facts.enhancement_calls`)
+ * where it is a part of that data.
+ */
+export function isDataKind(text: string): boolean {
+  const dot = text.indexOf('.');
+  const kind = dot === -1 ? text : text.slice(0, dot);
+  const part = dot === -1 ? undefined : text.slice(dot + 1);
+  return (
+    joinedRuns(kind, '-', '') &&
+    (part === undefined || joinedRuns(part, '', '_'))
+  );
+}
 const KEYWORDS: readonly string[] = [
   'type',
   'enum',
@@ -163,6 +199,15 @@ export function readSchema(
   if (description !== undefined && typeof description !== 'string') {
     problems.push(`${at}.description: must be a string`);
   }
+  const dataKind = json.dataKind;
+  if (
+    dataKind !== undefined &&
+    (typeof dataKind !== 'string' || !isDataKind(dataKind))
+  ) {
+    problems.push(
+      `${at}.dataKind: must be a kebab-case name, with a .part where it takes a part`,
+    );
+  }
   if (problems.length > 0) return { problems };
   return {
     types,
@@ -174,6 +219,7 @@ export function readSchema(
     items,
     anyOf,
     description: typeof description === 'string' ? description : undefined,
+    dataKind: typeof dataKind === 'string' ? dataKind : undefined,
   };
 }
 

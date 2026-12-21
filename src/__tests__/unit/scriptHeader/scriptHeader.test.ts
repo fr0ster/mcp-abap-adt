@@ -136,6 +136,44 @@ describe('parseScriptHeader', () => {
     );
   });
 
+  it('reads the kind of data an arg takes (dataKind), a kebab-case name with an optional part', () => {
+    const inputOf = (kind: string) =>
+      parseScriptHeader(
+        script([
+          '@script x',
+          '@description d',
+          `@input {"type": "object", "properties": {"index": {"type": "string", "dataKind": ${JSON.stringify(kind)}}}}`,
+        ]),
+      );
+    for (const kind of ['corpus-index', 'code-facts.enhancement_calls', 'x2']) {
+      const parsed = inputOf(kind);
+      assert.ok(parsed !== undefined && !('problems' in parsed), kind);
+      assert.equal(parsed.input.properties?.[0]?.schema.dataKind, kind);
+    }
+    for (const kind of [
+      '',
+      'Corpus',
+      'corpus_index',
+      '-x',
+      'x-',
+      'a--b',
+      'a.',
+      '.a',
+      'a.b.c',
+      'a b',
+    ]) {
+      assert.deepEqual(
+        inputOf(kind),
+        {
+          problems: [
+            '@input.properties.index.dataKind: must be a kebab-case name, with a .part where it takes a part',
+          ],
+        },
+        kind,
+      );
+    }
+  });
+
   it('refuses a name that is not plain, an empty tag and a tag given twice', () => {
     assert.deepEqual(
       parseScriptHeader(

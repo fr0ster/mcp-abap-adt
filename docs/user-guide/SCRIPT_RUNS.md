@@ -407,15 +407,17 @@ call `RunScripts`; it runs scripts side by side itself, with `RunScript` on seve
 ([A script runs scripts](#a-script-runs-scripts)). Who may use it: [Access restrictions](ACCESS_RESTRICTIONS.md#the-script-run-tools).
 
 **Which scripts go together** (owner, 2026-12-21: scripts that can run in parallel run in parallel,
-within the call's bound). A script that takes another one's result waits for it, in a later call; the
-library declares each such wait with `@after <group>/<name>` in the waiting script's header
-([the tags](../../script-library/README.md#the-header)), and the `scripts` guide and the workaround guides
-list them from there ([Guides and the script library](GUIDES_AND_LIBRARY.md#the-script-library)).
-Scripts with no wait between them — several library scripts, or one on several inputs — go in one
-`RunScripts` call.
+within the call's bound). A script needs data of a kind, wherever it comes from: a run of this session,
+a resource of an earlier run, a URI the user gives. The library declares the kind an arg takes
+(`"dataKind"` in `@input`) and the kinds a script stores (`@stores <kind>`)
+([the tags](../../script-library/README.md#the-header)); the `scripts` guide, the workaround guides and
+each library catalog list, per kind, the scripts that store it and those that take it
+([Guides and the script library](GUIDES_AND_LIBRARY.md#the-script-library)). Scripts whose input data is
+at hand — several library scripts, or one on several inputs — go in one `RunScripts` call; data of a
+kind not yet at hand comes from a script that stores it, in an earlier call. No run checks a kind.
 
 Data is the only dependency declared. Shared SAP resources were measured on premise (2026-12-21,
-the installed packages, stdio) and called for no tag: the workarounds that create a temporary class
+the installed packages, stdio) and called for no declaration: the workarounds that create a temporary class
 (`--allow-temporary-objects`) and those that read over RFC ran side by side in one call with the
 same results, unit for unit, as each alone, every class created and deleted by its own run (each
 name carries a random suffix), no lock or activation error, `$TMP` as before:
@@ -656,7 +658,9 @@ return { words: words.length, top: [] };
 
 The schemas take `type` (`string`, `number`, `integer`, `boolean`, `object`, `array`, `null`, or a
 list of them), `enum`, `properties`, `required`, `additionalProperties` (`true` or `false`), `items`
-and `anyOf`, with the annotations `description`, `title`, `default` and `examples`; any other
+and `anyOf`, with the annotations `description`, `title`, `default`, `examples` and `dataKind` (the
+kind of data an arg takes, a kebab-case name with a `.part` where it takes a part of that data —
+words for the model, which no run checks; see [Which scripts go together](#runscripts)); any other
 keyword makes the header unreadable, so no constraint is declared that the server would not check.
 `anyOf` of `{"required": [...]}` alternatives says which args must be given instead of one another.
 Each line's leading `*` and white space are dropped, and the block ends at the first `*/`, so its

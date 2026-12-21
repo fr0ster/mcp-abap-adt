@@ -33,8 +33,8 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  *   "type": "object",
  *   "description": "Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved.",
  *   "properties": {
- *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "development": {"type": "string", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
+ *     "development": {"type": "string", "dataKind": "development", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
  *   },
  *   "required": ["index"]
  * }
@@ -57,8 +57,6 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * }
  * @calls ReadResource
  * @calls WriteResource
- * @after analysis/corpus
- * @after analysis/development
  * @set core
  * @group analysis
  */
@@ -2221,7 +2219,7 @@ return {
  *   "type": "object",
  *   "description": "The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (\`PARAMETERS: a, b.\` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js).",
  *   "properties": {
- *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."}
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."}
  *   },
  *   "required": ["index"]
  * }
@@ -2248,7 +2246,6 @@ return {
  * @calls [GetDdicFields]
  * @calls [CreateReadEnvelope]
  * @calls [ExecuteReadEnvelope]
- * @after analysis/corpus
  * @set core
  * @group analysis
  */
@@ -4719,7 +4716,7 @@ return {
  *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
  *     "transport": {"type": "string", "description": "With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group."},
  *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
- *     "development": {"type": "string", "description": "With development: the URI of a development (development.js's development_uri; a corpus index is refused: it does not keep the members and the request entries). It is the development as it was when development.js ran. Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
+ *     "development": {"type": "string", "dataKind": "development", "description": "With development: the URI of a development (development.js's development_uri; a corpus index is refused: it does not keep the members and the request entries). It is the development as it was when development.js ran. Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's transport requests (default those in the root's version history)."},
  *     "namespace": {"type": "string", "description": "With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
@@ -4770,7 +4767,7 @@ return {
  * @calls WriteResource
  * @calls [CreateReadEnvelope]
  * @calls [ExecuteReadEnvelope]
- * @after analysis/development
+ * @stores corpus-index
  * @set core
  * @group analysis
  */
@@ -8133,8 +8130,8 @@ return {
  *   "type": "object",
  *   "description": "Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.",
  *   "properties": {
- *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "development": {"type": "string", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
+ *     "development": {"type": "string", "dataKind": "development", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
  *   },
  *   "required": ["index"]
  * }
@@ -8156,8 +8153,6 @@ return {
  * }
  * @calls ReadResource
  * @calls WriteResource
- * @after analysis/corpus
- * @after analysis/development
  * @set core
  * @group analysis
  */
@@ -9114,6 +9109,7 @@ return {
  * @calls WriteResource
  * @calls [CreateReadEnvelope]
  * @calls [ExecuteReadEnvelope]
+ * @stores development
  * @set core
  * @group analysis
  */
@@ -10337,6 +10333,7 @@ return {
  * @calls WriteResource
  * @runs analysis/corpus
  * @runs analysis/impact
+ * @stores corpus-index
  * @set core
  * @group analysis
  */
@@ -10771,7 +10768,7 @@ return await answer({
  *   "type": "object",
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
  *   "properties": {
- *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
  *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote."}
  *   },
@@ -10792,7 +10789,6 @@ return await answer({
  * }
  * @calls ReadResource
  * @calls WriteResource
- * @after analysis/corpus
  * @set core
  * @group analysis
  */
@@ -11143,6 +11139,8 @@ return {
  * @runs analysis/corpus
  * @runs analysis/call-graph
  * @runs analysis/dependency-graph
+ * @stores corpus-index
+ * @stores development
  * @set core
  * @group analysis
  */
@@ -11689,9 +11687,9 @@ return await answer({
  *   "type": "object",
  *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
  *   "properties": {
- *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
  *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}, "container": {"type": "string", "enum": ["program", "function_group"]}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), PROG/PX (text elements, with \`container\`: whose they are, program or function_group), or the ADT code of any other type the where-used list takes."},
- *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its lines, and its own users are not searched."},
+ *     "development": {"type": "string", "dataKind": "development", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its lines, and its own users are not searched."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's transport requests (default those in the first target's version history)."},
  *     "namespace": {"type": "string", "description": "With a scope: the development's namespace (default the first target's)."},
@@ -11747,8 +11745,6 @@ return await answer({
  * @calls ReadTransportObjects
  * @calls GetObjectVersions
  * @calls WriteResource
- * @after analysis/corpus
- * @after analysis/development
  * @set core
  * @group analysis
  */
@@ -13818,6 +13814,8 @@ return {
  * @calls WriteResource
  * @runs analysis/explain-development
  * @runs analysis/code-facts
+ * @stores corpus-index
+ * @stores development
  * @set core
  * @group analysis
  */
@@ -14019,8 +14017,8 @@ return {
  *   "type": "object",
  *   "description": "Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved.",
  *   "properties": {
- *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "development": {"type": "string", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
+ *     "development": {"type": "string", "dataKind": "development", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
  *   },
  *   "required": ["index"]
  * }
@@ -14043,8 +14041,6 @@ return {
  * }
  * @calls ReadResource
  * @calls WriteResource
- * @after analysis/corpus
- * @after analysis/development
  * @set compact
  * @group analysis
  */
@@ -16212,7 +16208,7 @@ return {
  *   "type": "object",
  *   "description": "The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (\`PARAMETERS: a, b.\` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js).",
  *   "properties": {
- *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."}
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."}
  *   },
  *   "required": ["index"]
  * }
@@ -16236,7 +16232,6 @@ return {
  * @calls WriteResource
  * @calls [HandlerGet]
  * @calls [HandlerBatch]
- * @after analysis/corpus
  * @set compact
  * @group analysis
  */
@@ -18718,7 +18713,7 @@ return {
  *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
  *     "transport": {"type": "string", "description": "With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group."},
  *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
- *     "development": {"type": "string", "description": "With development: the URI of a development (development.js's development_uri; a corpus index is refused: it does not keep the members and the request entries). It is the development as it was when development.js ran. Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
+ *     "development": {"type": "string", "dataKind": "development", "description": "With development: the URI of a development (development.js's development_uri; a corpus index is refused: it does not keep the members and the request entries). It is the development as it was when development.js ran. Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's transport requests (default those in the root's version history)."},
  *     "namespace": {"type": "string", "description": "With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
@@ -18765,7 +18760,7 @@ return {
  * @calls ReadResource
  * @calls WriteResource
  * @calls [HandlerBatch]
- * @after analysis/development
+ * @stores corpus-index
  * @set compact
  * @group analysis
  */
@@ -22111,8 +22106,8 @@ return {
  *   "type": "object",
  *   "description": "Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.",
  *   "properties": {
- *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "development": {"type": "string", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
+ *     "development": {"type": "string", "dataKind": "development", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
  *   },
  *   "required": ["index"]
  * }
@@ -22134,8 +22129,6 @@ return {
  * }
  * @calls ReadResource
  * @calls WriteResource
- * @after analysis/corpus
- * @after analysis/development
  * @set compact
  * @group analysis
  */
@@ -23089,6 +23082,7 @@ return {
  * @calls HandlerVersionHistory list
  * @calls WriteResource
  * @calls [HandlerBatch]
+ * @stores development
  * @set compact
  * @group analysis
  */
@@ -24287,6 +24281,7 @@ return {
  * @calls WriteResource
  * @runs analysis/corpus
  * @runs analysis/impact
+ * @stores corpus-index
  * @set compact
  * @group analysis
  */
@@ -24721,7 +24716,7 @@ return await answer({
  *   "type": "object",
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
  *   "properties": {
- *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
  *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote."}
  *   },
@@ -24742,7 +24737,6 @@ return await answer({
  * }
  * @calls ReadResource
  * @calls WriteResource
- * @after analysis/corpus
  * @set compact
  * @group analysis
  */
@@ -25093,6 +25087,8 @@ return {
  * @runs analysis/corpus
  * @runs analysis/call-graph
  * @runs analysis/dependency-graph
+ * @stores corpus-index
+ * @stores development
  * @set compact
  * @group analysis
  */
@@ -25639,9 +25635,9 @@ return await answer({
  *   "type": "object",
  *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
  *   "properties": {
- *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
  *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}, "container": {"type": "string", "enum": ["program", "function_group"]}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), PROG/PX (text elements, with \`container\`: whose they are, program or function_group), or the ADT code of any other type the where-used list takes."},
- *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its lines, and its own users are not searched."},
+ *     "development": {"type": "string", "dataKind": "development", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its lines, and its own users are not searched."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's transport requests (default those in the first target's version history)."},
  *     "namespace": {"type": "string", "description": "With a scope: the development's namespace (default the first target's)."},
@@ -25681,8 +25677,6 @@ return await answer({
  * @calls [HandlerGet]
  * @calls HandlerGet TRANSPORT
  * @calls WriteResource
- * @after analysis/corpus
- * @after analysis/development
  * @set compact
  * @group analysis
  */
@@ -27757,6 +27751,8 @@ return {
  * @calls WriteResource
  * @runs analysis/explain-development
  * @runs analysis/code-facts
+ * @stores corpus-index
+ * @stores development
  * @set compact
  * @group analysis
  */
@@ -40783,7 +40779,7 @@ Documenting a development: run \`corpus\` with \`root\` (from its report or main
 \`transport\` (its request), then \`dependency-graph\` and \`call-graph\` on the \`index_uri\` it answered,
 and \`excerpt\` on the same index for the evidence — the lines each point of the documentation rests
 on, with their includes and lines. The index is all that passes between them; the graphs and the
-excerpts read only the corpus's resources, so the three wait for \`corpus\` alone and go together in one
+excerpts read only the corpus's resources, so the three take the corpus index alone and go together in one
 \`RunScripts\` call (\`HandlerScriptRuns\` on compact). The chain leaves in resources the corpus, the two graphs
 and \`<corpus> / excerpts\`.
 
@@ -40798,8 +40794,8 @@ name are checked once, by \`development\`; the corpus and the impact reuse that.
 
 The impact of a development: run \`corpus\` (\`transport\`, \`root\` or \`objects\`) on it, then \`impact\`
 with the \`index_uri\` it answered — the reverse dependency graph of its objects —, and \`excerpt\` on
-the same index for the lines of the development that the users depend on: both wait for \`corpus\`
-alone and go together in one \`RunScripts\` call (\`HandlerScriptRuns\` on compact). The chain leaves in
+the same index for the lines of the development that the users depend on: both take the corpus
+index alone and go together in one \`RunScripts\` call (\`HandlerScriptRuns\` on compact). The chain leaves in
 resources the corpus, \`<corpus> / reverse dependency graph\` and \`<corpus> / excerpts\`; the uses in
 the reverse graph name their own includes and lines.
 

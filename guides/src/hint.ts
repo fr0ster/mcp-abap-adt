@@ -3,8 +3,8 @@
  * per view. It names a tool only where the caller's map has it: the run
  * tools, `WriteScript`, `ListResources` and the session keys for the model;
  * a run by URI only where the caller may start one (`uriRunnable`); which
- * library scripts run together in one call and which wait for which, from
- * their `@after` (`together.ts`); what a
+ * library scripts run together in one call and, per kind of data, which
+ * store it and which take it, in the library's words (`together.ts`); what a
  * script may now call — sub-runs and the debugger's wait — only where the
  * script view has the tool and, for a dispatch value, its registered schema
  * offers it.

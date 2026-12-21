@@ -239,6 +239,20 @@ export interface ResourceProvider {
    * order, and the run tools' descriptions name it (`librarySection`).
    */
   scriptInterfaces?(view: ProviderView): readonly LibraryScriptInterface[];
+  /**
+   * What this provider says of running its scripts together in `view`, for
+   * those of `scope` (their URIs; absent, every one it serves): the call of
+   * the run tool for several scripts that runs them side by side and, per
+   * kind of data their args take (`dataKind` in `@input`), the scripts that
+   * store it and those that take it. `undefined` where the model lacks
+   * that call or no script of `scope` is served to it. The one source of
+   * these words: the provider's own pages and a guide naming its scripts
+   * show the same string.
+   */
+  togetherText?(
+    view: ProviderView,
+    scope?: readonly string[],
+  ): string | undefined;
   /** The prompts this provider offers in `kit.view`, after lib's operation prompts. */
   prompts?(kit: PromptKit): readonly ProvidedPrompt[];
 }

@@ -103,10 +103,10 @@ of your own: [Your own profiles, prompts and guides](OWN_PROFILES_PROMPTS_GUIDES
   one), sub-runs and the debugger's wait from a script only where a script may call them, and a run
   by URI (a library script, a sub-run's `script_uri`) only where the caller may start one; on
   compact it shows a `mcp.call('HandlerGet', { object_type, … })` example. Where the model has
-  `RunScripts` (`HandlerScriptRuns`) and the library is served, it says that independent scripts go
-  together in one such call and lists which waits for which, from their `@after`
-  ([Which scripts run together](#the-script-library)); each workaround guide says the same of the
-  scripts it names.
+  `RunScripts` (`HandlerScriptRuns`) and the library is served, it says that scripts whose input
+  data is at hand go together in one such call and lists, per kind of data, the scripts that store it
+  and those that take it ([Which scripts run together](#the-script-library)); each workaround guide
+  says the same of the scripts it names, and each library catalog opens with the same paragraph.
 
 The guides follow the access configuration: a denied tool is neither listed nor described (the
 fixed words of a guide name a tool only where the caller has it), a compact hint shows only the
@@ -247,17 +247,29 @@ the tags in [the library's README](../../script-library/README.md#the-header)):
 
 Every script ends with the error of a tool that answers one.
 
-**Which scripts run together** (owner, 2026-12-21). A script whose args take another library script's
-result declares it with `@after <group>/<name>` ([the tags](../../script-library/README.md#the-header)):
-`corpus` waits for `development`; `call-graph`, `dependency-graph` and `impact` for `corpus` and
-`development`; `code-facts` and `excerpt` for `corpus`. Every other pair is independent: those scripts —
-several of them, or one on several inputs — go together in one `RunScripts` call (`HandlerScriptRuns`
-on compact), as many at once as its description states ([`RunScripts`](SCRIPT_RUNS.md#runscripts)). The
-`scripts` guide says so and lists the waits of the scripts this server shows; each workaround guide
-says it of the scripts it names (none of the workaround scripts waits for another). Both are
-generated from the tags, the same words on both families. A test of the library fails where an arg's
-description takes another script's result — its name (`development.js's development_uri`, `the
-corpus script`) or a URI field that script makes (`index_uri`) — and the script lacks the `@after`.
+**Which scripts run together** (owner, 2026-12-21). A script needs data of a kind, wherever it comes
+from: a run of this session, a resource of an earlier run, a URI the user gives. An arg that takes
+another script's result declares the kind it takes with `"dataKind"` in `@input`, and a script
+declares each kind it stores with `@stores <kind>` ([the tags](../../script-library/README.md#the-header)).
+Kinds are short kebab-case names; one may name a part of that data (`code-facts.enhancement_calls`)
+where an arg takes only that. Two kinds today: `development` (`development_uri`), stored by
+`development`, `explain-development` and `write-specification`, taken by the `development` arg of
+`corpus`, `call-graph`, `dependency-graph` and `impact`; and `corpus-index` (`index_uri`), stored by
+`corpus`, `examine-change`, `explain-development` and `write-specification`, taken by the `index` arg
+of `call-graph`, `code-facts`, `dependency-graph`, `excerpt` and `impact` — in core and compact.
+Scripts whose input data is at hand — several of them, or one on several inputs — go together in one
+`RunScripts` call (`HandlerScriptRuns` on compact), as many at once as its description states
+([`RunScripts`](SCRIPT_RUNS.md#runscripts)); data of a kind not yet at hand comes from a script that
+stores it, in an earlier call. The `scripts` guide, each workaround guide and each library catalog
+(`mcp-abap://library/<group>`, right under its title) say so in one paragraph, the same string, with
+the kinds of the scripts this server shows (`<kind>: stored by …; taken by …`); the workaround
+scripts take names and values only, so their guides and catalog say they go together. The library
+owns the words (`script-library/src/together.ts`); the guides ask its provider for them
+(`ResourceProvider.togetherText`). Nothing checks a kind at a run: it is words for the model. A test
+of the library fails where an arg that takes another script's result — its name (`development.js's
+development_uri`, `the corpus script`) or a URI field another script answers (`index_uri`) — has no
+kind, where a kind an arg takes is stored by no shipped script, where a script that answers such a
+field lacks its `@stores`, or where the two families differ.
 
 The groups are the kinds of work, `analysis`, `development` and `support`, and `workaround`,
 which holds the scripts of the workaround guides. Today `analysis` and `workaround` hold scripts;
@@ -1037,7 +1049,7 @@ Documenting a development: run `corpus` with `root` (from its report or main obj
 `transport` (its request), then `dependency-graph` and `call-graph` on the `index_uri` it answered,
 and `excerpt` on the same index for the evidence — the lines each point of the documentation rests
 on, with their includes and lines. The index is all that passes between them; the graphs and the
-excerpts read only the corpus's resources, so the three wait for `corpus` alone and go together in one
+excerpts read only the corpus's resources, so the three take the corpus index alone and go together in one
 `RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in resources the corpus, the two graphs
 and `<corpus> / excerpts`.
 
@@ -1052,8 +1064,8 @@ name are checked once, by `development`; the corpus and the impact reuse that.
 
 The impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `impact`
 with the `index_uri` it answered — the reverse dependency graph of its objects —, and `excerpt` on
-the same index for the lines of the development that the users depend on: both wait for `corpus`
-alone and go together in one `RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in
+the same index for the lines of the development that the users depend on: both take the corpus
+index alone and go together in one `RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in
 resources the corpus, `<corpus> / reverse dependency graph` and `<corpus> / excerpts`; the uses in
 the reverse graph name their own includes and lines.
 

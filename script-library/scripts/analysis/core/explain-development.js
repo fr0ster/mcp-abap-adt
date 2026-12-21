@@ -128,6 +128,8 @@
  * @runs analysis/corpus
  * @runs analysis/call-graph
  * @runs analysis/dependency-graph
+ * @stores corpus-index
+ * @stores development
  * @set core
  * @group analysis
  */

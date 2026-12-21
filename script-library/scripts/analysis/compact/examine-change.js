@@ -117,6 +117,7 @@
  * @calls WriteResource
  * @runs analysis/corpus
  * @runs analysis/impact
+ * @stores corpus-index
  * @set compact
  * @group analysis
  */

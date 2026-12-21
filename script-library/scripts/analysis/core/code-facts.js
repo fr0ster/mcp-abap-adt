@@ -17,7 +17,7 @@
  *   "type": "object",
  *   "description": "The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (`PARAMETERS: a, b.` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js).",
  *   "properties": {
- *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."}
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."}
  *   },
  *   "required": ["index"]
  * }
@@ -44,7 +44,6 @@
  * @calls [GetDdicFields]
  * @calls [CreateReadEnvelope]
  * @calls [ExecuteReadEnvelope]
- * @after analysis/corpus
  * @set core
  * @group analysis
  */

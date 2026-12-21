@@ -16,8 +16,11 @@
  *                                       where it sends one; `[tool]` marks
  *                                       one it calls only where served)
  *  * @runs <group>/<name>               (one per library script it runs)
- *  * @after <group>/<name>              (one per library script whose result
- *                                       an arg takes: it runs after that one)
+ *  * @stores <kind>                    (one per kind of data it stores in a
+ *                                       resource, a kebab-case name, with a
+ *                                       .part where it is a part of it: an
+ *                                       arg of another script takes it,
+ *                                       declared with "dataKind" in @input)
  *  * @rfc <MODULE>                     (one per function module it calls with
  *                                       mcp.rfcCall; `[MODULE]` marks one it
  *                                       calls only where allowed, with
@@ -59,11 +62,11 @@ export interface LibraryHeader {
   /** The library scripts it runs by their URI, each `<group>/<name>`. */
   readonly runs: readonly string[];
   /**
-   * The library scripts whose result one of its args takes (`@after
-   * <group>/<name>`): it runs after each of them, never beside it. A script
-   * with none between it and another may run beside that one.
+   * The kinds of data it stores in resources (`@stores <kind>`): an arg
+   * that takes data of that kind (`"dataKind"` in `@input`) takes what it
+   * stores, as it takes the same kind from an earlier run or the user.
    */
-  readonly after: readonly string[];
+  readonly stores: readonly string[];
   /**
    * The function modules it calls with `mcp.rfcCall` and cannot do without
    * (`@rfc <MODULE>`): it is listed only on an RFC destination whose allow
@@ -102,11 +105,41 @@ function isScriptPath(text: string): boolean {
   );
 }
 
+/** Lower-case letters and digits, `extra` too, in non-empty runs that `separator` joins. */
+function joinedRuns(text: string, separator: string, extra: string): boolean {
+  const runs = separator === '' ? [text] : text.split(separator);
+  return runs.every(
+    (run) =>
+      run !== '' &&
+      [...run].every(
+        (character) =>
+          (character >= 'a' && character <= 'z') ||
+          (character >= '0' && character <= '9') ||
+          extra.includes(character),
+      ),
+  );
+}
+
+/**
+ * `@stores`' text: a kind of data as lib's `dataKind` names one — a
+ * kebab-case name, with `.` and a part where it is a part of that data.
+ */
+function isKind(text: string): boolean {
+  const dot = text.indexOf('.');
+  const kind = dot === -1 ? text : text.slice(0, dot);
+  const part = dot === -1 ? undefined : text.slice(dot + 1);
+  return (
+    joinedRuns(kind, '-', '') &&
+    (part === undefined || joinedRuns(part, '', '_'))
+  );
+}
+
 /**
  * The header of `code`, or what is wrong with it: the typed header's
  * problems (none at all is `no typed header (@script)`), no `@calls` but
  * `[tool]` ones or a `[]`, a `@calls` with more than a tool and one value,
- * a `@runs` or `@after` that is not `<group>/<name>`, a `@kind` other than `onprem` or
+ * a `@runs` that is not `<group>/<name>`, a `@stores` that names no kind, a
+ * `@kind` other than `onprem` or
  * `cloud`, a `@set` other than `core` or `compact`, no `@group`. A single
  * tag given twice keeps its first.
  */
@@ -124,8 +157,8 @@ export function parseHeader(
   const calls: LibraryCall[] = [];
   const callsWhenServed: string[] = [];
   const runs: string[] = [];
-  const after: string[] = [];
-  let badAfter = false;
+  const stores: string[] = [];
+  let badStores = false;
   let badCall = false;
   let callTooLong = false;
   let badRun = false;
@@ -134,9 +167,9 @@ export function parseHeader(
       if (isScriptPath(tag.text)) runs.push(tag.text);
       else badRun = true;
     }
-    if (tag.name === 'after') {
-      if (isScriptPath(tag.text)) after.push(tag.text);
-      else badAfter = true;
+    if (tag.name === 'stores') {
+      if (isKind(tag.text)) stores.push(tag.text);
+      else badStores = true;
     }
     if (tag.name !== 'calls' || tag.text === '') continue;
     if (tag.text.startsWith('[') && tag.text.endsWith(']')) {
@@ -154,7 +187,11 @@ export function parseHeader(
   if (calls.length === 0 || badCall) problems.push('@calls is missing');
   if (callTooLong) problems.push('@calls takes a tool and at most one value');
   if (badRun) problems.push('@runs names <group>/<name>');
-  if (badAfter) problems.push('@after names <group>/<name>');
+  if (badStores) {
+    problems.push(
+      '@stores names a kebab-case kind, with a .part where it stores a part',
+    );
+  }
   const rfc = declaredRfcModules(script);
   const emptyRfc = script.tags.some(
     (tag) => tag.name === 'rfc' && tag.text === '',
@@ -179,7 +216,7 @@ export function parseHeader(
     calls,
     callsWhenServed,
     runs,
-    after,
+    stores,
     rfc: rfc.required,
     rfcWhenAllowed: rfc.optional,
     ...(kind === undefined ? {} : { kind }),

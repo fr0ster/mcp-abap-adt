@@ -790,7 +790,7 @@ Documenting a development: run `corpus` with `root` (from its report or main obj
 `transport` (its request), then `dependency-graph` and `call-graph` on the `index_uri` it answered,
 and `excerpt` on the same index for the evidence — the lines each point of the documentation rests
 on, with their includes and lines. The index is all that passes between them; the graphs and the
-excerpts read only the corpus's resources, so the three wait for `corpus` alone and go together in one
+excerpts read only the corpus's resources, so the three take the corpus index alone and go together in one
 `RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in resources the corpus, the two graphs
 and `<corpus> / excerpts`.
 
@@ -805,8 +805,8 @@ name are checked once, by `development`; the corpus and the impact reuse that.
 
 The impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `impact`
 with the `index_uri` it answered — the reverse dependency graph of its objects —, and `excerpt` on
-the same index for the lines of the development that the users depend on: both wait for `corpus`
-alone and go together in one `RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in
+the same index for the lines of the development that the users depend on: both take the corpus
+index alone and go together in one `RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in
 resources the corpus, `<corpus> / reverse dependency graph` and `<corpus> / excerpts`; the uses in
 the reverse graph name their own includes and lines.
 

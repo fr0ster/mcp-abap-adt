@@ -130,6 +130,8 @@
  * @calls WriteResource
  * @runs analysis/explain-development
  * @runs analysis/code-facts
+ * @stores corpus-index
+ * @stores development
  * @set compact
  * @group analysis
  */

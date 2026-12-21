@@ -407,12 +407,12 @@ call `RunScripts`; it runs scripts side by side itself, with `RunScript` on seve
 ([A script runs scripts](#a-script-runs-scripts)). Who may use it: [Access restrictions](ACCESS_RESTRICTIONS.md#the-script-run-tools).
 
 **Which scripts go together** (owner, 2026-12-21: scripts that can run in parallel run in parallel,
-within the call's bound). A script needs data of a kind, wherever it comes from: a run of this session,
-a resource of an earlier run, a URI the user gives. The library declares the kind an arg takes
-(`"dataKind"` in `@input`) and the kinds a script stores (`@stores <kind>`)
-([the tags](../../script-library/README.md#the-header)); the `scripts` guide, the workaround guides and
-each library catalog list, per kind, the scripts that store it and those that take it
-([Guides and the script library](GUIDES_AND_LIBRARY.md#the-script-library)). Scripts whose input data is
+within the call's bound). The server's instructions say so in one line, for tool calls, scripts and
+the reads inside a script ([Guides and the script library](GUIDES_AND_LIBRARY.md#how-the-model-finds-things)).
+A script needs data of a kind, wherever it comes from: a run of this session, a resource of an
+earlier run, a URI the user gives. The library declares the kind an arg takes (`"dataKind"` in
+`@input`) and the kinds a script stores (`@stores <kind>`, shown in its catalog block as
+`- Stores: <kind>`) ([the tags](../../script-library/README.md#the-header)). Scripts whose input data is
 at hand — several library scripts, or one on several inputs — go in one `RunScripts` call; data of a
 kind not yet at hand comes from a script that stores it, in an earlier call. No run checks a kind.
 

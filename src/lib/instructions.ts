@@ -30,6 +30,33 @@ function openingLine(
     : `${resources}.`;
 }
 
+/**
+ * The line on running independent calls together (owner, 2026-12-21:
+ * everything that can run in parallel runs in parallel), its words in one
+ * place: `scripts` where the model is served a script run, with `several`
+ * the run tool for several scripts (`RunScripts`, compact
+ * `HandlerScriptRuns`); `tools` where it is served none — the same on both
+ * families.
+ */
+export const TOGETHER_LINE = {
+  scripts: (several: string) =>
+    `Independent calls go together — tool calls in one turn, scripts in one ${several} call where served, reads inside a script with \`Promise.all\` — up to the limits the descriptions state; a call that takes another's data waits for it.`,
+  tools:
+    "Independent tool calls go together in one turn, up to the limits the descriptions state; a call that takes another's data waits for it.",
+} as const;
+
+/** {@link TOGETHER_LINE} on `setKind` under `scope`. */
+function togetherLine(
+  setKind: ProviderSetKind,
+  scope: InstructionScope,
+): string {
+  return scope.scriptRuns
+    ? TOGETHER_LINE.scripts(
+        setKind === 'compact' ? 'HandlerScriptRuns' : 'RunScripts',
+      )
+    : TOGETHER_LINE.tools;
+}
+
 /** The line that names the tool profile the server starts with, and what it is for. */
 function profileLines({ profile, profileSwitch }: InstructionScope): string[] {
   if (profile === undefined) return [];
@@ -59,8 +86,9 @@ export function serverDescriptionFor(
 
 /**
  * The instructions of a server whose tools are of `setKind` and that
- * serves `providers`: the opening line, the line of the tool profile it
- * starts with, then each provider's
+ * serves `providers`: the opening line, the line on running independent
+ * calls together, the line of the tool profile it starts with, then each
+ * provider's
  * `instructionLines(setKind, scope)` in the providers' order, one per
  * line. `scope` says what may be named: no run where the model is served
  * none, and the profile of the start (default: a script run is served). A
@@ -74,6 +102,7 @@ export function instructionsFor(
 ): string {
   return [
     openingLine(setKind, scope),
+    togetherLine(setKind, scope),
     ...profileLines(scope),
     ...providers.flatMap(
       (provider) => provider.instructionLines?.(setKind, scope) ?? [],

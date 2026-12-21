@@ -2,9 +2,7 @@
  * The `scripts` guide: the owner-approved script hint (2026-12-11), rendered
  * per view. It names a tool only where the caller's map has it: the run
  * tools, `WriteScript`, `ListResources` and the session keys for the model;
- * a run by URI only where the caller may start one (`uriRunnable`); which
- * library scripts run together in one call and, per kind of data, which
- * store it and which take it, in the library's words (`together.ts`); what a
+ * a run by URI only where the caller may start one (`uriRunnable`); what a
  * script may now call — sub-runs and the debugger's wait — only where the
  * script view has the tool and, for a dispatch value, its registered schema
  * offers it.
@@ -18,12 +16,21 @@ import {
 import { GUIDE_PIECES } from './guidePieces.js';
 import { toolExample } from './render.js';
 import { libraryServed } from './select.js';
-import { joined, runToolsOf, togetherText } from './together.js';
 
 const TITLE = '# Working with scripts';
 
 const GOAL =
   "Goal: the task's result in the fewest model turns. Check the result answers the task before you stop.";
+
+/** The run tools of a set: one script, several at once. */
+function runToolsOf(view: ProviderView): {
+  readonly one: string;
+  readonly several: string;
+} {
+  return view.setKind === 'compact'
+    ? { one: 'HandlerScriptRun', several: 'HandlerScriptRuns' }
+    : { one: 'RunScript', several: 'RunScripts' };
+}
 
 /**
  * The debugger call that waits, as the script view offers it, where the
@@ -64,6 +71,12 @@ function recordingOf({
   return ['begin', 'end', 'answers'].every((step) => actions.includes(step))
     ? '`HandlerBatch` `begin`, the reads, `HandlerBatch` `end`, then `answers` with their `numbers`'
     : undefined;
+}
+
+/** `a`, `a and b`, `a, b and c`. */
+function joined(words: readonly string[]): string {
+  if (words.length <= 1) return words.join('');
+  return `${words.slice(0, -1).join(', ')} and ${words.at(-1) ?? ''}`;
 }
 
 /** The run tools the model has, in their order. */
@@ -225,7 +238,6 @@ export function scriptsGuide(
   const library = libraryServed(libraryProvider, view);
   const served = (uri: string) =>
     library && libraryProvider?.read(uri, view) !== undefined;
-  const together = library ? togetherText(view, libraryProvider) : undefined;
   const items = [
     mainTool(view, runTools, library),
     '**One script per step.** Write one script that gathers everything the step needs (every read, every excerpt) and answers what you must read of it. What changes from one task to the next comes in its `args`, so it does a class of tasks. Do not run a script for a single read. A discovery or traversal is one script that follows the references itself, not a script per hop.',
@@ -234,7 +246,6 @@ export function scriptsGuide(
           "**Library script first.** When a listed script fits, run it by its URI. Each script's interface — its args and what it returns — is shown in its resource description (ListResources) and in its group's catalog; where an answer names resources or next steps, follow those, and read nothing again by hand.",
         ]
       : []),
-    ...(together === undefined ? [] : [together]),
     ...chainItem(view, served),
     ...evidenceItem(served),
     insideScript(view),

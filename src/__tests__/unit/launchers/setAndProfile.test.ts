@@ -41,6 +41,7 @@ import { launch as launchStdio } from '../../../../server-runtime/src/stdio/laun
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { ParameterRefusal } from '../../../lib/config/authParameters';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
+import { TOGETHER_LINE } from '../../../lib/instructions';
 import {
   compactToolSetsOf,
   coreToolSets,
@@ -273,7 +274,7 @@ const CHANGED_LINES: ReadonlyArray<readonly [string, readonly string[]]> = [
     ],
   ],
 ];
-/** The line after the opening one under the profile `tiny`. */
+/** The line after the opening one and the line on running together under the profile `tiny`. */
 const TINY_LINE =
   'The server starts with the tool profile "tiny". Scripts, guides and resources: the model works through scripts, which reach the tools of this server its access lists leave them. UseProfile switches the tools to another kind of work, and its answer names the profile that holds from then on.';
 
@@ -295,7 +296,19 @@ function instructionsNow(kind: string, text: string): string {
       ? changed[1].map((now) => now.replaceAll('RunScript', 'HandlerScriptRun'))
       : [...changed[1]];
   });
-  if (kind.startsWith('tiny')) lines.splice(1, 0, TINY_LINE);
+  // The line on running independent calls together, added after the
+  // opening one (owner, 2026-12-21); it names the scripts only where the
+  // opening line names a run.
+  lines.splice(
+    1,
+    0,
+    (lines[0] ?? '').includes('runs a script by its URI')
+      ? TOGETHER_LINE.scripts(
+          kind.startsWith('compact') ? 'HandlerScriptRuns' : 'RunScripts',
+        )
+      : TOGETHER_LINE.tools,
+  );
+  if (kind.startsWith('tiny')) lines.splice(2, 0, TINY_LINE);
   return lines.join('\n');
 }
 

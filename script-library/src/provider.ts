@@ -18,7 +18,6 @@
  * host's own scripts get theirs from the same code at construction.
  */
 import {
-  type LibraryScriptInterface,
   type ProvidedResource,
   type ProviderEntry,
   type ProviderView,
@@ -41,7 +40,6 @@ import {
 import { SHIPPED_SCRIPTS } from './shipped.js';
 import { shippedLibrary } from './shippedLibrary.js';
 import { SHIPPED_PIECES, SHIPPED_USE_PIECES } from './shippedPieces.js';
-import { togetherText } from './together.js';
 
 /** What `scriptLibraryProvider` serves: its scripts and each group's use text. */
 export interface LibraryOptions {
@@ -124,17 +122,7 @@ export function scriptLibraryProvider(
       (script) => script.group === group && visible(script, view, scripts),
     );
 
-  /** The scripts `view` may see, each with its group and header, in order. */
-  const interfacesIn = (view: ProviderView): LibraryScriptInterface[] =>
-    groups.flatMap((group) =>
-      visibleIn(group, view).map((script) => ({
-        group,
-        uri: script.pieces.uri,
-        header: script.header.script,
-      })),
-    );
-
-  /** The catalog of `group`, `shown` its visible scripts under `view`, headed by what the library says of running them together: put together when read. */
+  /** The catalog of `group`, `shown` its visible scripts under `view`: put together when read. */
   const catalog = (
     group: string,
     shown: readonly WordedScript[],
@@ -147,18 +135,7 @@ export function scriptLibraryProvider(
         description: `Script library ${group}: ${shown.map((script) => script.name).join(', ')} — what each answers, its args and how to run it.`,
         mime_type: CATALOG_MIME,
       },
-      () =>
-        renderCatalog(
-          group,
-          shown,
-          uses[group],
-          view,
-          togetherText(
-            view,
-            interfacesIn(view),
-            shown.map((script) => script.pieces.uri),
-          ),
-        ),
+      () => renderCatalog(group, shown, uses[group], view),
     );
 
   /** A script as it is listed: its interface on one line as its description. */
@@ -194,9 +171,14 @@ export function scriptLibraryProvider(
         ? undefined
         : { entry: scriptEntry(script), text: script.code };
     },
-    scriptInterfaces: interfacesIn,
-    togetherText: (view, scope) =>
-      togetherText(view, interfacesIn(view), scope),
+    scriptInterfaces: (view) =>
+      groups.flatMap((group) =>
+        visibleIn(group, view).map((script) => ({
+          group,
+          uri: script.pieces.uri,
+          header: script.header.script,
+        })),
+      ),
     // No run tool served: nothing of the library to name (owner, 2026-12-16).
     instructionLines: (setKind, scope) =>
       !scope.scriptRuns

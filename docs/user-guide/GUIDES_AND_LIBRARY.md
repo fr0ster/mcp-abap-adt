@@ -19,7 +19,11 @@ The model has three ways in, and needs no tool list to use them.
   `ListResources` lists them, its `query` keeps those whose URI or description holds every word,
   `ReadResource` reads one, and the run tool (`RunScript`; `HandlerScriptRun` on the compact
   binaries) runs a script by its URI (`script_uri`), and a run's answer names the SAP system it
-  reached (`system`, its id). Each provider adds its own lines after it, for
+  reached (`system`, its id). The second line says that independent calls go together — tool
+  calls in one turn, scripts in one `RunScripts` call (`HandlerScriptRuns` on compact) where served,
+  reads inside a script with `Promise.all` — up to the limits the descriptions state, and that a
+  call that takes another's data waits for it; where the model is served no run tool, it names
+  tool calls alone. Each provider adds its own lines after them, for
   example where the guides' index is; the library's line says that `FindScript` lists its ready scripts
   and their interfaces. The instructions are fixed when the server
   starts: they name no tool the access configuration might deny. What a server actually offers is
@@ -102,11 +106,7 @@ of your own: [Your own profiles, prompts and guides](OWN_PROFILES_PROMPTS_GUIDES
   model has them, the session keys a script may use (`{ session: n }`, n from 0 to the bound minus
   one), sub-runs and the debugger's wait from a script only where a script may call them, and a run
   by URI (a library script, a sub-run's `script_uri`) only where the caller may start one; on
-  compact it shows a `mcp.call('HandlerGet', { object_type, … })` example. Where the model has
-  `RunScripts` (`HandlerScriptRuns`) and the library is served, it says that scripts whose input
-  data is at hand go together in one such call and lists, per kind of data, the scripts that store it
-  and those that take it ([Which scripts run together](#the-script-library)); each workaround guide
-  says the same of the scripts it names, and each library catalog opens with the same paragraph.
+  compact it shows a `mcp.call('HandlerGet', { object_type, … })` example.
 
 The guides follow the access configuration: a denied tool is neither listed nor described (the
 fixed words of a guide name a tool only where the caller has it), a compact hint shows only the
@@ -247,29 +247,26 @@ the tags in [the library's README](../../script-library/README.md#the-header)):
 
 Every script ends with the error of a tool that answers one.
 
-**Which scripts run together** (owner, 2026-12-21). A script needs data of a kind, wherever it comes
-from: a run of this session, a resource of an earlier run, a URI the user gives. An arg that takes
+**Which scripts run together** (owner, 2026-12-21). Everything that can run in parallel runs in
+parallel: the server's instructions say so in one line ([How the model finds
+things](#how-the-model-finds-things)) — scripts whose input data is at hand go in one `RunScripts`
+call (`HandlerScriptRuns` on compact), as many at once as its description states
+([`RunScripts`](SCRIPT_RUNS.md#runscripts)). A script needs data of a kind, wherever it comes from:
+a run of this session, a resource of an earlier run, a URI the user gives. An arg that takes
 another script's result declares the kind it takes with `"dataKind"` in `@input`, and a script
-declares each kind it stores with `@stores <kind>` ([the tags](../../script-library/README.md#the-header)).
-Kinds are short kebab-case names; one may name a part of that data (`code-facts.enhancement_calls`)
-where an arg takes only that. Two kinds today: `development` (`development_uri`), stored by
-`development`, `explain-development` and `write-specification`, taken by the `development` arg of
-`corpus`, `call-graph`, `dependency-graph` and `impact`; and `corpus-index` (`index_uri`), stored by
-`corpus`, `examine-change`, `explain-development` and `write-specification`, taken by the `index` arg
-of `call-graph`, `code-facts`, `dependency-graph`, `excerpt` and `impact` — in core and compact.
-Scripts whose input data is at hand — several of them, or one on several inputs — go together in one
-`RunScripts` call (`HandlerScriptRuns` on compact), as many at once as its description states
-([`RunScripts`](SCRIPT_RUNS.md#runscripts)); data of a kind not yet at hand comes from a script that
-stores it, in an earlier call. The `scripts` guide, each workaround guide and each library catalog
-(`mcp-abap://library/<group>`, right under its title) say so in one paragraph, the same string, with
-the kinds of the scripts this server shows (`<kind>: stored by …; taken by …`); the workaround
-scripts take names and values only, so their guides and catalog say they go together. The library
-owns the words (`script-library/src/together.ts`); the guides ask its provider for them
-(`ResourceProvider.togetherText`). Nothing checks a kind at a run: it is words for the model. A test
-of the library fails where an arg that takes another script's result — its name (`development.js's
-development_uri`, `the corpus script`) or a URI field another script answers (`index_uri`) — has no
-kind, where a kind an arg takes is stored by no shipped script, where a script that answers such a
-field lacks its `@stores`, or where the two families differ.
+declares each kind it stores with `@stores <kind>` ([the tags](../../script-library/README.md#the-header));
+its catalog block names those (`- Stores: \`corpus-index\``). Kinds are short kebab-case names; one
+may name a part of that data (`code-facts.enhancement_calls`) where an arg takes only that. Two kinds
+today: `development` (`development_uri`), stored by `development`, `explain-development` and
+`write-specification`, taken by the `development` arg of `corpus`, `call-graph`, `dependency-graph`
+and `impact`; and `corpus-index` (`index_uri`), stored by `corpus`, `examine-change`,
+`explain-development` and `write-specification`, taken by the `index` arg of `call-graph`,
+`code-facts`, `dependency-graph`, `excerpt` and `impact` — in core and compact. Data of a kind not
+yet at hand comes from a script that stores it, in an earlier call. Nothing checks a kind at a run:
+it is words for the model. A test of the library fails where an arg that takes another script's
+result — its name (`development.js's development_uri`, `the corpus script`) or a URI field another
+script answers (`index_uri`) — has no kind, where a kind an arg takes is stored by no shipped script,
+where a script that answers such a field lacks its `@stores`, or where the two families differ.
 
 The groups are the kinds of work, `analysis`, `development` and `support`, and `workaround`,
 which holds the scripts of the workaround guides. Today `analysis` and `workaround` hold scripts;

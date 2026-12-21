@@ -266,9 +266,7 @@ function pageGuide(page: ListedPage): Guide {
     title: page.title,
     description: page.description,
     served: (links) => pageServed(links, page),
-    // A workaround guide says which of its scripts run together.
-    text: (links) =>
-      pageText(links, page, page.name.startsWith('workaround/')) ?? '',
+    text: (links) => pageText(links, page) ?? '',
   };
 }
 

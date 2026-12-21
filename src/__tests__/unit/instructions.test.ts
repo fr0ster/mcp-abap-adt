@@ -21,7 +21,7 @@ import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
 import { parseDeniedEntry } from '../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../lib/activeTools';
 import { CompositeHandlersRegistry } from '../../lib/handlers/registry/CompositeHandlersRegistry';
-import { instructionsFor } from '../../lib/instructions';
+import { instructionsFor, TOGETHER_LINE } from '../../lib/instructions';
 import type { ResourceProvider } from '../../lib/resources/providers';
 import type { ProviderSetKind } from '../../lib/resources/providerView';
 import { ScriptRunOwner } from '../../lib/scriptRuns/owner';
@@ -52,6 +52,12 @@ const compactSet = compactToolSetOf({
 });
 
 const GUIDE_LINE = `The guides: read ${GUIDE_INDEX_URI} first.`;
+
+/** The line on running together where the model is served a script run, on core. */
+const TOGETHER_CORE = TOGETHER_LINE.scripts('RunScripts');
+
+/** The line where the model is served no script run, on both families. */
+const TOGETHER_TOOLS = TOGETHER_LINE.tools;
 
 /** The fake provider, adding one line that names the guide index; records each kind asked. */
 function providerWithLines(): ReturnType<typeof fakeProvider> & {
@@ -99,12 +105,74 @@ describe('instructions at initialize', () => {
     assert.deepEqual(provider.asked, ['core']);
   });
 
-  it('hold the opening line alone without a provider', async () => {
+  it('hold the opening line and the line on running together alone without a provider', async () => {
     const instructions = await instructionsOf(
       new ProviderServer({ registry: coreRegistry(), owner: owner() }),
     );
     assert.equal(instructions, instructionsFor('core', []));
-    assert.equal(instructions.includes('\n'), false);
+    assert.deepEqual(instructions.split('\n').slice(1), [TOGETHER_CORE]);
+  });
+
+  it('say that independent calls go together, the several-scripts tool named by the family, on both families (owner, 2026-12-21)', async () => {
+    const core = await instructionsOf(
+      new ProviderServer({ registry: coreRegistry(), owner: owner() }),
+    );
+    assert.equal(core.split('\n')[1], TOGETHER_CORE, core);
+    const compact = await instructionsOf(
+      new ProviderServer({
+        registry: compactRegistry(),
+        toolSetKind: 'compact',
+        owner: owner(),
+      }),
+    );
+    assert.equal(
+      compact.split('\n')[1],
+      TOGETHER_CORE.replace('RunScripts', 'HandlerScriptRuns'),
+      compact,
+    );
+  });
+
+  it('name every way calls go together: tool calls, scripts in one call, reads with Promise.all, the limits, the wait for data', () => {
+    for (const piece of [
+      'tool calls in one turn',
+      'scripts in one RunScripts call',
+      '`Promise.all`',
+      'the limits the descriptions state',
+      "takes another's data waits for it",
+    ]) {
+      assert.ok(TOGETHER_CORE.includes(piece), `${piece}\n${TOGETHER_CORE}`);
+    }
+    for (const piece of [
+      'tool calls',
+      'the limits the descriptions state',
+      "takes another's data waits for it",
+    ]) {
+      assert.ok(TOGETHER_TOOLS.includes(piece), `${piece}\n${TOGETHER_TOOLS}`);
+    }
+    for (const word of ['scripts in', 'RunScript', 'Promise']) {
+      assert.equal(TOGETHER_TOOLS.includes(word), false, word);
+    }
+  });
+
+  it('say it of tool calls alone where the model is served no run: no owner, or the run tool denied', async () => {
+    for (const [registry, given] of [
+      [coreRegistry(), undefined],
+      [
+        registryOf(fullToolSet, 'stdio', { dataTools: false }, [
+          parseDeniedEntry('RunScript', 'test'),
+        ]),
+        owner(),
+      ],
+      [compactRegistry(), undefined],
+    ] as const) {
+      const instructions = await instructionsOf(
+        new ProviderServer({
+          registry,
+          ...(given === undefined ? {} : { owner: given }),
+        }),
+      );
+      assert.equal(instructions.split('\n')[1], TOGETHER_TOOLS, instructions);
+    }
   });
 
   it('name RunScript on core and HandlerScriptRun on compact', async () => {
@@ -186,14 +254,14 @@ describe('instructions at initialize', () => {
 });
 
 describe('instructionsFor', () => {
-  it('names the profile of the start and its purpose after the opening line; nothing where none is', () => {
+  it('names the profile of the start and its purpose after the opening line and the line on running together; nothing where none is', () => {
     const after = (
       profile?: { name: string; purpose: string | undefined },
       profileSwitch = true,
     ) =>
       instructionsFor('core', [], { scriptRuns: true, profile, profileSwitch })
         .split('\n')
-        .slice(1);
+        .slice(2);
     assert.deepEqual(after({ name: 'support', purpose: 'Find a fault.' }), [
       'The server starts with the tool profile "support". Find a fault. UseProfile switches the tools to another kind of work, and its answer names the profile that holds from then on.',
     ]);
@@ -208,7 +276,7 @@ describe('instructionsFor', () => {
     );
   });
 
-  it('joins the opening line and the lines of every provider, in order', () => {
+  it('joins the opening line, the line on running together and the lines of every provider, in order', () => {
     const first = providerWithLines();
     const second: ResourceProvider = {
       ...fakeProvider(),
@@ -219,6 +287,6 @@ describe('instructionsFor', () => {
       fakeProvider(),
       second,
     ]).split('\n');
-    assert.deepEqual(lines.slice(1), [GUIDE_LINE, 'second a', 'second b']);
+    assert.deepEqual(lines.slice(2), [GUIDE_LINE, 'second a', 'second b']);
   });
 });

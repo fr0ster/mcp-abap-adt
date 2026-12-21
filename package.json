@@ -260,7 +260,7 @@
   },
   "dependencies": {
     "@abaplint/core": "^2.120.136",
-    "@mcp-abap-adt/adt-clients": "^49.4.0",
+    "@mcp-abap-adt/adt-clients": "^49.4.1",
     "@mcp-abap-adt/adt-code-analyzer": "^0.3.0",
     "@mcp-abap-adt/adt-strategies": "^0.30.6",
     "@mcp-abap-adt/auth-errors": "^2.2.1",

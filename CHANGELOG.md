@@ -491,6 +491,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A batch of reads that fails before or after it is sent no longer blocks the next one** (2026-12-21, owner): `@mcp-abap-adt/adt-clients` 49.4.1. Its batch now settles every read and resets itself whatever throws — the session mode read before sending, the restore after it, a logger, an error whose shape cannot be read — so a failure in the middle of a session no longer leaves every later batched read refused until a restart.
+
 - **`corpus.js` cuts the code outside an object's units from the revision its units were read from** (2026-12-21, owner), in both families. Where two objects share an include and SAP answered it in a new revision between their outlines, the second object's units came from the new revision and the code outside them from the old one, so a line could be stored twice or under another number. Now each object cuts it from the include text its own outline carried.
 
 - **A line opening with `ENDMETHOD` or `ENDEXEC` inside a comment, a literal or a quoted name of database code ends nothing** (2026-12-21, owner), in both families. `code-facts.js`, `call-graph.js`, `dependency-graph.js` and `corpus.js` took such a line in a SQLScript or native SQL body for its end and read what followed as ABAP, so a call written in a comment became a row and an edge. They now find the end outside `--` and `/* */` comments, literals and quoted names.

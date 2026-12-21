@@ -1049,14 +1049,14 @@ tools of this server, stopping at the first failed step.
 
 ### workaround
 
-Ten scripts, each in a core and a compact version: `read-class-enhancement`, the worked example of
+Eleven scripts, each in a core and a compact version: `read-class-enhancement`, the worked example of
 the helper-class workaround (`mcp-abap://guide/workaround/helper-class` names it where the library
 serves it); `read-version-history`, the executable form of the version-history workaround
 (`mcp-abap://guide/workaround/version-history` names it where the library serves it);
 `read-application-logs` and `read-job-logs` (named by `workaround/logs`), `read-documentation` and
 `read-sapscript-texts` (`workaround/texts`), `read-field-catalog` (`workaround/field-catalog`) and
 `read-transport-keys` (`workaround/transport-keys`), each named by its workaround where the library
-serves it; `read-screens`, the screens of programs; and `read-modifications`, SAP's log of modifications. They are listed on premise on either set, `ro` included: the class tools are optional
+serves it; `read-screens`, the screens of programs; `read-modifications`, SAP's log of modifications; and `read-enhancements`, the implementations of BAdIs and customer exits. They are listed on premise on either set, `ro` included: the class tools are optional
 (`[CreateClass]` …, compact `[HandlerCreate]` …), a script that reads table rows uses the SQL read
 where it is served (`[GetSqlQuery]`, compact `[HandlerGetData]`), one that needs a function module
 calls it over RFC where the operator allows it (`@rfc [MODULE]`), and a helper class is created only
@@ -1419,6 +1419,53 @@ lower case (`prot_only` `X`: only logged, without upgrade support). Measured on 
 exit include changed without the Modification Assistant: `ALL` with `prot_only` `X`, and no mark in
 its source. `request` is absent where the log holds none, and `without_request` counts those
 changes. `absent` names each object, package or request asked for with no row in the log.
+
+#### read-enhancements
+
+Answers: the implementations of BAdIs and customer exits — which are there, in which enhancement
+implementation or project, with which class, and whether each is active — which ADT lists for
+none of them. It takes the fullest way the server serves and names it in `route`:
+
+- **`sql`** (the SQL read, `--enable-data-tools`): SAP's tables. A new BAdI from `BADI_MAIN`,
+  `BADI_SPOT` and `BADI_IMPL` — an implementation there is active —, and each inactive one from
+  ADT's metadata of the spot's other enhancement implementations (`ENHOBJ`): an inactive
+  implementation that sits beside an active one of the same BAdI in one enhancement implementation
+  is not found. A classic BAdI from `SXS_ATTR`, `SXS_INTER`, `SXC_EXIT`, `SXC_ATTR` and
+  `SXC_CLASS`; a customer exit from `MODSAP`, `MODACT` and `MODATTR` (a project is active where
+  its status is `A`).
+- **`helper-class`** (no SQL read, `--allow-temporary-objects`): the same tables, read by one
+  temporary class, deleted at the end; the same answer.
+- **`adt`** (neither): ADT alone. A new BAdI's definition is found by its exact name (never a near
+  one), its spot read for its interface, and the interface's where-used list names the enhancement
+  implementations, each read for its implementations, classes and active state. A classic BAdI's
+  interface is `IF_EX_<name>`, SAP's convention, said by `interface_by: convention`; the classes
+  its where-used list names are listed — its implementing classes, and any class that uses it —,
+  SAP's proxy `CL_EX_` left out; SAP's example class `CL_EXM_IM_`, which an implementation may use
+  as its class, is listed and named again in `example_classes`. A customer exit's function is read for
+  its group and the code of each include it names; an include never created — the exit's code never
+  written — is `created: false`. What only the tables hold is a gap: single use
+  and default class, a classic implementation by name, its activity and whether it uses the example class, the SAP enhancement and
+  project of a customer exit.
+
+It creates nothing but the helper class, and reads nothing over RFC.
+
+- **`badis`**: new BAdIs, each a name, or `{ name, interface?, spot? }` where these are known: a
+  value given is used as it is, and route `adt` then searches nothing.
+- **`classic`**: classic BAdIs, each a name, or `{ name, interface? }`.
+- **`functions`**: customer exit function modules (`EXIT_<program>_<number>`).
+- **`facts`**: the `enhancement_calls` table a `code-facts` run stored: each BAdI named there, a
+  classic one with its interface where the row has it, and each customer function by its main
+  program.
+- Example: `{ badis: ['BADI_SD_SALES'], classic: ['ME_GUI_PO_CUST'], functions: ['EXIT_SAPMM06E_012'] }`.
+
+It returns `{ route, badis, classic, functions, absent?, gaps?, incomplete?, class_name?, deleted?,
+delete_failed? }`: each new BAdI `{ badi, spot?, interface?, single_use?, default_class?,
+implementations }`, each implementation `{ implementation, enhancement, class?, default?, active? }`;
+each classic one `{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?,
+migrated_to?, implementations? | classes?, example_classes? }`; each customer exit `{ function, enhancement?,
+projects? | function_group?, includes? }`, each include `{ include, lines?, created? }`. `gaps` names each thing not known, `{ target, code,
+message }`. `absent` names each name SAP knows nothing of — on route `adt` only a new BAdI whose
+definition is not found.
 
 ## On our binaries
 

@@ -112,6 +112,18 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
   ],
   [
+    'script-library/src/shipped.ts:ENHO/XH',
+    'A class enhancement as a where-used list answers its type, which read-class-enhancement keeps: a type ADT does not expose (measured, `500`), so no table holds it.',
+  ],
+  [
+    'script-library/src/shipped.ts:ENHS/XB',
+    'A BAdI definition as the repository search answers its type, which read-enhancements finds by its exact name: no API serves it, so no table holds it.',
+  ],
+  [
+    'script-library/src/shippedPieces.ts:ENHO/XH',
+    'A class enhancement as a where-used list answers its type, which read-class-enhancement keeps: a type ADT does not expose (measured, `500`), so no table holds it.',
+  ],
+  [
     'script-library/src/shipped.ts:CLAS/OR',
     'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
   ],

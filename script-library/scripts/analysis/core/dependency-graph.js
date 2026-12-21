@@ -84,6 +84,51 @@ const notStoredGap = (what, refused, held) => ({
   message: `the ${what}, whole, is not stored: ${refused}; ${held} hold all of it`,
 });
 
+/** The gap of a piece of a record the store refused alone: it is left out. */
+const pieceGap = (what, refused) => ({ code: 'piece_not_stored', message: `${what} is not stored: ${refused}; it is left out` });
+
+/**
+ * Stores `items`, the list `name` of a record, in pieces the store takes:
+ * each `head` with `first` and `last` (places in the list, from 1) and its
+ * items, as `textOf` writes it, halved where the store refuses it. Answers
+ * { uris, gaps }: the pieces' URIs in order, and a gap for each item the
+ * store refuses alone.
+ */
+async function storedPieces({ head, name, items, description, words = name, key, textOf = JSON.stringify }, first = 0) {
+  const last = first + items.length;
+  const written = await storedAs(textOf({ ...head, first: first + 1, last, [name]: items }), `${description}, ${words} ${first + 1} to ${last}`, key);
+  if (written.uri !== undefined) return { uris: [written.uri], gaps: [] };
+  if (items.length < 2) return { uris: [], gaps: [pieceGap(items.length === 0 ? description : `${description}, ${words} ${first + 1}`, written.refused)] };
+  const half = Math.ceil(items.length / 2);
+  const before = await storedPieces({ head, name, items: items.slice(0, half), description, words, key, textOf }, first);
+  const after = await storedPieces({ head, name, items: items.slice(half), description, words, key, textOf }, first + half);
+  return { uris: [...before.uris, ...after.uris], gaps: [...before.gaps, ...after.gaps] };
+}
+
+/**
+ * Stores a record — `head` with each of `lists` ([name, items]) — whole, as
+ * `text` (else as `textOf` writes it), where the store takes it; else each
+ * list in pieces (`storedPieces`) and, in the record's place, the list of
+ * its parts to read in order ({ description, parts, not_stored? }). Answers
+ * { uri, gaps }: the gaps of what the store refused alone. Where it refuses
+ * the list of parts too, the first part stands in its place, with a gap.
+ */
+async function storedRecord({ head, lists, description, key, textOf = JSON.stringify, text = textOf({ ...head, ...Object.fromEntries(lists) }) }) {
+  const written = await storedAs(text, description, key);
+  if (written.uri !== undefined) return { uri: written.uri, gaps: [] };
+  const pieced = lists.filter(([, items]) => items.length > 0);
+  const parts = [];
+  const gaps = [];
+  for (const [name, items] of pieced.length === 0 ? lists.slice(0, 1) : pieced) {
+    const pieces = await storedPieces({ head, name, items, description, key, textOf });
+    parts.push(...pieces.uris);
+    gaps.push(...pieces.gaps);
+  }
+  const index = await storedAs(JSON.stringify({ description, parts, ...(gaps.length === 0 ? {} : { not_stored: gaps }) }), `${description}: its parts, read in order`, key);
+  if (index.uri !== undefined) return { uri: index.uri, gaps };
+  return { uri: parts[0], gaps: [...gaps, pieceGap(`the list of the parts of ${description}`, index.refused)] };
+}
+
 async function inLanes(items, work) {
   const results = new Array(items.length);
   let next = 0;
@@ -810,6 +855,7 @@ const graph = {
 const saved = await storedAs(JSON.stringify(graph), `${index.corpus} / dependency graph`, 0);
 /** Where the graph is stored whole: its URI, for each resource that names it. */
 const whole = saved.uri === undefined ? {} : { graph_uri: saved.uri };
+/** The gaps of a graph not stored whole, and of each piece of a slice the store refused alone. */
 const notStored = saved.refused === undefined ? [] : [notStoredGap('dependency graph', saved.refused, 'its overview and its slices, each object with its own,')];
 
 // The overview-first navigation: one resource per object — the edges from
@@ -821,20 +867,20 @@ graph.edges.forEach((edge, at) => {
   slices.get(edge.to).used_by.push({ at, ...edge });
 });
 const sliceList = [...slices.values()].filter((slice) => slice.uses.length + slice.used_by.length > 0);
-const sliceUris = await inLanes(sliceList, async (slice, key) =>
-  (
-    await call(
-      'WriteResource',
-      {
-        kind: 'transfer',
-        text: JSON.stringify({ corpus: index.corpus, ...whole, ...slice, ...(gapsOf.has(slice.object) ? { gaps: gapsOf.get(slice.object) } : {}) }),
-        description: `${index.corpus} / dependency graph of ${slice.object}: what it uses and what uses it`,
-        mime_type: 'application/json',
-      },
-      key,
-    )
-  ).uri,
-);
+// A slice the store refuses whole is stored in pieces.
+const sliceUris = await inLanes(sliceList, async (slice, key) => {
+  const own = gapsOf.has(slice.object) ? { gaps: gapsOf.get(slice.object) } : {};
+  const { uses, used_by, ...rest } = slice;
+  const saved = await storedRecord({
+    head: { corpus: index.corpus, ...whole, ...rest, ...own },
+    lists: [['uses', uses], ['used_by', used_by]],
+    text: JSON.stringify({ corpus: index.corpus, ...whole, ...slice, ...own }),
+    description: `${index.corpus} / dependency graph of ${slice.object}: what it uses and what uses it`,
+    key,
+  });
+  notStored.push(...saved.gaps);
+  return saved.uri;
+});
 const sliceAt = new Map(sliceList.map((slice, at) => [slice.object, { uri: sliceUris[at], uses: slice.uses.length, used_by: slice.used_by.length }]));
 const overview = await call(
   'WriteResource',

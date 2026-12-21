@@ -112,6 +112,51 @@ const notStoredGap = (what, refused, held) => ({
   message: \`the \${what}, whole, is not stored: \${refused}; \${held} hold all of it\`,
 });
 
+/** The gap of a piece of a record the store refused alone: it is left out. */
+const pieceGap = (what, refused) => ({ code: 'piece_not_stored', message: \`\${what} is not stored: \${refused}; it is left out\` });
+
+/**
+ * Stores \`items\`, the list \`name\` of a record, in pieces the store takes:
+ * each \`head\` with \`first\` and \`last\` (places in the list, from 1) and its
+ * items, as \`textOf\` writes it, halved where the store refuses it. Answers
+ * { uris, gaps }: the pieces' URIs in order, and a gap for each item the
+ * store refuses alone.
+ */
+async function storedPieces({ head, name, items, description, words = name, key, textOf = JSON.stringify }, first = 0) {
+  const last = first + items.length;
+  const written = await storedAs(textOf({ ...head, first: first + 1, last, [name]: items }), \`\${description}, \${words} \${first + 1} to \${last}\`, key);
+  if (written.uri !== undefined) return { uris: [written.uri], gaps: [] };
+  if (items.length < 2) return { uris: [], gaps: [pieceGap(items.length === 0 ? description : \`\${description}, \${words} \${first + 1}\`, written.refused)] };
+  const half = Math.ceil(items.length / 2);
+  const before = await storedPieces({ head, name, items: items.slice(0, half), description, words, key, textOf }, first);
+  const after = await storedPieces({ head, name, items: items.slice(half), description, words, key, textOf }, first + half);
+  return { uris: [...before.uris, ...after.uris], gaps: [...before.gaps, ...after.gaps] };
+}
+
+/**
+ * Stores a record — \`head\` with each of \`lists\` ([name, items]) — whole, as
+ * \`text\` (else as \`textOf\` writes it), where the store takes it; else each
+ * list in pieces (\`storedPieces\`) and, in the record's place, the list of
+ * its parts to read in order ({ description, parts, not_stored? }). Answers
+ * { uri, gaps }: the gaps of what the store refused alone. Where it refuses
+ * the list of parts too, the first part stands in its place, with a gap.
+ */
+async function storedRecord({ head, lists, description, key, textOf = JSON.stringify, text = textOf({ ...head, ...Object.fromEntries(lists) }) }) {
+  const written = await storedAs(text, description, key);
+  if (written.uri !== undefined) return { uri: written.uri, gaps: [] };
+  const pieced = lists.filter(([, items]) => items.length > 0);
+  const parts = [];
+  const gaps = [];
+  for (const [name, items] of pieced.length === 0 ? lists.slice(0, 1) : pieced) {
+    const pieces = await storedPieces({ head, name, items, description, key, textOf });
+    parts.push(...pieces.uris);
+    gaps.push(...pieces.gaps);
+  }
+  const index = await storedAs(JSON.stringify({ description, parts, ...(gaps.length === 0 ? {} : { not_stored: gaps }) }), \`\${description}: its parts, read in order\`, key);
+  if (index.uri !== undefined) return { uri: index.uri, gaps };
+  return { uri: parts[0], gaps: [...gaps, pieceGap(\`the list of the parts of \${description}\`, index.refused)] };
+}
+
 async function inLanes(items, work) {
   const results = new Array(items.length);
   let next = 0;
@@ -877,6 +922,7 @@ const graph = {
 const saved = await storedAs(JSON.stringify(graph), \`\${index.corpus} / call graph\`, 0);
 /** Where the graph is stored whole: its URI, for each resource that names it. */
 const whole = saved.uri === undefined ? {} : { graph_uri: saved.uri };
+/** The gaps of a graph not stored whole, and of each piece of a slice the store refused alone. */
 const notStored = saved.refused === undefined ? [] : [notStoredGap('call graph', saved.refused, 'its overview and its slices, each object with its own,')];
 
 // The overview-first navigation: one small resource per object — the
@@ -886,7 +932,7 @@ const notStored = saved.refused === undefined ? [] : [notStoredGap('call graph',
 const objectOfUnit = (id) => (id.includes(' / ') ? id.slice(0, id.indexOf(' / ')) : id);
 const slices = new Map();
 const sliceOf = (object) => {
-  if (!slices.has(object)) slices.set(object, { object, in_corpus: false, units: 0, calls: [], called_by: [] });
+  if (!slices.has(object)) slices.set(object, { object, in_corpus: false, units: 0, nodes: [], calls: [], called_by: [] });
   return slices.get(object);
 };
 /** The gaps a slice shows: its object's, and those of the targets its units call. */
@@ -896,6 +942,7 @@ for (const node of graph.nodes) {
   const object = objectOfUnit(node.id);
   const slice = sliceOf(object);
   slice.units += 1;
+  slice.nodes.push(node);
   if (node.in_corpus !== false || objectIds.has(object)) slice.in_corpus = true;
   else if (node.unread) slice.unread = true;
   if (node.unread) addGap(object, unreadNodes.get(node.id));
@@ -908,24 +955,19 @@ for (const edge of graph.edges) {
   sliceOf(objectOfUnit(edge.to)).called_by.push(edge);
 }
 for (const each of unresolved) sliceOf(objectOfUnit(each.from)).calls.push({ ...each, unresolved: true });
-const sliceList = [...slices.values()].filter((slice) => slice.calls.length + slice.called_by.length > 0);
+// Each object's slice keeps its units (nodes) whole, those with no call
+// among them too; a slice the store refuses whole is stored in pieces.
+const sliceList = [...slices.values()];
 const sliceUris = await inLanes(sliceList, async (slice, key) => {
-  const written = await call(
-    'WriteResource',
-    {
-      kind: 'transfer',
-      text: JSON.stringify({
-        corpus: index.corpus,
-        ...whole,
-        ...slice,
-        ...(sliceGaps.has(slice.object) ? { gaps: gaps.filter((gap) => sliceGaps.get(slice.object).has(gap)) } : {}),
-      }),
-      description: \`\${index.corpus} / call graph of \${slice.object}: its calls and its callers\`,
-      mime_type: 'application/json',
-    },
+  const { nodes: sliceNodes, calls, called_by, ...rest } = slice;
+  const saved = await storedRecord({
+    head: { corpus: index.corpus, ...whole, ...rest, ...(sliceGaps.has(slice.object) ? { gaps: gaps.filter((gap) => sliceGaps.get(slice.object).has(gap)) } : {}) },
+    lists: [['nodes', sliceNodes], ['calls', calls], ['called_by', called_by]],
+    description: \`\${index.corpus} / call graph of \${slice.object}: its units, its calls and its callers\`,
     key,
-  );
-  return written.uri;
+  });
+  notStored.push(...saved.gaps);
+  return saved.uri;
 });
 const entries = sliceList.map((slice, at) => ({
   object: slice.object,
@@ -8165,6 +8207,51 @@ const notStoredGap = (what, refused, held) => ({
   message: \`the \${what}, whole, is not stored: \${refused}; \${held} hold all of it\`,
 });
 
+/** The gap of a piece of a record the store refused alone: it is left out. */
+const pieceGap = (what, refused) => ({ code: 'piece_not_stored', message: \`\${what} is not stored: \${refused}; it is left out\` });
+
+/**
+ * Stores \`items\`, the list \`name\` of a record, in pieces the store takes:
+ * each \`head\` with \`first\` and \`last\` (places in the list, from 1) and its
+ * items, as \`textOf\` writes it, halved where the store refuses it. Answers
+ * { uris, gaps }: the pieces' URIs in order, and a gap for each item the
+ * store refuses alone.
+ */
+async function storedPieces({ head, name, items, description, words = name, key, textOf = JSON.stringify }, first = 0) {
+  const last = first + items.length;
+  const written = await storedAs(textOf({ ...head, first: first + 1, last, [name]: items }), \`\${description}, \${words} \${first + 1} to \${last}\`, key);
+  if (written.uri !== undefined) return { uris: [written.uri], gaps: [] };
+  if (items.length < 2) return { uris: [], gaps: [pieceGap(items.length === 0 ? description : \`\${description}, \${words} \${first + 1}\`, written.refused)] };
+  const half = Math.ceil(items.length / 2);
+  const before = await storedPieces({ head, name, items: items.slice(0, half), description, words, key, textOf }, first);
+  const after = await storedPieces({ head, name, items: items.slice(half), description, words, key, textOf }, first + half);
+  return { uris: [...before.uris, ...after.uris], gaps: [...before.gaps, ...after.gaps] };
+}
+
+/**
+ * Stores a record — \`head\` with each of \`lists\` ([name, items]) — whole, as
+ * \`text\` (else as \`textOf\` writes it), where the store takes it; else each
+ * list in pieces (\`storedPieces\`) and, in the record's place, the list of
+ * its parts to read in order ({ description, parts, not_stored? }). Answers
+ * { uri, gaps }: the gaps of what the store refused alone. Where it refuses
+ * the list of parts too, the first part stands in its place, with a gap.
+ */
+async function storedRecord({ head, lists, description, key, textOf = JSON.stringify, text = textOf({ ...head, ...Object.fromEntries(lists) }) }) {
+  const written = await storedAs(text, description, key);
+  if (written.uri !== undefined) return { uri: written.uri, gaps: [] };
+  const pieced = lists.filter(([, items]) => items.length > 0);
+  const parts = [];
+  const gaps = [];
+  for (const [name, items] of pieced.length === 0 ? lists.slice(0, 1) : pieced) {
+    const pieces = await storedPieces({ head, name, items, description, key, textOf });
+    parts.push(...pieces.uris);
+    gaps.push(...pieces.gaps);
+  }
+  const index = await storedAs(JSON.stringify({ description, parts, ...(gaps.length === 0 ? {} : { not_stored: gaps }) }), \`\${description}: its parts, read in order\`, key);
+  if (index.uri !== undefined) return { uri: index.uri, gaps };
+  return { uri: parts[0], gaps: [...gaps, pieceGap(\`the list of the parts of \${description}\`, index.refused)] };
+}
+
 async function inLanes(items, work) {
   const results = new Array(items.length);
   let next = 0;
@@ -8891,6 +8978,7 @@ const graph = {
 const saved = await storedAs(JSON.stringify(graph), \`\${index.corpus} / dependency graph\`, 0);
 /** Where the graph is stored whole: its URI, for each resource that names it. */
 const whole = saved.uri === undefined ? {} : { graph_uri: saved.uri };
+/** The gaps of a graph not stored whole, and of each piece of a slice the store refused alone. */
 const notStored = saved.refused === undefined ? [] : [notStoredGap('dependency graph', saved.refused, 'its overview and its slices, each object with its own,')];
 
 // The overview-first navigation: one resource per object — the edges from
@@ -8902,20 +8990,20 @@ graph.edges.forEach((edge, at) => {
   slices.get(edge.to).used_by.push({ at, ...edge });
 });
 const sliceList = [...slices.values()].filter((slice) => slice.uses.length + slice.used_by.length > 0);
-const sliceUris = await inLanes(sliceList, async (slice, key) =>
-  (
-    await call(
-      'WriteResource',
-      {
-        kind: 'transfer',
-        text: JSON.stringify({ corpus: index.corpus, ...whole, ...slice, ...(gapsOf.has(slice.object) ? { gaps: gapsOf.get(slice.object) } : {}) }),
-        description: \`\${index.corpus} / dependency graph of \${slice.object}: what it uses and what uses it\`,
-        mime_type: 'application/json',
-      },
-      key,
-    )
-  ).uri,
-);
+// A slice the store refuses whole is stored in pieces.
+const sliceUris = await inLanes(sliceList, async (slice, key) => {
+  const own = gapsOf.has(slice.object) ? { gaps: gapsOf.get(slice.object) } : {};
+  const { uses, used_by, ...rest } = slice;
+  const saved = await storedRecord({
+    head: { corpus: index.corpus, ...whole, ...rest, ...own },
+    lists: [['uses', uses], ['used_by', used_by]],
+    text: JSON.stringify({ corpus: index.corpus, ...whole, ...slice, ...own }),
+    description: \`\${index.corpus} / dependency graph of \${slice.object}: what it uses and what uses it\`,
+    key,
+  });
+  notStored.push(...saved.gaps);
+  return saved.uri;
+});
 const sliceAt = new Map(sliceList.map((slice, at) => [slice.object, { uri: sliceUris[at], uses: slice.uses.length, used_by: slice.used_by.length }]));
 const overview = await call(
   'WriteResource',
@@ -10425,18 +10513,23 @@ function gapsInWords(gaps, own) {
   return said;
 }
 
+/** The lists of the reverse dependency graph a part may hold a piece of. */
+const GRAPH_LISTS = new Set(['nodes', 'edges', 'gaps']);
+
 /**
  * The reverse dependency graph the run \`impact\` stored: read whole where it
  * is stored whole; else its parts in order, the record without its uses
- * first, then the uses of each next part.
+ * first (or without its nodes, gaps and uses), then the pieces of each list,
+ * each list joined in order; a list with no item has no piece.
  */
 async function reverseGraphOf(impact) {
   if (impact.graph_uri !== undefined) return stored(impact.graph_uri);
-  const [head, ...rest] = impact.graph_parts;
-  const graph = await stored(head);
-  const edges = [];
-  for (const uri of rest) edges.push(...(await stored(uri)).edges);
-  return { ...graph, edges };
+  const graph = Object.fromEntries([...GRAPH_LISTS].map((name) => [name, []]));
+  for (const uri of impact.graph_parts) {
+    const { first: _first, last: _last, ...part } = await stored(uri);
+    for (const [name, value] of Object.entries(part)) graph[name] = GRAPH_LISTS.has(name) ? [...graph[name], ...value] : value;
+  }
+  return graph;
 }
 
 /**
@@ -11157,18 +11250,22 @@ async function stored(uri) {
  * The dependency graph the run \`graphRun\` stored ({ nodes, edges }): read
  * whole where it is stored whole; else put together from its overview and
  * its slices, each edge from the slice of the object it starts at, in the
- * graph's order.
+ * graph's order; a slice stored in pieces is read piece by piece.
  */
 async function dependencyGraphOf(graphRun) {
   if (graphRun.graph_uri !== undefined) return stored(graphRun.graph_uri);
   const overview = await stored(graphRun.overview_uri);
   const sliced = overview.objects.filter((object) => object.slice !== null);
   const slices = [];
-  for (const object of sliced) slices.push(await stored(object.slice.uri));
+  for (const object of sliced) {
+    const slice = await stored(object.slice.uri);
+    if (slice.parts === undefined) slices.push(slice);
+    else for (const uri of slice.parts) slices.push(await stored(uri));
+  }
   return {
     nodes: overview.objects.map(({ slice, ...node }) => node),
     edges: slices
-      .flatMap((slice) => slice.uses)
+      .flatMap((slice) => slice.uses ?? [])
       .sort((a, b) => a.at - b.at)
       .map(({ at, ...edge }) => edge),
   };
@@ -11590,7 +11687,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges, each next { first, last, edges }, the edges first to last of it. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -11685,14 +11782,6 @@ const notStoredGap = (what, refused, held) => ({
  * refuses it, its two halves the same way: the URIs in order. A single edge
  * the store refuses is an error.
  */
-async function edgeParts(edges, first = 0) {
-  const last = first + edges.length;
-  const written = await storedAs(JSON.stringify({ targets: label, first: first + 1, last, edges }), \`\${label} / reverse dependency graph, uses \${first + 1} to \${last}\`, 0);
-  if (written.uri !== undefined) return [written.uri];
-  if (edges.length < 2) throw new Error(\`WriteResource refused a use of the reverse dependency graph: \${written.refused}\`);
-  const half = Math.ceil(edges.length / 2);
-  return [...(await edgeParts(edges.slice(0, half), first)), ...(await edgeParts(edges.slice(half), first + half))];
-}
 
 /** The data of \`tool\`'s answer: the structured data, else its text as JSON. Throws on an error. */
 function dataOf(tool, answer) {
@@ -11711,6 +11800,51 @@ function dataOf(tool, answer) {
 const call = async (tool, input, key) => dataOf(tool, await mcp.call(tool, input, { session: key }));
 
 /** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+/** The gap of a piece of a record the store refused alone: it is left out. */
+const pieceGap = (what, refused) => ({ code: 'piece_not_stored', message: \`\${what} is not stored: \${refused}; it is left out\` });
+
+/**
+ * Stores \`items\`, the list \`name\` of a record, in pieces the store takes:
+ * each \`head\` with \`first\` and \`last\` (places in the list, from 1) and its
+ * items, as \`textOf\` writes it, halved where the store refuses it. Answers
+ * { uris, gaps }: the pieces' URIs in order, and a gap for each item the
+ * store refuses alone.
+ */
+async function storedPieces({ head, name, items, description, words = name, key, textOf = JSON.stringify }, first = 0) {
+  const last = first + items.length;
+  const written = await storedAs(textOf({ ...head, first: first + 1, last, [name]: items }), \`\${description}, \${words} \${first + 1} to \${last}\`, key);
+  if (written.uri !== undefined) return { uris: [written.uri], gaps: [] };
+  if (items.length < 2) return { uris: [], gaps: [pieceGap(items.length === 0 ? description : \`\${description}, \${words} \${first + 1}\`, written.refused)] };
+  const half = Math.ceil(items.length / 2);
+  const before = await storedPieces({ head, name, items: items.slice(0, half), description, words, key, textOf }, first);
+  const after = await storedPieces({ head, name, items: items.slice(half), description, words, key, textOf }, first + half);
+  return { uris: [...before.uris, ...after.uris], gaps: [...before.gaps, ...after.gaps] };
+}
+
+/**
+ * Stores a record — \`head\` with each of \`lists\` ([name, items]) — whole, as
+ * \`text\` (else as \`textOf\` writes it), where the store takes it; else each
+ * list in pieces (\`storedPieces\`) and, in the record's place, the list of
+ * its parts to read in order ({ description, parts, not_stored? }). Answers
+ * { uri, gaps }: the gaps of what the store refused alone. Where it refuses
+ * the list of parts too, the first part stands in its place, with a gap.
+ */
+async function storedRecord({ head, lists, description, key, textOf = JSON.stringify, text = textOf({ ...head, ...Object.fromEntries(lists) }) }) {
+  const written = await storedAs(text, description, key);
+  if (written.uri !== undefined) return { uri: written.uri, gaps: [] };
+  const pieced = lists.filter(([, items]) => items.length > 0);
+  const parts = [];
+  const gaps = [];
+  for (const [name, items] of pieced.length === 0 ? lists.slice(0, 1) : pieced) {
+    const pieces = await storedPieces({ head, name, items, description, key, textOf });
+    parts.push(...pieces.uris);
+    gaps.push(...pieces.gaps);
+  }
+  const index = await storedAs(JSON.stringify({ description, parts, ...(gaps.length === 0 ? {} : { not_stored: gaps }) }), \`\${description}: its parts, read in order\`, key);
+  if (index.uri !== undefined) return { uri: index.uri, gaps };
+  return { uri: parts[0], gaps: [...gaps, pieceGap(\`the list of the parts of \${description}\`, index.refused)] };
+}
+
 async function inLanes(items, work) {
   const results = new Array(items.length);
   let next = 0;
@@ -13383,6 +13517,9 @@ function pieceOf(head, uses) {
   return \`\${opened.slice(0, -1)},"uses":[\\n\${uses.map((use) => JSON.stringify(use)).join(',\\n')}\\n]}\`;
 }
 
+/** A piece of uses as \`storedRecord\` divides it: \`head\` and its uses, written as \`pieceOf\` writes them. */
+const usesRecord = (head, uses) => ({ head, lists: [['uses', uses]], textOf: ({ uses: listed, ...rest }) => pieceOf(rest, listed) });
+
 /** What a list of uses counts: its users and its uses. */
 const countsOf = (uses) => ({
   users: new Set(uses.map((use) => JSON.stringify([use.type, use.function_group ?? use.component, use.name]))).size,
@@ -13394,7 +13531,7 @@ const pieces = [];
 const usedTargets = [...usesOf].map(([key, uses]) => {
   const { type, name, depth } = nodes.get(key);
   const target = { type, ...namedParts(type, name) };
-  const whole = { text: pieceOf({ target }, uses), description: \`\${key} / uses: each with its line of code\` };
+  const whole = { text: pieceOf({ target }, uses), record: usesRecord({ target }, uses), description: \`\${key} / uses: each with its line of code\` };
   pieces.push(whole);
   const byPackage = new Map();
   for (const use of uses) {
@@ -13405,7 +13542,7 @@ const usedTargets = [...usesOf].map(([key, uses]) => {
     byPackage.size === 1
       ? []
       : [...byPackage].map(([name, part]) => {
-          const piece = { text: pieceOf({ target, package: name }, part), description: \`\${key} / uses in package \${name ?? 'not known'}: each with its line of code\` };
+          const piece = { text: pieceOf({ target, package: name }, part), record: usesRecord({ target, package: name }, part), description: \`\${key} / uses in package \${name ?? 'not known'}: each with its line of code\` };
           pieces.push(piece);
           return { package: name, ...countsOf(part), piece };
         });
@@ -13413,27 +13550,47 @@ const usedTargets = [...usesOf].map(([key, uses]) => {
 });
 
 const gapsPiece =
-  graph.gaps.length === 0 ? undefined : { text: JSON.stringify({ targets: label, gaps: graph.gaps }), description: \`\${label} / gaps of the where-used: what is missing and why\` };
+  graph.gaps.length === 0
+    ? undefined
+    : { text: JSON.stringify({ targets: label, gaps: graph.gaps }), record: { head: { targets: label }, lists: [['gaps', graph.gaps]] }, description: \`\${label} / gaps of the where-used: what is missing and why\` };
 const graphPiece = { text: JSON.stringify(graph), description: \`\${label} / reverse dependency graph\` };
 pieces.push(...(gapsPiece === undefined ? [] : [gapsPiece]));
 
-/** Writes a piece on \`key\` and keeps its URI in it. */
+/** The gaps of the record not stored whole, and of each piece the store refused alone. */
+const notStored = [];
+/** Writes a piece on \`key\` — whole, else in pieces (\`storedRecord\`) — and keeps its URI in it. */
 async function write(piece, key) {
-  const { uri } = await call('WriteResource', { kind: 'transfer', text: piece.text, description: piece.description, mime_type: 'application/json' }, key);
-  piece.uri = uri;
+  const saved = await storedRecord({ ...piece.record, text: piece.text, description: piece.description, key });
+  piece.uri = saved.uri;
+  notStored.push(...saved.gaps);
 }
 await inLanes(pieces, write);
 // The record whole, or, where the store refuses it, in parts: the record
-// without its edges first, then its edges in parts the store takes.
+// without its edges first, then its edges in parts the store takes; where
+// it refuses that too, the record without its nodes, its gaps and its
+// edges, then each of those lists in parts.
 const savedGraph = await storedAs(graphPiece.text, graphPiece.description, 0);
 graphPiece.uri = savedGraph.uri;
-const notStored = savedGraph.refused === undefined ? [] : [notStoredGap('reverse dependency graph', savedGraph.refused, 'its parts, read in order,')];
+if (savedGraph.refused !== undefined) notStored.unshift(notStoredGap('reverse dependency graph', savedGraph.refused, 'its parts, read in order,'));
 let graphParts;
 if (savedGraph.refused !== undefined) {
   const { edges: _edges, ...head } = graph;
   const headPart = await storedAs(JSON.stringify(head), \`\${label} / reverse dependency graph without its uses\`, 0);
-  if (headPart.uri === undefined) throw new Error(\`WriteResource refused the reverse dependency graph without its uses: \${headPart.refused}\`);
-  graphParts = [headPart.uri, ...(graph.edges.length === 0 ? [] : await edgeParts(graph.edges))];
+  const lists = [['edges', graph.edges]];
+  graphParts = headPart.uri === undefined ? [] : [headPart.uri];
+  if (headPart.uri === undefined) {
+    const { nodes: graphNodes, gaps: graphGaps, ...rest } = head;
+    const restPart = await storedAs(JSON.stringify(rest), \`\${label} / reverse dependency graph without its nodes, gaps and uses\`, 0);
+    if (restPart.uri === undefined) notStored.push(pieceGap(\`\${label} / reverse dependency graph without its nodes, gaps and uses\`, restPart.refused));
+    else graphParts.push(restPart.uri);
+    lists.unshift(['nodes', graphNodes], ['gaps', graphGaps]);
+  }
+  for (const [name, items] of lists) {
+    if (items.length === 0) continue;
+    const pieces = await storedPieces({ head: { targets: label }, name, items, description: \`\${label} / reverse dependency graph\`, words: name === 'edges' ? 'uses' : name, key: 0 });
+    graphParts.push(...pieces.uris);
+    notStored.push(...pieces.gaps);
+  }
 }
 /** Where the record is read: its URI, else the first of its parts. */
 const recordUri = graphPiece.uri ?? graphParts[0];
@@ -13442,17 +13599,16 @@ const single = usedTargets.length === 1 ? usedTargets[0] : undefined;
 let overview;
 if (usedTargets.length > 1 || usedTargets.some((target) => target.packages.length > 0)) {
   const unused = facts.listed.filter((key) => !usesOf.has(key));
+  const used = usedTargets.map(({ key: _key, whole, packages, ...target }) => ({
+    ...target,
+    uri: whole.uri,
+    characters: whole.text.length,
+    ...(packages.length === 0 ? {} : { packages: packages.map(({ piece, ...each }) => ({ ...each, uri: piece.uri, characters: piece.text.length })) }),
+  }));
+  const named = unused.length === 0 ? {} : { no_user_named: unused };
   overview = {
-    text: JSON.stringify({
-      targets: label,
-      used: usedTargets.map(({ key: _key, whole, packages, ...target }) => ({
-        ...target,
-        uri: whole.uri,
-        characters: whole.text.length,
-        ...(packages.length === 0 ? {} : { packages: packages.map(({ piece, ...each }) => ({ ...each, uri: piece.uri, characters: piece.text.length })) }),
-      })),
-      ...(unused.length === 0 ? {} : { no_user_named: unused }),
-    }),
+    text: JSON.stringify({ targets: label, used, ...named }),
+    record: { head: { targets: label, ...named }, lists: [['used', used]] },
     description: \`\${label} / uses overview: each object with the URI of its uses, whole and by package\`,
   };
   await write(overview, 0);
@@ -13494,7 +13650,8 @@ return {
   ...(single === undefined ? {} : { uses_uri: single.whole.uri }),
   ...(overview === undefined ? {} : { overview_uri: overview.uri }),
   ...(gapsPiece === undefined ? {} : { gaps_uri: gapsPiece.uri }),
-  ...(graphParts === undefined ? { graph_uri: graphPiece.uri } : { graph_parts: graphParts, not_stored: notStored }),
+  ...(graphParts === undefined ? { graph_uri: graphPiece.uri } : { graph_parts: graphParts }),
+  ...(notStored.length === 0 ? {} : { not_stored: notStored }),
   targets: roots.length,
   users: userCount,
   edges: edges.length,
@@ -13600,6 +13757,51 @@ const notStoredGap = (what, refused, held) => ({
   code: 'graph_not_stored',
   message: \`the \${what}, whole, is not stored: \${refused}; \${held} hold all of it\`,
 });
+
+/** The gap of a piece of a record the store refused alone: it is left out. */
+const pieceGap = (what, refused) => ({ code: 'piece_not_stored', message: \`\${what} is not stored: \${refused}; it is left out\` });
+
+/**
+ * Stores \`items\`, the list \`name\` of a record, in pieces the store takes:
+ * each \`head\` with \`first\` and \`last\` (places in the list, from 1) and its
+ * items, as \`textOf\` writes it, halved where the store refuses it. Answers
+ * { uris, gaps }: the pieces' URIs in order, and a gap for each item the
+ * store refuses alone.
+ */
+async function storedPieces({ head, name, items, description, words = name, key, textOf = JSON.stringify }, first = 0) {
+  const last = first + items.length;
+  const written = await storedAs(textOf({ ...head, first: first + 1, last, [name]: items }), \`\${description}, \${words} \${first + 1} to \${last}\`, key);
+  if (written.uri !== undefined) return { uris: [written.uri], gaps: [] };
+  if (items.length < 2) return { uris: [], gaps: [pieceGap(items.length === 0 ? description : \`\${description}, \${words} \${first + 1}\`, written.refused)] };
+  const half = Math.ceil(items.length / 2);
+  const before = await storedPieces({ head, name, items: items.slice(0, half), description, words, key, textOf }, first);
+  const after = await storedPieces({ head, name, items: items.slice(half), description, words, key, textOf }, first + half);
+  return { uris: [...before.uris, ...after.uris], gaps: [...before.gaps, ...after.gaps] };
+}
+
+/**
+ * Stores a record — \`head\` with each of \`lists\` ([name, items]) — whole, as
+ * \`text\` (else as \`textOf\` writes it), where the store takes it; else each
+ * list in pieces (\`storedPieces\`) and, in the record's place, the list of
+ * its parts to read in order ({ description, parts, not_stored? }). Answers
+ * { uri, gaps }: the gaps of what the store refused alone. Where it refuses
+ * the list of parts too, the first part stands in its place, with a gap.
+ */
+async function storedRecord({ head, lists, description, key, textOf = JSON.stringify, text = textOf({ ...head, ...Object.fromEntries(lists) }) }) {
+  const written = await storedAs(text, description, key);
+  if (written.uri !== undefined) return { uri: written.uri, gaps: [] };
+  const pieced = lists.filter(([, items]) => items.length > 0);
+  const parts = [];
+  const gaps = [];
+  for (const [name, items] of pieced.length === 0 ? lists.slice(0, 1) : pieced) {
+    const pieces = await storedPieces({ head, name, items, description, key, textOf });
+    parts.push(...pieces.uris);
+    gaps.push(...pieces.gaps);
+  }
+  const index = await storedAs(JSON.stringify({ description, parts, ...(gaps.length === 0 ? {} : { not_stored: gaps }) }), \`\${description}: its parts, read in order\`, key);
+  if (index.uri !== undefined) return { uri: index.uri, gaps };
+  return { uri: parts[0], gaps: [...gaps, pieceGap(\`the list of the parts of \${description}\`, index.refused)] };
+}
 
 async function inLanes(items, work) {
   const results = new Array(items.length);
@@ -14366,6 +14568,7 @@ const graph = {
 const saved = await storedAs(JSON.stringify(graph), \`\${index.corpus} / call graph\`, 0);
 /** Where the graph is stored whole: its URI, for each resource that names it. */
 const whole = saved.uri === undefined ? {} : { graph_uri: saved.uri };
+/** The gaps of a graph not stored whole, and of each piece of a slice the store refused alone. */
 const notStored = saved.refused === undefined ? [] : [notStoredGap('call graph', saved.refused, 'its overview and its slices, each object with its own,')];
 
 // The overview-first navigation: one small resource per object — the
@@ -14375,7 +14578,7 @@ const notStored = saved.refused === undefined ? [] : [notStoredGap('call graph',
 const objectOfUnit = (id) => (id.includes(' / ') ? id.slice(0, id.indexOf(' / ')) : id);
 const slices = new Map();
 const sliceOf = (object) => {
-  if (!slices.has(object)) slices.set(object, { object, in_corpus: false, units: 0, calls: [], called_by: [] });
+  if (!slices.has(object)) slices.set(object, { object, in_corpus: false, units: 0, nodes: [], calls: [], called_by: [] });
   return slices.get(object);
 };
 /** The gaps a slice shows: its object's, and those of the targets its units call. */
@@ -14385,6 +14588,7 @@ for (const node of graph.nodes) {
   const object = objectOfUnit(node.id);
   const slice = sliceOf(object);
   slice.units += 1;
+  slice.nodes.push(node);
   if (node.in_corpus !== false || objectIds.has(object)) slice.in_corpus = true;
   else if (node.unread) slice.unread = true;
   if (node.unread) addGap(object, unreadNodes.get(node.id));
@@ -14397,24 +14601,19 @@ for (const edge of graph.edges) {
   sliceOf(objectOfUnit(edge.to)).called_by.push(edge);
 }
 for (const each of unresolved) sliceOf(objectOfUnit(each.from)).calls.push({ ...each, unresolved: true });
-const sliceList = [...slices.values()].filter((slice) => slice.calls.length + slice.called_by.length > 0);
+// Each object's slice keeps its units (nodes) whole, those with no call
+// among them too; a slice the store refuses whole is stored in pieces.
+const sliceList = [...slices.values()];
 const sliceUris = await inLanes(sliceList, async (slice, key) => {
-  const written = await call(
-    'WriteResource',
-    {
-      kind: 'transfer',
-      text: JSON.stringify({
-        corpus: index.corpus,
-        ...whole,
-        ...slice,
-        ...(sliceGaps.has(slice.object) ? { gaps: gaps.filter((gap) => sliceGaps.get(slice.object).has(gap)) } : {}),
-      }),
-      description: \`\${index.corpus} / call graph of \${slice.object}: its calls and its callers\`,
-      mime_type: 'application/json',
-    },
+  const { nodes: sliceNodes, calls, called_by, ...rest } = slice;
+  const saved = await storedRecord({
+    head: { corpus: index.corpus, ...whole, ...rest, ...(sliceGaps.has(slice.object) ? { gaps: gaps.filter((gap) => sliceGaps.get(slice.object).has(gap)) } : {}) },
+    lists: [['nodes', sliceNodes], ['calls', calls], ['called_by', called_by]],
+    description: \`\${index.corpus} / call graph of \${slice.object}: its units, its calls and its callers\`,
     key,
-  );
-  return written.uri;
+  });
+  notStored.push(...saved.gaps);
+  return saved.uri;
 });
 const entries = sliceList.map((slice, at) => ({
   object: slice.object,
@@ -21646,6 +21845,51 @@ const notStoredGap = (what, refused, held) => ({
   message: \`the \${what}, whole, is not stored: \${refused}; \${held} hold all of it\`,
 });
 
+/** The gap of a piece of a record the store refused alone: it is left out. */
+const pieceGap = (what, refused) => ({ code: 'piece_not_stored', message: \`\${what} is not stored: \${refused}; it is left out\` });
+
+/**
+ * Stores \`items\`, the list \`name\` of a record, in pieces the store takes:
+ * each \`head\` with \`first\` and \`last\` (places in the list, from 1) and its
+ * items, as \`textOf\` writes it, halved where the store refuses it. Answers
+ * { uris, gaps }: the pieces' URIs in order, and a gap for each item the
+ * store refuses alone.
+ */
+async function storedPieces({ head, name, items, description, words = name, key, textOf = JSON.stringify }, first = 0) {
+  const last = first + items.length;
+  const written = await storedAs(textOf({ ...head, first: first + 1, last, [name]: items }), \`\${description}, \${words} \${first + 1} to \${last}\`, key);
+  if (written.uri !== undefined) return { uris: [written.uri], gaps: [] };
+  if (items.length < 2) return { uris: [], gaps: [pieceGap(items.length === 0 ? description : \`\${description}, \${words} \${first + 1}\`, written.refused)] };
+  const half = Math.ceil(items.length / 2);
+  const before = await storedPieces({ head, name, items: items.slice(0, half), description, words, key, textOf }, first);
+  const after = await storedPieces({ head, name, items: items.slice(half), description, words, key, textOf }, first + half);
+  return { uris: [...before.uris, ...after.uris], gaps: [...before.gaps, ...after.gaps] };
+}
+
+/**
+ * Stores a record — \`head\` with each of \`lists\` ([name, items]) — whole, as
+ * \`text\` (else as \`textOf\` writes it), where the store takes it; else each
+ * list in pieces (\`storedPieces\`) and, in the record's place, the list of
+ * its parts to read in order ({ description, parts, not_stored? }). Answers
+ * { uri, gaps }: the gaps of what the store refused alone. Where it refuses
+ * the list of parts too, the first part stands in its place, with a gap.
+ */
+async function storedRecord({ head, lists, description, key, textOf = JSON.stringify, text = textOf({ ...head, ...Object.fromEntries(lists) }) }) {
+  const written = await storedAs(text, description, key);
+  if (written.uri !== undefined) return { uri: written.uri, gaps: [] };
+  const pieced = lists.filter(([, items]) => items.length > 0);
+  const parts = [];
+  const gaps = [];
+  for (const [name, items] of pieced.length === 0 ? lists.slice(0, 1) : pieced) {
+    const pieces = await storedPieces({ head, name, items, description, key, textOf });
+    parts.push(...pieces.uris);
+    gaps.push(...pieces.gaps);
+  }
+  const index = await storedAs(JSON.stringify({ description, parts, ...(gaps.length === 0 ? {} : { not_stored: gaps }) }), \`\${description}: its parts, read in order\`, key);
+  if (index.uri !== undefined) return { uri: index.uri, gaps };
+  return { uri: parts[0], gaps: [...gaps, pieceGap(\`the list of the parts of \${description}\`, index.refused)] };
+}
+
 async function inLanes(items, work) {
   const results = new Array(items.length);
   let next = 0;
@@ -22372,6 +22616,7 @@ const graph = {
 const saved = await storedAs(JSON.stringify(graph), \`\${index.corpus} / dependency graph\`, 0);
 /** Where the graph is stored whole: its URI, for each resource that names it. */
 const whole = saved.uri === undefined ? {} : { graph_uri: saved.uri };
+/** The gaps of a graph not stored whole, and of each piece of a slice the store refused alone. */
 const notStored = saved.refused === undefined ? [] : [notStoredGap('dependency graph', saved.refused, 'its overview and its slices, each object with its own,')];
 
 // The overview-first navigation: one resource per object — the edges from
@@ -22383,20 +22628,20 @@ graph.edges.forEach((edge, at) => {
   slices.get(edge.to).used_by.push({ at, ...edge });
 });
 const sliceList = [...slices.values()].filter((slice) => slice.uses.length + slice.used_by.length > 0);
-const sliceUris = await inLanes(sliceList, async (slice, key) =>
-  (
-    await call(
-      'WriteResource',
-      {
-        kind: 'transfer',
-        text: JSON.stringify({ corpus: index.corpus, ...whole, ...slice, ...(gapsOf.has(slice.object) ? { gaps: gapsOf.get(slice.object) } : {}) }),
-        description: \`\${index.corpus} / dependency graph of \${slice.object}: what it uses and what uses it\`,
-        mime_type: 'application/json',
-      },
-      key,
-    )
-  ).uri,
-);
+// A slice the store refuses whole is stored in pieces.
+const sliceUris = await inLanes(sliceList, async (slice, key) => {
+  const own = gapsOf.has(slice.object) ? { gaps: gapsOf.get(slice.object) } : {};
+  const { uses, used_by, ...rest } = slice;
+  const saved = await storedRecord({
+    head: { corpus: index.corpus, ...whole, ...rest, ...own },
+    lists: [['uses', uses], ['used_by', used_by]],
+    text: JSON.stringify({ corpus: index.corpus, ...whole, ...slice, ...own }),
+    description: \`\${index.corpus} / dependency graph of \${slice.object}: what it uses and what uses it\`,
+    key,
+  });
+  notStored.push(...saved.gaps);
+  return saved.uri;
+});
 const sliceAt = new Map(sliceList.map((slice, at) => [slice.object, { uri: sliceUris[at], uses: slice.uses.length, used_by: slice.used_by.length }]));
 const overview = await call(
   'WriteResource',
@@ -23878,18 +24123,23 @@ function gapsInWords(gaps, own) {
   return said;
 }
 
+/** The lists of the reverse dependency graph a part may hold a piece of. */
+const GRAPH_LISTS = new Set(['nodes', 'edges', 'gaps']);
+
 /**
  * The reverse dependency graph the run \`impact\` stored: read whole where it
  * is stored whole; else its parts in order, the record without its uses
- * first, then the uses of each next part.
+ * first (or without its nodes, gaps and uses), then the pieces of each list,
+ * each list joined in order; a list with no item has no piece.
  */
 async function reverseGraphOf(impact) {
   if (impact.graph_uri !== undefined) return stored(impact.graph_uri);
-  const [head, ...rest] = impact.graph_parts;
-  const graph = await stored(head);
-  const edges = [];
-  for (const uri of rest) edges.push(...(await stored(uri)).edges);
-  return { ...graph, edges };
+  const graph = Object.fromEntries([...GRAPH_LISTS].map((name) => [name, []]));
+  for (const uri of impact.graph_parts) {
+    const { first: _first, last: _last, ...part } = await stored(uri);
+    for (const [name, value] of Object.entries(part)) graph[name] = GRAPH_LISTS.has(name) ? [...graph[name], ...value] : value;
+  }
+  return graph;
 }
 
 /**
@@ -24610,18 +24860,22 @@ async function stored(uri) {
  * The dependency graph the run \`graphRun\` stored ({ nodes, edges }): read
  * whole where it is stored whole; else put together from its overview and
  * its slices, each edge from the slice of the object it starts at, in the
- * graph's order.
+ * graph's order; a slice stored in pieces is read piece by piece.
  */
 async function dependencyGraphOf(graphRun) {
   if (graphRun.graph_uri !== undefined) return stored(graphRun.graph_uri);
   const overview = await stored(graphRun.overview_uri);
   const sliced = overview.objects.filter((object) => object.slice !== null);
   const slices = [];
-  for (const object of sliced) slices.push(await stored(object.slice.uri));
+  for (const object of sliced) {
+    const slice = await stored(object.slice.uri);
+    if (slice.parts === undefined) slices.push(slice);
+    else for (const uri of slice.parts) slices.push(await stored(uri));
+  }
   return {
     nodes: overview.objects.map(({ slice, ...node }) => node),
     edges: slices
-      .flatMap((slice) => slice.uses)
+      .flatMap((slice) => slice.uses ?? [])
       .sort((a, b) => a.at - b.at)
       .map(({ at, ...edge }) => edge),
   };
@@ -25043,7 +25297,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges, each next { first, last, edges }, the edges first to last of it. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -25122,14 +25376,6 @@ const notStoredGap = (what, refused, held) => ({
  * refuses it, its two halves the same way: the URIs in order. A single edge
  * the store refuses is an error.
  */
-async function edgeParts(edges, first = 0) {
-  const last = first + edges.length;
-  const written = await storedAs(JSON.stringify({ targets: label, first: first + 1, last, edges }), \`\${label} / reverse dependency graph, uses \${first + 1} to \${last}\`, 0);
-  if (written.uri !== undefined) return [written.uri];
-  if (edges.length < 2) throw new Error(\`WriteResource refused a use of the reverse dependency graph: \${written.refused}\`);
-  const half = Math.ceil(edges.length / 2);
-  return [...(await edgeParts(edges.slice(0, half), first)), ...(await edgeParts(edges.slice(half), first + half))];
-}
 
 /** The data of \`tool\`'s answer: the structured data, else its text as JSON. Throws on an error. */
 function dataOf(tool, answer) {
@@ -25148,6 +25394,51 @@ function dataOf(tool, answer) {
 const call = async (tool, input, key) => dataOf(tool, await mcp.call(tool, input, { session: key }));
 
 /** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+/** The gap of a piece of a record the store refused alone: it is left out. */
+const pieceGap = (what, refused) => ({ code: 'piece_not_stored', message: \`\${what} is not stored: \${refused}; it is left out\` });
+
+/**
+ * Stores \`items\`, the list \`name\` of a record, in pieces the store takes:
+ * each \`head\` with \`first\` and \`last\` (places in the list, from 1) and its
+ * items, as \`textOf\` writes it, halved where the store refuses it. Answers
+ * { uris, gaps }: the pieces' URIs in order, and a gap for each item the
+ * store refuses alone.
+ */
+async function storedPieces({ head, name, items, description, words = name, key, textOf = JSON.stringify }, first = 0) {
+  const last = first + items.length;
+  const written = await storedAs(textOf({ ...head, first: first + 1, last, [name]: items }), \`\${description}, \${words} \${first + 1} to \${last}\`, key);
+  if (written.uri !== undefined) return { uris: [written.uri], gaps: [] };
+  if (items.length < 2) return { uris: [], gaps: [pieceGap(items.length === 0 ? description : \`\${description}, \${words} \${first + 1}\`, written.refused)] };
+  const half = Math.ceil(items.length / 2);
+  const before = await storedPieces({ head, name, items: items.slice(0, half), description, words, key, textOf }, first);
+  const after = await storedPieces({ head, name, items: items.slice(half), description, words, key, textOf }, first + half);
+  return { uris: [...before.uris, ...after.uris], gaps: [...before.gaps, ...after.gaps] };
+}
+
+/**
+ * Stores a record — \`head\` with each of \`lists\` ([name, items]) — whole, as
+ * \`text\` (else as \`textOf\` writes it), where the store takes it; else each
+ * list in pieces (\`storedPieces\`) and, in the record's place, the list of
+ * its parts to read in order ({ description, parts, not_stored? }). Answers
+ * { uri, gaps }: the gaps of what the store refused alone. Where it refuses
+ * the list of parts too, the first part stands in its place, with a gap.
+ */
+async function storedRecord({ head, lists, description, key, textOf = JSON.stringify, text = textOf({ ...head, ...Object.fromEntries(lists) }) }) {
+  const written = await storedAs(text, description, key);
+  if (written.uri !== undefined) return { uri: written.uri, gaps: [] };
+  const pieced = lists.filter(([, items]) => items.length > 0);
+  const parts = [];
+  const gaps = [];
+  for (const [name, items] of pieced.length === 0 ? lists.slice(0, 1) : pieced) {
+    const pieces = await storedPieces({ head, name, items, description, key, textOf });
+    parts.push(...pieces.uris);
+    gaps.push(...pieces.gaps);
+  }
+  const index = await storedAs(JSON.stringify({ description, parts, ...(gaps.length === 0 ? {} : { not_stored: gaps }) }), \`\${description}: its parts, read in order\`, key);
+  if (index.uri !== undefined) return { uri: index.uri, gaps };
+  return { uri: parts[0], gaps: [...gaps, pieceGap(\`the list of the parts of \${description}\`, index.refused)] };
+}
+
 async function inLanes(items, work) {
   const results = new Array(items.length);
   let next = 0;
@@ -26825,6 +27116,9 @@ function pieceOf(head, uses) {
   return \`\${opened.slice(0, -1)},"uses":[\\n\${uses.map((use) => JSON.stringify(use)).join(',\\n')}\\n]}\`;
 }
 
+/** A piece of uses as \`storedRecord\` divides it: \`head\` and its uses, written as \`pieceOf\` writes them. */
+const usesRecord = (head, uses) => ({ head, lists: [['uses', uses]], textOf: ({ uses: listed, ...rest }) => pieceOf(rest, listed) });
+
 /** What a list of uses counts: its users and its uses. */
 const countsOf = (uses) => ({
   users: new Set(uses.map((use) => JSON.stringify([use.type, use.function_group ?? use.component, use.name]))).size,
@@ -26836,7 +27130,7 @@ const pieces = [];
 const usedTargets = [...usesOf].map(([key, uses]) => {
   const { type, name, depth } = nodes.get(key);
   const target = { type, ...namedParts(type, name) };
-  const whole = { text: pieceOf({ target }, uses), description: \`\${key} / uses: each with its line of code\` };
+  const whole = { text: pieceOf({ target }, uses), record: usesRecord({ target }, uses), description: \`\${key} / uses: each with its line of code\` };
   pieces.push(whole);
   const byPackage = new Map();
   for (const use of uses) {
@@ -26847,7 +27141,7 @@ const usedTargets = [...usesOf].map(([key, uses]) => {
     byPackage.size === 1
       ? []
       : [...byPackage].map(([name, part]) => {
-          const piece = { text: pieceOf({ target, package: name }, part), description: \`\${key} / uses in package \${name ?? 'not known'}: each with its line of code\` };
+          const piece = { text: pieceOf({ target, package: name }, part), record: usesRecord({ target, package: name }, part), description: \`\${key} / uses in package \${name ?? 'not known'}: each with its line of code\` };
           pieces.push(piece);
           return { package: name, ...countsOf(part), piece };
         });
@@ -26855,27 +27149,47 @@ const usedTargets = [...usesOf].map(([key, uses]) => {
 });
 
 const gapsPiece =
-  graph.gaps.length === 0 ? undefined : { text: JSON.stringify({ targets: label, gaps: graph.gaps }), description: \`\${label} / gaps of the where-used: what is missing and why\` };
+  graph.gaps.length === 0
+    ? undefined
+    : { text: JSON.stringify({ targets: label, gaps: graph.gaps }), record: { head: { targets: label }, lists: [['gaps', graph.gaps]] }, description: \`\${label} / gaps of the where-used: what is missing and why\` };
 const graphPiece = { text: JSON.stringify(graph), description: \`\${label} / reverse dependency graph\` };
 pieces.push(...(gapsPiece === undefined ? [] : [gapsPiece]));
 
-/** Writes a piece on \`key\` and keeps its URI in it. */
+/** The gaps of the record not stored whole, and of each piece the store refused alone. */
+const notStored = [];
+/** Writes a piece on \`key\` — whole, else in pieces (\`storedRecord\`) — and keeps its URI in it. */
 async function write(piece, key) {
-  const { uri } = await call('WriteResource', { kind: 'transfer', text: piece.text, description: piece.description, mime_type: 'application/json' }, key);
-  piece.uri = uri;
+  const saved = await storedRecord({ ...piece.record, text: piece.text, description: piece.description, key });
+  piece.uri = saved.uri;
+  notStored.push(...saved.gaps);
 }
 await inLanes(pieces, write);
 // The record whole, or, where the store refuses it, in parts: the record
-// without its edges first, then its edges in parts the store takes.
+// without its edges first, then its edges in parts the store takes; where
+// it refuses that too, the record without its nodes, its gaps and its
+// edges, then each of those lists in parts.
 const savedGraph = await storedAs(graphPiece.text, graphPiece.description, 0);
 graphPiece.uri = savedGraph.uri;
-const notStored = savedGraph.refused === undefined ? [] : [notStoredGap('reverse dependency graph', savedGraph.refused, 'its parts, read in order,')];
+if (savedGraph.refused !== undefined) notStored.unshift(notStoredGap('reverse dependency graph', savedGraph.refused, 'its parts, read in order,'));
 let graphParts;
 if (savedGraph.refused !== undefined) {
   const { edges: _edges, ...head } = graph;
   const headPart = await storedAs(JSON.stringify(head), \`\${label} / reverse dependency graph without its uses\`, 0);
-  if (headPart.uri === undefined) throw new Error(\`WriteResource refused the reverse dependency graph without its uses: \${headPart.refused}\`);
-  graphParts = [headPart.uri, ...(graph.edges.length === 0 ? [] : await edgeParts(graph.edges))];
+  const lists = [['edges', graph.edges]];
+  graphParts = headPart.uri === undefined ? [] : [headPart.uri];
+  if (headPart.uri === undefined) {
+    const { nodes: graphNodes, gaps: graphGaps, ...rest } = head;
+    const restPart = await storedAs(JSON.stringify(rest), \`\${label} / reverse dependency graph without its nodes, gaps and uses\`, 0);
+    if (restPart.uri === undefined) notStored.push(pieceGap(\`\${label} / reverse dependency graph without its nodes, gaps and uses\`, restPart.refused));
+    else graphParts.push(restPart.uri);
+    lists.unshift(['nodes', graphNodes], ['gaps', graphGaps]);
+  }
+  for (const [name, items] of lists) {
+    if (items.length === 0) continue;
+    const pieces = await storedPieces({ head: { targets: label }, name, items, description: \`\${label} / reverse dependency graph\`, words: name === 'edges' ? 'uses' : name, key: 0 });
+    graphParts.push(...pieces.uris);
+    notStored.push(...pieces.gaps);
+  }
 }
 /** Where the record is read: its URI, else the first of its parts. */
 const recordUri = graphPiece.uri ?? graphParts[0];
@@ -26884,17 +27198,16 @@ const single = usedTargets.length === 1 ? usedTargets[0] : undefined;
 let overview;
 if (usedTargets.length > 1 || usedTargets.some((target) => target.packages.length > 0)) {
   const unused = facts.listed.filter((key) => !usesOf.has(key));
+  const used = usedTargets.map(({ key: _key, whole, packages, ...target }) => ({
+    ...target,
+    uri: whole.uri,
+    characters: whole.text.length,
+    ...(packages.length === 0 ? {} : { packages: packages.map(({ piece, ...each }) => ({ ...each, uri: piece.uri, characters: piece.text.length })) }),
+  }));
+  const named = unused.length === 0 ? {} : { no_user_named: unused };
   overview = {
-    text: JSON.stringify({
-      targets: label,
-      used: usedTargets.map(({ key: _key, whole, packages, ...target }) => ({
-        ...target,
-        uri: whole.uri,
-        characters: whole.text.length,
-        ...(packages.length === 0 ? {} : { packages: packages.map(({ piece, ...each }) => ({ ...each, uri: piece.uri, characters: piece.text.length })) }),
-      })),
-      ...(unused.length === 0 ? {} : { no_user_named: unused }),
-    }),
+    text: JSON.stringify({ targets: label, used, ...named }),
+    record: { head: { targets: label, ...named }, lists: [['used', used]] },
     description: \`\${label} / uses overview: each object with the URI of its uses, whole and by package\`,
   };
   await write(overview, 0);
@@ -26936,7 +27249,8 @@ return {
   ...(single === undefined ? {} : { uses_uri: single.whole.uri }),
   ...(overview === undefined ? {} : { overview_uri: overview.uri }),
   ...(gapsPiece === undefined ? {} : { gaps_uri: gapsPiece.uri }),
-  ...(graphParts === undefined ? { graph_uri: graphPiece.uri } : { graph_parts: graphParts, not_stored: notStored }),
+  ...(graphParts === undefined ? { graph_uri: graphPiece.uri } : { graph_parts: graphParts }),
+  ...(notStored.length === 0 ? {} : { not_stored: notStored }),
   targets: roots.length,
   users: userCount,
   edges: edges.length,
@@ -36405,6 +36719,7 @@ overview, and counts. Read the overview first, \`<corpus> / dependency graph ove
 \`incomplete_units\`. A slice, \`<corpus> / dependency graph of <TYPE> <NAME>\`, holds the node, \`uses\`
 (the edges from it), \`used_by\` (the edges to it) and its \`gaps\`; each edge has \`at\`, its place among
 the graph's edges. The overview and the slices hold the whole graph, so no reader needs it whole.
+A slice the store refuses whole is stored in pieces (see "A record in pieces" under \`impact\`).
 
 It writes \`<corpus> / dependency graph\`: JSON \`{ corpus, index_uri, nodes, edges,
 incomplete_units, gaps }\` — a node read whole has its \`units\` by kind, counted, and a class or an
@@ -36447,10 +36762,13 @@ are written as always. Read the overview first: each object of the corpus with i
 calls and its callers counted, the number of its parts not read (\`gaps\`) and the URI of its slice;
 \`unread\`, the objects it calls that the corpus could not read, each with its slice and its gaps; and
 \`outside_uri\`, the objects it calls outside the corpus, each with its slice. A slice is
-\`<corpus> / call graph of <TYPE> <OBJECT>: its calls and its callers\` — JSON
-\`{ object, units, calls, called_by, unread?, gaps? }\`, the edges from its units and to them
-(unresolved calls and calls of an unread target marked), \`gaps\` what was not read of it and of what
-it calls. "Who calls X" is one read of X's slice, not of the whole graph.
+\`<corpus> / call graph of <TYPE> <OBJECT>: its units, its calls and its callers\` — JSON
+\`{ object, units, nodes, calls, called_by, unread?, gaps? }\`: \`nodes\` its units as the graph records
+them (\`implementation\`, \`searched_to\` and the other members of a node), every object with a unit
+having its slice, one whose units call nothing and are called by none too; the edges from its units
+and to them (unresolved calls and calls of an unread target marked), \`gaps\` what was not read of it
+and of what it calls. "Who calls X" is one read of X's slice, not of the whole graph. A slice the
+store refuses whole is stored in pieces (see "A record in pieces" under \`impact\`).
 
 It writes \`<corpus> / call graph\`: JSON \`{ corpus, index_uri, nodes, edges, unresolved,
 incomplete_units, gaps }\`, \`gaps\` what the corpus could not read, as its index lists it. A node is a unit, \`{ id, object_type, object_name, level, part, uri, in_corpus,
@@ -36661,10 +36979,20 @@ characters. Where it is there, \`stored_in\` and \`next\` send to it first, then
 needed; the whole list is the source for a script, or for a table a script makes. \`gaps_uri\`, where
 something is missing, lists what and why. Read the uses or the overview; the graph is for a script.
 
+A record in pieces: a list of uses, the gaps or the overview the store refuses whole for its bound
+of one resource is stored in pieces — at its URI, \`{ description, parts, not_stored? }\`, the URIs
+of its pieces in order, each the record's other members with \`first\`, \`last\` and its list's items
+from \`first\` to \`last\`, halved until the store takes each (a list with no item has no piece); an
+item the store refuses alone is left out, with the gap \`piece_not_stored\` naming it in
+\`not_stored\` of the answer and of that list of parts. A slice of \`call-graph\` and of
+\`dependency-graph\` is stored so too.
+
 It also writes the whole record, \`<targets> / reverse dependency graph\` (\`graph_uri\`), \`<targets>\` the
 corpus's name or the first target — where the store refuses it whole for its bound of one resource,
-in parts instead (\`graph_parts\`, in order: the record without its \`edges\`, then \`{ first, last,
-edges }\` parts, halved until the store takes each), with the gap \`graph_not_stored\` in \`not_stored\`: JSON \`{ targets, development, lines, nodes, edges, gaps, by_depth }\` (\`lines\`: how the lines were
+in parts instead (\`graph_parts\`, in order: the record without its \`edges\` — where the store refuses
+that too, without its \`nodes\`, \`gaps\` and \`edges\`, then \`{ first, last, nodes }\` and \`{ first, last,
+gaps }\` parts —, then \`{ first, last, edges }\` parts, halved until the store takes each; an item it
+refuses alone is left out, with the gap \`piece_not_stored\`), with the gap \`graph_not_stored\` in \`not_stored\`: JSON \`{ targets, development, lines, nodes, edges, gaps, by_depth }\` (\`lines\`: how the lines were
 found, in words; \`by_depth\`: the targets and users of each hop). A node is \`{ id, type, name, package, depth,
 in_development, boundary }\`, a part of a Web Dynpro component named \`<COMPONENT>|<NAME>\`; an edge is
 \`{ target, user, package, include, line, line_in_element?, statement, element, found_by }\`, one per line a user uses

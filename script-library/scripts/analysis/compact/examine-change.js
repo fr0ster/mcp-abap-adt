@@ -299,18 +299,23 @@ function gapsInWords(gaps, own) {
   return said;
 }
 
+/** The lists of the reverse dependency graph a part may hold a piece of. */
+const GRAPH_LISTS = new Set(['nodes', 'edges', 'gaps']);
+
 /**
  * The reverse dependency graph the run `impact` stored: read whole where it
  * is stored whole; else its parts in order, the record without its uses
- * first, then the uses of each next part.
+ * first (or without its nodes, gaps and uses), then the pieces of each list,
+ * each list joined in order; a list with no item has no piece.
  */
 async function reverseGraphOf(impact) {
   if (impact.graph_uri !== undefined) return stored(impact.graph_uri);
-  const [head, ...rest] = impact.graph_parts;
-  const graph = await stored(head);
-  const edges = [];
-  for (const uri of rest) edges.push(...(await stored(uri)).edges);
-  return { ...graph, edges };
+  const graph = Object.fromEntries([...GRAPH_LISTS].map((name) => [name, []]));
+  for (const uri of impact.graph_parts) {
+    const { first: _first, last: _last, ...part } = await stored(uri);
+    for (const [name, value] of Object.entries(part)) graph[name] = GRAPH_LISTS.has(name) ? [...graph[name], ...value] : value;
+  }
+  return graph;
 }
 
 /**

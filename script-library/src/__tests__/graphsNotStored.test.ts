@@ -16,6 +16,7 @@ import type {
   McpResult,
 } from '../../../script-runs/src/runner/wire';
 import { FixtureServer, PACKAGE, TRANSPORT } from './fixtures/analysisCorpus';
+import { WorldServer } from './fixtures/sourceWorld';
 import {
   codeOf,
   listOf,
@@ -51,6 +52,33 @@ function overBound(given: JsonObject): boolean {
   );
 }
 
+/**
+ * The lists a record's write holds items of, by what its description names;
+ * undefined for a write of no such record (a list of parts among them).
+ */
+function listsOf(description: string): readonly string[] | undefined {
+  if (description.endsWith(': its parts, read in order')) return undefined;
+  if (description.includes(' / call graph of '))
+    return ['nodes', 'calls', 'called_by'];
+  if (description.includes(' / dependency graph of '))
+    return ['uses', 'used_by'];
+  if (description.includes(' / uses overview')) return ['used'];
+  if (description.includes(' / uses')) return ['uses'];
+  if (description.includes(' / gaps of the where-used')) return ['gaps'];
+  if (description.includes(' / reverse dependency graph'))
+    return ['nodes', 'edges', 'gaps'];
+  return undefined;
+}
+
+/** How many items the lists `lists` of the record `given` writes hold together. */
+function itemsOf(given: JsonObject, lists: readonly string[]): number {
+  const record = objectOf(JSON.parse(String(given.text)));
+  return lists.reduce(
+    (count, list) => count + listOf(record[list] ?? []).length,
+    0,
+  );
+}
+
 const isRun = (name: string): boolean =>
   name === 'RunScript' || name === 'HandlerScriptRun';
 
@@ -67,6 +95,18 @@ class GraphServer extends FixtureServer {
     private readonly down = false,
   ) {
     super();
+  }
+  /** The store refuses a slice, a list of uses and a record's head holding more than one item. */
+  pieces = false;
+  /** The store refuses a write of such a record whose text holds this. */
+  lost: string | undefined;
+  /** Whether the store refuses the record `given` with `pieces` or `lost`. */
+  private refusesPiece(given: JsonObject): boolean {
+    const lists = listsOf(String(given.description ?? ''));
+    if (lists === undefined) return false;
+    if (this.lost !== undefined && String(given.text).includes(this.lost))
+      return true;
+    return this.pieces && itemsOf(given, lists) > 1;
   }
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
     const given = objectOf(args);
@@ -115,7 +155,11 @@ class GraphServer extends FixtureServer {
         }),
       });
     }
-    if (this.bounded && name === 'WriteResource' && overBound(given)) {
+    if (
+      this.bounded &&
+      name === 'WriteResource' &&
+      (overBound(given) || this.refusesPiece(given))
+    ) {
       return {
         isError: true,
         content: [
@@ -185,6 +229,62 @@ function slicesOf(server: FixtureServer, overview: JsonObject): JsonObject[] {
     .filter((object) => object.slice !== null)
     .map((object) => stored(server, objectOf(object.slice).uri));
 }
+
+/**
+ * The record stored at `uri`: whole, or joined from its parts in order —
+ * each list of `lists` joined (one with no item has no part: empty), every
+ * other member as the parts give it, the places of a part (`first`, `last`)
+ * left out.
+ */
+function joined(
+  server: FixtureServer,
+  uri: JsonValue | undefined,
+  lists: readonly string[],
+): JsonObject {
+  const read = stored(server, uri);
+  if (read.parts === undefined) return read;
+  const whole: JsonObject = Object.fromEntries(lists.map((list) => [list, []]));
+  for (const part of listOf(read.parts)) {
+    const { first: _first, last: _last, ...rest } = stored(server, part);
+    for (const [key, value] of Object.entries(rest)) {
+      const before = whole[key];
+      whole[key] =
+        lists.includes(key) && Array.isArray(before) && Array.isArray(value)
+          ? [...before, ...value]
+          : value;
+    }
+  }
+  return whole;
+}
+
+/** Whether the resource at `uri` is a record stored in parts. */
+const inParts = (server: FixtureServer, uri: JsonValue | undefined) =>
+  stored(server, uri).parts !== undefined;
+
+/** A call-graph run on the package's corpus: its answer, overview and the URI of each object's slice. */
+async function callGraphOf(server: GraphServer, set: SetName) {
+  const corpus = await scriptOn(set, server, 'corpus', { package: PACKAGE });
+  const answer = await scriptOn(set, server, 'call-graph', {
+    index: String(corpus.index_uri),
+  });
+  const overview = stored(server, answer.overview_uri);
+  const outside = stored(server, overview.outside_uri);
+  const sliceUris = [
+    ...listOf(overview.objects),
+    ...listOf(overview.unread),
+    ...listOf(outside.objects),
+  ].map((entry) => objectOf(entry).uri);
+  return { server, answer, overview, sliceUris };
+}
+
+const CALL_LISTS = ['nodes', 'calls', 'called_by'];
+const USE_LISTS = ['uses', 'used_by'];
+
+/** The gap of an item the store refused alone, as the scripts give it. */
+const pieceGapOf = (what: string) => ({
+  code: 'piece_not_stored',
+  message: `${what} is not stored: ${TOO_LARGE_WORDS}; it is left out`,
+});
 
 const notStoredOf = (what: string) => [
   {
@@ -305,6 +405,209 @@ for (const set of SETS) {
       );
     });
 
+    it('call-graph: every unit is in the slice of its object with all it records, one with no call among them', async () => {
+      const server = new GraphServer(set, false);
+      const { answer, sliceUris } = await callGraphOf(server, set);
+      const graph = stored(server, answer.graph_uri);
+      const sliced = sliceUris.flatMap((uri) =>
+        listOf(stored(server, uri).nodes),
+      );
+      const byId = (a: JsonValue, b: JsonValue) =>
+        String(objectOf(a).id).localeCompare(String(objectOf(b).id));
+      assert.deepEqual(
+        [...sliced].sort(byId),
+        [...listOf(graph.nodes)].sort(byId),
+      );
+      // A unit no call reaches and that calls nothing is kept too.
+      const ends = new Set(
+        listOf(graph.edges).flatMap((edge) => [
+          String(objectOf(edge).from),
+          String(objectOf(edge).to),
+        ]),
+      );
+      assert.ok(
+        listOf(graph.nodes).some(
+          (node) => !ends.has(String(objectOf(node).id)),
+        ),
+        'a unit with no call',
+      );
+    });
+
+    it('call-graph: an object whose units call nothing and are called by none has its slice, its units in it', async () => {
+      const server = new WorldServer([
+        {
+          type: 'PROG/P',
+          name: 'ZLONE',
+          sources: [
+            { text: "REPORT zlone.\nSTART-OF-SELECTION.\n  WRITE 'x'.\n" },
+          ],
+        },
+      ]);
+      const corpus = await scriptOn(set, server, 'corpus', {
+        objects: [{ type: 'PROG', name: 'ZLONE' }],
+      });
+      const answer = await scriptOn(set, server, 'call-graph', {
+        index: String(corpus.index_uri),
+      });
+      const graph = stored(server, answer.graph_uri);
+      const [entry, ...others] = listOf(
+        stored(server, answer.overview_uri).objects,
+      ).map(objectOf);
+      assert.deepEqual(others, []);
+      assert.equal(entry?.object, 'PROG ZLONE');
+      assert.deepEqual(stored(server, entry?.uri).nodes, graph.nodes);
+      assert.ok(listOf(graph.nodes).length > 0);
+      assert.deepEqual(graph.edges, []);
+    });
+
+    it('call-graph: a slice the store refuses whole is stored in pieces that join to it', async () => {
+      const whole = await callGraphOf(new GraphServer(set, false), set);
+      const server = new GraphServer(set, true);
+      server.pieces = true;
+      const pieced = await callGraphOf(server, set);
+      assert.ok(pieced.sliceUris.some((uri) => inParts(server, uri)));
+      assert.deepEqual(
+        withoutUris(
+          pieced.sliceUris.map((uri) => joined(server, uri, CALL_LISTS)),
+        ),
+        withoutUris(whole.sliceUris.map((uri) => stored(whole.server, uri))),
+      );
+      assert.deepEqual(pieced.answer.not_stored, notStoredOf('call graph'));
+    });
+
+    it('dependency-graph: a slice the store refuses whole is stored in pieces that join to it; an item it refuses alone is a gap, and the run goes on', async () => {
+      const whole = await dependencyOf(set, false);
+      const server = new GraphServer(set, true);
+      server.pieces = true;
+      server.lost = '"at":0,';
+      const corpus = await scriptOn(set, server, 'corpus', { root: ROOT });
+      const answer = await scriptOn(set, server, 'dependency-graph', {
+        index: String(corpus.index_uri),
+      });
+      const overview = stored(server, answer.overview_uri);
+      // The bounded store gives the overview's objects in the other order.
+      const uris = [...listOf(overview.objects)]
+        .reverse()
+        .map(objectOf)
+        .filter((object) => object.slice !== null)
+        .map((object) => objectOf(object.slice).uri);
+      assert.ok(uris.some((uri) => inParts(server, uri)));
+      // The first use of the graph is lost twice: in the slice of what
+      // uses and of what is used.
+      const graph = stored(whole.server, whole.answer.graph_uri);
+      const first = objectOf(listOf(graph.edges)[0] ?? null);
+      const places = slicesOf(whole.server, whole.overview).flatMap((slice) =>
+        USE_LISTS.flatMap((list) => {
+          const at = listOf(slice[list]).findIndex(
+            (edge) => objectOf(edge).at === 0,
+          );
+          return at === -1
+            ? []
+            : [
+                `${String(whole.overview.corpus)} / dependency graph of ${String(slice.object)}: what it uses and what uses it, ${list} ${at + 1}`,
+              ];
+        }),
+      );
+      assert.deepEqual(places.length, 2, JSON.stringify(first));
+      const [graphGap, ...pieceGaps] = listOf(answer.not_stored);
+      assert.deepEqual([graphGap], notStoredOf('dependency graph'));
+      const message = (gap: JsonValue) => String(objectOf(gap).message);
+      assert.deepEqual(
+        [...pieceGaps].sort((a, b) => message(a).localeCompare(message(b))),
+        places
+          .map(pieceGapOf)
+          .sort((a, b) => a.message.localeCompare(b.message)),
+      );
+      const without = (slice: JsonObject) =>
+        Object.fromEntries(
+          Object.entries(slice).map(([key, value]) => [
+            key,
+            USE_LISTS.includes(key)
+              ? listOf(value ?? []).filter((edge) => objectOf(edge).at !== 0)
+              : value,
+          ]),
+        );
+      assert.deepEqual(
+        withoutUris(uris.map((uri) => joined(server, uri, USE_LISTS))),
+        withoutUris(
+          slicesOf(whole.server, whole.overview).map((slice) => without(slice)),
+        ),
+      );
+    });
+
+    it('impact: its lists of uses and the record without its uses, refused whole, are stored in pieces; a use refused alone is a gap', async () => {
+      const runs = [];
+      for (const pieces of [false, true]) {
+        const server = new GraphServer(set, pieces);
+        server.pieces = pieces;
+        const corpus = await scriptOn(set, server, 'corpus', { root: ROOT });
+        runs.push({
+          server,
+          answer: await scriptOn(set, server, 'impact', {
+            index: String(corpus.index_uri),
+          }),
+        });
+      }
+      const [whole, pieced] = runs;
+      assert.ok(whole !== undefined && pieced !== undefined);
+      const graph = stored(whole.server, whole.answer.graph_uri);
+      const overviews = [whole, pieced].map(({ server, answer }) =>
+        joined(server, answer.overview_uri, ['used']),
+      );
+      assert.ok(inParts(pieced.server, pieced.answer.overview_uri));
+      assert.deepEqual(
+        withoutUris(overviews[1] ?? null),
+        withoutUris(overviews[0] ?? null),
+      );
+      const usesOf = (run: typeof whole, overview: JsonObject | undefined) =>
+        listOf(overview?.used ?? []).map((entry) =>
+          joined(run.server, objectOf(entry).uri, ['uses']),
+        );
+      assert.deepEqual(
+        usesOf(pieced, overviews[1]),
+        usesOf(whole, overviews[0]),
+      );
+      // The record: its head, its nodes, its gaps and its uses in parts.
+      const parts = listOf(pieced.answer.graph_parts).map((uri) =>
+        stored(pieced.server, uri),
+      );
+      assert.ok(parts.length > listOf(graph.edges).length + 1);
+      const record: JsonObject = {};
+      for (const part of parts) {
+        const { first: _first, last: _last, ...rest } = part;
+        for (const [key, value] of Object.entries(rest)) {
+          const before = record[key];
+          record[key] =
+            Array.isArray(before) && Array.isArray(value)
+              ? [...before, ...value]
+              : value;
+        }
+      }
+      assert.deepEqual(record, graph);
+      assert.deepEqual(pieced.answer.not_stored, [
+        {
+          code: 'graph_not_stored',
+          message: `the reverse dependency graph, whole, is not stored: ${TOO_LARGE_WORDS}; its parts, read in order, hold all of it`,
+        },
+      ]);
+      // A use the store refuses alone.
+      const server = new GraphServer(set, true);
+      server.lost = JSON.stringify(listOf(graph.edges)[0]);
+      const corpus = await scriptOn(set, server, 'corpus', { root: ROOT });
+      const answer = await scriptOn(set, server, 'impact', {
+        index: String(corpus.index_uri),
+      });
+      const gaps = listOf(answer.not_stored).map(objectOf);
+      assert.equal(gaps.length, 2);
+      assert.equal(gaps[1]?.code, 'piece_not_stored');
+      assert.ok(
+        String(gaps[1]?.message).endsWith(
+          ` / reverse dependency graph, uses 1 is not stored: ${TOO_LARGE_WORDS}; it is left out`,
+        ),
+        String(gaps[1]?.message),
+      );
+    });
+
     for (const script of ['call-graph', 'dependency-graph', 'impact']) {
       it(`${script}: any other refusal of the store ends the run`, async () => {
         const server = new GraphServer(set, false, true);
@@ -362,23 +665,28 @@ for (const set of SETS) {
       { root: ROOT },
       { targets: [{ type: 'CLAS', name: 'ZCL_FIX_B' }] },
     ]) {
-      it(`examine-change (${JSON.stringify(args)}): the same facts from the parts as from the whole record`, async () => {
+      it(`examine-change (${JSON.stringify(args)}): the same facts from the parts as from the whole record, the record's head and its lists in pieces too`, async () => {
         const answers = [];
-        for (const bounded of [false, true]) {
-          answers.push(
-            await scriptOn(
-              set,
-              new GraphServer(set, bounded),
-              'examine-change',
-              args,
-            ),
-          );
+        for (const [bounded, pieces] of [
+          [false, false],
+          [true, false],
+          [true, true],
+        ] as const) {
+          const server = new GraphServer(set, bounded);
+          server.pieces = pieces;
+          answers.push(await scriptOn(set, server, 'examine-change', args));
         }
-        const [whole, refused] = answers;
-        assert.ok(whole !== undefined && refused !== undefined);
+        const [whole, refused, pieced] = answers;
+        assert.ok(
+          whole !== undefined && refused !== undefined && pieced !== undefined,
+        );
         assert.ok(objectOf(whole.facts).direct_users !== undefined);
         assert.deepEqual(
           withoutUris(refused.facts ?? null),
+          withoutUris(whole.facts ?? null),
+        );
+        assert.deepEqual(
+          withoutUris(pieced.facts ?? null),
           withoutUris(whole.facts ?? null),
         );
         assert.equal(typeof whole.graph_uri, 'string');
@@ -388,23 +696,30 @@ for (const set of SETS) {
     }
 
     for (const args of [{ root: ROOT }, { transport: TRANSPORT }]) {
-      it(`explain-development (${Object.keys(args)[0]}): the same facts from the overview and slices as from the whole graph`, async () => {
+      it(`explain-development (${Object.keys(args)[0]}): the same facts from the overview and slices as from the whole graph, slices in pieces too`, async () => {
         const answers = [];
-        for (const bounded of [false, true]) {
+        for (const [bounded, pieces] of [
+          [false, false],
+          [true, false],
+          [true, true],
+        ] as const) {
+          const server = new GraphServer(set, bounded);
+          server.pieces = pieces;
           answers.push(
-            await scriptOn(
-              set,
-              new GraphServer(set, bounded),
-              'explain-development',
-              args,
-            ),
+            await scriptOn(set, server, 'explain-development', args),
           );
         }
-        const [whole, refused] = answers;
-        assert.ok(whole !== undefined && refused !== undefined);
+        const [whole, refused, pieced] = answers;
+        assert.ok(
+          whole !== undefined && refused !== undefined && pieced !== undefined,
+        );
         assert.ok(Object.keys(objectOf(whole.facts)).length > 2);
         assert.deepEqual(
           withoutUris(refused.facts ?? null),
+          withoutUris(whole.facts ?? null),
+        );
+        assert.deepEqual(
+          withoutUris(pieced.facts ?? null),
           withoutUris(whole.facts ?? null),
         );
         assert.equal(typeof whole.dependency_graph_uri, 'string');

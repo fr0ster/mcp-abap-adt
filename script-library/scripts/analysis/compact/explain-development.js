@@ -242,18 +242,22 @@ async function stored(uri) {
  * The dependency graph the run `graphRun` stored ({ nodes, edges }): read
  * whole where it is stored whole; else put together from its overview and
  * its slices, each edge from the slice of the object it starts at, in the
- * graph's order.
+ * graph's order; a slice stored in pieces is read piece by piece.
  */
 async function dependencyGraphOf(graphRun) {
   if (graphRun.graph_uri !== undefined) return stored(graphRun.graph_uri);
   const overview = await stored(graphRun.overview_uri);
   const sliced = overview.objects.filter((object) => object.slice !== null);
   const slices = [];
-  for (const object of sliced) slices.push(await stored(object.slice.uri));
+  for (const object of sliced) {
+    const slice = await stored(object.slice.uri);
+    if (slice.parts === undefined) slices.push(slice);
+    else for (const uri of slice.parts) slices.push(await stored(uri));
+  }
   return {
     nodes: overview.objects.map(({ slice, ...node }) => node),
     edges: slices
-      .flatMap((slice) => slice.uses)
+      .flatMap((slice) => slice.uses ?? [])
       .sort((a, b) => a.at - b.at)
       .map(({ at, ...edge }) => edge),
   };

@@ -317,6 +317,7 @@ overview, and counts. Read the overview first, `<corpus> / dependency graph over
 `incomplete_units`. A slice, `<corpus> / dependency graph of <TYPE> <NAME>`, holds the node, `uses`
 (the edges from it), `used_by` (the edges to it) and its `gaps`; each edge has `at`, its place among
 the graph's edges. The overview and the slices hold the whole graph, so no reader needs it whole.
+A slice the store refuses whole is stored in pieces (see "A record in pieces" under `impact`).
 
 It writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges,
 incomplete_units, gaps }` — a node read whole has its `units` by kind, counted, and a class or an
@@ -359,10 +360,13 @@ are written as always. Read the overview first: each object of the corpus with i
 calls and its callers counted, the number of its parts not read (`gaps`) and the URI of its slice;
 `unread`, the objects it calls that the corpus could not read, each with its slice and its gaps; and
 `outside_uri`, the objects it calls outside the corpus, each with its slice. A slice is
-`<corpus> / call graph of <TYPE> <OBJECT>: its calls and its callers` — JSON
-`{ object, units, calls, called_by, unread?, gaps? }`, the edges from its units and to them
-(unresolved calls and calls of an unread target marked), `gaps` what was not read of it and of what
-it calls. "Who calls X" is one read of X's slice, not of the whole graph.
+`<corpus> / call graph of <TYPE> <OBJECT>: its units, its calls and its callers` — JSON
+`{ object, units, nodes, calls, called_by, unread?, gaps? }`: `nodes` its units as the graph records
+them (`implementation`, `searched_to` and the other members of a node), every object with a unit
+having its slice, one whose units call nothing and are called by none too; the edges from its units
+and to them (unresolved calls and calls of an unread target marked), `gaps` what was not read of it
+and of what it calls. "Who calls X" is one read of X's slice, not of the whole graph. A slice the
+store refuses whole is stored in pieces (see "A record in pieces" under `impact`).
 
 It writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved,
 incomplete_units, gaps }`, `gaps` what the corpus could not read, as its index lists it. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,
@@ -573,10 +577,20 @@ characters. Where it is there, `stored_in` and `next` send to it first, then to 
 needed; the whole list is the source for a script, or for a table a script makes. `gaps_uri`, where
 something is missing, lists what and why. Read the uses or the overview; the graph is for a script.
 
+A record in pieces: a list of uses, the gaps or the overview the store refuses whole for its bound
+of one resource is stored in pieces — at its URI, `{ description, parts, not_stored? }`, the URIs
+of its pieces in order, each the record's other members with `first`, `last` and its list's items
+from `first` to `last`, halved until the store takes each (a list with no item has no piece); an
+item the store refuses alone is left out, with the gap `piece_not_stored` naming it in
+`not_stored` of the answer and of that list of parts. A slice of `call-graph` and of
+`dependency-graph` is stored so too.
+
 It also writes the whole record, `<targets> / reverse dependency graph` (`graph_uri`), `<targets>` the
 corpus's name or the first target — where the store refuses it whole for its bound of one resource,
-in parts instead (`graph_parts`, in order: the record without its `edges`, then `{ first, last,
-edges }` parts, halved until the store takes each), with the gap `graph_not_stored` in `not_stored`: JSON `{ targets, development, lines, nodes, edges, gaps, by_depth }` (`lines`: how the lines were
+in parts instead (`graph_parts`, in order: the record without its `edges` — where the store refuses
+that too, without its `nodes`, `gaps` and `edges`, then `{ first, last, nodes }` and `{ first, last,
+gaps }` parts —, then `{ first, last, edges }` parts, halved until the store takes each; an item it
+refuses alone is left out, with the gap `piece_not_stored`), with the gap `graph_not_stored` in `not_stored`: JSON `{ targets, development, lines, nodes, edges, gaps, by_depth }` (`lines`: how the lines were
 found, in words; `by_depth`: the targets and users of each hop). A node is `{ id, type, name, package, depth,
 in_development, boundary }`, a part of a Web Dynpro component named `<COMPONENT>|<NAME>`; an edge is
 `{ target, user, package, include, line, line_in_element?, statement, element, found_by }`, one per line a user uses

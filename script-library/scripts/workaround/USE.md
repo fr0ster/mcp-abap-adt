@@ -321,3 +321,34 @@ language, `{ ELEMENT: { E: … } }`; `header`, `containers`, `fields` and `param
 component names in lower case, as the module gives them, their texts in the logon language;
 `flow_logic` its source lines; `unread` why the module did not read that screen. `absent` names
 each program, or program and screen number, asked for with no screen found.
+
+## read-modifications
+
+Answers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by
+whom and by which request — which ADT does not serve. The analysis scripts find a modification by
+the marks in its source and by the requests of a development; this log also holds a change made
+without the Modification Assistant, which leaves no mark in the source, a change outside the code
+(a screen, a table, a message), and one whose request is not known.
+
+It reads the log with the SQL read where it is served (`--enable-data-tools`); without it, it says
+so and reads nothing. It creates nothing. Corrections of SAP notes (operation `NOTE`) are no
+development's modification: they are counted apart, per object and in all.
+
+- **`objects`**: the changed objects, each a name in the object directory; a program also finds
+  the changes logged for its includes (`MAIN_PROG`).
+- **`packages`**: instead, the packages whose objects are read (the log joined with `TADIR`).
+- **`requests`**: instead, transport requests or tasks; a task is read as its request, as the log
+  names the request.
+- Example: `{ objects: ['SAPMV45A'] }`, or `{ requests: ['<request>'] }`.
+
+It returns `{ objects, absent?, note_corrections, without_request, incomplete? }`: each object
+`{ object_type, object, changes, note_corrections }`, each change `{ part_type, part, element_type?,
+element?, operation, main_program?, include?, user, date, time, request?, attributes? }` by date
+and time — `part_type` and `part` the part changed (`REPS` an include, `METH` a method, `DYNP` a
+screen …), `element_type` and `element` what in it (`PU` a form, `MODL` a module of a screen's
+flow logic …), `operation` as SAP logs it (`MOD` a change made with the Modification Assistant,
+`ALL` the whole part, `NEW`, `IMP` …), `attributes` the log's other columns that hold a value, in
+lower case (`prot_only` `X`: only logged, without upgrade support). Measured on premise on a user
+exit include changed without the Modification Assistant: `ALL` with `prot_only` `X`, and no mark in
+its source. `request` is absent where the log holds none, and `without_request` counts those
+changes. `absent` names each object, package or request asked for with no row in the log.

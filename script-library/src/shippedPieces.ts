@@ -5488,6 +5488,168 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'workaround',
     set: 'core',
+    name: 'read-modifications',
+    header: {
+      script: {
+        name: 'read-modifications',
+        description:
+          "Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'objects',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.',
+              },
+            },
+            {
+              name: 'packages',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'With packages: the packages whose objects are read.',
+              },
+            },
+            {
+              name: 'requests',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'With requests: the transport requests or tasks whose logged changes are read (a task is read as its request).',
+              },
+            },
+          ],
+          anyOf: [
+            { required: ['objects'] },
+            { required: ['packages'] },
+            { required: ['requests'] },
+          ],
+          description:
+            'Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing.',
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            'Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing.',
+          properties: {
+            objects: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.',
+            },
+            packages: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'With packages: the packages whose objects are read.',
+            },
+            requests: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'With requests: the transport requests or tasks whose logged changes are read (a task is read as its request).',
+            },
+          },
+          anyOf: [
+            { required: ['objects'] },
+            { required: ['packages'] },
+            { required: ['requests'] },
+          ],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'stored', schema: { types: ['integer'] } },
+            { name: 'refused', schema: { types: ['array'] } },
+            { name: 'absent', schema: { types: ['array'] } },
+            { name: 'note_corrections', schema: { types: ['integer'] } },
+            { name: 'without_request', schema: { types: ['integer'] } },
+            { name: 'incomplete', schema: { types: ['array'] } },
+          ],
+          required: [
+            'stored_in',
+            'resources',
+            'next',
+            'counts',
+            'stored',
+            'note_corrections',
+            'without_request',
+          ],
+          description:
+            "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+          properties: {
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            counts: { type: 'object' },
+            stored: { type: 'integer' },
+            refused: { type: 'array' },
+            absent: { type: 'array' },
+            note_corrections: { type: 'integer' },
+            without_request: { type: 'integer' },
+            incomplete: { type: 'array' },
+          },
+          required: [
+            'stored_in',
+            'resources',
+            'next',
+            'counts',
+            'stored',
+            'note_corrections',
+            'without_request',
+          ],
+        },
+        tags: [
+          { name: 'calls', text: '[GetSqlQuery]' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'kind', text: 'onprem' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: ['GetSqlQuery'],
+      runs: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      kind: 'onprem',
+      set: 'core',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/read-modifications.js',
+      signature:
+        "read-modifications(objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, note_corrections: integer, without_request: integer, incomplete } — Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.",
+      bytes: 20886,
+      block:
+        "## read-modifications\n\nAnswers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by\nwhom and by which request — which ADT does not serve. The analysis scripts find a modification by\nthe marks in its source and by the requests of a development; this log also holds a change made\nwithout the Modification Assistant, which leaves no mark in the source, a change outside the code\n(a screen, a table, a message), and one whose request is not known.\n\nIt reads the log with the SQL read where it is served (`--enable-data-tools`); without it, it says\nso and reads nothing. It creates nothing. Corrections of SAP notes (operation `NOTE`) are no\ndevelopment's modification: they are counted apart, per object and in all.\n\n- **`objects`**: the changed objects, each a name in the object directory; a program also finds\n  the changes logged for its includes (`MAIN_PROG`).\n- **`packages`**: instead, the packages whose objects are read (the log joined with `TADIR`).\n- **`requests`**: instead, transport requests or tasks; a task is read as its request, as the log\n  names the request.\n- Example: `{ objects: ['SAPMV45A'] }`, or `{ requests: ['<request>'] }`.\n\nIt returns `{ objects, absent?, note_corrections, without_request, incomplete? }`: each object\n`{ object_type, object, changes, note_corrections }`, each change `{ part_type, part, element_type?,\nelement?, operation, main_program?, include?, user, date, time, request?, attributes? }` by date\nand time — `part_type` and `part` the part changed (`REPS` an include, `METH` a method, `DYNP` a\nscreen …), `element_type` and `element` what in it (`PU` a form, `MODL` a module of a screen's\nflow logic …), `operation` as SAP logs it (`MOD` a change made with the Modification Assistant,\n`ALL` the whole part, `NEW`, `IMP` …), `attributes` the log's other columns that hold a value, in\nlower case (`prot_only` `X`: only logged, without upgrade support). Measured on premise on a user\nexit include changed without the Modification Assistant: `ALL` with `prot_only` `X`, and no mark in\nits source. `request` is absent where the log holds none, and `without_request` counts those\nchanges. `absent` names each object, package or request asked for with no row in the log.\n\n- URI: `mcp-abap://library/workaround/read-modifications.js`\n- Interface: `read-modifications(objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, note_corrections: integer, without_request: integer, incomplete } — Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.`\n- What it does: Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing.\n- Args:\n  - `objects` (string[], optional): With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.\n  - `packages` (string[], optional): With packages: the packages whose objects are read.\n  - `requests` (string[], optional): With requests: the transport requests or tasks whose logged changes are read (a task is read as its request).\n- Give: objects, or packages, or requests\n- Returns: The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `absent` (array, optional)\n  - `note_corrections` (integer)\n  - `without_request` (integer)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-modifications.js', args: { objects } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-modifications.js', args: { objects } })`",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'core',
     name: 'read-sapscript-texts',
     header: {
       script: {
@@ -6958,6 +7120,168 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'compact',
+    name: 'read-modifications',
+    header: {
+      script: {
+        name: 'read-modifications',
+        description:
+          "Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'objects',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.',
+              },
+            },
+            {
+              name: 'packages',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'With packages: the packages whose objects are read.',
+              },
+            },
+            {
+              name: 'requests',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'With requests: the transport requests or tasks whose logged changes are read (a task is read as its request).',
+              },
+            },
+          ],
+          anyOf: [
+            { required: ['objects'] },
+            { required: ['packages'] },
+            { required: ['requests'] },
+          ],
+          description:
+            'Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing.',
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            'Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing.',
+          properties: {
+            objects: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.',
+            },
+            packages: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'With packages: the packages whose objects are read.',
+            },
+            requests: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'With requests: the transport requests or tasks whose logged changes are read (a task is read as its request).',
+            },
+          },
+          anyOf: [
+            { required: ['objects'] },
+            { required: ['packages'] },
+            { required: ['requests'] },
+          ],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'stored', schema: { types: ['integer'] } },
+            { name: 'refused', schema: { types: ['array'] } },
+            { name: 'absent', schema: { types: ['array'] } },
+            { name: 'note_corrections', schema: { types: ['integer'] } },
+            { name: 'without_request', schema: { types: ['integer'] } },
+            { name: 'incomplete', schema: { types: ['array'] } },
+          ],
+          required: [
+            'stored_in',
+            'resources',
+            'next',
+            'counts',
+            'stored',
+            'note_corrections',
+            'without_request',
+          ],
+          description:
+            "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+          properties: {
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            counts: { type: 'object' },
+            stored: { type: 'integer' },
+            refused: { type: 'array' },
+            absent: { type: 'array' },
+            note_corrections: { type: 'integer' },
+            without_request: { type: 'integer' },
+            incomplete: { type: 'array' },
+          },
+          required: [
+            'stored_in',
+            'resources',
+            'next',
+            'counts',
+            'stored',
+            'note_corrections',
+            'without_request',
+          ],
+        },
+        tags: [
+          { name: 'calls', text: '[HandlerGetData]' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'kind', text: 'onprem' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: ['HandlerGetData'],
+      runs: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      kind: 'onprem',
+      set: 'compact',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/read-modifications.js',
+      signature:
+        "read-modifications(objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, note_corrections: integer, without_request: integer, incomplete } — Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.",
+      bytes: 20896,
+      block:
+        "## read-modifications\n\nAnswers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by\nwhom and by which request — which ADT does not serve. The analysis scripts find a modification by\nthe marks in its source and by the requests of a development; this log also holds a change made\nwithout the Modification Assistant, which leaves no mark in the source, a change outside the code\n(a screen, a table, a message), and one whose request is not known.\n\nIt reads the log with the SQL read where it is served (`--enable-data-tools`); without it, it says\nso and reads nothing. It creates nothing. Corrections of SAP notes (operation `NOTE`) are no\ndevelopment's modification: they are counted apart, per object and in all.\n\n- **`objects`**: the changed objects, each a name in the object directory; a program also finds\n  the changes logged for its includes (`MAIN_PROG`).\n- **`packages`**: instead, the packages whose objects are read (the log joined with `TADIR`).\n- **`requests`**: instead, transport requests or tasks; a task is read as its request, as the log\n  names the request.\n- Example: `{ objects: ['SAPMV45A'] }`, or `{ requests: ['<request>'] }`.\n\nIt returns `{ objects, absent?, note_corrections, without_request, incomplete? }`: each object\n`{ object_type, object, changes, note_corrections }`, each change `{ part_type, part, element_type?,\nelement?, operation, main_program?, include?, user, date, time, request?, attributes? }` by date\nand time — `part_type` and `part` the part changed (`REPS` an include, `METH` a method, `DYNP` a\nscreen …), `element_type` and `element` what in it (`PU` a form, `MODL` a module of a screen's\nflow logic …), `operation` as SAP logs it (`MOD` a change made with the Modification Assistant,\n`ALL` the whole part, `NEW`, `IMP` …), `attributes` the log's other columns that hold a value, in\nlower case (`prot_only` `X`: only logged, without upgrade support). Measured on premise on a user\nexit include changed without the Modification Assistant: `ALL` with `prot_only` `X`, and no mark in\nits source. `request` is absent where the log holds none, and `without_request` counts those\nchanges. `absent` names each object, package or request asked for with no row in the log.\n\n- URI: `mcp-abap://library/workaround/read-modifications.js`\n- Interface: `read-modifications(objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, note_corrections: integer, without_request: integer, incomplete } — Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.`\n- What it does: Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing.\n- Args:\n  - `objects` (string[], optional): With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.\n  - `packages` (string[], optional): With packages: the packages whose objects are read.\n  - `requests` (string[], optional): With requests: the transport requests or tasks whose logged changes are read (a task is read as its request).\n- Give: objects, or packages, or requests\n- Returns: The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `absent` (array, optional)\n  - `note_corrections` (integer)\n  - `without_request` (integer)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
+      run: {
+        model:
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-modifications.js', args: { objects } })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-modifications.js', args: { objects } })`",
       },
     },
   },

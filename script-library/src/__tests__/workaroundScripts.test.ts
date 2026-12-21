@@ -4840,3 +4840,244 @@ for (const set of SETS) {
     });
   });
 }
+
+// ---------------------------------------------------------------------------
+// read-modifications: the modification log (SMODILOG) by SQL, no class
+
+/** Log rows of SAPMV45A and one of its includes, as SMODILOG holds them. */
+const LOG_ROWS: JsonObject[] = [
+  {
+    OBJ_TYPE: 'PROG',
+    OBJ_NAME: 'SAPMV45A',
+    SUB_TYPE: 'DYNP',
+    SUB_NAME: 'SAPMV45A                                8309',
+    INT_TYPE: 'MODL',
+    INT_NAME: 'PBO',
+    OPERATION: 'MOD',
+    MAIN_PROG: 'SAPMV45A',
+    MOD_USER: 'DEV',
+    MOD_DATE: '20261210',
+    MOD_TIME: '101010',
+    TRKORR: 'K900715',
+  },
+  {
+    OBJ_TYPE: 'PROG',
+    OBJ_NAME: 'SAPMV45A',
+    SUB_TYPE: 'DYNP',
+    SUB_NAME: 'SAPMV45A                                8309',
+    OPERATION: 'ALL',
+    MOD_USER: 'DEV',
+    MOD_DATE: '20261209',
+    MOD_TIME: '090000',
+    TRKORR: 'K900715',
+  },
+  {
+    OBJ_TYPE: 'PROG',
+    OBJ_NAME: 'MV45AFZB',
+    SUB_TYPE: 'REPS',
+    SUB_NAME: 'MV45AFZB',
+    OPERATION: 'ALL',
+    MAIN_PROG: 'SAPMV45A',
+    MOD_USER: 'DEV',
+    MOD_DATE: '20250703',
+    MOD_TIME: '081725',
+    INACTIVE: 'R',
+    PROT_ONLY: 'X',
+    TRKORR: '',
+  },
+  {
+    OBJ_TYPE: 'PROG',
+    OBJ_NAME: 'SAPMV45A',
+    SUB_TYPE: 'REPS',
+    SUB_NAME: 'MV45AF0B',
+    INT_NAME: '0001234567 0001',
+    OPERATION: 'NOTE',
+    MOD_USER: 'SAP',
+    MOD_DATE: '20240101',
+    MOD_TIME: '000000',
+    TRKORR: 'K900100',
+  },
+];
+
+for (const set of SETS) {
+  describe(`workaround/${set}/read-modifications.js`, () => {
+    const code = () => codeOf(set, 'read-modifications');
+
+    it('objects: each changed object with its changes by date, the SAP note corrections counted apart, a change without a request counted; no class', async () => {
+      const server = new WorkaroundServer(set, undefined, '', (statement) =>
+        statement.includes('FROM smodilog') ? LOG_ROWS : [],
+      );
+      const answer = answerObject(
+        await runStored(
+          code(),
+          { objects: ['sapmv45a', 'ZNONE'] },
+          server,
+          undefined,
+          {
+            temporary: NO_TEMPORARY,
+          },
+        ),
+      );
+      assert.deepEqual(answer, {
+        objects: [
+          {
+            object_type: 'PROG',
+            object: 'MV45AFZB',
+            changes: [
+              {
+                part_type: 'REPS',
+                part: 'MV45AFZB',
+                operation: 'ALL',
+                main_program: 'SAPMV45A',
+                user: 'DEV',
+                date: '2025-07-03',
+                time: '08:17:25',
+                attributes: { inactive: 'R', prot_only: 'X' },
+              },
+            ],
+            note_corrections: 0,
+          },
+          {
+            object_type: 'PROG',
+            object: 'SAPMV45A',
+            changes: [
+              {
+                part_type: 'DYNP',
+                part: 'SAPMV45A 8309',
+                operation: 'ALL',
+                user: 'DEV',
+                date: '2026-12-09',
+                time: '09:00:00',
+                request: 'K900715',
+              },
+              {
+                part_type: 'DYNP',
+                part: 'SAPMV45A 8309',
+                element_type: 'MODL',
+                element: 'PBO',
+                operation: 'MOD',
+                main_program: 'SAPMV45A',
+                user: 'DEV',
+                date: '2026-12-10',
+                time: '10:10:10',
+                request: 'K900715',
+              },
+            ],
+            note_corrections: 1,
+          },
+        ],
+        absent: ['ZNONE'],
+        note_corrections: 1,
+        without_request: 1,
+      });
+      assert.equal(server.statements.length, 1);
+      assert.ok(
+        server.statements[0]?.includes(
+          "FROM smodilog WHERE obj_name IN ( 'SAPMV45A', 'ZNONE' ) OR main_prog IN ( 'SAPMV45A', 'ZNONE' )",
+        ),
+        server.statements[0],
+      );
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('packages: the log joined with the object directory; a package with no row is absent', async () => {
+      const server = new WorkaroundServer(set, undefined, '', (statement) =>
+        statement.includes('FROM smodilog')
+          ? LOG_ROWS.slice(0, 1).map((row) => ({ ...row, DEVCLASS: 'VA' }))
+          : [],
+      );
+      const answer = answerObject(
+        await runStored(code(), { packages: ['va', 'ZEMPTY'] }, server),
+      );
+      assert.deepEqual(answer.absent, ['ZEMPTY']);
+      assert.equal(objectsOf(answer.objects as JsonValue).length, 1);
+      const statement = server.statements[0] ?? '';
+      assert.ok(
+        statement.includes(
+          "FROM smodilog AS s INNER JOIN tadir AS t ON t~pgmid = 'R3TR' AND t~object = s~obj_type AND t~obj_name = s~obj_name WHERE t~devclass IN ( 'VA', 'ZEMPTY' )",
+        ),
+        statement,
+      );
+      assert.ok(
+        statement.startsWith('SELECT s~obj_type, s~obj_name'),
+        statement,
+      );
+    });
+
+    it('requests: a task is read as its request (E070), as the log names it; one unknown is absent', async () => {
+      const server = new WorkaroundServer(set, undefined, '', (statement) =>
+        statement.includes('FROM e070')
+          ? [
+              { TRKORR: 'K900716', STRKORR: 'K900715' },
+              { TRKORR: 'K900100', STRKORR: '' },
+            ]
+          : statement.includes('FROM smodilog')
+            ? LOG_ROWS.filter((row) => row.TRKORR === 'K900715')
+            : [],
+      );
+      const answer = answerObject(
+        await runStored(
+          code(),
+          { requests: ['K900716', 'K900100', 'K999999'] },
+          server,
+        ),
+      );
+      assert.deepEqual(answer.absent, ['K900100', 'K999999']);
+      assert.equal(answer.without_request, 0);
+      assert.ok(
+        server.statements[1]?.includes(
+          "FROM smodilog WHERE trkorr IN ( 'K900715', 'K900100', 'K999999' )",
+        ),
+        server.statements[1],
+      );
+    });
+
+    it('a short read claims no absence and says so in incomplete', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        (statement) => (statement.includes('FROM smodilog') ? LOG_ROWS : []),
+        {},
+        2,
+      );
+      const answer = answerObject(
+        await runStored(code(), { objects: ['SAPMV45A', 'ZNONE'] }, server),
+      );
+      assert.equal(answer.absent, undefined);
+      assert.deepEqual(answer.incomplete, [
+        'the modification log (SMODILOG): 2 of the 4 rows SAP counts were read',
+      ]);
+    });
+
+    it('without the SQL read it says so, naming the parameter, and reads nothing else; what it cannot take is refused before any call', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      await assert.rejects(
+        runStored(code(), { objects: ['SAPMV45A'] }, server),
+        (error: Error) =>
+          error.message.includes('the modification log (SMODILOG)') &&
+          error.message.includes('--enable-data-tools') &&
+          error.message.includes('nothing was created'),
+      );
+      assert.deepEqual(
+        server.calls.map((call) => call.name),
+        [SQL_TOOL[set]],
+      );
+      const refusals: Array<[JsonObject, RegExp]> = [
+        [{}, /give one of objects, packages or requests/],
+        [{ objects: ['A'], requests: ['K1'] }, /give one of/],
+        [{ objects: [] }, /objects must name one/],
+        [{ objects: ["A' OR 1 = 1"] }, /must be an object name/],
+        [
+          { requests: ['K900715K900715K900715'] },
+          /must be a transport request/,
+        ],
+      ];
+      for (const [args, words] of refusals) {
+        const refusedFirst = new WorkaroundServer(set, undefined, '', () => []);
+        await assert.rejects(runStored(code(), args, refusedFirst), words);
+        assert.deepEqual(refusedFirst.calls, []);
+      }
+    });
+  });
+}

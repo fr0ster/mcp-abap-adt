@@ -889,7 +889,8 @@ given, as they state them.
 #### explain-development
 
 Give one scope. For a report, class or function module, give its `root` to read the
-object and what it reaches. For package documentation, give `packages` and optionally
+object and what it reaches; `depth` (with `root` only) bounds the hops as `corpus` takes it, and
+absent the walk reads the full closure inside the development. For package documentation, give `packages` and optionally
 `transports` to include modifications recorded in those requests. The script runs
 `development` and passes its inventory to `corpus`. To document one transport, give
 `transport` and the script passes it directly to `corpus`.
@@ -954,7 +955,13 @@ finished — its parts (`graph_parts`) where the store refused it whole; the fac
 Use it to write a specification of an existing development. Give one scope, as `explain-development`
 takes it: `root` for a report, class, function group or function module, `packages` (with
 `transports` optionally) for a development, or `transport` for the objects of one request. The script
-runs `explain-development`, then `code-facts` on the corpus index it answered, and answers both:
+runs `explain-development`, then `code-facts` on the corpus index it answered, and answers both.
+
+With `root`, `depth` defaults to 0: the object with its includes, not the development around it. Give
+`depth: 1` to read what the root calls as well, more for further hops; `depth` applies with `root`
+only. `packages` and `transport` read as `explain-development` reads them.
+
+It answers:
 
 - `facts`, the overview `explain-development` answers — what it is, what it consists of, its entry
   points, what it uses, its enhancements and what is not known;
@@ -974,7 +981,8 @@ script ends with its error.
 
 #### composition: write-specification, explain-development, code-facts
 
-`write-specification` passes its scope to `explain-development` as given, then the corpus index
+`write-specification` passes its scope to `explain-development` as given, with `root` its `depth`
+(0 when not given), then the corpus index
 `explain-development` answered (`index_uri`) to `code-facts`.
 
 #### composition: explain-development, development, corpus, call-graph, dependency-graph

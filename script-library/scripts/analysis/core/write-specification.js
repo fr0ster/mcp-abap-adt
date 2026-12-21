@@ -22,7 +22,11 @@
  *         "type",
  *         "name"
  *       ],
- *       "description": "With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with what it reaches, as explain-development reads it."
+ *       "description": "With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with its includes; how far beyond is depth."
+ *     },
+ *     "depth": {
+ *       "type": "integer",
+ *       "description": "With root only: at most this many hops of references from the root, as corpus takes it. Default 0: the root with its includes alone, not the development around it. Give 1 to read what the root calls as well, more for further hops."
  *     },
  *     "packages": {
  *       "type": "array",
@@ -208,8 +212,11 @@ if (scopes.length !== 1) throw new Error('Give one of root, packages or transpor
 if (args.transports !== undefined && args.packages === undefined) {
   throw new Error('transports: only applies with packages');
 }
+if (args.depth !== undefined && args.root === undefined) {
+  throw new Error('depth: only applies with root');
+}
 
-const scope = args.root !== undefined ? { root: args.root } : args.packages !== undefined ? { packages: args.packages, ...(args.transports === undefined ? {} : { transports: args.transports }) } : { transport: args.transport };
+const scope = args.root !== undefined ? { root: args.root, depth: args.depth ?? 0 } : args.packages !== undefined ? { packages: args.packages, ...(args.transports === undefined ? {} : { transports: args.transports }) } : { transport: args.transport };
 const label =
   args.root !== undefined
     ? `${args.root.type} ${args.root.name} / specification facts`

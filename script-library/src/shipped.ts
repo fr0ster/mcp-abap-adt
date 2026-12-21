@@ -11031,6 +11031,10 @@ return {
  *       ],
  *       "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."
  *     },
+ *     "depth": {
+ *       "type": "integer",
+ *       "description": "With root only: at most this many hops of references from the root, as corpus takes it (0 reads the root with its includes alone); absent, the walk goes on to the full closure inside the development."
+ *     },
  *     "packages": {
  *       "type": "array",
  *       "items": {
@@ -11598,6 +11602,9 @@ if (scopes.length !== 1) throw new Error('Give one of root, packages or transpor
 if (args.transports !== undefined && args.packages === undefined) {
   throw new Error('transports: only applies with packages');
 }
+if (args.depth !== undefined && args.root === undefined) {
+  throw new Error('depth: only applies with root');
+}
 
 let label;
 let corpusArgs;
@@ -11617,7 +11624,7 @@ if (args.packages !== undefined) {
   corpusArgs = { transport: args.transport };
   label = \`TRANSPORT \${args.transport} / development documentation\`;
 } else {
-  corpusArgs = { root: args.root };
+  corpusArgs = { root: args.root, ...(args.depth === undefined ? {} : { depth: args.depth }) };
   label = \`\${args.root.type} \${args.root.name} / object explanation\`;
 }
 const corpus = await run('corpus', corpusArgs);
@@ -13694,7 +13701,11 @@ return {
  *         "type",
  *         "name"
  *       ],
- *       "description": "With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with what it reaches, as explain-development reads it."
+ *       "description": "With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with its includes; how far beyond is depth."
+ *     },
+ *     "depth": {
+ *       "type": "integer",
+ *       "description": "With root only: at most this many hops of references from the root, as corpus takes it. Default 0: the root with its includes alone, not the development around it. Give 1 to read what the root calls as well, more for further hops."
  *     },
  *     "packages": {
  *       "type": "array",
@@ -13880,8 +13891,11 @@ if (scopes.length !== 1) throw new Error('Give one of root, packages or transpor
 if (args.transports !== undefined && args.packages === undefined) {
   throw new Error('transports: only applies with packages');
 }
+if (args.depth !== undefined && args.root === undefined) {
+  throw new Error('depth: only applies with root');
+}
 
-const scope = args.root !== undefined ? { root: args.root } : args.packages !== undefined ? { packages: args.packages, ...(args.transports === undefined ? {} : { transports: args.transports }) } : { transport: args.transport };
+const scope = args.root !== undefined ? { root: args.root, depth: args.depth ?? 0 } : args.packages !== undefined ? { packages: args.packages, ...(args.transports === undefined ? {} : { transports: args.transports }) } : { transport: args.transport };
 const label =
   args.root !== undefined
     ? \`\${args.root.type} \${args.root.name} / specification facts\`
@@ -24958,6 +24972,10 @@ return {
  *       ],
  *       "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."
  *     },
+ *     "depth": {
+ *       "type": "integer",
+ *       "description": "With root only: at most this many hops of references from the root, as corpus takes it (0 reads the root with its includes alone); absent, the walk goes on to the full closure inside the development."
+ *     },
  *     "packages": {
  *       "type": "array",
  *       "items": {
@@ -25525,6 +25543,9 @@ if (scopes.length !== 1) throw new Error('Give one of root, packages or transpor
 if (args.transports !== undefined && args.packages === undefined) {
   throw new Error('transports: only applies with packages');
 }
+if (args.depth !== undefined && args.root === undefined) {
+  throw new Error('depth: only applies with root');
+}
 
 let label;
 let corpusArgs;
@@ -25544,7 +25565,7 @@ if (args.packages !== undefined) {
   corpusArgs = { transport: args.transport };
   label = \`TRANSPORT \${args.transport} / development documentation\`;
 } else {
-  corpusArgs = { root: args.root };
+  corpusArgs = { root: args.root, ...(args.depth === undefined ? {} : { depth: args.depth }) };
   label = \`\${args.root.type} \${args.root.name} / object explanation\`;
 }
 const corpus = await run('corpus', corpusArgs);
@@ -27610,7 +27631,11 @@ return {
  *         "type",
  *         "name"
  *       ],
- *       "description": "With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with what it reaches, as explain-development reads it."
+ *       "description": "With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with its includes; how far beyond is depth."
+ *     },
+ *     "depth": {
+ *       "type": "integer",
+ *       "description": "With root only: at most this many hops of references from the root, as corpus takes it. Default 0: the root with its includes alone, not the development around it. Give 1 to read what the root calls as well, more for further hops."
  *     },
  *     "packages": {
  *       "type": "array",
@@ -27796,8 +27821,11 @@ if (scopes.length !== 1) throw new Error('Give one of root, packages or transpor
 if (args.transports !== undefined && args.packages === undefined) {
   throw new Error('transports: only applies with packages');
 }
+if (args.depth !== undefined && args.root === undefined) {
+  throw new Error('depth: only applies with root');
+}
 
-const scope = args.root !== undefined ? { root: args.root } : args.packages !== undefined ? { packages: args.packages, ...(args.transports === undefined ? {} : { transports: args.transports }) } : { transport: args.transport };
+const scope = args.root !== undefined ? { root: args.root, depth: args.depth ?? 0 } : args.packages !== undefined ? { packages: args.packages, ...(args.transports === undefined ? {} : { transports: args.transports }) } : { transport: args.transport };
 const label =
   args.root !== undefined
     ? \`\${args.root.type} \${args.root.name} / specification facts\`
@@ -37696,7 +37724,8 @@ holds — each class's overview first, then its other resources —, then the in
 ## explain-development
 
 Give one scope. For a report, class or function module, give its \`root\` to read the
-object and what it reaches. For package documentation, give \`packages\` and optionally
+object and what it reaches; \`depth\` (with \`root\` only) bounds the hops as \`corpus\` takes it, and
+absent the walk reads the full closure inside the development. For package documentation, give \`packages\` and optionally
 \`transports\` to include modifications recorded in those requests. The script runs
 \`development\` and passes its inventory to \`corpus\`. To document one transport, give
 \`transport\` and the script passes it directly to \`corpus\`.
@@ -37761,7 +37790,13 @@ finished — its parts (\`graph_parts\`) where the store refused it whole; the f
 Use it to write a specification of an existing development. Give one scope, as \`explain-development\`
 takes it: \`root\` for a report, class, function group or function module, \`packages\` (with
 \`transports\` optionally) for a development, or \`transport\` for the objects of one request. The script
-runs \`explain-development\`, then \`code-facts\` on the corpus index it answered, and answers both:
+runs \`explain-development\`, then \`code-facts\` on the corpus index it answered, and answers both.
+
+With \`root\`, \`depth\` defaults to 0: the object with its includes, not the development around it. Give
+\`depth: 1\` to read what the root calls as well, more for further hops; \`depth\` applies with \`root\`
+only. \`packages\` and \`transport\` read as \`explain-development\` reads them.
+
+It answers:
 
 - \`facts\`, the overview \`explain-development\` answers — what it is, what it consists of, its entry
   points, what it uses, its enhancements and what is not known;
@@ -37781,7 +37816,8 @@ script ends with its error.
 
 ## composition: write-specification, explain-development, code-facts
 
-\`write-specification\` passes its scope to \`explain-development\` as given, then the corpus index
+\`write-specification\` passes its scope to \`explain-development\` as given, with \`root\` its \`depth\`
+(0 when not given), then the corpus index
 \`explain-development\` answered (\`index_uri\`) to \`code-facts\`.
 
 ## composition: explain-development, development, corpus, call-graph, dependency-graph

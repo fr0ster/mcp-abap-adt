@@ -482,6 +482,11 @@ export const FEED_SCHEMAS: RowSchemas<FeedTerse> = {
               cell: (e: IGatewayErrorEntry) => e.type ?? '',
             },
             {
+              name: 'httpStatus',
+              means: 'its HTTP status code as SAP wrote it, empty when absent',
+              cell: (e: IGatewayErrorEntry) => e.httpStatus ?? '',
+            },
+            {
               name: 'shortText',
               means: 'its short text',
               cell: (e: IGatewayErrorEntry) => e.shortText ?? '',

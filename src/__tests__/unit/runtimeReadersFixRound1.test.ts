@@ -720,7 +720,7 @@ describe('RuntimeGetGatewayErrorLog', () => {
   });
 
   for (const detail of [undefined, 'medium'] as const) {
-    it(`${detail ?? 'terse, by default'}: one line per error — time, user, type, short text and the link its detail is read by`, async () => {
+    it(`${detail ?? 'terse, by default'}: one line per error — time, user, type, HTTP status (empty when absent), short text and the link its detail is read by`, async () => {
       feeds = {
         gatewayErrors: async () => readThrough('gatewayErrors', FEED),
       };
@@ -733,14 +733,16 @@ describe('RuntimeGetGatewayErrorLog', () => {
       const lines = result.content[0].text.split('\n');
       assert.deepStrictEqual(lines.slice(0, 2), [
         '# count 1',
-        'dateTime\tusername\ttype\tshortText\tlink',
+        'dateTime\tusername\ttype\thttpStatus\tshortText\tlink',
       ]);
-      const [dateTime, username, , shortText, link] = lines[2].split('\t');
+      const [dateTime, username, , httpStatus, shortText, link] =
+        lines[2].split('\t');
       assert.deepStrictEqual(
-        [dateTime, username, shortText, link],
+        [dateTime, username, httpStatus, shortText, link],
         [
           '20261122101010',
           'SAPUSER01',
+          '',
           'boom',
           '/sap/bc/adt/gw/errorlog/Backend%20Error/ABC123',
         ],

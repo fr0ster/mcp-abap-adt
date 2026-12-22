@@ -62,6 +62,11 @@ export const GATEWAY_ERRORS_LISTS: RowSchemas<{
           cell: (error: IGatewayErrorEntry) => error.type ?? '',
         },
         {
+          name: 'httpStatus',
+          means: 'its HTTP status code as SAP wrote it, empty when absent',
+          cell: (error: IGatewayErrorEntry) => error.httpStatus ?? '',
+        },
+        {
           name: 'shortText',
           means: 'its short text',
           cell: (error: IGatewayErrorEntry) => error.shortText ?? '',
@@ -228,7 +233,7 @@ function terseErrors(errors: readonly IGatewayErrorEntry[]): Written<string> {
  * What the list answers at each `detail`: the reading passed to the call
  * (`src/lib/detail`) — over adt-strategies' reading of the feed
  * (`feedGatewayErrors`): terse and medium a TSV row per error — dateTime,
- * username, type, shortText and link (its detailUri, what its detail is
+ * username, type, httpStatus, shortText and link (its detailUri, what its detail is
  * read by); full every field the reading read; raw the Atom document as ADT
  * sent it.
  */

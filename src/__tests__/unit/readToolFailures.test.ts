@@ -10,7 +10,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { AuthProviderFailure, authError } from '@mcp-abap-adt/auth-errors';
 import type {
   AdtObjectIdentity,
@@ -29,6 +28,7 @@ import { handleGetTransport } from '../../handlers/transport/readonly/handleGetT
 import { createBatchAvailability } from '../../lib/batch/availability';
 import * as clients from '../../lib/clients';
 import { objectsListCache } from '../../lib/getObjectsListCache';
+import { analyseException } from '../../lib/readings';
 import { child, listOf } from '../../lib/thrownValue';
 import { assertMatchObject } from '../helpers/assertions';
 import {

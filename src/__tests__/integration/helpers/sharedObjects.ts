@@ -20,16 +20,13 @@ import {
  *   npm run shared:check    — validate config consistency (offline)
  */
 
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
 import { DEFAULT_ADT_HEADERS } from '../../../lib/adtHeaders/defaultPairs';
 import { createAdtClient } from '../../../lib/clients';
+import { analyseActivation, analyseException } from '../../../lib/readings';
 import { withLock } from '../../../lib/strategies/withLock';
 import {
   configuredSystemKind,

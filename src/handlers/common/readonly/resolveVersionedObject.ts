@@ -31,7 +31,6 @@ import {
   transformationDocuments,
   typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import type { IObjectVersion } from '@mcp-abap-adt/adt-strategies';
 import {
   ADT_TYPES_CLOUD,
   ADT_TYPES_ONPREM,
@@ -54,6 +53,7 @@ import {
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import type { ServerAdtClient } from '../../../lib/clients';
 import { withLfLineEnds } from '../../../lib/handlers/sourceRange';
+import type { IObjectVersion } from '../../../lib/readings';
 import { inCheckedGroupOn } from '../../../lib/strategies/functionModuleGroup';
 import {
   resultsFor,

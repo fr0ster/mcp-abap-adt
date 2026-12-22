@@ -7,13 +7,14 @@
  * unit-test writer's function-group activation and the admin shared setup
  * decide by it.
  */
+
+import { createAdtClient } from '../clients';
+import type { HandlerContext } from '../handlers/interfaces';
 import {
   ACTIVATION_RUNS_COLLECTION,
   analyseException,
   utilDiscoveryCollections,
-} from '@mcp-abap-adt/adt-strategies';
-import { createAdtClient } from '../clients';
-import type { HandlerContext } from '../handlers/interfaces';
+} from '../readings';
 import { ourUtils } from './resultSets';
 import { failedWith, succeededWith } from './sequence';
 import { withStep } from './step';

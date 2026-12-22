@@ -20,12 +20,6 @@ import { ASSEMBLED_DETAIL_SHAPE } from '../../../lib/strategies/detail';
  */
 
 import { transportDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseException,
-  type ICreatedTransport,
-  readTransportItem,
-  transportCreated,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import {
@@ -47,6 +41,12 @@ import {
 } from '../../../lib/detail';
 import { blankOptional, stated } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import {
+  analyseException,
+  type ICreatedTransport,
+  readTransportItem,
+  transportCreated,
+} from '../../../lib/readings';
 import { detailOf, levelOf } from '../../../lib/strategies/detail';
 import {
   parseStructure,

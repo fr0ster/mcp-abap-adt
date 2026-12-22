@@ -22,7 +22,6 @@
  */
 
 import { AdtExecutor } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtError,
   IAdtResponse,
@@ -30,6 +29,7 @@ import type {
   IClassUnitTestRunOptions,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { ourUnitTest } from '../../../lib/strategies/resultSets';
 import { atStep } from '../../../lib/strategies/step';

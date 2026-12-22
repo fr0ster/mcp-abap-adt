@@ -4,7 +4,6 @@ import {
   includeDocuments,
   programDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtTypeCode,
   IAdtError,
@@ -85,6 +84,7 @@ import {
   isAnswerObject,
   type JsonValue,
 } from '../../../lib/json';
+import { analyseException } from '../../../lib/readings';
 import {
   ASSEMBLED_DETAIL_SHAPE,
   levelOf,

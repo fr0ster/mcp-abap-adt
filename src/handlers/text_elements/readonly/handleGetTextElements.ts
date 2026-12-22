@@ -18,15 +18,6 @@
  */
 
 import { textElementsDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseException,
-  type ISelectionTextsDocument,
-  type ITextHeadingsDocument,
-  type ITextSymbolsDocument,
-  selectionTexts,
-  textHeadings,
-  textSymbols,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtError,
   IAdtResponse,
@@ -39,6 +30,15 @@ import { textElementsClientOf } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
+import {
+  analyseException,
+  type ISelectionTextsDocument,
+  type ITextHeadingsDocument,
+  type ITextSymbolsDocument,
+  selectionTexts,
+  textHeadings,
+  textSymbols,
+} from '../../../lib/readings';
 import { succeeded } from '../../../lib/strategies/stepResponse';
 import { byVariant } from '../../../lib/variantDefinition';
 import {

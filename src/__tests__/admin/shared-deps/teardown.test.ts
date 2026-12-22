@@ -21,11 +21,11 @@ import {
  * Run:  npm run shared:teardown
  */
 
-import { analyseDeletion } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
 import { DEFAULT_ADT_HEADERS } from '../../../lib/adtHeaders/defaultPairs';
 import { createAdtClient } from '../../../lib/clients';
+import { analyseDeletion } from '../../../lib/readings';
 import { getSystemContext } from '../../../lib/systemContext';
 import {
   getSharedDependenciesConfig,

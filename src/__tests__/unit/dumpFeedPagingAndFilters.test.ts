@@ -30,7 +30,6 @@ mockModuleExports(require.resolve('@mcp-abap-adt/adt-clients'), {
 });
 
 import { AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import {
   dumpIdFrom,
   dumpSummaryOf,
@@ -42,6 +41,7 @@ import {
   handleRuntimeListFeeds as handleRuntimeListFeedsOf,
   TOOL_DEFINITION as RuntimeListFeeds,
 } from '../../handlers/system/readonly/handleRuntimeListFeeds';
+import { analyseException } from '../../lib/readings';
 import {
   FEED_PAGE_MAX,
   feedPage,

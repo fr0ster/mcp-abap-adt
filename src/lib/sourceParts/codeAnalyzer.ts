@@ -24,10 +24,6 @@ import {
   type AnalyzerMembersFactory,
   blockEndScanner,
 } from '@mcp-abap-adt/adt-code-analyzer';
-import {
-  readNavigationTarget,
-  readObjectOutline,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtOutlineCode,
   AdtReadVersion,
@@ -43,6 +39,7 @@ import { failureOf } from '../auth/failures';
 import { runPhaseOutcome, withSequentialFallback } from '../batch/phases';
 import { type ServerVariant, variantOf } from '../clients';
 import { isRfcConnection } from '../connectionKind';
+import { readNavigationTarget, readObjectOutline } from '../readings';
 import {
   heldReads,
   type IncludeRead,

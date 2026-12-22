@@ -38,10 +38,6 @@ import {
   typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
 import {
-  analyseException,
-  analysePublication,
-} from '@mcp-abap-adt/adt-strategies';
-import {
   SERVICE_BINDING_VARIANT_MAP,
   type ServiceBindingVariant,
 } from '@mcp-abap-adt/interfaces-adt';
@@ -64,6 +60,7 @@ import {
   type ToolArgs,
 } from '../../../lib/handlers/interfaces';
 import { connectionHoldingPackageLock } from '../../../lib/packageSessions';
+import { analyseException, analysePublication } from '../../../lib/readings';
 import { lockHeldHere, lockNotHeldWords } from '../../../lib/state/heldLocks';
 import { project, terseWrite } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';

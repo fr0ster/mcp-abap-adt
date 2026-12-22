@@ -30,7 +30,6 @@ import {
   tableTypeDocuments,
   typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtTypeCode,
   AdtTypeCodeWith,
@@ -40,6 +39,7 @@ import type {
 import type { IServerAdtClient } from '../adtClientContract';
 import { tableCodeOf } from '../adtTypeCode';
 import type { ReadVersion } from '../handlers/readVersion';
+import { analyseException } from '../readings';
 import type { AdtReading } from './reading';
 import { resultsFor } from './resultSets';
 

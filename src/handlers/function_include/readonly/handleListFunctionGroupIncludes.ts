@@ -19,7 +19,6 @@ import * as z from 'zod';
  * disambiguates it here too.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
@@ -30,6 +29,7 @@ import {
   wireAnswer,
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import {
   ASSEMBLED_DETAIL_SHAPE,
   detailOf,

@@ -21,7 +21,6 @@
  */
 
 import { AdtExecutor } from '@mcp-abap-adt/adt-clients';
-import { analyseUnitTestStart } from '@mcp-abap-adt/adt-strategies';
 import type {
   IUnitTestDuration,
   IUnitTestRiskLevel,
@@ -32,6 +31,7 @@ import type { compactUnitTestRunSchema } from '../../../lib/compact/compactSchem
 import { purpose } from '../../../lib/description/purpose';
 import { runParts } from '../../../lib/description/runs';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseUnitTestStart } from '../../../lib/readings';
 import { ourUnitTest } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
 import { runnerOf, scopeOf } from './runner';

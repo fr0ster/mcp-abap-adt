@@ -1,5 +1,4 @@
 import { includeDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { XMLParser } from 'fast-xml-parser';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
@@ -24,6 +23,7 @@ import {
 } from '../../../lib/detail';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import {
   DETAIL_SHAPE,
   detailOf,

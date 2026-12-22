@@ -1,5 +1,6 @@
 import * as z from 'zod';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
+
 /**
  * WhereUsed handler using AdtClient utilities
  * Endpoint: /sap/bc/adt/repository/informationsystem/usageReferences
@@ -19,7 +20,6 @@ import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
  * way `handleGetObjectsByType.ts` does for its own unrelated member.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtTypeCode,
   IAdtError,
@@ -98,6 +98,7 @@ import {
 } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { type JsonValue, jsonFields } from '../../../lib/json';
+import { analyseException } from '../../../lib/readings';
 import {
   ASSEMBLED_DETAIL_SHAPE,
   detailOf,

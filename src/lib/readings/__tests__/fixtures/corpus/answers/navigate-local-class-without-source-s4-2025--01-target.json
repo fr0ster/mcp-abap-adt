@@ -1,0 +1,25 @@
+{
+  "case": "navigate-local-class-without-source-s4-2025",
+  "step": 1,
+  "stepTag": "target",
+  "capturedAt": "2026-11-29",
+  "note": "A local class of a one-include program, navigated without a body: its CLASS \u2026 IMPLEMENTATION statement. Recorded 2026-11-29 by the analyzer's on-premise live run (read only, delivered objects); only the content type of the answer's headers is kept; no host, user or system id.",
+  "request": {
+    "method": "POST",
+    "url": "/sap/bc/adt/navigation/target?uri=%2Fsap%2Fbc%2Fadt%2Fprograms%2Fprograms%2Fdemo_abap_objects_events%2Fsource%2Fmain%23type%3DPROG%252FPL%3Bname%3DLIST",
+    "params": null,
+    "effectiveUrl": "/sap/bc/adt/navigation/target?uri=%2Fsap%2Fbc%2Fadt%2Fprograms%2Fprograms%2Fdemo_abap_objects_events%2Fsource%2Fmain%23type%3DPROG%252FPL%3Bname%3DLIST",
+    "headers": {
+      "Accept": "application/xml"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headers": {
+      "content-type": "application/xml; charset=utf-8"
+    },
+    "bodyFile": "navigate-local-class-without-source-s4-2025--01-target.body.xml"
+  }
+}

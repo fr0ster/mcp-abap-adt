@@ -7,7 +7,6 @@
  * throw away everything the error contract carries.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import {
   ADT_CONNECTION_CAUSES,
   ADT_NO_FAILURE,
@@ -33,6 +32,7 @@ import {
   jsonOrText,
   parseJson,
 } from './json';
+import { analyseException } from './readings';
 import type { SourcePosition } from './sourceHref';
 import type { AnswerDetail } from './strategies/projections';
 import {
@@ -228,29 +228,39 @@ interface MessageCarrier {
    * (`ioc:inactiveObjects`), or the ones the inactive list read after a
    * silent checklist still names (fr0ster/mcp-abap-adt#351).
    */
-  stillInactive?: ReadonlyArray<{
-    uri: string;
-    type: string;
-    name: string;
-    parentUri?: string;
-  }>;
-  messages?: ReadonlyArray<{
-    type: string;
-    text: string;
-    code?: string;
-    t100?: { id: string; no: string; values?: ReadonlyArray<string> };
-    uri?: string;
-    /** The object an activation run's message is about (`objName`). */
-    objectName?: string;
-    /** `objDescr`: the object, and its part, as SAP describes it. */
-    object?: string;
-    /** Where the message stands in its source (`#start=` of its href). */
-    position?: SourcePosition;
-    /** The source an activation run's message's href names. */
-    source_uri?: string;
-    /** A strategy's deprecated `line`: not read — the answer's comes from `position`. */
-    line?: string;
-  }>;
+  stillInactive?:
+    | ReadonlyArray<{
+        uri: string;
+        type: string;
+        name: string;
+        parentUri?: string | undefined;
+      }>
+    | undefined;
+  messages?:
+    | ReadonlyArray<{
+        type: string;
+        text: string;
+        code?: string | undefined;
+        t100?:
+          | {
+              id: string;
+              no: string;
+              values?: ReadonlyArray<string> | undefined;
+            }
+          | undefined;
+        uri?: string | undefined;
+        /** The object an activation run's message is about (`objName`). */
+        objectName?: string | undefined;
+        /** `objDescr`: the object, and its part, as SAP describes it. */
+        object?: string | undefined;
+        /** Where the message stands in its source (`#start=` of its href). */
+        position?: SourcePosition | undefined;
+        /** The source an activation run's message's href names. */
+        source_uri?: string | undefined;
+        /** A strategy's deprecated `line`: not read — the answer's comes from `position`. */
+        line?: string | undefined;
+      }>
+    | undefined;
 }
 
 /** A message's position, rebuilt field by field as the message is. */

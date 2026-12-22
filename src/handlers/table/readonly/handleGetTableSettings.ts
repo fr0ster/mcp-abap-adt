@@ -15,13 +15,6 @@
  */
 
 import { tableSettingsDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseException,
-  cloudTableSettings,
-  type ICloudTableSettingsAnswer,
-  type ITableSettingsAnswer,
-  tableSettings,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
@@ -30,6 +23,13 @@ import { readerParts, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
+import {
+  analyseException,
+  cloudTableSettings,
+  type ICloudTableSettingsAnswer,
+  type ITableSettingsAnswer,
+  tableSettings,
+} from '../../../lib/readings';
 
 export const TOOL_DEFINITION = {
   name: 'GetTableSettings',

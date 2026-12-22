@@ -1,9 +1,9 @@
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
 import { toolDescription } from '../../../lib/description';
 import { unitTestRead } from '../../../lib/description/runs';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import { DETAIL_SHAPE, detailOf } from '../../../lib/strategies/detail';
 import { project } from '../../../lib/strategies/projections';
 import { return_error } from '../../../lib/utils';

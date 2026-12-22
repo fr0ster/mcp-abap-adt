@@ -40,6 +40,14 @@ const SOURCE_DIRS: readonly string[] = [
 /** `<file>:<literal or word>` → why it is not a type code. */
 const ALLOWED: ReadonlyMap<string, string> = new Map([
   [
+    'src/lib/readings/results/answeredObject.ts:PROG/PS',
+    'An example of a code no table holds, which an answer may carry and `unknownType` exists for: the comment explains exactly that.',
+  ],
+  [
+    'src/lib/readings/results/answeredObject.ts:CLAS/OM',
+    'An example of a code no table holds, which an answer may carry and `unknownType` exists for: the comment explains exactly that.',
+  ],
+  [
     'guides/src/scriptExamples.ts:CLAS',
     "A guide's example argument, written as the model writes it: the guides package depends on lib alone, not on the type tables, so the value cannot be typed by them; `scriptCalls.test.ts` runs the example through the tool's registered schema, whose enum lists it.",
   ],

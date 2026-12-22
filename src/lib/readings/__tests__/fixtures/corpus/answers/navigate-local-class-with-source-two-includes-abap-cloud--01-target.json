@@ -1,0 +1,26 @@
+{
+  "case": "navigate-local-class-with-source-two-includes-abap-cloud",
+  "step": 1,
+  "stepTag": "target",
+  "capturedAt": "2026-11-29",
+  "note": "A function group's local class defined in an include of its own (\u2026FCL), navigated with that include's source as the body: SAP answers its CLASS \u2026 IMPLEMENTATION in \u2026FC1, as on premise. Recorded 2026-11-29 by the analyzer's ABAP cloud live run (read only, a delivered function group); only the content type of the answer's headers is kept; no host, user or system id.",
+  "request": {
+    "method": "POST",
+    "url": "/sap/bc/adt/navigation/target?uri=%2Fsap%2Fbc%2Fadt%2Ffunctions%2Fgroups%2Fseworkingarea%2Fincludes%2Flseworkingareafcl%2Fsource%2Fmain%23type%3DFUGR%252FPL%3Bname%3DLCL_WORK_PROCESSES",
+    "params": null,
+    "effectiveUrl": "/sap/bc/adt/navigation/target?uri=%2Fsap%2Fbc%2Fadt%2Ffunctions%2Fgroups%2Fseworkingarea%2Fincludes%2Flseworkingareafcl%2Fsource%2Fmain%23type%3DFUGR%252FPL%3Bname%3DLCL_WORK_PROCESSES",
+    "headers": {
+      "Accept": "application/xml",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "<the include's source, as read>"
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headers": {
+      "content-type": "application/xml; charset=utf-8"
+    },
+    "bodyFile": "navigate-local-class-with-source-two-includes-abap-cloud--01-target.body.xml"
+  }
+}

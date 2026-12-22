@@ -11,7 +11,6 @@ import { groupedModuleName } from '../../../lib/strategies/functionModuleGroup';
  * opaque contentUri, to be passed to GetObjectVersionSource). Closes #30.
  */
 
-import type { IObjectVersion } from '@mcp-abap-adt/adt-strategies';
 import {
   type ProjectionVariant,
   VERSIONED_KINDS,
@@ -38,6 +37,7 @@ import {
   writeListing,
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import type { IObjectVersion } from '../../../lib/readings';
 import { DETAIL_SHAPE, levelOf } from '../../../lib/strategies/detail';
 import { asError } from '../../../lib/thrownValue';
 import { return_error, return_response } from '../../../lib/utils';

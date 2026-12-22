@@ -23,11 +23,11 @@ import {
   tableTypeDocuments,
   wireItself,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { IServerAdtClient } from '../adtClientContract';
 import type { ProjectionVariant } from '../adtProjections';
+import { analyseException } from '../readings';
 import type { DraftEtags } from './draftOf';
 import {
   type DraftObjectType,

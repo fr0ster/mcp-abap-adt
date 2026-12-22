@@ -27,7 +27,6 @@ mockModuleExports(require.resolve('@mcp-abap-adt/adt-clients'), {
   getSystemInformation: systemInfo,
 });
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { AuthProviderFailure, authError } from '@mcp-abap-adt/auth-errors';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import {
@@ -36,6 +35,7 @@ import {
   TOOL_DEFINITION,
 } from '../../handlers/system/readonly/handleGetServiceBindingPreviewUrl';
 import * as clients from '../../lib/clients';
+import { analyseException } from '../../lib/readings';
 import { assertMatchObject } from '../helpers/assertions';
 import {
   fakeClientOf,

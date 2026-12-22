@@ -10,7 +10,6 @@
 import assert from 'node:assert/strict';
 import { after, before, it } from 'node:test';
 import { AdtExecutor } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { handleRuntimeRunClass } from '../../../../handlers/system/high/handleRuntimeRunClass';
 import { handleRuntimeRunProgram } from '../../../../handlers/system/high/handleRuntimeRunProgram';
@@ -19,6 +18,7 @@ import { handleRuntimeGetDumpById } from '../../../../handlers/system/readonly/h
 import { handleRuntimeGetProfilerTraceData } from '../../../../handlers/system/readonly/handleRuntimeGetProfilerTraceData';
 import { handleRuntimeListFeeds } from '../../../../handlers/system/readonly/handleRuntimeListFeeds';
 import { handleRuntimeListProfilerTraceFiles } from '../../../../handlers/system/readonly/handleRuntimeListProfilerTraceFiles';
+import { analyseException } from '../../../../lib/readings';
 import { sharedDependencyKind } from '../../helpers/configHelpers';
 import { candidatesWorthOpening } from '../../helpers/dumpFeed';
 import { assertEquals } from '../../helpers/liveAssert';

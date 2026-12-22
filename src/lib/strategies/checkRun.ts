@@ -14,11 +14,8 @@
  * else. The shipped `analyseCheck` is not used: it refuses the findings too.
  */
 
-import {
-  analyseCheckRun,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import { ADT_NO_FAILURE, type IAnalyse } from '@mcp-abap-adt/interfaces-adt';
+import { analyseCheckRun, analyseException } from '../readings';
 
 /** The exception reading first, then whether the check ran. */
 export const analyseCheckTool: IAnalyse = (verdict, answer, context) => {

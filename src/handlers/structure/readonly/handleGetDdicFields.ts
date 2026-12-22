@@ -22,12 +22,6 @@
  * refuses the rest by what SAP named.
  */
 
-import {
-  analyseException,
-  type IStructureComponent,
-  type IStructureElementInfo,
-  readStructureElementInfo,
-} from '@mcp-abap-adt/adt-strategies';
 import type { AdtUtilityCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import { answer, type McpResult } from '../../../lib/answer';
@@ -35,6 +29,12 @@ import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import {
+  analyseException,
+  type IStructureComponent,
+  type IStructureElementInfo,
+  readStructureElementInfo,
+} from '../../../lib/readings';
 import { ourUtils } from '../../../lib/strategies/resultSets';
 
 export const TOOL_DEFINITION = {

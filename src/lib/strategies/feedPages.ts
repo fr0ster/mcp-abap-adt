@@ -19,13 +19,14 @@
  * are gone. A request without `$top` answered 100 dumps of more (BTP ABAP
  * environment, 2026-11-27; `$top=0` the same, `$top=500` 100).
  */
-import { rawOf } from '@mcp-abap-adt/adt-strategies';
+
 import type {
   IAdtError,
   IAdtResponse,
   IResultStrategy,
 } from '@mcp-abap-adt/interfaces-adt';
 import { isAsciiDigit } from '../plainText';
+import { rawOf } from '../readings';
 import {
   localName,
   type XmlList,

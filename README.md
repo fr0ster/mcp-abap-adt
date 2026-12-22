@@ -809,7 +809,7 @@ Two packages do the work:
 
 and six packages declare the contracts both of them and this project are written against — `@mcp-abap-adt/interfaces-adt`, `-adt-connection` (where `IAbapConnection` and `IAdtWireResponse` live), `-network`, `-auth`, `-auth-sap` and `-utils`. They replace the single `@mcp-abap-adt/interfaces` umbrella, which is no longer published: a consumer naming a contract package directly gets one copy of it in the tree and takes its majors one domain at a time.
 
-The verdict on an ADT answer is a strategy, not a default: since `adt-clients` 23 no member judges its own answer, and **[@mcp-abap-adt/adt-strategies](https://www.npmjs.com/package/@mcp-abap-adt/adt-strategies)** holds the readings this project passes to every call. That is what keeps a refusal ADT embeds in an HTTP `200` — an activation that did not activate, a delete that was refused — from reaching a caller as success.
+The verdict on an ADT answer is a strategy, not a default: since `adt-clients` 23 no member judges its own answer, and the readings this project passes to every call are its own code (`src/lib/readings/` of `@mcp-abap-adt/lib`, internal: no export). They came from `@mcp-abap-adt/adt-strategies` 0.30.7, which is no longer a dependency. That is what keeps a refusal ADT embeds in an HTTP `200` — an activation that did not activate, a delete that was refused — from reaching a caller as success.
 
 Everything above is installed by `npm install` and published to npm. `@mcp-abap-adt/sap-rfc-lite` is optional and only needed for the RFC transport (and so for SNC). It has no install script: it carries a prebuilt binding for Linux x64 (glibc), Windows x64 and macOS ARM64 and compiles nothing on install; elsewhere a binding is built by hand. At run time it needs the SAP NW RFC library — SAP GUI's 64-bit `sapnwrfc.dll` in `System32` on Windows, else the SAP NW RFC SDK. Check it is installed with `npm ls -g @mcp-abap-adt/sap-rfc-lite`. See [RFC Setup](docs/installation/RFC_SETUP.md).
 
@@ -1161,7 +1161,7 @@ including the source. That is why the two are separate packages: installing the
 library never puts the server in your dependency tree.
 
 **The packages underneath are LGPL-3.0-only** — `@mcp-abap-adt/adt-clients`,
-`adt-strategies`, `connection`, `logger`, `auth-broker`, `auth-providers`,
+`connection`, `logger`, `auth-broker`, `auth-providers`,
 `auth-stores` and the contract packages `interfaces-adt`,
 `interfaces-adt-connection`, `interfaces-network`, `interfaces-auth`,
 `interfaces-auth-sap` and `interfaces-utils` — and the library links them at

@@ -21,9 +21,9 @@ import {
  * creates, updates, locks, deletes or activates.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
 import type { ReadVersion } from '../../../lib/handlers/readVersion';
+import { analyseException } from '../../../lib/readings';
 
 /** One shared object as `shared_dependencies.<section>` lists it. */
 export interface SharedItem {

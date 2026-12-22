@@ -1,7 +1,3 @@
-import {
-  analyseException,
-  type IRepositoryNodeChild,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtAnsweredObject } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
@@ -25,6 +21,10 @@ import {
   objectsListCache,
 } from '../../../lib/getObjectsListCache';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import {
+  analyseException,
+  type IRepositoryNodeChild,
+} from '../../../lib/readings';
 import {
   NOT_LOADED_BY_SAP,
   type NodeLevel,

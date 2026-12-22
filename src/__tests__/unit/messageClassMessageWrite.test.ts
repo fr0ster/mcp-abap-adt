@@ -16,7 +16,6 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
@@ -28,6 +27,7 @@ import { handleUpdateMessageClassMessage } from '../../handlers/message_class/hi
 import { DEFAULT_ADT_HEADERS } from '../../lib/adtHeaders/defaultPairs';
 import { createAdtClient } from '../../lib/clients';
 import { inMessageClassMessageWindow } from '../../lib/messageClassMessageWrite';
+import { analyseException } from '../../lib/readings';
 import { LockNotReleased } from '../../lib/strategies/withLock';
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { setSystemContext } from '../helpers/processSystemContext';

@@ -38,12 +38,12 @@
  * `read-class-enhancement`.
  */
 
-import type { IObjectVersion } from '@mcp-abap-adt/adt-strategies';
-import { readExceptionRefusal } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { ReadVersion } from '../../../lib/handlers/readVersion';
 import type { AnswerObject } from '../../../lib/json';
 import { hasT100Key, type T100Key } from '../../../lib/messageKeys';
+import type { IObjectVersion } from '../../../lib/readings';
+import { readExceptionRefusal } from '../../../lib/readings';
 import type { VersionFeed } from '../../../lib/strategies/resultSets';
 
 /** The longest include name ADT reads (`check_resource_id_length`). */

@@ -44,7 +44,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { handleCreateBehaviorImplementation } from '../../handlers/behavior_implementation/high/handleCreateBehaviorImplementation';
 import { handleUpdateBehaviorImplementation } from '../../handlers/behavior_implementation/high/handleUpdateBehaviorImplementation';
 import { handleCreateClass } from '../../handlers/class/high/handleCreateClass';
@@ -71,6 +70,7 @@ import { handleCreateTransport } from '../../handlers/transport/high/handleCreat
 import { handleCreateCdsUnitTest } from '../../handlers/unit_test/high/handleCreateCdsUnitTest';
 import { handleUpdateCdsUnitTest } from '../../handlers/unit_test/high/handleUpdateCdsUnitTest';
 import * as clients from '../../lib/clients';
+import { analyseException } from '../../lib/readings';
 import { analyseLock } from '../../lib/strategies/lockAnswer';
 import { resetSystemContextCache } from '../../lib/systemContext';
 import {

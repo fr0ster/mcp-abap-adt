@@ -40,11 +40,6 @@ import {
   utilDocuments,
   wireItself,
 } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseActivation,
-  type IAdtActivationFailure,
-  readUnstatedActivation,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtNoFailure,
   IAdtAnalyseContext,
@@ -58,6 +53,11 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { createAdtClient } from '../clients';
+import {
+  analyseActivation,
+  type IAdtActivationFailure,
+  readUnstatedActivation,
+} from '../readings';
 import { structured } from './reading';
 import { resultsFor } from './resultSets';
 

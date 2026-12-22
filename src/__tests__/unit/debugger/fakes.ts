@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { analyseDebuggerFreed } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type {
@@ -8,6 +7,7 @@ import type {
   RunOutcome,
 } from '../../../lib/debugger/DebugSession';
 import type { AnswerValue } from '../../../lib/json';
+import { analyseDebuggerFreed } from '../../../lib/readings';
 import { corpusBody, corpusSidecar } from '../../helpers/adtCorpus';
 import { okResponse, refusedResponse } from '../../helpers/fakeClient';
 import { advanceTimersByTimeAsync } from '../../helpers/fakeTime';

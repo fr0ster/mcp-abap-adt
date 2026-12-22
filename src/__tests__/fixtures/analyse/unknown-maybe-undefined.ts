@@ -1,5 +1,4 @@
 import { classDocuments } from '@mcp-abap-adt/adt-clients';
-import type { analyseException } from '@mcp-abap-adt/adt-strategies';
 /**
  * Fixture for analyseOmissions.test.ts — verdict: unknown.
  *
@@ -8,6 +7,7 @@ import type { analyseException } from '@mcp-abap-adt/adt-strategies';
  * further. Reported as unprovable rather than as either definite answer.
  */
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
+import type { analyseException } from '../../../lib/readings';
 
 declare const client: IServerAdtClient;
 declare const maybe: typeof analyseException | undefined;

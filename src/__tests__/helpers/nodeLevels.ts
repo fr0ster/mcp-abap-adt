@@ -6,7 +6,7 @@
  * objects carry neither.
  */
 
-import { answeredObject, utilNodeContents } from '@mcp-abap-adt/adt-strategies';
+import { answeredObject, utilNodeContents } from '../../lib/readings';
 import type { NodeLevel } from '../../lib/strategies/packageWalk';
 
 /** A node-structure document, read by the shipped reading. */

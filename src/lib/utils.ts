@@ -4,10 +4,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  type AdtRefusal,
-  readExceptionRefusal,
-} from '@mcp-abap-adt/adt-strategies';
 import { type SapConfig, sapConfigSignature } from '@mcp-abap-adt/connection';
 import type {
   IAbapConnection,
@@ -43,6 +39,7 @@ import {
   NAME_TAKEN_KEYS,
 } from './messageKeys';
 import { endConnection } from './ownedConnections.js';
+import { type AdtRefusal, readExceptionRefusal } from './readings';
 import type { SourcePosition } from './sourceHref';
 import {
   messageLocation,

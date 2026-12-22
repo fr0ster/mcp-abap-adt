@@ -23,7 +23,6 @@
  */
 
 import { typeGroupDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type * as z from 'zod';
 import { adtOperation } from '../../../lib/adtHeaders/defaultPairs';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
@@ -45,6 +44,7 @@ import type {
   HandlerContext,
   ToolArgs,
 } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import { lockHeldHere, lockNotHeldWords } from '../../../lib/state/heldLocks';
 import {
   project,

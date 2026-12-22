@@ -1,10 +1,4 @@
 import { AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseException,
-  feedGatewayErrorDetail,
-  feedGatewayErrors,
-  type IGatewayErrorEntry,
-} from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
 import { connectedSystemPath } from '../../../lib/connectedSystemPath';
@@ -27,6 +21,12 @@ import {
   written,
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import {
+  analyseException,
+  feedGatewayErrorDetail,
+  feedGatewayErrors,
+  type IGatewayErrorEntry,
+} from '../../../lib/readings';
 import {
   DETAIL_SHAPE,
   detailOf,
@@ -65,6 +65,12 @@ export const GATEWAY_ERRORS_LISTS: RowSchemas<{
           name: 'httpStatus',
           means: 'its HTTP status code as SAP wrote it, empty when absent',
           cell: (error: IGatewayErrorEntry) => error.httpStatus ?? '',
+        },
+        {
+          name: 'messageCode',
+          means:
+            'its message class and number as SAP wrote them, empty when absent',
+          cell: (error: IGatewayErrorEntry) => error.messageCode ?? '',
         },
         {
           name: 'shortText',
@@ -231,9 +237,9 @@ function terseErrors(errors: readonly IGatewayErrorEntry[]): Written<string> {
 
 /**
  * What the list answers at each `detail`: the reading passed to the call
- * (`src/lib/detail`) — over adt-strategies' reading of the feed
+ * (`src/lib/detail`) — over the lib's reading of the feed
  * (`feedGatewayErrors`): terse and medium a TSV row per error — dateTime,
- * username, type, httpStatus, shortText and link (its detailUri, what its detail is
+ * username, type, httpStatus, messageCode, shortText and link (its detailUri, what its detail is
  * read by); full every field the reading read; raw the Atom document as ADT
  * sent it.
  */

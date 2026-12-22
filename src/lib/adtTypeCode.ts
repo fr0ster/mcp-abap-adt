@@ -1,4 +1,3 @@
-import { answeredObject } from '@mcp-abap-adt/adt-strategies';
 import {
   ADT_SEARCH_TYPES_CLOUD,
   ADT_SEARCH_TYPES_ONPREM,
@@ -23,6 +22,7 @@ import {
   TYPE_NAMES,
   type TypeName,
 } from './adtProjections';
+import { answeredObject } from './readings';
 
 /**
  * A type code an ADT **answer** carries, as a code of the ADT type tables:

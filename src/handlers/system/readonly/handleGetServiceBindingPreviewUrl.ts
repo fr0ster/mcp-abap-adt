@@ -36,7 +36,6 @@ import {
   getSystemInformation,
   serviceDefinitionDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import {
@@ -53,6 +52,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { withoutTrailing } from '../../../lib/plainText';
+import { analyseException } from '../../../lib/readings';
 import {
   annotationServiceOf,
   type FeapDescriptor,

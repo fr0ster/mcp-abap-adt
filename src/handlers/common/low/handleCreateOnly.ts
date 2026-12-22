@@ -49,7 +49,6 @@ import {
   structureDocuments,
   tableTypeDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtError,
   IAdtResponse,
@@ -69,6 +68,7 @@ import {
   type ToolArgs,
   type ToolDefinition,
 } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import { detailOf } from '../../../lib/strategies/detail';
 import { project, terseWrite } from '../../../lib/strategies/projections';
 import type { AdtReading } from '../../../lib/strategies/reading';

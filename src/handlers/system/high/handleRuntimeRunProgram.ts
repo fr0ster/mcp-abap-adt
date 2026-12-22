@@ -1,5 +1,6 @@
 import * as z from 'zod';
 import { BACKGROUND_FIELD } from '../../../lib/backgroundRuns/tools';
+
 /**
  * RuntimeRunProgram Handler - Execute an ABAP program, optionally profiled
  *
@@ -28,7 +29,6 @@ import { BACKGROUND_FIELD } from '../../../lib/backgroundRuns/tools';
  * node-structure members in this migration share.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createOnPremExecutor } from '../../../lib/clients';
@@ -36,6 +36,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { profilerTraceParameters } from '../../../lib/profilerTraceParameters';
+import { analyseException } from '../../../lib/readings';
 import { ourProgramExecutor } from '../../../lib/strategies/resultSets';
 import { pair } from '../../../lib/strategies/sequence';
 import { atStep } from '../../../lib/strategies/step';

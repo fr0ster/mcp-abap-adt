@@ -1,13 +1,10 @@
 import { AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseException,
-  type IAtcRunStatus,
-} from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
 import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException, type IAtcRunStatus } from '../../../lib/readings';
 import { ourAtc } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
 

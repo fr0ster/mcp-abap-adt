@@ -1,3 +1,4 @@
+import * as z from 'zod';
 import type {
   IAbapTraceDbAccess,
   IAbapTraceDbAccesses,
@@ -5,8 +6,7 @@ import type {
   IAbapTraceHitListEntry,
   IAbapTraceStatement,
   IAbapTraceStatements,
-} from '@mcp-abap-adt/adt-strategies';
-import * as z from 'zod';
+} from '../readings';
 
 /**
  * The window a trace view's read answers: a filter by name, then a page of

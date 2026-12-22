@@ -77,7 +77,6 @@ import {
   wireItself,
 } from '@mcp-abap-adt/adt-clients';
 import { buildObjectUri, TEXT_ELEMENTS } from '@mcp-abap-adt/adt-clients/core';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtUtilityCode,
   IAdtError,
@@ -116,6 +115,7 @@ import {
 } from '../../../lib/clients';
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import { activationRunsOffered } from '../../../lib/strategies/activationEndpoint';
 import {
   activationUri,

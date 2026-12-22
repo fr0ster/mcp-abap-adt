@@ -1,5 +1,4 @@
 import { classDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import { createAdtClient } from '../../../lib/clients';
@@ -24,6 +23,7 @@ import {
   sizeRefusal,
   sourceSegment,
 } from '../../../lib/handlers/sourceSize';
+import { analyseException } from '../../../lib/readings';
 import { readClassMetadata } from '../../../lib/strategies/metadataReads';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { resultsFor } from '../../../lib/strategies/resultSets';

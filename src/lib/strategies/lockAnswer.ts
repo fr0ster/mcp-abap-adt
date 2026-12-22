@@ -18,13 +18,14 @@
  * Anything the transport already failed, or an exception document, is left to
  * `analyseException`, as for every other call.
  */
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
+
 import {
   ADT_NO_FAILURE,
   type IAdtError,
   type IAnalyse,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import { analyseException } from '../readings';
 import { wireValueOf } from '../wireValue';
 import {
   attr,

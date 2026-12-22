@@ -1,10 +1,10 @@
 import { messageDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseMessageClassMessage } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { readerParts, toolDescription } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseMessageClassMessage } from '../../../lib/readings';
 import { DETAIL_SHAPE, detailOf } from '../../../lib/strategies/detail';
 import { classMessageOf } from '../../../lib/strategies/messageClassMessage';
 import type { AnswerDetail } from '../../../lib/strategies/projections';

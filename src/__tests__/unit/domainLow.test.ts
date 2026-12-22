@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import { handleActivateDomain } from '../../handlers/domain/low/handleActivateDomain';
 import { handleCheckDomain } from '../../handlers/domain/low/handleCheckDomain';
 import { handleUpdateDomain } from '../../handlers/domain/low/handleUpdateDomain';
 import { DEFAULT_ADT_HEADERS } from '../../lib/adtHeaders/defaultPairs';
 import * as clients from '../../lib/clients';
+import { analyseActivation, analyseException } from '../../lib/readings';
 import { analyseCheckTool } from '../../lib/strategies/checkRun';
 import { analyseDeletion } from '../../lib/strategies/deletionRefusal';
 import { analyseLock } from '../../lib/strategies/lockAnswer';

@@ -3,6 +3,7 @@ import {
   patchDataElementDocument,
 } from '@mcp-abap-adt/adt-clients';
 import * as z from 'zod';
+
 /**
  * UpdateDataElement Handler - Update ABAP Data Element Properties
  *
@@ -32,7 +33,6 @@ import * as z from 'zod';
  * and nothing is written.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import {
   answer,
@@ -47,6 +47,7 @@ import type {
   ToolArgValue,
 } from '../../../lib/handlers/interfaces';
 import { givenCount, givenText } from '../../../lib/propertyBag';
+import { analyseException } from '../../../lib/readings';
 import {
   type DataElementChanges,
   type DataElementTypeKind,

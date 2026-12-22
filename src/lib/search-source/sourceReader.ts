@@ -10,7 +10,6 @@ import {
   programDocuments,
   serviceDefinitionDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { AdtCodes } from '../adtProjections';
 import { tableCodeOf } from '../adtTypeCode';
@@ -19,6 +18,7 @@ import { createAdtClient } from '../clients';
 import type { HandlerContext } from '../handlers/interfaces';
 import type { ReadVersion } from '../handlers/readVersion';
 import { linesOf } from '../plainText';
+import { analyseException } from '../readings';
 import {
   type FugrChild,
   functionGroupStructure,

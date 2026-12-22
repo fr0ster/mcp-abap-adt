@@ -24,7 +24,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { handleGetBehaviorDefinition } from '../../handlers/behavior_definition/high/handleGetBehaviorDefinition';
 import { handleGetBehaviorImplementation } from '../../handlers/behavior_implementation/high/handleGetBehaviorImplementation';
 import { handleGetClass } from '../../handlers/class/high/handleGetClass';
@@ -76,6 +75,7 @@ import { DEFAULT_ADT_HEADERS } from '../../lib/adtHeaders/defaultPairs';
 import { createBatchAvailability } from '../../lib/batch/availability';
 import * as clients from '../../lib/clients';
 import { objectsListCache } from '../../lib/getObjectsListCache';
+import { analyseException } from '../../lib/readings';
 import { structured, verbatim } from '../../lib/strategies/reading';
 import { child, listOf } from '../../lib/thrownValue';
 import { corpusBody } from '../helpers/adtCorpus';

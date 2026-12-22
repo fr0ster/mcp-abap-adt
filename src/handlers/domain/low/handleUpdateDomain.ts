@@ -3,6 +3,7 @@ import {
   patchDomainDocument,
 } from '@mcp-abap-adt/adt-clients';
 import * as z from 'zod';
+
 /**
  * UpdateDomain Handler - Update ABAP Domain Properties
  *
@@ -28,7 +29,6 @@ import * as z from 'zod';
  * adt-clients 22.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import {
   answer,
@@ -49,6 +49,7 @@ import {
   givenFlag,
   givenText,
 } from '../../../lib/propertyBag';
+import { analyseException } from '../../../lib/readings';
 import {
   type DomainChanges,
   domainChanges,

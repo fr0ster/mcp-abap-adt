@@ -26,11 +26,7 @@
  * not activate" cannot be "activate them separately"; it has to be read out of
  * the run.
  */
-import {
-  type IAdtMessageFailure,
-  type IAdtStillInactive,
-  stillInactiveAmong,
-} from '@mcp-abap-adt/adt-strategies';
+
 import type {
   IAdtError,
   IAdtResponse,
@@ -38,6 +34,11 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { asciiLower, asciiUpper } from '../plainText';
+import {
+  type IAdtMessageFailure,
+  type IAdtStillInactive,
+  stillInactiveAmong,
+} from '../readings';
 import type { SourcePosition } from '../sourceHref';
 import { child, entries, listOf, text, type XmlRead } from '../xml/tree';
 import {

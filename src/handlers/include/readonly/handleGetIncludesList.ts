@@ -1,5 +1,4 @@
 import { includeDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtModernVariant,
   IAdtError,
@@ -82,6 +81,7 @@ import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import type { AnswerObject, JsonValue } from '../../../lib/json';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
 import { linesOf } from '../../../lib/plainText';
+import { analyseException } from '../../../lib/readings';
 import { includeNameOf } from '../../../lib/strategies/abapIncludeStatement';
 import {
   ASSEMBLED_DETAIL_SHAPE,

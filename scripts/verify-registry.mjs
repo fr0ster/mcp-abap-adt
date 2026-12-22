@@ -22,7 +22,7 @@
 //    `npm view` adds `--json=false`, so its answer is the bare version.
 // 3. The installed lockfile holds no `"link": true`, and every package in it
 //    is resolved from https://registry.npmjs.org/. The installed versions of
-//    adt-clients, adt-strategies and connection are reported.
+//    adt-clients and connection are reported.
 // 4. Every bin each package declares (its installed package.json's `bin`)
 //    runs as `node <bin> --version` — no shell, no node_modules/.bin, no npx —
 //    and answers exactly the version (stdout and stderr together, so a
@@ -52,11 +52,7 @@ const env = withoutNpmSettings(process.env);
 const run = promisify(execFile);
 
 const REGISTRY = 'https://registry.npmjs.org/';
-const REPORTED = [
-  '@mcp-abap-adt/adt-clients',
-  '@mcp-abap-adt/adt-strategies',
-  '@mcp-abap-adt/connection',
-];
+const REPORTED = ['@mcp-abap-adt/adt-clients', '@mcp-abap-adt/connection'];
 
 function fail(lines, code = 1) {
   for (const line of lines) console.error(`release:verify: ${line}`);

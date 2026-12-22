@@ -35,7 +35,6 @@ import {
   tableTypeDocuments,
   typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { UNLOCK_KINDS, type UnlockKind } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
 import { answer, answerFailure } from '../../../lib/answer';
@@ -50,6 +49,7 @@ import {
   connectionHoldingPackageLock,
   releasePackageLockSession,
 } from '../../../lib/packageSessions';
+import { analyseException } from '../../../lib/readings';
 import {
   currentRequestSignal,
   throwIfRequestAborted,

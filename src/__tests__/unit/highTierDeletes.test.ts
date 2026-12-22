@@ -34,7 +34,6 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import { format } from 'node:util';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { handleCheckBehaviorDefinition } from '../../handlers/behavior_definition/high/handleCheckBehaviorDefinition';
 import { handleDeleteBehaviorDefinition } from '../../handlers/behavior_definition/high/handleDeleteBehaviorDefinition';
 import { handleDeleteBehaviorImplementation } from '../../handlers/behavior_implementation/high/handleDeleteBehaviorImplementation';
@@ -75,6 +74,7 @@ import { handleCheckTableType } from '../../handlers/table_type/high/handleCheck
 import { handleDeleteTableType } from '../../handlers/table_type/high/handleDeleteTableType';
 import { handleDeleteCdsUnitTest } from '../../handlers/unit_test/high/handleDeleteCdsUnitTest';
 import * as clients from '../../lib/clients';
+import { analyseException } from '../../lib/readings';
 import { analyseCheckTool } from '../../lib/strategies/checkRun';
 import { analyseDeletion } from '../../lib/strategies/deletionRefusal';
 import { parseStructure } from '../../lib/strategies/reading';

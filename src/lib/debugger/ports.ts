@@ -8,7 +8,6 @@ import {
   AmdpDebugger,
   type IDebuggerListenerConflict,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IDebuggeeIds } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { HandlerContext } from '../../handlers/interfaces';
@@ -16,6 +15,7 @@ import { ServerRefusal } from '../auth/serverRefusal';
 import { createOnPremExecutor } from '../clients';
 import { endConnection, own } from '../ownedConnections';
 import { openFreshConnection } from '../packageSessions';
+import { analyseException } from '../readings';
 import { getRequestContext } from '../requestContext';
 import { statedResponsibleOf } from '../requestSystemResolution';
 import { ourClassExecutor, ourProgramExecutor } from '../strategies/resultSets';

@@ -16,14 +16,6 @@
  * block spans.
  */
 
-import {
-  analyseException,
-  type IObjectOutline,
-  type IOutlineElement,
-  type IOutlineLink,
-  type IOutlinePoint,
-  readObjectOutline,
-} from '@mcp-abap-adt/adt-strategies';
 import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import type { ServerOutlineCode } from '../../../lib/adtClientContract';
@@ -60,6 +52,14 @@ import {
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
+import {
+  analyseException,
+  type IObjectOutline,
+  type IOutlineElement,
+  type IOutlineLink,
+  type IOutlinePoint,
+  readObjectOutline,
+} from '../../../lib/readings';
 import { onceAnalyzerOf } from '../../../lib/sourceParts/codeAnalyzer';
 import { legacyRefusal } from '../../../lib/sourceParts/legacy';
 import {

@@ -1,5 +1,4 @@
 import { classDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 /**
  * Fixture for analyseOmissions.test.ts — verdict: unknown.
  *
@@ -11,6 +10,7 @@ import { analyseException } from '@mcp-abap-adt/adt-strategies';
  * scanned left to right, this file would wrongly read as `yes`.
  */
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
+import { analyseException } from '../../../lib/readings';
 
 declare const client: IServerAdtClient;
 declare function opaque(): Record<string, unknown>;

@@ -1,4 +1,3 @@
-import { analyseObjectProperties } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
@@ -16,6 +15,7 @@ import {
   writeListing,
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseObjectProperties } from '../../../lib/readings';
 import {
   DETAIL_SHAPE,
   detailOf,

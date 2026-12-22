@@ -28,13 +28,13 @@ import { BACKGROUND_FIELD } from '../../../lib/backgroundRuns/tools';
  */
 
 import { AdtExecutor } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { profilerTraceParameters } from '../../../lib/profilerTraceParameters';
+import { analyseException } from '../../../lib/readings';
 import { ourClassExecutor } from '../../../lib/strategies/resultSets';
 import { terseClassRun } from '../../../lib/strategies/runProjections';
 import { sequence, succeededWith } from '../../../lib/strategies/sequence';

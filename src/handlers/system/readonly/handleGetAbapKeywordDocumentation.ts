@@ -24,12 +24,6 @@ import {
   AdtRuntimeClient,
   keywordDocumentationDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseException,
-  type DocuLink,
-  docuPage,
-  type IDocuPage,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
@@ -58,6 +52,12 @@ import {
 import { withInCallSchema } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
+import {
+  analyseException,
+  type DocuLink,
+  docuPage,
+  type IDocuPage,
+} from '../../../lib/readings';
 import {
   DETAIL_SHAPE,
   detailOf,

@@ -31,10 +31,6 @@ import { buildObjectUri } from '@mcp-abap-adt/adt-clients/core';
  * Run:  npm run shared:setup
  */
 
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtGroupActivationCode,
   AdtTypeCode,
@@ -69,6 +65,7 @@ import {
   createOnPremAdtClient,
   variantOf,
 } from '../../../lib/clients';
+import { analyseActivation, analyseException } from '../../../lib/readings';
 import { activationRunsOffered } from '../../../lib/strategies/activationEndpoint';
 import {
   type ActivationMessage,

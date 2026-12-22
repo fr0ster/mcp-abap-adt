@@ -10,12 +10,12 @@
  * carries `executionTime` on each test method.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { answer } from '../../../lib/answer';
 import { unitTestRead } from '../../../lib/description/runs';
 import { type AnswerTable, answerAt } from '../../../lib/detail';
 import type { DetailLevel } from '../../../lib/detail/levels';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import { detailOf } from '../../../lib/strategies/detail';
 import { atStep } from '../../../lib/strategies/step';
 import { return_error } from '../../../lib/utils';

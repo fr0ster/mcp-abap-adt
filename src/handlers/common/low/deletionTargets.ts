@@ -36,7 +36,6 @@ import {
   tableDocuments,
   tableTypeDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtError,
   IAdtResponse,
@@ -52,6 +51,7 @@ import {
 } from '../../../lib/adtHeaders/withAdtHeaders';
 import { createAdtClient, createOnPremAdtClient } from '../../../lib/clients';
 import type { DELETION_CHECK_TYPES } from '../../../lib/compact/compactSchemas';
+import { analyseException } from '../../../lib/readings';
 import type {
   CheckedDeletable,
   CheckedDeletableType,

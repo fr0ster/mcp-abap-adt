@@ -1,9 +1,3 @@
-import {
-  analyseException,
-  type IRepositoryIncompleteNode,
-  type IRepositoryNodeContents,
-  type IRepositoryObjectNode,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtTypeCode,
   IAdtAnsweredObject,
@@ -30,6 +24,12 @@ import { failureOf } from '../auth/failures';
 import { type PhaseResult, runPhase } from '../batch/phases';
 import { createAdtClient } from '../clients';
 import { readsInFlight } from '../connectionKind';
+import {
+  analyseException,
+  type IRepositoryIncompleteNode,
+  type IRepositoryNodeContents,
+  type IRepositoryObjectNode,
+} from '../readings';
 import { parseXml, type XmlNode } from '../xml/node';
 import {
   childAt as nodeAt,

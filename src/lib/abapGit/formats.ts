@@ -16,15 +16,6 @@
  */
 
 import type {
-  IAbapGitBranchInfoFacts,
-  IAbapGitExternalRepoFacts,
-  IAbapGitModifiedObjectsFacts,
-  IAbapGitObjectsFacts,
-  IAbapGitRepoFacts,
-  IAbapGitReposFacts,
-  IAbapGitStagingFacts,
-} from '@mcp-abap-adt/adt-strategies';
-import type {
   IAbapGitFactsResponse,
   IAbapGitModifiedObject,
   IAbapGitStagedObject,
@@ -48,6 +39,15 @@ import {
   writeListing,
   writeMediumListing,
 } from '../detail';
+import type {
+  IAbapGitBranchInfoFacts,
+  IAbapGitExternalRepoFacts,
+  IAbapGitModifiedObjectsFacts,
+  IAbapGitObjectsFacts,
+  IAbapGitRepoFacts,
+  IAbapGitReposFacts,
+  IAbapGitStagingFacts,
+} from '../readings';
 import { levelWords } from '../strategies/detail';
 
 /** The levels an abapGit read offers. */

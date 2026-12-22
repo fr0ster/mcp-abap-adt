@@ -8,6 +8,8 @@ import {
   serviceDocuments,
   utilDocuments,
 } from '@mcp-abap-adt/adt-clients';
+import type { IResultStrategy } from '@mcp-abap-adt/interfaces-adt';
+import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   asItCame,
   atcRunStatus,
@@ -33,9 +35,7 @@ import {
   unitTestRunId,
   utilActivationRunId,
   utilNodeContents,
-} from '@mcp-abap-adt/adt-strategies';
-import type { IResultStrategy } from '@mcp-abap-adt/interfaces-adt';
-import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+} from '../readings';
 import type { XmlNode } from '../xml/node';
 import {
   type AdtReading,

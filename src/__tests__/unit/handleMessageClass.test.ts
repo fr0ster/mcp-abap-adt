@@ -69,7 +69,7 @@ function putOptionsOf(options: any) {
 
 // Read untyped: the cases hand the
 // strategy a bare { status, data }.
-const { analyseMessageClassMessage } = require('@mcp-abap-adt/adt-strategies');
+const { analyseMessageClassMessage } = require('../../lib/readings');
 const { ADT_NO_FAILURE } = require('@mcp-abap-adt/interfaces-adt');
 
 mock.method(clients, 'createAdtClient', () => ({

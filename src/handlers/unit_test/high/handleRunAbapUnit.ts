@@ -34,11 +34,11 @@ import { RUN_TARGET_FIELD } from '../shared/runTarget';
  */
 
 import { AdtExecutor } from '@mcp-abap-adt/adt-clients';
-import { analyseUnitTestStart } from '@mcp-abap-adt/adt-strategies';
 import { answer } from '../../../lib/answer';
 import { toolDescription } from '../../../lib/description';
 import { unitTestRun } from '../../../lib/description/runs';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseUnitTestStart } from '../../../lib/readings';
 import { detailOf } from '../../../lib/strategies/detail';
 import { ourUnitTest } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';

@@ -8,11 +8,8 @@ import {
   tableDocuments,
   utilDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import {
-  unitTestRunId,
-  utilActivationRunId,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IResultStrategy } from '@mcp-abap-adt/interfaces-adt';
+import { unitTestRunId, utilActivationRunId } from '../../lib/readings';
 import type { AdtReading } from '../../lib/strategies/reading';
 import {
   ourUnitTest,

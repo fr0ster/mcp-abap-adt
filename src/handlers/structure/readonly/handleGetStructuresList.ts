@@ -1,5 +1,4 @@
 import { structureDocuments, tableDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as z from 'zod';
@@ -75,6 +74,7 @@ import {
   linesOf,
   wordAt,
 } from '../../../lib/plainText';
+import { analyseException } from '../../../lib/readings';
 import {
   ASSEMBLED_DETAIL_SHAPE,
   levelOf,

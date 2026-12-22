@@ -18,6 +18,7 @@
     "src/__tests__/static/noRegexOverInput.test.ts",
     "src/__tests__/static/noRunnerTimeout.test.ts",
     "src/__tests__/static/placedFiles.test.ts",
+    "src/__tests__/static/readingsBoundary.test.ts",
     "src/__tests__/static/rfcConfigConstruction.test.ts",
     "src/__tests__/static/statefulSites.test.ts",
     "src/__tests__/static/staticTypes.test.ts",

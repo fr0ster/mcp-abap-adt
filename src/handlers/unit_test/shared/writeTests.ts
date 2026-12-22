@@ -22,13 +22,13 @@ import {
   wireItself,
 } from '@mcp-abap-adt/adt-clients';
 import { buildObjectUri } from '@mcp-abap-adt/adt-clients/core';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { createAdtClient, createOnPremAdtClient } from '../../../lib/clients';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { asciiUpper } from '../../../lib/plainText';
+import { analyseException } from '../../../lib/readings';
 import {
   abapStatementsOf,
   includeOfStatement,

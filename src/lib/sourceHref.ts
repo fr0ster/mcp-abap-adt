@@ -12,11 +12,9 @@
  *
  * Plain string code: no regular expression runs over SAP's text.
  */
-import type {
-  AdtSourcePoint,
-  AdtSourcePosition,
-} from '@mcp-abap-adt/adt-strategies';
+
 import { isAsciiDigits } from './plainText';
+import type { AdtSourcePoint, AdtSourcePosition } from './readings';
 
 /** A point in a source: its line (from 1) and its column (from 0) — the library's type. */
 export type SourcePoint = AdtSourcePoint;

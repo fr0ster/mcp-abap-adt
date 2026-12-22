@@ -30,7 +30,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { AdtExecutor } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
+import { analyseException } from '../../../lib/readings';
 import { getTestDestination } from '../helpers/authHelpers';
 import {
   configuredSystemKind,

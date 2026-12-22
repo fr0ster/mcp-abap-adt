@@ -51,8 +51,8 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import { classDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { createAdtClient } from '../../../lib/clients';
+import { analyseException } from '../../../lib/readings';
 import { getTestDestination } from '../helpers/authHelpers';
 import {
   configuredSystemKind,

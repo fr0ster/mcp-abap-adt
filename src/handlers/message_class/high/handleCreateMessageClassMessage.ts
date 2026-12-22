@@ -1,5 +1,6 @@
 import * as z from 'zod';
 import { createArguments } from '../../../lib/handlers/createArguments';
+
 /**
  * CreateMessageClassMessage Handler - Add a single message to a
  * Message Class (MSAG); a number the class already holds is refused. The parent message class must already exist (create
@@ -20,7 +21,6 @@ import { createArguments } from '../../../lib/handlers/createArguments';
  * this tool carries no `detail` parameter.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IMessageClassMessageUpsert } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
@@ -31,6 +31,7 @@ import {
   inMessageClassMessageWindow,
   messageNumberRefusal,
 } from '../../../lib/messageClassMessageWrite';
+import { analyseException } from '../../../lib/readings';
 import { return_error } from '../../../lib/utils';
 
 export const TOOL_DEFINITION = {

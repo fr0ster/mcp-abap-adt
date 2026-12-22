@@ -19,12 +19,6 @@ import {
   type ResultValuesOf,
   readListenerConflict,
 } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseDebuggeeEnd,
-  analyseDebuggerFreed,
-  analyseException,
-  readExceptionSubType,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtResponse,
   IDebuggeeIds,
@@ -47,6 +41,12 @@ import {
   unlessCredentialFailure,
 } from '../answer';
 import type { HandlerContext } from '../handlers/interfaces';
+import {
+  analyseDebuggeeEnd,
+  analyseDebuggerFreed,
+  analyseException,
+  readExceptionSubType,
+} from '../readings';
 import { spentBy } from '../sessionLoss';
 import {
   carryingFailure,

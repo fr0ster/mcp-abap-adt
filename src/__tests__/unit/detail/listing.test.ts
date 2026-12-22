@@ -7,7 +7,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { ITransportObjectEntryList } from '@mcp-abap-adt/adt-strategies';
 import {
   byListing,
   entries,
@@ -36,6 +35,7 @@ import {
   writeListing,
   writeWhole,
 } from '../../../lib/detail';
+import type { ITransportObjectEntryList } from '../../../lib/readings';
 import { listed } from '../../helpers/listedDeclaration';
 
 interface Obj {

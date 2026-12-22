@@ -1,9 +1,3 @@
-import {
-  analyseException,
-  type ISearchResult,
-  readSearchHits,
-  utilSearchHits,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtSearchObjectsParamsOf } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import type { McpResult } from '../../../lib/answer';
@@ -43,6 +37,12 @@ import {
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import type { JsonObject } from '../../../lib/json';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
+import {
+  analyseException,
+  type ISearchResult,
+  readSearchHits,
+  utilSearchHits,
+} from '../../../lib/readings';
 import {
   notASearchType,
   SEARCH_TYPE_DESCRIPTION,

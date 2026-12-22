@@ -1,4 +1,3 @@
-import type { ISearchResult } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { appendAll } from '../../../lib/appendAll';
 import {
@@ -8,6 +7,7 @@ import {
 } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
+import type { ISearchResult } from '../../../lib/readings';
 import { ASSEMBLED_DETAIL_SHAPE } from '../../../lib/strategies/detail';
 
 // DescribeByList: Batch description for a list of ABAP objects

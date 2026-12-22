@@ -1,17 +1,5 @@
 import { AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
 import type {
-  IFeedDescriptor,
-  IFeedEntry,
-  IGatewayErrorEntry,
-  ISystemMessageEntry,
-} from '@mcp-abap-adt/adt-strategies';
-import {
-  analyseException,
-  feedEntries,
-  feedGatewayErrors,
-  feedSystemMessages,
-} from '@mcp-abap-adt/adt-strategies';
-import type {
   IAbapRequestOptions,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
@@ -79,6 +67,18 @@ import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import type { JsonValue } from '../../../lib/json';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
 import { afterLast } from '../../../lib/plainText';
+import type {
+  IFeedDescriptor,
+  IFeedEntry,
+  IGatewayErrorEntry,
+  ISystemMessageEntry,
+} from '../../../lib/readings';
+import {
+  analyseException,
+  feedEntries,
+  feedGatewayErrors,
+  feedSystemMessages,
+} from '../../../lib/readings';
 import {
   ASSEMBLED_DETAIL_SHAPE,
   detailOf,
@@ -485,6 +485,12 @@ export const FEED_SCHEMAS: RowSchemas<FeedTerse> = {
               name: 'httpStatus',
               means: 'its HTTP status code as SAP wrote it, empty when absent',
               cell: (e: IGatewayErrorEntry) => e.httpStatus ?? '',
+            },
+            {
+              name: 'messageCode',
+              means:
+                'its message class and number as SAP wrote them, empty when absent',
+              cell: (e: IGatewayErrorEntry) => e.messageCode ?? '',
             },
             {
               name: 'shortText',

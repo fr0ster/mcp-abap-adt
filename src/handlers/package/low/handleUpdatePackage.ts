@@ -3,6 +3,7 @@ import {
   patchPackageDocument,
 } from '@mcp-abap-adt/adt-clients';
 import * as z from 'zod';
+
 /**
  * UpdatePackage Handler - Update ABAP Package Description
  *
@@ -36,13 +37,13 @@ import * as z from 'zod';
  * reads it.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer, messageCarriedBy } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { updateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { connectionHoldingPackageLock } from '../../../lib/packageSessions';
+import { analyseException } from '../../../lib/readings';
 import { patchedDocument } from '../../../lib/strategies/documentPatch';
 import { project, terseWrite } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';

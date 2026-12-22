@@ -14,4 +14,4 @@
 export {
   analyseDeletion,
   readDeletionRefusal,
-} from '@mcp-abap-adt/adt-strategies';
+} from '../readings';

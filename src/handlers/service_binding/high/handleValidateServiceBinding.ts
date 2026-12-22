@@ -43,11 +43,11 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  */
 
 import { serviceDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { validateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import { detailOf } from '../../../lib/strategies/detail';
 import {
   project,

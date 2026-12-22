@@ -13,16 +13,16 @@ import {
   writeMediumListing,
 } from '../../../lib/detail';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
+
 /**
  * Handler for retrieving ADT object structure and returning a compact tree.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { notATableType, tableTypeOf } from '../../../lib/adtTypeCode';
 import { answer } from '../../../lib/answer';
 import { createAdtClient, variantOf } from '../../../lib/clients';
-
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import { detailOf, levelOf } from '../../../lib/strategies/detail';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { ourUtils } from '../../../lib/strategies/resultSets';

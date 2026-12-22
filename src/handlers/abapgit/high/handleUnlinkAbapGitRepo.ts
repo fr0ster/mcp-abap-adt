@@ -4,7 +4,6 @@
  * ADT answer, as the owner ruled.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { REPOSITORY_KEY_FIELD } from '../../../lib/abapGit/arguments';
 import {
@@ -15,6 +14,7 @@ import {
 import { answer } from '../../../lib/answer';
 import { purpose, toolDescription } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 
 export const TOOL_DEFINITION = {
   name: 'UnlinkAbapGitRepo',

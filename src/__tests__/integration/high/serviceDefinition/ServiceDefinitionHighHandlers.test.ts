@@ -1,6 +1,7 @@
 import { after, afterEach, before, beforeEach, it } from 'node:test';
 import { serviceDefinitionDocuments } from '@mcp-abap-adt/adt-clients';
 import * as z from 'zod';
+
 /**
  * Integration tests for ServiceDefinition High-Level Handlers
  *
@@ -17,7 +18,6 @@ import * as z from 'zod';
  * Run: npm run test:integration -- src/__tests__/integration/high/serviceDefinition/ServiceDefinitionHighHandlers.test.ts
  */
 
-import { analyseDeletion } from '@mcp-abap-adt/adt-strategies';
 import {
   TOOL_DEFINITION as CreateServiceDefinitionTool,
   handleCreateServiceDefinition,
@@ -32,6 +32,7 @@ import {
   defineTool,
   type HandlerContext,
 } from '../../../../lib/handlers/interfaces';
+import { analyseDeletion } from '../../../../lib/readings';
 import { servedSuite } from '../../helpers/servedHere';
 import { ensureSharedObjects } from '../../helpers/sharedObjects';
 import { HighTester } from '../../helpers/testers/HighTester';

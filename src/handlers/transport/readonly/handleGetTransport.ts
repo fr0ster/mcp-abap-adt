@@ -30,14 +30,6 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  */
 
 import { transportDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseException,
-  type ITransportIncompleteEntry,
-  type ITransportItem,
-  type ITransportRequestItem,
-  type ITransportTaskItem,
-  transportItem,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { answer, answerCaught } from '../../../lib/answer';
@@ -57,6 +49,14 @@ import {
   written,
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import {
+  analyseException,
+  type ITransportIncompleteEntry,
+  type ITransportItem,
+  type ITransportRequestItem,
+  type ITransportTaskItem,
+  transportItem,
+} from '../../../lib/readings';
 import { detailOf, levelOf } from '../../../lib/strategies/detail';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { resultsFor } from '../../../lib/strategies/resultSets';

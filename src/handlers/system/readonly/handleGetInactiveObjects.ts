@@ -1,16 +1,11 @@
 import * as z from 'zod';
 import { purpose, toolDescription } from '../../../lib/description';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
+
 /**
  * GetInactiveObjects Handler - Retrieve list of inactive ABAP objects
  */
 
-import {
-  analyseException,
-  type IInactiveObject,
-  type IInactiveObjectsResponse,
-  utilInactiveObjects,
-} from '@mcp-abap-adt/adt-strategies';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import {
@@ -32,6 +27,12 @@ import {
   written,
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import {
+  analyseException,
+  type IInactiveObject,
+  type IInactiveObjectsResponse,
+  utilInactiveObjects,
+} from '../../../lib/readings';
 import { detailOf, levelOf } from '../../../lib/strategies/detail';
 import { ourUtils } from '../../../lib/strategies/resultSets';
 import type { XmlNode } from '../../../lib/xml/node';

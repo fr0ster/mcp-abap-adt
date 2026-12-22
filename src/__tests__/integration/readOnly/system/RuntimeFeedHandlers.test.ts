@@ -349,14 +349,14 @@ describe('Runtime Feed Handlers Integration', () => {
       assert.equal(lines[0]?.startsWith('# count '), true);
       assert.equal(
         lines[1],
-        'dateTime\tusername\ttype\thttpStatus\tshortText\tlink',
+        'dateTime\tusername\ttype\thttpStatus\tmessageCode\tshortText\tlink',
       );
       if (lines[2] === undefined || lines[2] === '') {
         throw new Error('SKIP: the gateway error log holds no error to read');
       }
       // A row SAP answered names what its detail is read by — its link — or
       // the case fails.
-      const link = lines[2].split('\t')[5];
+      const link = lines[2].split('\t')[6];
       assert.ok(link, `a row without a link: ${lines[2]}`);
 
       const detail = await handleRuntimeGetGatewayErrorLog(handlerContext, {
@@ -399,7 +399,7 @@ describe('Runtime Feed Handlers Integration', () => {
       assert.equal(data.feed, 'gateway_errors');
       assert.equal(
         data.header,
-        'dateTime\tusername\ttype\thttpStatus\tshortText\tlink',
+        'dateTime\tusername\ttype\thttpStatus\tmessageCode\tshortText\tlink',
       );
       logger?.info(`Gateway errors via feeds: ${data.count} entries`);
     });

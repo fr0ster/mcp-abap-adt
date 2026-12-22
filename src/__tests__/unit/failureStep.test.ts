@@ -8,7 +8,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { AuthProviderFailure, authError } from '@mcp-abap-adt/auth-errors';
 import type { IAdtError } from '@mcp-abap-adt/interfaces-adt';
 import { handleUpdateClass } from '../../handlers/class/high/handleUpdateClass';
@@ -19,6 +18,7 @@ import { handleGetStructuresList as handleGetStructuresListOf } from '../../hand
 import { handleDescribeByList as handleDescribeByListOf } from '../../handlers/system/readonly/handleDescribeByList';
 import { createBatchAvailability } from '../../lib/batch/availability';
 import * as clients from '../../lib/clients';
+import { analyseException } from '../../lib/readings';
 import { substringLineMatch } from '../../lib/search-source/lineScanner';
 import { runSearchSource } from '../../lib/search-source/orchestrator';
 import { skipSapAnswers } from '../../lib/search-source/readFailure';

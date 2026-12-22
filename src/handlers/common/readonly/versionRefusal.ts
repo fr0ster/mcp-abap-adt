@@ -30,16 +30,17 @@
  * `analyseUnsupportedStatus` names it; any other failure passes through as
  * it came. SAP's messages, `adtType` and namespace are kept.
  */
-import {
-  analyseUnsupportedStatus,
-  readExceptionRefusal,
-} from '@mcp-abap-adt/adt-strategies';
+
 import {
   ADT_NO_FAILURE,
   AdtObjectErrorCodes,
   type IAdtError,
   type IAnalyse,
 } from '@mcp-abap-adt/interfaces-adt';
+import {
+  analyseUnsupportedStatus,
+  readExceptionRefusal,
+} from '../../../lib/readings';
 
 /** The T100 message class of SAP's version management. */
 const VERSIONING_CLASS = 'WB_VERSIONING';

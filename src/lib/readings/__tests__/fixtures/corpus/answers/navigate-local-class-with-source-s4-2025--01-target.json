@@ -1,0 +1,26 @@
+{
+  "case": "navigate-local-class-with-source-s4-2025",
+  "step": 1,
+  "stepTag": "target",
+  "capturedAt": "2026-11-29",
+  "note": "The same local class navigated with the include's source as the text/plain body: its CLASS \u2026 DEFINITION statement. Recorded 2026-11-29 by the analyzer's on-premise live run (read only, delivered objects); only the content type of the answer's headers is kept; no host, user or system id.",
+  "request": {
+    "method": "POST",
+    "url": "/sap/bc/adt/navigation/target?uri=%2Fsap%2Fbc%2Fadt%2Fprograms%2Fprograms%2Fdemo_abap_objects_events%2Fsource%2Fmain%23type%3DPROG%252FPL%3Bname%3DLIST",
+    "params": null,
+    "effectiveUrl": "/sap/bc/adt/navigation/target?uri=%2Fsap%2Fbc%2Fadt%2Fprograms%2Fprograms%2Fdemo_abap_objects_events%2Fsource%2Fmain%23type%3DPROG%252FPL%3Bname%3DLIST",
+    "headers": {
+      "Accept": "application/xml",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "<the include's source, as read>"
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headers": {
+      "content-type": "application/xml; charset=utf-8"
+    },
+    "bodyFile": "navigate-local-class-with-source-s4-2025--01-target.body.xml"
+  }
+}

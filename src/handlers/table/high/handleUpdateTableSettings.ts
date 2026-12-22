@@ -40,13 +40,6 @@ import {
   tableSettingsDocuments,
 } from '@mcp-abap-adt/adt-clients';
 import {
-  analyseException,
-  cloudTableSettings,
-  type ICloudTableSettingsAnswer,
-  type ITableSettingsAnswer,
-  tableSettings,
-} from '@mcp-abap-adt/adt-strategies';
-import {
   type IAdtError,
   type IAdtResponse,
   type ITableBufferingChange,
@@ -62,6 +55,13 @@ import { answer } from '../../../lib/answer';
 import { adtClientOf } from '../../../lib/clients';
 import { updateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import {
+  analyseException,
+  cloudTableSettings,
+  type ICloudTableSettingsAnswer,
+  type ITableSettingsAnswer,
+  tableSettings,
+} from '../../../lib/readings';
 import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { DETAIL_SHAPE, detailOf } from '../../../lib/strategies/detail';
 import { analyseLock } from '../../../lib/strategies/lockAnswer';

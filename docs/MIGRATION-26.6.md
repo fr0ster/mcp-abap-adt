@@ -465,8 +465,9 @@ and `detail_kind` the list gives at `detail` `full`. `HandlerDumpView` refused t
 
 The Gateway errors' list — `HandlerFeed` `list` with `feed_type: "gateway_errors"`, `RuntimeListFeeds` and
 `RuntimeGetGatewayErrorLog` — answers one line per error at the default `terse` and at `medium` too: `dateTime`,
-`username`, `type`, `httpStatus` (the error's HTTP status code as SAP wrote it, empty when absent), `shortText`,
-`link`. The `opid` and `detail_kind` columns are gone from those rows; read an error by its `link` (core:
+`username`, `type`, `httpStatus` (the error's HTTP status code as SAP wrote it: the first `HTTP_STATUS_CODE` of
+its exceptions, else its error context's `HTTP_CODE`; empty when absent), `messageCode` (its message class and
+number, the error context's `MESSAGE_CODE`, empty when absent), `shortText`, `link`. The `opid` and `detail_kind` columns are gone from those rows; read an error by its `link` (core:
 `error_url`), or ask `detail: "full"` for every field of each entry. `raw` is SAP's feed document as it came.
 
 An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML

@@ -10,13 +10,13 @@
  * `StepResponse` as it is, and a `StepResponse` is an `IAdtResponse`.
  */
 
-import type { IAdtStillInactive } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtError,
   IAdtFailure,
   IAdtResponse,
   IAdtSuccess,
 } from '@mcp-abap-adt/interfaces-adt';
+import type { IAdtStillInactive } from '../readings';
 import type { Cleanup } from './safeFields';
 import type { LeftBehind } from './step';
 

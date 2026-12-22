@@ -19,3 +19,6 @@ package-lock.json text eol=lf
 *.js text eol=lf
 *.ts text eol=lf
 *.json text eol=lf
+
+# Recorded ADT answers of the readings: kept byte for byte (some answers end lines in CRLF)
+src/lib/readings/__tests__/fixtures/** -text

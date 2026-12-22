@@ -1,14 +1,10 @@
 import * as z from 'zod';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
+
 /**
  * Handler for retrieving all valid ADT object types.
  */
 
-import {
-  analyseException,
-  type INamedItem,
-  utilNamedItems,
-} from '@mcp-abap-adt/adt-strategies';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
@@ -29,6 +25,11 @@ import {
   written,
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import {
+  analyseException,
+  type INamedItem,
+  utilNamedItems,
+} from '../../../lib/readings';
 import { detailOf, levelOf } from '../../../lib/strategies/detail';
 import { ourUtils } from '../../../lib/strategies/resultSets';
 import type { XmlNode } from '../../../lib/xml/node';

@@ -265,7 +265,7 @@ mcp-abap-adt (lib)         tools, the outline views, size and the hash, the merg
   |                         the CRUD
   |                         AdtBatchConnection: an IAbapConnection that packs the members' requests
   |                         into one /communication/batch envelope (exists today)
-@mcp-abap-adt/adt-strategies  readings: readObjectOutline, readNavigationTarget (new)
+mcp-abap-adt lib's readings (src/lib/readings/): readObjectOutline, readNavigationTarget
   v
 @mcp-abap-adt/connection    the IAbapConnection the envelope, or each request alone, is sent on;
                             unchanged
@@ -279,7 +279,7 @@ one HTTP exchange of `AdtBatchConnection` that carries several requests.
 | Connection | `@mcp-abap-adt/connection` | nothing |
 | Navigation member | `@mcp-abap-adt/adt-clients` | `AdtUtils.getNavigationTarget(uri, options)`: one `POST /sap/bc/adt/navigation/target`; its address in `endpoints/objects.ts` |
 | Navigation and outline atoms | `@mcp-abap-adt/interfaces-adt` | the atoms that declare `getNavigationTarget` and `getObjectOutline` (`factoryReturnsCoverClass` refuses an `AdtUtils` member that no atom declares; `getObjectOutline` waits there for its atom today) |
-| Navigation reading | `@mcp-abap-adt/adt-strategies` | `readNavigationTarget`: the reference's include and its `start` |
+| Navigation reading | mcp-abap-adt `lib` (`src/lib/readings/`, formerly `@mcp-abap-adt/adt-strategies`) | `readNavigationTarget`: the reference's include and its `start` |
 | Analyzer | `@mcp-abap-adt/adt-code-analyzer` (new, `packages/adt-code-analyzer` in the mcp-abap-adt-clients repository) | `AdtCodeAnalyzer`, the lexer, the block-end scanner |
 | Tools, merge, write | mcp-abap-adt `lib` | §8 |
 

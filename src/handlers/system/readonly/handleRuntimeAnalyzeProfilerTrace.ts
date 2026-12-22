@@ -1,16 +1,4 @@
 import { AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseException,
-  type IAbapTraceAccessTime,
-  type IAbapTraceDbAccess,
-  type IAbapTraceDbAccesses,
-  type IAbapTraceHitList,
-  type IAbapTraceHitListEntry,
-  type IAbapTraceStatement,
-  type IAbapTraceStatements,
-  type ITraceProgramRef,
-  type ITraceTiming,
-} from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
 import {
@@ -22,6 +10,18 @@ import { runParts } from '../../../lib/description/runs';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
+import {
+  analyseException,
+  type IAbapTraceAccessTime,
+  type IAbapTraceDbAccess,
+  type IAbapTraceDbAccesses,
+  type IAbapTraceHitList,
+  type IAbapTraceHitListEntry,
+  type IAbapTraceStatement,
+  type IAbapTraceStatements,
+  type ITraceProgramRef,
+  type ITraceTiming,
+} from '../../../lib/readings';
 import { ourProfiler } from '../../../lib/strategies/resultSets';
 
 export const TOOL_DEFINITION = {

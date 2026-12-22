@@ -35,7 +35,6 @@ import {
   textElementsActivationReferences,
   textElementsDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtError,
   IAdtResponse,
@@ -53,6 +52,7 @@ import {
 } from '../../../lib/clients';
 import { updateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import {
   activationUri,
   judgedActivation,

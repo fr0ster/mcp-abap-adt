@@ -7,16 +7,16 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import { AbapDebugger } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseDebuggeeEnd,
-  analyseDebuggerFreed,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { DEFAULT_ADT_HEADERS } from '../../../lib/adtHeaders/defaultPairs';
 import { readDebuggeeEnd } from '../../../lib/debugger/readings';
+import {
+  analyseDebuggeeEnd,
+  analyseDebuggerFreed,
+} from '../../../lib/readings';
 import { corpusBody, corpusSidecar } from '../../helpers/adtCorpus';
 
 /** Replays one recorded exchange; a status of 400 or more is thrown the way the transport throws it. */

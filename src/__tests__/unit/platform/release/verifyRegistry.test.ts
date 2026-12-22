@@ -76,10 +76,6 @@ const REPORTED_LOCK = {
     version: '1.0.0',
     resolved: `${REGISTRY}@mcp-abap-adt/adt-clients/-/adt-clients-1.0.0.tgz`,
   },
-  'node_modules/@mcp-abap-adt/adt-strategies': {
-    version: '2.0.0',
-    resolved: `${REGISTRY}@mcp-abap-adt/adt-strategies/-/adt-strategies-2.0.0.tgz`,
-  },
   'node_modules/@mcp-abap-adt/connection': {
     version: '3.0.0',
     resolved: `${REGISTRY}@mcp-abap-adt/connection/-/connection-3.0.0.tgz`,
@@ -157,7 +153,7 @@ describe('npm run release:verify', () => {
     const lines = run.stdout.trim().split('\n');
     assert.equal(
       lines.at(-1),
-      `OK: ${RELEASE_DIRS.length} packages at ${VERSION} installed from the registry, lockfile registry-only, 2 bins answer ${VERSION} (adt-clients 1.0.0, adt-strategies 2.0.0, connection 3.0.0)`,
+      `OK: ${RELEASE_DIRS.length} packages at ${VERSION} installed from the registry, lockfile registry-only, 2 bins answer ${VERSION} (adt-clients 1.0.0, connection 3.0.0)`,
     );
     const views = run.calls.filter((call) => call.args[0] === 'view');
     // Every package of tools/release-dirs.json, the list publish-all.sh publishes.

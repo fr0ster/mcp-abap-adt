@@ -14,14 +14,12 @@
  * again. The connection-reset hook drops every kept answer. Nothing else is
  * sent to decide availability.
  */
-import {
-  analyseException,
-  utilDiscoveryTemplates,
-} from '@mcp-abap-adt/adt-strategies';
+
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { createAdtClient } from '../clients';
 import { registerConnectionResetHook } from '../connectionEvents';
+import { analyseException, utilDiscoveryTemplates } from '../readings';
 import { ourUtils } from '../strategies/resultSets';
 import type { DocuForm } from './eligibility';
 

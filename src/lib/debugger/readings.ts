@@ -4,10 +4,10 @@
  * split). Every reading is checked against a recorded answer.
  */
 
-import { readExceptionSubType } from '@mcp-abap-adt/adt-strategies';
 import type { IDebuggerBreakpoint } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { XMLParser } from 'fast-xml-parser';
+import { readExceptionSubType } from '../readings';
 import { wireValueOf } from '../wireValue';
 import { parseXml } from '../xml/node';
 import {

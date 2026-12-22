@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { purpose, toolDescription } from '../../../lib/description';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
+
 /**
  * GetVirtualFolders Handler - Low-level handler for virtual folders
  *
@@ -19,11 +20,11 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * document would be exactly the mistake the corpus exists to prevent.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import { detailOf } from '../../../lib/strategies/detail';
 import { project } from '../../../lib/strategies/projections';
 import { ourUtils } from '../../../lib/strategies/resultSets';

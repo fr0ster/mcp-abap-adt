@@ -1,9 +1,7 @@
 {
   "compilerOptions": {
     "target": "es2022",
-    "lib": [
-      "es2022"
-    ],
+    "lib": ["es2022"],
     "module": "node16",
     "moduleResolution": "node16",
     "isolatedModules": true,
@@ -19,19 +17,16 @@
       "./node_modules/@types",
       "./node_modules/@modelcontextprotocol/sdk/types"
     ],
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "rootDir": "./src",
     "outDir": "./dist"
   },
-  "include": [
-    "src/**/*"
-  ],
+  "include": ["src/**/*"],
   "exclude": [
     "node_modules",
     "dist",
     "src/__tests__",
+    "src/lib/readings/__tests__",
     "src/__typechecks__"
   ]
 }

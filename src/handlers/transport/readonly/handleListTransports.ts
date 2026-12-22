@@ -4,11 +4,6 @@
  * `requestType`).
  */
 import { transportDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseException,
-  type ITransportTree,
-  transportTree,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as z from 'zod';
 import { answer, type McpResult } from '../../../lib/answer';
@@ -38,6 +33,11 @@ import {
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
+import {
+  analyseException,
+  type ITransportTree,
+  transportTree,
+} from '../../../lib/readings';
 import { getRequestContext } from '../../../lib/requestContext';
 import { statedUserOf } from '../../../lib/requestSystemResolution';
 import {

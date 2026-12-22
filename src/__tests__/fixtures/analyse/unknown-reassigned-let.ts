@@ -1,5 +1,4 @@
 import { classDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 /**
  * Fixture for analyseOmissions.test.ts — verdict: unknown.
  *
@@ -10,6 +9,7 @@ import { analyseException } from '@mcp-abap-adt/adt-strategies';
  * says.
  */
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
+import { analyseException } from '../../../lib/readings';
 
 declare const client: IServerAdtClient;
 

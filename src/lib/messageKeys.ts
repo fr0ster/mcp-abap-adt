@@ -3,7 +3,7 @@
  * reader extracted from the answer, never the message's words, which change
  * with the logon language and the release.
  */
-import type { AdtMessage } from '@mcp-abap-adt/adt-strategies';
+import type { AdtMessage } from './readings';
 
 /** A T100 key: the message class (`id`) and the message number (`no`). */
 export interface T100Key {

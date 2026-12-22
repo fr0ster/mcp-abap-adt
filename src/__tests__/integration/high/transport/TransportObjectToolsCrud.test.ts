@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, it } from 'node:test';
 import { transportDocuments } from '@mcp-abap-adt/adt-clients';
 import { stated } from '../../helpers/testConfigSchema';
+
 /**
  * Integration test: the five PR227 transport-object tools, end to end
  * (GitHub #221)
@@ -122,7 +123,6 @@ import { stated } from '../../helpers/testConfigSchema';
  * Run: npm run test:integration -- src/__tests__/integration/high/transport/TransportObjectToolsCrud.test.ts
  */
 
-import { analyseDeletion } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { handleCreateProgram } from '../../../../handlers/program/high/handleCreateProgram';
 import { handleDeleteProgram } from '../../../../handlers/program/high/handleDeleteProgram';
@@ -138,6 +138,7 @@ import { handleReadTransportActionLog } from '../../../../handlers/transport/rea
 import { handleReadTransportObjects } from '../../../../handlers/transport/readonly/handleReadTransportObjects';
 import { DEFAULT_ADT_HEADERS } from '../../../../lib/adtHeaders/defaultPairs';
 import { createAdtClient } from '../../../../lib/clients';
+import { analyseDeletion } from '../../../../lib/readings';
 import {
   configuredSystemKind,
   loadTestConfig,

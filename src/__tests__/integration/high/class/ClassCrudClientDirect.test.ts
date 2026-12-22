@@ -16,10 +16,6 @@ import { classDocuments } from '@mcp-abap-adt/adt-clients';
  * Run: npm run test:integration -- src/__tests__/integration/high/class/ClassCrudClientDirect.test.ts
  */
 
-import {
-  analyseException,
-  type IAdtMessageFailure,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as z from 'zod';
@@ -28,6 +24,10 @@ import type { IServerAdtClient } from '../../../../lib/adtClientContract';
 import { DEFAULT_ADT_HEADERS } from '../../../../lib/adtHeaders/defaultPairs';
 import { createAdtClient } from '../../../../lib/clients';
 import { credentialFromSapConfig } from '../../../../lib/credentialSources';
+import {
+  analyseException,
+  type IAdtMessageFailure,
+} from '../../../../lib/readings';
 import {
   getCleanupAfter,
   getCleanupAfterRun,

@@ -27,10 +27,6 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  */
 
 import { functionGroupDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseException,
-  readExceptionRefusal,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
@@ -38,6 +34,7 @@ import { createAdtClient } from '../../../lib/clients';
 import { createTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { hasT100Key, type T100Key } from '../../../lib/messageKeys';
+import { analyseException, readExceptionRefusal } from '../../../lib/readings';
 import {
   functionGroupNamed,
   judgedActivation,

@@ -6,13 +6,13 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
-import { analyseObjectProperties } from '@mcp-abap-adt/adt-strategies';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import {
   handleGetTransaction,
   TOOL_DEFINITION,
 } from '../../handlers/system/readonly/handleGetTransaction';
 import * as clients from '../../lib/clients';
+import { analyseObjectProperties } from '../../lib/readings';
 import { structured } from '../../lib/strategies/reading';
 import { okResponse, refusedResponse } from '../helpers/fakeClient';
 import { listedJson } from '../helpers/listedJson';

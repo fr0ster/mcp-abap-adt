@@ -36,11 +36,6 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import { format } from 'node:util';
-
-import {
-  analyseException,
-  analysePublication,
-} from '@mcp-abap-adt/adt-strategies';
 import { handleListFunctionGroupIncludes } from '../../handlers/function_include/readonly/handleListFunctionGroupIncludes';
 import { handleListFunctionModules } from '../../handlers/function_include/readonly/handleListFunctionModules';
 import { handleCreateServiceBinding } from '../../handlers/service_binding/high/handleCreateServiceBinding';
@@ -49,6 +44,7 @@ import { handleValidateServiceBinding } from '../../handlers/service_binding/hig
 import { handleRuntimeRunProgram } from '../../handlers/system/high/handleRuntimeRunProgram';
 import { handleGetWhereUsed } from '../../handlers/system/readonly/handleGetWhereUsed';
 import * as clients from '../../lib/clients';
+import { analyseException, analysePublication } from '../../lib/readings';
 import { createPackageContentsFetcher } from '../../lib/search-source/packageEnumerator';
 import { createPackagePatternResolver } from '../../lib/search-source/packageResolver';
 import { skipSapAnswers } from '../../lib/search-source/readFailure';

@@ -35,7 +35,6 @@
  */
 
 import { AdtAbapGitClient } from '@mcp-abap-adt/adt-clients/abapgit';
-import type { IAbapGitRepoFacts } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapGitCredentials } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -51,6 +50,7 @@ import type {
 } from '../access/accessChecks';
 import { accessRefusalWords, ServerRefusal } from '../auth/serverRefusal';
 import type { ToolArgs } from '../handlers/interfaces';
+import type { IAbapGitRepoFacts } from '../readings';
 import { wireValueOf } from '../wireValue';
 import { parseXml } from '../xml/node';
 import {

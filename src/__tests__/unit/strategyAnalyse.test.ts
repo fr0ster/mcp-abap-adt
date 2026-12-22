@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
+import type { IAdtError } from '@mcp-abap-adt/interfaces-adt';
+import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
+import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   analyseActivation,
   analyseCheck,
@@ -8,10 +11,7 @@ import {
   analyseException,
   analyseUnitTest,
   analyseValidation,
-} from '@mcp-abap-adt/adt-strategies';
-import type { IAdtError } from '@mcp-abap-adt/interfaces-adt';
-import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
-import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+} from '../../lib/readings';
 import { analyseCheckTool } from '../../lib/strategies/checkRun';
 import { corpusBody, corpusSidecar } from '../helpers/adtCorpus';
 import { assertMatchObject } from '../helpers/assertions';

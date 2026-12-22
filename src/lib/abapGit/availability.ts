@@ -11,14 +11,11 @@
  * The connection-reset hook drops every kept answer.
  */
 
-import {
-  analyseException,
-  utilDiscoveryCollections,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { createAdtClient } from '../clients';
 import { registerConnectionResetHook } from '../connectionEvents';
+import { analyseException, utilDiscoveryCollections } from '../readings';
 import { ourUtils } from '../strategies/resultSets';
 
 /** The collection whose presence in the discovery means abapGit is served. */

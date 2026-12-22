@@ -1,4 +1,3 @@
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtModernVariant,
   AdtTypeCode,
@@ -59,6 +58,7 @@ import {
 } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
+import { analyseException } from '../../../lib/readings';
 import {
   ASSEMBLED_DETAIL_SHAPE,
   detailOf,

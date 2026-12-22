@@ -1,4 +1,5 @@
 import * as z from 'zod';
+
 /**
  * DeleteMessageClassMessage Handler - Delete a single message from a Message
  * Class (MSAG).
@@ -27,7 +28,6 @@ import * as z from 'zod';
  * this tool carries no `detail` parameter.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IMessageClassMessageRemoval } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
@@ -38,6 +38,7 @@ import {
   inMessageClassMessageWindow,
   messageNumberRefusal,
 } from '../../../lib/messageClassMessageWrite';
+import { analyseException } from '../../../lib/readings';
 import { return_error } from '../../../lib/utils';
 
 /** What the delete answers: SAP took it, for the class and the number asked. */

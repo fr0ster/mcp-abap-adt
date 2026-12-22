@@ -161,7 +161,7 @@ branches.
    publish, so run it again (it does not wait itself). Then it installs all thirteen together
    into a fresh temporary directory outside the repository (`npm install --ignore-scripts`),
    fails on any `"link": true` in the lockfile and on any package not resolved from
-   `https://registry.npmjs.org/`, reports the installed `adt-clients`, `adt-strategies` and
+   `https://registry.npmjs.org/`, reports the installed `adt-clients` and
    `connection`, and runs every bin each package declares as `node <bin> --version`, which must
    answer exactly `<version>`. It exits `0` with one `OK: …` line only when all of that holds,
    and removes the directory. It does not cover the global wrapper-and-base layout: that is

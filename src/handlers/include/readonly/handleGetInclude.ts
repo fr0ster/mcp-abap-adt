@@ -1,5 +1,4 @@
 import { includeDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as z from 'zod';
@@ -27,6 +26,7 @@ import {
   sourceSegment,
 } from '../../../lib/handlers/sourceSize';
 import type { AnswerObject } from '../../../lib/json';
+import { analyseException } from '../../../lib/readings';
 import { readIncludeMetadata } from '../../../lib/strategies/metadataReads';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { resultsFor } from '../../../lib/strategies/resultSets';

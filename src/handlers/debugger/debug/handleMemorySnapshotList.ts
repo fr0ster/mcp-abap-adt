@@ -1,5 +1,4 @@
 import { MemorySnapshots } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { debugAnswer } from '../../../lib/debugger/answer';
 import {
@@ -9,6 +8,7 @@ import {
 } from '../../../lib/debugger/memoryReadings';
 import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
+import { analyseException } from '../../../lib/readings';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
 import { carryingFailure } from '../../../lib/strategies/step';
 import type { HandlerContext } from '../../interfaces';

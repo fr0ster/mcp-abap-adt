@@ -13,12 +13,12 @@
  * status read with `with_long_polling` is held by SAP until the run ends.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type * as z from 'zod';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import type { compactGetSchema } from '../../../lib/compact/compactSchemas';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import {
   activationExecutedOf,
   activationMessagesOf,

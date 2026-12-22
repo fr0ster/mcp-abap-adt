@@ -40,7 +40,6 @@
  */
 
 import { utilDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseException, utilSearchHits } from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtModernVariant,
   AdtSearchTypeOf,
@@ -54,6 +53,7 @@ import { runPhase, withSequentialFallback } from '../batch/phases';
 import { createAdtClient } from '../clients';
 import type { HandlerContext } from '../handlers/interfaces';
 import type { ReadVersion } from '../handlers/readVersion';
+import { analyseException, utilSearchHits } from '../readings';
 import {
   attr,
   child,

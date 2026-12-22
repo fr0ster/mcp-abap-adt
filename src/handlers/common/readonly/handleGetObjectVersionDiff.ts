@@ -1,4 +1,5 @@
 import * as z from 'zod';
+
 /**
  * GetObjectVersionDiff Handler - read-only unified diff between two versions.
  *
@@ -8,7 +9,6 @@ import * as z from 'zod';
  * createTwoFilesPatch. Closes #30.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { createTwoFilesPatch } from 'diff';
 import {
@@ -26,6 +26,7 @@ import {
   toolDescription,
 } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import { both } from '../../../lib/strategies/sequence';
 import { atStep, carryingFailure } from '../../../lib/strategies/step';
 import { return_error } from '../../../lib/utils';

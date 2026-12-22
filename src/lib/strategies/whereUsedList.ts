@@ -1,8 +1,3 @@
-import {
-  type IWhereUsedReference,
-  rawOf,
-  utilWhereUsedReferences,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtError,
   IAdtHeaders,
@@ -16,6 +11,11 @@ import {
   withAdtHeaders,
 } from '../adtHeaders/withAdtHeaders';
 import { failureEntry } from '../answer';
+import {
+  type IWhereUsedReference,
+  rawOf,
+  utilWhereUsedReferences,
+} from '../readings';
 import type { XmlRead } from '../xml/tree';
 import { entries, localName } from '../xml/tree';
 import { type AdtReading, attributeOf, parseStructure } from './reading';

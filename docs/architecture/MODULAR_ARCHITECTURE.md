@@ -9,7 +9,7 @@ This architecture separates SAP-specific connectivity and ADT compatibility from
 | Layer | Responsibility | Existing implementation |
 |---|---|---|
 | Interface contracts | Stable, typed interfaces and error contracts | @mcp-abap-adt/interfaces-* |
-| ADT client | Encapsulate ADT endpoints, object lifecycles, and SAP-version differences | @mcp-abap-adt/adt-clients and adt-strategies |
+| ADT client | Encapsulate ADT endpoints, object lifecycles, and SAP-version differences | @mcp-abap-adt/adt-clients; the readings of its answers are the lib's own (`src/lib/readings/`) |
 | Operation handlers | Define reusable development operations, validation, and operation semantics | @mcp-abap-adt/lib/handlers |
 | Server adapters | Expose selected operations through external protocols and manage server lifecycles | @mcp-abap-adt/server-runtime and server packages |
 | Supporting components | Authentication, connection management, credential storage, logging, and configuration | connection, auth-providers, auth-broker, auth-stores, logger and related packages |

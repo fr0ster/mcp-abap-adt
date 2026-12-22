@@ -1,9 +1,4 @@
 import { AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseException,
-  feedSystemMessages,
-  type ISystemMessageEntry,
-} from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
 import { purpose, toolDescription } from '../../../lib/description';
@@ -24,6 +19,11 @@ import {
   written,
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import {
+  analyseException,
+  feedSystemMessages,
+  type ISystemMessageEntry,
+} from '../../../lib/readings';
 import {
   DETAIL_SHAPE,
   detailOf,

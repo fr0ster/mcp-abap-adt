@@ -3,9 +3,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
-import { readAdtRefusal } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { return_answer } from '../../lib/answer';
+import { readAdtRefusal } from '../../lib/readings';
 import {
   ADT_CORPUS_DIR,
   corpusBody,

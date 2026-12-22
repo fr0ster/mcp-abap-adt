@@ -1,4 +1,5 @@
 import * as z from 'zod';
+
 /**
  * UpdateMessageClassMessage Handler - Update (upsert) a single message in a
  * Message Class (MSAG). `create` and `update` are the same write — ADT
@@ -19,7 +20,6 @@ import * as z from 'zod';
  * this tool carries no `detail` parameter.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IMessageClassMessageUpsert } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
@@ -30,6 +30,7 @@ import {
   inMessageClassMessageWindow,
   messageNumberRefusal,
 } from '../../../lib/messageClassMessageWrite';
+import { analyseException } from '../../../lib/readings';
 import { return_error } from '../../../lib/utils';
 
 export const TOOL_DEFINITION = {

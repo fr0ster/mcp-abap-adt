@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import { handleActivateObject as handleActivateObjectOf } from '../../handlers/common/low/handleActivateObject';
 import { handleCheckObject } from '../../handlers/common/low/handleCheckObject';
 import { handleLockObject } from '../../handlers/common/low/handleLockObject';
@@ -15,6 +11,7 @@ import {
 } from '../../handlers/common/low/handleValidateObject';
 import * as clients from '../../lib/clients';
 import { defineTool } from '../../lib/handlers/interfaces';
+import { analyseActivation, analyseException } from '../../lib/readings';
 import { analyseCheckTool } from '../../lib/strategies/checkRun';
 import { analyseDeletion } from '../../lib/strategies/deletionRefusal';
 import { analyseLock } from '../../lib/strategies/lockAnswer';

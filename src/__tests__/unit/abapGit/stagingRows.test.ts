@@ -7,8 +7,8 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { IAbapGitStagingFacts } from '@mcp-abap-adt/adt-strategies';
 import { STAGING_ANSWERS } from '../../../lib/abapGit/formats';
+import type { IAbapGitStagingFacts } from '../../../lib/readings';
 
 const FACTS: IAbapGitStagingFacts = {
   unstaged: [

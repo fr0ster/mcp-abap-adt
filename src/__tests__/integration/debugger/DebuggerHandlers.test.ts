@@ -40,7 +40,6 @@ import {
   AdtExecutor,
   type IDebuggerListenerConflict,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import type {
   IAdtAnalyseOptions,
@@ -90,6 +89,7 @@ import {
 } from '../../../lib/debugger/ids';
 import { liveAmdpPorts, liveDebugPorts } from '../../../lib/debugger/ports';
 import { openFreshConnection } from '../../../lib/packageSessions';
+import { analyseException } from '../../../lib/readings';
 import { readSystemInformation } from '../../../lib/systemInformation';
 import {
   assertEquals,

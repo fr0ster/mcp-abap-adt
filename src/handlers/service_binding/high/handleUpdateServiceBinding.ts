@@ -88,10 +88,6 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
 
 import { serviceDocuments } from '@mcp-abap-adt/adt-clients';
 import {
-  analyseException,
-  analysePublication,
-} from '@mcp-abap-adt/adt-strategies';
-import {
   SERVICE_BINDING_VARIANT_MAP,
   type ServiceBindingVariant,
 } from '@mcp-abap-adt/interfaces-adt';
@@ -100,6 +96,7 @@ import { answer } from '../../../lib/answer';
 import { createAdtClient, variantOf } from '../../../lib/clients';
 import { updateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException, analysePublication } from '../../../lib/readings';
 import { detailOf } from '../../../lib/strategies/detail';
 import { analysePublicationLockAnswer } from '../../../lib/strategies/lockAnswer';
 import { project, tersePublication } from '../../../lib/strategies/projections';

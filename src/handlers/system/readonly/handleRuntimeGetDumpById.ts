@@ -1,5 +1,4 @@
 import { AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { XMLParser } from 'fast-xml-parser';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
@@ -8,6 +7,7 @@ import { runParts } from '../../../lib/description/runs';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import type { JsonValue } from '../../../lib/json';
 import { afterLast, digitsAfter } from '../../../lib/plainText';
+import { analyseException } from '../../../lib/readings';
 import { return_error } from '../../../lib/utils';
 import { parseXml } from '../../../lib/xml/node';
 import {

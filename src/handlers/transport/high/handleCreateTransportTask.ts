@@ -35,10 +35,6 @@ import { ASSEMBLED_DETAIL_SHAPE } from '../../../lib/strategies/detail';
  */
 
 import { transportDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseException,
-  transportCreated,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import {
@@ -59,6 +55,7 @@ import {
 } from '../../../lib/detail';
 import { stated } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException, transportCreated } from '../../../lib/readings';
 import { detailOf, levelOf } from '../../../lib/strategies/detail';
 import {
   parseStructure,

@@ -33,7 +33,6 @@ import {
   programDocuments,
   wireItself,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { HandlerContext } from '../../handlers/interfaces';
@@ -48,6 +47,7 @@ import {
 } from '../answer';
 import { createAdtClient, createOnPremAdtClient } from '../clients';
 import type { AnswerObject } from '../json';
+import { analyseException } from '../readings';
 import {
   type ActivationAnswer,
   judgedActivation,

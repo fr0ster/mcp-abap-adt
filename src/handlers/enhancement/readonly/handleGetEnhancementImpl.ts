@@ -1,5 +1,4 @@
 import { enhancementDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { tableCodeOf } from '../../../lib/adtTypeCode';
 import { failureEntry, isCredentialPayload } from '../../../lib/answer';
@@ -10,6 +9,7 @@ import {
   toolDescription,
 } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseException } from '../../../lib/readings';
 import { readEnhancementImplementationMetadata } from '../../../lib/strategies/metadataReads';
 import {
   attributeOf,

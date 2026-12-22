@@ -1,5 +1,4 @@
 import { classDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { createAdtClient } from '../../../lib/clients';
 import {
@@ -22,6 +21,7 @@ import {
   sizeRefusal,
   sourceSegment,
 } from '../../../lib/handlers/sourceSize';
+import { analyseException } from '../../../lib/readings';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
 

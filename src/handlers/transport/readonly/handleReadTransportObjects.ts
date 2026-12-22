@@ -27,13 +27,6 @@ import {
  */
 
 import { transportDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseException,
-  type ITransportIncompleteEntry,
-  type ITransportObjectEntry,
-  type ITransportObjectEntryList,
-  transportObjectEntryList,
-} from '@mcp-abap-adt/adt-strategies';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import {
@@ -56,6 +49,13 @@ import {
   written,
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import {
+  analyseException,
+  type ITransportIncompleteEntry,
+  type ITransportObjectEntry,
+  type ITransportObjectEntryList,
+  transportObjectEntryList,
+} from '../../../lib/readings';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import type { XmlNode } from '../../../lib/xml/node';
 

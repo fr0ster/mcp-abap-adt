@@ -1,11 +1,11 @@
 import { utilDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseException, utilSearchHits } from '@mcp-abap-adt/adt-strategies';
 import { ADT_TYPES_ONPREM } from '@mcp-abap-adt/interfaces-adt';
 import type { AdtCodes, TableMainOf } from '../adtProjections';
 import { appendAll } from '../appendAll';
 import { type PhaseResult, runPhaseOrAlone } from '../batch/phases';
 import { createAdtClient } from '../clients';
 import type { HandlerContext } from '../handlers/interfaces';
+import { analyseException, utilSearchHits } from '../readings';
 import { carryingFailure } from '../strategies/step';
 import {
   envelopeFailure,

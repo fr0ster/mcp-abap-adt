@@ -1,4 +1,4 @@
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
+import { analyseActivation } from '../readings';
 import {
   attr,
   child,

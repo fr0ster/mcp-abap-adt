@@ -1,4 +1,3 @@
-import { readExceptionRefusal } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { notATableType, tableTypeOf } from '../../../lib/adtTypeCode';
 import {
@@ -39,6 +38,7 @@ import {
   withInCallSchema,
 } from '../../../lib/handlers/argumentRules';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
+import { readExceptionRefusal } from '../../../lib/readings';
 import {
   ASSEMBLED_DETAIL_SHAPE,
   detailOf,
@@ -276,7 +276,6 @@ export const TOOL_DEFINITION = {
   ),
 } as const;
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtTypeCode,
   IAdtError,
@@ -304,6 +303,7 @@ import { createAdtClient, variantOf } from '../../../lib/clients';
 import { objectsListCache } from '../../../lib/getObjectsListCache';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { sapAnswerOf } from '../../../lib/leftoverSessions/port';
+import { analyseException } from '../../../lib/readings';
 import {
   type MetadataRead,
   metadataReadOf,

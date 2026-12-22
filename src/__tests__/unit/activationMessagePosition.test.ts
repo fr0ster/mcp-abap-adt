@@ -9,10 +9,10 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { analyseActivation, analyseCheck } from '@mcp-abap-adt/adt-strategies';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import { handleActivateObject } from '../../handlers/common/low/handleActivateObject';
 import { failurePayload } from '../../lib/answer';
+import { analyseActivation, analyseCheck } from '../../lib/readings';
 import { activationMessagesOf } from '../../lib/strategies/activationRun';
 import { terseActivation, terseCheck } from '../../lib/strategies/projections';
 import { parseStructure } from '../../lib/strategies/reading';

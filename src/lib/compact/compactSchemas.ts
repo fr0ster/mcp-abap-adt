@@ -2042,12 +2042,11 @@ export const compactProfileViewSchema = z.object({
     .describe('Auto drill-down threshold.'),
 });
 
-/** `HandlerDumpList`'s arguments but `background`. */
+/** `HandlerFeed`'s arguments of `list`, and `detail`. */
 const DUMP_LIST_FIELDS = {
   ...DETAIL_SHAPE,
   feed_type: z
     .enum(['dumps', 'system_messages', 'gateway_errors'])
-    .default('dumps')
     .optional()
     .describe(
       'Which runtime feed to list. Default "dumps" (ABAP short dumps). "system_messages" and "gateway_errors" read the other two ADT runtime feeds through the same call.',
@@ -2121,23 +2120,169 @@ function dumpListRules(
   }
 }
 
-export const compactDumpListSchema = withInCallSchema(
-  z
-    .object({ background: COMPACT_LONG_BACKGROUND_FIELD, ...DUMP_LIST_FIELDS })
-    .superRefine(dumpListRules),
-  z.object(DUMP_LIST_FIELDS).superRefine(dumpListRules),
-);
+/** `HandlerFeed`'s actions: a page of a feed, and one entry of it. */
+export const FEED_ACTIONS = ['list', 'view'] as const;
 
-export const compactDumpViewSchema = z.object({
-  dump_id: z.string().describe("The dump's dump_id, or its URI."),
-  view: z
-    .enum(['default', 'summary', 'formatted'])
-    .default('default')
+/** One of {@link FEED_ACTIONS}. */
+export type FeedAction = (typeof FEED_ACTIONS)[number];
+
+/** The arguments `view` takes beside `action`, `detail` and `background`. */
+const FEED_VIEW_FIELDS = {
+  link: z
+    .string()
     .optional()
     .describe(
-      '"summary" — runtime error, exception, terminated program, time, user and termination position; "default" — that summary and the parsed dump; "formatted" — the dump as formatted text.',
+      "The link of a dump or Gateway error, as a feed page gives it: a dump's dump_id or URI, or a Gateway error's link. Or give opid with detail_kind (at detail full).",
     ),
+  opid: z
+    .string()
+    .optional()
+    .describe(
+      "A Gateway error's opid, as a feed page gives it: with detail_kind, that error's detail.",
+    ),
+  detail_kind: z
+    .string()
+    .optional()
+    .describe(
+      "The Gateway error's detail_kind, as a feed page gives it. Required with opid.",
+    ),
+  dump_view: z
+    .enum(['default', 'summary', 'formatted'])
+    .optional()
+    .describe(
+      'For a dump: "summary" — runtime error, exception, terminated program, time, user and termination position; "default" (default) — that summary and the parsed dump; "formatted" — the dump as formatted text.',
+    ),
+};
+
+/** Each action's words in `action`'s description. */
+const FEED_ACTION_WORDS: Readonly<Record<FeedAction, string>> = {
+  list: 'list (one page of a feed)',
+  view: 'view (one dump or Gateway error, by its link)',
+};
+
+/** `HandlerFeed`'s properties with `actions` named in `action`, before the takes leave some out. */
+function allFeedProperties(actions: readonly FeedAction[]) {
+  return {
+    action: listedValues(actions).describe(
+      `The read, required: ${actions.map((action) => FEED_ACTION_WORDS[action]).join(', ')}.`,
+    ),
+    ...DUMP_LIST_FIELDS,
+    ...FEED_VIEW_FIELDS,
+  };
+}
+
+/** One of `HandlerFeed`'s properties. */
+type FeedProperty = Extract<keyof ReturnType<typeof allFeedProperties>, string>;
+
+/** What each action takes beside `action` and `detail`. */
+const FEED_TAKES = takesOf<FeedProperty, FeedAction>()({
+  every: ['action', 'detail'],
+  members: {
+    list: [
+      'feed_type',
+      'user',
+      'runtime_error',
+      'exception',
+      'object_name',
+      'package',
+      'component',
+      'top',
+      'from',
+      'to',
+    ],
+    view: ['link', 'opid', 'detail_kind', 'dump_view'],
+  },
 });
+
+/** The in-call schema of `HandlerFeed` with `actions`: only what they take. */
+function feedInCall(actions: readonly FeedAction[]) {
+  return createArguments(
+    'HandlerFeed',
+    offered(allFeedProperties(actions), FEED_TAKES, actions),
+  );
+}
+
+/** A `HandlerFeed` call's arguments, `background` aside. */
+type FeedArgs = z.output<ReturnType<typeof feedInCall>>;
+
+/**
+ * An argument the action does not take is refused by name; `list` keeps
+ * the rules of one page, and `view` needs a link, or an opid with its
+ * detail_kind.
+ */
+function feedRule(args: FeedArgs, ctx: z.RefinementCtx): void {
+  const { action } = args;
+  const taken: readonly string[] = [
+    'background',
+    ...FEED_TAKES.every,
+    ...FEED_TAKES.members[action],
+  ];
+  for (const [name, value] of Object.entries(args)) {
+    if (value === undefined || taken.includes(name)) continue;
+    ctx.addIssue({
+      code: 'custom',
+      path: [name],
+      message: `${name} is not an argument of action ${action}`,
+    });
+  }
+  if (action === 'list') {
+    dumpListRules(args, ctx);
+    return;
+  }
+  const { link, opid, detail_kind } = args;
+  if (stated(link) && (opid !== undefined || detail_kind !== undefined)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['link'],
+      message: 'give link, or opid with detail_kind: one of them',
+    });
+  } else if (!stated(link) && !stated(opid)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['link'],
+      message: 'link is required, or opid with detail_kind',
+    });
+  } else if (stated(opid) && !stated(detail_kind)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['detail_kind'],
+      message: 'detail_kind is required with opid: the list answers both',
+    });
+  }
+}
+
+/** `HandlerFeed`'s schema with `actions`: `background` listed, the in-call one recorded beside it. */
+function feedSchemaFor(actions: readonly FeedAction[]) {
+  const inCall = feedInCall(actions);
+  return withInCallSchema(
+    inCall
+      .extend({ background: COMPACT_LONG_BACKGROUND_FIELD })
+      .superRefine(feedRule),
+    inCall.superRefine(feedRule),
+  );
+}
+
+/** Each action as an action and object pair. */
+const FEED_PAIRS: Readonly<Record<FeedAction, string>> = {
+  list: 'lists one page of the dumps, system messages or SAP Gateway errors, newest first',
+  view: 'reads one dump or Gateway error by its link from a feed page',
+};
+
+/** `HandlerFeed`'s description, schema and members with `actions`. */
+export function handlerFeedDefinition(actions: readonly FeedAction[]) {
+  return {
+    description: toolDescription({
+      tag: 'read-only',
+      purpose: pairsPurpose(actions.map((action) => FEED_PAIRS[action])),
+      notes: [longRunning],
+    }),
+    inputSchema: feedSchemaFor(actions),
+    members: actions,
+  };
+}
+
+/** `HandlerFeed`'s schema with every action. */
+export const compactFeedSchema = feedSchemaFor(FEED_ACTIONS);
 
 export const compactServiceBindingListTypesSchema = z.object({
   response_format: z

@@ -38,6 +38,8 @@ const MOVED: ReadonlyMap<string, string> = new Map([
   ['HandlerTransportMoveObjects', 'HandlerTransport.move_objects'],
   ['HandlerTransportSortAndCompress', 'HandlerTransport.sort_and_compress'],
   ['HandlerCreate.TRANSPORT', 'HandlerTransport.create_request'],
+  ['HandlerDumpList', 'HandlerFeed.list'],
+  ['HandlerDumpView', 'HandlerFeed.view'],
 ]);
 
 /**

@@ -192,10 +192,17 @@ export const CORE_DUMPS: readonly UseCaseCall[] = [
   },
 ];
 export const COMPACT_DUMPS: readonly UseCaseCall[] = [
-  { tool: 'HandlerDumpList', args: { feed_type: 'dumps', user: 'DEVELOPER' } },
   {
-    tool: 'HandlerDumpView',
-    args: { dump_id: '<dump_id from the list>', view: 'formatted' },
+    tool: 'HandlerFeed',
+    args: { action: 'list', feed_type: 'dumps', user: 'DEVELOPER' },
+  },
+  {
+    tool: 'HandlerFeed',
+    args: {
+      action: 'view',
+      link: '<dump_id from the list>',
+      dump_view: 'formatted',
+    },
   },
 ];
 

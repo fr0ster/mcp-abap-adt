@@ -1602,14 +1602,14 @@
       "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
     }
   },
-  "HandlerDumpList": {
+  "HandlerFeed#list": {
     "unit": "src/__tests__/unit/pins/dumpsProfiles.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/dumpsProfiles.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/dumpsProfiles.live.test.ts"
     }
   },
-  "HandlerDumpView": {
+  "HandlerFeed#view": {
     "unit": "src/__tests__/unit/pins/dumpsProfiles.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/dumpsProfiles.live.test.ts",

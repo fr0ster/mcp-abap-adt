@@ -24,7 +24,6 @@ import {
   toolListing,
   type Written,
   writeListing,
-  writeWhole,
   written,
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
@@ -48,19 +47,14 @@ export const GATEWAY_ERRORS_LISTS: RowSchemas<{
     rows('errors', {
       columns: [
         {
-          name: 'opid',
-          means: 'its operation ID',
-          cell: (error: IGatewayErrorEntry) => error.opid ?? '',
-        },
-        {
-          name: 'detail_kind',
-          means: 'the kind of its detail',
-          cell: detailKindOf,
-        },
-        {
           name: 'dateTime',
           means: 'when it happened',
           cell: (error: IGatewayErrorEntry) => error.dateTime ?? '',
+        },
+        {
+          name: 'username',
+          means: 'the user it happened to',
+          cell: (error: IGatewayErrorEntry) => error.username ?? '',
         },
         {
           name: 'type',
@@ -73,9 +67,9 @@ export const GATEWAY_ERRORS_LISTS: RowSchemas<{
           cell: (error: IGatewayErrorEntry) => error.shortText ?? '',
         },
         {
-          name: 'username',
-          means: 'the user it happened to',
-          cell: (error: IGatewayErrorEntry) => error.username ?? '',
+          name: 'link',
+          means: 'its detailUri: the error_url its detail is read by',
+          cell: (error: IGatewayErrorEntry) => error.detailUri ?? '',
         },
       ],
       header: 'always',
@@ -107,19 +101,19 @@ export const TOOL_DEFINITION = {
       .string()
       .optional()
       .describe(
-        "An error's opid, from the list: with detail_kind, answers that error's detail instead of the list.",
+        "An error's opid, from the list at detail full: with detail_kind, answers that error's detail instead of the list.",
       ),
     detail_kind: z
       .string()
       .optional()
       .describe(
-        "The error's detail_kind, from the list: the kind its detail is read under. Required with opid.",
+        "The error's detail_kind, from the list at detail full: the kind its detail is read under. Required with opid.",
       ),
     error_url: z
       .string()
       .optional()
       .describe(
-        "An error's detailUri, from the list at detail medium or full: answers that error's detail instead of the list.",
+        "An error's link, from the list (its detailUri at detail full): answers that error's detail instead of the list.",
       ),
     user: z.string().optional().describe('Filter errors by SAP username.'),
     max_results: z
@@ -221,28 +215,7 @@ export async function handleRuntimeGetGatewayErrorLog(
   );
 }
 
-/**
- * The kind an error's detail is read under: the segment of its `detailUri`
- * after `/errorlog/` (adt-strategies builds it from the entry's own id: on
- * premise the id's kind, on the cloud the Type cell).
- */
-export function detailKindOf(entry: IGatewayErrorEntry): string {
-  const uri = entry.detailUri;
-  if (uri === undefined) return '';
-  const marker = '/errorlog/';
-  const at = uri.indexOf(marker);
-  if (at < 0) return '';
-  const rest = uri.slice(at + marker.length);
-  const end = rest.indexOf('/');
-  const segment = end < 0 ? rest : rest.slice(0, end);
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
-
-/** The list at terse: a TSV row per error. */
+/** The list at terse and medium: a TSV row per error. */
 function terseErrors(errors: readonly IGatewayErrorEntry[]): Written<string> {
   return writeListing({
     declaration: TOOL_DEFINITION.listing[declared],
@@ -253,21 +226,16 @@ function terseErrors(errors: readonly IGatewayErrorEntry[]): Written<string> {
 
 /**
  * What the list answers at each `detail`: the reading passed to the call
- * (`src/lib/detail`) — terse, medium and full over adt-strategies' reading of
- * the feed (`feedGatewayErrors`): terse a TSV row per error, opid and
- * detail_kind (what its detail is read by), dateTime, type, shortText,
- * username; medium and full every field the reading read; raw the Atom
- * document as ADT sent it.
+ * (`src/lib/detail`) — over adt-strategies' reading of the feed
+ * (`feedGatewayErrors`): terse and medium a TSV row per error — dateTime,
+ * username, type, shortText and link (its detailUri, what its detail is
+ * read by); full every field the reading read; raw the Atom document as ADT
+ * sent it.
  */
 const GATEWAY_ERROR_READINGS: ListDetailTable<string | object> = {
   terse: written(feedGatewayErrors, terseErrors),
-  // The feed's errors whole, as read.
-  medium: written(feedGatewayErrors, (errors) =>
-    writeWhole({
-      count: errors.length,
-      errors,
-    }),
-  ),
+  // One line per error at medium too; full holds every field read.
+  medium: written(feedGatewayErrors, terseErrors),
   full: formatted(feedGatewayErrors, (errors) => ({
     success: true,
     mode: 'list',

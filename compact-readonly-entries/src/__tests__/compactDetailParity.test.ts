@@ -2,7 +2,7 @@
  * Compact parity (terse answers, step 6): a compact tool that reads through
  * a changed full tool hands it the level asked and answers what it answers,
  * at every `detail`. `HandlerGet` (contents, main programs, transports) and
- * `HandlerDumpList` are pinned beside their own cases; this file holds the
+ * `HandlerFeed` are pinned beside their own cases; this file holds the
  * profiler trace list.
  */
 

@@ -97,7 +97,6 @@ import {
 import { ourFeeds } from '../../../lib/strategies/resultSets';
 import { atStep } from '../../../lib/strategies/step';
 import { return_error } from '../../../lib/utils';
-import { detailKindOf } from './handleRuntimeGetGatewayErrorLog';
 
 /** A page of a feed as answered, in this order. */
 type FeedPageAnswer<T> = {
@@ -468,19 +467,14 @@ export const FEED_SCHEMAS: RowSchemas<FeedTerse> = {
           header: 'always',
           columns: [
             {
-              name: 'opid',
-              means: 'its operation ID',
-              cell: (e: IGatewayErrorEntry) => e.opid ?? '',
-            },
-            {
-              name: 'detail_kind',
-              means: 'the kind of its detail',
-              cell: (e: IGatewayErrorEntry) => detailKindOf(e),
-            },
-            {
               name: 'dateTime',
               means: 'when it happened',
               cell: (e: IGatewayErrorEntry) => e.dateTime ?? '',
+            },
+            {
+              name: 'username',
+              means: 'the user it happened to',
+              cell: (e: IGatewayErrorEntry) => e.username ?? '',
             },
             {
               name: 'type',
@@ -493,9 +487,9 @@ export const FEED_SCHEMAS: RowSchemas<FeedTerse> = {
               cell: (e: IGatewayErrorEntry) => e.shortText ?? '',
             },
             {
-              name: 'username',
-              means: 'the user it happened to',
-              cell: (e: IGatewayErrorEntry) => e.username ?? '',
+              name: 'link',
+              means: 'its detailUri: the link its detail is read by',
+              cell: (e: IGatewayErrorEntry) => e.detailUri ?? '',
             },
           ],
         }),
@@ -571,7 +565,7 @@ export const FEED_LISTINGS: Readonly<Record<FeedShown['feed'], TerseListing>> =
   };
 
 /**
- * One page of one feed of entries, as the compact `HandlerDumpList` reads it:
+ * One page of one feed of entries, as the compact `HandlerFeed` lists it:
  * the dumps, the system messages or the Gateway errors, under the feed's
  * heads — the feeds' own schemas, the descriptors and variants unread.
  */
@@ -793,8 +787,12 @@ export function terseFeedText(shown: FeedShown): Written<string> {
  */
 const FEED_ANSWERS: ListAnswerTable<FeedShown, string | object> = {
   terse: terseFeedText,
-  // The feed's answer whole, as it is: complete by construction.
-  medium: (shown) => writeWhole(shown.answered),
+  // The feed's answer whole, as it is: complete by construction — the
+  // Gateway errors one line each, as at terse; full holds every field read.
+  medium: (shown) =>
+    shown.feed === 'gateway_errors'
+      ? terseFeedText(shown)
+      : writeWhole(shown.answered),
   full: (shown) => shown.answered,
   raw: (shown) => shown.answered,
 };
@@ -1011,7 +1009,7 @@ const PAGE_FEEDS = {
 export async function handleRuntimeListFeedPage(
   context: HandlerContext,
   args: FeedPageArgs,
-  tool = 'HandlerDumpList',
+  tool = 'HandlerFeed',
 ) {
   // One page is one read: at `raw` its document, as SAP sent it.
   if (levelOf(args) === 'raw') {
@@ -1037,7 +1035,7 @@ async function answeredFeedPage(
   const { connection, logger } = context;
   const feedType = args?.feed_type ?? 'dumps';
   const step = PAGE_FEEDS[feedType];
-  // `HandlerDumpList`'s schema holds the rules: `top` one page at most, the
+  // `HandlerFeed`'s schema holds the rules: `top` one page at most, the
   // dumps filters on the dumps feed alone, each one operand.
   const top = args?.top;
   let query: string | undefined;

@@ -9,8 +9,11 @@
  *   runs on a connection of its own, dropped after, so the dump's lost
  *   context is not the suite's. Its dump is the one the feed did not list
  *   before the run and whose default view names the class.
- *   `HandlerDumpList` lists it with its `dump_id`; `HandlerDumpView` reads it
- *   in each of its views.
+ *   `HandlerFeed` `list` lists it with its `dump_id`; `view` reads it by
+ *   that link in each of its views.
+ * - **Gateway errors.** `HandlerFeed` `list` reads the Gateway error log;
+ *   `view` reads the newest error by its `detailUri`. A system that logged
+ *   no Gateway error skips the case, naming why: no test makes one.
  * - **Profiles.** `HandlerProfileSchedule` schedules a trace and answers its
  *   profiler id; `HandlerProfileRun` runs the shared profiled class
  *   (`profiled_class_name`) under it. SAP writes the trace after the run: it
@@ -42,7 +45,7 @@ import {
 } from '../helpers/live';
 import { endTestConnection, trackConnection } from '../helpers/openConnections';
 import { guardedTestConnection } from '../helpers/refusalGuard';
-import { member, payloadOf, succeeded } from './ownObjects';
+import { member, orSkipped, payloadOf, succeeded } from './ownObjects';
 
 /** The pause between two reads of the feed or the trace list. */
 const POLL_MS = 3_000;
@@ -84,11 +87,12 @@ function entriesOf(step: string, answer: LiveAnswer): unknown[] {
 
 /** The dump ids the feed lists now. */
 async function listedDumps(): Promise<string[]> {
-  const listed = await livePrepare('HandlerDumpList', {
+  const listed = await livePrepare('HandlerFeed', {
+    action: 'list',
     top: FEED_TOP,
     detail: 'medium',
   });
-  return entriesOf('HandlerDumpList', listed)
+  return entriesOf('HandlerFeed', listed)
     .map((entry) => member(entry, 'dump_id'))
     .filter((id): id is string => typeof id === 'string' && id !== '');
 }
@@ -128,7 +132,10 @@ async function untilDumpListed(
     for (const id of await listedDumps()) {
       if (seen.has(id) || opened.has(id)) continue;
       opened.add(id);
-      const read = await livePrepare('HandlerDumpView', { dump_id: id });
+      const read = await livePrepare('HandlerFeed', {
+        action: 'view',
+        link: id,
+      });
       if (!read.isError && read.text.toUpperCase().includes(className)) {
         return id;
       }
@@ -193,20 +200,21 @@ async function untilTraceFinished(
 liveSuite(['onprem', 'cloud'], 'Compact dumps and profiles', () => {
   const found: { dump?: string; dumpClass?: string; trace?: string } = {};
 
-  it('HandlerDumpList lists the dump the shared dump class made', async () => {
+  it('HandlerFeed list lists the dump the shared dump class made', async () => {
     const className = sharedClass('dump_class_name');
     const seen = new Set(await listedDumps());
     await runDumpClass(className);
     const dump = await untilDumpListed(seen, className);
     found.dump = dump;
     found.dumpClass = className;
-    const listed = await liveCall('HandlerDumpList', {
+    const listed = await liveCall('HandlerFeed', {
+      action: 'list',
       top: FEED_TOP,
       detail: 'medium',
     });
-    const payload = payloadOf(succeeded('HandlerDumpList', listed));
+    const payload = payloadOf(succeeded('HandlerFeed', listed));
     assert.equal(member(payload, 'feed_type'), 'dumps');
-    const entries = entriesOf('HandlerDumpList', listed);
+    const entries = entriesOf('HandlerFeed', listed);
     assert.equal(member(payload, 'count'), entries.length);
     assert.ok(
       entries.some((entry) => member(entry, 'dump_id') === dump),
@@ -214,13 +222,16 @@ liveSuite(['onprem', 'cloud'], 'Compact dumps and profiles', () => {
     );
   });
 
-  it('HandlerDumpView reads that dump in its default, summary and formatted views', async () => {
+  it('HandlerFeed view reads that dump by its link in its default, summary and formatted views', async () => {
     const { dump, dumpClass } = found;
     if (dump === undefined || dumpClass === undefined) {
       throw new Error('no dump was found');
     }
-    const wholeAnswer = await liveCall('HandlerDumpView', { dump_id: dump });
-    const whole = payloadOf(succeeded('HandlerDumpView', wholeAnswer));
+    const wholeAnswer = await liveCall('HandlerFeed', {
+      action: 'view',
+      link: dump,
+    });
+    const whole = payloadOf(succeeded('HandlerFeed', wholeAnswer));
     assert.equal(member(whole, 'dump_id'), dump);
     assert.equal(member(whole, 'view'), 'default');
     assert.notEqual(member(whole, 'summary'), undefined);
@@ -231,26 +242,58 @@ liveSuite(['onprem', 'cloud'], 'Compact dumps and profiles', () => {
       'the default view does not name the class',
     );
 
-    const summaryAnswer = await liveCall('HandlerDumpView', {
-      dump_id: dump,
-      view: 'summary',
+    const summaryAnswer = await liveCall('HandlerFeed', {
+      action: 'view',
+      link: dump,
+      dump_view: 'summary',
     });
-    const summary = payloadOf(succeeded('HandlerDumpView', summaryAnswer));
+    const summary = payloadOf(succeeded('HandlerFeed', summaryAnswer));
     assert.equal(member(summary, 'dump_id'), dump);
     assert.notEqual(member(summary, 'summary'), undefined);
     assert.equal(member(summary, 'payload'), undefined);
 
-    const formattedAnswer = await liveCall('HandlerDumpView', {
-      dump_id: dump,
-      view: 'formatted',
+    const formattedAnswer = await liveCall('HandlerFeed', {
+      action: 'view',
+      link: dump,
+      dump_view: 'formatted',
     });
-    const formatted = payloadOf(succeeded('HandlerDumpView', formattedAnswer));
+    const formatted = payloadOf(succeeded('HandlerFeed', formattedAnswer));
     assert.equal(member(formatted, 'view'), 'formatted');
     assert.ok(
       JSON.stringify(member(formatted, 'payload'))
         .toUpperCase()
         .includes(dumpClass),
       'the formatted view does not name the class',
+    );
+  });
+
+  it('HandlerFeed view reads the newest Gateway error by its detailUri', async (t) => {
+    const listed = await liveCall('HandlerFeed', {
+      action: 'list',
+      feed_type: 'gateway_errors',
+      top: 1,
+      detail: 'medium',
+    });
+    const [newest] = entriesOf('HandlerFeed', listed);
+    const given = member(newest, 'detailUri');
+    const link = typeof given === 'string' && given !== '' ? given : undefined;
+    if (
+      !orSkipped(t, link, 'the system logged no Gateway error: nothing to read')
+    ) {
+      return;
+    }
+    const read = await liveCall('HandlerFeed', {
+      action: 'view',
+      link,
+      detail: 'full',
+    });
+    const detail = payloadOf(succeeded('HandlerFeed', read));
+    assert.equal(member(detail, 'mode'), 'detail');
+    const error = member(detail, 'error');
+    assert.notEqual(member(error, 'errorContext'), undefined);
+    assert.ok(
+      Array.isArray(member(error, 'callStack')),
+      'the detail holds no call stack',
     );
   });
 

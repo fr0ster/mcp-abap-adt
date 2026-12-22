@@ -114,13 +114,16 @@ interface Names {
 /**
  * The tools renamed on purpose since the record, each by its former name:
  * compact's transport writes are the actions of one tool, HandlerTransport
- * (owner, 2026-12-19). The record keeps the old code's names; the
+ * (owner, 2026-12-19), and the dumps list and view of one, HandlerFeed
+ * (2026-12-22). The record keeps the old code's names; the
  * comparison reads each as the tool that does its work now.
  */
 const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerTransportCreate', 'HandlerTransport'],
   ['HandlerTransportMoveObjects', 'HandlerTransport'],
   ['HandlerTransportSortAndCompress', 'HandlerTransport'],
+  ['HandlerDumpList', 'HandlerFeed'],
+  ['HandlerDumpView', 'HandlerFeed'],
 ]);
 
 /**
@@ -1393,7 +1396,7 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       ],
       [
         compactToolSets,
-        'HandlerDumpView',
+        'HandlerFeed.view',
         'support-analyze-dump',
         'support-analyze-execution',
       ],

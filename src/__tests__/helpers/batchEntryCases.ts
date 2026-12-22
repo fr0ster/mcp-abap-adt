@@ -622,13 +622,22 @@ const COMPACT: BatchEntryCase[] = [
     tool: 'HandlerProfileView',
     args: { trace_id_or_uri: 'TRACE_A', view, mode: 'analyze' },
   })),
-  ...['default', 'summary', 'formatted'].map((view) => ({
-    tool: 'HandlerDumpView',
-    args: { dump_id: 'DUMP_A', view },
+  ...['default', 'summary', 'formatted'].map((dump_view) => ({
+    tool: 'HandlerFeed',
+    args: { action: 'view', link: 'DUMP_A', dump_view },
   })),
   {
-    tool: 'HandlerDumpList',
-    args: { top: 10 },
+    tool: 'HandlerFeed',
+    args: {
+      action: 'view',
+      link: '/sap/bc/adt/gw/errorlog/Backend%20Error/OPID_A',
+      detail: 'raw',
+    },
+    body: '<html></html>',
+  },
+  {
+    tool: 'HandlerFeed',
+    args: { action: 'list', top: 10 },
     body: '<?xml version="1.0" encoding="utf-8"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"/>',
   },
   { tool: 'HandlerServiceBindingListTypes', args: {} },

@@ -93,8 +93,8 @@ const COMPACT_SOURCES: Readonly<
   'compact-readonly-entries/src/handlers/handleHandlerProfileList.ts': {
     tool: 'HandlerProfileList',
   },
-  'compact-readonly-entries/src/handlers/handleHandlerDumpList.ts': {
-    tool: 'HandlerDumpList',
+  'compact-readonly-entries/src/handlers/handleHandlerFeed.ts': {
+    tool: 'HandlerFeed',
   },
   'src/lib/compact/abapGit/definitions.ts': { tool: 'HandlerAbapGitGet' },
   'compact-readonly-entries/src/handlers/compactGetRefusals.ts': {
@@ -204,10 +204,10 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
   ],
   HandlerGetData: [{ target: 'GetSqlQuery', prefix: [] }],
   HandlerProfileList: [{ target: 'RuntimeListProfilerTraceFiles', prefix: [] }],
-  HandlerDumpList: [
+  HandlerFeed: [
     {
       target: 'RuntimeListFeeds',
-      prefix: [],
+      prefix: [on('action', 'list')],
       drops: ['feed_types'],
       defaults: { feed_type: 'dumps' },
       only: {

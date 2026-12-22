@@ -121,7 +121,7 @@ const LONG_BY_REQUESTS: Readonly<
   SearchSource: 'chained',
   // The discovery read first (when none is kept), then the page.
   GetAbapKeywordDocumentation: 'chained',
-  HandlerDumpList: 'independent',
+  HandlerFeed: 'independent',
 };
 
 const GROUPS_DIR = path.join(REPO, 'src/lib/handlers/groups');

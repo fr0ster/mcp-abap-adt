@@ -1,8 +1,8 @@
 /**
  * The compact dump and profiler tools, pinned on each variant on
- * `recordingConnection` with real adt-clients code: HandlerDumpList reads
- * one page of the dumps feed, HandlerDumpView one dump (its default view,
- * and the formatted one), HandlerProfileList the trace list,
+ * `recordingConnection` with real adt-clients code: HandlerFeed `list` reads
+ * one page of the dumps feed, `view` one dump (its default view, and the
+ * formatted one) or one Gateway error by its link or its opid and kind, HandlerProfileList the trace list,
  * HandlerProfileView one view of a trace, HandlerProfileSchedule schedules a
  * trace (SAP answers its parameters' location), and HandlerProfileRun runs a
  * class under the profiler id it is given. SAP's answers are minimal
@@ -22,10 +22,10 @@ const SCHEDULE_BODY =
 describe('onprem', () => {
   pinCases([
     {
-      tool: 'HandlerDumpList',
+      tool: 'HandlerFeed',
       variant: 'onprem',
       stand: 'recording',
-      args: { top: 5 },
+      args: { action: 'list', top: 5 },
       answers: [FEED],
       expected: [
         {
@@ -37,10 +37,10 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerDumpView',
+      tool: 'HandlerFeed',
       variant: 'onprem',
       stand: 'recording',
-      args: { dump_id: 'PINDUMP' },
+      args: { action: 'view', link: 'PINDUMP' },
       answers: [FEED],
       expected: [
         {
@@ -52,16 +52,55 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerDumpView',
+      tool: 'HandlerFeed',
       variant: 'onprem',
       stand: 'recording',
-      args: { dump_id: 'PINDUMP', view: 'formatted' },
+      args: { action: 'view', link: 'PINDUMP', dump_view: 'formatted' },
       answers: [{ status: 200, data: 'text' }],
       expected: [
         {
           method: 'GET',
           url: '/sap/bc/adt/runtime/dump/PINDUMP/formatted',
           headers: { Accept: 'text/plain' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerFeed',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        action: 'view',
+        link: '/sap/bc/adt/gw/errorlog/Backend%20Error/PINOPID',
+        detail: 'raw',
+      },
+      answers: [{ status: 200, data: '<html></html>' }],
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/gw/errorlog/Backend%20Error/PINOPID',
+          headers: { Accept: 'text/html' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerFeed',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        action: 'view',
+        opid: 'PINOPID',
+        detail_kind: 'Backend Error',
+        detail: 'raw',
+      },
+      answers: [{ status: 200, data: '<html></html>' }],
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/gw/errorlog/Backend%20Error/PINOPID',
+          headers: { Accept: 'text/html' },
           body: undefined,
         },
       ],
@@ -150,10 +189,10 @@ describe('onprem', () => {
 describe('cloud', () => {
   pinCases([
     {
-      tool: 'HandlerDumpList',
+      tool: 'HandlerFeed',
       variant: 'cloud',
       stand: 'recording',
-      args: { top: 5 },
+      args: { action: 'list', top: 5 },
       answers: [FEED],
       expected: [
         {
@@ -165,10 +204,10 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerDumpView',
+      tool: 'HandlerFeed',
       variant: 'cloud',
       stand: 'recording',
-      args: { dump_id: 'PINDUMP' },
+      args: { action: 'view', link: 'PINDUMP' },
       answers: [FEED],
       expected: [
         {
@@ -180,16 +219,55 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerDumpView',
+      tool: 'HandlerFeed',
       variant: 'cloud',
       stand: 'recording',
-      args: { dump_id: 'PINDUMP', view: 'formatted' },
+      args: { action: 'view', link: 'PINDUMP', dump_view: 'formatted' },
       answers: [{ status: 200, data: 'text' }],
       expected: [
         {
           method: 'GET',
           url: '/sap/bc/adt/runtime/dump/PINDUMP/formatted',
           headers: { Accept: 'text/plain' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerFeed',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        action: 'view',
+        link: '/sap/bc/adt/gw/errorlog/Backend%20Error/PINOPID',
+        detail: 'raw',
+      },
+      answers: [{ status: 200, data: '<html></html>' }],
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/gw/errorlog/Backend%20Error/PINOPID',
+          headers: { Accept: 'text/html' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerFeed',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        action: 'view',
+        opid: 'PINOPID',
+        detail_kind: 'Backend Error',
+        detail: 'raw',
+      },
+      answers: [{ status: 200, data: '<html></html>' }],
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/gw/errorlog/Backend%20Error/PINOPID',
+          headers: { Accept: 'text/html' },
           body: undefined,
         },
       ],

@@ -120,6 +120,7 @@ export { handleGetTypeInfo } from '../../handlers/system/readonly/handleGetTypeI
 export { handleGetWhereUsed } from '../../handlers/system/readonly/handleGetWhereUsed.js';
 export { handleRuntimeAnalyzeProfilerTrace } from '../../handlers/system/readonly/handleRuntimeAnalyzeProfilerTrace.js';
 export { handleRuntimeGetDumpById } from '../../handlers/system/readonly/handleRuntimeGetDumpById.js';
+export { handleRuntimeGetGatewayErrorLog } from '../../handlers/system/readonly/handleRuntimeGetGatewayErrorLog.js';
 export { handleRuntimeGetProfilerTraceData } from '../../handlers/system/readonly/handleRuntimeGetProfilerTraceData.js';
 export {
   FEED_LISTINGS,

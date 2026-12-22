@@ -296,11 +296,11 @@ yours: the server sets no timer. On a system whose discovery offers no activatio
 (SAP_BASIS 751, 7.40), the run's `POST` answers SAP's refusal; a group activation there is
 `ActivateObjects` (the full set) or `ActivateObjectLow` (the low handlers group).
 
-Compact `HandlerDumpList` reads one page per call: the one `GET /sap/bc/adt/runtime/dumps` (or the
+Compact `HandlerFeed` with `action: "list"` reads one page per call: the one `GET /sap/bc/adt/runtime/dumps` (or the
 system-messages or gateway-errors feed) with `$top` from 1 to 100 (SAP answers at most 100; `top`
 101 is refused before any request, naming the cap), answered `{ feed_type, count, entries, next_to }`.
 `next_to` is the `to` of SAP's next link, as it came. Listing further is a chain of calls, each its
-own batch: `HandlerDumpList` with `to` set to the previous answer's `next_to`, until an answer
+own batch: `HandlerFeed` `list` with `to` set to the previous answer's `next_to`, until an answer
 carries no `next_to`. The next link's page starts at the boundary second, inclusive: entries of that
 second may repeat; match them by `dump_id`.
 
@@ -700,8 +700,8 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerDelete` | when lock_handle is given and object_type is one of LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, UNIT_TEST | PUT of empty content to the class include under the lock_handle given ({class uri}/includes/{include}?lockHandle=…[&corrNr=…]) |
 | `HandlerDelete` | when lock_handle is given and object_type is TYPE_GROUP | DELETE /sap/bc/adt/ddic/typegroups/{name}?lockHandle=…[&corrNr=…], the type group under the lock_handle given |
 | `HandlerDeletionCheck` | when object_type is any value but FUNCTION_MODULE | POST /sap/bc/adt/deletion/check for the one object |
-| `HandlerDumpList` | every call | GET /sap/bc/adt/runtime/dumps (feed_type system_messages: /sap/bc/adt/runtime/systemmessages; gateway_errors: /sap/bc/adt/gw/errorlog) with $top (1 to 100), to, from and the dump filters: one page, SAP's next link answered as next_to |
-| `HandlerDumpView` | every call | GET /sap/bc/adt/runtime/dump/{id} (the view asked) |
+| `HandlerFeed` | when action is view | GET /sap/bc/adt/runtime/dump/{id} (the view asked), or a Gateway error's own document GET /sap/bc/adt/gw/errorlog/{kind}/{opid} |
+| `HandlerFeed` | when action is list | GET /sap/bc/adt/runtime/dumps (feed_type system_messages: /sap/bc/adt/runtime/systemmessages; gateway_errors: /sap/bc/adt/gw/errorlog) with $top (1 to 100), to, from and the dump filters: one page, SAP's next link answered as next_to |
 | `HandlerGet` | when part is source (absent reads as source) and object_type is one of TRANSPORT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, CLASS_TEXT_ELEMENTS | one request: GET the type's source (as the full set's Get<Type>, part source) |
 | `HandlerGet` | when part is metadata (absent reads as metadata for PACKAGE, DOMAIN, DATA_ELEMENT, TABLE_TYPE, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE) and object_type is one of PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, TABLE_TYPE, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE, TRANSPORT and a FUNCTION_MODULE, if read, is named GROUP\|MODULE or with function_group_name | one request: GET the type's metadata document (as the full set's Get<Type>, part metadata); FUNCTION_MODULE at the group its arguments name |
 | `HandlerGet` | when part is action_log and object_type is TRANSPORT | one request: GET the action log of a transport request or task (as the full set's ReadTransportActionLog) |

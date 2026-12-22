@@ -85,14 +85,8 @@
   },
   {
     "group": "compact",
-    "name": "HandlerDumpList",
-    "inputs": "feed_type, user, top, from, to",
-    "available_in": "cloud, onprem"
-  },
-  {
-    "group": "compact",
-    "name": "HandlerDumpView",
-    "inputs": "dump_id*, view",
+    "name": "HandlerFeed",
+    "inputs": "action*, detail, feed_type, user, runtime_error, exception, object_name, package, component, top, from, to, link, opid, detail_kind, dump_view",
     "available_in": "cloud, onprem"
   },
   {

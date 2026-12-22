@@ -7808,8 +7808,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerProfileSchedule' },
           { tool: 'HandlerProfileList' },
           { tool: 'HandlerProfileView' },
-          { tool: 'HandlerDumpList' },
-          { tool: 'HandlerDumpView' },
+          { tool: 'HandlerFeed' },
         ],
       },
       {
@@ -8450,8 +8449,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             needs: [
               {
                 kind: 'tool',
-                name: '`HandlerDumpList`',
-                tool: 'HandlerDumpList',
+                name: '`HandlerFeed` `list`',
+                tool: 'HandlerFeed',
+                value: 'list',
               },
             ],
             see: [
@@ -9375,8 +9375,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerActivate' },
           { tool: 'HandlerGet' },
           { tool: 'HandlerProfileRun' },
-          { tool: 'HandlerDumpList' },
-          { tool: 'HandlerDumpView' },
+          { tool: 'HandlerFeed', value: 'list' },
+          { tool: 'HandlerFeed', value: 'view' },
           { tool: 'HandlerDebugBreakpoints', value: 'setBreakpoints' },
           { tool: 'HandlerDebugSession', value: 'listen' },
           { tool: 'HandlerDebugSession', value: 'attach' },
@@ -9547,8 +9547,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerActivate' },
           { tool: 'HandlerGet' },
           { tool: 'HandlerProfileRun' },
-          { tool: 'HandlerDumpList' },
-          { tool: 'HandlerDumpView' },
+          { tool: 'HandlerFeed', value: 'list' },
+          { tool: 'HandlerFeed', value: 'view' },
           { tool: 'HandlerDebugBreakpoints', value: 'setBreakpoints' },
           { tool: 'HandlerDebugSession', value: 'listen' },
           { tool: 'HandlerDebugSession', value: 'attach' },
@@ -9960,8 +9960,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
         calls: [
-          { tool: 'HandlerDumpList' },
-          { tool: 'HandlerDumpView' },
+          { tool: 'HandlerFeed', value: 'list' },
+          { tool: 'HandlerFeed', value: 'view' },
           { tool: 'HandlerSystem', value: 'search_object' },
           { tool: 'HandlerGetPartial', value: 'CLASS' },
           { tool: 'HandlerGet', value: 'CLASS' },
@@ -10036,7 +10036,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDebugSession', value: 'end' },
           { tool: 'HandlerDebugStep', value: 'setStackPosition' },
         ],
-        onlyWith: [{ tool: 'HandlerDumpView' }],
+        onlyWith: [{ tool: 'HandlerFeed', value: 'view' }],
       },
       {
         name: 'support-analyze-execution',
@@ -10160,7 +10160,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         name: 'support-analyze-failing-request',
         profile: 'support',
         title: 'Analyze a failing OData or RAP request',
-        task: 'Find out why a request to an OData service or a RAP application fails or answers wrong: what the Gateway error log and the short dumps say about it, which entity, view, behavior or method it reaches, and the line that refuses it. The service binding, its definition, its views, the behavior and the class behind it are read; what the log and the code do not show, the debugger does when the user sends the request again while it listens for that user. No tool sends the request; only the metadata document of the service is read, for its URL. The list of the Gateway errors is read; the detail of one error is read in SAP GUI.',
+        task: 'Find out why a request to an OData service or a RAP application fails or answers wrong: what the Gateway error log and the short dumps say about it, which entity, view, behavior or method it reaches, and the line that refuses it. The service binding, its definition, its views, the behavior and the class behind it are read; what the log and the code do not show, the debugger does when the user sends the request again while it listens for that user. No tool sends the request; only the metadata document of the service is read, for its URL.',
         arguments: [
           {
             name: 'service',
@@ -10182,8 +10182,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
         calls: [
-          { tool: 'HandlerDumpList' },
-          { tool: 'HandlerDumpView' },
+          { tool: 'HandlerFeed', value: 'list' },
+          { tool: 'HandlerFeed', value: 'view' },
           { tool: 'HandlerGet', value: 'SERVICE_BINDING' },
           { tool: 'HandlerGet', value: 'SERVICE_DEFINITION' },
           { tool: 'HandlerGet', value: 'DDL' },
@@ -10393,8 +10393,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerGet', value: 'BEHAVIOR_DEFINITION' },
           { tool: 'HandlerVersionHistory', value: 'access_control' },
           { tool: 'HandlerGetData' },
-          { tool: 'HandlerDumpList' },
-          { tool: 'HandlerDumpView' },
+          { tool: 'HandlerFeed', value: 'list' },
+          { tool: 'HandlerFeed', value: 'view' },
           { tool: 'HandlerDebugSession', value: 'listen' },
           { tool: 'HandlerDebugSession', value: 'attach' },
           { tool: 'HandlerDebugSession', value: 'setDebuggerSettings' },
@@ -12221,27 +12221,34 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
       },
-      HandlerDumpList: {
+      HandlerFeed: {
         groups: ['runtime-trace'],
         actions: ['read', 'log'],
         objects: ['class', 'program'],
         advice: [
           {
-            text: 'Serves short dumps, system messages and SAP Gateway errors: filter by user, object and time to keep the page small.',
+            text: 'Serves short dumps, system messages and SAP Gateway errors: filter by user, object and time to keep the page small. `view` reads one dump or Gateway error by the link of its list entry.',
           },
         ],
-        call: "mcp.call('HandlerDumpList', {})",
-        examples: [{ text: '{}', arguments: [] }],
-      },
-      HandlerDumpView: {
-        groups: ['runtime-trace'],
-        actions: ['read', 'log'],
-        objects: ['class', 'program'],
-        call: "mcp.call('HandlerDumpView', { dump_id: '<dump_id>' })",
+        call: "mcp.call('HandlerFeed', { action: 'list' })",
         examples: [
           {
-            text: "{ dump_id: '<dump_id>' }",
-            arguments: [{ name: 'dump_id', value: '<dump_id>' }],
+            text: "{ action: 'list' }",
+            arguments: [{ name: 'action', value: 'list' }],
+          },
+          {
+            text: "{ action: 'list', feed_type: 'gateway_errors' }",
+            arguments: [
+              { name: 'action', value: 'list' },
+              { name: 'feed_type', value: 'gateway_errors' },
+            ],
+          },
+          {
+            text: "{ action: 'view', link: '<dump_id or link>' }",
+            arguments: [
+              { name: 'action', value: 'view' },
+              { name: 'link', value: '<dump_id or link>' },
+            ],
           },
         ],
       },
@@ -12881,8 +12888,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               needs: [
                 {
                   kind: 'tool',
-                  name: '`HandlerDumpList`',
-                  tool: 'HandlerDumpList',
+                  name: '`HandlerFeed` `list`',
+                  tool: 'HandlerFeed',
+                  value: 'list',
                 },
               ],
               see: [
@@ -13677,8 +13685,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               needs: [
                 {
                   kind: 'tool',
-                  name: '`HandlerDumpList`',
-                  tool: 'HandlerDumpList',
+                  name: '`HandlerFeed` `list`',
+                  tool: 'HandlerFeed',
+                  value: 'list',
                 },
               ],
               see: [

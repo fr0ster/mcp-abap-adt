@@ -86,7 +86,7 @@ export const LONG_TOOL_ARGS: Record<string, Record<string, unknown>> = {
     view: 'hitlist',
   },
   RuntimeAnalyzeProfilerTrace: { trace_id_or_uri: 'trace-placeholder-1' },
-  HandlerDumpList: {},
+  HandlerFeed: { action: 'list' },
   HandlerGetData: { object_name: 'PLACEHOLDER_TABLE', max_rows: 5 },
   HandlerProfileView: {
     trace_id_or_uri: 'trace-placeholder-1',

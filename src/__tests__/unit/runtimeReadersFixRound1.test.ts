@@ -598,25 +598,35 @@ describe('RuntimeGetGatewayErrorLog', () => {
     assert.equal(body.errors[0].opid, 'ABC123');
   });
 
-  it('terse, by default: a row per error, its opid and the kind its detail is read under', async () => {
-    feeds = { gatewayErrors: async () => readThrough('gatewayErrors', FEED) };
+  for (const detail of [undefined, 'medium'] as const) {
+    it(`${detail ?? 'terse, by default'}: one line per error — time, user, type, short text and the link its detail is read by`, async () => {
+      feeds = {
+        gatewayErrors: async () => readThrough('gatewayErrors', FEED),
+      };
 
-    const result: any = await handleRuntimeGetGatewayErrorLog(
-      context as any,
-      {},
-    );
+      const result: any = await handleRuntimeGetGatewayErrorLog(
+        context as any,
+        detail === undefined ? {} : { detail },
+      );
 
-    const lines = result.content[0].text.split('\n');
-    assert.deepStrictEqual(lines.slice(0, 2), [
-      '# count 1',
-      'opid\tdetail_kind\tdateTime\ttype\tshortText\tusername',
-    ]);
-    const [opid, kind, dateTime, , shortText, username] = lines[2].split('\t');
-    assert.deepStrictEqual(
-      [opid, kind, dateTime, shortText, username],
-      ['ABC123', 'Backend Error', '20261122101010', 'boom', 'SAPUSER01'],
-    );
-  });
+      const lines = result.content[0].text.split('\n');
+      assert.deepStrictEqual(lines.slice(0, 2), [
+        '# count 1',
+        'dateTime\tusername\ttype\tshortText\tlink',
+      ]);
+      const [dateTime, username, , shortText, link] = lines[2].split('\t');
+      assert.deepStrictEqual(
+        [dateTime, username, shortText, link],
+        [
+          '20261122101010',
+          'SAPUSER01',
+          'boom',
+          '/sap/bc/adt/gw/errorlog/Backend%20Error/ABC123',
+        ],
+      );
+      assert.equal(lines.length, 3);
+    });
+  }
 
   it('raw answers the list as the Atom document ADT sent', async () => {
     feeds = { gatewayErrors: async () => readThrough('gatewayErrors', FEED) };

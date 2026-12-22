@@ -65,7 +65,8 @@ function dispatchOf(tool: string): string {
     tool === 'HandlerRepository' ||
     tool === 'HandlerAbapGitGet' ||
     tool === 'HandlerAbapGit' ||
-    tool === 'HandlerTransport'
+    tool === 'HandlerTransport' ||
+    tool === 'HandlerFeed'
   ) {
     return 'action';
   }

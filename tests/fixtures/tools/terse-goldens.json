@@ -822,7 +822,7 @@
   "RuntimeListFeeds terse gateway_errors": {
     "isError": false,
     "parts": [
-      "# feed gateway_errors\n# count 1\nopid\tdetail_kind\tdateTime\ttype\tshortText\tusername\nOP1\t\t2026-11-22T10:00:00Z\tE\tfailed\tSAPUSER01"
+      "# feed gateway_errors\n# count 1\ndateTime\tusername\ttype\tshortText\tlink\n2026-11-22T10:00:00Z\tSAPUSER01\tE\tfailed\t"
     ]
   },
   "assembleTree an object of a package the tree does not reach": {

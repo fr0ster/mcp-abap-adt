@@ -140,6 +140,8 @@ describe('an entry that names what moved to another tool', () => {
     ['HandlerTransportMoveObjects', 'HandlerTransport.move_objects'],
     ['HandlerTransportSortAndCompress', 'HandlerTransport.sort_and_compress'],
     ['HandlerCreate.TRANSPORT', 'HandlerTransport.create_request'],
+    ['HandlerDumpList', 'HandlerFeed.list'],
+    ['HandlerDumpView', 'HandlerFeed.view'],
   ] as const;
   const LISTS = [
     ['--deny-actions', parseDeniedEntry],
@@ -197,6 +199,7 @@ describe('an entry that names what moved to another tool', () => {
     for (const [text, now] of [
       ['HandlerTransportC*', 'HandlerTransport.create_request'],
       ['HandlerTransportMove*', 'HandlerTransport.move_objects'],
+      ['HandlerDumpV*', 'HandlerFeed.view'],
     ] as const) {
       assert.throws(
         () => parseDeniedEntry(text, ROW),

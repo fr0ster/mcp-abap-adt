@@ -74,7 +74,7 @@ describe('the logs workaround', () => {
       await viewOf(compactSet),
       'workaround/logs',
     );
-    assert.ok(logs.includes('`HandlerDumpList`'), logs);
+    assert.ok(logs.includes('`HandlerFeed`'), logs);
     assert.ok(logs.includes(`${GUIDE_PREFIX}tools/runtime-trace`), logs);
   });
 });

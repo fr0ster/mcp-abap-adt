@@ -295,7 +295,7 @@ describe('tool descriptions are purely functional', () => {
       'ListLeftoverSessions',
       'DebugBatchAnswers',
       'HandlerBatch',
-      'HandlerDumpList',
+      'HandlerFeed',
       'HandlerProfileList',
       'Getaway',
     ]) {

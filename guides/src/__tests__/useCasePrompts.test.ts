@@ -473,7 +473,7 @@ describe('a use case’s prompt', () => {
       ['development-write-code', 'UpdateClass', 'GetClass'],
       ['development-write-code', 'HandlerUpdate.CLASS', 'HandlerUpdate.DDL'],
       ['support-analyze-dump', 'RuntimeGetDumpById', 'RuntimeListFeeds'],
-      ['support-analyze-dump', 'HandlerDumpView', 'HandlerDumpList'],
+      ['support-analyze-dump', 'HandlerFeed.view', 'HandlerFeed.list'],
       ['support-analyze-execution', 'DebugStartListener', 'RuntimeRunClass'],
       [
         'support-analyze-execution',
@@ -530,15 +530,16 @@ describe('a use case’s prompt', () => {
   });
 
   it('is offered by what its own profile serves after the switch, not by the view in use', async () => {
-    for (const [set, reader, value] of [
-      [CORE, 'RuntimeGetDumpById', undefined],
-      [compactSet, 'HandlerDumpView', undefined],
-      [compactSet, 'HandlerSystem', 'search_source'],
+    for (const [set, reader, value, name] of [
+      [CORE, 'RuntimeGetDumpById', undefined, 'support-analyze-dump'],
+      [compactSet, 'HandlerFeed', 'view', 'support-analyze-dump'],
+      [
+        compactSet,
+        'HandlerSystem',
+        'search_source',
+        'support-find-message-origin',
+      ],
     ] as const) {
-      const name =
-        value === undefined
-          ? 'support-analyze-dump'
-          : 'support-find-message-origin';
       // The view in use serves every tool; the switch leaves one, or none.
       const asked: string[] = [];
       assert.ok(

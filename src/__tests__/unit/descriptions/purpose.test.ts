@@ -319,7 +319,7 @@ const NO_ACTION: readonly string[] = [
   'HandlerDebugBreakpoints',
   'HandlerDebugMaintain',
   'HandlerDebugSession',
-  'HandlerDumpView',
+  'HandlerFeed',
   'DebugBatchAnswers',
   'HandlerProfileView',
   'HandlerRepository',

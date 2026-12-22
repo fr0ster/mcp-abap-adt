@@ -924,10 +924,11 @@ for (const transportName of [
         // HandlerAbapGitGet and HandlerAbapGit, always listed; the four
         // script-run tools (HandlerScriptRuns) and the five resource tools
         // (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
-        // and FindScript (26.6.0).
+        // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
+        // and HandlerDumpView (26.6.0): one fewer.
         assert.equal(
           compact.tools.length,
-          28 + 4 + 1 + 3 + 1 + 2 + 9 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
+          27 + 4 + 1 + 3 + 1 + 2 + 9 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
         );
         {
           const actual = compact.tools;
@@ -947,10 +948,11 @@ for (const transportName of [
         // HandlerGetData: 18 of the 19; HandlerAbapGitGet, always listed;
         // the four script-run tools (HandlerScriptRuns) and the five resource
         // tools (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
-        // and FindScript (26.6.0).
+        // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
+        // and HandlerDumpView (26.6.0): one fewer.
         assert.equal(
           compactRo.tools.length,
-          18 +
+          17 +
             3 +
             4 +
             1 +

@@ -333,7 +333,7 @@ describe('Runtime Feed Handlers Integration', () => {
     });
   });
 
-  it("reads a gateway error's detail by the opid and detail_kind its terse row names (on premise and cloud)", async () => {
+  it("reads a gateway error's detail by the link its terse row names (on premise and cloud)", async () => {
     await tester.run(async (context: LambdaTesterContext) => {
       if (skipUnlessServed('RuntimeGetGatewayErrorLog')) return;
 
@@ -347,22 +347,17 @@ describe('Runtime Feed Handlers Integration', () => {
       expectSuccess(listed, 'RuntimeGetGatewayErrorLog');
       const lines = String(listed.content[0]?.text ?? '').split('\n');
       assert.equal(lines[0]?.startsWith('# count '), true);
-      assert.equal(
-        lines[1],
-        'opid\tdetail_kind\tdateTime\ttype\tshortText\tusername',
-      );
+      assert.equal(lines[1], 'dateTime\tusername\ttype\tshortText\tlink');
       if (lines[2] === undefined || lines[2] === '') {
         throw new Error('SKIP: the gateway error log holds no error to read');
       }
-      // A row SAP answered names what its detail is read by: an opid and the
-      // kind, or the case fails.
-      const [opid, detailKind] = lines[2].split('\t');
-      assert.ok(opid, `a row without an opid: ${lines[2]}`);
-      assert.ok(detailKind, `a row without a detail_kind: ${lines[2]}`);
+      // A row SAP answered names what its detail is read by — its link — or
+      // the case fails.
+      const link = lines[2].split('\t')[4];
+      assert.ok(link, `a row without a link: ${lines[2]}`);
 
       const detail = await handleRuntimeGetGatewayErrorLog(handlerContext, {
-        opid,
-        detail_kind: detailKind,
+        error_url: link,
         detail: 'full',
       });
       expectSuccess(detail, 'RuntimeGetGatewayErrorLog(detail)');
@@ -399,10 +394,7 @@ describe('Runtime Feed Handlers Integration', () => {
       expectSuccess(result, 'RuntimeListFeeds(gateway_errors)');
       const data = terseFeed(result);
       assert.equal(data.feed, 'gateway_errors');
-      assert.equal(
-        data.header,
-        'opid\tdetail_kind\tdateTime\ttype\tshortText\tusername',
-      );
+      assert.equal(data.header, 'dateTime\tusername\ttype\tshortText\tlink');
       logger?.info(`Gateway errors via feeds: ${data.count} entries`);
     });
   });

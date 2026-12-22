@@ -1,6 +1,6 @@
 /**
  * The dumps feed's filters, read by `RuntimeListFeeds` and compact
- * `HandlerDumpList`: each filter's attribute and operator, and the rule a
+ * `HandlerFeed`: each filter's attribute and operator, and the rule a
  * call's filters keep — a leaf module, so both tools' schemas state it.
  */
 

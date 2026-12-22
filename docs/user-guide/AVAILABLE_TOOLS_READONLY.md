@@ -2692,12 +2692,12 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `detail_kind` (string, optional) - The error's detail_kind, from the list: the kind its detail is read under. Required with opid.
+- `detail_kind` (string, optional) - The error's detail_kind, from the list at detail full: the kind its detail is read under. Required with opid.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `error_url` (string, optional) - An error's detailUri, from the list at detail medium or full: answers that error's detail instead of the list.
+- `error_url` (string, optional) - An error's link, from the list (its detailUri at detail full): answers that error's detail instead of the list.
 - `from` (string, optional) - Start of time range in YYYYMMDDHHMMSS format.
 - `max_results` (number, optional) - Maximum number of errors to return.
-- `opid` (string, optional) - An error's opid, from the list: with detail_kind, answers that error's detail instead of the list.
+- `opid` (string, optional) - An error's opid, from the list at detail full: with detail_kind, answers that error's detail instead of the list.
 - `to` (string, optional) - End of time range in YYYYMMDDHHMMSS format.
 - `user` (string, optional) - Filter errors by SAP username.
 
@@ -3332,4 +3332,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-21*
+*Last updated: 2026-12-22*

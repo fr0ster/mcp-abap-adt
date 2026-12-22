@@ -120,10 +120,10 @@
     "sends": "GET …/abaptraces/{id}/hitlist or /statements, then a local summary"
   },
   {
-    "tool": "HandlerDumpList",
+    "tool": "HandlerFeed",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerDumpList.ts#handleHandlerDumpList",
-    "sends": "as RuntimeListFeeds"
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerFeed.ts#handleHandlerFeed",
+    "sends": "as RuntimeListFeeds (list), as RuntimeGetDumpById or RuntimeGetGatewayErrorLog (view)"
   },
   {
     "tool": "HandlerGetData",

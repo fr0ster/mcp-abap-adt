@@ -400,13 +400,28 @@ describe('the shipped use cases', () => {
 
 describe('what an example and a narrowed schema say to the model', () => {
   it('every example that reads a dump asks for the formatted view', () => {
-    const readers = { core: 'RuntimeGetDumpById', compact: 'HandlerDumpView' };
+    // Compact reads a dump with HandlerFeed's view of its dump_id; a Gateway
+    // error's view, by its detailUri, has no dump view.
+    const readers = {
+      core: (tool: string) => tool === 'RuntimeGetDumpById',
+      compact: (tool: string, args: Readonly<Record<string, unknown>>) =>
+        tool === 'HandlerFeed' &&
+        args.action === 'view' &&
+        typeof args.link === 'string' &&
+        args.link.includes('dump_id'),
+    };
+    const viewOf = {
+      core: (args: Readonly<Record<string, unknown>>) => args.view,
+      compact: (args: Readonly<Record<string, unknown>>) => args.dump_view,
+    };
     for (const { name } of FAMILIES) {
       const read = SHIPPED_USE_CASES.flatMap((useCase) =>
-        useCase[name].filter(({ tool }) => tool === readers[name]),
+        useCase[name].filter(({ tool, args }) => readers[name](tool, args)),
       );
       assert.ok(read.length > 0, name);
-      for (const { args } of read) assert.equal(args.view, 'formatted', name);
+      for (const { args } of read) {
+        assert.equal(viewOf[name](args), 'formatted', name);
+      }
     }
   });
 
@@ -1006,7 +1021,7 @@ describe('the use cases of support', () => {
             'HandlerProfileSchedule',
             'HandlerProfileRun',
             'HandlerProfileView',
-            'HandlerDumpView',
+            'HandlerFeed.view',
           ]) {
         assert.ok(grants.has(member), member);
       }

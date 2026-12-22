@@ -337,7 +337,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       },
       PURPOSE,
     ],
-    onlyWith: { core: ['RuntimeGetDumpById'], compact: ['HandlerDumpView'] },
+    onlyWith: { core: ['RuntimeGetDumpById'], compact: ['HandlerFeed.view'] },
     core: [
       ...CORE_DUMPS,
       ...CORE_CODE,
@@ -702,10 +702,6 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     title: 'Analyze a failing OData or RAP request',
     group: 'support',
     task: 'Find out why a request to an OData service or a RAP application fails or answers wrong: what the Gateway error log and the short dumps say about it, which entity, view, behavior or method it reaches, and the line that refuses it. The service binding, its definition, its views, the behavior and the class behind it are read; what the log and the code do not show, the debugger does when the user sends the request again while it listens for that user. No tool sends the request; only the metadata document of the service is read, for its URL.',
-    also: {
-      compact:
-        'The list of the Gateway errors is read; the detail of one error is read in SAP GUI.',
-    },
     guides: [READING_MUCH],
     arguments: [
       {
@@ -757,14 +753,19 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerDumpList',
-        args: { feed_type: 'gateway_errors', user: 'DEVELOPER' },
+        tool: 'HandlerFeed',
+        args: {
+          action: 'list',
+          feed_type: 'gateway_errors',
+          user: 'DEVELOPER',
+        },
       },
       {
-        tool: 'HandlerDumpView',
+        tool: 'HandlerFeed',
         args: {
-          dump_id: '<dump_id from the list of the dumps>',
-          view: 'formatted',
+          action: 'view',
+          link: '<link from the list>',
+          detail: 'full',
         },
       },
       {

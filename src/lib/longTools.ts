@@ -43,7 +43,7 @@ export const LONG_TOOLS: readonly string[] = [
   'GetATCResult',
   'RuntimeGetProfilerTraceData',
   'RuntimeAnalyzeProfilerTrace',
-  'HandlerDumpList',
+  'HandlerFeed',
   'HandlerGetData',
   'HandlerProfileView',
   'HandlerGet',

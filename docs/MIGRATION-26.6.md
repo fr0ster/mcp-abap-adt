@@ -21,8 +21,9 @@ Seven changes in 26.6.0 can break what you have. The first one touches every ins
   `--allow-temporary-objects`. See [Workaround scripts and temporary objects](#workaround-scripts-and-temporary-objects-changed).
 
 The release also adds the MCP 2026-07-28 era and script runs as tasks. If an access list or a profile of yours names a
-compact transport tool, see [Compact transport writes](#compact-transport-writes-under-one-name): an old name stops the
-start, and the message names the new one.
+compact transport tool, see [Compact transport writes](#compact-transport-writes-under-one-name), and if one names
+`HandlerDumpList` or `HandlerDumpView`, see [Compact runtime feeds](#compact-runtime-feeds-under-one-name): an old name
+stops the start, and the message names the new one.
 
 ## Start parameters: the set and the profile
 
@@ -319,7 +320,8 @@ What to correct in your lists:
 - **A name that is gone.** `HandlerWhereUsed.<TYPE>` names nothing: delete it. `HandlerUnlock` still denies or hides the
   unlock in `--deny-actions` and `--script-only-actions` on compact; in `--allow-actions` it never opened anything: write
   `HandlerLock.unlock`. The tools renamed in this release are in
-  [Compact transport writes](#compact-transport-writes-under-one-name).
+  [Compact transport writes](#compact-transport-writes-under-one-name) and
+  [Compact runtime feeds](#compact-runtime-feeds-under-one-name).
 - **A config file whose list a flag or a variable overrides.** The file is checked whole, so correct that list too.
 
 **One list for core and compact keeps working.** An entry is a mistake only where it names nothing in either family, so
@@ -445,3 +447,29 @@ and an old name stops the start there too.
 
 An allow list that names the whole `HandlerCreate` starts as before and no longer covers creating requests: add
 `HandlerTransport.create_request` to it.
+
+## Compact runtime feeds under one name
+
+`HandlerDumpList` and `HandlerDumpView` are one tool, `HandlerFeed`. A model reads the tool list on every connection,
+so it needs nothing; an old name matters where a person wrote it down: in an access list or a tool profile, and in a
+script of your own that calls the tool.
+
+| Old call | `HandlerFeed` with | Access entry |
+| --- | --- | --- |
+| `HandlerDumpList` | `action: "list"`, the other arguments as they were | `HandlerFeed.list` |
+| `HandlerDumpView` with `dump_id` | `action: "view"`, `link` (the `dump_id` or the dump's URI) | `HandlerFeed.view` |
+| `HandlerDumpView` with `view` | `action: "view"`, `dump_view` (`default`, `summary`, `formatted`) | `HandlerFeed.view` |
+
+New with `action: "view"`: a Gateway error's detail, by the `link` column of its list row (`link`), or by the `opid`
+and `detail_kind` the list gives at `detail` `full`. `HandlerDumpView` refused that link.
+
+The Gateway errors' list — `HandlerFeed` `list` with `feed_type: "gateway_errors"`, `RuntimeListFeeds` and
+`RuntimeGetGatewayErrorLog` — answers one line per error at the default `terse` and at `medium` too: `dateTime`,
+`username`, `type`, `shortText`, `link`. The `opid` and `detail_kind` columns are gone from those rows; read an error by
+its `link` (core: `error_url`), or ask `detail: "full"` for every field of each entry. `raw` is SAP's feed document as
+it came.
+
+An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
+file) stops the start, and the message gives the new entry. So does a prefix that covered the old names alone, such as
+`HandlerDump*`; `HandlerFeed*` covers both actions. Under the profile `tiny` the lists speak for scripts alone, and an
+old name stops the start there too.

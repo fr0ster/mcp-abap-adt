@@ -126,7 +126,9 @@ describe('the coverage ledger guard', () => {
     // HandlerTransport in place of compact's three transport tools
     // (26.6.0): two fewer.
     // HandlerRepository and HandlerVersionHistory (26.6.0): two more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 375);
+    // HandlerFeed in place of HandlerDumpList and HandlerDumpView (26.6.0):
+    // one fewer.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 374);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

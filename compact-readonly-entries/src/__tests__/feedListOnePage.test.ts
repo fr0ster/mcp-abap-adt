@@ -1,5 +1,5 @@
 /**
- * `HandlerDumpList` reads one page per call (spec §4.6, the owner's rule:
+ * `HandlerFeed` `list` reads one page per call (spec §4.6, the owner's rule:
  * compact is one ADT request per tool call; the consumer chains and pages).
  *
  * One `GET /sap/bc/adt/runtime/dumps` per call for any `top` up to 100 (the
@@ -27,9 +27,9 @@ import {
 } from '../../../src/handlers/system/readonly/handleRuntimeListFeeds';
 import { createBatchAvailability } from '../../../src/lib/batch/availability';
 import {
-  handleHandlerDumpList,
+  handleHandlerFeed,
   TOOL_DEFINITION,
-} from '../handlers/handleHandlerDumpList';
+} from '../handlers/handleHandlerFeed';
 
 const silent = { debug() {}, info() {}, warn() {}, error() {} };
 
@@ -53,9 +53,9 @@ async function runWith(
   } as unknown as HandlerContext;
   const pending = Promise.resolve(
     // Through its entry: the schema is the one check of a call.
-    defineTool(TOOL_DEFINITION, handleHandlerDumpList).call(
+    defineTool(TOOL_DEFINITION, handleHandlerFeed).call(
       context,
-      structuredClone(args),
+      structuredClone({ action: 'list', ...args }),
     ),
   ) as Promise<Answer>;
   if (mode === 'pending') {
@@ -86,7 +86,7 @@ const FEED_END = FEED.replace(/<atom:link[^>]*rel="next"\/>/, '');
 const IS_DUMPS = (line: string) =>
   line.startsWith('GET ') && line.includes('/sap/bc/adt/runtime/dumps');
 
-describe('HandlerDumpList reads one page', () => {
+describe('HandlerFeed list reads one page', () => {
   for (const top of [undefined, 1, 10, 100]) {
     it(format('exactly one request for top %s', top), async (t) => {
       const timer = t.mock.method(global, 'setTimeout');

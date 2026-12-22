@@ -78,7 +78,7 @@ export function isBackgroundRunTool(name: string): boolean {
 
 /** The compact listed long tools: their runs are read and discarded by compact's tools. */
 const COMPACT_LONG_READS: ReadonlySet<string> = new Set([
-  'HandlerDumpList',
+  'HandlerFeed',
   'HandlerGetData',
   'HandlerProfileView',
   'HandlerGet',

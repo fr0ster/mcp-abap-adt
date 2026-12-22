@@ -513,7 +513,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
         'HandlerBackgroundRunDiscard',
       ],
     },
-    { name: 'read-dumps', members: ['HandlerDumpList', 'HandlerDumpView'] },
+    { name: 'read-dumps', members: ['HandlerFeed.list', 'HandlerFeed.view'] },
     {
       name: 'read-profiler-traces',
       members: ['HandlerProfileList', 'HandlerProfileView'],

@@ -1046,7 +1046,7 @@ until the customer makes it.
 Other tools can reach business data too and are served as before; reviewing them is a separate,
 later task: the debugger's variable reads and its AMDP table preview (`DebugGetVariables`,
 `AmdpDebugGetTable`, compact `HandlerDebugMaintain` `getVariables` / `getDataPreview`), memory
-snapshots, short dumps (`RuntimeGetDumpById`, `HandlerDumpView`), the gateway error log, profiler
+snapshots, short dumps (`RuntimeGetDumpById`, `HandlerFeed` `view`), the gateway error log, profiler
 traces, and the runs of a class or a program.
 
 **Examples:**

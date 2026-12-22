@@ -23,13 +23,9 @@ import {
   handleHandlerDeletionCheck,
 } from '../../handlers/handleHandlerDeletionCheck';
 import {
-  TOOL_DEFINITION as HandlerDumpList,
-  handleHandlerDumpList,
-} from '../../handlers/handleHandlerDumpList';
-import {
-  TOOL_DEFINITION as HandlerDumpView,
-  handleHandlerDumpView,
-} from '../../handlers/handleHandlerDumpView';
+  TOOL_DEFINITION as HandlerFeed,
+  handleHandlerFeed,
+} from '../../handlers/handleHandlerFeed';
 import {
   TOOL_DEFINITION as HandlerGet,
   handleHandlerGet,
@@ -86,8 +82,7 @@ export const pairings = [
   defineTool(HandlerGet, handleHandlerGet),
   defineTool(HandlerCdsUnitTestResult, handleHandlerCdsUnitTestResult),
   defineTool(HandlerCdsUnitTestStatus, handleHandlerCdsUnitTestStatus),
-  defineTool(HandlerDumpList, handleHandlerDumpList),
-  defineTool(HandlerDumpView, handleHandlerDumpView),
+  defineTool(HandlerFeed, handleHandlerFeed),
   defineTool(HandlerProfileView, handleHandlerProfileView),
   defineTool(
     HandlerServiceBindingListTypes,

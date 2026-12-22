@@ -45,13 +45,9 @@ import {
   handleHandlerDeletionCheck,
 } from './handlers/handleHandlerDeletionCheck';
 import {
-  TOOL_DEFINITION as HandlerDumpList_Tool,
-  handleHandlerDumpList,
-} from './handlers/handleHandlerDumpList';
-import {
-  TOOL_DEFINITION as HandlerDumpView_Tool,
-  handleHandlerDumpView,
-} from './handlers/handleHandlerDumpView';
+  TOOL_DEFINITION as HandlerFeed_Tool,
+  handleHandlerFeed,
+} from './handlers/handleHandlerFeed';
 import {
   TOOL_DEFINITION as HandlerGet_Tool,
   handleHandlerGet,
@@ -125,8 +121,7 @@ export function compactReadOnlyEntries(): HandlerEntry[] {
     defineTool(HandlerCdsUnitTestResult_Tool, handleHandlerCdsUnitTestResult),
     defineTool(HandlerProfileList_Tool, handleHandlerProfileList),
     defineTool(HandlerProfileView_Tool, handleHandlerProfileView),
-    defineTool(HandlerDumpList_Tool, handleHandlerDumpList),
-    defineTool(HandlerDumpView_Tool, handleHandlerDumpView),
+    defineTool(HandlerFeed_Tool, handleHandlerFeed),
     defineTool(
       HandlerServiceBindingListTypes_Tool,
       handleHandlerServiceBindingListTypes,

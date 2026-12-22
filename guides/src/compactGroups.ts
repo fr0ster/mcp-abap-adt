@@ -189,8 +189,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     { tool: 'HandlerProfileSchedule' },
     { tool: 'HandlerProfileList' },
     { tool: 'HandlerProfileView' },
-    { tool: 'HandlerDumpList' },
-    { tool: 'HandlerDumpView' },
+    { tool: 'HandlerFeed' },
   ],
   'scripts-resources': [
     { tool: 'HandlerScriptRun' },

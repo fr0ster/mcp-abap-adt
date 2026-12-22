@@ -3600,10 +3600,11 @@
     ],
     "semantic": "Ask the system whether an object can be deleted before deleting it."
   },
-  "HandlerDumpList": {
+  "HandlerFeed": {
     "keywords": [
       "short dumps",
       "dumps",
+      "dump",
       "crash",
       "crashed",
       "runtime errors",
@@ -3612,20 +3613,13 @@
       "yesterday",
       "today",
       "system messages",
-      "gateway errors"
-    ],
-    "semantic": "Find the ABAP short dumps (runtime errors, crashes) of a program, a user or a time range; also system messages and SAP Gateway errors."
-  },
-  "HandlerDumpView": {
-    "keywords": [
-      "dump",
-      "short dump",
-      "runtime error",
-      "ST22",
+      "gateway errors",
+      "gateway error detail",
+      "/IWFND/ERROR_LOG",
       "dump details",
       "dump id"
     ],
-    "semantic": "Open one ABAP short dump by its id and see its details."
+    "semantic": "Find the ABAP short dumps (runtime errors, crashes) of a program, a user or a time range, also system messages and SAP Gateway errors; open one dump or Gateway error and see its details."
   },
   "HandlerGet": {
     "keywords": [

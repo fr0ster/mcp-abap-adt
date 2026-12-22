@@ -15,7 +15,9 @@
  * `program_type` (24.0.0, D2), which SAP ignores on create. Two tools left
  * by decision (24.0.0, D25): `HandlerSearch` and `HandlerWhereUsed`, whose
  * calls are `HandlerSystem`'s `search_object` and `where_used`; the fixture
- * holds `HandlerSystem` in their place.
+ * holds `HandlerSystem` in their place. Two more by decision (26.6.0):
+ * `HandlerDumpList` and `HandlerDumpView`, whose calls are `HandlerFeed`'s
+ * `list` and `view`; the fixture holds `HandlerFeed` in their place.
  */
 
 import assert from 'node:assert/strict';
@@ -94,8 +96,9 @@ describe('the compact tool surface', () => {
     // 26.1.0: HandlerUpdatePartial (35).
     // 26.6.0: HandlerTransport in place of three transport tools (33),
     // and the repository and version history reads (35).
-    assert.equal(frozen.length, 35);
-    assert.equal(current.length, 35);
+    // 26.6.0: HandlerFeed in place of HandlerDumpList and HandlerDumpView (34).
+    assert.equal(frozen.length, 34);
+    assert.equal(current.length, 34);
   });
 
   it('has the same tools', () => {

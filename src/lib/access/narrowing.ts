@@ -63,6 +63,8 @@ import {
   compactProfileRunSchemaFor,
   compactUpdateSchemaFor,
   compactValidateSchemaFor,
+  FEED_ACTIONS,
+  handlerFeedDefinition,
   handlerGetDataDefinition,
   handlerGetDataSqlOnlyDefinition,
   handlerSystemDefinitionFor,
@@ -400,6 +402,9 @@ const NARROWING_LIST: readonly Narrowing[] = [
   ),
   fixed('HandlerTransport', TRANSPORT_ACTIONS, (values) =>
     handlerTransportDefinition(keptOf(TRANSPORT_ACTIONS, values)),
+  ),
+  fixed('HandlerFeed', FEED_ACTIONS, (values) =>
+    handlerFeedDefinition(keptOf(FEED_ACTIONS, values)),
   ),
   // HandlerSystem's actions are the same on both variants; its words of
   // where_used's object_type are the variant's, so its definition takes it.

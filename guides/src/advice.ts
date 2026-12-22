@@ -17,7 +17,7 @@
  * - the run tools of the tests answer a run's id when not waiting; a class
  *   run needs `if_oo_adt_classrun`; a report run takes no selection
  *   values; compact `HandlerProfileRun` runs plainly without `profiler_id`;
- * - `RuntimeListFeeds` and `HandlerDumpList` serve dumps, system messages
+ * - `RuntimeListFeeds` and `HandlerFeed` serve dumps, system messages
  *   and SAP Gateway errors; the compact activation takes a list.
  *
  * - the granular reads list a class's methods — its own and its
@@ -356,8 +356,8 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   HandlerProfileRun: {
     text: 'Runs plainly without `profiler_id`; a class must implement `if_oo_adt_classrun`.',
   },
-  HandlerDumpList: {
-    text: 'Serves short dumps, system messages and SAP Gateway errors: filter by user, object and time to keep the page small.',
+  HandlerFeed: {
+    text: 'Serves short dumps, system messages and SAP Gateway errors: filter by user, object and time to keep the page small. `view` reads one dump or Gateway error by the link of its list entry.',
   },
   HandlerBatch: {
     text: 'Records many small calls to send together: fewer round trips than one call each.',

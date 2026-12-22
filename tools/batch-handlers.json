@@ -245,10 +245,16 @@
     "sends": "GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally)"
   },
   {
-    "tool": "HandlerDumpView",
+    "tool": "HandlerFeed",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerDumpView.ts#handleHandlerDumpView",
-    "sends": "GET /sap/bc/adt/runtime/dump/{id} (the view asked)"
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerFeed.ts#handleHandlerFeed",
+    "sends": "GET /sap/bc/adt/runtime/dump/{id} (the view asked), or a Gateway error's own document GET /sap/bc/adt/gw/errorlog/{kind}/{opid}",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["view"]
+      }
+    ]
   },
   {
     "tool": "HandlerServiceBindingListTypes",
@@ -281,10 +287,16 @@
     ]
   },
   {
-    "tool": "HandlerDumpList",
+    "tool": "HandlerFeed",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerDumpList.ts#handleHandlerDumpList",
-    "sends": "GET /sap/bc/adt/runtime/dumps (feed_type system_messages: /sap/bc/adt/runtime/systemmessages; gateway_errors: /sap/bc/adt/gw/errorlog) with $top (1 to 100), to, from and the dump filters: one page, SAP's next link answered as next_to"
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerFeed.ts#handleHandlerFeed",
+    "sends": "GET /sap/bc/adt/runtime/dumps (feed_type system_messages: /sap/bc/adt/runtime/systemmessages; gateway_errors: /sap/bc/adt/gw/errorlog) with $top (1 to 100), to, from and the dump filters: one page, SAP's next link answered as next_to",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["list"]
+      }
+    ]
   },
   {
     "tool": "HandlerCdsUnitTestResult",

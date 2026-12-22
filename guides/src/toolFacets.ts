@@ -161,6 +161,7 @@ export function actionsOf(name: string): string[] {
   if (
     tool.startsWith('Runtime') ||
     tool.startsWith('Dump') ||
+    tool === 'Feed' ||
     tool.includes('ErrorLog')
   ) {
     return ['read', 'log'];

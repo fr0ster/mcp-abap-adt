@@ -175,8 +175,11 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     { target_type: 'CLASS', class_name: 'ZCL_DEMO' },
     { target_type: 'PROGRAM', program_name: 'ZDEMO' },
   ],
-  HandlerDumpList: [{}],
-  HandlerDumpView: [{ dump_id: '<dump_id>' }],
+  HandlerFeed: [
+    { action: 'list' },
+    { action: 'list', feed_type: 'gateway_errors' },
+    { action: 'view', link: '<dump_id or link>' },
+  ],
   HandlerDebugSession: [{ kind: 'abap', operation: 'checkListener' }],
   // By URI only where the caller may run one (`uriRunnable`); else inline.
   HandlerScriptRun: [

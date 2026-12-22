@@ -87,7 +87,7 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
    - `HandlerUnitTestRun`, `HandlerUnitTestStatus`, `HandlerUnitTestResult`
    - `HandlerCdsUnitTestStatus`, `HandlerCdsUnitTestResult`
    - `HandlerProfileSchedule`, `HandlerProfileRun`, `HandlerProfileList`, `HandlerProfileView`
-   - `HandlerDumpList`, `HandlerDumpView`
+   - `HandlerFeed` — the runtime feeds by `action`: `list` (one page of the dumps, system messages or SAP Gateway errors), `view` (one dump or Gateway error by its link)
    - `HandlerServiceBindingListTypes`, `HandlerServiceBindingValidate`
    - `HandlerTransport` — every transport write by `action`: `create_request`, `create_task`, `add_object`, `remove_object`, `move_objects`, `sort_and_compress`
    - `HandlerCreate`

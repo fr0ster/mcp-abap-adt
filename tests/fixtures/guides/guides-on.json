@@ -196,7 +196,7 @@
       {
         "name": "RuntimeGetGatewayErrorLog",
         "description": "[read-only] Reads the errors of the SAP Gateway error log, the one /IWFND/ERROR_LOG shows, or the detail of one error. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "915cec85ee0f6697a0a5483894946dead0ed448a1548ffa1601e366455292e45"
+        "schema": "3b93910c2d8ba38cb70dedb391e1dee9ed67b4839504242de8d9f8aea7c6adb8"
       },
       {
         "name": "GetWhereUsed",
@@ -1898,14 +1898,9 @@
         "schema": "8c2c6f660c463d1f7f2474c07d368f1b9cf773f6fb8a64b57cc3446f66bb1b2c"
       },
       {
-        "name": "HandlerDumpList",
-        "description": "[read-only] Lists one page of the short dumps, system messages or SAP Gateway errors of an ABAP system, newest first, by user, object and time. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "d4eaf8b3685210d434b93e8fe2f38397b2111fdfbdbd52c3610950dd6adc4983"
-      },
-      {
-        "name": "HandlerDumpView",
-        "description": "[read-only] Reads an ABAP runtime dump by its id, with a summary of where and why its program (PROG) terminated.",
-        "schema": "69dd3f42a09ced1b889ee9872d7b411cfd663a81bcf3e58b055c1b579b54aba8"
+        "name": "HandlerFeed",
+        "description": "[read-only] Lists one page of the dumps, system messages or SAP Gateway errors, newest first, reads one dump or Gateway error by its link from a feed page. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "0a3983d9a047fd711b0d74035d63f7426f603a6fa2764b3b56e5f27bf0fab25e"
       },
       {
         "name": "HandlerServiceBindingListTypes",

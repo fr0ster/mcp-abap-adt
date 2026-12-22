@@ -77,3 +77,32 @@ export function classMessageOf(
   if (element === undefined) return undefined;
   return { fields: localFields(attributesOf(element)), element };
 }
+
+/**
+ * A message class as its document holds it: the class's own attributes
+ * (its description, master language …, each under its local name, the
+ * namespace declarations left out) and every message, in the document's
+ * order. The parse decodes the attribute values, so a text reads `&1`, never
+ * `&amp;1`. `undefined` when the document holds no message class.
+ */
+export interface ClassMessages {
+  readonly fields: Record<string, string>;
+  readonly messages: readonly ClassMessage[];
+}
+
+/** The message class of `document` with all its messages ({@link ClassMessages}). */
+export function classMessagesOf(document: string): ClassMessages | undefined {
+  const root = byLocalName(parseStructure(document), 'messageClass');
+  if (root === undefined || !isElement(root)) return undefined;
+  const declared: Element = Object.fromEntries(
+    entries(attributesOf(root)).filter(
+      ([name]) => name !== 'xmlns' && !name.startsWith('xmlns:'),
+    ),
+  );
+  const fields = localFields(declared);
+  const messages = asArray(byLocalName(root, 'messages')).map((element) => ({
+    fields: localFields(attributesOf(element)),
+    element,
+  }));
+  return { fields, messages };
+}

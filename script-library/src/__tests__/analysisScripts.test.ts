@@ -1312,6 +1312,154 @@ for (const set of SETS) {
       assert.deepEqual(linesOf(found[0]), [`${R_TOP}:2   SUBMIT (lv_report).`]);
     });
 
+    /**
+     * The excerpts of `take` over a corpus of one unit `id` whose code is
+     * `code`, stored as the corpus stores it — the index, the object's
+     * resource with the unit and its segment, the unit's numbered code —
+     * on a fresh server: what the excerpt reads, and nothing else.
+     */
+    async function storedExcerpts(
+      units: readonly { id: string; code: readonly string[] }[],
+      take: JsonValue[],
+    ): Promise<JsonObject[]> {
+      const server = new FixtureServer();
+      const put = (uri: string, text: string) =>
+        server.resources.set(uri, {
+          uri,
+          text,
+          description: undefined,
+          mimeType: undefined,
+        });
+      const include = '/sap/bc/adt/programs/includes/zfix_stmt/source/main';
+      units.forEach((unit, at) => {
+        put(
+          `mcp-abap://resource/unit${at}`,
+          unit.code.map((line, n) => `${n + 1}: ${line}`).join('\n'),
+        );
+      });
+      put(
+        'mcp-abap://resource/object',
+        JSON.stringify({
+          units: units.map((unit, at) => ({
+            unit: unit.id,
+            uri: `mcp-abap://resource/unit${at}`,
+            segments: [
+              {
+                include,
+                unit_line: 1,
+                first_line: 10,
+                last_line: 9 + unit.code.length,
+              },
+            ],
+          })),
+        }),
+      );
+      put(
+        'mcp-abap://resource/index',
+        JSON.stringify({
+          corpus: 'stored',
+          objects: [{ uri: 'mcp-abap://resource/object' }],
+        }),
+      );
+      const answer = objectOf(
+        await runScript(
+          codeOf(set, 'excerpt'),
+          { index: 'mcp-abap://resource/index', take },
+          server,
+        ),
+      );
+      const stored = server.resources.get(stringOf(answer.excerpts_uri));
+      assert.ok(stored !== undefined);
+      return listOf(objectOf(JSON.parse(stored.text)).excerpts).map(objectOf);
+    }
+
+    /** An excerpt's lines as `<include line> <text>`. */
+    function numbered(excerpt: JsonObject | undefined): string[] {
+      assert.ok(excerpt !== undefined);
+      return listOf(excerpt.lines).map((line) => {
+        const each = objectOf(line);
+        return `${String(each.include_line)} ${stringOf(each.text)}`;
+      });
+    }
+
+    const SCREEN = [
+      'REPORT zfix_stmt.',
+      '* the version',
+      'PARAMETERS: bilavers LIKE t011t-versn MEMORY ID bil',
+      '            OBLIGATORY.',
+      "WRITE 'a'. CALL FUNCTION 'Z_FM'",
+      "  EXPORTING iv = 'x.y'. \" a comment.",
+      'DATA: a TYPE i,',
+      '      b TYPE i.',
+    ];
+
+    it('a line a text was found on comes with its whole statement, to its full stop', async () => {
+      const found = await storedExcerpts(
+        [{ id: 'PROG ZFIX_STMT / declarations ZFIX_STMT', code: SCREEN }],
+        [{ pattern: 'bilavers' }],
+      );
+      assert.deepEqual(numbered(found[0]), [
+        '12 PARAMETERS: bilavers LIKE t011t-versn MEMORY ID bil',
+        '13             OBLIGATORY.',
+      ]);
+    });
+
+    it('a statement begun after another’s full stop on the same line, a stop in a literal or a comment not its end', async () => {
+      const found = await storedExcerpts(
+        [{ id: 'PROG ZFIX_STMT / declarations ZFIX_STMT', code: SCREEN }],
+        [{ pattern: 'EXPORTING' }, { pattern: 'b TYPE' }],
+      );
+      assert.deepEqual(numbered(found[0]), [
+        "14 WRITE 'a'. CALL FUNCTION 'Z_FM'",
+        "15   EXPORTING iv = 'x.y'. \" a comment.",
+      ]);
+      // A chained statement: from its first line, the comment line before
+      // it and the statement before that left out.
+      assert.deepEqual(numbered(found[1]), [
+        '16 DATA: a TYPE i,',
+        '17       b TYPE i.',
+      ]);
+    });
+
+    it('takes a unit by its part’s name alone, where one unit has it', async () => {
+      const found = await storedExcerpts(
+        [
+          {
+            id: 'FUGR BSPL / function BSPL_GRID_CREATE',
+            code: ['FUNCTION bspl_grid_create.', 'ENDFUNCTION.'],
+          },
+          {
+            id: 'FUGR BSPL / function BSPL_LIST_CREATE',
+            code: ['FUNCTION bspl_list_create.', 'ENDFUNCTION.'],
+          },
+        ],
+        [{ unit: 'BSPL_GRID_CREATE' }, { unit: 'function bspl_list_create' }],
+      );
+      assert.deepEqual(
+        found.map((each) => each.unit),
+        [
+          'FUGR BSPL / function BSPL_GRID_CREATE',
+          'FUGR BSPL / function BSPL_LIST_CREATE',
+        ],
+      );
+    });
+
+    it('refuses a part’s name several units share, naming their ids', async () => {
+      await assert.rejects(
+        storedExcerpts(
+          [
+            { id: 'CLAS ZCL_A / method RUN', code: ['METHOD run.'] },
+            { id: 'CLAS ZCL_B / method RUN', code: ['METHOD run.'] },
+          ],
+          [{ unit: 'RUN' }],
+        ),
+        (error: unknown) =>
+          String(error).includes(
+            'RUN: 2 units of the corpus have this name; give one of their ids: CLAS ZCL_A / method RUN; CLAS ZCL_B / method RUN',
+          ),
+      );
+    });
+
     it('with a text and no unit, searches every unit of the corpus', async () => {
       const { excerpts: found } = await excerpts({ package: PACKAGE }, [
         { pattern: 'ZCL_FIX_B=>' },

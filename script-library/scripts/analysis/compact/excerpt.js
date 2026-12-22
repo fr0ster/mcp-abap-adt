@@ -4,10 +4,10 @@
  * text, from the stored resources alone; stores them in a session resource, returns its URI.
  * @input {
  *   "type": "object",
- *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read. Use it to quote code already read: the evidence, the lines that show a point. A unit's lines are mapped to their include and line through the unit's segments, so a line of an event block read across an INCLUDE names the include it is in. With unit, from and to are lines of the unit, counted from 1; to take lines by the numbers its resource shows, give include. pattern is plain text, never a pattern language.",
+ *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text with the whole ABAP statement it stands in — from the statement's first line to its full stop, a chained statement's too —, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read. Use it to quote code already read: the evidence, the lines that show a point. A unit's lines are mapped to their include and line through the unit's segments, so a line of an event block read across an INCLUDE names the include it is in. With unit, from and to are lines of the unit, counted from 1; to take lines by the numbers its resource shows, give include. pattern is plain text, never a pattern language.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored."},
+ *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`, `FUGR <group> / function <module>`), or its part's name alone (`<method>`, `<module>`) where one unit of the corpus has it; include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored: each such line comes with the rest of its statement."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
@@ -154,13 +154,41 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 const units = objectData.flatMap((data) => data.units);
 const byId = new Map(units.map((unit) => [unit.unit, unit]));
 
+/**
+ * The part of a unit's id after its object (`<TYPE> <OBJECT> / <level> <name>`):
+ * `<level> <name>`, and `<name>` alone, upper case.
+ */
+function partNames(id) {
+  const cut = id.indexOf(' / ');
+  if (cut === -1) return [];
+  const part = id.slice(cut + 3).toUpperCase();
+  const space = part.indexOf(' ');
+  return space === -1 ? [part] : [part, part.slice(space + 1)];
+}
+
+/**
+ * The unit a take names: by its whole id as the corpus names it, case
+ * ignored; else by its part (`function BSPL_GRID_CREATE`) or the part's name
+ * alone (`BSPL_GRID_CREATE`), when exactly one unit has it. A name several
+ * units share is refused with their ids; a name no unit has is refused.
+ */
+function unitNamed(given) {
+  const text = String(given);
+  const exact = byId.get(text);
+  if (exact !== undefined) return exact;
+  const wanted = text.toUpperCase();
+  const byCase = units.filter((unit) => unit.unit.toUpperCase() === wanted);
+  const found = byCase.length > 0 ? byCase : units.filter((unit) => partNames(unit.unit).includes(wanted));
+  if (found.length === 1) return found[0];
+  if (found.length > 1) {
+    throw new Error(`${text}: ${found.length} units of the corpus have this name; give one of their ids: ${found.map((unit) => unit.unit).join('; ')}`);
+  }
+  throw new Error(`${text}: no unit of the corpus has this id or name; a unit's id is <TYPE> <OBJECT> / <kind> <name>, as the corpus index lists it`);
+}
+
 /** The units each take reads. */
 const takes = args.take.map((take) => {
-  if (take.unit !== undefined) {
-    const unit = byId.get(String(take.unit));
-    if (unit === undefined) throw new Error(`${take.unit}: no unit of the corpus has this id`);
-    return { take, units: [unit] };
-  }
+  if (take.unit !== undefined) return { take, units: [unitNamed(take.unit)] };
   if (take.include !== undefined) {
     return {
       take,
@@ -176,27 +204,103 @@ const texts = new Map(
   await inLanes(needed, async (id, key) => [id, bareCode(await readText(byId.get(id).uri, key))]),
 );
 
+/**
+ * Where the ABAP code of `text` has a statement's full stop: the positions
+ * of each `.` outside a literal ('…', `…`, |…|) and before a comment (`"`,
+ * or `*` in the first column), read character by character.
+ */
+function stops(text) {
+  if (text.startsWith('*')) return [];
+  const found = [];
+  let quote;
+  for (let at = 0; at < text.length; at += 1) {
+    const character = text[at];
+    if (quote !== undefined) {
+      if (character === quote) quote = undefined;
+      continue;
+    }
+    if (character === '"') break;
+    if (character === "'" || character === '`' || character === '|') quote = character;
+    else if (character === '.') found.push(at);
+  }
+  return found;
+}
+
+/** Whether `text` holds no code: blank, or a comment alone. */
+function codeless(text) {
+  const trimmed = text.trim();
+  return trimmed === '' || text.startsWith('*') || trimmed.startsWith('"');
+}
+
+/**
+ * The lines of the whole statement line `at` of `lines` stands in: back to
+ * the line after the previous statement's full stop (the code before it
+ * left out where a line ends one statement and begins this one), and on to
+ * the line of its own full stop — a chained statement's too, the stop after
+ * its last comma. `match`, where a text was matched on line `at`, is its
+ * position: a full stop before it ends an earlier statement.
+ */
+function statementAround(lines, at, match) {
+  const own = stops(lines[at]);
+  let first = at;
+  if (!own.some((stop) => stop < match)) {
+    while (first > 0) {
+      const before = lines[first - 1];
+      const ends = stops(before);
+      if (ends.length > 0) {
+        // Code after the line's last full stop begins this statement there.
+        const rest = before.slice(ends[ends.length - 1] + 1).trim();
+        if (rest !== '' && !rest.startsWith('"')) first -= 1;
+        break;
+      }
+      first -= 1;
+    }
+    while (first < at && codeless(lines[first])) first += 1;
+  }
+  let last = at;
+  if (!own.some((stop) => stop >= match)) {
+    while (last < lines.length - 1) {
+      last += 1;
+      if (stops(lines[last]).length > 0) break;
+    }
+  }
+  return { first, last };
+}
+
 const excerpts = [];
 for (const { take, units: read } of takes) {
   for (const unit of read) {
     const lines = [];
-    texts
-      .get(unit.unit)
-      .split('\n')
-      .forEach((text, at) => {
-        const unitLine = at + 1;
-        const place = placeOf(unit.segments, unitLine);
-        if (take.include !== undefined) {
-          if (!isInclude(place.include, take.include)) return;
-          if (take.from !== undefined && place.include_line < take.from) return;
-          if (take.to !== undefined && place.include_line > take.to) return;
-        } else {
-          if (take.from !== undefined && unitLine < take.from) return;
-          if (take.to !== undefined && unitLine > take.to) return;
-        }
-        if (!holds(text, take.pattern)) return;
-        lines.push({ unit_line: unitLine, ...place, text });
-      });
+    const code = texts.get(unit.unit).split('\n');
+    const taken = new Set();
+    const keep = (at) => {
+      if (taken.has(at)) return;
+      taken.add(at);
+      const unitLine = at + 1;
+      lines.push({ unit_line: unitLine, ...placeOf(unit.segments, unitLine), text: code[at] });
+    };
+    code.forEach((text, at) => {
+      const unitLine = at + 1;
+      const place = placeOf(unit.segments, unitLine);
+      if (take.include !== undefined) {
+        if (!isInclude(place.include, take.include)) return;
+        if (take.from !== undefined && place.include_line < take.from) return;
+        if (take.to !== undefined && place.include_line > take.to) return;
+      } else {
+        if (take.from !== undefined && unitLine < take.from) return;
+        if (take.to !== undefined && unitLine > take.to) return;
+      }
+      if (!holds(text, take.pattern)) return;
+      if (take.pattern === undefined) {
+        keep(at);
+        return;
+      }
+      // A line a text was found on comes with its whole statement: from its
+      // first line to its full stop.
+      const span = statementAround(code, at, text.toUpperCase().indexOf(String(take.pattern).toUpperCase()));
+      for (let line = span.first; line <= span.last; line += 1) keep(line);
+    });
+    lines.sort((a, b) => a.unit_line - b.unit_line);
     if (lines.length > 0) excerpts.push({ take, unit: unit.unit, lines });
   }
 }

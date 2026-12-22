@@ -1672,6 +1672,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/message_class/high/handleGetMessageClass.ts`
 
 **Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `message_class_name` (string, required) - Message class name.
 
@@ -1925,6 +1926,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `maxResults` (number, optional) - [read-only] Most results to read. Absent: SAP gives at most 200.
 - `object_name` (string, required) - [read-only] Object name or mask (e.g. 'MARA*')
 - `object_type` (string, optional) - [read-only] Optional: restrict the search to one type: a name of the system's object types list — a main type (e.g. CLAS, DEVC, TABL), an alias of one subtype (e.g. STRU for structures, DTAB for database tables, FUNC for function modules) or a group — or an ADT type code, which stands for the name that selects it (e.g. TABL/DS for STRU, FUGR/FF for FUNC, ENHO/XHH for ENHO), either case; or a name standing for a code, written in lower case (e.g. class, structure, table, function), read as its code: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a search name or a code first, so VIEW is the dictionary views; it is a name only when it is neither (CLASS is class). A logical database's program (SAPDB<ldb>) is filed as LDBA, not PROG: search it with LDBA or untyped.
+- `object_types` (array, optional) - [read-only] Several types at once, each one object_type takes: one search per type, the objects found answered together. Give this or object_type.
 
 ---
 
@@ -2521,6 +2523,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `background` (boolean, optional) - Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `id` (number, optional) - Statement node ID (for statements view).
+- `limit` (integer, optional) - Most items of the view in one page, after the name filter; absent, every item.
+- `name` (string, optional) - Keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.
+- `offset` (integer, optional) - Zero-based position of the page in the items kept. Requires limit. Use next_offset from the previous page with the same filters.
 - `trace_id_or_uri` (string, required) - Profiler trace ID or full ADT trace URI.
 - `view` (string, required, one of: `hitlist`, `statements`, `db_accesses`) - Trace view to retrieve.
 - `with_details` (boolean, optional) - Include statement details (for statements view).
@@ -4777,6 +4782,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/message_class/high/handleGetMessageClass.ts`
 
 **Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `message_class_name` (string, required) - Message class name.
 
@@ -6752,4 +6758,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-21*
+*Last updated: 2026-12-22*

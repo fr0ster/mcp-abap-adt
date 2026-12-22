@@ -1471,7 +1471,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   ],
                 },
                 description:
-                  "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored.",
+                  "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`, `FUGR <group> / function <module>`), or its part's name alone (`<method>`, `<module>`) where one unit of the corpus has it; include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored: each such line comes with the rest of its statement.",
               },
             },
             {
@@ -1485,12 +1485,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['index', 'take'],
           description:
-            "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read. Use it to quote code already read: the evidence, the lines that show a point. A unit's lines are mapped to their include and line through the unit's segments, so a line of an event block read across an INCLUDE names the include it is in. With unit, from and to are lines of the unit, counted from 1; to take lines by the numbers its resource shows, give include. pattern is plain text, never a pattern language.",
+            "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text with the whole ABAP statement it stands in — from the statement's first line to its full stop, a chained statement's too —, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read. Use it to quote code already read: the evidence, the lines that show a point. A unit's lines are mapped to their include and line through the unit's segments, so a line of an event block read across an INCLUDE names the include it is in. With unit, from and to are lines of the unit, counted from 1; to take lines by the numbers its resource shows, give include. pattern is plain text, never a pattern language.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read. Use it to quote code already read: the evidence, the lines that show a point. A unit's lines are mapped to their include and line through the unit's segments, so a line of an event block read across an INCLUDE names the include it is in. With unit, from and to are lines of the unit, counted from 1; to take lines by the numbers its resource shows, give include. pattern is plain text, never a pattern language.",
+            "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text with the whole ABAP statement it stands in — from the statement's first line to its full stop, a chained statement's too —, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read. Use it to quote code already read: the evidence, the lines that show a point. A unit's lines are mapped to their include and line through the unit's segments, so a line of an event block read across an INCLUDE names the include it is in. With unit, from and to are lines of the unit, counted from 1; to take lines by the numbers its resource shows, give include. pattern is plain text, never a pattern language.",
           properties: {
             index: {
               type: 'string',
@@ -1511,7 +1511,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 },
               },
               description:
-                "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored.",
+                "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`, `FUGR <group> / function <module>`), or its part's name alone (`<method>`, `<module>`) where one unit of the corpus has it; include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored: each such line comes with the rest of its statement.",
             },
             format: {
               enum: ['json', 'lines'],
@@ -1592,7 +1592,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/excerpt.js',
       signature:
         'excerpt(index: string, take: { unit?, include?, from?, to?, pattern? }[], format?: "json"|"lines") → { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next } — Excerpts a corpus\'s stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.',
-      bytes: 11063,
+      bytes: 15379,
       block:
         '## excerpt\n\nTakes excerpts of a corpus\'s stored code by unit, include, range or text, each with its include and number there.\n\nAnswers: the evidence — the lines of code that show a point, each with its include and its line\nthere. Use it to quote code already read: it reads the corpus\'s resources alone, and SAP stays\nunread.\n\n- Args: index: string, take: { unit?: string, include?: string, from?: integer, to?: integer, pattern?: string }[], format?: "json"|"lines"',
       run: {
@@ -3961,7 +3961,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   ],
                 },
                 description:
-                  "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored.",
+                  "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`, `FUGR <group> / function <module>`), or its part's name alone (`<method>`, `<module>`) where one unit of the corpus has it; include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored: each such line comes with the rest of its statement.",
               },
             },
             {
@@ -3975,12 +3975,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['index', 'take'],
           description:
-            "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read. Use it to quote code already read: the evidence, the lines that show a point. A unit's lines are mapped to their include and line through the unit's segments, so a line of an event block read across an INCLUDE names the include it is in. With unit, from and to are lines of the unit, counted from 1; to take lines by the numbers its resource shows, give include. pattern is plain text, never a pattern language.",
+            "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text with the whole ABAP statement it stands in — from the statement's first line to its full stop, a chained statement's too —, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read. Use it to quote code already read: the evidence, the lines that show a point. A unit's lines are mapped to their include and line through the unit's segments, so a line of an event block read across an INCLUDE names the include it is in. With unit, from and to are lines of the unit, counted from 1; to take lines by the numbers its resource shows, give include. pattern is plain text, never a pattern language.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read. Use it to quote code already read: the evidence, the lines that show a point. A unit's lines are mapped to their include and line through the unit's segments, so a line of an event block read across an INCLUDE names the include it is in. With unit, from and to are lines of the unit, counted from 1; to take lines by the numbers its resource shows, give include. pattern is plain text, never a pattern language.",
+            "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text with the whole ABAP statement it stands in — from the statement's first line to its full stop, a chained statement's too —, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read. Use it to quote code already read: the evidence, the lines that show a point. A unit's lines are mapped to their include and line through the unit's segments, so a line of an event block read across an INCLUDE names the include it is in. With unit, from and to are lines of the unit, counted from 1; to take lines by the numbers its resource shows, give include. pattern is plain text, never a pattern language.",
           properties: {
             index: {
               type: 'string',
@@ -4001,7 +4001,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 },
               },
               description:
-                "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored.",
+                "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`, `FUGR <group> / function <module>`), or its part's name alone (`<method>`, `<module>`) where one unit of the corpus has it; include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored: each such line comes with the rest of its statement.",
             },
             format: {
               enum: ['json', 'lines'],
@@ -4082,7 +4082,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/excerpt.js',
       signature:
         'excerpt(index: string, take: { unit?, include?, from?, to?, pattern? }[], format?: "json"|"lines") → { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next } — Excerpts a corpus\'s stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.',
-      bytes: 11066,
+      bytes: 15382,
       block:
         '## excerpt\n\nTakes excerpts of a corpus\'s stored code by unit, include, range or text, each with its include and number there.\n\nAnswers: the evidence — the lines of code that show a point, each with its include and its line\nthere. Use it to quote code already read: it reads the corpus\'s resources alone, and SAP stays\nunread.\n\n- Args: index: string, take: { unit?: string, include?: string, from?: integer, to?: integer, pattern?: string }[], format?: "json"|"lines"',
       run: {
@@ -5702,6 +5702,127 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         model: "- In full: `FindScript({ query: 'read-application-logs' })`",
         script:
           "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-application-logs.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'core',
+    name: 'read-callers',
+    header: {
+      script: {
+        name: 'read-callers',
+        description:
+          "Reads who calls function modules from SAP's cross-reference index (CROSS), for a module SAP's where-used list refuses; stores each module in a session resource, returns the index and counts.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'modules',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'The function modules, by name (a group is never needed).',
+              },
+            },
+          ],
+          required: ['modules'],
+          description:
+            "Reads the callers of function modules from SAP's cross-reference index (table CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module, with the programs that include it (D010INC). Use it where the where-used list answers a module empty, a customer exit (EXIT_<program>_<number>) above all, for which SAP answers that its where-used list is unsupported. A call by a name held in a variable is a call the index does not name the module of. Creates nothing.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Reads the callers of function modules from SAP's cross-reference index (table CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module, with the programs that include it (D010INC). Use it where the where-used list answers a module empty, a customer exit (EXIT_<program>_<number>) above all, for which SAP answers that its where-used list is unsupported. A call by a name held in a variable is a call the index does not name the module of. Creates nothing.",
+          properties: {
+            modules: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'The function modules, by name (a group is never needed).',
+            },
+          },
+          required: ['modules'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'stored', schema: { types: ['integer'] } },
+            { name: 'refused', schema: { types: ['array'] } },
+            { name: 'absent', schema: { types: ['array'] } },
+            { name: 'incomplete', schema: { types: ['array'] } },
+          ],
+          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
+          description:
+            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], absent?, incomplete? }: each module asked for with each include whose code calls it, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; absent names each module the index holds no call of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], absent?, incomplete? }: each module asked for with each include whose code calls it, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; absent names each module the index holds no call of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+          properties: {
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            counts: { type: 'object' },
+            stored: { type: 'integer' },
+            refused: { type: 'array' },
+            absent: { type: 'array' },
+            incomplete: { type: 'array' },
+          },
+          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: "Reads who calls function modules from SAP's cross-reference index, customer exits included: each calling include and its programs.",
+          },
+          { name: 'calls', text: 'GetSqlQuery' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'route', text: 'sql: tool GetSqlQuery' },
+          { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'CROSS, D010INC' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [{ tool: 'GetSqlQuery' }, { tool: 'WriteResource' }],
+      callsWhenServed: [],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['CROSS', 'D010INC'],
+      purpose:
+        "Reads who calls function modules from SAP's cross-reference index, customer exits included: each calling include and its programs.",
+      routes: [{ name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] }],
+      kind: 'onprem',
+      set: 'core',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/read-callers.js',
+      signature:
+        "read-callers(modules: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules from SAP's cross-reference index (CROSS), for a module SAP's where-used list refuses; stores each module in a session resource, returns the index and counts.",
+      bytes: 15583,
+      block:
+        "## read-callers\n\nReads who calls function modules from SAP's cross-reference index, customer exits included: each calling include and its programs.\n\nAnswers: who calls function modules — each calling include and the programs that include it — from\nSAP's cross-reference index (`CROSS`). Use it where the where-used list answers a function module\nempty, a customer exit (`EXIT_<program>_<number>`) above all, whose where-used list SAP answers as\nunsupported.\n\n- Args: modules: string[]",
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-callers.js', args: { modules } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-callers.js', args: { modules } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'read-callers' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-callers.js' })`, its header at the top of its code",
       },
     },
   },
@@ -8132,6 +8253,129 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         model: "- In full: `FindScript({ query: 'read-application-logs' })`",
         script:
           "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-application-logs.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'compact',
+    name: 'read-callers',
+    header: {
+      script: {
+        name: 'read-callers',
+        description:
+          "Reads who calls function modules from SAP's cross-reference index (CROSS), for a module SAP's where-used list refuses; stores each module in a session resource, returns the index and counts.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'modules',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'The function modules, by name (a group is never needed).',
+              },
+            },
+          ],
+          required: ['modules'],
+          description:
+            "Reads the callers of function modules from SAP's cross-reference index (table CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module, with the programs that include it (D010INC). Use it where the where-used list answers a module empty, a customer exit (EXIT_<program>_<number>) above all, for which SAP answers that its where-used list is unsupported. A call by a name held in a variable is a call the index does not name the module of. Creates nothing.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Reads the callers of function modules from SAP's cross-reference index (table CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module, with the programs that include it (D010INC). Use it where the where-used list answers a module empty, a customer exit (EXIT_<program>_<number>) above all, for which SAP answers that its where-used list is unsupported. A call by a name held in a variable is a call the index does not name the module of. Creates nothing.",
+          properties: {
+            modules: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'The function modules, by name (a group is never needed).',
+            },
+          },
+          required: ['modules'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'stored', schema: { types: ['integer'] } },
+            { name: 'refused', schema: { types: ['array'] } },
+            { name: 'absent', schema: { types: ['array'] } },
+            { name: 'incomplete', schema: { types: ['array'] } },
+          ],
+          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
+          description:
+            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], absent?, incomplete? }: each module asked for with each include whose code calls it, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; absent names each module the index holds no call of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], absent?, incomplete? }: each module asked for with each include whose code calls it, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; absent names each module the index holds no call of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+          properties: {
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            counts: { type: 'object' },
+            stored: { type: 'integer' },
+            refused: { type: 'array' },
+            absent: { type: 'array' },
+            incomplete: { type: 'array' },
+          },
+          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: "Reads who calls function modules from SAP's cross-reference index, customer exits included: each calling include and its programs.",
+          },
+          { name: 'calls', text: 'HandlerGetData' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'route', text: 'sql: tool HandlerGetData' },
+          { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'CROSS, D010INC' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [{ tool: 'HandlerGetData' }, { tool: 'WriteResource' }],
+      callsWhenServed: [],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['CROSS', 'D010INC'],
+      purpose:
+        "Reads who calls function modules from SAP's cross-reference index, customer exits included: each calling include and its programs.",
+      routes: [
+        { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
+      ],
+      kind: 'onprem',
+      set: 'compact',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/read-callers.js',
+      signature:
+        "read-callers(modules: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules from SAP's cross-reference index (CROSS), for a module SAP's where-used list refuses; stores each module in a session resource, returns the index and counts.",
+      bytes: 15596,
+      block:
+        "## read-callers\n\nReads who calls function modules from SAP's cross-reference index, customer exits included: each calling include and its programs.\n\nAnswers: who calls function modules — each calling include and the programs that include it — from\nSAP's cross-reference index (`CROSS`). Use it where the where-used list answers a function module\nempty, a customer exit (`EXIT_<program>_<number>`) above all, whose where-used list SAP answers as\nunsupported.\n\n- Args: modules: string[]",
+      run: {
+        model:
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-callers.js', args: { modules } })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-callers.js', args: { modules } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'read-callers' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-callers.js' })`, its header at the top of its code",
       },
     },
   },

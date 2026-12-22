@@ -26,6 +26,7 @@ export {
   type WrittenLevel,
   whole,
   written,
+  writtenMedium,
 } from './levels';
 export {
   about,

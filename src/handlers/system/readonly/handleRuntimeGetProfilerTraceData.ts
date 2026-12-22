@@ -17,6 +17,16 @@ import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
 import { ourProfiler } from '../../../lib/strategies/resultSets';
+import {
+  dbAccessesWindow,
+  hitListWindow,
+  statementsWindow,
+  TRACE_WINDOW_SHAPE,
+  type TraceViewData,
+  type TraceWindow,
+  traceWindowRefusal,
+} from '../../../lib/strategies/traceWindow';
+import { return_error } from '../../../lib/utils';
 
 export const TOOL_DEFINITION = {
   name: 'RuntimeGetProfilerTraceData',
@@ -54,6 +64,7 @@ export const TOOL_DEFINITION = {
       .number()
       .optional()
       .describe('Auto drill-down threshold (for statements view).'),
+    ...TRACE_WINDOW_SHAPE,
   }),
 } as const;
 
@@ -72,6 +83,8 @@ export async function handleRuntimeGetProfilerTraceData(
   );
   const view = args.view;
   const traceIdOrUri = args.trace_id_or_uri;
+  const refused = traceWindowRefusal(args);
+  if (refused !== undefined) return return_error(new Error(refused));
 
   // `getHitList`/`getStatements`/`getDbAccesses` are gone: `IProfiler` since
   // 31.0.0 composes `ITraceReading<IAbapTraceViews>`, one `read(traceId,
@@ -90,8 +103,12 @@ export async function handleRuntimeGetProfilerTraceData(
   // `IAbapTraceStatements` / `IAbapTraceDbAccesses`, adt-strategies' readings
   // of the three views) all the way to `answer()`; the projection takes any
   // of the three and reads no field of it.
-  const project = (payload: TraceViewData) =>
-    traceDataAnswer(traceIdOrUri, view, payload);
+  // The view is read whole — SAP pages none of them — and the window the
+  // caller asked for (`name`, `limit`, `offset`) is cut from it here.
+  const project = <D extends TraceViewData>(windowed: {
+    payload: D;
+    window: TraceWindow;
+  }) => traceDataAnswer(traceIdOrUri, view, windowed.payload, windowed.window);
   const ctx = { tool: 'RuntimeGetProfilerTraceData', detail: 'terse' as const };
 
   if (view === 'hitlist') {
@@ -102,7 +119,7 @@ export async function handleRuntimeGetProfilerTraceData(
           analyse: analyseException,
           withSystemEvents: args.with_system_events,
         }),
-      project,
+      (payload: IAbapTraceHitList) => project(hitListWindow(payload, args)),
     );
   }
   if (view === 'statements') {
@@ -116,7 +133,8 @@ export async function handleRuntimeGetProfilerTraceData(
           autoDrillDownThreshold: args.auto_drill_down_threshold,
           withSystemEvents: args.with_system_events,
         }),
-      project,
+      (payload: IAbapTraceStatements) =>
+        project(statementsWindow(payload, args)),
     );
   }
   return answer(
@@ -126,21 +144,26 @@ export async function handleRuntimeGetProfilerTraceData(
         analyse: analyseException,
         withSystemEvents: args.with_system_events,
       }),
-    project,
+    (payload: IAbapTraceDbAccesses) => project(dbAccessesWindow(payload, args)),
   );
 }
 
-/** A trace view's data as the profiler reads it. */
-type TraceViewData =
-  | IAbapTraceHitList
-  | IAbapTraceStatements
-  | IAbapTraceDbAccesses;
-
-/** What a trace read answers: the trace, the view, and the view's data. */
+/**
+ * What a trace read answers: the trace, the view, the window — how many
+ * items the view keeps after the name filter (`total`), the page's
+ * `offset`, and `next_offset` where more follows — and the page's data.
+ */
 export function traceDataAnswer(
   traceIdOrUri: string,
   view: 'hitlist' | 'statements' | 'db_accesses',
   payload: TraceViewData,
+  window: TraceWindow,
 ) {
-  return { success: true, view, trace_id_or_uri: traceIdOrUri, payload };
+  return {
+    success: true,
+    view,
+    trace_id_or_uri: traceIdOrUri,
+    ...window,
+    payload,
+  };
 }

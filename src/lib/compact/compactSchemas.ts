@@ -65,6 +65,7 @@ import { SCAN_OBJECT_TYPES } from '../search-source/packageEnumerator';
 import { SEARCH_TYPE_DESCRIPTION } from '../searchTypes';
 import { DETAIL_SHAPE, DETAIL_WORDS } from '../strategies/detail';
 import { FEED_PAGE_MAX } from '../strategies/feedPages';
+import { TRACE_WINDOW_SHAPE } from '../strategies/traceWindow';
 import {
   compactSystemOutputSchema,
   outputSchemaField,
@@ -2040,6 +2041,15 @@ export const compactProfileViewSchema = z.object({
     .number()
     .optional()
     .describe('Auto drill-down threshold.'),
+  name: TRACE_WINDOW_SHAPE.name.describe(
+    `Mode "raw": ${TRACE_WINDOW_SHAPE.name.description ?? ''}`,
+  ),
+  limit: TRACE_WINDOW_SHAPE.limit.describe(
+    `Mode "raw": ${TRACE_WINDOW_SHAPE.limit.description ?? ''}`,
+  ),
+  offset: TRACE_WINDOW_SHAPE.offset.describe(
+    `Mode "raw": ${TRACE_WINDOW_SHAPE.offset.description ?? ''}`,
+  ),
 });
 
 /** `HandlerDumpList`'s arguments but `background`. */
@@ -3177,6 +3187,19 @@ function systemProperties(
             'object types to scan, by main type: PROG (programs and program includes), FUGR, CLAS, INTF, DDLS, BDEF, DDLX, SRVD (default all of them).',
         }),
       ),
+    // SearchObject's several types have values of their own beside
+    // SearchSource's scan types, so they are given as search_object_types and
+    // handed on as the object_types that tool reads.
+    search_object_types: z
+      .array(z.string().trim().min(1))
+      .min(1)
+      .optional()
+      .describe(
+        said(actions, {
+          search_object:
+            'several types at once, each one object_type takes: one search per type, the objects found answered together; give this or object_type.',
+        }),
+      ),
     exclude_comments: z
       .boolean()
       .optional()
@@ -3510,7 +3533,13 @@ export const COMPACT_SYSTEM_TAKES = takesOf<SystemProperty, SystemAction>()({
       'version',
       'detail',
     ],
-    search_object: ['object_name', 'object_type', 'maxResults', 'detail'],
+    search_object: [
+      'object_name',
+      'object_type',
+      'search_object_types',
+      'maxResults',
+      'detail',
+    ],
     where_used: [
       'object_name',
       'object_type',
@@ -3634,7 +3663,9 @@ function actionTargetRule(variant: ProjectionVariant | undefined) {
         path:
           action === 'atc_run' && issue.path[0] === 'objects'
             ? ['atc_objects', ...issue.path.slice(1)]
-            : issue.path,
+            : action === 'search_object' && issue.path[0] === 'object_types'
+              ? ['search_object_types', ...issue.path.slice(1)]
+              : issue.path,
       });
     }
   };
@@ -3687,13 +3718,25 @@ function misplacedAtcArguments(
 /**
  * The arguments `args.action`'s full tool takes: the ATC run's objects have
  * a shape of their own, so they are given as `atc_objects` and handed on as
- * the `objects` that tool reads.
+ * the `objects` that tool reads; a search's several types are given as
+ * `search_object_types` and handed on as the `object_types` SearchObject
+ * reads.
  */
 export function systemTargetArgs(
   args: ToolArgs & { readonly action: SystemAction },
 ): ToolArgs {
-  const { action, background: _background, atc_objects, ...given } = args;
-  return action === 'atc_run' ? { ...given, objects: atc_objects } : given;
+  const {
+    action,
+    background: _background,
+    atc_objects,
+    search_object_types,
+    ...given
+  } = args;
+  if (action === 'atc_run') return { ...given, objects: atc_objects };
+  if (action === 'search_object' && search_object_types !== undefined) {
+    return { ...given, object_types: search_object_types };
+  }
+  return given;
 }
 
 /** What each read gives, in the purpose's words. */

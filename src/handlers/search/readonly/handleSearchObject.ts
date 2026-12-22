@@ -8,6 +8,7 @@ import type { IAdtSearchObjectsParamsOf } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import type { McpResult } from '../../../lib/answer';
 import { adtClientOf, type ServerAdtClient } from '../../../lib/clients';
+import { readsInFlight } from '../../../lib/connectionKind';
 import {
   longRunning,
   purpose,
@@ -28,9 +29,10 @@ import {
   rows,
   toolListing,
   type Written,
-  whole,
   writeListing,
+  writeMediumListing,
   written,
+  writtenMedium,
 } from '../../../lib/detail';
 import {
   onEveryVariant,
@@ -77,6 +79,13 @@ const FIELDS = {
     .string()
     .optional()
     .describe(`[read-only] ${SEARCH_TYPE_DESCRIPTION}`),
+  object_types: z
+    .array(z.string().trim().min(1))
+    .min(1)
+    .optional()
+    .describe(
+      '[read-only] Several types at once, each one object_type takes: one search per type, the objects found answered together. Give this or object_type.',
+    ),
   // No bound of the server's (#391): absent, SAP's own applies — the quick
   // search answered 200 hits of 8886, and `maxResults=0` 200 as well (BTP
   // ABAP environment, 2026-11-27).
@@ -91,25 +100,43 @@ const FIELDS = {
 
 /** On a stated variant, `object_type` (when given, not empty) is a search name of its list. */
 function searchTypeRule(variant: RuleVariant) {
+  const known = (type: string): boolean =>
+    variant === undefined ||
+    (variant === 'onprem'
+      ? searchNameOf('onprem', type)
+      : searchNameOf('cloud', type)) !== undefined;
   return (
-    args: { object_type?: string | undefined },
+    args: {
+      object_type?: string | undefined;
+      object_types?: string[] | undefined;
+    },
     ctx: z.RefinementCtx,
   ): void => {
     const type = args.object_type;
-    if (
-      variant !== undefined &&
-      type !== undefined &&
-      type !== '' &&
-      (variant === 'onprem'
-        ? searchNameOf('onprem', type)
-        : searchNameOf('cloud', type)) === undefined
-    ) {
+    if (type !== undefined && type !== '' && !known(type)) {
       ctx.addIssue({
         code: 'custom',
         message: notASearchType('object_type', type),
         path: ['object_type'],
       });
     }
+    if (args.object_types === undefined) return;
+    if (type !== undefined && type !== '') {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Give object_type or object_types, one of them',
+        path: ['object_types'],
+      });
+    }
+    args.object_types.forEach((each, at) => {
+      if (!known(each)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: notASearchType('object_types', each),
+          path: ['object_types', at],
+        });
+      }
+    });
   };
 }
 
@@ -181,6 +208,43 @@ function hitLines(hits: readonly ISearchResult[]): Written<string> {
 }
 
 /**
+ * What the medium answer writes of each object found: the terse columns and
+ * its URI, the address another read takes.
+ */
+const SEARCH_MEDIUM_DECLARATION = {
+  heads: OBJECT_COUNT_HEADS,
+  lists: {
+    hits: about(
+      'for each object found',
+      rows('hits', {
+        columns: [
+          ...SEARCH_HIT_COLUMNS,
+          {
+            name: 'uri',
+            means: 'its URI',
+            cell: (h: ISearchResult) => h.uri ?? '',
+          },
+        ],
+        header: 'when-rows',
+      }),
+    ),
+  },
+};
+
+/**
+ * The hits at medium: a list, each object found with its name, type (the
+ * code as SAP sent it, known or not), description, package and URI, under
+ * the count heads — never the document.
+ */
+function mediumHits(hits: readonly ISearchResult[]): Written<string, true> {
+  return writeMediumListing({
+    declaration: SEARCH_MEDIUM_DECLARATION,
+    heads: objectCountHeads(searchRecords(hits).totals),
+    reading: { hits },
+  });
+}
+
+/**
  * The hits as structured records, and their totals with the distinct
  * objects counted (identity by `uri`): what the structured answer and the
  * terse count heads both answer from.
@@ -196,9 +260,12 @@ function searchRecords(hits: readonly ISearchResult[]) {
   return { items, totals: recordTotals(items, { objects: true }) };
 }
 
+/** What a search's reading answers: the document (raw, full), its hits written (terse, medium). */
+type SearchValue = XmlNode | string;
+
 /** The utilities' result set a search is given: its `search` reading selected per level. */
 type SearchResults = typeof ourUtils & {
-  search: ReturnType<typeof readingAt<XmlNode | string>>;
+  search: ReturnType<typeof readingAt<SearchValue>>;
 };
 
 /**
@@ -274,7 +341,94 @@ export async function handleSearchObject(
   context: HandlerContext,
   args: SearchArgs,
 ): Promise<McpResult> {
-  return searchWith(context, args);
+  const types = args.object_types;
+  return types === undefined || types.length === 0
+    ? searchWith(context, args)
+    : searchTypes(context, args, types);
+}
+
+/**
+ * The search of several types: one search per type, sent one at a time or
+ * as many at once as the consumer's `requestsInFlight` lets (one on RFC),
+ * the objects found answered together in the order of the types. A search
+ * SAP refuses answers that refusal, as the one-type search does. At raw,
+ * each type's document as SAP sent it, beside its type.
+ */
+async function searchTypes(
+  context: HandlerContext,
+  args: SearchArgs,
+  types: readonly string[],
+): Promise<McpResult> {
+  const level = levelOf(args);
+  const lanes = Math.max(
+    1,
+    readsInFlight(context.connection, context.requestsInFlight ?? 1),
+  );
+  const one = (type: string): SearchArgs => ({
+    ...args,
+    object_type: type,
+    object_types: undefined,
+    detail: level === 'raw' ? 'raw' : 'terse',
+  });
+  const answers: { result: McpResult; hits: readonly ISearchResult[] }[] =
+    new Array(types.length);
+  let next = 0;
+  const lane = async (): Promise<void> => {
+    while (next < types.length) {
+      const at = next;
+      next += 1;
+      const type = types[at];
+      if (type === undefined) continue;
+      let hits: readonly ISearchResult[] = [];
+      const result = await searchWith(context, one(type), (value) => {
+        hits = value;
+      });
+      answers[at] = { result, hits };
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(lanes, types.length) }, () => lane()),
+  );
+  const failed = answers.find((each) => each.result.isError);
+  if (failed !== undefined) return failed.result;
+  const query = {
+    object_name: args.object_name,
+    object_types: [...types],
+    ...(args.maxResults === undefined ? {} : { maxResults: args.maxResults }),
+  };
+  if (level === 'raw') {
+    const documents = answers.map((each, at) => ({
+      object_type: types[at] ?? '',
+      document: each.result.content.map((part) => part.text).join('\n'),
+    }));
+    return {
+      isError: false,
+      content: [{ type: 'text', text: JSON.stringify({ documents }) }],
+      structuredContent: {
+        answer: { kind: 'raw', detail: 'raw', data: { documents } },
+      },
+    };
+  }
+  const hits = answers.flatMap((each) => each.hits);
+  if (level === 'terse' || level === 'medium') {
+    const text = (level === 'terse' ? hitLines(hits) : mediumHits(hits)).answer;
+    return {
+      isError: false,
+      content: [{ type: 'text', text }],
+      structuredContent: {
+        answer: { kind: 'answer', detail: level, data: { text } },
+      },
+    };
+  }
+  const { items, totals } = searchRecords(hits);
+  const data = { query, items, totals, errors: [] };
+  return {
+    isError: false,
+    content: [{ type: 'text', text: JSON.stringify(data) }],
+    structuredContent: listingStructure({
+      answer: { kind: 'answer', detail: level, data },
+    }),
+  };
 }
 
 /** The search's paired projections share the original response. */
@@ -347,14 +501,15 @@ async function searchWith(
     structuredContent = project(hits, read.value);
     return read;
   };
-  const readings: ListDetailTable<XmlNode | string> = {
+  const readings: ListDetailTable<SearchValue> = {
     // Its structured answer is the terse text (`structureAt`).
     terse: written((wire) => {
       const hits = utilSearchHits(wire);
       keepHits(hits);
       return hits;
     }, hitLines),
-    medium: whole(wholeRead),
+    // Its structured answer is the medium text: the objects found, listed.
+    medium: writtenMedium(utilSearchHits, mediumHits),
     full: wholeRead,
     raw: (wire) => {
       const read = rawLevel(wire);

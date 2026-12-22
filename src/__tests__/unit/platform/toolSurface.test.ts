@@ -336,7 +336,20 @@ describe('the MCP tool surface', () => {
         // no default — without it a run waits as before.
         'runtime/RuntimeRunClass': ['background'],
         'runtime/RuntimeRunProgram': ['background'],
-        'compact/HandlerProfileView': ['mode', 'top'],
+        // 26.6.0 (the owner, the bench's round 1): a trace view's window —
+        // `name`, `limit`, `offset`, all optional; without them the whole
+        // view, as before.
+        'compact/HandlerProfileView': [
+          'mode',
+          'top',
+          'name',
+          'limit',
+          'offset',
+        ],
+        'system/RuntimeGetProfilerTraceData': ['name', 'limit', 'offset'],
+        // 26.6.0 (the owner, the bench's round 1): several types in one
+        // call, `object_types`, optional, beside `object_type`.
+        'search/SearchObject': ['object_types'],
         'compact/HandlerDumpList': ['feed_type'],
         // #391 (the owner: no bound of the server's): the AMDP table read
         // asked SAP for 100 records whatever the caller wanted; `row_number`,

@@ -368,9 +368,10 @@ describe('Get<Type>: one request per call, only the part asked for (a function m
   }
 
   // One answer shape per part, whatever the type: `part` and `metadata`.
-  // (A message's read needs a class document holding it: its own test.)
+  // (A message's read needs a class document holding it: its own test; a
+  // class answers its messages parsed, the document at raw: its own test.)
   for (const [tool, args] of METADATA_ONLY.filter(
-    ([tool]) => tool !== 'GetMessageClassMessage',
+    ([tool]) => tool !== 'GetMessageClassMessage' && tool !== 'GetMessageClass',
   )) {
     it(format('%s answers { part: "metadata", metadata }', tool), async () => {
       // GetPackage's terse is TSV (its sub-packages as rows): its JSON is

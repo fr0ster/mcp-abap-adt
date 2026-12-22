@@ -182,6 +182,25 @@ liveSuite(['onprem', 'cloud'], 'Repository reads', () => {
       expectSharedClassFound(answer);
     });
 
+    it('search_object with search_object_types finds the shared class among several types, and lists it at medium', async () => {
+      const answer = await liveCall('HandlerSystem', {
+        action: 'search_object',
+        object_name: 'ZCL_MCP_SHARED_CLS',
+        search_object_types: ['PROG', 'CLAS'],
+        background: false,
+      });
+      expectSharedClassFound(answer);
+      const medium = await liveCall('HandlerSystem', {
+        action: 'search_object',
+        object_name: 'ZCL_MCP_SHARED_CLS',
+        search_object_types: ['CLAS'],
+        detail: 'medium',
+        background: false,
+      });
+      expectSharedClassFound(medium);
+      assert.ok(!medium.text.includes('objectReference'), medium.text);
+    });
+
     it('search_object with background true starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
       const started = await liveCall('HandlerSystem', {
         action: 'search_object',

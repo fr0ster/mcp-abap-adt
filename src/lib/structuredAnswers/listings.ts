@@ -161,6 +161,7 @@ const SearchData = z.object({
   query: z.object({
     object_name: z.string(),
     object_type: z.string().optional(),
+    object_types: z.array(z.string()).optional(),
     maxResults: z.number().optional(),
   }),
   items: z.array(z.object({ ...DescribedFields, description: z.string() })),
@@ -172,6 +173,16 @@ export const SearchObjectSchema = answerEnvelope(
     MediumTextArm,
     answerArm(SearchData).extend({ detail: Level }),
     RawDocumentArm.extend({ detail: z.literal('raw') }),
+    // Several types at raw: each type's document as SAP sent it.
+    z.object({
+      kind: z.literal('raw'),
+      detail: z.literal('raw'),
+      data: z.object({
+        documents: z.array(
+          z.object({ object_type: z.string(), document: z.string() }),
+        ),
+      }),
+    }),
     ErrorArm,
   ]),
 );

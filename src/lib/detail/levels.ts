@@ -132,6 +132,33 @@ export function written<T, P>(
   );
 }
 
+/** Only this module brands a medium level a medium listing writer wrote. */
+const mediumLevel: unique symbol = Symbol('medium level');
+
+/** A medium level whose value a medium listing writer wrote (`writeMediumListing`): only `writtenMedium` makes one. */
+export type MediumWrittenLevel<P> = LevelReading<P> & {
+  readonly [mediumLevel]: true;
+};
+
+/**
+ * A medium level a listing writer writes from a declaration no tool's
+ * listing states (`writeMediumListing`): the typed reading, then the
+ * writer's answer. Only a list tool's `medium` takes one.
+ */
+export function writtenMedium<T, P>(
+  typed: (answer: IAdtWireResponse) => T,
+  write: (value: T, status: number) => Written<P, boolean>,
+): MediumWrittenLevel<P> {
+  return Object.assign(
+    (answer: IAdtWireResponse) => ({
+      value: write(typed(answer), answer.status).answer,
+      raw: rawOf(answer),
+      status: answer.status,
+    }),
+    { [mediumLevel]: true as const },
+  );
+}
+
 /**
  * A level that answers its reading whole, unchanged (the parse, the
  * document): complete by construction, nothing reshaped.
@@ -149,7 +176,7 @@ export function whole<P>(level: LevelReading<P>): WrittenLevel<P> {
  */
 export type ListDetailTable<P> = {
   readonly terse: WrittenLevel<P>;
-  readonly medium: WrittenLevel<P>;
+  readonly medium: WrittenLevel<P> | MediumWrittenLevel<P>;
   readonly full: LevelReading<P>;
   readonly raw: LevelReading<P>;
 };

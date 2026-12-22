@@ -96,20 +96,26 @@ describe('Message Class (MSAG) CRUD tools', () => {
   });
 
   // adt-clients 19: a message class has no source resource of its own, so
-  // `read` is gone and `readMetadata` answers the whole document verbatim
-  // (see `handleGetMessageClass.ts`) — there is no longer a parsed
-  // `messageClass.messages[]` to assert against, only the raw document.
-  it('GetMessageClass answers the class document via readMetadata', async () => {
-    const metadata =
-      '<msag:messageClass adtcore:name="ZMY_MSGS">...</msag:messageClass>';
+  // `readMetadata` answers the whole document; the handler takes the class's
+  // attributes and its messages out of it, their texts decoded.
+  const CLASS_DOCUMENT =
+    '<mc:messageClass adtcore:name="ZMY_MSGS" adtcore:description="My &amp; messages" adtcore:masterLanguage="EN" xmlns:mc="http://www.sap.com/adt/MessageClass" xmlns:adtcore="http://www.sap.com/adt/core">' +
+    '<mc:messages mc:msgno="000" mc:msgtext="Version &amp; does not exist" mc:selfexplainatory="false" mc:documented="true" adtcore:name="ZMY_MSGS000"/>' +
+    '<mc:messages mc:msgno="001" mc:msgtext="No authorization for &amp; &amp;" mc:selfexplainatory="true" mc:documented="false" adtcore:name="ZMY_MSGS001"/>' +
+    '</mc:messageClass>';
+
+  const readClass = async (detail?: 'terse' | 'medium' | 'full' | 'raw') => {
     mockMc.readMetadata.mock.mockImplementation(async () =>
-      okResponse(reading(metadata)),
+      okResponse(reading(CLASS_DOCUMENT)),
     );
-
-    const result = await handleGetMessageClass(ctx, {
+    return handleGetMessageClass(ctx, {
       message_class_name: 'zmy_msgs',
+      ...(detail === undefined ? {} : { detail }),
     });
+  };
 
+  it('GetMessageClass reads the class document via readMetadata and answers its messages, their texts decoded', async () => {
+    const result = await readClass();
     assert.equal(result.isError, false);
     assert.ok(
       mockMc.readMetadata.mock.calls.some(
@@ -119,7 +125,38 @@ describe('Message Class (MSAG) CRUD tools', () => {
           typeof a[1]?.analyse === 'function',
       ),
     );
-    assert.equal(payload(result).metadata, metadata);
+    assert.deepEqual(payload(result), {
+      success: true,
+      message_class_name: 'ZMY_MSGS',
+      name: 'ZMY_MSGS',
+      description: 'My & messages',
+      masterLanguage: 'EN',
+      messages: [
+        { msgno: '000', msgtext: 'Version & does not exist' },
+        { msgno: '001', msgtext: 'No authorization for & &' },
+      ],
+    });
+    const text = result.content.map((part) => part.text).join('');
+    assert.ok(!text.includes('&amp;'), text);
+  });
+
+  it('GetMessageClass medium: every attribute of each message', async () => {
+    const answered = payload(await readClass('medium'));
+    assert.deepEqual(answered.messages[1], {
+      msgno: '001',
+      msgtext: 'No authorization for & &',
+      selfexplainatory: 'true',
+      documented: 'false',
+      name: 'ZMY_MSGS001',
+    });
+  });
+
+  it('GetMessageClass raw: the document as SAP sent it', async () => {
+    const result = await readClass('raw');
+    assert.equal(
+      result.content.map((part) => part.text).join(''),
+      CLASS_DOCUMENT,
+    );
   });
 
   // GetMessageClass calls readMetadata, not read (task 18: `.read()` does

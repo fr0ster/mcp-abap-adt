@@ -59,11 +59,16 @@ describe('the listed schema declares each action’s arguments once', () => {
             ? full.variants[variant].inputSchema
             : full.inputSchema;
         // An ATC run's objects have a shape of their own beside where_used's:
-        // they are given as atc_objects.
+        // they are given as atc_objects; a search's several types beside the
+        // scan's, given as search_object_types.
         const fullProperties = Object.fromEntries(
           Object.entries(propertiesOf(listedJson(fullSchema))).map(
             ([name, node]) => [
-              action === 'atc_run' && name === 'objects' ? 'atc_objects' : name,
+              action === 'atc_run' && name === 'objects'
+                ? 'atc_objects'
+                : action === 'search_object' && name === 'object_types'
+                  ? 'search_object_types'
+                  : name,
               node,
             ],
           ),

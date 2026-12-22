@@ -235,6 +235,7 @@ const JSON_ANSWERING: readonly string[] = [
   'GetInactiveObjects',
   'GetIncludesList',
   'GetMainPrograms',
+  'GetMessageClass',
   'GetMessageClassMessage',
   'GetMethodBody',
   'GetMethodSignature',

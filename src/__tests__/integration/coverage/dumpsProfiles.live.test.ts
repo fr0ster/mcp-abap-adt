@@ -308,4 +308,38 @@ liveSuite(['onprem', 'cloud'], 'Compact dumps and profiles', () => {
     assert.equal(member(analysed, 'success'), true);
     assert.notEqual(member(analysed, 'summary'), undefined);
   });
+
+  it('HandlerProfileView pages the hit list: limit, then the next page from next_offset', async () => {
+    const { trace } = found;
+    if (trace === undefined) throw new Error('no trace was found');
+    const wholeAnswer = await liveCall('HandlerProfileView', {
+      trace_id_or_uri: trace,
+      view: 'hitlist',
+    });
+    const whole = payloadOf(succeeded('HandlerProfileView whole', wholeAnswer));
+    const total = Number(member(whole, 'total'));
+    assert.ok(Number.isInteger(total));
+    const firstAnswer = await liveCall('HandlerProfileView', {
+      trace_id_or_uri: trace,
+      view: 'hitlist',
+      limit: 1,
+    });
+    const first = payloadOf(
+      succeeded('HandlerProfileView limit 1', firstAnswer),
+    );
+    assert.equal(member(first, 'total'), total);
+    const entries = member(member(first, 'payload'), 'entries');
+    assert.ok(Array.isArray(entries) && entries.length === Math.min(1, total));
+    assert.equal(member(first, 'next_offset'), total > 1 ? 1 : undefined);
+    const secondAnswer = await liveCall('HandlerProfileView', {
+      trace_id_or_uri: trace,
+      view: 'hitlist',
+      limit: 1,
+      offset: 1,
+    });
+    const second = payloadOf(
+      succeeded('HandlerProfileView offset 1', secondAnswer),
+    );
+    assert.equal(member(second, 'offset'), 1);
+  });
 });

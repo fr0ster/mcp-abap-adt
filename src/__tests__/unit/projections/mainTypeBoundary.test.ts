@@ -160,7 +160,8 @@ const ARGUMENTS: readonly Argument[] = [
     tool: 'GetWhereUsed.object_type',
     send: (context, value) =>
       handleGetWhereUsed(context, { object_type: value, object_name: 'ZA' }),
-    one: ['MSAG', 'MSAG/N'],
+    // `MSAG` names a message class and a message (34.8.0): `DSFD` is one code.
+    one: ['DSFD', 'DSFD/SCF'],
     shared: ['ENHO', 'ENHO/XHH, ENHO/XHB'],
   },
   {
@@ -172,7 +173,7 @@ const ARGUMENTS: readonly Argument[] = [
           { object_type: value, object_name: 'ZB' },
         ],
       }),
-    one: ['MSAG', 'MSAG/N'],
+    one: ['DSFD', 'DSFD/SCF'],
     shared: ['ENHO', 'ENHO/XHH, ENHO/XHB'],
   },
   {
@@ -636,8 +637,9 @@ describe("each projection's main types", () => {
   for (const variant of VARIANTS) {
     it(format('where-used (%s)', variant), () => {
       assert.deepStrictEqual(mainTypesOf(WHERE_USED_CODES[variant]), {
-        one: [...ONE_IN_EVERY, 'MSAG', 'FTG2', 'ENHS', 'TYPE'],
-        shared: ['PROG', 'FUGR', 'TABL', 'ENHO'],
+        one: [...ONE_IN_EVERY, 'FTG2', 'ENHS', 'TYPE'],
+        // A message class and a message (MSAG/NN, 34.8.0) share `MSAG`.
+        shared: ['PROG', 'FUGR', 'TABL', 'MSAG', 'ENHO'],
       });
     });
   }

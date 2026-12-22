@@ -3401,7 +3401,7 @@ function systemProperties(
         said(actions, {
           search_object: "object name or mask (e.g. 'MARA*').",
           where_used:
-            "name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone; a use by a name held in a variable is not listed.",
+            "name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone, a message (MSAG/NN) as 'CLASS|NUMBER'; a use by a name held in a variable is not listed.",
         }),
       ),
     object_type: z
@@ -3452,7 +3452,7 @@ function systemProperties(
           object_name: z
             .string()
             .describe(
-              "Name of the ABAP object; a function module as 'GROUP|FM_NAME' or its name alone",
+              "Name of the ABAP object; a function module as 'GROUP|FM_NAME' or its name alone; a message as 'CLASS|NUMBER'",
             ),
           object_type: z
             .string()

@@ -1516,9 +1516,10 @@ module (`CALL FUNCTION`, `CALL CUSTOMER-FUNCTION`) or sends a message (`MESSAGE`
 that include it — from SAP's cross-reference index (`CROSS`, type `F` for a module and `N` for a
 message; the programs from `D010INC`). Use it where the where-used list answers a module empty:
 for a customer exit (`EXIT_<program>_<number>`) SAP answers that its where-used list is unsupported
-(measured on premise: `EXIT_SAPMM06E_012`), while the index holds its two calls; and for where one
-message is sent, which `GetWhereUsed` answers only for its whole message class. `GetWhereUsed` names
-this script in both cases, where it is listed.
+(measured on premise: `EXIT_SAPMM06E_012`), while the index holds its two calls; `GetWhereUsed`
+names this script in its `next` there, where it is listed. For where one message is sent,
+`GetWhereUsed` reads SAP's where-used list of that message (`MSAG/NN`, `<class>|<number>`); this
+script is the second route, from the index.
 
 It reads with the SQL read where it is served (`--enable-data-tools`); without it, it says so and
 reads nothing. It creates nothing.

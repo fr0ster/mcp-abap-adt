@@ -201,7 +201,7 @@
       {
         "name": "GetWhereUsed",
         "description": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "7f2c7e4c67c657ef2c57b7d01a0fc02714c01bca73ada156a3abc9621161785c"
+        "schema": "5d20213389d8a4800bb4effef9f4c59a8dc182c7ab2fddd55fb2308b176b8d34"
       },
       {
         "name": "GetObjectInfo",
@@ -1840,7 +1840,7 @@
       {
         "name": "HandlerSystem",
         "description": "[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
-        "schema": "9b7655cb1795491ef96a68d8c82b664aa690052656c4fbd4646f68b0ca9a66e3"
+        "schema": "bebcf50f74d0252a64613f2d15b2e33ee238a143db4a808c1351b5a5828160d3"
       },
       {
         "name": "HandlerRepository",

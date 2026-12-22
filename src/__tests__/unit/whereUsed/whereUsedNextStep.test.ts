@@ -6,9 +6,10 @@
  *   for a customer exit, and no list names a call by a name in a variable —
  *   carries `next`: the library script read-callers.js with its `modules`,
  *   at every level, where that script is listed; else nothing is added;
- * - a message class asked for one message (`<class>/<number>`) is refused
- *   before any request, naming read-callers.js with its `messages` where it
- *   is listed; a namespaced class's name is a class's name.
+ * - one message of a message class (`MSAG/NN`, `<class>|<number>`, 34.8.0)
+ *   is a where-used of its own: SAP's list of that message, answered like
+ *   any where-used at every level, with no `next`; a name that is no
+ *   message is refused before any request.
  *
  * A pointer only: the tool reads no table. Replayed over a recording
  * connection: real adt-clients code, no SAP.
@@ -18,7 +19,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   handleGetWhereUsed,
-  messageNamed,
   READ_CALLERS_URI,
 } from '../../../handlers/system/readonly/handleGetWhereUsed';
 import {
@@ -176,68 +176,158 @@ describe('GetWhereUsed: a function module with no usage names read-callers.js', 
   });
 });
 
-describe('GetWhereUsed: one message of a message class is refused, naming read-callers.js', () => {
-  it('<class>/<number>: refused before any request, with the script and its messages', async () => {
-    for (const name of ['FE/752', 'fe/752', '/ACME/MSG/7']) {
+/** SAP's where-used list of one message: two programs' includes use it. */
+const MESSAGE_USES = `<?xml version="1.0" encoding="utf-8"?><usagereferences:usageReferenceResult numberOfResults="2" resultDescription="Where-Used List: FE 752 (Message)" xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences"><usagereferences:referencedObjects><usagereferences:referencedObject uri="/sap/bc/adt/packages/zpkg" isResult="false" canHaveChildren="true"><usagereferences:adtObject adtcore:name="ZPKG" adtcore:type="DEVC/K" xmlns:adtcore="http://www.sap.com/adt/core"><adtcore:packageRef adtcore:uri="/sap/bc/adt/packages/zpkg" adtcore:type="DEVC/K" adtcore:name="ZPKG"/></usagereferences:adtObject></usagereferences:referencedObject><usagereferences:referencedObject uri="/sap/bc/adt/programs/includes/zprog_f01" parentUri="/sap/bc/adt/packages/zpkg" isResult="true" canHaveChildren="false" usageInformation="gradeDirect,includeProductive"><usagereferences:adtObject adtcore:name="ZPROG_F01" adtcore:type="PROG/I" xmlns:adtcore="http://www.sap.com/adt/core"><adtcore:packageRef adtcore:uri="/sap/bc/adt/packages/zpkg" adtcore:type="DEVC/K" adtcore:name="ZPKG"/></usagereferences:adtObject></usagereferences:referencedObject><usagereferences:referencedObject uri="/sap/bc/adt/programs/programs/zother" parentUri="/sap/bc/adt/packages/zpkg" isResult="true" canHaveChildren="false" usageInformation="gradeDirect,includeProductive"><usagereferences:adtObject adtcore:name="ZOTHER" adtcore:type="PROG/P" xmlns:adtcore="http://www.sap.com/adt/core"><adtcore:packageRef adtcore:uri="/sap/bc/adt/packages/zpkg" adtcore:type="DEVC/K" adtcore:name="ZPKG"/></usagereferences:adtObject></usagereferences:referencedObject></usagereferences:referencedObjects></usagereferences:usageReferenceResult>`;
+
+/** The address SAP's where-used is asked of for message FE 752. */
+const MESSAGE_URI = '/sap/bc/adt/messageclass/fe/messages/752';
+
+/** Whether a recorded request is a where-used list asked of the object at `uri`. */
+function asksOf(request: { url: string }, uri: string): boolean {
+  const url = new URL(request.url, 'http://sap.invalid');
+  return (
+    url.pathname ===
+      '/sap/bc/adt/repository/informationsystem/usageReferences' &&
+    url.searchParams.get('uri') === uri
+  );
+}
+
+describe('GetWhereUsed: one message of a message class (MSAG/NN, CLASS|NUMBER)', () => {
+  it('the request asks SAP of the message, its number padded to three digits', async () => {
+    for (const name of ['FE|752', 'fe|752']) {
       const { result, connection } = await called(
-        { object_name: name, object_type: 'MSAG/N' },
+        { object_name: name, object_type: 'MSAG/NN' },
+        [MESSAGE_USES],
+        [READ_CALLERS_URI],
+      );
+      assert.equal(result.isError, false, textOf(result));
+      assert.equal(connection.requests.length, 1, name);
+      const [request] = connection.requests;
+      assert.ok(
+        request !== undefined && asksOf(request, MESSAGE_URI),
+        JSON.stringify(connection.requests),
+      );
+    }
+    const short = await called(
+      { object_name: 'FE|7', object_type: 'msag/nn' },
+      [MESSAGE_USES],
+      [],
+    );
+    assert.equal(short.result.isError, false, textOf(short.result));
+    const [request] = short.connection.requests;
+    assert.ok(
+      request !== undefined &&
+        asksOf(request, '/sap/bc/adt/messageclass/fe/messages/007'),
+      JSON.stringify(short.connection.requests),
+    );
+  });
+
+  it('terse: the uses as rows, no next', async () => {
+    const { result } = await called(
+      { object_name: 'FE|752', object_type: 'MSAG/NN' },
+      [MESSAGE_USES],
+      [READ_CALLERS_URI],
+    );
+    assert.equal(result.isError, false, textOf(result));
+    const lines = textOf(result).split('\n');
+    assert.ok(lines.includes('# total 2'), textOf(result));
+    assert.ok(
+      lines.some((line) => line.startsWith('PROG/I\tZPROG_F01')),
+      textOf(result),
+    );
+    assert.ok(
+      lines.some((line) => line.startsWith('PROG/P\tZOTHER')),
+      textOf(result),
+    );
+    assert.equal(
+      lines.some((line) => line.startsWith('# next ')),
+      false,
+    );
+  });
+
+  it("medium and full: the references in the JSON, no next; raw: SAP's document", async () => {
+    for (const detail of ['medium', 'full'] as const) {
+      const { result } = await called(
+        { object_name: 'FE|752', object_type: 'MSAG/NN', detail },
+        [MESSAGE_USES],
+        [READ_CALLERS_URI],
+      );
+      assert.equal(result.isError, false, textOf(result));
+      const answer: { next?: unknown; references?: unknown } = JSON.parse(
+        textOf(result),
+      );
+      assert.equal(answer.next, undefined, detail);
+      const names = JSON.stringify(answer.references);
+      assert.ok(names.includes('ZPROG_F01'), `${detail}: ${names}`);
+      assert.ok(names.includes('ZOTHER'), `${detail}: ${names}`);
+    }
+    const raw = await called(
+      { object_name: 'FE|752', object_type: 'MSAG/NN', detail: 'raw' },
+      [MESSAGE_USES],
+      [],
+    );
+    assert.equal(raw.result.isError, false, textOf(raw.result));
+    assert.ok(textOf(raw.result).includes('ZPROG_F01'), textOf(raw.result));
+  });
+
+  it('in objects: the message beside a class, each its own list', async () => {
+    const { result, connection } = await called(
+      {
+        objects: [{ object_name: 'FE|752', object_type: 'MSAG/NN' }],
+        detail: 'full',
+      },
+      [MESSAGE_USES],
+      [READ_CALLERS_URI],
+    );
+    assert.equal(result.isError, false, textOf(result));
+    assert.ok(
+      connection.requests.some((request) => asksOf(request, MESSAGE_URI)),
+      JSON.stringify(connection.requests),
+    );
+    const structured: {
+      answer: { data: { queries: Array<{ next?: unknown; items?: unknown }> } };
+    } = JSON.parse(JSON.stringify(result.structuredContent));
+    const [query] = structured.answer.data.queries;
+    assert.equal(query?.next, undefined);
+    assert.ok(JSON.stringify(query?.items).includes('ZPROG_F01'));
+  });
+
+  it('a name that is no message is refused before any request', async () => {
+    for (const name of ['FE', 'FE|', '|752', 'FE|7520', 'FE|7a', 'FE|7|5']) {
+      const { result, connection } = await called(
+        { object_name: name, object_type: 'MSAG/NN' },
         [],
         [READ_CALLERS_URI],
       );
       assert.equal(result.isError, true, name);
-      const text = textOf(result);
-      assert.ok(text.includes('nothing was sent'), text);
-      assert.ok(text.includes(READ_CALLERS_URI), text);
       assert.deepEqual(connection.requests, [], name);
     }
-    const { result } = await called(
-      { object_name: 'FE/752', object_type: 'MSAG/N' },
-      [],
-      [READ_CALLERS_URI],
-    );
-    assert.ok(
-      textOf(result).includes(
-        `run ${READ_CALLERS_URI} with args { messages: [{ class: 'FE', number: '752' }] }`,
-      ),
-      textOf(result),
-    );
   });
 
-  it('in objects too; without the script listed the refusal names none', async () => {
+  it('the main type MSAG names a class and a message: refused naming both codes, nothing sent', async () => {
     const { result, connection } = await called(
-      { objects: [{ object_name: 'FE/752', object_type: 'MSAG/N' }] },
+      { object_name: 'FE', object_type: 'MSAG' },
       [],
       [],
     );
     assert.equal(result.isError, true);
-    assert.ok(textOf(result).includes('nothing was sent'), textOf(result));
-    assert.equal(textOf(result).includes(READ_CALLERS_URI), false);
+    const text = textOf(result);
+    assert.ok(text.includes('MSAG/N') && text.includes('MSAG/NN'), text);
     assert.deepEqual(connection.requests, []);
   });
 
-  it('messageNamed: a class with a number after its last /; a class name, a namespaced one included, is none', () => {
-    assert.deepEqual(messageNamed('FE/752'), {
-      messageClass: 'FE',
-      number: '752',
-    });
-    assert.deepEqual(messageNamed(' fe/7 '), {
-      messageClass: 'FE',
-      number: '007',
-    });
-    assert.deepEqual(messageNamed('/ACME/MSG/12'), {
-      messageClass: '/ACME/MSG',
-      number: '012',
-    });
-    for (const name of [
-      'FE',
-      '/ACME/MSG',
-      '/ACME/123',
-      'FE/',
-      'FE/7520',
-      'FE/7a',
-      '/752',
-    ]) {
-      assert.equal(messageNamed(name), undefined, name);
-    }
+  it('a message class by its name alone is still its where-used list', async () => {
+    const { result, connection } = await called(
+      { object_name: 'FE', object_type: 'MSAG/N', detail: 'medium' },
+      [MESSAGE_USES],
+      [READ_CALLERS_URI],
+    );
+    assert.equal(result.isError, false, textOf(result));
+    assert.ok(
+      connection.requests.some((request) =>
+        asksOf(request, '/sap/bc/adt/messageclass/fe'),
+      ),
+      JSON.stringify(connection.requests),
+    );
   });
 });

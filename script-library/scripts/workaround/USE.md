@@ -76,6 +76,6 @@ message), and one whose request is unknown.
 
 Answers: who calls function modules and where messages are sent — each calling include and the
 programs that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a
-customer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and for
-where one message is sent, which the where-used list of its message class answers for the whole
-class.
+customer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,
+beside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent
+as the index records it.

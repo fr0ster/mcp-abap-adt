@@ -1,6 +1,6 @@
 # Migrating to 26.6.0
 
-Seven changes in 26.6.0 can break what you have. The first one touches every installation:
+Eight changes in 26.6.0 can break what you have. The first one touches every installation:
 
 - **What a start serves is chosen by two parameters**, `--set` and `--profile`, and a start without them serves less
   than before. `--set rw --profile full` gives every former tool back: see
@@ -19,6 +19,8 @@ Seven changes in 26.6.0 can break what you have. The first one touches every ins
   [An action list that names nothing](#an-action-list-that-names-nothing-stops-the-start-changed).
 - **A library workaround script no longer creates its helper class on `--set rw` alone**: it needs
   `--allow-temporary-objects`. See [Workaround scripts and temporary objects](#workaround-scripts-and-temporary-objects-changed).
+- **`GetWhereUsed` refuses the main type `MSAG`**: it now names a message class and a message. Send `MSAG/N` for a
+  class. See [Where-used of a message](#where-used-of-a-message-changed).
 
 The release also adds the MCP 2026-07-28 era and script runs as tasks. If an access list or a profile of yours names a
 compact transport tool, see [Compact transport writes](#compact-transport-writes-under-one-name), and if one names
@@ -474,3 +476,19 @@ An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script
 file) stops the start, and the message gives the new entry. So does a prefix that covered the old names alone, such as
 `HandlerDump*`; `HandlerFeed*` covers both actions. Under the profile `tiny` the lists speak for scripts alone, and an
 old name stops the start there too.
+
+## Where-used of a message (changed)
+
+`GetWhereUsed` (compact `HandlerSystem` `where_used`) reads where one message is used: `object_type` `MSAG/NN`,
+`object_name` `<class>|<number>` — the message class, a pipe, its number of one to three digits — the way a function
+module is named `GROUP|FM_NAME`. The answer is SAP's where-used list of that message, like any other.
+
+With it, the main type `MSAG` stands for two where-used codes, and is refused naming both, nothing sent, as `TABL` is.
+
+| Until 26.5 | From 26.6 |
+| --- | --- |
+| `object_type: "MSAG"`, a message class | `object_type: "MSAG/N"` |
+| one message: no where-used list; a class's list answers for all its messages | `object_type: "MSAG/NN"`, `object_name: "<class>|<number>"` |
+
+A class named with a number after a slash (`<class>/<number>`, `MSAG/N`) is a class's name to SAP, which answers an
+empty list: name the message as `MSAG/NN`.

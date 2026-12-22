@@ -11,8 +11,9 @@
  * - `workaround/read-enhancements.js` with the exit in `functions` answers,
  *   on route `sql`, its SAP enhancement `MM06E005` and the same callers;
  * - `GetWhereUsed` of the exit answers no usage and names read-callers.js in
- *   `next`; of `FE/752` as a message class it is refused, nothing sent,
- *   naming read-callers.js with its `messages`.
+ *   `next`; of message `FE` `752` (`MSAG/NN`, `FE|752`) it answers SAP's
+ *   where-used list of that message: its three uses, `RFBILA00_F01`,
+ *   `RFSBWA00` and `/CCEE/RSFI_RFBILA00`.
  *
  * Read only: SAP standard objects, nothing is created. On premise only: the
  * workaround scripts are listed on premise, and these are objects of an
@@ -42,6 +43,8 @@ import { member } from './ownObjects';
 
 const EXIT = 'EXIT_SAPMM06E_012';
 const EXIT_CALLERS = ['LMEOUTD32', 'MM06EF0C_CUSTOMER_DATA_CHECK'];
+/** What SAP's where-used list answers for message FE 752 (measured on premise, 2026-12-22). */
+const MESSAGE_USES = ['RFBILA00_F01', 'RFSBWA00', '/CCEE/RSFI_RFBILA00'];
 const CALLERS_URI = 'mcp-abap://library/workaround/read-callers.js';
 const ENHANCEMENTS_URI = 'mcp-abap://library/workaround/read-enhancements.js';
 
@@ -186,7 +189,7 @@ liveSuite(
       }
     });
 
-    it('GetWhereUsed: the customer exit answers no usage and names read-callers.js; one message is refused naming it', async () => {
+    it('GetWhereUsed: the customer exit answers no usage and names read-callers.js', async () => {
       const started = child();
       if (started === undefined) return;
       const exit = answered(
@@ -203,18 +206,33 @@ liveSuite(
         ),
         JSON.stringify(exit),
       );
-      const message = await call(started, 'GetWhereUsed', {
-        object_name: 'FE/752',
-        object_type: 'MSAG/N',
-      });
-      assert.equal(message.isError, true, message.text);
-      assert.ok(message.text.includes('nothing was sent'), message.text);
-      assert.ok(
-        message.text.includes(
-          `run ${CALLERS_URI} with args { messages: [{ class: 'FE', number: '752' }] }`,
-        ),
-        message.text,
+    });
+
+    it("GetWhereUsed: message FE 752 answers its uses, read by SAP's where-used", async () => {
+      const started = child();
+      if (started === undefined) return;
+      const message = answered(
+        'GetWhereUsed of message FE 752',
+        await call(started, 'GetWhereUsed', {
+          object_name: 'FE|752',
+          object_type: 'MSAG/NN',
+          detail: 'medium',
+        }),
       );
+      const references = member(message, 'references');
+      assert.ok(Array.isArray(references), JSON.stringify(message));
+      const names = references.map((reference) =>
+        String(member(reference, 'name')),
+      );
+      for (const use of MESSAGE_USES) {
+        assert.ok(names.includes(use), JSON.stringify(message));
+      }
+      assert.equal(
+        member(message, 'total_references'),
+        MESSAGE_USES.length,
+        JSON.stringify(message),
+      );
+      assert.equal(member(message, 'next'), undefined, JSON.stringify(message));
     });
   },
 );

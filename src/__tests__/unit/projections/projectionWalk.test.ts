@@ -560,7 +560,10 @@ const WALKS: Readonly<Record<string, Walk>> = {
           value === 'function' ||
           value === 'func'
             ? 'ZFG_A|Z_FM_A'
-            : 'ZOBJ_A',
+            : // A message is named CLASS|NUMBER (34.8.0).
+              value === 'MSAG/NN'
+              ? 'ZOBJ_A|1'
+              : 'ZOBJ_A',
       }),
     routes: new Map([
       ...typeNameRoutes,

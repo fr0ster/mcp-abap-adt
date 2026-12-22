@@ -397,9 +397,9 @@ Read the logs no tool reads: application log messages (SLG1), through a helper c
 Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. One run of the library script read-documentation.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `documents`: The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).
-- `messages`: Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>.
-- `language`: The one-letter SAP language key of every document that names none.
+- `language` (required): The one-letter SAP language key (E, D, …) the documents and messages are read in; one that names its own language is read in that one.
+- `documents`: The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key where it differs from the top-level language, type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).
+- `messages`: Message long texts, each { class, number, language? }: the message class and the message number, language where it differs from the top-level language; read as the document NA <class><number>.
 
 #### `workaround-field-catalog-script`
 

@@ -389,6 +389,7 @@ export const WHERE_USED_CODES = projected<
     'DSFI/SFI',
     'XSLT/VT',
     'MSAG/N',
+    'MSAG/NN',
     'FTG2/FT',
     'AUTH',
     'ENHO/XHH',
@@ -421,6 +422,7 @@ export const WHERE_USED_CODES = projected<
     'DSFI/SFI',
     'XSLT/VT',
     'MSAG/N',
+    'MSAG/NN',
     'FTG2/FT',
     'AUTH',
     'ENHO/XHH',
@@ -499,7 +501,7 @@ export function codesWithNames(
  * (`WHERE_USED_CODES`) or a name standing for one (`WHERE_USED_NAMES`).
  */
 export function whereUsedTypeDescription(variant: ProjectionVariant): string {
-  return `Type of the ABAP object: an ADT type code (either case), or a name standing for one (in brackets after it): ${codesWithNames(WHERE_USED_CODES[variant], WHERE_USED_NAMES[variant])}. A function module is named as object_name says. PROG/PX is a program's or a function group's text elements; container says which. ${NAME_CASE_SENTENCE} ${MAIN_TYPE_SENTENCE}`;
+  return `Type of the ABAP object: an ADT type code (either case), or a name standing for one (in brackets after it): ${codesWithNames(WHERE_USED_CODES[variant], WHERE_USED_NAMES[variant])}. A function module and a message (MSAG/NN) are named as object_name says. PROG/PX is a program's or a function group's text elements; container says which. ${NAME_CASE_SENTENCE} ${MAIN_TYPE_SENTENCE}`;
 }
 
 // ---------------------------------------------------------------------------

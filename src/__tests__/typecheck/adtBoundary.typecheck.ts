@@ -162,14 +162,16 @@ export const interfaceRun: RunKind = 'interface';
 type WhereUsedOnPremMains = MainTypeCodes<WhereUsedCode<'onprem'>>;
 type WhereUsedOnPremShared = AmbiguousMainTypes<WhereUsedCode<'onprem'>>;
 
-/** Where-used has one message class code: `MSAG` stands for it… */
-export const msagWhereUsed: WhereUsedOnPremMains['MSAG'] = 'MSAG/N';
+/** Where-used has one data source code: `DSFD` stands for it… */
+export const dsfdWhereUsed: WhereUsedOnPremMains['DSFD'] = 'DSFD/SCF';
 // @ts-expect-error …a table and a structure share `TABL`: no single code…
 export const tablWhereUsed: WhereUsedOnPremMains['TABL'] = 'TABL/DT';
 /** …it is ambiguous, with both its codes… */
 export const tablShared: WhereUsedOnPremShared['TABL'] = ['TABL/DT', 'TABL/DS'];
-// @ts-expect-error …and `MSAG`, with one code, is not ambiguous.
-export const msagShared: WhereUsedOnPremShared['MSAG'] = ['MSAG/N'];
+// @ts-expect-error …and `DSFD`, with one code, is not ambiguous.
+export const dsfdShared: WhereUsedOnPremShared['DSFD'] = ['DSFD/SCF'];
+/** A message class and a message share `MSAG` (34.8.0): ambiguous on where-used. */
+export const msagShared: WhereUsedOnPremShared['MSAG'] = ['MSAG/N', 'MSAG/NN'];
 
 /** A code equal to its main type is a code, never a main type of the map. */
 export const authIsACode: WhereUsedCode<'onprem'> = 'AUTH';

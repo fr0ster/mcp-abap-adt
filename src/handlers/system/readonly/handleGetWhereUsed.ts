@@ -724,7 +724,7 @@ function whereUsedFields(variant: ProjectionVariant) {
       .string()
       .optional()
       .describe(
-        "Name of the ABAP object (with object_type; or give objects). A function module as 'GROUP|FM_NAME' (function group, pipe, module) or its name alone: then the group the repository search names. A message class by its name alone: its list answers for all its messages. A static list: a use by a name held in a variable is not listed.",
+        "Name of the ABAP object (with object_type; or give objects). A function module as 'GROUP|FM_NAME' (function group, pipe, module) or its name alone: then the group the repository search names. A message class (MSAG/N) by its name alone: its list answers for all its messages; one message (MSAG/NN) as 'CLASS|NUMBER' (message class, pipe, a number of one to three digits). A static list: a use by a name held in a variable is not listed.",
       ),
     object_type: z
       .string()
@@ -738,7 +738,7 @@ function whereUsedFields(variant: ProjectionVariant) {
             object_name: z
               .string()
               .describe(
-                "Name of the ABAP object; a function module as 'GROUP|FM_NAME' or its name alone",
+                "Name of the ABAP object; a function module as 'GROUP|FM_NAME' or its name alone; a message as 'CLASS|NUMBER'",
               ),
             object_type: z
               .string()
@@ -865,70 +865,6 @@ function nextStepOf(
 
 /** The where-used code of a function module, addressed as GROUP|FM. */
 const FUNCTION_MODULE_CODE: ReturnType<typeof whereUsedCodeOf> = 'FUGR/FF';
-
-/** The where-used code of a message class. */
-const MESSAGE_CLASS_CODE: ReturnType<typeof whereUsedCodeOf> = 'MSAG/N';
-
-/**
- * A message class's name with a message number after its last `/`
- * (`<class>/<number>`, one to three digits), as a caller names one
- * message; `undefined` for a class's name, a namespaced one
- * (`/<namespace>/<name>`) included. Plain code, no pattern.
- */
-export function messageNamed(
-  name: string,
-): { readonly messageClass: string; readonly number: string } | undefined {
-  const trimmed = name.trim();
-  const last = trimmed.lastIndexOf('/');
-  if (last <= 0) return undefined;
-  const messageClass = trimmed.slice(0, last);
-  const number = trimmed.slice(last + 1);
-  // `/<namespace>` alone before the last `/`: a namespaced class's name.
-  if (messageClass.startsWith('/') && messageClass.indexOf('/', 1) === -1) {
-    return undefined;
-  }
-  if (number === '' || number.length > 3) return undefined;
-  for (const character of number) {
-    if (character < '0' || character > '9') return undefined;
-  }
-  return {
-    messageClass: messageClass.toUpperCase(),
-    number: number.padStart(3, '0'),
-  };
-}
-
-/**
- * The refusal of a message class's where-used asked for one message
- * (`<class>/<number>`): the list takes a class alone and answers for every
- * message of it, and a name with a number names no class, so SAP would
- * answer an empty list. Nothing is sent. Where the library script is
- * listed, the refusal names it with its args.
- */
-function messageRefusal(
-  context: HandlerContext,
-  targets: readonly WhereUsedArgs[],
-): McpResult | undefined {
-  for (const target of targets) {
-    const name = target?.object_name;
-    const type = target?.object_type;
-    if (!name || !type) continue;
-    if (whereUsedCodeOf(context.connection, type) !== MESSAGE_CLASS_CODE) {
-      continue;
-    }
-    const message = messageNamed(name);
-    if (message === undefined) continue;
-    const next = libraryListed(context, READ_CALLERS_URI)
-      ? ` Where message ${message.messageClass} ${message.number} is sent, from SAP's cross-reference index: run ${READ_CALLERS_URI} with args { messages: [{ class: '${message.messageClass}', number: '${message.number}' }] }.`
-      : '';
-    return withStructuredFailure(
-      return_error(
-        `object_name ${name} names one message of a message class: the where-used list of a message class (${MESSAGE_CLASS_CODE}) takes the class's name alone and answers for all its messages; nothing was sent.${next}`,
-      ),
-      identity(MESSAGE_CLASS_CODE, name),
-    );
-  }
-  return undefined;
-}
 
 type ReferenceNode = Pick<
   WhereUsedListResult['references'][number],
@@ -2098,10 +2034,6 @@ export async function handleGetWhereUsed(
   if (misplaced !== undefined) {
     return withStructuredFailure(return_error(misplaced.words), identity());
   }
-  // One message of a message class: refused before any request, naming
-  // the library script that reads where it is sent.
-  const oneMessage = messageRefusal(context, args?.objects ?? [args]);
-  if (oneMessage !== undefined) return oneMessage;
   // Every call assembles reads — the scope with the usages, or several
   // objects: at `raw` the array of the documents, whatever the call.
   if (levelOf(args) === 'raw') {

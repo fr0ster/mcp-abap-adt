@@ -706,6 +706,7 @@ const FEEDS: readonly FeedShown[] = [
           kind: 'Frontend',
           dateTime: '2026-11-22T10:00:00Z',
           type: 'E',
+          httpStatus: '400',
           shortText: 'failed',
           username: 'SAPUSER01',
         },

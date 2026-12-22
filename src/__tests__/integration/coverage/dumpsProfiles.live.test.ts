@@ -272,7 +272,8 @@ liveSuite(['onprem', 'cloud'], 'Compact dumps and profiles', () => {
       action: 'list',
       feed_type: 'gateway_errors',
       top: 1,
-      detail: 'medium',
+      // full: every field of each entry; terse and medium are TSV rows.
+      detail: 'full',
     });
     const [newest] = entriesOf('HandlerFeed', listed);
     const given = member(newest, 'detailUri');

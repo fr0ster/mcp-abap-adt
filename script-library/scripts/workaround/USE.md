@@ -71,3 +71,10 @@ whom and by which request. The analysis scripts find a modification by the marks
 the requests of a development; this log also holds a change made outside the Modification
 Assistant, which leaves the source unmarked, a change outside the code (a screen, a table, a
 message), and one whose request is unknown.
+
+## read-callers
+
+Answers: who calls function modules — each calling include and the programs that include it — from
+SAP's cross-reference index (`CROSS`). Use it where the where-used list answers a function module
+empty, a customer exit (`EXIT_<program>_<number>`) above all, whose where-used list SAP answers as
+unsupported.

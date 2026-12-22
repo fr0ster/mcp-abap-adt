@@ -2213,6 +2213,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/message_class/high/handleGetMessageClass.ts`
 
 **Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `message_class_name` (string, required) - Message class name.
 

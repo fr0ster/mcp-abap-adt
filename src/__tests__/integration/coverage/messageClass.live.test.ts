@@ -133,6 +133,9 @@ liveSuite(['onprem', 'cloud'], 'A message class and its messages', () => {
       'GetMessageClass before the refused writes',
       await livePrepare('GetMessageClass', { message_class_name: CLASS }),
     );
+    // The class's messages, their texts decoded: `&1`, never `&amp;1`.
+    assert.ok(before.text.includes('MCP message changed &1'), before.text);
+    assert.ok(!before.text.includes('&amp;'), before.text);
     const absent = await livePrepare('DeleteMessageClassMessage', {
       message_class_name: CLASS,
       msgno: ABSENT,

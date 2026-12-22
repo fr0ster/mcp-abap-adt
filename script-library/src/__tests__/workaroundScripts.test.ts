@@ -5987,6 +5987,110 @@ for (const set of SETS) {
 }
 
 // ---------------------------------------------------------------------------
+// read-callers: who calls function modules, from the cross-reference index (CROSS) by SQL
+
+/** The index's rows of a customer exit, as CROSS holds them. */
+const CROSS_ROWS: JsonObject[] = [
+  { NAME: 'EXIT_SAPMM06E_012', INCLUDE: 'MM06EF0C_CUSTOMER_DATA_CHECK' },
+  { NAME: 'EXIT_SAPMM06E_012', INCLUDE: 'LMEOUTD32' },
+];
+
+for (const set of SETS) {
+  describe(`workaround/${set}/read-callers.js`, () => {
+    const code = () => codeOf(set, 'read-callers');
+
+    it('each module with its calling includes from CROSS, each include with the programs that include it; a module with no call is absent; no class', async () => {
+      const server = new WorkaroundServer(set, undefined, '', (statement) =>
+        statement.includes('FROM cross')
+          ? CROSS_ROWS
+          : statement.includes('FROM d010inc')
+            ? [
+                { MASTER: 'SAPMM06E', INCLUDE: 'MM06EF0C_CUSTOMER_DATA_CHECK' },
+                {
+                  MASTER: 'SAPLMEOUT',
+                  INCLUDE: 'MM06EF0C_CUSTOMER_DATA_CHECK',
+                },
+              ]
+            : [],
+      );
+      const answer = answerObject(
+        await runStored(
+          code(),
+          { modules: ['exit_sapmm06e_012', 'Z_NONE'] },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      assert.deepEqual(answer, {
+        modules: [
+          {
+            module: 'EXIT_SAPMM06E_012',
+            callers: [
+              { include: 'LMEOUTD32', programs: ['LMEOUTD32'] },
+              {
+                include: 'MM06EF0C_CUSTOMER_DATA_CHECK',
+                programs: ['SAPLMEOUT', 'SAPMM06E'],
+              },
+            ],
+          },
+          { module: 'Z_NONE', callers: [] },
+        ],
+        absent: ['Z_NONE'],
+      });
+      assert.deepEqual(server.statements, [
+        "SELECT name, include FROM cross WHERE type = 'F' AND name IN ( 'EXIT_SAPMM06E_012', 'Z_NONE' )",
+        "SELECT master, include FROM d010inc WHERE include IN ( 'LMEOUTD32', 'MM06EF0C_CUSTOMER_DATA_CHECK' )",
+      ]);
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('a short read claims no absence and says so in incomplete', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        (statement) => (statement.includes('FROM cross') ? CROSS_ROWS : []),
+        {},
+        1,
+      );
+      const answer = answerObject(
+        await runStored(code(), { modules: ['EXIT_SAPMM06E_012'] }, server),
+      );
+      assert.equal(answer.absent, undefined);
+      assert.deepEqual(answer.incomplete, [
+        'the cross-reference index (CROSS): 1 of the 2 rows SAP counts were read',
+      ]);
+    });
+
+    it('without the SQL read it says so, naming the parameter, and reads nothing else; a name it cannot take is refused before any call', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      await assert.rejects(
+        runStored(code(), { modules: ['EXIT_SAPMM06E_012'] }, server),
+        (error: Error) =>
+          error.message.includes('the cross-reference index (CROSS)') &&
+          error.message.includes('--enable-data-tools') &&
+          error.message.includes('nothing was created'),
+      );
+      assert.deepEqual(
+        server.calls.map((call) => call.name),
+        [SQL_TOOL[set]],
+      );
+      const refusals: Array<[JsonObject, RegExp]> = [
+        [{}, /modules must name a function module/],
+        [{ modules: [] }, /modules must name a function module/],
+        [{ modules: ["A' OR 1 = 1"] }, /must be a function module name/],
+      ];
+      for (const [args, words] of refusals) {
+        const refusedFirst = new WorkaroundServer(set, undefined, '', () => []);
+        await assert.rejects(runStored(code(), args, refusedFirst), words);
+        assert.deepEqual(refusedFirst.calls, []);
+      }
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
 // read-enhancements: the tables by SQL or a helper class, else ADT alone; the answer names its route
 
 const FACTS_URI = 'mcp-abap://transfer/facts-enhancement-calls';

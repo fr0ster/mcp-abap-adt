@@ -28,7 +28,6 @@ import type {
   HandlerContext,
   HandlerEntry,
 } from '../../../lib/handlers/interfaces';
-import { isJsonObject } from '../../../lib/json';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { corpusBody } from '../../helpers/adtCorpus';
@@ -232,13 +231,15 @@ describe('structured listing contracts', () => {
       const { answer } = await checkedAnswer(SearchObject.outputSchema, result);
       assert.equal(ctx.connection.requests.length, 1);
       if (detail === 'raw') {
-        assert.equal(answer.kind, 'raw');
+        assert.ok(answer.kind === 'raw' && 'document' in answer.data);
         assert.equal(answer.data.document, searchDocument);
       } else if (detail === 'terse') {
         assertTerseText(result);
       } else if (detail === 'medium') {
-        // The whole document, as the medium text carries it.
-        assert.ok(isJsonObject(assertMediumText(result)));
+        // The objects found, listed: the medium text, never the document.
+        const medium = assertMediumText(result);
+        assert.equal(typeof medium, 'string');
+        assert.ok(!String(medium).includes('objectReference'));
       } else {
         assert.ok(answer.kind === 'answer' && answer.detail === 'full');
         // The typed hits alone: the document is the text's, not repeated.

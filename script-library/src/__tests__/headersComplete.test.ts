@@ -86,7 +86,10 @@ describe('the shipped scripts’ headers', () => {
     };
     // The scripts that read by the SQL read alone: listed only where data
     // tools are served to scripts (owner, 2026-12-21).
-    const dataReads = new Set(['workaround/read-modifications']);
+    const dataReads = new Set([
+      'workaround/read-modifications',
+      'workaround/read-callers',
+    ]);
     for (const script of SHIPPED_SCRIPTS) {
       const header = parseHeader(script.code);
       assert.ok(!('problems' in header));

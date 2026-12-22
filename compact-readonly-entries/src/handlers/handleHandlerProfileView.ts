@@ -47,5 +47,8 @@ export async function handleHandlerProfileView(
     id: args.id,
     with_details: args.with_details,
     auto_drill_down_threshold: args.auto_drill_down_threshold,
+    name: args.name,
+    limit: args.limit,
+    offset: args.offset,
   });
 }

@@ -242,11 +242,6 @@ describe('Compact message class parity', () => {
     ['HandlerGet', { object_type: 'MESSAGE_CLASS', ...message }, 'msgno'],
     [
       'HandlerGet',
-      { object_type: 'MESSAGE_CLASS', ...parent, detail: 'full' },
-      'detail',
-    ],
-    [
-      'HandlerGet',
       { object_type: 'MESSAGE_CLASS', ...parent, version: 'inactive' },
       'version',
     ],

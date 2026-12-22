@@ -779,14 +779,18 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
 
 - **`index`**: the URI of a corpus index.
 - **`take`**: a list, each `{ unit | include, from?, to?, pattern? }`:
-  - `unit` — a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); `from` and `to` are
+  - `unit` — a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`,
+    `FUGR <group> / function <module>`), or its part's name alone (`RUN`, `<module>`) where one unit
+    of the corpus has it (a name several units share is refused with their ids); `from` and `to` are
     lines of the unit, counted from 1; to take lines by the numbers its resource shows, give `include`;
   - `include` — an include's name, with its namespace where it has one (`/NS/INC`), a class's local
     include by its kind (`definitions`, `implementations`, `macros`, `testclasses`), or its URI; `from`
     and `to` are lines of the include;
-  - `pattern` — a text a line must hold, case ignored (plain text, never a pattern language). With
-    `pattern` and neither `unit` nor `include`, every unit of the corpus is searched: the search of
-    code already read.
+  - `pattern` — a text a line must hold, case ignored (plain text, never a pattern language). Each
+    such line comes with its whole ABAP statement: from the statement's first line to its full stop
+    (a chained statement's too), so `PARAMETERS … MEMORY ID bil` comes with its `OBLIGATORY.` on the
+    next line. With `pattern` and neither `unit` nor `include`, every unit of the corpus is searched:
+    the search of code already read.
 - **`format`** (optional): `json` (the default) or `lines` — plain text, the shortest to read or
   quote: each excerpt a line `# <unit>`, then one line per line taken, `<INCLUDE>:<line> <text>`.
 - Example: `{ index: '<index_uri>', take: [{ unit: 'PROG ZMY_REPORT / event START-OF-SELECTION',
@@ -1085,14 +1089,14 @@ tools of this server, stopping at the first failed step.
 
 ### workaround
 
-Eleven scripts, each in a core and a compact version: `read-class-enhancement`, the worked example of
+Twelve scripts, each in a core and a compact version: `read-class-enhancement`, the worked example of
 the helper-class workaround (`mcp-abap://guide/workaround/helper-class` names it where the library
 serves it); `read-version-history`, the executable form of the version-history workaround
 (`mcp-abap://guide/workaround/version-history` names it where the library serves it);
 `read-application-logs` and `background-jobs` (named by `workaround/logs`), `read-documentation` and
 `read-sapscript-texts` (`workaround/texts`), `read-field-catalog` (`workaround/field-catalog`) and
 `read-transport-keys` (`workaround/transport-keys`), each named by its workaround where the library
-serves it; `read-screens`, the screens of programs; `read-modifications`, SAP's log of modifications; and `read-enhancements`, the implementations of BAdIs and customer exits. They are listed on premise on either set, `ro` included: the class tools are optional
+serves it; `read-screens`, the screens of programs; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; and `read-callers`, who calls function modules, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
 (`[CreateClass]` …, compact `[HandlerCreate]` …), a script that reads table rows uses the SQL read
 where it is served (`[GetSqlQuery]`, compact `[HandlerGetData]`), one that needs a function module
 calls it over RFC where the operator allows it (`@rfc [MODULE]`), and a helper class is created only
@@ -1502,6 +1506,26 @@ lower case (`prot_only` `X`: only logged, without upgrade support). Measured on 
 exit include changed without the Modification Assistant: `ALL` with `prot_only` `X`, and no mark in
 its source. `request` is absent where the log holds none, and `without_request` counts those
 changes. `absent` names each object, package or request asked for with no row in the log.
+
+#### read-callers
+
+Answers: who calls function modules — each include whose code calls a module (`CALL FUNCTION`,
+`CALL CUSTOMER-FUNCTION`) and the programs that include it — from SAP's cross-reference index
+(`CROSS`, type `F`; the programs from `D010INC`). Use it where the where-used list answers a module
+empty: for a customer exit (`EXIT_<program>_<number>`) SAP answers that its where-used list is
+unsupported (measured on premise: `EXIT_SAPMM06E_012`), while the index holds its two calls.
+
+It reads with the SQL read where it is served (`--enable-data-tools`); without it, it says so and
+reads nothing. It creates nothing.
+
+- **`modules`**: the function modules, by name; a group is never needed.
+- Example: `{ modules: ['EXIT_SAPMM06E_012'] }`.
+
+It returns `{ modules, absent?, incomplete? }`: each module `{ module, callers }`, each caller
+`{ include, programs }` — `programs` the programs that include it (a main program, a function
+group's `SAPL` program, a class pool), the include itself where no program includes it; `absent`
+names each module the index holds no call of; `incomplete` is there only where an SQL read served
+fewer rows than SAP counts.
 
 #### read-enhancements
 

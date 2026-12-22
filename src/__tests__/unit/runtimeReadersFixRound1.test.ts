@@ -286,6 +286,127 @@ describe('RuntimeGetProfilerTraceData', () => {
   });
 });
 
+describe('RuntimeGetProfilerTraceData: the window the caller asks for', () => {
+  const STATEMENTS = {
+    statements: [
+      { id: '1', index: 1, text: 'CALL METHOD ZCL_A=>RUN' },
+      {
+        id: '2',
+        index: 2,
+        text: 'WRITE',
+        callingProgram: { name: 'ZREPORT', uri: '/source/main#start=58' },
+      },
+      { id: '3', index: 3, text: 'CALL METHOD ZCL_B=>GO' },
+      { id: '4', index: 4, text: 'CALL METHOD zcl_a=>stop' },
+    ],
+  };
+  const window = async (args: Record<string, unknown>) => {
+    profiler = { read: mock.fn(async () => okResponse(STATEMENTS)) };
+    const result = await handleRuntimeGetProfilerTraceData(context as any, {
+      trace_id_or_uri: 'trace-1',
+      view: 'statements',
+      ...args,
+    });
+    return JSON.parse(result.content.map((part) => part.text).join(''));
+  };
+  const ids = (answer: any) =>
+    answer.payload.statements.map((statement: any) => statement.id);
+
+  it('without a window: every item, total and offset beside, no next_offset', async () => {
+    const answer = await window({});
+    assert.deepEqual(ids(answer), ['1', '2', '3', '4']);
+    assert.equal(answer.total, 4);
+    assert.equal(answer.offset, 0);
+    assert.equal(answer.next_offset, undefined);
+  });
+
+  it('limit and offset page the items; next_offset where more follows', async () => {
+    const first = await window({ limit: 2 });
+    assert.deepEqual(ids(first), ['1', '2']);
+    assert.equal(first.next_offset, 2);
+    const last = await window({ limit: 2, offset: first.next_offset });
+    assert.deepEqual(ids(last), ['3', '4']);
+    assert.equal(last.offset, 2);
+    assert.equal(last.next_offset, undefined);
+  });
+
+  it('name keeps the items whose text or calling program holds it, case ignored, before the page', async () => {
+    const answer = await window({ name: 'zcl_a=>' });
+    assert.deepEqual(ids(answer), ['1', '4']);
+    assert.equal(answer.total, 2);
+    const byProgram = await window({ name: 'zreport' });
+    assert.deepEqual(ids(byProgram), ['2']);
+  });
+
+  it('hit list by description and called program, database accesses by table', async () => {
+    profiler = {
+      read: mock.fn(async (_id: string, view: string) =>
+        okResponse(
+          view === 'hitlist'
+            ? {
+                entries: [
+                  { index: 1, description: 'Load Report ZREPORT' },
+                  {
+                    index: 2,
+                    description: 'Call M.',
+                    calledProgram: { name: 'ZCL_A' },
+                  },
+                ],
+              }
+            : {
+                accesses: [
+                  { index: 1, tableName: 'MARA' },
+                  {
+                    index: 2,
+                    tableName: 'VBAK',
+                    statement: 'SELECT * FROM VBAK',
+                  },
+                ],
+              },
+        ),
+      ),
+    };
+    const hits = JSON.parse(
+      (
+        await handleRuntimeGetProfilerTraceData(context as any, {
+          trace_id_or_uri: 'trace-1',
+          view: 'hitlist',
+          name: 'zcl_a',
+        })
+      ).content[0].text,
+    );
+    assert.deepEqual(
+      hits.payload.entries.map((entry: any) => entry.index),
+      [2],
+    );
+    const accesses = JSON.parse(
+      (
+        await handleRuntimeGetProfilerTraceData(context as any, {
+          trace_id_or_uri: 'trace-1',
+          view: 'db_accesses',
+          name: 'vbak',
+        })
+      ).content[0].text,
+    );
+    assert.deepEqual(
+      accesses.payload.accesses.map((access: any) => access.index),
+      [2],
+    );
+  });
+
+  it('offset without limit is refused and nothing is read', async () => {
+    const read = mock.fn(async () => okResponse(STATEMENTS));
+    profiler = { read };
+    const result = await handleRuntimeGetProfilerTraceData(context as any, {
+      trace_id_or_uri: 'trace-1',
+      view: 'statements',
+      offset: 2,
+    });
+    assert.equal(result.isError, true);
+    assert.equal(read.mock.callCount(), 0);
+  });
+});
+
 // ---------------------------------------------------------------------------
 
 describe('RuntimeAnalyzeProfilerTrace', () => {

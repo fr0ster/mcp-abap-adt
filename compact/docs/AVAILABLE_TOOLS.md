@@ -197,6 +197,7 @@ per request.
 - `include_subpackages` — search_source: recurse into subpackages (default true). package_tree: expand subpackages recursively (default true).
 - `object_filter` — search_source: glob applied to object names within each package (e.g. "Z*").
 - `object_types` — search_source: object types to scan, by main type: PROG (programs and program includes), FUGR, CLAS, INTF, DDLS, BDEF, DDLX, SRVD (default all of them).
+- `search_object_types` — search_object: several types at once, each one object_type takes: one search per type, the objects found answered together; give this or object_type.
 - `exclude_comments` — search_source: skip col-1 '*' and full-line '"' comment lines (default false).
 - `max_hits_per_object` — search_source: the most hits answered per object; absent, every hit.
 - `max_hits` — search_source: the most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. Absent, every object is read and every hit answered.
@@ -445,6 +446,9 @@ per request.
 - `id` — Optional statement/access id.
 - `with_details` — Include detailed payload.
 - `auto_drill_down_threshold` — Auto drill-down threshold.
+- `name` — Mode "raw": Keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.
+- `limit` — Mode "raw": Most items of the view in one page, after the name filter; absent, every item.
+- `offset` — Mode "raw": Zero-based position of the page in the items kept. Requires limit. Use next_offset from the previous page with the same filters.
 
 ### HandlerFeed
 

@@ -92,7 +92,7 @@
   },
   "SearchObject read-package-quick-search-mask @medium": {
     "isError": false,
-    "text": "{\"?xml\":{\"@\":{\"version\":\"1.0\",\"encoding\":\"utf-8\"}},\"adtcore:objectReferences\":{\"adtcore:objectReference\":[{\"@\":{\"adtcore:uri\":\"/sap/bc/adt/packages/test_mcp_shr_pkg\",\"adtcore:type\":\"DEVC/K\",\"adtcore:name\":\"TEST_MCP_SHR_PKG\",\"adtcore:packageName\":\"TEST_MCP_SHR_PKG\",\"adtcore:description\":\"Shared test dependencies package\"}}],\"@\":{\"xmlns:adtcore\":\"http://www.sap.com/adt/core\"}}}",
+    "text": "# objects 1\n# unidentified 0\n# by_type DEVC/K objects 1 usage_rows 1 unidentified 0\nname\ttype\tdescription\tpackage\turi\nTEST_MCP_SHR_PKG\tDEVC/K\tShared test dependencies package\tTEST_MCP_SHR_PKG\t/sap/bc/adt/packages/test_mcp_shr_pkg",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -120,7 +120,7 @@
   },
   "SearchObject two hits @medium": {
     "isError": false,
-    "text": "{\"?xml\":{\"@\":{\"version\":\"1.0\",\"encoding\":\"utf-8\"}},\"adtcore:objectReferences\":{\"adtcore:objectReference\":[{\"@\":{\"adtcore:uri\":\"/sap/bc/adt/oo/classes/zcl_one\",\"adtcore:type\":\"CLAS/OC\",\"adtcore:name\":\"ZCL_ONE\",\"adtcore:packageName\":\"ZPKG\",\"adtcore:description\":\"one & only\"}},{\"@\":{\"adtcore:uri\":\"/sap/bc/adt/enhancements/enhoxhh/zenh_two\",\"adtcore:type\":\"ENHO/XHH\",\"adtcore:name\":\"ZENH_TWO\",\"adtcore:description\":\"\"}}],\"@\":{\"xmlns:adtcore\":\"http://www.sap.com/adt/core\"}}}",
+    "text": "# objects 2\n# unidentified 0\n# by_type CLAS/OC objects 1 usage_rows 1 unidentified 0\n# by_type ENHO/XHH objects 1 usage_rows 1 unidentified 0\nname\ttype\tdescription\tpackage\turi\nZCL_ONE\tCLAS/OC\tone & only\tZPKG\t/sap/bc/adt/oo/classes/zcl_one\nZENH_TWO\tENHO/XHH\t\t\t/sap/bc/adt/enhancements/enhoxhh/zenh_two",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -148,7 +148,7 @@
   },
   "SearchObject no hit @medium": {
     "isError": false,
-    "text": "",
+    "text": "# objects 0\n# unidentified 0",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -176,7 +176,7 @@
   },
   "SearchObject cloud read-package-quick-search-mask @medium": {
     "isError": false,
-    "text": "{\"?xml\":{\"@\":{\"version\":\"1.0\",\"encoding\":\"utf-8\"}},\"adtcore:objectReferences\":{\"adtcore:objectReference\":[{\"@\":{\"adtcore:uri\":\"/sap/bc/adt/packages/test_mcp_shr_pkg\",\"adtcore:type\":\"DEVC/K\",\"adtcore:name\":\"TEST_MCP_SHR_PKG\",\"adtcore:packageName\":\"TEST_MCP_SHR_PKG\",\"adtcore:description\":\"Shared test dependencies package\"}}],\"@\":{\"xmlns:adtcore\":\"http://www.sap.com/adt/core\"}}}",
+    "text": "# objects 1\n# unidentified 0\n# by_type DEVC/K objects 1 usage_rows 1 unidentified 0\nname\ttype\tdescription\tpackage\turi\nTEST_MCP_SHR_PKG\tDEVC/K\tShared test dependencies package\tTEST_MCP_SHR_PKG\t/sap/bc/adt/packages/test_mcp_shr_pkg",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -204,7 +204,7 @@
   },
   "SearchObject cloud two hits @medium": {
     "isError": false,
-    "text": "{\"?xml\":{\"@\":{\"version\":\"1.0\",\"encoding\":\"utf-8\"}},\"adtcore:objectReferences\":{\"adtcore:objectReference\":[{\"@\":{\"adtcore:uri\":\"/sap/bc/adt/oo/classes/zcl_one\",\"adtcore:type\":\"CLAS/OC\",\"adtcore:name\":\"ZCL_ONE\",\"adtcore:packageName\":\"ZPKG\",\"adtcore:description\":\"one & only\"}},{\"@\":{\"adtcore:uri\":\"/sap/bc/adt/enhancements/enhoxhh/zenh_two\",\"adtcore:type\":\"ENHO/XHH\",\"adtcore:name\":\"ZENH_TWO\",\"adtcore:description\":\"\"}}],\"@\":{\"xmlns:adtcore\":\"http://www.sap.com/adt/core\"}}}",
+    "text": "# objects 2\n# unidentified 0\n# by_type CLAS/OC objects 1 usage_rows 1 unidentified 0\n# by_type ENHO/XHH objects 1 usage_rows 1 unidentified 0\nname\ttype\tdescription\tpackage\turi\nZCL_ONE\tCLAS/OC\tone & only\tZPKG\t/sap/bc/adt/oo/classes/zcl_one\nZENH_TWO\tENHO/XHH\t\t\t/sap/bc/adt/enhancements/enhoxhh/zenh_two",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -232,7 +232,7 @@
   },
   "SearchObject cloud no hit @medium": {
     "isError": false,
-    "text": "",
+    "text": "# objects 0\n# unidentified 0",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -260,7 +260,7 @@
   },
   "SearchObject cloud a numeric character reference @medium": {
     "isError": false,
-    "text": "{\"?xml\":{\"@\":{\"version\":\"1.0\",\"encoding\":\"utf-8\"}},\"adtcore:objectReferences\":{\"adtcore:objectReference\":[{\"@\":{\"adtcore:uri\":\"/sap/bc/adt/oo/classes/zcl_amp\",\"adtcore:type\":\"CLAS/OC\",\"adtcore:name\":\"ZCL_AMP\",\"adtcore:packageName\":\"ZPKG\",\"adtcore:description\":\"this & that\"}}],\"@\":{\"xmlns:adtcore\":\"http://www.sap.com/adt/core\"}}}",
+    "text": "# objects 1\n# unidentified 0\n# by_type CLAS/OC objects 1 usage_rows 1 unidentified 0\nname\ttype\tdescription\tpackage\turi\nZCL_AMP\tCLAS/OC\tthis & that\tZPKG\t/sap/bc/adt/oo/classes/zcl_amp",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -288,7 +288,7 @@
   },
   "SearchObject a numeric character reference @medium": {
     "isError": false,
-    "text": "{\"?xml\":{\"@\":{\"version\":\"1.0\",\"encoding\":\"utf-8\"}},\"adtcore:objectReferences\":{\"adtcore:objectReference\":[{\"@\":{\"adtcore:uri\":\"/sap/bc/adt/oo/classes/zcl_amp\",\"adtcore:type\":\"CLAS/OC\",\"adtcore:name\":\"ZCL_AMP\",\"adtcore:packageName\":\"ZPKG\",\"adtcore:description\":\"this & that\"}}],\"@\":{\"xmlns:adtcore\":\"http://www.sap.com/adt/core\"}}}",
+    "text": "# objects 1\n# unidentified 0\n# by_type CLAS/OC objects 1 usage_rows 1 unidentified 0\nname\ttype\tdescription\tpackage\turi\nZCL_AMP\tCLAS/OC\tthis & that\tZPKG\t/sap/bc/adt/oo/classes/zcl_amp",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]

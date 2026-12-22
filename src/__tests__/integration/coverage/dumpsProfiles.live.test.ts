@@ -272,7 +272,9 @@ liveSuite(['onprem', 'cloud'], 'Compact dumps and profiles', () => {
       action: 'list',
       feed_type: 'gateway_errors',
       top: 1,
-      detail: 'medium',
+      // full: the entries as JSON; terse and medium answer the Gateway
+      // errors as one tab-separated row each (RuntimeFeedHandlers reads that)
+      detail: 'full',
     });
     const [newest] = entriesOf('HandlerFeed', listed);
     const given = member(newest, 'detailUri');

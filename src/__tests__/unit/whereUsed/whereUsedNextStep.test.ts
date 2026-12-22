@@ -8,8 +8,9 @@
  *   at every level, where that script is listed; else nothing is added;
  * - one message of a message class (`MSAG/NN`, `<class>|<number>`, 34.8.0)
  *   is a where-used of its own: SAP's list of that message, answered like
- *   any where-used at every level, with no `next`; a name that is no
- *   message is refused before any request.
+ *   any where-used at every level, with no `next`; a name without its
+ *   class or its number is refused before any request, any other number
+ *   goes to SAP as given (adt-clients 49.4.4) and SAP answers.
  *
  * A pointer only: the tool reads no table. Replayed over a recording
  * connection: real adt-clients code, no SAP.
@@ -293,7 +294,7 @@ describe('GetWhereUsed: one message of a message class (MSAG/NN, CLASS|NUMBER)',
   });
 
   it('a name that is no message is refused before any request', async () => {
-    for (const name of ['FE', 'FE|', '|752', 'FE|7520', 'FE|7a', 'FE|7|5']) {
+    for (const name of ['FE', 'FE|', '|752']) {
       const { result, connection } = await called(
         { object_name: name, object_type: 'MSAG/NN' },
         [],
@@ -301,6 +302,24 @@ describe('GetWhereUsed: one message of a message class (MSAG/NN, CLASS|NUMBER)',
       );
       assert.equal(result.isError, true, name);
       assert.deepEqual(connection.requests, [], name);
+    }
+  });
+
+  it('any other number goes to SAP as given, and SAP answers', async () => {
+    for (const [name, uri] of [
+      ['FE|7520', '/sap/bc/adt/messageclass/fe/messages/7520'],
+      ['FE|7a', '/sap/bc/adt/messageclass/fe/messages/7a'],
+      ['FE|7|5', '/sap/bc/adt/messageclass/fe/messages/7%7C5'],
+    ] as const) {
+      const { connection } = await called(
+        { object_name: name, object_type: 'MSAG/NN' },
+        [MESSAGE_USES],
+        [READ_CALLERS_URI],
+      );
+      assert.ok(
+        connection.requests.some((request) => asksOf(request, uri)),
+        `${name}: ${JSON.stringify(connection.requests)}`,
+      );
     }
   });
 

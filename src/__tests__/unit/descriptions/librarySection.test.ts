@@ -345,6 +345,35 @@ describe('the run tools of every binary list the served library scripts', () => 
     }
   });
 
+  it('words of a caller or message task find read-callers, on core and compact (the bench, round 2)', async () => {
+    const callers = 'mcp-abap://library/workaround/read-callers.js';
+    // The workaround scripts are listed on a server that states on premise.
+    const previous = process.env.SAP_SYSTEM_TYPE;
+    process.env.SAP_SYSTEM_TYPE = 'onprem';
+    try {
+      for (const toolSet of [tinyToolSet, toolSets.stdio.compact]) {
+        const { client } = await clientOf(toolSet, true);
+        clients.push(client);
+        for (const query of [
+          'customer exit',
+          'exit callers',
+          'where-used function module',
+          'message where used',
+          'who calls',
+        ]) {
+          const { scripts } = await found(client, { query });
+          assert.ok(
+            scripts.some(({ uri }) => uri === callers),
+            `${query}: ${JSON.stringify(scripts.map(({ uri }) => uri))}`,
+          );
+        }
+      }
+    } finally {
+      if (previous === undefined) delete process.env.SAP_SYSTEM_TYPE;
+      else process.env.SAP_SYSTEM_TYPE = previous;
+    }
+  });
+
   it('a script found by its name alone carries its args in words and how it works; several carry neither', async () => {
     const uri = 'mcp-abap://library/analysis/corpus.js';
     for (const toolSet of [tinyToolSet, toolSets.stdio.compact]) {

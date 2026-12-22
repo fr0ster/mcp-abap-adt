@@ -5713,7 +5713,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-callers',
         description:
-          "Reads who calls function modules from SAP's cross-reference index (CROSS), for a module SAP's where-used list refuses; stores each module in a session resource, returns the index and counts.",
+          "Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit or takes a message class alone: the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
         input: {
           types: ['object'],
           properties: [
@@ -5723,27 +5723,59 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 types: ['array'],
                 items: { types: ['string'] },
                 description:
-                  'The function modules, by name (a group is never needed).',
+                  'With modules: the function modules, by name (a group is never needed).',
+              },
+            },
+            {
+              name: 'messages',
+              schema: {
+                types: ['array'],
+                items: {
+                  types: ['object'],
+                  properties: [
+                    { name: 'class', schema: { types: ['string'] } },
+                    {
+                      name: 'number',
+                      schema: { types: ['integer', 'string'] },
+                    },
+                  ],
+                  required: ['class', 'number'],
+                },
+                description:
+                  'With messages: the messages, each { class, number }: its message class and its number (up to three digits).',
               },
             },
           ],
-          required: ['modules'],
+          anyOf: [{ required: ['modules'] }, { required: ['messages'] }],
           description:
-            "Reads the callers of function modules from SAP's cross-reference index (table CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module, with the programs that include it (D010INC). Use it where the where-used list answers a module empty, a customer exit (EXIT_<program>_<number>) above all, for which SAP answers that its where-used list is unsupported. A call by a name held in a variable is a call the index does not name the module of. Creates nothing.",
+            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and for where one message is sent, which the where-used list of its message class answers for the whole class. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. Creates nothing.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the callers of function modules from SAP's cross-reference index (table CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module, with the programs that include it (D010INC). Use it where the where-used list answers a module empty, a customer exit (EXIT_<program>_<number>) above all, for which SAP answers that its where-used list is unsupported. A call by a name held in a variable is a call the index does not name the module of. Creates nothing.",
+            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and for where one message is sent, which the where-used list of its message class answers for the whole class. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. Creates nothing.",
           properties: {
             modules: {
               type: 'array',
               items: { type: 'string' },
               description:
-                'The function modules, by name (a group is never needed).',
+                'With modules: the function modules, by name (a group is never needed).',
+            },
+            messages: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  class: { type: 'string' },
+                  number: { type: ['integer', 'string'] },
+                },
+                required: ['class', 'number'],
+              },
+              description:
+                'With messages: the messages, each { class, number }: its message class and its number (up to three digits).',
             },
           },
-          required: ['modules'],
+          anyOf: [{ required: ['modules'] }, { required: ['messages'] }],
         },
         output: {
           types: ['object'],
@@ -5759,12 +5791,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], absent?, incomplete? }: each module asked for with each include whose code calls it, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; absent names each module the index holds no call of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], absent?, incomplete? }: each module asked for with each include whose code calls it, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; absent names each module the index holds no call of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -5780,7 +5812,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         tags: [
           {
             name: 'purpose',
-            text: "Reads who calls function modules from SAP's cross-reference index, customer exits included: each calling include and its programs.",
+            text: "Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.",
           },
           { name: 'calls', text: 'GetSqlQuery' },
           { name: 'calls', text: 'WriteResource' },
@@ -5800,7 +5832,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       rfcWrites: [],
       tables: ['CROSS', 'D010INC'],
       purpose:
-        "Reads who calls function modules from SAP's cross-reference index, customer exits included: each calling include and its programs.",
+        "Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.",
       routes: [{ name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] }],
       kind: 'onprem',
       set: 'core',
@@ -5809,10 +5841,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-callers.js',
       signature:
-        "read-callers(modules: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules from SAP's cross-reference index (CROSS), for a module SAP's where-used list refuses; stores each module in a session resource, returns the index and counts.",
-      bytes: 15583,
+        "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit or takes a message class alone: the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
+      bytes: 19740,
       block:
-        "## read-callers\n\nReads who calls function modules from SAP's cross-reference index, customer exits included: each calling include and its programs.\n\nAnswers: who calls function modules — each calling include and the programs that include it — from\nSAP's cross-reference index (`CROSS`). Use it where the where-used list answers a function module\nempty, a customer exit (`EXIT_<program>_<number>`) above all, whose where-used list SAP answers as\nunsupported.\n\n- Args: modules: string[]",
+        "## read-callers\n\nReads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.\n\nAnswers: who calls function modules and where messages are sent — each calling include and the\nprograms that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a\ncustomer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and for\nwhere one message is sent, which the where-used list of its message class answers for the whole\nclass.\n\n- Args: modules?: string[] (with modules), messages?: { class: string, number: integer|string }[] (with messages); give modules, or messages",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-callers.js', args: { modules } })`",
@@ -6039,7 +6071,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   required: ['id', 'object'],
                 },
                 description:
-                  'The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).',
+                  'The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key where it differs from the top-level language, type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).',
               },
             },
             {
@@ -6059,7 +6091,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   required: ['class', 'number'],
                 },
                 description:
-                  'Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>.',
+                  'Message long texts, each { class, number, language? }: the message class and the message number, language where it differs from the top-level language; read as the document NA <class><number>.',
               },
             },
             {
@@ -6067,10 +6099,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               schema: {
                 types: ['string'],
                 description:
-                  'The one-letter SAP language key of every document that names none.',
+                  'The one-letter SAP language key (E, D, …) the documents and messages are read in; one that names its own language is read in that one.',
               },
             },
           ],
+          required: ['language'],
           anyOf: [{ required: ['documents'] }, { required: ['messages'] }],
           description:
             "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RDO_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
@@ -6093,7 +6126,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 required: ['id', 'object'],
               },
               description:
-                'The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).',
+                'The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key where it differs from the top-level language, type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).',
             },
             messages: {
               type: 'array',
@@ -6107,14 +6140,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 required: ['class', 'number'],
               },
               description:
-                'Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>.',
+                'Message long texts, each { class, number, language? }: the message class and the message number, language where it differs from the top-level language; read as the document NA <class><number>.',
             },
             language: {
               type: 'string',
               description:
-                'The one-letter SAP language key of every document that names none.',
+                'The one-letter SAP language key (E, D, …) the documents and messages are read in; one that names its own language is read in that one.',
             },
           },
+          required: ['language'],
           anyOf: [{ required: ['documents'] }, { required: ['messages'] }],
         },
         output: {
@@ -6203,15 +6237,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-documentation.js',
       signature:
-        'read-documentation(documents?: {…}[], messages?: {…}[], language?; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 29739,
+        'read-documentation(documents?: {…}[], messages?: {…}[], language; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
+      bytes: 30154,
       block:
-        "## read-documentation\n\nReads object documentation and message long texts (SE61), the newest active version of each.\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — each document's newest\nactive version, in SAP's ITF.\n\n- Args: documents?: { id: string, object: string, language?: string, type?: \"E\"|\"T\" }[], messages?: { class: string, number: integer|string, language?: string }[], language?: string; give documents, or messages",
+        "## read-documentation\n\nReads object documentation and message long texts (SE61), the newest active version of each.\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — each document's newest\nactive version, in SAP's ITF.\n\n- Args: documents?: { id: string, object: string, language?: string, type?: \"E\"|\"T\" }[], messages?: { class: string, number: integer|string, language?: string }[], language: string; give documents, or messages",
       run: {
         model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { documents } })`",
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { language } })`",
         script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { documents } })`",
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { language } })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'read-documentation' })`",
@@ -6275,12 +6309,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { required: ['facts'] },
           ],
           description:
-            "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR. helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+            "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold (its callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR. helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+            "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold (its callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
           properties: {
             badis: {
               type: 'array',
@@ -6339,12 +6373,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'route',
           ],
           description:
-            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement and project of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement and project of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -6372,7 +6406,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         tags: [
           {
             name: 'purpose',
-            text: 'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits and projects of customer exits.',
+            text: 'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.',
           },
           { name: 'calls', text: '[CreateClass]' },
           { name: 'calls', text: '[UpdateClass]' },
@@ -6397,7 +6431,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'kind', text: 'onprem' },
           {
             name: 'tables',
-            text: 'BADI_SPOT, ENHHEADER, MODACT, MODSAP, SXC_EXIT',
+            text: 'BADI_IMPL, BADI_MAIN, BADI_SPOT, CROSS, D010INC, ENHHEADER, ENHOBJ, MODACT, MODATTR, MODSAP, SXC_ATTR, SXC_CLASS, SXC_EXIT, SXS_ATTR, SXS_INTER',
           },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
@@ -6426,9 +6460,25 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       rfc: [],
       rfcWhenAllowed: [],
       rfcWrites: [],
-      tables: ['BADI_SPOT', 'ENHHEADER', 'MODACT', 'MODSAP', 'SXC_EXIT'],
+      tables: [
+        'BADI_IMPL',
+        'BADI_MAIN',
+        'BADI_SPOT',
+        'CROSS',
+        'D010INC',
+        'ENHHEADER',
+        'ENHOBJ',
+        'MODACT',
+        'MODATTR',
+        'MODSAP',
+        'SXC_ATTR',
+        'SXC_CLASS',
+        'SXC_EXIT',
+        'SXS_ATTR',
+        'SXS_INTER',
+      ],
       purpose:
-        'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits and projects of customer exits.',
+        'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
@@ -6452,9 +6502,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-enhancements.js',
       signature:
         'read-enhancements(badis?: (string|object)[], classic?: (string|object)[], functions?: string[], facts?; give badis, or classic, or functions, or facts) → { stored_in: string, resources, next, counts, stored: integer, refused, route: "sql"|"helper-class"|"adt", absent, gaps, incomplete, class_name: string, deleted: boolean, delete_failed: string } — Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
-      bytes: 48394,
+      bytes: 50246,
       block:
-        '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits and projects of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
+        '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-enhancements.js', args: { badis } })`",
@@ -8264,7 +8314,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-callers',
         description:
-          "Reads who calls function modules from SAP's cross-reference index (CROSS), for a module SAP's where-used list refuses; stores each module in a session resource, returns the index and counts.",
+          "Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit or takes a message class alone: the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
         input: {
           types: ['object'],
           properties: [
@@ -8274,27 +8324,59 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 types: ['array'],
                 items: { types: ['string'] },
                 description:
-                  'The function modules, by name (a group is never needed).',
+                  'With modules: the function modules, by name (a group is never needed).',
+              },
+            },
+            {
+              name: 'messages',
+              schema: {
+                types: ['array'],
+                items: {
+                  types: ['object'],
+                  properties: [
+                    { name: 'class', schema: { types: ['string'] } },
+                    {
+                      name: 'number',
+                      schema: { types: ['integer', 'string'] },
+                    },
+                  ],
+                  required: ['class', 'number'],
+                },
+                description:
+                  'With messages: the messages, each { class, number }: its message class and its number (up to three digits).',
               },
             },
           ],
-          required: ['modules'],
+          anyOf: [{ required: ['modules'] }, { required: ['messages'] }],
           description:
-            "Reads the callers of function modules from SAP's cross-reference index (table CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module, with the programs that include it (D010INC). Use it where the where-used list answers a module empty, a customer exit (EXIT_<program>_<number>) above all, for which SAP answers that its where-used list is unsupported. A call by a name held in a variable is a call the index does not name the module of. Creates nothing.",
+            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and for where one message is sent, which the where-used list of its message class answers for the whole class. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. Creates nothing.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the callers of function modules from SAP's cross-reference index (table CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module, with the programs that include it (D010INC). Use it where the where-used list answers a module empty, a customer exit (EXIT_<program>_<number>) above all, for which SAP answers that its where-used list is unsupported. A call by a name held in a variable is a call the index does not name the module of. Creates nothing.",
+            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and for where one message is sent, which the where-used list of its message class answers for the whole class. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. Creates nothing.",
           properties: {
             modules: {
               type: 'array',
               items: { type: 'string' },
               description:
-                'The function modules, by name (a group is never needed).',
+                'With modules: the function modules, by name (a group is never needed).',
+            },
+            messages: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  class: { type: 'string' },
+                  number: { type: ['integer', 'string'] },
+                },
+                required: ['class', 'number'],
+              },
+              description:
+                'With messages: the messages, each { class, number }: its message class and its number (up to three digits).',
             },
           },
-          required: ['modules'],
+          anyOf: [{ required: ['modules'] }, { required: ['messages'] }],
         },
         output: {
           types: ['object'],
@@ -8310,12 +8392,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], absent?, incomplete? }: each module asked for with each include whose code calls it, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; absent names each module the index holds no call of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], absent?, incomplete? }: each module asked for with each include whose code calls it, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; absent names each module the index holds no call of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -8331,7 +8413,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         tags: [
           {
             name: 'purpose',
-            text: "Reads who calls function modules from SAP's cross-reference index, customer exits included: each calling include and its programs.",
+            text: "Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.",
           },
           { name: 'calls', text: 'HandlerGetData' },
           { name: 'calls', text: 'WriteResource' },
@@ -8351,7 +8433,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       rfcWrites: [],
       tables: ['CROSS', 'D010INC'],
       purpose:
-        "Reads who calls function modules from SAP's cross-reference index, customer exits included: each calling include and its programs.",
+        "Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.",
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
       ],
@@ -8362,10 +8444,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-callers.js',
       signature:
-        "read-callers(modules: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules from SAP's cross-reference index (CROSS), for a module SAP's where-used list refuses; stores each module in a session resource, returns the index and counts.",
-      bytes: 15596,
+        "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit or takes a message class alone: the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
+      bytes: 19753,
       block:
-        "## read-callers\n\nReads who calls function modules from SAP's cross-reference index, customer exits included: each calling include and its programs.\n\nAnswers: who calls function modules — each calling include and the programs that include it — from\nSAP's cross-reference index (`CROSS`). Use it where the where-used list answers a function module\nempty, a customer exit (`EXIT_<program>_<number>`) above all, whose where-used list SAP answers as\nunsupported.\n\n- Args: modules: string[]",
+        "## read-callers\n\nReads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.\n\nAnswers: who calls function modules and where messages are sent — each calling include and the\nprograms that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a\ncustomer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and for\nwhere one message is sent, which the where-used list of its message class answers for the whole\nclass.\n\n- Args: modules?: string[] (with modules), messages?: { class: string, number: integer|string }[] (with messages); give modules, or messages",
       run: {
         model:
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-callers.js', args: { modules } })`",
@@ -8597,7 +8679,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   required: ['id', 'object'],
                 },
                 description:
-                  'The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).',
+                  'The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key where it differs from the top-level language, type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).',
               },
             },
             {
@@ -8617,7 +8699,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   required: ['class', 'number'],
                 },
                 description:
-                  'Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>.',
+                  'Message long texts, each { class, number, language? }: the message class and the message number, language where it differs from the top-level language; read as the document NA <class><number>.',
               },
             },
             {
@@ -8625,10 +8707,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               schema: {
                 types: ['string'],
                 description:
-                  'The one-letter SAP language key of every document that names none.',
+                  'The one-letter SAP language key (E, D, …) the documents and messages are read in; one that names its own language is read in that one.',
               },
             },
           ],
+          required: ['language'],
           anyOf: [{ required: ['documents'] }, { required: ['messages'] }],
           description:
             "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RDO_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
@@ -8651,7 +8734,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 required: ['id', 'object'],
               },
               description:
-                'The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).',
+                'The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key where it differs from the top-level language, type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).',
             },
             messages: {
               type: 'array',
@@ -8665,14 +8748,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 required: ['class', 'number'],
               },
               description:
-                'Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>.',
+                'Message long texts, each { class, number, language? }: the message class and the message number, language where it differs from the top-level language; read as the document NA <class><number>.',
             },
             language: {
               type: 'string',
               description:
-                'The one-letter SAP language key of every document that names none.',
+                'The one-letter SAP language key (E, D, …) the documents and messages are read in; one that names its own language is read in that one.',
             },
           },
+          required: ['language'],
           anyOf: [{ required: ['documents'] }, { required: ['messages'] }],
         },
         output: {
@@ -8763,15 +8847,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-documentation.js',
       signature:
-        'read-documentation(documents?: {…}[], messages?: {…}[], language?; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 30636,
+        'read-documentation(documents?: {…}[], messages?: {…}[], language; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
+      bytes: 31051,
       block:
-        "## read-documentation\n\nReads object documentation and message long texts (SE61), the newest active version of each.\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — each document's newest\nactive version, in SAP's ITF.\n\n- Args: documents?: { id: string, object: string, language?: string, type?: \"E\"|\"T\" }[], messages?: { class: string, number: integer|string, language?: string }[], language?: string; give documents, or messages",
+        "## read-documentation\n\nReads object documentation and message long texts (SE61), the newest active version of each.\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — each document's newest\nactive version, in SAP's ITF.\n\n- Args: documents?: { id: string, object: string, language?: string, type?: \"E\"|\"T\" }[], messages?: { class: string, number: integer|string, language?: string }[], language: string; give documents, or messages",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { documents } })`",
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { language } })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { documents } })`",
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { language } })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'read-documentation' })`",
@@ -8835,12 +8919,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { required: ['facts'] },
           ],
           description:
-            "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR. helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+            "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold (its callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR. helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+            "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold (its callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
           properties: {
             badis: {
               type: 'array',
@@ -8899,12 +8983,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'route',
           ],
           description:
-            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement and project of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement and project of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -8932,7 +9016,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         tags: [
           {
             name: 'purpose',
-            text: 'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits and projects of customer exits.',
+            text: 'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.',
           },
           { name: 'calls', text: '[HandlerCreate]' },
           { name: 'calls', text: '[HandlerLock]' },
@@ -8955,7 +9039,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'kind', text: 'onprem' },
           {
             name: 'tables',
-            text: 'BADI_SPOT, ENHHEADER, MODACT, MODSAP, SXC_EXIT',
+            text: 'BADI_IMPL, BADI_MAIN, BADI_SPOT, CROSS, D010INC, ENHHEADER, ENHOBJ, MODACT, MODATTR, MODSAP, SXC_ATTR, SXC_CLASS, SXC_EXIT, SXS_ATTR, SXS_INTER',
           },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
@@ -8985,9 +9069,25 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       rfc: [],
       rfcWhenAllowed: [],
       rfcWrites: [],
-      tables: ['BADI_SPOT', 'ENHHEADER', 'MODACT', 'MODSAP', 'SXC_EXIT'],
+      tables: [
+        'BADI_IMPL',
+        'BADI_MAIN',
+        'BADI_SPOT',
+        'CROSS',
+        'D010INC',
+        'ENHHEADER',
+        'ENHOBJ',
+        'MODACT',
+        'MODATTR',
+        'MODSAP',
+        'SXC_ATTR',
+        'SXC_CLASS',
+        'SXC_EXIT',
+        'SXS_ATTR',
+        'SXS_INTER',
+      ],
       purpose:
-        'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits and projects of customer exits.',
+        'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
@@ -9007,9 +9107,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-enhancements.js',
       signature:
         'read-enhancements(badis?: (string|object)[], classic?: (string|object)[], functions?: string[], facts?; give badis, or classic, or functions, or facts) → { stored_in: string, resources, next, counts, stored: integer, refused, route: "sql"|"helper-class"|"adt", absent, gaps, incomplete, class_name: string, deleted: boolean, delete_failed: string } — Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
-      bytes: 49400,
+      bytes: 51252,
       block:
-        '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits and projects of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
+        '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
       run: {
         model:
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-enhancements.js', args: { badis } })`",

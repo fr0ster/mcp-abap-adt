@@ -139,6 +139,12 @@ export const WhereUsedQuery = z.object({
   items: z.array(WhereUsedRecord),
   ...ListingFields,
   result_description: z.string().optional(),
+  next: z
+    .string()
+    .optional()
+    .describe(
+      'Where a function module has no usage listed: the library script that reads its callers, with its args.',
+    ),
   enable_all_types: z.boolean().optional(),
   enable_only_types: z.array(z.string()).optional(),
   disable_types: z.array(z.string()).optional(),

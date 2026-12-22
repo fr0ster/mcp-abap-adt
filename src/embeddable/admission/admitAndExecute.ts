@@ -283,7 +283,22 @@ export interface CallSite {
     readBuffer(): Pick<HandlerContext, 'readBuffer'>;
     readonly longSession: LongSessionPort | undefined;
     readonly sessionFiles: LeftoverSessions | undefined;
+    /**
+     * The resource port of the call (the instance's store and providers),
+     * so a tool may name a library script only where it is listed; absent
+     * where the site serves no resources.
+     */
+    resources?(signal: AbortSignal): HandlerContext['resources'];
   };
+}
+
+/** The call's resource port as a context field, where the site serves resources. */
+function resourcesOf(
+  parts: CallSite['handlerParts'],
+  signal: AbortSignal,
+): Pick<HandlerContext, 'resources'> {
+  const resources = parts.resources?.(signal);
+  return resources === undefined ? {} : { resources };
 }
 
 /**
@@ -740,6 +755,7 @@ async function runCall(
       ...(parts.sessionFiles !== undefined
         ? { sessionFiles: parts.sessionFiles }
         : {}),
+      ...resourcesOf(parts, signal),
     };
 
     // NOTE: Always await the handler result to ensure we get the resolved

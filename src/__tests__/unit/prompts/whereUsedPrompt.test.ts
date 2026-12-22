@@ -105,7 +105,7 @@ describe('the texts (spec §2.4)', () => {
     [
       'core',
       coreOnprem,
-      "object_name: Name of the ABAP object (with object_type; or give objects). A function module as 'GROUP|FM_NAME' (function group, pipe, module) or its name alone: then the group the repository search names. A static list: a use by a name held in a variable is not listed.",
+      "object_name: Name of the ABAP object (with object_type; or give objects). A function module as 'GROUP|FM_NAME' (function group, pipe, module) or its name alone: then the group the repository search names. A message class by its name alone: its list answers for all its messages. A static list: a use by a name held in a variable is not listed.",
     ],
     [
       'compact',

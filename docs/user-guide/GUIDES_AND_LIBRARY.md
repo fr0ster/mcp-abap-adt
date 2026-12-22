@@ -1096,7 +1096,7 @@ serves it); `read-version-history`, the executable form of the version-history w
 `read-application-logs` and `background-jobs` (named by `workaround/logs`), `read-documentation` and
 `read-sapscript-texts` (`workaround/texts`), `read-field-catalog` (`workaround/field-catalog`) and
 `read-transport-keys` (`workaround/transport-keys`), each named by its workaround where the library
-serves it; `read-screens`, the screens of programs; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; and `read-callers`, who calls function modules, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
+serves it; `read-screens`, the screens of programs; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; and `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
 (`[CreateClass]` …, compact `[HandlerCreate]` …), a script that reads table rows uses the SQL read
 where it is served (`[GetSqlQuery]`, compact `[HandlerGetData]`), one that needs a function module
 calls it over RFC where the operator allows it (`@rfc [MODULE]`), and a helper class is created only
@@ -1270,13 +1270,15 @@ is answered `missing`.
 
 - **`documents`** (optional): each `{ id, object, language?, type? }` — `id` the document class (`DE`
   data element, `FU` function module, `CL` class, `NA` message long text, …), `object` its name as
-  SE61 keeps it, `language` a one-letter SAP language key, `type` `E` or `T`. Without a `type` the
+  SE61 keeps it, `language` a one-letter SAP language key where it differs from the top-level one, `type` `E` or `T`. Without a `type` the
   route decides: the SQL read takes the newest active version of either type (`E` before `T` in the
   same version), the helper class reads `E`, as `DOCU_GET` does by default — a document with a `T`
   version only is found by SQL alone, so name the type where it matters.
 - **`messages`** (optional): message long texts, each `{ class, number, language? }`; read as the
   document `NA` `<class><number>`.
-- **`language`** (optional): the one-letter SAP language key of every document that names none.
+- **`language`** (required): the one-letter SAP language key the documents and messages are read in;
+  one that names its own `language` is read in that one. There is no default: a run without it is
+  refused before it starts.
 - Example: `{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }`.
 
 It returns `{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }`: each document
@@ -1509,22 +1511,28 @@ changes. `absent` names each object, package or request asked for with no row in
 
 #### read-callers
 
-Answers: who calls function modules — each include whose code calls a module (`CALL FUNCTION`,
-`CALL CUSTOMER-FUNCTION`) and the programs that include it — from SAP's cross-reference index
-(`CROSS`, type `F`; the programs from `D010INC`). Use it where the where-used list answers a module
-empty: for a customer exit (`EXIT_<program>_<number>`) SAP answers that its where-used list is
-unsupported (measured on premise: `EXIT_SAPMM06E_012`), while the index holds its two calls.
+Answers: who calls function modules and where messages are sent — each include whose code calls a
+module (`CALL FUNCTION`, `CALL CUSTOMER-FUNCTION`) or sends a message (`MESSAGE`), and the programs
+that include it — from SAP's cross-reference index (`CROSS`, type `F` for a module and `N` for a
+message; the programs from `D010INC`). Use it where the where-used list answers a module empty:
+for a customer exit (`EXIT_<program>_<number>`) SAP answers that its where-used list is unsupported
+(measured on premise: `EXIT_SAPMM06E_012`), while the index holds its two calls; and for where one
+message is sent, which `GetWhereUsed` answers only for its whole message class. `GetWhereUsed` names
+this script in both cases, where it is listed.
 
 It reads with the SQL read where it is served (`--enable-data-tools`); without it, it says so and
 reads nothing. It creates nothing.
 
 - **`modules`**: the function modules, by name; a group is never needed.
-- Example: `{ modules: ['EXIT_SAPMM06E_012'] }`.
+- **`messages`**: the messages, each `{ class, number }`; the index keeps a message as its class
+  filled with blanks to 20 characters, then its three-digit number.
+- Give `modules`, `messages` or both. Example: `{ modules: ['EXIT_SAPMM06E_012'], messages: [{ class: 'FE', number: 752 }] }`.
 
-It returns `{ modules, absent?, incomplete? }`: each module `{ module, callers }`, each caller
+It returns `{ modules?, messages?, absent?, incomplete? }`: each module `{ module, callers }`, each
+message `{ class, number, callers }` (the number three digits), each caller
 `{ include, programs }` — `programs` the programs that include it (a main program, a function
 group's `SAPL` program, a class pool), the include itself where no program includes it; `absent`
-names each module the index holds no call of; `incomplete` is there only where an SQL read served
+names each module, and each message as `<class> <number>`, the index holds no use of; `incomplete` is there only where an SQL read served
 fewer rows than SAP counts.
 
 #### read-enhancements
@@ -1539,7 +1547,8 @@ none of them. It takes the fullest way the server serves and names it in `route`
   implementation that sits beside an active one of the same BAdI in one enhancement implementation
   is not found. A classic BAdI from `SXS_ATTR`, `SXS_INTER`, `SXC_EXIT`, `SXC_ATTR` and
   `SXC_CLASS`; a customer exit from `MODSAP`, `MODACT` and `MODATTR` (a project is active where
-  its status is `A`).
+  its status is `A`), and who calls it from SAP's cross-reference index (`CROSS`, type `F`) with
+  the programs of each calling include (`D010INC`), as `read-callers` reads them.
 - **`helper-class`** (no SQL read, `--allow-temporary-objects`): the same tables, read by one
   temporary class, deleted at the end; the same answer.
 - **`adt`** (neither): ADT alone. A new BAdI's definition is found by its exact name (never a near
@@ -1551,8 +1560,8 @@ none of them. It takes the fullest way the server serves and names it in `route`
   as its class, is listed and named again in `example_classes`. A customer exit's function is read for
   its group and the code of each include it names; an include never created — the exit's code never
   written — is `created: false`. What only the tables hold is a gap: single use
-  and default class, a classic implementation by name, its activity and whether it uses the example class, the SAP enhancement and
-  project of a customer exit.
+  and default class, a classic implementation by name, its activity and whether it uses the example class, the SAP enhancement,
+  project and callers of a customer exit.
 
 It creates nothing but the helper class, and reads nothing over RFC.
 
@@ -1570,7 +1579,9 @@ delete_failed? }`: each new BAdI `{ badi, spot?, interface?, single_use?, defaul
 implementations }`, each implementation `{ implementation, enhancement, class?, default?, active? }`;
 each classic one `{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?,
 migrated_to?, implementations? | classes?, example_classes? }`; each customer exit `{ function, enhancement?,
-projects? | function_group?, includes? }`, each include `{ include, lines?, created? }`. `gaps` names each thing not known, `{ target, code,
+projects?, callers? | function_group?, includes? }`, each caller `{ include, programs }` (the
+programs that include it, the include itself where none does), each include `{ include, lines?,
+created? }`. `gaps` names each thing not known, `{ target, code,
 message }`. `absent` names each name SAP knows nothing of — on route `adt` only a new BAdI whose
 definition is not found.
 

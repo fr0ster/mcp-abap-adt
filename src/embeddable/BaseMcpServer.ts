@@ -5561,6 +5561,8 @@ export abstract class BaseMcpServer extends McpServer {
         readBuffer: () => this.readBufferContext(),
         longSession: this.longSessionPort,
         sessionFiles: this.leftoverSessions,
+        resources: (signal: AbortSignal) =>
+          this.resourcePort(this.callSessionKey(), signal),
       },
     };
     return this.instanceSite;

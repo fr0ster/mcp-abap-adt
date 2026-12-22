@@ -1,0 +1,220 @@
+/**
+ * Who calls a customer exit and where a message is sent, live, on premise
+ * (the bench's round 2, 2026-12-22): the stdio binary `full` is started from
+ * the build through the live harness's guarded launch (`launchStdio`, the
+ * data tools on), and
+ *
+ * - `workaround/read-callers.js` with `modules` and `messages` answers, from
+ *   SAP's cross-reference index, the includes that call the customer exit
+ *   `EXIT_SAPMM06E_012` (`LMEOUTD32`, `MM06EF0C_CUSTOMER_DATA_CHECK`) and
+ *   one that sends message `FE` `752` (`RFBILA00_F01`);
+ * - `workaround/read-enhancements.js` with the exit in `functions` answers,
+ *   on route `sql`, its SAP enhancement `MM06E005` and the same callers;
+ * - `GetWhereUsed` of the exit answers no usage and names read-callers.js in
+ *   `next`; of `FE/752` as a message class it is refused, nothing sent,
+ *   naming read-callers.js with its `messages`.
+ *
+ * Read only: SAP standard objects, nothing is created. On premise only: the
+ * workaround scripts are listed on premise, and these are objects of an
+ * on-premise application.
+ *
+ * **What is covered.** No coverage key: every call goes to the launched
+ * child directly, never `liveCall`; the tools' rows are other suites'.
+ */
+
+import assert from 'node:assert/strict';
+import { after, before, it } from 'node:test';
+import {
+  SCRIPT_RUNS_UNSUPPORTED,
+  scriptRunsSupported,
+} from '../../../../script-runs/src/launch';
+import { loadTestConfig } from '../helpers/configHelpers';
+import { type LiveAnswer, liveAnswerOf, liveSuite } from '../helpers/live';
+import { skipRunningTest } from '../helpers/runningTest';
+import {
+  destinationArgs,
+  getHardModeConfig,
+  type HardModeClient,
+  launchStdio,
+  testConnectionLogOn,
+} from '../helpers/testers/hardMode';
+import { member } from './ownObjects';
+
+const EXIT = 'EXIT_SAPMM06E_012';
+const EXIT_CALLERS = ['LMEOUTD32', 'MM06EF0C_CUSTOMER_DATA_CHECK'];
+const CALLERS_URI = 'mcp-abap://library/workaround/read-callers.js';
+const ENHANCEMENTS_URI = 'mcp-abap://library/workaround/read-enhancements.js';
+
+/** What the child answered `tool` with `args`, as a live answer. */
+async function call(
+  server: HardModeClient,
+  tool: string,
+  args: Record<string, unknown>,
+): Promise<LiveAnswer> {
+  return liveAnswerOf(await server.call(tool, args));
+}
+
+/** The answer's JSON, or the case fails naming the step and what was answered. */
+function answered(step: string, answer: LiveAnswer): unknown {
+  if (answer.isError) throw new Error(`${step}: ${answer.text}`);
+  return JSON.parse(answer.text);
+}
+
+/** A library script run to its end: its result, or the case fails with the run. */
+async function ran(
+  server: HardModeClient,
+  uri: string,
+  args: Record<string, unknown>,
+): Promise<unknown> {
+  const run = answered(
+    `RunScript ${uri}`,
+    await call(server, 'RunScript', { script_uri: uri, args }),
+  );
+  if (member(run, 'state') !== 'finished') {
+    throw new Error(`${uri} did not finish: ${JSON.stringify(run)}`);
+  }
+  return member(run, 'result');
+}
+
+/** A session resource the run wrote, as JSON. */
+async function resource(
+  server: HardModeClient,
+  uri: unknown,
+): Promise<unknown> {
+  const read = answered(
+    `ReadResource ${String(uri)}`,
+    await call(server, 'ReadResource', { uri }),
+  );
+  return JSON.parse(String(member(read, 'text')));
+}
+
+/** Every unit a stored result lists, read from its resources: by its field, each unit's value. */
+async function units(
+  server: HardModeClient,
+  result: unknown,
+): Promise<Record<string, unknown[]>> {
+  const parts = member(result, 'resources');
+  assert.ok(Array.isArray(parts), JSON.stringify(result));
+  const read: Record<string, unknown[]> = {};
+  for (const part of parts) {
+    const index = await resource(server, member(part, 'uri'));
+    const listed = member(index, 'units');
+    assert.ok(Array.isArray(listed), JSON.stringify(index));
+    for (const unit of listed) {
+      const field = String(member(unit, 'of'));
+      read[field] ??= [];
+      read[field].push(await resource(server, member(unit, 'uri')));
+    }
+  }
+  return read;
+}
+
+/** The include names of a unit's callers. */
+function includesOf(unit: unknown): string[] {
+  const callers = member(unit, 'callers');
+  assert.ok(Array.isArray(callers), JSON.stringify(unit));
+  return callers.map((caller) => String(member(caller, 'include')));
+}
+
+liveSuite(
+  ['onprem'],
+  'Callers of a customer exit and senders of a message',
+  () => {
+    let server: HardModeClient | undefined;
+    before(async () => {
+      if (!scriptRunsSupported()) return;
+      const config = loadTestConfig();
+      server = await launchStdio({
+        set: 'full',
+        kind: 'onprem',
+        args: destinationArgs(getHardModeConfig(config), config),
+        logOn: testConnectionLogOn,
+      });
+    });
+    after(async () => {
+      const ending = server;
+      server = undefined;
+      if (ending !== undefined) await ending.close();
+    });
+
+    /** The child, where script runs can run here; else the case skips. */
+    function child(): HardModeClient | undefined {
+      if (!scriptRunsSupported()) {
+        skipRunningTest(SCRIPT_RUNS_UNSUPPORTED);
+        return undefined;
+      }
+      if (server === undefined) throw new Error('no server was started');
+      return server;
+    }
+
+    it('read-callers: the includes that call the customer exit, and those that send message FE 752', async () => {
+      const started = child();
+      if (started === undefined) return;
+      const result = await ran(started, CALLERS_URI, {
+        modules: [EXIT],
+        messages: [{ class: 'FE', number: 752 }],
+      });
+      assert.equal(member(result, 'absent'), undefined, JSON.stringify(result));
+      const read = await units(started, result);
+      const [module] = read.modules ?? [];
+      assert.equal(member(module, 'module'), EXIT);
+      for (const include of EXIT_CALLERS) {
+        assert.ok(includesOf(module).includes(include), JSON.stringify(module));
+      }
+      const [message] = read.messages ?? [];
+      assert.equal(member(message, 'class'), 'FE');
+      assert.equal(member(message, 'number'), '752');
+      assert.ok(
+        includesOf(message).includes('RFBILA00_F01'),
+        JSON.stringify(message),
+      );
+    });
+
+    it('read-enhancements: the customer exit with its enhancement and its callers, on route sql', async () => {
+      const started = child();
+      if (started === undefined) return;
+      const result = await ran(started, ENHANCEMENTS_URI, {
+        functions: [EXIT],
+      });
+      assert.equal(member(result, 'route'), 'sql', JSON.stringify(result));
+      const read = await units(started, result);
+      const [exit] = read.functions ?? [];
+      assert.equal(member(exit, 'function'), EXIT);
+      assert.equal(member(exit, 'enhancement'), 'MM06E005');
+      for (const include of EXIT_CALLERS) {
+        assert.ok(includesOf(exit).includes(include), JSON.stringify(exit));
+      }
+    });
+
+    it('GetWhereUsed: the customer exit answers no usage and names read-callers.js; one message is refused naming it', async () => {
+      const started = child();
+      if (started === undefined) return;
+      const exit = answered(
+        'GetWhereUsed of the exit',
+        await call(started, 'GetWhereUsed', {
+          object_name: EXIT,
+          object_type: 'FUGR/FF',
+          detail: 'medium',
+        }),
+      );
+      assert.ok(
+        String(member(exit, 'next')).includes(
+          `run ${CALLERS_URI} with args { modules: ['${EXIT}'] }`,
+        ),
+        JSON.stringify(exit),
+      );
+      const message = await call(started, 'GetWhereUsed', {
+        object_name: 'FE/752',
+        object_type: 'MSAG/N',
+      });
+      assert.equal(message.isError, true, message.text);
+      assert.ok(message.text.includes('nothing was sent'), message.text);
+      assert.ok(
+        message.text.includes(
+          `run ${CALLERS_URI} with args { messages: [{ class: 'FE', number: '752' }] }`,
+        ),
+        message.text,
+      );
+    });
+  },
+);

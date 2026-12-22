@@ -1,18 +1,19 @@
 /**
  * @script read-callers
- * @description Reads who calls function modules from SAP's cross-reference index (CROSS),
- * for a module SAP's where-used list refuses; stores each module in a session resource, returns the index and counts.
+ * @description Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)),
+ * from SAP's cross-reference index, where the where-used list refuses a customer exit or takes a message class alone: the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the callers of function modules from SAP's cross-reference index (table CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module, with the programs that include it (D010INC). Use it where the where-used list answers a module empty, a customer exit (EXIT_<program>_<number>) above all, for which SAP answers that its where-used list is unsupported. A call by a name held in a variable is a call the index does not name the module of. Creates nothing.",
+ *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and for where one message is sent, which the where-used list of its message class answers for the whole class. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. Creates nothing.",
  *   "properties": {
- *     "modules": {"type": "array", "items": {"type": "string"}, "description": "The function modules, by name (a group is never needed)."}
+ *     "modules": {"type": "array", "items": {"type": "string"}, "description": "With modules: the function modules, by name (a group is never needed)."},
+ *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}}, "required": ["class", "number"]}, "description": "With messages: the messages, each { class, number }: its message class and its number (up to three digits)."}
  *   },
- *   "required": ["modules"]
+ *   "anyOf": [{"required": ["modules"]}, {"required": ["messages"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], absent?, incomplete? }: each module asked for with each include whose code calls it, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; absent names each module the index holds no call of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -25,7 +26,7 @@
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @purpose Reads who calls function modules from SAP's cross-reference index, customer exits included: each calling include and its programs.
+ * @purpose Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.
  * @calls HandlerGetData
  * @calls WriteResource
  * @route sql: tool HandlerGetData
@@ -40,12 +41,17 @@
 /** The script, as its resources' descriptions name it. */
 const SCRIPT = 'read-callers';
 
-/** The units the result is stored in: one function module's callers, each. */
+/** The units the result is stored in: one function module's callers, or one message's senders, each. */
 const UNITS = {
   modules: {
     list: true,
     unit: (module) => `FUNC ${module.module}`,
     holds: (module) => `the callers of function module ${module.module}: ${module.callers.length} includes`,
+  },
+  messages: {
+    list: true,
+    unit: (message) => `MESSAGE ${message.class} ${message.number}`,
+    holds: (message) => `where message ${message.class} ${message.number} is sent: ${message.callers.length} includes`,
   },
 };
 
@@ -170,7 +176,35 @@ for (const [at, each] of (args.modules ?? []).entries()) {
   if (!plainName(name, 30)) throw new Error(`modules[${at}] must be a function module name: letters, digits, _, / and $, at most 30`);
   if (!names.includes(name)) names.push(name);
 }
-if (names.length === 0) throw new Error('modules must name a function module, at least one');
+
+/** Whether `text` holds only the digits 0 to 9, at least one. */
+function digits(text) {
+  if (text === '') return false;
+  for (const character of text) if (character < '0' || character > '9') return false;
+  return true;
+}
+
+/**
+ * The messages asked for, checked, each once: its class upper case, its
+ * number three digits, and its name in the index — the class filled with
+ * blanks to the 20 characters of a message class, then the number, as
+ * CROSS keeps a message (type N). The read asks for `<class>%<number>`, a
+ * pattern without the blanks, which the SQL read does not keep inside a
+ * literal (measured on premise: the name with its blanks matched no row),
+ * and keeps the rows whose name is the message's exactly.
+ */
+const messages = [];
+for (const [at, each] of (args.messages ?? []).entries()) {
+  const messageClass = String(each?.class ?? '').trim().toUpperCase();
+  if (!plainName(messageClass, 20)) throw new Error(`messages[${at}].class must be a message class: letters, digits, _, / and $, at most 20`);
+  const written = String(each?.number ?? '').trim();
+  if (!digits(written) || written.length > 3) throw new Error(`messages[${at}].number must be a message number: one to three digits`);
+  const number = written.padStart(3, '0');
+  if (!messages.some((message) => message.class === messageClass && message.number === number)) {
+    messages.push({ class: messageClass, number, name: `${messageClass.padEnd(20, ' ')}${number}` });
+  }
+}
+if (names.length === 0 && messages.length === 0) throw new Error('give modules or messages: a function module or a message, at least one');
 
 /** The error of a read with no way here: what it needs, and each way it could take. */
 function lacking(need, ways) {
@@ -262,10 +296,26 @@ const literal = (text) => `'${String(text).split("'").join("''")}'`;
 const listOf = (values) => values.map(literal).join(', ');
 
 const INDEX = 'the cross-reference index (CROSS)';
-const calls = await sqlRows(`SELECT name, include FROM cross WHERE type = 'F' AND name IN ( ${listOf(names)} )`, names.length * 10, 0, INDEX);
-if (calls.refused !== undefined) throw lacking(INDEX, [`the SQL read (HandlerGetData: start the server with --enable-data-tools; ${calls.refused})`]);
-const short = calls.incomplete === undefined ? [] : [calls.incomplete];
-const includes = [...new Set(calls.rows.map((row) => cell(row, 'INCLUDE')).filter((include) => include !== ''))].sort();
+const MESSAGES = 'the cross-reference index (CROSS) of the messages';
+// The modules' calls and the messages' uses: two reads side by side, each where asked for.
+const [calls, sent] = await Promise.all([
+  names.length === 0 ? { rows: [] } : sqlRows(`SELECT name, include FROM cross WHERE type = 'F' AND name IN ( ${listOf(names)} )`, names.length * 10, 0, INDEX),
+  messages.length === 0
+    ? { rows: [] }
+    : sqlRows(
+        `SELECT name, include FROM cross WHERE type = 'N' AND ( ${messages.map((message) => `name LIKE ${literal(`${message.class}%${message.number}`)}`).join(' OR ')} )`,
+        messages.length * 10,
+        Math.min(1, mcp.parallelCalls - 1),
+        MESSAGES,
+      ),
+]);
+for (const read of [calls, sent]) {
+  if (read.refused !== undefined) throw lacking(INDEX, [`the SQL read (HandlerGetData: start the server with --enable-data-tools; ${read.refused})`]);
+}
+const short = [calls, sent].filter((read) => read.incomplete !== undefined).map((read) => read.incomplete);
+// A pattern also matches another class's message: only the asked names stay.
+const sentRows = sent.rows.filter((row) => messages.some((message) => message.name === cell(row, 'NAME')));
+const includes = [...new Set([...calls.rows, ...sentRows].map((row) => cell(row, 'INCLUDE')).filter((include) => include !== ''))].sort();
 const programs = new Map(includes.map((include) => [include, []]));
 if (includes.length > 0) {
   const PROGRAMS = 'the programs of the calling includes (D010INC)';
@@ -278,20 +328,28 @@ if (includes.length > 0) {
     if (listed !== undefined && master !== '' && !listed.includes(master)) listed.push(master);
   }
 }
-const modules = names.map((module) => ({
-  module,
-  callers: [...new Set(calls.rows.filter((row) => cell(row, 'NAME') === module).map((row) => cell(row, 'INCLUDE')))]
+
+/** The includes of `rows` that name `name`, each with the programs that include it. */
+function callersOf(rows, name) {
+  return [...new Set(rows.filter((row) => cell(row, 'NAME') === name).map((row) => cell(row, 'INCLUDE')))]
     .filter((include) => include !== '')
     .sort()
     .map((include) => {
       const listed = (programs.get(include) ?? []).sort();
       return { include, programs: listed.length === 0 ? [include] : listed };
-    }),
-}));
-// Where a read is short, a module without a row may still have one.
-const absent = calls.incomplete === undefined ? modules.filter((module) => module.callers.length === 0).map((module) => module.module) : [];
+    });
+}
+
+const modules = names.map((module) => ({ module, callers: callersOf(calls.rows, module) }));
+const sending = messages.map((message) => ({ class: message.class, number: message.number, callers: callersOf(sentRows, message.name) }));
+// Where a read is short, a module or a message without a row may still have one.
+const absent = [
+  ...(calls.incomplete === undefined ? modules.filter((module) => module.callers.length === 0).map((module) => module.module) : []),
+  ...(sent.incomplete === undefined ? sending.filter((message) => message.callers.length === 0).map((message) => `${message.class} ${message.number}`) : []),
+];
 return stored({
-  modules,
+  ...(names.length === 0 ? {} : { modules }),
+  ...(messages.length === 0 ? {} : { messages: sending }),
   ...(absent.length === 0 ? {} : { absent }),
   ...(short.length === 0 ? {} : { incomplete: short }),
 });

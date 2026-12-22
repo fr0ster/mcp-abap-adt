@@ -201,7 +201,7 @@
       {
         "name": "GetWhereUsed",
         "description": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "e5563001c7e96eccf516080d708c151dbb1c93f4fe7922899a25fdbfd444469a"
+        "schema": "7f2c7e4c67c657ef2c57b7d01a0fc02714c01bca73ada156a3abc9621161785c"
       },
       {
         "name": "GetObjectInfo",

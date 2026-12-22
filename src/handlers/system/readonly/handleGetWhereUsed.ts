@@ -347,6 +347,10 @@ export const WHERE_USED_CODE_LISTS: RowSchemas<WhereUsedRows> =
 export const WHERE_USED_HEADS = [
   headShape('total', 'how many references SAP counts'),
   ...OBJECT_COUNT_HEADS,
+  headShape(
+    'next',
+    'where a function module has no usage listed: the library script that reads its callers, with its args',
+  ),
 ];
 
 /** The heads an `in_object` listing opens with. */
@@ -564,10 +568,11 @@ const WHERE_USED_LIST_CALL_LISTS = {
     'read',
     byListing(
       WHERE_USED_DECLARATION,
-      (rows, { totals }: AnsweredObject) =>
+      (rows, { totals, next }: AnsweredObject) =>
         whereUsedListing(
           rows,
           totals === undefined ? [] : objectCountHeads(totals),
+          next,
         ).heads,
     ),
     opensWith(headShape('object', "the object's type and name"), [
@@ -719,7 +724,7 @@ function whereUsedFields(variant: ProjectionVariant) {
       .string()
       .optional()
       .describe(
-        "Name of the ABAP object (with object_type; or give objects). A function module as 'GROUP|FM_NAME' (function group, pipe, module) or its name alone: then the group the repository search names. A static list: a use by a name held in a variable is not listed.",
+        "Name of the ABAP object (with object_type; or give objects). A function module as 'GROUP|FM_NAME' (function group, pipe, module) or its name alone: then the group the repository search names. A message class by its name alone: its list answers for all its messages. A static list: a use by a name held in a variable is not listed.",
       ),
     object_type: z
       .string()
@@ -811,10 +816,118 @@ function notWhereUsedOn(variant: ProjectionVariant, text: string): string {
 /** The usage most usages carry: its cell is left empty at terse. */
 const COMMON_USAGE = 'gradeDirect,includeProductive';
 
-/** What a level formats: the list read, and the arguments it was read for. */
+/** What a level formats: the list read, the arguments it was read for, and the step that reads on. */
 interface WhereUsedRead {
   result: WhereUsedListRead;
   args: WhereUsedArgs;
+  /** Where the list leaves the question open: the library script that answers it (`nextStepOf`). */
+  next?: string | undefined;
+}
+
+/** The library script that reads callers and message uses from SAP's cross-reference index. */
+export const READ_CALLERS_URI = 'mcp-abap://library/workaround/read-callers.js';
+
+/**
+ * Whether this server lists the library script `uri` to the caller: a
+ * pointer names a script only where the model can find and run it.
+ */
+function libraryListed(context: HandlerContext, uri: string): boolean {
+  return (
+    context.resources?.listProvided().some((entry) => entry.uri === uri) ??
+    false
+  );
+}
+
+/**
+ * The step that reads on (`next`) where a function module's list holds no
+ * usage: SAP answers no where-used list for a customer exit, and no list
+ * names a call by a name held in a variable; the cross-reference index
+ * names the static callers. Named only where the library script is listed.
+ * A pointer: the tool reads no table.
+ */
+function nextStepOf(
+  context: HandlerContext,
+  code: string,
+  args: WhereUsedArgs,
+  result: WhereUsedListRead,
+): string | undefined {
+  if (code !== FUNCTION_MODULE_CODE || args.in_object !== undefined) {
+    return undefined;
+  }
+  if (result.references.some((ref) => ref.usage_information !== undefined)) {
+    return undefined;
+  }
+  if (!libraryListed(context, READ_CALLERS_URI)) return undefined;
+  const name = args.object_name ?? '';
+  const module = name.slice(name.indexOf('|') + 1).toUpperCase();
+  return `no usage listed: SAP answers no where-used list for a customer exit, and lists no call by a name in a variable. The callers from SAP's cross-reference index: run ${READ_CALLERS_URI} with args { modules: ['${module}'] }`;
+}
+
+/** The where-used code of a function module, addressed as GROUP|FM. */
+const FUNCTION_MODULE_CODE: ReturnType<typeof whereUsedCodeOf> = 'FUGR/FF';
+
+/** The where-used code of a message class. */
+const MESSAGE_CLASS_CODE: ReturnType<typeof whereUsedCodeOf> = 'MSAG/N';
+
+/**
+ * A message class's name with a message number after its last `/`
+ * (`<class>/<number>`, one to three digits), as a caller names one
+ * message; `undefined` for a class's name, a namespaced one
+ * (`/<namespace>/<name>`) included. Plain code, no pattern.
+ */
+export function messageNamed(
+  name: string,
+): { readonly messageClass: string; readonly number: string } | undefined {
+  const trimmed = name.trim();
+  const last = trimmed.lastIndexOf('/');
+  if (last <= 0) return undefined;
+  const messageClass = trimmed.slice(0, last);
+  const number = trimmed.slice(last + 1);
+  // `/<namespace>` alone before the last `/`: a namespaced class's name.
+  if (messageClass.startsWith('/') && messageClass.indexOf('/', 1) === -1) {
+    return undefined;
+  }
+  if (number === '' || number.length > 3) return undefined;
+  for (const character of number) {
+    if (character < '0' || character > '9') return undefined;
+  }
+  return {
+    messageClass: messageClass.toUpperCase(),
+    number: number.padStart(3, '0'),
+  };
+}
+
+/**
+ * The refusal of a message class's where-used asked for one message
+ * (`<class>/<number>`): the list takes a class alone and answers for every
+ * message of it, and a name with a number names no class, so SAP would
+ * answer an empty list. Nothing is sent. Where the library script is
+ * listed, the refusal names it with its args.
+ */
+function messageRefusal(
+  context: HandlerContext,
+  targets: readonly WhereUsedArgs[],
+): McpResult | undefined {
+  for (const target of targets) {
+    const name = target?.object_name;
+    const type = target?.object_type;
+    if (!name || !type) continue;
+    if (whereUsedCodeOf(context.connection, type) !== MESSAGE_CLASS_CODE) {
+      continue;
+    }
+    const message = messageNamed(name);
+    if (message === undefined) continue;
+    const next = libraryListed(context, READ_CALLERS_URI)
+      ? ` Where message ${message.messageClass} ${message.number} is sent, from SAP's cross-reference index: run ${READ_CALLERS_URI} with args { messages: [{ class: '${message.messageClass}', number: '${message.number}' }] }.`
+      : '';
+    return withStructuredFailure(
+      return_error(
+        `object_name ${name} names one message of a message class: the where-used list of a message class (${MESSAGE_CLASS_CODE}) takes the class's name alone and answers for all its messages; nothing was sent.${next}`,
+      ),
+      identity(MESSAGE_CLASS_CODE, name),
+    );
+  }
+  return undefined;
 }
 
 type ReferenceNode = Pick<
@@ -855,13 +968,14 @@ function queryOf(
   read: WhereUsedRead,
   code: string,
 ): z.infer<typeof WhereUsedQuery> {
-  const { result, args } = read;
+  const { result, args, next } = read;
   const { items, totals } = queryRecords(read);
   return {
     ...queryScope(args, code),
     items,
     errors: [],
     result_description: result.resultDescription,
+    next,
     totals: {
       ...totals,
       references_sap: result.reportedTotal,
@@ -1040,8 +1154,12 @@ function fullWhereUsedJson(
   return jsonFields({ ...full, references: full.references.map(jsonFields) });
 }
 
-/** The answer GetWhereUsed gave before `detail`: `full`. */
-function fullWhereUsed(result: WhereUsedListResult, args: WhereUsedArgs) {
+/** The answer GetWhereUsed gave before `detail`: `full`; `next` where a step reads on. */
+function fullWhereUsed(
+  result: WhereUsedListResult,
+  args: WhereUsedArgs,
+  next?: string | undefined,
+) {
   return {
     object_name: args.object_name,
     object_type: args.object_type,
@@ -1053,6 +1171,7 @@ function fullWhereUsed(result: WhereUsedListResult, args: WhereUsedArgs) {
     total_references: result.totalReferences,
     result_description: result.resultDescription,
     references: result.references,
+    ...(next === undefined ? {} : { next }),
   };
 }
 
@@ -1065,12 +1184,14 @@ function fullWhereUsed(result: WhereUsedListResult, args: WhereUsedArgs) {
 function whereUsedListing(
   result: WhereUsedRows,
   counts: readonly Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[],
+  next: string | undefined,
 ): Listing<WhereUsedRows, LabelOf<typeof WHERE_USED_HEADS>> {
   return {
     declaration: TOOL_DEFINITION.listing[declared].whereUsed,
     heads: [
       { head: 'total' as const, value: String(result.totalReferences) },
       ...counts,
+      ...(next === undefined ? [] : [{ head: 'next' as const, value: next }]),
     ],
     reading: result,
   };
@@ -1147,12 +1268,12 @@ const WHERE_USED_ANSWERS: ListAnswerTable<WhereUsedRead, string | object> = {
   // Every usage (terse) or reference (medium, full), written from the
   // list's own references by the listing writers.
   terse: (read) => {
-    const { result, args } = read;
+    const { result, args, next } = read;
     // The count heads from the structured totals' own value.
     const counts = objectCountHeads(queryRecords(read).totals);
     return writeListing(
       args.in_object === undefined
-        ? whereUsedListing(whereUsedRows(result), counts)
+        ? whereUsedListing(whereUsedRows(result), counts, next)
         : inObjectListing(
             whereUsedRows(result),
             result.references.length,
@@ -1165,11 +1286,12 @@ const WHERE_USED_ANSWERS: ListAnswerTable<WhereUsedRead, string | object> = {
           ),
     );
   },
-  medium: ({ result }) =>
+  medium: ({ result, next }) =>
     writeJson(
       {
         total_references: result.totalReferences,
         result_description: result.resultDescription,
+        ...(next === undefined ? {} : { next }),
       },
       whereUsedRows(result),
       {
@@ -1185,7 +1307,7 @@ const WHERE_USED_ANSWERS: ListAnswerTable<WhereUsedRead, string | object> = {
       },
     ),
   // The answer before `detail`, as it is.
-  full: ({ result, args }) => fullWhereUsed(result, args),
+  full: ({ result, args, next }) => fullWhereUsed(result, args, next),
   raw: ({ result }) => result.document,
 };
 
@@ -1366,11 +1488,25 @@ async function whereUsedOf(
         isError: false,
         content: [{ type: 'json', json: fullWhereUsedJson(result, typedArgs) }],
       });
-      readsOf.set(args, { result, args: typedArgs });
-      return shown({ result, args: typedArgs });
+      const read: WhereUsedRead = {
+        result,
+        args: typedArgs,
+        next: nextStepOf(context, objectType, typedArgs, result),
+      };
+      readsOf.set(args, read);
+      return shown(read);
     },
     structureAt(levelOf(typedArgs), (result: WhereUsedListRead, level) =>
-      whereStructure(level, [queryOf({ result, args: typedArgs }, objectType)]),
+      whereStructure(level, [
+        queryOf(
+          {
+            result,
+            args: typedArgs,
+            next: nextStepOf(context, objectType, typedArgs, result),
+          },
+          objectType,
+        ),
+      ]),
     ),
     identity(objectType, typedArgs.object_name),
   );
@@ -1490,11 +1626,25 @@ async function whereUsedFromAnswers(
         isError: false,
         content: [{ type: 'json', json: fullWhereUsedJson(result, typedArgs) }],
       });
-      readsOf.set(given, { result, args: typedArgs });
-      return shown({ result, args: typedArgs });
+      const read: WhereUsedRead = {
+        result,
+        args: typedArgs,
+        next: nextStepOf(context, objectType, typedArgs, result),
+      };
+      readsOf.set(given, read);
+      return shown(read);
     },
     structureAt(levelOf(typedArgs), (result: WhereUsedListRead, level) =>
-      whereStructure(level, [queryOf({ result, args: typedArgs }, objectType)]),
+      whereStructure(level, [
+        queryOf(
+          {
+            result,
+            args: typedArgs,
+            next: nextStepOf(context, objectType, typedArgs, result),
+          },
+          objectType,
+        ),
+      ]),
     ),
     identity(objectType, typedArgs.object_name),
   );
@@ -1803,6 +1953,7 @@ function terseList({ objects, targets, results }: ListOf): Written<TextResult> {
           read: rowsOf(read?.result),
           // Each object's totals, the value its count heads are written from.
           totals: read === undefined ? undefined : queryRecords(read).totals,
+          next: read?.next,
         };
       }),
     },
@@ -1817,6 +1968,8 @@ export interface AnsweredObject {
   readonly read: WhereUsedRows | undefined;
   /** Its structured totals, objects counted: none for a failed read. */
   readonly totals: ObjectTotals | undefined;
+  /** The step that reads on, where its list leaves the question open. */
+  readonly next: string | undefined;
 }
 
 /** A list call's entries as a JSON array. */
@@ -1945,6 +2098,10 @@ export async function handleGetWhereUsed(
   if (misplaced !== undefined) {
     return withStructuredFailure(return_error(misplaced.words), identity());
   }
+  // One message of a message class: refused before any request, naming
+  // the library script that reads where it is sent.
+  const oneMessage = messageRefusal(context, args?.objects ?? [args]);
+  if (oneMessage !== undefined) return oneMessage;
   // Every call assembles reads — the scope with the usages, or several
   // objects: at `raw` the array of the documents, whatever the call.
   if (levelOf(args) === 'raw') {

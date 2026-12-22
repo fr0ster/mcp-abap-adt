@@ -1634,7 +1634,19 @@ for (const set of SETS) {
       );
       const refusals: Array<[JsonObject, RegExp]> = [
         [{ language: 'E' }, /give documents or messages/],
-        [{ documents: [{ id: 'DE', object: 'X' }] }, /language must be/],
+        // The top-level language is required, also where every item names one.
+        [
+          { documents: [{ id: 'DE', object: 'X' }] },
+          /language is required: the one-letter SAP language key/,
+        ],
+        [
+          { documents: [{ id: 'DE', object: 'X', language: 'D' }] },
+          /language is required/,
+        ],
+        [
+          { language: 'EN', documents: [{ id: 'DE', object: 'X' }] },
+          /language: language must be a one-letter SAP language key/,
+        ],
         [
           { language: 'E', documents: [{ id: 'DEX', object: 'X' }] },
           /id must be/,
@@ -4768,7 +4780,8 @@ const SOME_ARGS: Readonly<Record<string, JsonObject>> = {
   'read-application-logs': { lognumbers: ['42'] },
   'read-class-enhancement': { enhancement: 'ZENH_X' },
   'read-documentation': {
-    documents: [{ id: 'DE', object: 'ZDTEL', language: 'E' }],
+    language: 'E',
+    documents: [{ id: 'DE', object: 'ZDTEL' }],
   },
   'read-field-catalog': { objects: ['ZTAB'] },
   'read-sapscript-texts': {
@@ -6045,6 +6058,91 @@ for (const set of SETS) {
       assert.deepEqual(classSteps(server), []);
     });
 
+    it('each message with the includes that send it, from CROSS type N by <class>%<number>, kept where the name is its class filled to 20 and its number; beside the modules; a message with no use is absent', async () => {
+      // The index keeps a message as its class filled with blanks to 20
+      // characters, then its three-digit number (measured on premise).
+      const named = `FE${' '.repeat(18)}752`;
+      const server = new WorkaroundServer(set, undefined, '', (statement) =>
+        statement.includes("type = 'N'")
+          ? [
+              { NAME: named, INCLUDE: 'RFBILA00_F01' },
+              { NAME: named, INCLUDE: 'RFSBWA00' },
+              // FE%752 matches another class's message too: left out.
+              { NAME: `FEB${' '.repeat(17)}752`, INCLUDE: 'ZOTHER' },
+            ]
+          : statement.includes('FROM cross')
+            ? CROSS_ROWS
+            : statement.includes('FROM d010inc')
+              ? [{ MASTER: 'RFBILA00', INCLUDE: 'RFBILA00_F01' }]
+              : [],
+      );
+      const answer = answerObject(
+        await runStored(
+          code(),
+          {
+            modules: ['EXIT_SAPMM06E_012'],
+            messages: [
+              { class: 'fe', number: 752 },
+              { class: 'FE', number: '752' },
+              { class: 'ZNONE', number: '1' },
+            ],
+          },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      assert.deepEqual(answer, {
+        modules: [
+          {
+            module: 'EXIT_SAPMM06E_012',
+            callers: [
+              { include: 'LMEOUTD32', programs: ['LMEOUTD32'] },
+              {
+                include: 'MM06EF0C_CUSTOMER_DATA_CHECK',
+                programs: ['MM06EF0C_CUSTOMER_DATA_CHECK'],
+              },
+            ],
+          },
+        ],
+        messages: [
+          {
+            class: 'FE',
+            number: '752',
+            callers: [
+              { include: 'RFBILA00_F01', programs: ['RFBILA00'] },
+              { include: 'RFSBWA00', programs: ['RFSBWA00'] },
+            ],
+          },
+          { class: 'ZNONE', number: '001', callers: [] },
+        ],
+        absent: ['ZNONE 001'],
+      });
+      assert.deepEqual([...server.statements].sort(), [
+        "SELECT master, include FROM d010inc WHERE include IN ( 'LMEOUTD32', 'MM06EF0C_CUSTOMER_DATA_CHECK', 'RFBILA00_F01', 'RFSBWA00' )",
+        "SELECT name, include FROM cross WHERE type = 'F' AND name IN ( 'EXIT_SAPMM06E_012' )",
+        "SELECT name, include FROM cross WHERE type = 'N' AND ( name LIKE 'FE%752' OR name LIKE 'ZNONE%001' )",
+      ]);
+    });
+
+    it('messages alone read no module, and a message the index holds no use of is absent', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      const answer = answerObject(
+        await runStored(
+          code(),
+          { messages: [{ class: 'FE', number: 1 }] },
+          server,
+        ),
+      );
+      assert.deepEqual(answer, {
+        messages: [{ class: 'FE', number: '001', callers: [] }],
+        absent: ['FE 001'],
+      });
+      assert.deepEqual(server.statements, [
+        "SELECT name, include FROM cross WHERE type = 'N' AND ( name LIKE 'FE%001' )",
+      ]);
+    });
+
     it('a short read claims no absence and says so in incomplete', async () => {
       const server = new WorkaroundServer(
         set,
@@ -6077,9 +6175,21 @@ for (const set of SETS) {
         [SQL_TOOL[set]],
       );
       const refusals: Array<[JsonObject, RegExp]> = [
-        [{}, /modules must name a function module/],
-        [{ modules: [] }, /modules must name a function module/],
+        [{}, /give modules or messages/],
+        [{ modules: [] }, /give modules or messages/],
         [{ modules: ["A' OR 1 = 1"] }, /must be a function module name/],
+        [
+          { messages: [{ class: "F' OR 1", number: 1 }] },
+          /messages\[0\]\.class must be a message class/,
+        ],
+        [
+          { messages: [{ class: 'FE', number: '7520' }] },
+          /messages\[0\]\.number must be a message number/,
+        ],
+        [
+          { messages: [{ class: 'FE', number: '7a' }] },
+          /messages\[0\]\.number must be a message number/,
+        ],
       ];
       for (const [args, words] of refusals) {
         const refusedFirst = new WorkaroundServer(set, undefined, '', () => []);
@@ -6302,6 +6412,14 @@ const ENHANCEMENT_TABLES: Readonly<Record<string, JsonObject[]>> = {
     { NAME: 'ZPROJ', STATUS: 'A' },
     { NAME: 'ZPROJ_OLD', STATUS: '' },
   ],
+  CROSS: [
+    { NAME: 'EXIT_SAPMV45A_001', INCLUDE: 'MV45AFZZ' },
+    { NAME: 'EXIT_SAPMV45A_001', INCLUDE: 'LV45AU01' },
+  ],
+  D010INC: [
+    { MASTER: 'SAPMV45A', INCLUDE: 'MV45AFZZ' },
+    { MASTER: 'SAPMV45A', INCLUDE: 'MV45AFZZ' },
+  ],
 };
 
 /** The table a statement reads: the name after its first FROM. */
@@ -6329,6 +6447,8 @@ function helperOutput(tables: Readonly<Record<string, JsonObject[]>>): string {
     MODSAP: 'modsap',
     MODACT: 'modact',
     MODATTR: 'modattr',
+    CROSS: 'cross',
+    D010INC: 'd010inc',
   };
   const lines: string[] = [];
   for (const [table, rows] of Object.entries(tables)) {
@@ -6416,6 +6536,10 @@ const TABLE_ANSWER = {
         { project: 'ZPROJ', status: 'A', active: true },
         { project: 'ZPROJ_OLD', status: '', active: false },
       ],
+      callers: [
+        { include: 'LV45AU01', programs: ['LV45AU01'] },
+        { include: 'MV45AFZZ', programs: ['SAPMV45A'] },
+      ],
     },
   ],
   absent: ['ZNOWHERE', 'ZNO_CLASSIC', 'EXIT_SAPMV45A_999'],
@@ -6479,6 +6603,13 @@ for (const set of SETS) {
           ),
         ),
       );
+      // Who calls each exit: the index and the programs of its includes.
+      for (const statement of [
+        "SELECT name, include FROM cross WHERE type = 'F' AND name IN ( 'EXIT_SAPMV45A_001', 'EXIT_SAPMV45A_999' )",
+        "SELECT master, include FROM d010inc WHERE include IN ( SELECT include FROM cross WHERE type = 'F' AND name IN ( 'EXIT_SAPMV45A_001', 'EXIT_SAPMV45A_999' ) )",
+      ]) {
+        assert.ok(server.statements.includes(statement), statement);
+      }
       assert.deepEqual(classSteps(server), []);
     });
 

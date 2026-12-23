@@ -170,10 +170,15 @@ describe('a collection listed by an absolute URL (the logon read)', () => {
     `<app:workspace><atom:title>Data Preview</atom:title><app:collection href="${href}"/></app:workspace>` +
     '<app:workspace><app:collection href="/sap/bc/adt/packages"/></app:workspace></app:service>';
 
-  /** The map of the discovery `body`, read on a connection to `https://example.com`. */
+  /** The map of the discovery `body`, read on a connection to `https://example.com`; the logon asks it for no base URL. */
   async function mapOver(body: string): Promise<CapabilityMap> {
+    let baseUrlAsked = 0;
     const connection: IAbapConnection = {
       ...recordingConnection(),
+      async getBaseUrl() {
+        baseUrlAsked += 1;
+        return 'https://example.com';
+      },
       async makeAdtRequest<T = unknown, D = unknown>() {
         // A recorded body is text; `T` is the caller's view of it.
         const answer: IAdtWireResponse<T, D> = {
@@ -188,19 +193,27 @@ describe('a collection listed by an absolute URL (the logon read)', () => {
     declareSystemKind(connection, 'onprem');
     const discovery = await readSystemDiscovery(connection);
     assert.ok(discovery !== undefined);
+    assert.equal(baseUrlAsked, 0, 'no origin is matched: no base URL asked');
     return capabilityMap(discovery);
   }
 
-  it("counts by its path under the system's own origin", async () => {
+  it('counts by its path under /sap/bc/adt/ (the same origin)', async () => {
     const map = await mapOver(
       xml('https://example.com/sap/bc/adt/datapreview/freestyle'),
     );
     assert.equal(map['datapreview/freestyle'].state, 'served');
   });
 
-  it('another origin is not this system: not counted', async () => {
+  it('another origin (a proxy, an approuter, a host alias) counts by its path too', async () => {
     const map = await mapOver(
       xml('https://other.example.com/sap/bc/adt/datapreview/freestyle'),
+    );
+    assert.equal(map['datapreview/freestyle'].state, 'served');
+  });
+
+  it('a path outside /sap/bc/adt/ is not a collection of this map', async () => {
+    const map = await mapOver(
+      xml('https://other.example.com/elsewhere/datapreview/freestyle'),
     );
     assert.equal(map['datapreview/freestyle'].state, 'not-served');
   });

@@ -654,8 +654,9 @@ export const utilDiscoveryCollections: IResultStrategy<ReadonlySet<string>> = (
 
 /**
  * Whether a discovery collection's `href` is kept: a path (`/…`), or an
- * absolute `http:` / `https:` URL, which the logon read keeps only where it
- * is under the system's own origin (`readSystemDiscovery`). Plain code.
+ * absolute `http:` / `https:` URL, which the logon read keeps by its path
+ * under `/sap/bc/adt/`, whatever its origin (`readSystemDiscovery`). Plain
+ * code.
  */
 function isCollectionHref(href: string): boolean {
   return (

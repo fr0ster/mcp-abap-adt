@@ -78,8 +78,9 @@ one module, `src/lib/adtHeaders/defaultPairs.ts` (`DEFAULT_ADT_HEADERS`).
     measured —, each capability the server reads — a collection under `/sap/bc/adt/`
     and the workspace the discoveries list it in — is `served` (listed, with its `app:accept` types),
     `not-served` (its workspace listed without it) or `unknown` (no reading: nothing read, or its
-    workspace not listed). A collection listed by an absolute URL counts by its path when the URL is
-    under the system's own origin; under another origin it is not this system's. A tool's needs are one static table (`toolNeeds.ts`, keyed by every served
+    workspace not listed). A collection listed by an absolute URL counts by its path under
+    `/sap/bc/adt/`, whatever its origin (a proxy, an approuter or a host alias answers for the same
+    system); no origin is matched. A tool's needs are one static table (`toolNeeds.ts`, keyed by every served
     tool, compact ones by object type, mode or kind); a call whose need is `not-served` is refused
     `capability_not_served` before its handler, naming the collection, and sends nothing — on every
     path: a call, inside a batch, named for a read envelope, with `background: true`, a script's

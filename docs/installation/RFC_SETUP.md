@@ -161,7 +161,7 @@ On an RFC destination a script run calls a remote-enabled function module with
 it is no MCP tool. The operator decides which modules: exact names under `rfc.allow` in the
 config file (`--conf`). Only the stdio binaries reach an RFC destination: the HTTP binaries
 connect over HTTP from each request's `x-sap-*` headers, so their file has no `rfc` section and a
-stated `rfc` stops their start, naming the stdio binary.
+stated `rfc` stops their start, naming the stdio binaries.
 
 ```yaml
 rfc:

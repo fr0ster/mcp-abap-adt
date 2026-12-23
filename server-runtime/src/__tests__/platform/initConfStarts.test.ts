@@ -3,7 +3,12 @@
  * four binaries the file is written by the binary's own `--init-conf`, every
  * key in it is stated with a valid example value — one key of each pair
  * that excludes the other — and the binary starts from it with `--conf`, no
- * argument beside it: no error, no warning, and the tools listed.
+ * argument beside it: no error, no warning, and the tools listed. On stdio
+ * two more starts state the other key of each pair (`env`, `env-path`,
+ * `browser-program`, `denied-tables`, the message server's address), so
+ * every key of the file is stated in some start. Its stderr holds exactly
+ * the start's own lines: anything else — a warning, a notice, a refusal —
+ * fails the test.
  *
  * - stdio: `deferred-logon: true` in the file, so no SAP system is
  *   contacted; the MCP transport is in memory.
@@ -77,7 +82,7 @@ function cleanEnv(extra: NodeJS.ProcessEnv = {}): void {
   process.env = { ...clean, ...extra };
 }
 
-/** The keys of each pair that excludes the other, left unstated. */
+/** The keys of each pair that excludes the other, left unstated in the first start. */
 const EXCLUDED: readonly string[] = [
   // One destination: `mcp`, not the env file.
   'env',
@@ -91,6 +96,39 @@ const EXCLUDED: readonly string[] = [
   'msserv',
   'sysid',
   'group',
+];
+
+/**
+ * The second start: the other key of each pair (stdio). The destination as
+ * an env file by name, the login program, a deny list of tables, the
+ * message server's address.
+ */
+const EXCLUDED_B: readonly string[] = [
+  'mcp',
+  'env-path',
+  'browser',
+  'restrictions.allowed-tables',
+  'ashost',
+  'sysnr',
+];
+
+/** The third start: the destination as an env file by path (stdio). */
+const EXCLUDED_C: readonly string[] = [
+  'mcp',
+  'env',
+  'browser-program',
+  'restrictions.denied-tables',
+  'mshost',
+  'msserv',
+  'sysid',
+  'group',
+];
+
+/** Each stdio start: its name and the keys it leaves unstated. */
+const STDIO_STARTS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ['mcp, browser, allowed-tables, the application server', EXCLUDED],
+  ['env, browser-program, denied-tables, the message server', EXCLUDED_B],
+  ['env-path', EXCLUDED_C],
 ];
 
 /**
@@ -112,6 +150,10 @@ interface Examples {
   readonly tls: { readonly cert: string; readonly key: string };
   readonly denied: string;
   readonly scriptOnly: string;
+  /** The destination's env file, for `env-path`. */
+  readonly envFile: string;
+  /** A program for `browser-program`; never run (no login here). */
+  readonly program: string;
 }
 
 /** A valid example value of each key the file writes empty, by its dotted key. */
@@ -119,6 +161,14 @@ function examples(given: Examples): ReadonlyMap<string, string> {
   return new Map<string, string>([
     ['system-type', 'onprem'],
     ['mcp', 'E2E'],
+    ['env', 'E2E'],
+    ['env-path', given.envFile],
+    ['browser-program', given.program],
+    ['restrictions.denied-tables', '["USR02"]'],
+    ['mshost', 'msg-server.example'],
+    ['msserv', 'sapmsE2E'],
+    ['sysid', 'E2E'],
+    ['group', 'PUBLIC'],
     ['auth-broker-path', given.folder],
     ['unsafe', 'false'],
     ['browser', 'none'],
@@ -169,7 +219,11 @@ function examples(given: Examples): ReadonlyMap<string, string> {
  * under it, left a comment. A setting with nothing under it and no example
  * fails the test.
  */
-function stated(text: string, values: ReadonlyMap<string, string>): string {
+function stated(
+  text: string,
+  values: ReadonlyMap<string, string>,
+  excluded: readonly string[] = EXCLUDED,
+): string {
   const lines = text.split('\n');
   const out: string[] = [];
   const path: { depth: number; key: string }[] = [];
@@ -202,7 +256,7 @@ function stated(text: string, values: ReadonlyMap<string, string>): string {
     }
     const dotted = [...path.map((each) => each.key), key].join('.');
     path.push({ depth, key });
-    if (EXCLUDED.includes(dotted)) {
+    if (excluded.includes(dotted)) {
       skipBelow = depth;
       out.push(line);
       continue;
@@ -260,21 +314,55 @@ function edgesOf(argv: readonly string[]) {
   };
 }
 
-/** The lines of a start that are a refusal, a warning or a notice. */
-function complaints(lines: readonly string[]): readonly string[] {
-  return lines.filter((line) => {
-    const lower = line.toLowerCase();
-    return (
-      lower.includes('warn') ||
-      lower.includes('error') ||
-      lower.includes('refused') ||
-      lower.includes('invalid') ||
-      lower.includes('notice') ||
-      lower.includes('did not start') ||
-      lower.includes('matching nothing')
-    );
+/**
+ * What each line of a start is: one of the start's own lines, by its kind, or
+ * `other: <line>`. The launchers write every line — the start's report, a
+ * warning, a notice, a refusal — to the one stderr channel, so a clean start
+ * is one whose lines are all the start's own: an unknown line fails it.
+ */
+function lineKinds(lines: readonly string[]): readonly string[] {
+  return lines.map((line) => {
+    if (line.startsWith('╔') && line.includes('SAP Connection Config')) {
+      return 'connection';
+    }
+    if (
+      line.startsWith('[MCP] Access restrictions: allow-actions ') &&
+      !line.includes('matching nothing')
+    ) {
+      return 'restrictions';
+    }
+    if (line === '[MCP] Tool set: rw; tool profile: my-profile') {
+      return 'tool set';
+    }
+    if (
+      line ===
+      '[MCP] --allow-temporary-objects: a script run may create temporary classes in $TMP named ZCL_TMP_…, change, run and delete only those it created, and its cleanup deletes what it leaves'
+    ) {
+      return 'temporary objects';
+    }
+    if (
+      line.startsWith('[MCP] Destination ') &&
+      line.endsWith(
+        ': the logon is deferred to the first tool call (deferred logon)',
+      )
+    ) {
+      return 'deferred logon';
+    }
+    return `other: ${line}`;
   });
 }
+
+/** A clean stdio start's lines, in order. */
+const STDIO_LINES = [
+  'connection',
+  'restrictions',
+  'tool set',
+  'temporary objects',
+  'deferred logon',
+];
+
+/** A clean HTTP start's lines, in order. */
+const HTTP_LINES = ['restrictions', 'tool set', 'temporary objects'];
 
 /** A write tool and a read tool of the family, not the profile's: the deny and script-only examples. */
 function listExamples(
@@ -308,6 +396,18 @@ function initConf(
   });
 }
 
+describe('every key of a stdio file is stated in some start', () => {
+  it('each key one start leaves unstated, another states', () => {
+    const left = new Set(STDIO_STARTS.flatMap(([, excluded]) => excluded));
+    for (const key of left) {
+      assert.ok(
+        STDIO_STARTS.some(([, excluded]) => !excluded.includes(key)),
+        key,
+      );
+    }
+  });
+});
+
 const STDIO = [
   ['mcp-abap-adt', coreToolSets, '@mcp-abap-adt/core'],
   ['mcp-abap-adt-compact', compactToolSets, '@mcp-abap-adt/compact'],
@@ -315,66 +415,78 @@ const STDIO = [
 
 for (const [program, toolSet, packageName] of STDIO) {
   describe(`${program}: the --init-conf file, every key stated, starts the server`, () => {
-    it('starts from --conf alone: no error, no warning, the tools listed', async () => {
-      const root = mkdtempSync(join(tmpdir(), 'init-conf-e2e-'));
-      try {
-        const folder = join(root, 'stores');
-        const options = { toolSet, program, version: '0.0.0', packageName };
-        cleanEnv();
-        const text = await initConf(folder, async (argv) => {
-          const run = edgesOf([...argv, '--auth-broker-path', folder]);
-          await stdioMain(options, run.edges);
-          return run.exits;
-        });
-        // The destination `mcp` names: a session file, never contacted.
-        mkdirSync(join(folder, 'sessions'), { recursive: true });
-        writeFileSync(
-          join(folder, 'sessions', 'E2E.env'),
-          [
-            'SAP_AUTH_TYPE=basic',
-            'SAP_USERNAME=E2E_USER',
-            'SAP_PASSWORD=e2e-password',
-            '',
-          ].join('\n'),
-        );
-        const resources = join(root, 'resources');
-        const scripts = join(root, 'scripts');
-        mkdirSync(scripts);
-        const cert = join(root, 'unused.pem');
-        const file = join(root, 'full.yaml');
-        writeFileSync(
-          file,
-          stated(
-            text,
-            examples({
-              folder,
-              resources,
-              scripts,
-              tls: { cert, key: cert },
-              ...listExamples(toolSet, 'stdio'),
-            }),
-          ),
-        );
-        const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-        const run = edgesOf(['--conf', file]);
-        await stdioMain(options, { ...run.edges, transport: serverSide });
-        assert.deepEqual(run.exits, [], run.stderr.join('\n'));
-        assert.deepEqual(complaints(run.stderr), [], run.stderr.join('\n'));
-        // resources.dir reached the launcher: it made the directory.
-        assert.ok(existsSync(resources), 'resources.dir is created');
-        const client = new Client({ name: 'init-conf-e2e', version: '1.0.0' });
-        await client.connect(clientSide);
+    for (const [startName, excluded] of STDIO_STARTS) {
+      it(`starts from --conf alone (${startName}): no error, no warning, the tools listed`, async () => {
+        const root = mkdtempSync(join(tmpdir(), 'init-conf-e2e-'));
         try {
-          const { tools } = await client.listTools();
-          assert.ok(tools.length > 0, 'tools are listed');
+          const folder = join(root, 'stores');
+          const options = { toolSet, program, version: '0.0.0', packageName };
+          cleanEnv();
+          const text = await initConf(folder, async (argv) => {
+            const run = edgesOf([...argv, '--auth-broker-path', folder]);
+            await stdioMain(options, run.edges);
+            return run.exits;
+          });
+          // The destination `mcp` names: a session file, never contacted.
+          mkdirSync(join(folder, 'sessions'), { recursive: true });
+          writeFileSync(
+            join(folder, 'sessions', 'E2E.env'),
+            [
+              'SAP_AUTH_TYPE=basic',
+              'SAP_USERNAME=E2E_USER',
+              'SAP_PASSWORD=e2e-password',
+              '',
+            ].join('\n'),
+          );
+          const resources = join(root, 'resources');
+          const scripts = join(root, 'scripts');
+          mkdirSync(scripts);
+          const cert = join(root, 'unused.pem');
+          const file = join(root, 'full.yaml');
+          writeFileSync(
+            file,
+            stated(
+              text,
+              examples({
+                folder,
+                resources,
+                scripts,
+                tls: { cert, key: cert },
+                envFile: join(folder, 'sessions', 'E2E.env'),
+                program: process.execPath,
+                ...listExamples(toolSet, 'stdio'),
+              }),
+              excluded,
+            ),
+          );
+          const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+          const run = edgesOf(['--conf', file]);
+          await stdioMain(options, { ...run.edges, transport: serverSide });
+          assert.deepEqual(run.exits, [], run.stderr.join('\n'));
+          assert.deepEqual(
+            lineKinds(run.stderr),
+            STDIO_LINES,
+            run.stderr.join('\n'),
+          );
+          // resources.dir reached the launcher: it made the directory.
+          assert.ok(existsSync(resources), 'resources.dir is created');
+          const client = new Client({
+            name: 'init-conf-e2e',
+            version: '1.0.0',
+          });
+          await client.connect(clientSide);
+          try {
+            const { tools } = await client.listTools();
+            assert.ok(tools.length > 0, 'tools are listed');
+          } finally {
+            await client.close().catch(() => undefined);
+            run.processLike.stdin.emit('end');
+          }
         } finally {
-          await client.close().catch(() => undefined);
-          run.processLike.stdin.emit('end');
+          rmSync(root, { recursive: true, force: true });
         }
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
-    });
+      });
+    }
   });
 }
 
@@ -410,6 +522,8 @@ for (const [program, toolSet, packageName] of HTTP) {
               resources,
               scripts,
               tls,
+              envFile: join(folder, 'sessions', 'E2E.env'),
+              program: process.execPath,
               ...listExamples(toolSet, 'http'),
             }),
           ),
@@ -419,7 +533,11 @@ for (const [program, toolSet, packageName] of HTTP) {
         try {
           assert.deepEqual(run.exits, [], run.stderr.join('\n'));
           assert.ok(server !== undefined, 'the server listens');
-          assert.deepEqual(complaints(run.stderr), [], run.stderr.join('\n'));
+          assert.deepEqual(
+            lineKinds(run.stderr),
+            HTTP_LINES,
+            run.stderr.join('\n'),
+          );
           // resources.dir reached the launcher: it made the directory.
           assert.ok(existsSync(resources), 'resources.dir is created');
         } finally {

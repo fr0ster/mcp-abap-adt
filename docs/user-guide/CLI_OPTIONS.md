@@ -123,7 +123,7 @@ that serves it. See [YAML Configuration](../configuration/YAML_CONFIG.md).
 
 | CLI | Environment | YAML | Value | Meaning |
 |-----|-------------|------|-------|---------|
-| `--mcp=<name>` | — | `mcp` | name | Default destination: `service-keys/<name>.json` and `sessions/<name>.env`, field by field |
+| `--mcp=<name>` | — | `mcp` | name | The destination this start serves: `service-keys/<name>.json` and `sessions/<name>.env`, field by field. One start serves one destination: `--mcp`, or the env file (`--env` / `--env-path`), never both |
 | `--env=<name>` | — | `env` | name | One env file, `sessions/<name>.env` |
 | `--env-path=<path>` | `MCP_ENV_PATH` | `env-path` | path | One env file by path or file name (relative to the working directory) |
 | `--auth-broker-path=<dir>` | `AUTH_BROKER_PATH` | `auth-broker-path` | path | Base directory of `service-keys/` and `sessions/` (default: the platform paths) |
@@ -738,11 +738,9 @@ is stated.
 
 - `AUTH_BROKER_PATH` - Base directory of `service-keys/` and `sessions/` (see the table above)
 - `DEBUG_AUTH_LOG` - Enable debug logging for auth-broker (true|false)
-- `DEBUG_AUTH_BROKER` - Alias for `DEBUG_AUTH_LOG`
 
 ### Debug
 
-- `DEBUG_HANDLERS` - Enable handler debug logging (true|false)
 - `DEBUG_CONNECTORS` - Enable connector debug logging (true|false)
 - `DEBUG_CONNECTION_MANAGER` - Enable connection manager debug logging (true|false)
 - `HANDLER_LOG_SILENT` - Disable all handler logs (true|false)

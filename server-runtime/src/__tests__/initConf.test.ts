@@ -46,6 +46,7 @@ import {
   loadYamlConfig,
   ParameterRefusal,
   type ParameterTable,
+  parametersTemplate,
   readAccessRestrictions,
   readActionLists,
   readConfigFile,
@@ -686,7 +687,7 @@ describe('the --init-conf file: the HTTP endpoint, the JSON answers, RFC', () =>
         validateYamlConfig(binary.table, { rfc: { allow: ['RFC_READ_TEXT'] } })
           .errors,
         [
-          'rfc (config file): function modules are called over RFC only by `mcp-abap-adt` (stdio) on an RFC destination; the HTTP binaries connect over HTTP from the `x-sap-*` headers, so no script of theirs reaches RFC',
+          'rfc (config file): function modules are called over RFC only by the stdio binaries (`mcp-abap-adt`, `mcp-abap-adt-compact`) on an RFC destination; the HTTP binaries connect over HTTP from the `x-sap-*` headers, so no script of theirs reaches RFC',
         ],
       );
     }
@@ -879,4 +880,41 @@ describe('--conf <path where no file is> writes the --init-conf file', () => {
       assert.deepEqual(loadYamlConfig(binary.table, file), {});
     });
   }
+});
+
+describe('the --init-conf file: two edge cases of the writer', () => {
+  it('a start line pastes for a POSIX shell: a folder with a space, $, " or \' is quoted', () => {
+    const [core] = BINARIES;
+    assert.ok(core);
+    const at = (folder: string) =>
+      confStartCommand(core.table, { by: 'init-conf', name: 'dev', folder });
+    assert.equal(
+      at('/srv/stores'),
+      'mcp-abap-adt --conf @dev --auth-broker-path /srv/stores',
+    );
+    assert.equal(
+      at('/srv/my stores'),
+      "mcp-abap-adt --conf @dev --auth-broker-path '/srv/my stores'",
+    );
+    assert.equal(
+      at('/srv/$HOME"x'),
+      `mcp-abap-adt --conf @dev --auth-broker-path '/srv/$HOME"x'`,
+    );
+    assert.equal(
+      at("/srv/it's"),
+      `mcp-abap-adt --conf @dev --auth-broker-path '/srv/it'\\''s'`,
+    );
+  });
+
+  it('with no catalogue, profiles is written bare: stated, it loads as no profile', () => {
+    const [core] = BINARIES;
+    assert.ok(core);
+    const text = parametersTemplate(core.table, 'conf.yaml');
+    assert.ok(text.includes('\n# profiles:\n'));
+    assert.ok(!text.includes('my-profile'));
+    const yaml = load(stated(text)) as YamlConfig;
+    assert.equal(yaml.profiles, null);
+    assert.deepEqual(validateYamlConfig(core.table, yaml).errors, []);
+    assert.equal(readCoreConfig([], {}, yaml).profiles?.size ?? 0, 0);
+  });
 });

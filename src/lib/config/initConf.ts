@@ -181,9 +181,20 @@ const AUTH_BROKER_PATH_CLI = '--auth-broker-path';
 /** Its environment form, which every binary's `--conf @<name>` reads. */
 const AUTH_BROKER_PATH_ENV = 'AUTH_BROKER_PATH';
 
-/** A value as a start line writes it: in double quotes where it holds a space. */
+/** The characters a start line writes bare: a POSIX shell reads none of them as anything but itself. */
+const SHELL_SAFE =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/._-+:@%,=';
+
+/**
+ * A value as a start line writes it, for a POSIX shell: bare where every
+ * character is safe, else in single quotes, a quote in it written `'\''`
+ * — so a folder holding a space, `$`, `"` or `'` pastes as it is.
+ */
 function shellWord(value: string): string {
-  return value.includes(' ') ? `"${value}"` : value;
+  if (value !== '' && [...value].every((char) => SHELL_SAFE.includes(char))) {
+    return value;
+  }
+  return `'${value.split("'").join("'\\''")}'`;
 }
 
 /**

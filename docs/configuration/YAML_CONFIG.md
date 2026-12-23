@@ -234,7 +234,7 @@ Refused in `mcp-abap-adt-http`'s file: the destination and login keys (`mcp`, `e
 `auth-broker-path`, `allow-destination-header`, `unsafe`, `connection-type`, `ashost`, `sysnr`,
 `mshost`, `msserv`, `sysid`, `group`, `saprouter`, `client`, `language`, `browser`, `browser-program`, `browser-auth-port`, `login-timeout`, `renewal`, `auth-debug`:
 ``<key> (config file): destinations and logins are served only by `mcp-abap-adt` (stdio); send `x-sap-*` headers``),
-`rfc` (``rfc (config file): function modules are called over RFC only by `mcp-abap-adt` (stdio) …``:
+`rfc` (``rfc (config file): function modules are called over RFC only by the stdio binaries (`mcp-abap-adt`, `mcp-abap-adt-compact`) …``:
 the headers build HTTP settings, so no script there reaches an RFC destination), `sse` (SSE was
 removed in 26.6.0), `exposition` and `transport`.
 

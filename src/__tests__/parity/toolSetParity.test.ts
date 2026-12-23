@@ -372,13 +372,28 @@ async function helpOf(
     .join('\n  <program> ');
 }
 
-/** The `--conf` template's keys and values: the same for every set (no exposition). */
+/**
+ * The `--conf` template's keys and values, stated: the same for every set (no
+ * exposition). The file is written commented out, so each setting line is
+ * stated; the list entries under a key (tools, tables, function modules) are
+ * the family's catalogue, core or compact, and are left out — what must be
+ * the transport's is every key and every value written.
+ */
 async function templateOf(
   launcher: Launcher,
 ): Promise<{ exits: number[]; values: Record<string, unknown> }> {
   const file = path.join(workdir, `${launcher.program}.yaml`);
   const { exits } = await run(launcher, [`--conf=${file}`]);
-  const values = load(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
+  const settings = fs
+    .readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('# '))
+    .map((line) => line.slice(2))
+    .filter((line) => {
+      const text = line.trim();
+      return !text.startsWith('#') && !text.startsWith('- ');
+    });
+  const values = load(settings.join('\n')) as Record<string, unknown>;
   fs.rmSync(file);
   assert.equal(values.exposition, undefined);
   assert.ok('set' in values && 'profile' in values);

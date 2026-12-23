@@ -36,7 +36,7 @@ export const RFC_MAPPING: YamlMapping = { yaml: RFC_YAML };
 
 /** Where `rfc` is served: a binary whose connection can be an RFC destination. */
 export const RFC_ELSEWHERE =
-  'function modules are called over RFC only by `mcp-abap-adt` (stdio) on an RFC destination; the HTTP binaries connect over HTTP from the `x-sap-*` headers, so no script of theirs reaches RFC';
+  'function modules are called over RFC only by the stdio binaries (`mcp-abap-adt`, `mcp-abap-adt-compact`) on an RFC destination; the HTTP binaries connect over HTTP from the `x-sap-*` headers, so no script of theirs reaches RFC';
 
 /**
  * YAML `rfc`, in the Streamable HTTP binaries: their connection comes only

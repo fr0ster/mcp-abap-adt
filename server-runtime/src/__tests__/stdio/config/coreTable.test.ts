@@ -221,6 +221,15 @@ describe('the table', () => {
   }
 });
 
+describe('the help names only switches the server reads', () => {
+  it('DEBUG_AUTH_LOG, never DEBUG_AUTH_BROKER or DEBUG_HANDLERS (read by nothing)', () => {
+    const help = generateHelp();
+    assert.ok(help.includes('DEBUG_AUTH_LOG'));
+    assert.ok(!help.includes('DEBUG_AUTH_BROKER'));
+    assert.ok(!help.includes('DEBUG_HANDLERS'));
+  });
+});
+
 describe('--auth-broker is gone in every form', () => {
   it('has no row, no help line, no template key', () => {
     assert.ok(!AUTH_PARAMETERS.map((p) => p.cli).includes('--auth-broker'));
@@ -228,7 +237,8 @@ describe('--auth-broker is gone in every form', () => {
     const help = generateHelp();
     assert.doesNotMatch(help, /--auth-broker(?!-path)/);
     assert.ok(!help.includes(REMOVED_ENV));
-    assert.doesNotMatch(template(), /^auth-broker:/m);
+    // Written commented out: a key there would be `# auth-broker:`.
+    assert.doesNotMatch(template(), /^# auth-broker:/m);
   });
 
   for (const [argv, env, yaml, name] of [

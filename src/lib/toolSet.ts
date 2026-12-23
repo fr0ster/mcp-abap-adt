@@ -1215,7 +1215,6 @@ function purposeOf(description: string): string {
   return end === -1 ? text : text.slice(0, end + 1);
 }
 
-/** The values of a narrowed tool on both variants, each with the one it is on where it is on one alone. */
 /** A tool's systems as the catalogue says them: ` (cloud only)`, nothing where it is served on every one. */
 function onlyOn(availableIn: readonly SapEnvironment[] | undefined): string {
   if (availableIn === undefined) return '';
@@ -1224,6 +1223,7 @@ function onlyOn(availableIn: readonly SapEnvironment[] | undefined): string {
   return ` (${availableIn.join(' and ')} only)`;
 }
 
+/** The values of a narrowed tool on both variants, each with the one it is on where it is on one alone. */
 function valuesOnBoth(
   values: (variant: ProjectionVariant) => readonly string[],
 ): readonly { readonly value: string; readonly only?: ProjectionVariant }[] {

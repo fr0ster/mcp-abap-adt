@@ -148,11 +148,9 @@ ENVIRONMENT VARIABLES:
 
   Auth-Broker:
     DEBUG_AUTH_LOG                 Enable debug logging for auth-broker (true|false)
-    DEBUG_AUTH_BROKER              Alias for DEBUG_AUTH_LOG
     AUTH_BROKER_PATH               Base directory of service-keys/ and sessions/
 
   Debug Options:
-    DEBUG_HANDLERS                 Enable handler debug logging (true|false)
     DEBUG_CONNECTORS               Enable connector debug logging (true|false)
     DEBUG_CONNECTION_MANAGER       Enable connection manager debug logging (true|false)
     HANDLER_LOG_SILENT             Disable all handler logs (true|false)

@@ -1296,13 +1296,34 @@ then). `route` is `sql` or `helper-class`.
 Answers: background jobs (SM37), which ADT does not serve: lists them and reads their logs and,
 over RFC, also reads, starts, stops, copies and deletes them. `action` names what is done.
 
-**Over RFC**, with the XBP modules an action needs on the server's allow list (`mcp.rfc`), every
-action goes through the XBP interface (`BAPI_XBP_*`, as the external user `MCP-ABAP-ADT`):
+**`list` and `log`** go by the routes in this order, each only for what the ones before it did
+not give; a route refused for one job leaves the others read:
+
+1. **`sql`**, the SQL read (`--enable-data-tools`): the jobs from the job table `TBTCO` (by
+   `name`, a `*` pattern, start dates, user and status, or as named in `jobs`), then each job's log
+   from the job log table `TBTCO` names (`JOBLOG` `DB<n>`: `TBTCJOBLOG<n>`), by job name and
+   count, in line order, the reads spread over the run's parallel calls. Each text is built from
+   `T100` as `BP_JOBLOG_READ` builds it (`&1` to `&4` by number, each other `&` the next
+   variable), in `language` (default `E`: a script cannot know the logon language). A stored line
+   that names no message is answered as `BP_JOBLOG_READ` answers it, no message and no text, with
+   `blank` saying so; a line whose text cannot be built keeps its `variables` and says why in
+   `unread`. A log `TBTCO` marks trivial (`TRIV`), or a job `TBTCO` names no log for, has no
+   stored line (`log: []`, `empty`).
+2. **`rfc`**, the XBP interface (`BAPI_XBP_*`, as the external user `MCP-ABAP-ADT`) where the
+   run's RFC destination allows the module: the jobs by `BAPI_XBP_JOB_SELECT` where the SQL read
+   is refused (its `JOB_HEAD`, `BAPIXMJOB`, holds the same header fields, the client
+   `AUTHCKMAN` among them); and by `BAPI_XBP_JOB_JOBLOG_READ` each log the tables did not give —
+   a log kept in TemSe (any other `JOBLOG`), a log whose table the SQL read refused, every log
+   where the jobs came over RFC —, its texts as SAP built them in the logon language. A log asked
+   for by name and count is read this way even where neither route gives the jobs; their status,
+   start, end, user and client are then named in `unread`.
+
+Where neither route gives the jobs, the script says what it needs and reads nothing.
+
+**The other actions** go over RFC alone, with the XBP module each needs on the allow list:
 
 | `action` | Module | Writes |
 | --- | --- | --- |
-| `list` | `BAPI_XBP_JOB_SELECT` | no |
-| `log` | `BAPI_XBP_JOB_JOBLOG_READ` (by `name`, `BAPI_XBP_JOB_SELECT` first): a log in TemSe too, each text as SAP built it | no |
 | `read` | `BAPI_XBP_JOB_READ`: the header and the steps | no |
 | `status` | `BAPI_XBP_JOB_STATUS_GET` | no |
 | `spool` | `BAPI_XBP_JOB_SPOOLLIST_READ_20`: the plain list of one step | no |
@@ -1319,21 +1340,8 @@ step or close the job, the job it opened is deleted again (`BAPI_XBP_JOB_DELETE`
 and the error says so. A system without the default XBP logon answers `XM/028`: with
 `BAPI_XMI_LOGON` allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end
 (`BAPI_XMI_LOGOFF`), and `logon` says so; else `XM/028` is the error, naming `BAPI_XMI_LOGON`. A
-call SAP refuses fails a writing action, `read` and `spool` with SAP's message; for `log` and
-`status` the job is `missing` with it.
-
-**Without the XBP modules**, `list` and `log` are a plain table read with the SQL read
-(`--enable-data-tools`; without it the script says so and reads nothing): the jobs from the job
-table `TBTCO`, then each job's log from the job log table `TBTCO` names (`JOBLOG` `DB<n>`:
-`TBTCJOBLOG<n>`), by job name and count, in line order. Each text is built from `T100` as
-`BP_JOBLOG_READ` builds it (`&1` to `&4` by number, each other `&` the next variable), in English
-(`language: 'E'`: a script cannot know the logon language). A stored line that names no message is
-answered as `BP_JOBLOG_READ` answers it, no message and no text, with `blank` saying so; a line
-whose text cannot be built keeps its `variables` and says why in `unread`. A log `TBTCO` marks
-trivial (`TRIV`) has no stored line (`log: []`, `empty`); a job for which `TBTCO` names none is
-`missing`. A log kept in TemSe (any other `JOBLOG`) is not in a table: the job is `missing` with
-words naming the way to it, this action over RFC. The other actions have no way without RFC and
-say so. `route` is `rfc` or `sql`.
+call SAP refuses fails a writing action, `read` and `spool` with SAP's message; for `log` the
+job's `log_unread` holds it, for `status` the job is `absent` with it.
 
 - **`action`** (required): `list`, `log`, `read`, `status`, `spool`; `create`, `start`, `abort`,
   `deschedule`, `delete`, `copy`.
@@ -1346,21 +1354,30 @@ say so. `route` is `rfc` or `sql`.
   ready, `R` active, `F` finished, `A` cancelled).
 - **`step`** (`spool`, required; `copy`: the one step copied), **`first_page`**, **`last_page`**
   (`spool`).
+- **`language`** (`log`): the language of the texts built from `T100` for a log read from its
+  table, one letter (default `E`).
 - **`program`** (`create`, required), **`variant`**, **`user`** (the step's user),
-  **`language`**, **`job_class`** (`A`, `B`, `C`), **`target_server`** (`create`, `start`).
+  **`language`** (the step's), **`job_class`** (`A`, `B`, `C`), **`target_server`** (`create`,
+  `start`).
 - **`when`** (`start`, required): `immediately` (refused where no work process is free) or `asap`.
 - **`target_name`** (`copy`): the copy's name.
 - Examples: `{ action: 'log', name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }`;
   `{ action: 'start', name: 'Z_NIGHTLY', count: '12345678', when: 'asap' }`.
 
-Every answer is stored by the library's contract: `list`, `log` and `status` job by job — each job
-`{ name, count, status, started?, ended?, user, client }`, with `log` for `log` (each line `{ time,
-type, message, text }`, the message as `ID/number`), or `missing` with the reason; a job asked for
-in `jobs` that is not there is `{ name, count, missing }` —, `read` as one `definition` (`{ name,
-count, header, steps }`, their empty fields left out), `spool` as one `spool` (`{ name, count, step,
-lines }`). A writing action stores its index alone and answers beside it `{ job, done }`, `create`
-also `step`, `copy` also `copy` (the new job's `{ name, count }`). It returns `{ action, route,
-logon?, language?, incomplete?, … }` beside the index.
+It returns `{ summary, data }` and writes no resource of its own: the run's answer handler
+places `data` by size. `summary` holds `unread?` first — each `{ what, jobs?, why, how? }`: what
+was not read, the jobs it concerns (`NAME COUNT`), why, and how to get it (the option or the allow
+list entry that opens a route) —, then `action`; for `list`, `log` and `status` `jobs` (how many
+are in `data`), `statuses` (how many in each), `absent` (each job asked for by name and count that
+was not found, `{ name, count, why }`), for `log` `lines` and `language`; for the other actions
+`job` and `steps` (`read`), `step` and `lines` (`spool`), `done`, `step` (`create`) or `copy`
+(`copy`, the new job's `{ name, count }`); `routes`, each `{ route, gave, jobs? }` (`sql`, `rfc`,
+`rfc-read` for `read`, `status` and `spool`, `rfc-write` for the writing actions); `logon?`.
+`data`: for `list` and `log` each job `{ name, count, status, started?, ended?, user, client, log?,
+empty?, log_unread? }` (each log line `{ time, type, message, text }`, the message as
+`ID/number`); for `status` each `{ name, count, status }`; for `read` one `{ name, count, header,
+steps }`, their empty fields left out; for `spool` one `{ name, count, step, lines }`; for a writing
+action none.
 
 #### read-application-logs
 

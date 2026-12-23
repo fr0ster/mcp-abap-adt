@@ -34,9 +34,10 @@ active version, in SAP's ITF.
 
 ## background-jobs
 
-Answers: background jobs (SM37) — lists them and reads their logs, and over RFC, through the XBP
-interface, also reads, starts, stops, copies and deletes them. Job control is bound by the RFC
-allow list, module by module, whatever the server's set.
+Answers: background jobs (SM37) — lists them and reads their logs, from SAP's tables first and
+over RFC for what they leave open, and over RFC, through the XBP interface, also reads, starts,
+stops, copies and deletes them; its summary names first what is left unread. Job control is bound
+by the RFC allow list, module by module, whatever the server's set.
 
 ## read-application-logs
 

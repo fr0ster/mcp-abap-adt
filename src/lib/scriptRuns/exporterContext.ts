@@ -8,7 +8,8 @@
  *   (`adtSystemKey`) and its settings' client; any other by its URL,
  *   `["http", <URL>, ""]`, client `''` — no stated-system fallback (the
  *   owner's decision): no URL is `script_runs_unavailable`. The user is
- *   SAP's (`sapUserOf`): none, or no `systeminformation` (`404`), is
+ *   `sapUserOf` (over RFC the password logon's user SAP accepted, over
+ *   HTTP SAP's `systeminformation`): none, or no `systeminformation` (`404`), is
  *   `script_owner_unknown`; any other failure of the read is thrown as it
  *   came. Nothing is reserved before this settles.
  * - **the run's connections**: a run-scoped source (`runConnectionSource`)
@@ -88,7 +89,11 @@ import {
   type MappedTool,
   notOfferedWords,
 } from './front';
-import { type ScriptOwnerRefusal, sameSapUser, sapUserOf } from './identity';
+import {
+  type ConnectionUsers,
+  type ScriptOwnerRefusal,
+  sameSapUser,
+} from './identity';
 import {
   type RunConnectionFactory,
   runConnectionSource,
@@ -107,17 +112,19 @@ type Logger = HandlerContext['logger'];
  * is told and the run's own connection is compared with —,
  * read on `connection` — the starting call's —, or why none can be named,
  * nothing reserved. A failure of the user's read other than SAP naming no
- * user (or not serving `systeminformation`) is thrown as it came.
+ * user (or not serving `systeminformation`) is thrown as it came. The user
+ * is the one `users` keeps for `connection` (resolved once).
  */
 export async function exporterCaller(
   connection: IAbapConnection,
+  users: ConnectionUsers,
 ): Promise<ScriptCaller | { readonly refused: ScriptOwnerRefusal }> {
   const system = await exporterSystemKey(connection);
   if (system === undefined) return { refused: 'script_runs_unavailable' };
   const record = siblingRecordOf(connection);
   const client =
     record === undefined ? '' : (record.settings.client ?? '').trim();
-  const user = await sapUserOf(connection);
+  const user = await users.of(connection);
   if (user === undefined) return { refused: 'script_owner_unknown' };
   return { system, client, user };
 }
@@ -161,6 +168,11 @@ export interface ExporterRunInput {
   readonly wrap: (entry: HandlerEntry) => HandlerEntry;
   /** The strategy as captured at the start, and the caller. */
   readonly scripted: ScriptedRun;
+  /**
+   * The exporter's held SAP users (`ConnectionUsers`): the run's own
+   * connections get theirs there, resolved once each.
+   */
+  readonly users: ConnectionUsers;
   /** Where the run's connections come from (spec §6.3). */
   readonly runConnections: {
     /** The starting call's connection: an identity reference only. */
@@ -384,7 +396,7 @@ export function exporterRunContext(input: ExporterRunInput): RunContextBuilder {
     return {
       connect: () => sessions.connect(),
       sameUser: async (connection) =>
-        sameSapUser(scripted.caller.user, await sapUserOf(connection)),
+        sameSapUser(scripted.caller.user, await input.users.of(connection)),
       // The embedder's tool runs outside the run's owner and request scope,
       // as on the server (spec §4.4): with the run's call signal, which a
       // stop aborts, in its session's turn; only the library's steps are the

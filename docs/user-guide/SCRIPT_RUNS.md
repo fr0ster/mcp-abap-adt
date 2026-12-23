@@ -120,7 +120,7 @@ bytes of its text and description together (since 26.6.0; the text alone before)
 `resources.max-mb`), a whole number of MiB of at least 4. A larger write is refused
 `resource_too_large`, naming the bound and the setting.
 
-**`MCP_RESOURCE_DIR`** is recommended for stdio or a single-user container only, and advised
+**`MCP_RESOURCE_DIR`** (also `--resource-dir`, YAML `resources.dir`) is recommended for stdio or a single-user container only, and advised
 against for an HTTP server reachable by several users: naming it shares the resources in
 it, and the authority to discard them, with every caller who can reach the server. The server
 accepts it on every transport. Point it at a private directory. At start the server creates the
@@ -150,7 +150,7 @@ global resources and operator scripts, `ListResources` and `DiscardResource` glo
 only, and `WriteResource` and `WriteScript` are refused `long_session_required` — open a long session first
 (`SessionOpen`). On stdio every call is inside its long session.
 
-Set `MCP_SCRIPT_DIR` to a directory managed by the server operator and place a UTF-8
+Set `MCP_SCRIPT_DIR` (also `--script-dir`, YAML `resources.script-dir`) to a directory managed by the server operator and place a UTF-8
 `.js` file such as `analyze.js` directly in it. Read or run it using
 `mcp-abap://scripts/analyze.js`. Encode spaces as `%20` in the URI.
 The server reads the file on each access. These files are shared with authenticated
@@ -1150,8 +1150,16 @@ ended they are refused `state_unavailable` (`the session this run belonged to ha
   session first; another session's handle reads exactly as an unknown one — two sessions of one
   technical SAP user see nothing of each other's runs.
 - **Connection identity is still checked.** At start the server reads the SAP user your
-  connection authenticates as — the user SAP reports for that session (`systeminformation`),
-  whatever the credential; a responsible stated in a header or the configuration does not count.
+  connection authenticates as — the user SAP reports for that session, whatever the credential; a
+  responsible stated in a header or the configuration, or the configured `SAP_USERNAME`, does not
+  count. Over HTTP SAP reports it in `systeminformation` (`userName`); a `404` or an answer that
+  names no user (7.40 answers `200` with an empty body) is no user. Over RFC it is the user of the
+  password logon — the destination's user (`SAP_USERNAME`) its credential logs on with, which SAP
+  accepted — upper case, nothing asked of SAP; so 7.40 runs scripts over RFC. An RFC logon without a
+  password (SNC) names no user here: its user is in the RFC connection's attributes, which
+  `@mcp-abap-adt/sap-rfc-lite` and `@mcp-abap-adt/connection` do not expose yet. The user is
+  resolved once per connection and kept beside it by the server instance that holds the
+  connection; later runs, and the check of each run's own connection, read it there.
   When it cannot be read, `RunScript` is refused (`script_owner_unknown`); the run's own
   connection must authenticate as the same user (`script_owner_mismatch`). The user identifies the
   connection; it no longer owns the run.

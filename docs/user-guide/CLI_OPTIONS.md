@@ -37,8 +37,8 @@ These rows are lib's shared rows: each binary's table holds them, with the same 
 
 | CLI | Environment | YAML | Value | Meaning |
 |-----|-------------|------|-------|---------|
-| `--conf=<path\|@name>` (alias `--config`) | — | — | path, or `@` and a name | The YAML config file of this binary. `@<name>` reads `conf/<name>.yaml` of the folder that holds `sessions/` (written by `--init-conf <name>`), and a missing one stops the start; a path where no file is gets the binary's template and the start ends |
-| `--init-conf <name>` | — | — | letters, digits, `-`, `_` | Writes `conf/<name>.yaml` in the folder that holds `sessions/` — every setting of this binary commented out, with the tools, actions, tables and function modules to choose from — and exits; an existing file is never overwritten. Start with `--conf @<name>`. New in 26.6.0 |
+| `--conf=<path\|@name>` (alias `--config`) | — | — | path, or `@` and a name | The YAML config file of this binary. `@<name>` reads `conf/<name>.yaml` of the folder that holds `sessions/` (written by `--init-conf <name>`), and a missing one stops the start; the folder is the one `--auth-broker-path` (stdio) or `AUTH_BROKER_PATH` names at the start, never the file's own key. A path where no file is gets the same file `--init-conf` writes, every setting commented out, its `Start:` line naming that path, and the start ends (26.5 and earlier: a shorter template, its values stated) |
+| `--init-conf <name>` | — | — | letters, digits, `-`, `_` | Writes `conf/<name>.yaml` in the folder that holds `sessions/` — every setting of this binary commented out, each with its whole help, with the tools, actions, tables and (stdio) function modules to choose from, and the debug switches that are environment only — and exits; an existing file is never overwritten. Its `Start:` line, and the line it writes on stderr, say how to start with it: `--conf @<name>`, with `--auth-broker-path <folder>` (stdio) or `AUTH_BROKER_PATH=<folder>` (HTTP) when a form named the folder. The HTTP binaries refuse `--auth-broker-path` here as at a start. New in 26.6.0 |
 | `--system-type=<type>` | `SAP_SYSTEM_TYPE` | `system-type` | `onprem`, `cloud`, `legacy` | SAP system type, **required** (no default, never guessed): the tools offered, the connector and how the system's answers are read. stdio: a destination without it does not start; http: the binary does not start (exit `1`, nothing listens). Inspection-only stdio needs it too and lists that system type's tools |
 | `--batch-keep-raw-parts` | `MCP_BATCH_KEEP_RAW_PARTS` | `batch.keepRawParts` | `true`, `false` | Batch mode: each answer of a batch (`HandlerBatch` `answers`, `DebugBatchAnswers`) also carries the raw part it came in — SAP's status, status text, headers and body, as they came. Default `false`; any other value is refused at startup |
 | `--requests-in-flight=<requests>` | `MCP_REQUESTS_IN_FLIGHT` | `requests.inFlight` | a positive whole number | The most requests one tool call keeps in flight at once where it reads several objects one request each (`SearchSource` on a destination without an ADT batch, including with `max_hits`; on one with a batch and no `--batch-parts-per-envelope`, how many objects the first round of `SearchSource` with `max_hits` reads, each next round twice as many; the package listings and walks with descriptions, …). Default (not given or empty): one at a time. Over RFC always one at a time: one RFC session answers one call at a time. Anything else is refused at startup, the value not repeated. Until 24.2.2 the server kept 8 in flight (`SearchSource` capped a caller's at 16) |
@@ -46,6 +46,8 @@ These rows are lib's shared rows: each binary's table holds them, with the same 
 | `--batch-parts-per-envelope=<parts>` | `MCP_BATCH_PARTS_PER_ENVELOPE` | `batch.partsPerEnvelope` | a positive whole number | The most parts (requests) one ADT batch envelope carries when one tool call reads several objects at once (`GetEnhancements`, `SearchSource`, the package listings and walks, the function module group checks, …): the reads go in consecutive envelopes of balanced size (302 one-request reads at 300 are 151 and 151); a read's requests always go together in one envelope, and a read that needs more parts than the bound is answered an error naming both numbers, nothing sent. Default (not given or empty): no bound — all independent reads of a step go in one envelope, and an envelope SAP refuses or fails is answered as SAP answered it. It is also how many objects `SearchSource` with `max_hits` reads per round; without it the rounds start at `--requests-in-flight` and double. Walks over many packages can be much faster with a bound: see the measured table. Anything else is refused at startup, the value not repeated. See [Batch mode](BATCH_MODE.md#reads-of-several-objects-inside-one-call) |
 | `--read-buffer` | `MCP_READ_BUFFER` | `read-buffer.enabled` | `true`, `false` | Keeps, per server instance, the sources the partial reads fetched (`GetSourcePart`, `GetObjectOutline`, compact `HandlerGetPartial`), so a later read of the same object asks SAP whether each text changed and downloads only what did. Default `true`; `false`: every partial read reads whole. See [Read buffer](#read-buffer) |
 | `--read-buffer-mb=<megabytes>` | `MCP_READ_BUFFER_MB` | `read-buffer.mb` | a whole number from 1 | The most megabytes one instance's read buffer holds; what does not fit drops the entries used longest ago first. Default (not given or empty): no bound — the buffer keeps what it reads and drops nothing (26.5.0 and earlier: `64`). Refused at startup beside `--read-buffer=false` (in any form), naming both; any other value refused, the value not repeated. See [Read buffer](#read-buffer) |
+| `--resource-dir=<directory>` | `MCP_RESOURCE_DIR` | `resources.dir` | a directory | The directory of the global resources: what `WriteResource` keeps for every session, and the own profiles and prompts kept as global resources. Default (not given or empty): none — no global resources. Created at the start when missing (mode 0700); one reached through a link stops the start, naming the form it came from. New in 26.6.0: before, `MCP_RESOURCE_DIR` only. See [Resources for scripts](SCRIPT_RUNS.md#resources-for-scripts) |
+| `--script-dir=<directory>` | `MCP_SCRIPT_DIR` | `resources.script-dir` | a directory | The directory of the operator's scripts, served read-only as resources beside the script library. Default (not given or empty): none. New in 26.6.0: before, `MCP_SCRIPT_DIR` only |
 | `--resource-max-mb=<megabytes>` | `MCP_RESOURCE_MAX_MB` | `resources.max-mb` | a whole number from 4 to 1431655765 | The largest text and description one resource (`WriteResource`) may hold together, in MiB; a larger write is refused `resource_too_large`, naming the bound and this setting. Default (not given or empty): `4`. The bound can be raised, not lowered; any other value is refused at startup, the value not repeated (`Invalid <form>: must be a whole number of megabytes from 4 to 1431655765`). New in 26.5.1. See [Resources for scripts](SCRIPT_RUNS.md#resources-for-scripts) |
 | `--guides=<on\|off>` | `MCP_GUIDES` | `guides.enabled` | `on`, `off`, `true`, `false` | Whether the guides are served (`mcp-abap://guide/…`: what to call and how, found and read through `ListResources`, `ReadResource`, `FindGuide`, `ReadGuide` and `FindTool`). `on` (default, not given or empty): served. `off` or `false`: nothing of them is listed, read or found — no guide tool, no guide resource, no prompt catalog, a URI of theirs answers `resource_not_available`, and the server's instructions and tool descriptions do not point to a guide. [Guides of your own](OWN_PROFILES_PROMPTS_GUIDES.md#a-guide) are still read with `ReadResource`. In any case. Independent of `--script-library`: the library is served either way. Any other value is refused at startup in fixed words (`Invalid --guides: must be on, off, true or false`), the value not repeated. New in 26.6.0, for the release-gate matrix's guides-off arm. See [Guides and the script library](GUIDES_AND_LIBRARY.md#on-our-binaries) |
 | `--tool-prompts=<on\|off>` | `MCP_TOOL_PROMPTS` | `tool-prompts.enabled` | `on`, `off`, `true`, `false` | Whether the operation prompts are listed: `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used` and `transport`, each the start of one tool's work. `off` (default, not given or empty): only the prompts that run a script or state a goal are listed (the guides' prompt catalog) and your own, and `prompts/get` answers an operation prompt as an unknown prompt; with `--guides=off` as well, only your own and, where `UseProfile` is served, `choose-profile` are listed. `on` or `true`: listed before the catalog, as before 26.6.0. In any case. Independent of `--guides`. Any other value is refused at startup in fixed words (`Invalid --tool-prompts: must be on, off, true or false`), the value not repeated. New in 26.6.0. See [MCP Prompts](PROMPTS.md) |
@@ -107,8 +109,8 @@ its sentence:
 ```bash
 mcp-abap-adt --init-conf dev # writes conf/dev.yaml in the stores' folder, every setting commented out
 mcp-abap-adt --conf @dev # reads it
-mcp-abap-adt --conf=config.yaml --system-type=<onprem|cloud> # a template of mcp-abap-adt's table when missing
-mcp-abap-adt-http --conf=http.yaml --system-type=<onprem|cloud> # a template of mcp-abap-adt-http's table
+mcp-abap-adt --conf=config.yaml --system-type=<onprem|cloud> # when missing: the file --init-conf writes, for that path
+mcp-abap-adt-http --conf=http.yaml --system-type=<onprem|cloud> # the same, mcp-abap-adt-http's
 mcp-abap-adt --conf=config.yaml --mcp=TRIAL --system-type=cloud # the CLI overrides the file
 ```
 
@@ -121,7 +123,7 @@ that serves it. See [YAML Configuration](../configuration/YAML_CONFIG.md).
 
 | CLI | Environment | YAML | Value | Meaning |
 |-----|-------------|------|-------|---------|
-| `--mcp=<name>` | — | `mcp` | name | Default destination: `service-keys/<name>.json` and `sessions/<name>.env`, field by field |
+| `--mcp=<name>` | — | `mcp` | name | The destination this start serves: `service-keys/<name>.json` and `sessions/<name>.env`, field by field. One start serves one destination: `--mcp`, or the env file (`--env` / `--env-path`), never both |
 | `--env=<name>` | — | `env` | name | One env file, `sessions/<name>.env` |
 | `--env-path=<path>` | `MCP_ENV_PATH` | `env-path` | path | One env file by path or file name (relative to the working directory) |
 | `--auth-broker-path=<dir>` | `AUTH_BROKER_PATH` | `auth-broker-path` | path | Base directory of `service-keys/` and `sessions/` (default: the platform paths) |
@@ -236,7 +238,9 @@ Details: [AUTHENTICATION: abapGit remotes](AUTHENTICATION.md#abapgit-remotes-app
 
 ### --mcp=\<destination\>
 
-The destination the process serves.
+The destination the process serves. One start serves one destination: `--mcp`, or the env file
+(`--env` / `--env-path`), never both — the start is refused naming both. For several systems,
+start one process per system, each with its own config (`--init-conf a`, `--init-conf b`).
 
 ```bash
 mcp-abap-adt --mcp=TRIAL --system-type=cloud
@@ -498,8 +502,8 @@ only by mcp-abap-adt (stdio); send x-sap-* headers").
 |-----|-------------|------|-------|---------|
 | `--host=<host>` (alias `--http-host`) | `MCP_HTTP_HOST` | `http.host` | host | Host to listen on (default `127.0.0.1`; `0.0.0.0` for every interface) |
 | `--port=<port>` (alias `--http-port`) | `MCP_HTTP_PORT` | `http.port` | 0-65535 | Port to listen on (default `3000`); `0` binds a free port the system chooses, and the listening line (`[StreamableHttpServer] Server started on <host>:<port>`) names it |
-| `--path=<path>` (alias `--http-path`) | — | — | path | The MCP endpoint path (default `/mcp/stream/http`) |
-| `--http-json-response` | `MCP_HTTP_ENABLE_JSON_RESPONSE` | `http.json-response` | flag | Answer with JSON responses rather than SSE streams |
+| `--path=<path>` (alias `--http-path`) | `MCP_HTTP_PATH` | `http.path` | path | The MCP endpoint path: a client's URL is `http(s)://<host>:<port><path>` (default `/mcp/stream/http`). New in 26.6.0: the environment and YAML forms |
+| `--http-json-response` | `MCP_HTTP_ENABLE_JSON_RESPONSE` | `http.json-response` | flag | Answer each request with one JSON response (`true`, the default); `false` answers with an SSE stream |
 | `--http-allowed-hosts=<list>` | `MCP_HTTP_ALLOWED_HOSTS` | `http.allowed-hosts` | list | Host header values accepted with DNS-rebinding protection (exact, with the port) |
 | `--http-allowed-origins=<list>` | `MCP_HTTP_ALLOWED_ORIGINS` | `http.allowed-origins` | list | Origin header values accepted with DNS-rebinding protection (exact, with the scheme) |
 | `--http-enable-dns-protection` | `MCP_HTTP_ENABLE_DNS_PROTECTION` | `http.enable-dns-protection` | flag | Enable DNS-rebinding protection, with `--http-allowed-hosts` and/or `--http-allowed-origins`: either without the other is refused at startup (it would check nothing) |
@@ -734,11 +738,9 @@ is stated.
 
 - `AUTH_BROKER_PATH` - Base directory of `service-keys/` and `sessions/` (see the table above)
 - `DEBUG_AUTH_LOG` - Enable debug logging for auth-broker (true|false)
-- `DEBUG_AUTH_BROKER` - Alias for `DEBUG_AUTH_LOG`
 
 ### Debug
 
-- `DEBUG_HANDLERS` - Enable handler debug logging (true|false)
 - `DEBUG_CONNECTORS` - Enable connector debug logging (true|false)
 - `DEBUG_CONNECTION_MANAGER` - Enable connection manager debug logging (true|false)
 - `HANDLER_LOG_SILENT` - Disable all handler logs (true|false)

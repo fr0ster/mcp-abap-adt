@@ -19,7 +19,11 @@
  */
 import { isJsonObject } from '../json.js';
 import { isRfcModuleName } from '../scriptRuns/rfcModuleName.js';
-import { ParameterRefusal, type YamlMapping } from './authParameters.js';
+import {
+  ParameterRefusal,
+  type RemovedParameter,
+  type YamlMapping,
+} from './authParameters.js';
 import type { YamlConfig } from './yamlConfig.js';
 
 /** The top-level key of the RFC settings. */
@@ -29,6 +33,21 @@ export const RFC_ALLOW_KEY = 'allow';
 
 /** YAML `rfc` beside a table's rows: its keys are read by {@link readRfcAllow}. */
 export const RFC_MAPPING: YamlMapping = { yaml: RFC_YAML };
+
+/** Where `rfc` is served: a binary whose connection can be an RFC destination. */
+export const RFC_ELSEWHERE =
+  'function modules are called over RFC only by the stdio binaries (`mcp-abap-adt`, `mcp-abap-adt-compact`) on an RFC destination; the HTTP binaries connect over HTTP from the `x-sap-*` headers, so no script of theirs reaches RFC';
+
+/**
+ * YAML `rfc`, in the Streamable HTTP binaries: their connection comes only
+ * from the `x-sap-*` headers, which build HTTP settings
+ * (`credentialFromHeaders`), so a script run there never has an RFC
+ * destination and an allow list would allow nothing.
+ */
+export const RFC_OPTIONS_REMOVED: RemovedParameter = {
+  yaml: [RFC_YAML],
+  words: (form) => `${form}: ${RFC_ELSEWHERE}`,
+};
 
 /** What `rfc.allow` holds: the modules once each, in order; `undefined` when not given. */
 export interface ReadRfcAllow {

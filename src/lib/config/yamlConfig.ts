@@ -14,11 +14,15 @@ import {
   CONF_ROW,
   ParameterRefusal,
   type ParameterTable,
-  parametersTemplate,
   validateYamlParameters,
   type YamlCheck,
 } from './authParameters.js';
-import { confFileOf, confNameRefusal, isConfName } from './initConf.js';
+import {
+  confFileOf,
+  confNameRefusal,
+  isConfName,
+  parametersTemplate,
+} from './initConf.js';
 
 /**
  * A loaded config file: its top-level mapping, typed at the parse as JSON
@@ -122,23 +126,39 @@ export function loadYamlConfig(
   return config;
 }
 
-/** The template of the table's config file. */
-export function generateYamlConfigTemplate(table: ParameterTable): string {
-  return parametersTemplate(table);
+/** The template of the table's config file (`parametersTemplate`). */
+export function generateYamlConfigTemplate(
+  table: ParameterTable,
+  configPath?: string,
+): string {
+  return parametersTemplate(table, configPath);
 }
 
 /**
- * Writes the table's template where `--conf` points when nothing is there.
+ * The text `--conf <path>` writes where no file is, for that path: a
+ * binary's own `--init-conf` text (`initConfText`), which knows its
+ * catalogue and the script library. Absent: `parametersTemplate`.
+ */
+export type ConfTemplate = (configPath: string) => string;
+
+/**
+ * Writes the table's template — `template`'s text where given — where
+ * `--conf` points when nothing is there.
  * @returns true if the template was written (the start then ends), false if a file is there
  */
 export function generateConfigTemplateIfNeeded(
   table: ParameterTable,
   configPath: string,
+  template?: ConfTemplate | undefined,
 ): boolean {
   const file = resolved(configPath);
   if (fs.existsSync(file)) return false;
+  const text =
+    template === undefined
+      ? generateYamlConfigTemplate(table, configPath)
+      : template(configPath);
   try {
-    fs.writeFileSync(file, generateYamlConfigTemplate(table), 'utf-8');
+    fs.writeFileSync(file, text, 'utf-8');
   } catch {
     // A missing directory, no write permission: fixed words, no message.
     throw new ParameterRefusal(
@@ -208,6 +228,7 @@ export function readConfigFile(
   argv: readonly string[],
   check?: YamlCheck,
   folder?: (() => string) | undefined,
+  template?: ConfTemplate | undefined,
 ): ConfigurationRead {
   const given = parseConfigArg(argv);
   if (given === undefined) {
@@ -222,7 +243,7 @@ export function readConfigFile(
     };
   }
   const configFile = given;
-  if (generateConfigTemplateIfNeeded(table, configFile)) {
+  if (generateConfigTemplateIfNeeded(table, configFile, template)) {
     return { template: true };
   }
   return {

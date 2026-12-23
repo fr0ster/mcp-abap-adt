@@ -319,10 +319,10 @@ import {
   type MappedTool,
 } from '../lib/scriptRuns/front.js';
 import {
+  ConnectionUsers,
   resolveScriptCaller,
   type ScriptCallerSource,
   type ScriptOwnerRefusal,
-  sapUserOf,
 } from '../lib/scriptRuns/identity.js';
 import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
 import { scriptRunPorts } from '../lib/scriptRuns/port.js';
@@ -5105,6 +5105,14 @@ export abstract class BaseMcpServer extends McpServer {
   private readonly startedRuns = new Set<object>();
 
   /**
+   * The SAP user of each connection this instance's script runs start on or
+   * open — its own and the runs' —, resolved once per connection and kept
+   * beside it (`ConnectionUsers`): a run's start and its owner check read it
+   * here, never asking SAP per run.
+   */
+  private readonly connectionUsers = new ConnectionUsers();
+
+  /**
    * Tracks a run's own connection; answers its untracking. Refused once
    * this instance is closed: a run that connected after the close's sweep
    * would never be cut.
@@ -5147,8 +5155,9 @@ export abstract class BaseMcpServer extends McpServer {
   /**
    * The connection identity of a run's start (spec §2.2, §5): the system,
    * the client and the SAP user the starting session's connection
-   * authenticates as — SAP's (`systeminformation`) on a built connection and
-   * on an injected one alike. No owner: the run is the session's by its key.
+   * authenticates as — `sapUserOf`: over RFC the password logon's user SAP
+   * accepted, over HTTP SAP's `systeminformation` on a built connection and on an
+   * injected one alike. No owner: the run is the session's by its key.
    * It is what the strategy is told and what the run's own connection is
    * compared with (`script_owner_mismatch`).
    */
@@ -5162,14 +5171,14 @@ export abstract class BaseMcpServer extends McpServer {
       source = {
         system: await this.systemKeyOf(connection),
         client: '',
-        user: () => sapUserOf(connection),
+        user: () => this.connectionUsers.of(connection),
       };
     } else {
       const resolved = await this.resolveCaller(signal);
       source = {
         system: targetOf(resolved.settings),
         client: resolved.settings.client ?? '',
-        user: () => sapUserOf(connection),
+        user: () => this.connectionUsers.of(connection),
       };
     }
     return resolveScriptCaller(source);
@@ -5278,7 +5287,7 @@ export abstract class BaseMcpServer extends McpServer {
           return own;
         },
         expectedUser: caller.user,
-        sapUserOf: (own) => sapUserOf(own),
+        sapUserOf: (own) => this.connectionUsers.of(own),
         temporaryObjects: temporaryObjectsServed(
           this.allowTemporaryObjects,
           this.systemType,

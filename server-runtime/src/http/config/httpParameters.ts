@@ -1,7 +1,7 @@
 /**
  * `mcp-abap-adt-http`'s parameter table: the Streamable HTTP
  * listener, beside lib's shared rows and the TLS rows. No destination,
- * login or removed SSE option is here; the CLI or YAML form of one — or any form of
+ * login, RFC allow list or removed SSE option is here; the CLI or YAML form of one — or any form of
  * `--transport`, which is gone — stops the start naming the binary that serves
  * it. Their environment variables are not read.
  */
@@ -32,14 +32,15 @@ import {
   READ_BUFFER_ROW,
   READ_ONLY_HINT_ROW,
   REQUESTS_IN_FLIGHT_ROW,
+  RESOURCE_DIR_ROW,
   RESOURCE_MAX_MB_ROW,
-  RFC_MAPPING,
+  RFC_OPTIONS_REMOVED,
   readAccessRestrictions,
   readBufferSettings,
   readOnlyHintActionsValue,
   readParameters,
-  readRfcAllow,
   SCRIPT_ANSWER_MAX_KB_ROW,
+  SCRIPT_DIR_ROW,
   SCRIPT_LIBRARY_ROW,
   SCRIPT_NESTING_DEPTH_ROW,
   SCRIPT_PARALLEL_CALLS_ROW,
@@ -71,6 +72,9 @@ import { refuseActionFaults, withoutActionLists } from '../../profiles.js';
 
 const HTTP = 'STREAMABLE HTTP';
 
+/** The MCP endpoint path when none is given (`--path`). */
+export const DEFAULT_HTTP_PATH = '/mcp/stream/http';
+
 /** The Streamable HTTP rows: today's names. */
 export const HTTP_ROWS: readonly Parameter[] = [
   {
@@ -101,10 +105,13 @@ export const HTTP_ROWS: readonly Parameter[] = [
     key: 'httpPath',
     cli: '--path',
     cliAliases: ['--http-path'],
+    env: 'MCP_HTTP_PATH',
+    yaml: 'http.path',
     kind: 'string',
+    default: DEFAULT_HTTP_PATH,
     valueHint: '=<path>',
     section: HTTP,
-    help: 'The MCP endpoint path (default /mcp/stream/http)',
+    help: `The MCP endpoint path: a client's URL is http(s)://<host>:<port><path> (default ${DEFAULT_HTTP_PATH})`,
   },
   {
     key: 'httpJsonResponse',
@@ -112,8 +119,9 @@ export const HTTP_ROWS: readonly Parameter[] = [
     env: 'MCP_HTTP_ENABLE_JSON_RESPONSE',
     yaml: 'http.json-response',
     kind: 'flag',
+    default: true,
     section: HTTP,
-    help: 'Answer with JSON responses rather than SSE streams',
+    help: 'Answer each request with one JSON response (true, the default); false answers with an SSE stream',
   },
   {
     key: 'allowedHosts',
@@ -156,6 +164,7 @@ export function httpParameters(
 ): ParameterTable {
   return {
     program,
+    served: 'http',
     rows: [
       CONF_ROW,
       SYSTEM_TYPE_ROW,
@@ -168,6 +177,8 @@ export function httpParameters(
       READ_BUFFER_ROW,
       READ_BUFFER_MB_ROW,
       RESOURCE_MAX_MB_ROW,
+      RESOURCE_DIR_ROW,
+      SCRIPT_DIR_ROW,
       SCRIPT_PARALLEL_CALLS_ROW,
       SCRIPT_RUNS_PARALLEL_ROW,
       SCRIPT_NESTING_DEPTH_ROW,
@@ -193,9 +204,11 @@ export function httpParameters(
       transportRemoved('http'),
       DESTINATION_OPTIONS_REMOVED,
       SSE_OPTIONS_REMOVED,
+      // No RFC destination: the headers build HTTP settings only.
+      RFC_OPTIONS_REMOVED,
     ],
     // YAML `profiles`: the config file's own tool profiles.
-    mappings: [PROFILES_MAPPING, RFC_MAPPING],
+    mappings: [PROFILES_MAPPING],
   };
 }
 
@@ -279,11 +292,13 @@ export function readHttpConfig(
     requestsInFlight: numberValue(values.requestsInFlight),
     readBuffer: readBufferSettings(table, values, argv, env, yaml),
     resourceMaxMb: numberValue(values.resourceMaxMb),
+    resourceDir: textValue(values.resourceDir),
+    resourceDirSource: parameterSource(table, 'resourceDir', argv, env, yaml),
+    scriptDir: textValue(values.scriptDir),
     scriptParallelCalls: numberValue(values.scriptParallelCalls),
     scriptRunsParallel: numberValue(values.scriptRunsParallel),
     scriptNestingDepth: numberValue(values.scriptNestingDepth),
     scriptAnswerMaxKb: numberValue(values.scriptAnswerMaxKb),
-    rfcModules: readRfcAllow(yaml),
     // Off unless a form switched it on.
     allowTemporaryObjects: values.allowTemporaryObjects === true,
     // On unless a form switched it off.

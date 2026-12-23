@@ -371,9 +371,19 @@ a tool sees both.
 
 Nothing to migrate: every flag, variable and config path of 26.5 works as before. New:
 `mcp-abap-adt --init-conf <name>` writes `conf/<name>.yaml` beside `sessions/` — every setting
-commented out, with the tools, actions, tables and function modules to choose from — and
-`--conf @<name>` starts with it. A config file of comments alone now loads as no key (26.5 refused
-it as empty YAML). See [YAML Configuration](configuration/YAML_CONFIG.md#quick-start).
+commented out, each with its whole help, with the tools, actions, tables and (stdio) function
+modules to choose from — and `--conf @<name>` starts with it. A config file of comments alone now
+loads as no key (26.5 refused it as empty YAML). See
+[YAML Configuration](configuration/YAML_CONFIG.md#quick-start).
+
+- `--conf <path>` where no file is now writes that same file, every setting commented out (26.5
+  wrote a shorter template with its values stated).
+- `MCP_RESOURCE_DIR` and `MCP_SCRIPT_DIR` gain a CLI and a YAML form (`--resource-dir`,
+  `resources.dir`; `--script-dir`, `resources.script-dir`), and the HTTP endpoint path an
+  environment and a YAML form (`MCP_HTTP_PATH`, `http.path`), each with the usual precedence:
+  CLI, then the environment, then the file. The variables work as before.
+- The HTTP binaries' `--init-conf` refuses `--auth-broker-path`, as their start does (it was
+  ignored there).
 
 ## Source parts answer terse by default
 

@@ -264,7 +264,7 @@ DEBUG_CONNECTORS=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
 
 **Note:** `DEBUG_CONNECTORS=true` automatically enables `DEBUG_HTTP_REQUESTS=true`.
 
-### DEBUG_AUTH_LOG=true or DEBUG_AUTH_BROKER=true
+### DEBUG_AUTH_LOG=true
 
 Enables debug logging for `auth-broker` package. Shows:
 - Service key loading
@@ -274,27 +274,10 @@ Enables debug logging for `auth-broker` package. Shows:
 
 **Usage:**
 ```bash
-# Using DEBUG_AUTH_LOG (original)
 DEBUG_AUTH_LOG=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
-
-# Using DEBUG_AUTH_BROKER (alias, recommended)
-DEBUG_AUTH_BROKER=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
 ```
 
-**Note:** `DEBUG_AUTH_BROKER=true` automatically sets `DEBUG_AUTH_LOG=true` for the auth-broker package.
-
-### DEBUG_HANDLERS=true
-
-Enables detailed logging in MCP handler functions. Shows:
-- Handler entry/exit points
-- Lock handle usage
-- Property validation
-- Error details
-
-**Usage:**
-```bash
-DEBUG_HANDLERS=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
-```
+The server reads no `DEBUG_AUTH_BROKER` and no `DEBUG_HANDLERS`: they switch on the integration tests' own loggers only (above).
 
 ### DEBUG_CONNECTION_MANAGER=true
 
@@ -314,7 +297,7 @@ DEBUG_CONNECTION_MANAGER=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
 Enable all debug flags for maximum visibility:
 
 ```bash
-DEBUG_HTTP_REQUESTS=true DEBUG_AUTH_LOG=true DEBUG_HANDLERS=true DEBUG_CONNECTORS=true DEBUG_CONNECTION_MANAGER=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
+DEBUG_HTTP_REQUESTS=true DEBUG_AUTH_LOG=true DEBUG_CONNECTORS=true DEBUG_CONNECTION_MANAGER=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
 ```
 
 **Common combinations:**
@@ -327,15 +310,10 @@ DEBUG_HTTP_REQUESTS=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
 DEBUG_CONNECTORS=true DEBUG_CONNECTION_MANAGER=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
 
 # Authentication debugging
-DEBUG_AUTH_BROKER=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
-# or
 DEBUG_AUTH_LOG=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
 
-# Handler debugging
-DEBUG_HANDLERS=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
-
 # Full visibility (everything)
-DEBUG_HTTP_REQUESTS=true DEBUG_AUTH_BROKER=true DEBUG_HANDLERS=true DEBUG_CONNECTORS=true DEBUG_CONNECTION_MANAGER=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
+DEBUG_HTTP_REQUESTS=true DEBUG_AUTH_LOG=true DEBUG_CONNECTORS=true DEBUG_CONNECTION_MANAGER=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
 ```
 
 ## Security Note

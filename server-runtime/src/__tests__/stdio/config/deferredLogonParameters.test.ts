@@ -26,6 +26,14 @@ import {
 } from '../../../stdio/config/coreParameters';
 import { coreHelp, main } from '../../../stdio/launcher';
 
+/** The text with every setting stated: "# " taken off each line that has it. */
+function stated(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => (line.startsWith('# ') ? line.slice(2) : line))
+    .join('\n');
+}
+
 /** The words of a refusal `read` throws, or undefined when it reads. */
 function refusalOf(read: () => unknown): string | undefined {
   try {
@@ -244,8 +252,8 @@ describe('--restore-session without --deferred-logon is refused', () => {
     );
   });
 
-  it('the generated --conf template, used as it is, states neither: nothing refused', () => {
-    const yaml = loadYaml(generateYamlConfigTemplate(CORE_PARAMETERS));
+  it('the generated --conf template, stated whole, states neither: nothing refused', () => {
+    const yaml = loadYaml(stated(generateYamlConfigTemplate(CORE_PARAMETERS)));
     assert.equal(typeof yaml === 'object' && yaml !== null, true);
     const config = readCoreConfig(
       [],

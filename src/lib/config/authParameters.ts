@@ -54,6 +54,7 @@ import {
   parseStateIdleMinutes,
 } from '../state/idleBound.js';
 import { thrownAs } from '../thrownValue';
+import type { ServedTransport } from './binaries.js';
 import type { TlsConfig } from './IServerConfig.js';
 import type { YamlConfig } from './yamlConfig.js';
 
@@ -120,6 +121,12 @@ export interface Parameter {
    */
   readonly unstatedInTemplate?: true;
   /**
+   * The value the `--conf` template writes for a key with no default, quoted
+   * as YAML must read it: a digit string (`"00"`) that YAML would otherwise
+   * read as a number and lose its leading zeros.
+   */
+  readonly templateExample?: string;
+  /**
    * A `port` that may be 0: a listener's port, where 0 is a free port the
    * system chooses (announced by the listener). Absent: 1-65535 only — a
    * port someone else must know in advance, such as a login callback.
@@ -185,6 +192,12 @@ export interface YamlMapping {
 export interface ParameterTable {
   /** The binary, for USAGE and the template's header. */
   readonly program: string;
+  /**
+   * The transport the binary serves: what its config file says of the SAP
+   * system (one destination, or each request's headers). Absent: an
+   * embedder's table, which says neither.
+   */
+  readonly served?: ServedTransport | undefined;
   readonly rows: readonly Parameter[];
   readonly removed: readonly RemovedParameter[];
   /** The mappings read beside the rows (`profiles`). Absent: none. */
@@ -980,81 +993,6 @@ ${(options.sections ?? []).join('\n')}
 `;
 }
 
-/** A YAML scalar for the template. */
-function templateValue(value: ParameterValue | undefined): string {
-  if (value === undefined) return '';
-  if (Array.isArray(value)) return ` ${value.join(',')}`;
-  return ` ${String(value)}`;
-}
-
-interface TemplateNode {
-  readonly leaves: Map<string, Parameter>;
-  readonly children: Map<string, TemplateNode>;
-  readonly order: string[];
-}
-
-function newNode(): TemplateNode {
-  return {
-    leaves: new Map<string, Parameter>(),
-    children: new Map<string, TemplateNode>(),
-    order: [],
-  };
-}
-
-function renderNode(node: TemplateNode, depth: number): string {
-  const indent = '  '.repeat(depth);
-  const parts: string[] = [];
-  for (const entry of node.order) {
-    const child = node.children.get(entry);
-    if (child) {
-      parts.push(`${indent}${entry}:\n${renderNode(child, depth + 1)}`);
-      continue;
-    }
-    const p = node.leaves.get(entry);
-    if (!p) continue;
-    const values = p.values ? ` (${p.values.join(' | ')})` : '';
-    const value =
-      p.kind === 'flag' && p.unstatedInTemplate !== true
-        ? templateValue(p.default ?? false)
-        : templateValue(p.default);
-    const forms = [p.cli, ...(p.cliAliases ?? []), ...(p.env ? [p.env] : [])];
-    parts.push(
-      `${indent}# ${p.help}${values}\n${indent}# Also: ${forms.join(', ')}\n${indent}${entry}:${value}\n`,
-    );
-  }
-  return parts.join('\n');
-}
-
-/** The `--conf` template: every row with a YAML form, nested by its dotted key. */
-export function parametersTemplate(table: ParameterTable): string {
-  const root = newNode();
-  for (const p of table.rows) {
-    if (p.yaml === undefined) continue;
-    const segments = p.yaml.split('.');
-    let node = root;
-    for (const segment of segments.slice(0, -1)) {
-      let child = node.children.get(segment);
-      if (!child) {
-        child = newNode();
-        node.children.set(segment, child);
-        node.order.push(segment);
-      }
-      node = child;
-    }
-    const leaf = segments[segments.length - 1];
-    node.leaves.set(leaf, p);
-    node.order.push(leaf);
-  }
-  return `# MCP ABAP ADT Server configuration: ${table.program}
-# Startup parameters of ${table.program}; each also has a CLI form, and most an
-# environment form. The CLI wins over the environment, which wins over this file.
-# This file is configuration only: secrets and the session belong in .env files or
-# the environment, and a key that looks like a secret is refused. A parameter of
-# another binary is refused, naming the binary that serves it.
-
-${renderNode(root, 0)}`;
-}
-
 // ============================================================================
 // The shared rows
 // ============================================================================
@@ -1421,6 +1359,46 @@ export const RESOURCE_MAX_MB_ROW: Parameter = {
   default: DEFAULT_RESOURCE_MAX_MB,
   section: 'OPTIONS',
   help: `The largest text and description one resource (WriteResource) may hold together, in megabytes; a larger write is refused. A whole number from ${DEFAULT_RESOURCE_MAX_MB} to ${RESOURCE_MAX_MB_LIMIT}. Default (not given or blank): ${DEFAULT_RESOURCE_MAX_MB}.`,
+};
+
+export const RESOURCE_DIR_CLI = '--resource-dir';
+export const RESOURCE_DIR_ENV = 'MCP_RESOURCE_DIR';
+export const RESOURCE_DIR_YAML = 'resources.dir';
+
+/**
+ * `--resource-dir` / `MCP_RESOURCE_DIR` / YAML `resources.dir`: the
+ * directory of the global resources — the own profiles and prompts kept
+ * there among them. Read as stated; the resource store judges it at the
+ * start.
+ */
+export const RESOURCE_DIR_ROW: Parameter = {
+  key: 'resourceDir',
+  cli: RESOURCE_DIR_CLI,
+  env: RESOURCE_DIR_ENV,
+  yaml: RESOURCE_DIR_YAML,
+  kind: 'string',
+  valueHint: '=<directory>',
+  section: 'OPTIONS',
+  help: 'The directory of the global resources: what WriteResource keeps for every session, and the own profiles and prompts kept as global resources. Default (not given or blank): none — no global resources. Created at the start when missing (mode 0700); one reached through a link stops the start.',
+};
+
+export const SCRIPT_DIR_CLI = '--script-dir';
+export const SCRIPT_DIR_ENV = 'MCP_SCRIPT_DIR';
+export const SCRIPT_DIR_YAML = 'resources.script-dir';
+
+/**
+ * `--script-dir` / `MCP_SCRIPT_DIR` / YAML `resources.script-dir`: the
+ * operator's scripts, served read-only as resources.
+ */
+export const SCRIPT_DIR_ROW: Parameter = {
+  key: 'scriptDir',
+  cli: SCRIPT_DIR_CLI,
+  env: SCRIPT_DIR_ENV,
+  yaml: SCRIPT_DIR_YAML,
+  kind: 'string',
+  valueHint: '=<directory>',
+  section: 'OPTIONS',
+  help: "The directory of the operator's scripts: served read-only as resources, beside the script library, for any session to run. Default (not given or blank): none.",
 };
 
 export const SCRIPT_PARALLEL_CALLS_CLI = '--script-parallel-calls';

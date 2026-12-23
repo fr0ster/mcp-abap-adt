@@ -58,7 +58,7 @@ import {
   thrownAs,
 } from '@mcp-abap-adt/lib/utils';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { answerInitConf, confFolder } from '../initConf.js';
+import { answerInitConf, confFolder, confTemplate } from '../initConf.js';
 import {
   launcherProfileRules,
   launcherSet,
@@ -148,11 +148,9 @@ ENVIRONMENT VARIABLES:
 
   Auth-Broker:
     DEBUG_AUTH_LOG                 Enable debug logging for auth-broker (true|false)
-    DEBUG_AUTH_BROKER              Alias for DEBUG_AUTH_LOG
     AUTH_BROKER_PATH               Base directory of service-keys/ and sessions/
 
   Debug Options:
-    DEBUG_HANDLERS                 Enable handler debug logging (true|false)
     DEBUG_CONNECTORS               Enable connector debug logging (true|false)
     DEBUG_CONNECTION_MANAGER       Enable connection manager debug logging (true|false)
     HANDLER_LOG_SILENT             Disable all handler logs (true|false)
@@ -379,6 +377,12 @@ export async function main(
     { actionListsAtStart: true },
     // `--conf @<name>`: a config of the folder that holds the stores.
     () => confFolder(coreParameters(options.toolSet, options.program), argv),
+    // `--conf <path>` where no file is: the file `--init-conf` writes.
+    confTemplate({
+      table: coreParameters(options.toolSet, options.program),
+      version: options.version,
+      toolSet: options.toolSet,
+    }),
   );
   if (config === undefined) return;
   await launch(config, options, {
@@ -850,6 +854,9 @@ export async function launch(
     scriptNestingDepth: config.scriptNestingDepth,
     answerMaxKb: config.scriptAnswerMaxKb,
     rfcModules: config.rfcModules,
+    directory: config.resourceDir,
+    directorySource: config.resourceDirSource,
+    scriptDirectory: config.scriptDir,
   });
   // The resource directory cannot be used: told with the configuration's
   // faults in one message, and the start stops before any transport opens.

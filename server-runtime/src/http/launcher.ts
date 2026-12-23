@@ -34,7 +34,7 @@ import {
   type ToolSets,
 } from '@mcp-abap-adt/lib/tool-set';
 import { listenerSystemTypeRequiredWords } from '@mcp-abap-adt/responsible-rules';
-import { answerInitConf, confFolder } from '../initConf.js';
+import { answerInitConf, confFolder, confTemplate } from '../initConf.js';
 import {
   launcherProfileRules,
   launcherSet,
@@ -175,6 +175,12 @@ export async function main(
     { actionListsAtStart: true },
     // `--conf @<name>`: a config of the folder that holds the stores.
     () => confFolder(httpParameters(options.toolSet, options.program), argv),
+    // `--conf <path>` where no file is: the file `--init-conf` writes.
+    confTemplate({
+      table: httpParameters(options.toolSet, options.program),
+      version: options.version,
+      toolSet: options.toolSet,
+    }),
   );
   if (config === undefined) return undefined;
   return launch(config, options, {
@@ -209,7 +215,9 @@ export async function launch(
     scriptRunsParallel: config.scriptRunsParallel,
     scriptNestingDepth: config.scriptNestingDepth,
     answerMaxKb: config.scriptAnswerMaxKb,
-    rfcModules: config.rfcModules,
+    directory: config.resourceDir,
+    directorySource: config.resourceDirSource,
+    scriptDirectory: config.scriptDir,
   });
   // The resource directory cannot be used: told with the configuration's
   // faults in one message, and the start stops.

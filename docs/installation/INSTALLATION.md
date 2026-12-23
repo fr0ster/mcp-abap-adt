@@ -400,7 +400,6 @@ You can also configure the server using environment variables.
 - `DEBUG_AUTH_LOG` - Enable auth-broker debug logging (true|false)
 
 *Debug Options:*
-- `DEBUG_HANDLERS` - Enable handler debug logging (true|false)
 - `DEBUG_CONNECTORS` - Enable connector debug logging (true|false)
 - `DEBUG_CONNECTION_MANAGER` - Enable connection manager debug logging (true|false)
 - `HANDLER_LOG_SILENT` - Disable all handler logs (true|false)

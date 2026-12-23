@@ -42,6 +42,14 @@ const readAuthParameters = (
 ) => readParameters(ROWS_ONLY, argv, env, yaml) as Record<string, unknown>;
 const generateHelp = () => coreHelp();
 const template = () => generateYamlConfigTemplate(CORE_PARAMETERS);
+
+/** The text with every setting stated: "# " taken off each line that has it. */
+function stated(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => (line.startsWith('# ') ? line.slice(2) : line))
+    .join('\n');
+}
 const validateYamlConfig = (config: YamlConfig) =>
   validateTable(CORE_PARAMETERS, config);
 /** The program's reading of `process.argv` and `process.env`. */
@@ -203,13 +211,23 @@ describe('the table', () => {
       });
 
       it('is named in the --config template and in the help', () => {
-        assert.match(template(), new RegExp(`^${p.yaml}:`, 'm'));
+        // Written commented out: `# <key>:`.
+        assert.match(template(), new RegExp(`^# ${p.yaml}:`, 'm'));
         const help = generateHelp();
         assert.ok(help.includes(p.cli));
         if (hasEnv) assert.ok(help.includes(p.env));
       });
     });
   }
+});
+
+describe('the help names only switches the server reads', () => {
+  it('DEBUG_AUTH_LOG, never DEBUG_AUTH_BROKER or DEBUG_HANDLERS (read by nothing)', () => {
+    const help = generateHelp();
+    assert.ok(help.includes('DEBUG_AUTH_LOG'));
+    assert.ok(!help.includes('DEBUG_AUTH_BROKER'));
+    assert.ok(!help.includes('DEBUG_HANDLERS'));
+  });
 });
 
 describe('--auth-broker is gone in every form', () => {
@@ -219,7 +237,8 @@ describe('--auth-broker is gone in every form', () => {
     const help = generateHelp();
     assert.doesNotMatch(help, /--auth-broker(?!-path)/);
     assert.ok(!help.includes(REMOVED_ENV));
-    assert.doesNotMatch(template(), /^auth-broker:/m);
+    // Written commented out: a key there would be `# auth-broker:`.
+    assert.doesNotMatch(template(), /^# auth-broker:/m);
   });
 
   for (const [argv, env, yaml, name] of [
@@ -273,13 +292,15 @@ describe('--auth-broker is gone in every form', () => {
 });
 
 describe('the generated template', () => {
-  it('is valid YAML config and sets nothing', () => {
-    const config = load(template()) as never;
+  it('states nothing; stated whole, is valid YAML config and still sets nothing', () => {
+    const text = template();
+    for (const line of text.split('\n')) {
+      assert.ok(line === '' || line.startsWith('#'), line);
+    }
+    const config = load(stated(text)) as never;
     assert.deepStrictEqual(validateYamlConfig(config).errors, []);
-    assert.deepStrictEqual(readAuthParameters([], {}, config), {
-      unsafe: false,
-      deferredLogon: false,
-    });
+    // Every value is written empty (not given) or as its default.
+    assert.deepStrictEqual(readAuthParameters([], {}, config), {});
   });
 });
 

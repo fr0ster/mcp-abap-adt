@@ -100,7 +100,7 @@ describe('batch.keepRawParts — CLI, env, YAML', () => {
   it('the template writes it under batch:, false', () => {
     assert.match(
       templateOf(RAW),
-      /batch:\n {2}# .*\n {2}# .*\n {2}keepRawParts: false/,
+      /^# batch:\n(# {3}# .*\n)+# {3}keepRawParts: false$/m,
     );
   });
 

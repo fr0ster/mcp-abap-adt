@@ -17,7 +17,9 @@ it (19.0.0). A binary never reads another binary's environment variables.
    mcp-abap-adt-http --init-conf web   # Streamable HTTP: the http: keys too
    ```
    A file of that name already there is never overwritten: the start stops, naming it. The name
-   is letters, digits, `-` and `_`.
+   is letters, digits, `-` and `_`. The HTTP binaries keep no stores, so they refuse
+   `--auth-broker-path` (their folder is `AUTH_BROKER_PATH`'s or the platform's); one `conf/` folder
+   holds the configs of every binary, so give each binary's config its own name.
 
 2. **Edit it:** remove `# ` before each line you want stated (a nested key needs its parent
    stated too). As written the file states nothing.
@@ -26,25 +28,42 @@ it (19.0.0). A binary never reads another binary's environment variables.
    ```bash
    mcp-abap-adt --conf @dev
    ```
-   `--conf @<name>` reads `conf/<name>.yaml` of that folder; a missing config, or a name of other
-   characters, stops the start. Any other `--conf` value is a path, as before: a path where no file
-   is gets the binary's template written there (every key with its default), and the start ends.
+   `--conf @<name>` reads `conf/<name>.yaml` of that folder — the folder `--auth-broker-path`
+   or `AUTH_BROKER_PATH` names when the start runs, never the file's own `auth-broker-path` key,
+   which is read after the file is found. The file's `Start:` line says how to start with it: with
+   `--auth-broker-path <folder>` (stdio) or `AUTH_BROKER_PATH=<folder>` (HTTP) when it was written
+   into a folder other than the platform's. A missing config, or a name of other characters, stops
+   the start. Any other `--conf` value is a path, as before: a path where no file is gets the same
+   file `--init-conf` writes, every setting commented out, its `Start:` line naming that path, and
+   the start ends (26.5 and earlier wrote a shorter template there, its values stated).
 
 ### What the written config holds
 
-Grouped in sections — `connection`, `server`, `tools`, `restrictions`, `rfc`, `scripts` — each key
-with one line of what it does, its values, and its command-line and environment forms. The values
-come from the server itself:
+Grouped in sections — `connection`, `server`, `tools`, `restrictions`, `rfc` (stdio only),
+`scripts` — each key with the whole of its help (what it does, its default, its range and the keys
+it needs or excludes), its values, and its command-line and environment forms. The header says
+where the SAP system comes from: on stdio one start serves one destination (`mcp`, or the env file
+`env` / `env-path`, never both — several systems take one config and one process each); on HTTP
+each request names its system in its `x-sap-*` headers. A last section names the debug and log
+switches that are read only from the environment (`DEBUG_HTTP_WIRE`, `DEBUG_HTTP_BODY_CHARS`,
+`DEBUG_CONNECTORS`, `DEBUG_CONNECTION_MANAGER`, `HANDLER_LOG_SILENT`; on stdio also
+`DEBUG_RFC_WIRE`, `DEBUG_RFC_BODY_CHARS` and `DEBUG_AUTH_LOG`). The values come from the server
+itself:
 
-- `restrictions.allow-actions` lists every tool of the binary's family, each value and action a
-  tool takes (`HandlerDelete.CLASS`, `HandlerGetData.sql`), with its description; `deny-actions`
-  and `script-only-actions` take the same names. `(w)` marks what changes the ABAP system: a tool
-  by its own definition, its values and actions by their tool.
+- `restrictions.allow-actions` lists every tool the binary can serve (those of its family over its
+  transport), each value and action a tool takes (`HandlerDelete.CLASS`, `HandlerGetData.sql`),
+  with its description, `(cloud only)` (or another system) where the tool is served on some
+  systems only; `deny-actions` and `script-only-actions` take the same names. `(w)` marks what
+  changes the ABAP system: a tool by its own definition, its values and actions by their tool.
+  Under `set: ro` (the default) a `(w)` entry matches nothing and the start names it in a notice;
+  state `set: rw` to serve them.
+- `profiles` holds one own profile, `my-profile`, its one entry a tool of the binary's family that
+  changes nothing, so stating it starts every binary.
 - `restrictions.allowed-tables` lists, under each shipped script, the tables it reads with the SQL
   read tool (its `@tables` header).
-- `rfc.allow` lists, under each shipped script, the function modules it calls over RFC (its `@rfc`
-  header); `optional` where the script has another route, `(w)` where its author declares the
-  module writing. See [RFC Setup](../installation/RFC_SETUP.md#calling-function-modules-from-a-script).
+- `rfc.allow` (stdio only) lists, under each shipped script, the function modules it calls over RFC
+  (its `@rfc` header); `optional` where the script has another route, `(w)` where its author
+  declares the module writing. See [RFC Setup](../installation/RFC_SETUP.md#calling-function-modules-from-a-script).
 
 ## Command-Line Override
 
@@ -67,13 +86,15 @@ mcp-abap-adt-http --conf=http.yaml --port=8080 --system-type=<onprem|cloud>
 | `batch.partsPerEnvelope` | number | — (no bound) | The most parts (requests) one ADT batch envelope carries when one tool call reads several objects at once; the reads go in consecutive envelopes of balanced size; a read's requests always go together in one envelope, and a read that needs more parts than the bound is answered an error naming both numbers, nothing sent. A positive whole number; anything else refused at startup; `null` (or an empty value) counts as not given. Not given: no bound — all independent reads of a step go in one envelope, and SAP's answer to it is the answer. Also `--batch-parts-per-envelope`, `MCP_BATCH_PARTS_PER_ENVELOPE` |
 | `read-buffer.enabled` | boolean | `true` | Keeps, per server instance, the sources the partial reads fetched (`GetSourcePart`, `GetObjectOutline`, compact `HandlerGetPartial`) and a class's outline; a later read of the same object asks SAP with the kept `ETag` and uses a kept text only when SAP answers `304 Not Modified`. Only over the call's own HTTP connection; RFC and batch envelopes read whole. `false`: every partial read reads whole. `true` or `false`; `null` (or an empty value) counts as not given. Also `--read-buffer`, `MCP_READ_BUFFER`; see [CLI options: Read Buffer](../user-guide/CLI_OPTIONS.md#read-buffer) |
 | `read-buffer.mb` | number | — (no bound) | Not given, the read buffer is unbounded and drops nothing (26.5.0 and earlier: `64`). The most megabytes one instance's read buffer holds (per instance: N instances hold up to N times it); a new entry that does not fit drops the entries used longest ago first. A whole number from 1; anything else refused at startup; `null` (or an empty value) counts as not given. Refused beside `read-buffer.enabled: false` (or its CLI or environment form). Also `--read-buffer-mb`, `MCP_READ_BUFFER_MB` |
+| `resources.dir` | string | — (no global resources) | The directory of the global resources: what `WriteResource` keeps for every session, and the own profiles and prompts kept there. Created at the start when missing (mode 0700); one reached through a link stops the start, naming the form it came from. Also `--resource-dir`, `MCP_RESOURCE_DIR`. New in 26.6.0 (before: `MCP_RESOURCE_DIR` only) |
+| `resources.script-dir` | string | — (none) | The directory of the operator's scripts, served read-only as resources beside the script library. Also `--script-dir`, `MCP_SCRIPT_DIR`. New in 26.6.0 (before: `MCP_SCRIPT_DIR` only) |
 | `resources.max-mb` | number | `4` | The largest text and description one resource (`WriteResource`) may hold together, in MiB; a larger write is refused `resource_too_large`. A whole number from 4 to 1431655765 (the bound can be raised, not lowered); anything else refused at startup; `null` (or an empty value) counts as not given. Also `--resource-max-mb`, `MCP_RESOURCE_MAX_MB`. New in 26.5.1 |
 | `guides.enabled` | boolean | `true` | Whether the guides are served (`mcp-abap://guide/…`, `FindGuide`, `ReadGuide`, `FindTool`). `false` (or `off`) hides them: nothing of them is listed, read or found, their prompt catalog included, and the server's instructions and tool descriptions do not point to them. `true`, `false`, `on` or `off`; anything else refused at startup; `null` (or an empty value) counts as not given. Independent of `script-library.enabled`. Also `--guides`, `MCP_GUIDES`. New in 26.6.0 |
 | `tool-prompts.enabled` | boolean | `false` | Whether the operation prompts are listed: `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used` and `transport`, each the start of one tool's work. `false` (the default) lists only the prompts that run a script or state a goal (the guides' prompt catalog) and your own, and `prompts/get` answers an operation prompt as an unknown prompt; with `guides.enabled: false` as well, only your own and, where `UseProfile` is served, `choose-profile` are listed. `true` (or `on`) lists them before the catalog. `true`, `false`, `on` or `off`; anything else refused at startup; `null` (or an empty value) counts as not given. Independent of `guides.enabled`. Also `--tool-prompts`, `MCP_TOOL_PROMPTS`. New in 26.6.0 |
 | `set` | string | `ro` | Whether development objects may be changed, by the model, its scripts and its background runs alike: `ro` reads, debugs and runs code (class and program runs, unit tests, profiling, ATC) and changes no development object; `rw` also creates, changes, activates, deletes and transports them. What a program writes when it runs is the program's, under the SAP user's authorizations, under `ro` too. Fixed while the server runs. `ro` or `rw`; anything else refused at startup; `null` (or an empty value) counts as not given. Also `--set`, `MCP_SET`. New in 26.6.0 |
 | `profile` | string | `tiny` | What the model sees within the set (`set`) and `restrictions`: `tiny` (script runs, guides, resources and `UseProfile`), `full` (every tool of the set, no switching), a kind of work (`analysis`, `development`, `support`), a custom entry in `profiles`, or a [profile kept in the server](../user-guide/OWN_PROFILES_PROMPTS_GUIDES.md#a-tool-profile). Scripts reach the whole set under any profile. An unknown profile, or one none of whose tools this launch serves ([the access lists are not counted](../user-guide/ACCESS_RESTRICTIONS.md#a-profile-with-no-tool-left)), is refused at startup. `null` or an empty value counts as unset. Also `--profile`, `MCP_PROFILE`. New in 26.6.0. See [Tool profiles](../user-guide/ACCESS_RESTRICTIONS.md#tool-profiles) |
 | `profiles` | mapping | — (none) | The config file's own tool profiles, by name: each a mapping of `allow-actions`, a sequence of entries (or one string separated by `,`) in the grammar of `restrictions.allow-actions`, and optionally `purpose`, one line on what it is for, shown where a profile is chosen. What is forbidden stands in `restrictions`. Selected with `profile`. A profile serves exactly what it lists, so list the script, guide and resource tools the model should have. Every profile of the file is checked at startup, selected or not: an entry that names nothing among the tools of the binary's family (core or compact, either set, either transport), a missing or empty `allow-actions`, a name a shipped profile has, another key, or a malformed entry is refused, naming the key. A real tool only this launch does not serve (a writing tool under `set: ro`, the long session over stdio) is left out instead. Ready examples: [Tool profiles](../user-guide/ACCESS_RESTRICTIONS.md#tool-profiles). YAML only. New in 26.6.0 |
-| `rfc` | mapping | — (none) | `allow`: the function modules a script may call with `mcp.rfcCall` on an RFC destination: exact names, 1 to 30 characters of `A`–`Z`, `0`–`9`, `_` and `/`; no pattern. Not given (or `null`): no module is called; `[]` the same. Another key under `rfc`, or a malformed entry, stops the start, naming it. YAML only. New in 26.6.0. See [RFC Setup](../installation/RFC_SETUP.md#calling-function-modules-from-a-script) |
+| `rfc` | mapping | — (none) | stdio only: the HTTP binaries refuse the key, since their connection comes from the `x-sap-*` headers, which build HTTP settings, and reaches no RFC destination. `allow`: the function modules a script may call with `mcp.rfcCall` on an RFC destination: exact names, 1 to 30 characters of `A`–`Z`, `0`–`9`, `_` and `/`; no pattern. Not given (or `null`): no module is called; `[]` the same. Another key under `rfc`, or a malformed entry, stops the start, naming it. YAML only. New in 26.6.0. See [RFC Setup](../installation/RFC_SETUP.md#calling-function-modules-from-a-script) |
 | `script-library.enabled` | boolean | `true` | Whether the script library is served (`mcp-abap://library/…`). `false` (or `off`) hides it: nothing of it is listed, read or run. `true`, `false`, `on` or `off`; anything else refused at startup; `null` (or an empty value) counts as not given. Also `--script-library`, `MCP_SCRIPT_LIBRARY`. New in 26.6.0 |
 | `script-runs.nesting-depth` | number | `3` | How many levels of scripts a script may start below the run the model started: `1` lets a script run scripts and those run none, `3` three levels, `0` none. A whole number of at least 0; anything else refused at startup; `null` (or an empty value) counts as not given. A call beyond it is refused `script_nesting_depth`. Also `--script-nesting-depth`, `MCP_SCRIPT_NESTING_DEPTH`. New in 26.6.0 |
 | `script-runs.answer-max-kb` | number | `64` | The size, in KiB of the result's JSON text, above which a script run's answer is not handed to the model whole. A whole number of at least 1; anything else refused at startup; `null` (or an empty value) counts as not given. The default 64 is provisional until measured. Also `--script-answer-max-kb`, `MCP_SCRIPT_ANSWER_MAX_KB`. |
@@ -106,16 +127,16 @@ Each binary's template (`--conf=<new file>`) writes no `exposition`.
 ## `mcp-abap-adt` (stdio)
 
 ```yaml
-# Default destination: service-keys/<name>.json + sessions/<name>.env
+# The one destination of this start: service-keys/<name>.json + sessions/<name>.env
 mcp: TRIAL
-# Or one env file: by destination name (sessions/<name>.env) or by path
+# Or one env file instead (never beside mcp): by destination name (sessions/<name>.env) or by path
 # env: trial
 # env-path: .env
 connection-type: http          # http | rfc — required for a destination, no default
 # RFC (rfc only): one address, the client and the language; no URL. Below the CLI, the
 # environment and the destination's .env:
 # ashost: saphost.example      # an application server: its host
-# sysnr: "00"                  # and its system number
+# sysnr: "00"                  # and its system number (quoted: unquoted, YAML reads 00 as 0)
 # mshost: msghost.example      # or a message server: its host,
 # msserv: sapmsABC             # its service and/or
 # sysid: ABC                   # its system id,
@@ -141,23 +162,23 @@ browser-auth-port: 61001
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `mcp` | string | - | Default destination name: `service-keys/<name>.json` and `sessions/<name>.env`, field by field |
-| `env` | string | - | Destination name resolved from the sessions store (`sessions/<name>.env`) |
-| `env-path` | string | - | Explicit path to `.env` file. Nothing is looked up in the working directory: a `.env` there is read only when named (`env-path: ./.env`) |
+| `mcp` | string | - | The destination this start serves, a stored one by name: `service-keys/<name>.json` and `sessions/<name>.env`, field by field. One start serves one destination: `mcp`, or the env file (`env` or `env-path`), never both — the start is refused naming both; for several systems, one config and one process each |
+| `env` | string | - | The destination as an env file by name, resolved from the sessions store (`sessions/<name>.env`). Excludes `mcp` and `env-path` |
+| `env-path` | string | - | The destination as an env file by explicit path. Nothing is looked up in the working directory: a `.env` there is read only when named (`env-path: ./.env`). Excludes `mcp` and `env` |
 | `connection-type` | string | — | SAP connection transport: `http` or `rfc`. Required for a destination unless the CLI, the environment or the destination's `.env` states it; no default |
 | `ashost` | string | — | RFC: the application server host; with `sysnr`, the application-server address |
-| `sysnr` | string | — | RFC: the application server's two-digit system number |
+| `sysnr` | string | — | RFC: the application server's two-digit system number; quote it (`"00"`): unquoted, YAML reads digits as a number and drops their leading zeros |
 | `mshost` | string | — | RFC: the message server host; with `msserv` or `sysid` and `group`, the message-server address |
 | `msserv` | string | — | RFC: the message server service (name or port) |
 | `sysid` | string | — | RFC: the system id |
 | `group` | string | — | RFC: the logon group, required with `mshost`; no default |
 | `saprouter` | string | — | RFC: the SAProuter string, with either address |
-| `client` | string | — | The SAP client; required over RFC |
+| `client` | string | — | The SAP client; required over RFC. Quote it (`"001"`), as `sysnr` |
 | `language` | string | — | The logon language (required over RFC) and the master language of created objects |
 
 Each of these ranks below the CLI, the process environment and the destination's own `.env`. An RFC destination states exactly one address, its client and its language, and no URL; nothing is derived from a URL and nothing has a default.
 | `unsafe` | boolean | `false` | Write named destinations' sessions to disk instead of keeping them in memory |
-| `auth-broker-path` | string | - | Base directory of `service-keys/` and `sessions/` |
+| `auth-broker-path` | string | - | Base directory of `service-keys/`, `sessions/` and `conf/`. `--conf @<name>` does not read it: the folder of the configs is the CLI's `--auth-broker-path` or `AUTH_BROKER_PATH` |
 | `browser` | string | `system` | Browser for a login: `system`, `auto`, `chrome`, `edge`, `firefox`, `none`, `headless` (mapped by the platform; excludes `browser-program`) |
 | `browser-program` | string | — | The program that opens the login URL (excludes `browser`) |
 | `renewal` | string | `refresh-then-login` | `refresh-then-login` or `refresh-only` (never a login) |
@@ -182,7 +203,8 @@ Refused in `mcp-abap-adt`'s file: `http` (Streamable HTTP is `mcp-abap-adt-http`
 http:
   host: 127.0.0.1            # 0.0.0.0 for every interface
   port: 3000
-  json-response: false
+  path: /mcp/stream/http     # the endpoint: http(s)://<host>:<port><path>
+  json-response: true        # false: SSE streams
   allowed-hosts: []          # DNS-rebinding protection: exact Host values incl. port, e.g. ["localhost:3000"]
   allowed-origins: []        # DNS-rebinding protection: exact Origin values incl. scheme
   enable-dns-protection: false
@@ -197,7 +219,8 @@ state-idle-minutes: 30
 |--------|------|---------|-------------|
 | `http.host` | string | `127.0.0.1` | Host to listen on |
 | `http.port` | number | `3000` | Port to listen on; `0` for a free one the system chooses, named on the listening line |
-| `http.json-response` | boolean | `false` | JSON responses rather than SSE streams |
+| `http.path` | string | `/mcp/stream/http` | The MCP endpoint path: a client's URL is `http(s)://<host>:<port><path>`. Also `--path`, `--http-path`, `MCP_HTTP_PATH`. New in 26.6.0 (before: the CLI only) |
+| `http.json-response` | boolean | `true` | Each request answered with one JSON response; `false` answers with an SSE stream. Also `--http-json-response`, `MCP_HTTP_ENABLE_JSON_RESPONSE` |
 | `http.allowed-hosts` | string[] | - | DNS-rebinding protection: exact Host header values to allow, including port. NOT browser CORS — no Access-Control-Allow-Origin headers are emitted |
 | `http.allowed-origins` | string[] | - | DNS-rebinding protection: exact Origin header values to allow, including scheme |
 | `http.enable-dns-protection` | boolean | `false` | Enable Host/Origin allowlist validation (needs at least one list set); a non-allowlisted Host/Origin gets HTTP 403 |
@@ -211,8 +234,13 @@ Refused in `mcp-abap-adt-http`'s file: the destination and login keys (`mcp`, `e
 `auth-broker-path`, `allow-destination-header`, `unsafe`, `connection-type`, `ashost`, `sysnr`,
 `mshost`, `msserv`, `sysid`, `group`, `saprouter`, `client`, `language`, `browser`, `browser-program`, `browser-auth-port`, `login-timeout`, `renewal`, `auth-debug`:
 ``<key> (config file): destinations and logins are served only by `mcp-abap-adt` (stdio); send `x-sap-*` headers``),
-`sse` (SSE was removed in 26.6.0), `exposition` and
-`transport`.
+`rfc` (``rfc (config file): function modules are called over RFC only by the stdio binaries (`mcp-abap-adt`, `mcp-abap-adt-compact`) …``:
+the headers build HTTP settings, so no script there reaches an RFC destination), `sse` (SSE was
+removed in 26.6.0), `exposition` and `transport`.
+
+The system comes with each request, in its `x-sap-*` headers (`x-sap-url`, and `x-sap-jwt-token`
+or `x-sap-login` and `x-sap-password`; `x-sap-client` and the system context beside them): one
+server serves any system a request names, and nothing in the file names or stores one.
 
 ## Held State
 

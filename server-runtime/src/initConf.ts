@@ -9,10 +9,14 @@
 
 import {
   type ConfLibraryScript,
+  type ConfTemplate,
+  type ConfWritten,
+  confStartCommand,
   initConfText,
   type LauncherEdges,
   ParameterRefusal,
   type ParameterTable,
+  refuseRemovedParameters,
   writeInitConf,
 } from '@mcp-abap-adt/lib/config';
 import { actionCatalogue, type ToolSets } from '@mcp-abap-adt/lib/tool-set';
@@ -53,6 +57,17 @@ export function confFolder(
   table: ParameterTable,
   argv: readonly string[],
 ): string {
+  return confFolderOf(table, argv).folder;
+}
+
+/**
+ * The folder of the configs, and whether a form named it — the CLI's
+ * `--auth-broker-path` or `AUTH_BROKER_PATH` — rather than the platform.
+ */
+function confFolderOf(
+  table: ParameterTable,
+  argv: readonly string[],
+): { readonly folder: string; readonly named: boolean } {
   const reads = table.rows.some((row) => row.cli === AUTH_BROKER_PATH_CLI);
   const given = reads ? cliValue(argv, AUTH_BROKER_PATH_CLI) : undefined;
   const folder = getPlatformPaths(given ?? undefined)[0];
@@ -61,7 +76,10 @@ export function confFolder(
       `${INIT_CONF_CLI}: the folder of the configs cannot be found`,
     );
   }
-  return folder;
+  const named =
+    (given !== undefined && given !== null && given !== '') ||
+    (process.env.AUTH_BROKER_PATH ?? '').trim() !== '';
+  return { folder, named };
 }
 
 /**
@@ -100,11 +118,28 @@ export interface InitConfAnswer {
   readonly toolSet: ToolSets;
 }
 
+/** The binary's config file as `written` names it: one text for `--init-conf` and `--conf <path>`. */
+export function confText(answer: InitConfAnswer, written: ConfWritten): string {
+  return initConfText({
+    table: answer.table,
+    version: answer.version,
+    written,
+    catalogue: actionCatalogue(answer.toolSet, answer.table.served),
+    library: libraryForConf(),
+  });
+}
+
+/** What `--conf <path>` writes where no file is: the `--init-conf` text, for that path. */
+export function confTemplate(answer: InitConfAnswer): ConfTemplate {
+  return (path) => confText(answer, { by: 'conf', path });
+}
+
 /**
  * `--init-conf <name>`: the config written, one line to stderr, exit `0`;
- * a name that is none, a file already there or a folder that cannot be
- * written, one line and exit `1`. True when it was given — the launcher
- * then stops.
+ * a name that is none, a file already there, a folder that cannot be
+ * written, or an argument the binary refuses (`--auth-broker-path` to an
+ * HTTP binary, which keeps no stores: never ignored in silence), one line
+ * and exit `1`. True when it was given — the launcher then stops.
  */
 export function answerInitConf(
   edges: LauncherEdges,
@@ -118,19 +153,17 @@ export function answerInitConf(
         `${INIT_CONF_CLI} needs a value: ${INIT_CONF_CLI} <name>`,
       );
     }
-    const file = writeInitConf(
-      confFolder(answer.table, edges.argv),
+    // What the binary refuses at a start, it refuses here: the CLI's forms.
+    refuseRemovedParameters(answer.table, edges.argv, {});
+    const { folder, named } = confFolderOf(answer.table, edges.argv);
+    const written: ConfWritten = {
+      by: 'init-conf',
       name,
-      initConfText({
-        table: answer.table,
-        version: answer.version,
-        name,
-        catalogue: actionCatalogue(answer.toolSet),
-        library: libraryForConf(),
-      }),
-    );
+      ...(named && { folder }),
+    };
+    const file = writeInitConf(folder, name, confText(answer, written));
     edges.stderr(
-      `[MCP-CONFIG] Wrote ${file}: uncomment what you need, then start with --conf @${name}`,
+      `[MCP-CONFIG] Wrote ${file}: uncomment what you need, then start: ${confStartCommand(answer.table, written)}`,
     );
     edges.exit(0);
   } catch (error) {

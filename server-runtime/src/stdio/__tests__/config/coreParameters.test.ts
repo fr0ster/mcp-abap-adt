@@ -36,6 +36,14 @@ import {
 import { coreHelp, main } from '../../launcher';
 import { StdioServer } from '../../StdioServer';
 
+/** The text with every setting stated: "# " taken off each line that has it. */
+function stated(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => (line.startsWith('# ') ? line.slice(2) : line))
+    .join('\n');
+}
+
 const STDIO_SENTENCE =
   '`--transport` is gone: `mcp-abap-adt` serves stdio; for Streamable HTTP run `mcp-abap-adt-http` (compact: `mcp-abap-adt-compact-http`)';
 // SSE was removed in 26.6.0: its options name the Streamable HTTP binary.
@@ -544,7 +552,8 @@ describe('every removed parameter stops core with its words', () => {
 });
 
 describe('the YAML template and validation come from the table', () => {
-  const template = generateYamlConfigTemplate(CORE_PARAMETERS);
+  // Written commented out; stated whole, it is the template of 26.5.
+  const template = stated(generateYamlConfigTemplate(CORE_PARAMETERS));
   const parsed = load(template) as YamlConfig;
 
   it('the template is valid and sets only defaults', () => {
@@ -581,6 +590,9 @@ describe('the YAML template and validation come from the table', () => {
         'mcp',
         'msserv',
         'profile',
+        // YAML-only mappings: the own profiles and the RFC allow list.
+        'profiles',
+        'rfc',
         'protocol',
         'mshost',
         'renewal',
@@ -648,7 +660,25 @@ describe('the YAML template and validation come from the table', () => {
       const { exits, served } = await start([`--conf=${file}`]);
       assert.deepStrictEqual(exits, [0]);
       assert.equal(served, 0);
-      assert.equal(fs.readFileSync(file, 'utf8'), template);
+      // The --init-conf file, written for that path: it states nothing.
+      const text = fs.readFileSync(file, 'utf8');
+      // Written by the binary's own writer, which names its version (the
+      // table alone writes none).
+      assert.ok(
+        text.startsWith(
+          `## mcp-abap-adt 0.0.0-test: the configuration written by --conf ${file}.\n`,
+        ),
+        text.split('\n')[0],
+      );
+      assert.ok(text.includes(`\n## Start: mcp-abap-adt --conf ${file}\n`));
+      for (const line of text.split('\n')) {
+        assert.ok(line === '' || line.startsWith('#'), line);
+      }
+      assert.deepStrictEqual(
+        validateYamlConfig(CORE_PARAMETERS, load(stated(text)) as YamlConfig)
+          .errors,
+        [],
+      );
     });
 
     it('a file with another binary key stops the start with its words', async () => {

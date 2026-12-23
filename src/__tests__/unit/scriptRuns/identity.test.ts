@@ -5,20 +5,32 @@
  * responsible, a login or an embedder's principal; refused before anything
  * is reserved when no system or no user can be established; a run whose own
  * connection authenticates as another user fails `script_owner_mismatch`.
- * The run's owner is its session's key, never this identity.
+ * The run's owner is its session's key, never this identity. Over RFC the
+ * user is the one the connection's credential logs on with by password,
+ * nothing asked of SAP; a logon without a password (SNC) names none. Over
+ * HTTP a `2xx` naming no user (7.40's empty `text/html`) is no user.
  *
  * Runs in the unit suite: a built instance against the ADT stand-in (a
  * local HTTP server), an injected instance on recording connections.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { OK } from '@mcp-abap-adt/auth-errors';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
+import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { runWithRequestContext } from '../../../lib/requestContext';
-import { resolveScriptCaller } from '../../../lib/scriptRuns/identity';
+import {
+  ConnectionUsers,
+  resolveScriptCaller,
+  sameSapUser,
+  sapUserOf,
+} from '../../../lib/scriptRuns/identity';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import { SCRIPT_OWNER_MISMATCH_WORDS } from '../../../lib/scriptRuns/run';
 import { adtStandIn } from '../../helpers/adtStandIn';
@@ -216,5 +228,194 @@ describe("an injected connection's identity", () => {
     assert.deepEqual(started.error, { message: SCRIPT_OWNER_MISMATCH_WORDS });
     assert.equal(runner.children.length, 0);
     await until(() => events.includes('logoff run'));
+  });
+});
+
+/** A connection the server's factory built for an RFC destination, logging on with `provider`. */
+const rfcBuilt = (provider: IAuthProvider) =>
+  createAbapConnection(
+    {
+      connectionType: 'rfc',
+      ashost: '127.0.0.1',
+      sysnr: '00',
+      client: '182',
+      language: 'EN',
+      authType: 'basic',
+    },
+    credentialFromDestination(provider),
+    undefined,
+    undefined,
+    undefined,
+    'onprem',
+  );
+
+/** A logon without a password, as an SNC credential writes one: no `user`, no `passwd`. */
+const sncLike: IAuthProvider = {
+  kind: 'snc',
+  prepare: async () => OK,
+  establish: async (logon) =>
+    logon.logonParameters({
+      snc_mode: '1',
+      snc_partnername: 'p:CN=E77',
+      snc_lib: '/opt/sapcrypto/libsapcrypto.so',
+    }),
+  authorize: async () => OK,
+  rejected: async () => OK,
+};
+
+describe("an RFC connection's user", () => {
+  it('is the user its credential logs on with by password, upper case; nothing is asked of SAP', async () => {
+    const connection = rfcBuilt(new BasicAuthProvider('okyslytsia', 'secret'));
+    assert.equal(await sapUserOf(connection), 'OKYSLYTSIA');
+  });
+
+  it('a logon without a password (SNC) names no user: script_owner_unknown, nothing reserved', async () => {
+    const connection = rfcBuilt(sncLike);
+    assert.equal(await sapUserOf(connection), undefined);
+    assert.deepEqual(
+      await resolveScriptCaller({
+        system: 'E77',
+        client: '182',
+        user: () => sapUserOf(connection),
+      }),
+      { refused: 'script_owner_unknown' },
+    );
+  });
+
+  it("the run's own connection is compared the same way: another password user differs, the same user in another case does not", async () => {
+    const starting = await sapUserOf(
+      rfcBuilt(new BasicAuthProvider('OKYSLYTSIA', 'secret')),
+    );
+    assert.equal(
+      sameSapUser(
+        starting,
+        await sapUserOf(rfcBuilt(new BasicAuthProvider('another', 'secret'))),
+      ),
+      false,
+    );
+    assert.equal(
+      sameSapUser(
+        starting,
+        await sapUserOf(
+          rfcBuilt(new BasicAuthProvider('okyslytsia', 'other-secret')),
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      sameSapUser(starting, await sapUserOf(rfcBuilt(sncLike))),
+      false,
+    );
+  });
+
+  it('a connection the factory did not build for RFC is asked systeminformation', async () => {
+    assert.equal(
+      await sapUserOf(sapConnection('http', 'HTTP_USER')),
+      'HTTP_USER',
+    );
+  });
+});
+
+describe("an HTTP connection's user from systeminformation", () => {
+  it('a 2xx naming no user (7.40: 200, text/html, an empty body) is none: script_owner_unknown, nothing reserved', async () => {
+    const standIn = await adtStandIn();
+    try {
+      standIn.systemInformation(undefined);
+      standIn.body(
+        (request) => request.url.includes('/core/http/systeminformation'),
+        '',
+        { 'content-type': 'text/html' },
+      );
+      const server = new BuiltServer({
+        name: 'owner',
+        logger: silent,
+        systemType: 'onprem',
+        systemContextResolver: null,
+      });
+      server.use({
+        settings: {
+          url: standIn.url,
+          client: '100',
+          authType: 'basic',
+          username: 'LOGIN_USER',
+        },
+        credential: new BasicAuthProvider('LOGIN_USER', 'secret'),
+      });
+      // Closed whatever the answer, so a red case ends rather than hangs.
+      const answered = await server
+        .source()
+        .finally(() => server.terminalClose());
+      assert.deepEqual(answered, { refused: 'script_owner_unknown' });
+    } finally {
+      await standIn.close();
+    }
+  });
+});
+
+/** `connection` with its systeminformation requests counted. */
+function countingSystemInformation(connection: IAbapConnection) {
+  const counted = { requests: 0 };
+  const answer = connection.makeAdtRequest.bind(connection);
+  connection.makeAdtRequest = ((options) => {
+    if (options.url.includes('systeminformation')) counted.requests += 1;
+    return answer(options);
+  }) as IAbapConnection['makeAdtRequest'];
+  return counted;
+}
+
+describe('the SAP user is held beside its connection (ConnectionUsers)', () => {
+  it('is resolved once per connection: a second need, concurrent or later, asks nothing', async () => {
+    const asked: string[] = [];
+    const users = new ConnectionUsers(async (connection) => {
+      asked.push(String(Reflect.get(connection, 'name')));
+      return 'U';
+    });
+    const a = sapConnection('a', 'U');
+    const b = sapConnection('b', 'U');
+    const [first, concurrent] = await Promise.all([users.of(a), users.of(a)]);
+    assert.deepEqual([first, concurrent, await users.of(a)], ['U', 'U', 'U']);
+    assert.equal(await users.of(b), 'U');
+    assert.deepEqual(asked, ['a', 'b']);
+  });
+
+  it('a connection SAP names no user for keeps unknown: asked once, unknown each time', async () => {
+    let asked = 0;
+    const users = new ConnectionUsers(async () => {
+      asked += 1;
+      return undefined;
+    });
+    const connection = sapConnection('none', 'U');
+    assert.equal(await users.of(connection), undefined);
+    assert.equal(await users.of(connection), undefined);
+    assert.equal(asked, 1);
+  });
+
+  it('a failed read is not kept: the next need asks again', async () => {
+    const failure = new Error('network');
+    let asked = 0;
+    const users = new ConnectionUsers(async () => {
+      asked += 1;
+      if (asked === 1) throw failure;
+      return 'U';
+    });
+    const connection = sapConnection('flaky', 'U');
+    await assert.rejects(users.of(connection), (thrown) => thrown === failure);
+    assert.equal(await users.of(connection), 'U');
+    assert.equal(asked, 2);
+  });
+
+  it('on a server: two starts ask systeminformation once, and the run compares the held user', async () => {
+    const starting = sapConnection('starting', 'EMBEDDED_SAP');
+    const counted = countingSystemInformation(starting);
+    const server = new InjectedServer(starting);
+    const first = await server.source();
+    const second = await server.source();
+    assert.ok('snapshot' in first && 'snapshot' in second);
+    assert.equal(first.caller.user, 'EMBEDDED_SAP');
+    assert.equal(second.snapshot.expectedUser, 'EMBEDDED_SAP');
+    assert.equal(counted.requests, 1);
+    // The run's comparison reads the same holder: nothing asked again.
+    assert.equal(await second.snapshot.sapUserOf(starting), 'EMBEDDED_SAP');
+    assert.equal(counted.requests, 1);
   });
 });

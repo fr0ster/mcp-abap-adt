@@ -1,6 +1,10 @@
 import * as z from 'zod';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
+import {
+  failureAnswerFromPayload,
+  typedFailurePayload,
+} from '../../../lib/auth/answerFailure';
 import { createAdtClient } from '../../../lib/clients';
 import {
   longRunning,
@@ -36,6 +40,7 @@ import type { AdtReading } from '../../../lib/strategies/reading';
 import { ourUtils } from '../../../lib/strategies/resultSets';
 import type { SqlPreview } from '../../../lib/strategies/sqlPreview';
 import type { XmlRead } from '../../../lib/xml/tree';
+import { ORDER_BY_WORDS, refusedOrderBy } from './sqlOrderBy';
 
 /**
  * The answer's shape, shared with `GetTableContents`, which reads the same
@@ -93,30 +98,42 @@ export async function handleGetSqlQuery(
 
   logger?.info(`Executing SQL query (rows=${rowNumber})`);
 
+  // SAP refused the `INTO` its preview appends after `ORDER BY`
+  // (`sqlOrderBy.ts`): answered first in fixed words.
+  let orderByRefused = false;
+
   // `getSqlQuery(params, options?)` takes `analyseException` since
-  // adt-clients 23.
-  return answer(
+  // adt-clients 23. adt-clients sends a line longer than 255 wrapped,
+  // never inside a literal (`wrapSqlLines`, #350).
+  const answered = await answer(
     { tool: 'GetSqlQuery', detail },
-    () =>
-      withAdtHeaders(context, 'utils.getSqlQuery', (headers) =>
-        createAdtClient(connection, logger)
-          .getUtils(ourUtils)
-          .getSqlQuery(
-            {
-              sql_query: sqlQuery,
-              row_number: rowNumber,
-              // The destination's line break (`--sql-line-break`); absent,
-              // none is passed and adt-clients sends CRLF.
-              ...(context.sqlLineBreak !== undefined && {
-                lineBreak: context.sqlLineBreak,
-              }),
-            },
-            {
-              headers,
-              analyse: analyseException,
-            },
-          ),
-      ),
+    async () => {
+      const response = await withAdtHeaders(
+        context,
+        'utils.getSqlQuery',
+        (headers) =>
+          createAdtClient(connection, logger)
+            .getUtils(ourUtils)
+            .getSqlQuery(
+              {
+                sql_query: sqlQuery,
+                row_number: rowNumber,
+                // The destination's line break (`--sql-line-break`); absent,
+                // none is passed and adt-clients sends CRLF.
+                ...(context.sqlLineBreak !== undefined && {
+                  lineBreak: context.sqlLineBreak,
+                }),
+              },
+              {
+                headers,
+                analyse: analyseException,
+              },
+            ),
+      );
+      orderByRefused =
+        !response.ok && refusedOrderBy(sqlQuery, response.getError());
+      return response;
+    },
     (reading) => {
       logger?.debug(
         `Parsed SQL query data: rows=${reading.value.rows.length}/${reading.value.total_rows ?? 0}, columns=${reading.value.columns.length}`,
@@ -132,6 +149,10 @@ export async function handleGetSqlQuery(
       });
     },
   );
+  const failure = orderByRefused ? typedFailurePayload(answered) : undefined;
+  return failure === undefined
+    ? answered
+    : failureAnswerFromPayload({ hint: ORDER_BY_WORDS, ...failure });
 }
 
 /**

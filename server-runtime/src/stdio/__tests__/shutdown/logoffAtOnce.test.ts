@@ -39,7 +39,8 @@ const triggers: [string, (st: Stand) => void][] = [
 ];
 
 const connects = () =>
-  s.adt.requests.filter((r) => r.url.includes('discovery')).length;
+  s.adt.requests.filter((r) => r.url.startsWith('/sap/bc/adt/core/discovery'))
+    .length;
 
 for (const [_name, trigger] of triggers) {
   it(
@@ -155,6 +156,35 @@ for (const [_name, trigger] of triggers) {
       assert.deepStrictEqual(ownedConnections(), []);
       assert.equal(s.adt.logoffs(), connects());
       assert.equal(await running, 'cancelled');
+    },
+  );
+}
+
+for (const [_name, trigger] of triggers) {
+  it(
+    format(
+      "%s: the logon's discovery read held at SAP: the connector is logged off at once, without waiting for it",
+      _name,
+    ),
+    async () => {
+      s = await stand({ kind: 'onprem', shutdown: {} });
+      const hold = s.adt.hold(
+        (r) => r.url.split('?')[0] === '/sap/bc/adt/discovery',
+      );
+      const probe = s.call('D');
+      await hold.arrived;
+
+      trigger(s);
+      // The logoff reaches the system while the discovery read is held.
+      await until(() => s.adt.logoffs() === 1);
+      assert.equal(await s.exited, 0);
+      assert.deepStrictEqual(ownedConnections(), []);
+      assert.equal(await probe.done, 'cancelled');
+      hold.release();
+      await until(() => s.active() === 0);
+      await turns(20);
+      assert.equal(s.reached('D'), false);
+      assert.equal(s.adt.logoffs(), connects());
     },
   );
 }

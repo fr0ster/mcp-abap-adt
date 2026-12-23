@@ -51,12 +51,23 @@ const at = (version: ReadVersion) => ({
   analyse: analyseException,
 });
 
-/** A class's metadata (`GetClass`). */
+/**
+ * A class's metadata (`GetClass`). `accept` is the class type the system's
+ * discovery decided (`AdtHeaderPort.classType`), sent as the Accept; absent,
+ * adt-clients' own Accept is sent.
+ */
 export const readClassMetadata = (
   c: Client,
   config: { className: string },
   version: ReadVersion,
-) => c.getClass(resultsFor(classDocuments)).readMetadata(config, at(version));
+  accept?: string,
+) =>
+  c
+    .getClass(resultsFor(classDocuments))
+    .readMetadata(
+      config,
+      accept === undefined ? at(version) : { ...at(version), accept },
+    );
 
 /** An interface's metadata (`GetInterface`). */
 export const readInterfaceMetadata = (

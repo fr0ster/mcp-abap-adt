@@ -235,8 +235,15 @@ async function stand(
   };
 }
 
+/**
+ * The keep-alive's ping: the discovery read in the stateful session. The
+ * logon's own discovery read (`GET /sap/bc/adt/discovery`, stateless) is
+ * not one.
+ */
 const isPing = (request: StandInRequest): boolean =>
-  request.method === 'GET' && request.url === SESSION_KEEP_ALIVE_URL;
+  request.method === 'GET' &&
+  request.url === SESSION_KEEP_ALIVE_URL &&
+  request.sessionType === 'stateful';
 
 const pings = (standIn: AdtStandIn): StandInRequest[] =>
   standIn.requests.filter(isPing);

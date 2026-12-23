@@ -161,7 +161,11 @@ interface StatedReadable<TConfig, TSource, TRequired extends keyof TConfig> {
   ): Promise<IAdtResponse<TSource>>;
 }
 
-/** `IAdtMetadataReadable` as the server calls it: the version stated on every read. */
+/**
+ * `IAdtMetadataReadable` as the server calls it: the version stated on every
+ * read, and the Accept a caller may state (`IReadOptions.accept`, the class
+ * type a system's discovery decided).
+ */
 interface StatedMetadataReadable<
   TConfig,
   TMetadata,
@@ -172,6 +176,7 @@ interface StatedMetadataReadable<
     options: {
       withLongPolling?: boolean;
       version: AdtReadVersion;
+      accept?: string;
     } & IAdtOperationOptions<E> & { analyse: IAnalyse<E> },
   ): Promise<IAdtResponse<TMetadata, E | IAdtError>>;
   readMetadata(
@@ -179,6 +184,7 @@ interface StatedMetadataReadable<
     options: {
       withLongPolling?: boolean;
       version: AdtReadVersion;
+      accept?: string;
     } & IAdtOperationOptions,
   ): Promise<IAdtResponse<TMetadata>>;
 }

@@ -30,7 +30,10 @@ import {
   type RawAdmissionContext,
 } from '../lib/abapGit/admission.js';
 import type { ApprovedEndpoint } from '../lib/abapGit/approvedEndpoints.js';
-import { abapGitServed } from '../lib/abapGit/availability.js';
+import {
+  abapGitServed,
+  keepAbapGitServed,
+} from '../lib/abapGit/availability.js';
 import { deniedActionIn } from '../lib/abapGit/deniedAction.js';
 import {
   type CallEndpoints,
@@ -75,6 +78,7 @@ import {
   AdtHeaderPairs,
   type AdtHeaderPort,
 } from '../lib/adtHeaders/AdtHeaderPairs.js';
+import { readSystemDiscovery } from '../lib/adtHeaders/systemDiscovery.js';
 import {
   adtSystemKey,
   withoutTrailingSlashes,
@@ -2534,6 +2538,33 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
+   * At a connection's logon, the system's discovery, once per system
+   * (`readSystemDiscovery`). What it decides (`discoveredPairs.ts`) is
+   * adopted for the system, so every tool sends it and none reads the
+   * discovery during a call. A discovery already adopted for the system is
+   * not read again. Whether it lists abapGit is kept for the system too
+   * (`keepAbapGitServed`), so an abapGit call reads no discovery of its own.
+   * One that cannot be read, or answers no collection, keeps today's
+   * defaults: a log line says so, and the next logon reads again. It never
+   * fails the logon.
+   */
+  private async discoverAtLogon(
+    connection: IAbapConnection,
+    system: string,
+  ): Promise<void> {
+    if (this.adtHeaderPairs.discovered(system)) return;
+    const discovery = await readSystemDiscovery(connection, this.logger);
+    if (discovery === undefined) {
+      this.logger?.warn?.(
+        'The system discovery could not be read at logon: the default ADT header pairs stay for this system.',
+      );
+      return;
+    }
+    this.adtHeaderPairs.adopt(system, discovery);
+    keepAbapGitServed(system, discovery.accepts);
+  }
+
+  /**
    * The header pairs of the system `connection` talks to: its destination's
    * target system (credentials aside), else the connection itself (a
    * host's injected one).
@@ -2865,6 +2896,7 @@ export abstract class BaseMcpServer extends McpServer {
         } else {
           await this.requireSystem(connection);
         }
+        await this.discoverAtLogon(connection, destination.target);
       } catch (error) {
         await failed(connection);
         throw error;

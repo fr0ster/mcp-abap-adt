@@ -9,6 +9,12 @@
  * clock expires it. A failed or unreadable discovery is not kept — that
  * request answers "not served" (fail closed) and the next one reads again.
  * The connection-reset hook drops every kept answer.
+ *
+ * A server keeps the answer from the discovery it reads at a connection's
+ * logon (`keepAbapGitServed`), so a call to a system whose logon read the
+ * discovery sends no discovery of its own; the read at call time is only for
+ * a system whose logon read none (an unreadable discovery, a host's own
+ * connection, an embedder) or after a reset.
  */
 
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
@@ -38,6 +44,19 @@ registerConnectionResetHook(() => {
   servedBySystem.clear();
   reading.clear();
 });
+
+/**
+ * Keeps, for `system` (its system key, `adtSystemKey`), whether abapGit is
+ * served, from the collections of the discovery its logon read: no
+ * collection answered keeps nothing, as an unreadable read does.
+ */
+export function keepAbapGitServed(
+  system: string,
+  collections: ReadonlyMap<string, unknown>,
+): void {
+  if (collections.size === 0) return;
+  servedBySystem.set(system, collections.has(ABAPGIT_REPOS_COLLECTION));
+}
 
 /**
  * Whether the system `connection` reaches serves abapGit. `system` is that

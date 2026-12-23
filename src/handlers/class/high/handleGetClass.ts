@@ -110,7 +110,13 @@ export async function handleGetClass(
   if (part === 'metadata') {
     return answerWithStructure(
       { tool: 'GetClass', detail: 'terse' },
-      () => readClassMetadata(client, { className }, version),
+      () =>
+        readClassMetadata(
+          client,
+          { className },
+          version,
+          context.adtHeaders?.classType(),
+        ),
       (metadata: AdtReading<string>) => ({
         success: true,
         class_name: className,

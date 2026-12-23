@@ -91,6 +91,7 @@ describe('the index', () => {
       'transportTree',
       'unitTestRunId',
       'utilActivationRunId',
+      'utilDiscoveryAccepts',
       'utilDiscoveryCollections',
       'utilDiscoveryTemplates',
       'utilInactiveObjects',

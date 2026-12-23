@@ -19,7 +19,7 @@ import {
   partByPart,
   statusError,
 } from '../../helpers/batchEnvelope';
-import { batchStand, payloadOf } from '../../helpers/batchStand';
+import { batchStand, beyondLogon, payloadOf } from '../../helpers/batchStand';
 import { holding } from '../../helpers/heldLocks';
 import {
   SAP_EXCEPTION_HEADERS,
@@ -99,7 +99,7 @@ describe('no retry in batch mode', () => {
     assertMatchObject(payloadOf(write as never), { status: 415 });
     // Nothing else reached the connection.
     assert.deepStrictEqual(
-      s.built.flatMap((b) => b.directs),
+      s.built.flatMap((b) => beyondLogon(b.directs)),
       [],
     );
     await s.close();

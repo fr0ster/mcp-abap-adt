@@ -662,8 +662,10 @@ operation is offered where that system's abapGit serves it:
   without any request to SAP (no logon, no discovery; `--deferred-logon` included). Whether the
   system serves abapGit is decided when a tool is called: a system whose discovery does not list
   `/sap/bc/adt/abapgit/repos` (an on-premise system without the abapGit ADT backend, say) answers
-  the call `abapgit_not_served` and nothing else is sent. Discovery is read once per system and
-  kept for the process; a failed read is not kept, and the next call reads it again.
+  the call `abapgit_not_served` and nothing else is sent. The server reads the discovery once per
+  system when its connection logs on, and an abapGit call uses that answer; where the logon's read
+  failed, or the connection is a host's own, the call reads the discovery itself, keeps it for the
+  process, and keeps nothing of a failed read: the next call reads it again.
 - **Any git host over HTTPS** — GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, a self-hosted
   server on a port of its own. SAP's abapGit connects to the host, not this server: it chooses
   Basic or Digest from the host's answer and sends a token as the password, and the host's

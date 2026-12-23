@@ -262,7 +262,15 @@ review found:
 
 1. **It ran on a real system.** A live test runs the script on an on-premise system through the
    server, on objects that system has, and asserts its answer; for a workaround script, every
-   route the test system serves. Unit tests with answers the test supplies do not count.
+   route the test system serves. Unit tests with answers the test supplies do not count. The
+   test asserts the route each case was read by, not only the data: with the routes opened one
+   at a time and together, and on a system where a route is not served (a release without the
+   SQL read or without class runs), that the script took the next route or named the case
+   unread. The route never changes the answer: every route that serves a case, run alone, gives
+   the same data for it, field for field — a route that gives less or other data is a defect of
+   that route, fixed there. A check of its own, not written with the script, reads each script's `@route` and,
+   with every route open, asserts the calls follow that order and no later route reads what an
+   earlier one gave.
 2. **It takes the cheapest way the server serves.** A script that does what one or two tool calls
    do is not shipped: the model makes those calls itself. Its routes go in this order, each
    taken only for what the ones before it cannot give, and only where the server serves it:

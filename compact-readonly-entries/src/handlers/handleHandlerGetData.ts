@@ -5,6 +5,7 @@ import {
   stated,
 } from '@mcp-abap-adt/lib/handlers';
 import {
+  handleGetLongText,
   handleGetSqlQuery,
   handleGetTableContents,
   READ_DEFINITIONS,
@@ -15,7 +16,7 @@ export const TOOL_DEFINITION = {
   name: 'HandlerGetData',
   available_in: ['onprem', 'cloud'] as const,
   ...handlerGetDataWithSqlDefinition(),
-  // Both reads write the same listing: the selection's rows.
+  // The table and SQL reads write the same listing: the selection's rows.
   listing: READ_DEFINITIONS.GetSqlQuery.listing,
 } as const;
 
@@ -28,12 +29,18 @@ const tableContents = defineTool(
   READ_DEFINITIONS.GetTableContents,
   handleGetTableContents,
 ).call;
+const longText = defineTool(
+  READ_DEFINITIONS.GetLongText,
+  handleGetLongText,
+).call;
 
 type HandlerGetDataArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
 /**
- * `sql_query` when stated, else the table `object_name` names, at the
- * `detail` asked. The schema holds the rule: one of them is stated.
+ * The long texts when `text_object` is stated, read as `GetLongText` reads
+ * them; else `sql_query` when stated, else the table `object_name` names,
+ * at the `detail` asked. The schema holds the rules: one read is stated,
+ * `text_name` with `text_object`, `max_rows` with a table or SQL read.
  */
 export async function handleHandlerGetData(
   context: HandlerContext,
@@ -41,6 +48,16 @@ export async function handleHandlerGetData(
 ) {
   // The consumer's count, required, forwarded as given (#391). The level
   // asked, forwarded: each read answers it as its own tool does.
+  if (stated(args.text_object)) {
+    return longText(context, {
+      object: args.text_object,
+      name: args.text_name,
+      ...(args.text_id === undefined ? {} : { id: args.text_id }),
+      ...(args.text_language === undefined
+        ? {}
+        : { language: args.text_language }),
+    });
+  }
   const maxRows = args.max_rows;
   const detail = args.detail === undefined ? {} : { detail: args.detail };
   if (stated(args.sql_query)) {

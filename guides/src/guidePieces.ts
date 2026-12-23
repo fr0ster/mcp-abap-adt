@@ -1044,7 +1044,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround/texts',
         description:
-          'Workaround: Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class.',
+          'Workaround: Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents), object documentation and message long texts (SE61); each step names the tool or the helper class that reads it.',
         title: 'Read documentation, message long texts and SAPscript texts',
         requires: [
           {
@@ -5572,7 +5572,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-texts',
         description:
-          "Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class. Step by step, with this server's tools.",
+          "Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents), object documentation and message long texts (SE61); each step names the tool or the helper class that reads it. Step by step, with this server's tools.",
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
         group: 'workaround',
         subgroup: 'tools',
@@ -6337,7 +6337,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-texts-script',
         description:
-          'Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class. One run of the library script read-documentation.js.',
+          'Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents), object documentation and message long texts (SE61); each step names the tool or the helper class that reads it. One run of the library script read-documentation.js.',
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
         group: 'workaround',
         subgroup: 'scripts',
@@ -8517,7 +8517,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround/texts',
         description:
-          'Workaround: Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class.',
+          'Workaround: Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents), object documentation and message long texts (SE61); each step names the tool or the helper class that reads it.',
         title: 'Read documentation, message long texts and SAPscript texts',
         requires: [
           {
@@ -12967,7 +12967,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-texts',
         description:
-          "Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class. Step by step, with this server's tools.",
+          "Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents), object documentation and message long texts (SE61); each step names the tool or the helper class that reads it. Step by step, with this server's tools.",
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
         group: 'workaround',
         subgroup: 'tools',
@@ -13774,7 +13774,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-texts-script',
         description:
-          'Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class. One run of the library script read-documentation.js.',
+          'Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents), object documentation and message long texts (SE61); each step names the tool or the helper class that reads it. One run of the library script read-documentation.js.',
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
         group: 'workaround',
         subgroup: 'scripts',

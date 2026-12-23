@@ -11,6 +11,9 @@
  * over. The fixture cut into several rows by us (`…_SPLIT.json`) is the
  * same text as `TEXT_EDI_RECHNUNG_ST_D`, so it has no live case of its own.
  *
+ * Compact `HandlerGetData` with `text_object` reads one of them through the
+ * same handler.
+ *
  * On premise only: the SQL read of these tables is served there; on ABAP
  * Cloud the ledger names the reason.
  */
@@ -75,6 +78,16 @@ liveSuite(['onprem'], 'SAPscript texts read from their tables', () => {
       language: 'D',
     });
     readsAsRfc('TEXT_EDI_RECHNUNG_ST_D.json', raw);
+  });
+
+  it('compact HandlerGetData with text_object reads the standard text as RFC_READ_TEXT gave it', async () => {
+    const raw = await liveCall('HandlerGetData', {
+      text_object: 'TEXT',
+      text_name: 'HG-E',
+      text_id: 'ST',
+      text_language: 'E',
+    });
+    readsAsRfc('TEXT_HG-E_ST_E.json', raw);
   });
 
   it('a name pattern selects the texts it matches and no other', async () => {

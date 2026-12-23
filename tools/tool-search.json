@@ -3763,17 +3763,24 @@
       "SELECT",
       "query",
       "SE16",
-      "CDS view data"
+      "CDS view data",
+      "long text",
+      "SAPscript",
+      "SO10",
+      "standard text",
+      "READ_TEXT"
     ],
     "members": {
       "sql": ["SQL", "SELECT", "query"],
-      "table": ["table contents", "data preview", "SE16", "CDS view data"]
+      "table": ["table contents", "data preview", "SE16", "CDS view data"],
+      "text": ["long text", "SAPscript", "SO10", "standard text", "READ_TEXT"]
     },
     "semantic": {
       "before": "Read data: ",
       "items": [
         { "member": "table", "text": "show the rows of a table or CDS view" },
-        { "member": "sql", "text": "run an ABAP SQL SELECT" }
+        { "member": "sql", "text": "run an ABAP SQL SELECT" },
+        { "member": "text", "text": "read the lines of SAPscript texts" }
       ],
       "join": "or",
       "after": "."

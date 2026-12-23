@@ -77,6 +77,19 @@ export const FIXED_TABLES: ReadonlyMap<string, readonly string[]> = new Map([
   ['GetLongText', ['STXH', 'STXL']],
 ]);
 
+/**
+ * The tools that read fixed tables in one mode, the argument that chooses
+ * the mode and the tables it reads: `HandlerGetData` reads `STXH` and `STXL`
+ * when `text_object` is stated (the long-text read), and no `object_name`
+ * then.
+ */
+export const MODE_TABLES: ReadonlyMap<
+  string,
+  { readonly argument: string; readonly tables: readonly string[] }
+> = new Map([
+  ['HandlerGetData', { argument: 'text_object', tables: ['STXH', 'STXL'] }],
+]);
+
 /** The argument a fixed table is named under in a refusal. */
 export const FIXED_TABLES_ARGUMENT = 'tables read';
 
@@ -154,6 +167,10 @@ export interface CheckedArguments {
   readonly sql: string | undefined;
   /** The tables the tool reads whatever its arguments (`FIXED_TABLES`). */
   readonly fixedTables: readonly string[];
+  /** The tables the tool reads in the mode one argument chooses (`MODE_TABLES`). */
+  readonly modeTables:
+    | { readonly argument: string; readonly tables: readonly string[] }
+    | undefined;
   readonly dispatch: string | undefined;
   /**
    * The argument naming the object of a call whose `object_type` is
@@ -259,8 +276,14 @@ export function checkedArgumentsOf(
       ? sqlArgument
       : undefined;
   const fixedTables = FIXED_TABLES.get(definition.name) ?? [];
+  const modeRead = MODE_TABLES.get(definition.name);
+  const modeTables =
+    modeRead !== undefined && declared.has(modeRead.argument)
+      ? modeRead
+      : undefined;
   if (
     fixedTables.length === 0 &&
+    modeTables === undefined &&
     packages.length === 0 &&
     packageTarget === undefined &&
     requests.length === 0 &&
@@ -279,6 +302,7 @@ export function checkedArgumentsOf(
     table,
     sql,
     fixedTables,
+    modeTables,
     // A transport entry's `object_type` names the object, not the operation.
     dispatch: (transportEntries === undefined
       ? DISPATCH_ARGUMENTS
@@ -468,12 +492,21 @@ export function accessCallOf(
   const requests = namedValues(args, checked.requests);
   const queries = queryValues(args, checked.sql);
   // A stated query is what `HandlerGetData` reads, its `object_name` left
-  // unread: the query's tables are checked, the unread name is not.
+  // unread: the query's tables are checked, the unread name is not. A
+  // stated `text_object` is the long-text read: its tables are checked,
+  // and the call refuses an `object_name` beside it.
+  const modeTables =
+    checked.modeTables !== undefined &&
+    named(args, checked.modeTables.argument) !== undefined
+      ? checked.modeTables.tables
+      : [];
   const tables = [
-    ...(checked.table === undefined || queries.length > 0
+    ...(checked.table === undefined ||
+    queries.length > 0 ||
+    modeTables.length > 0
       ? []
       : namedValues(args, [checked.table])),
-    ...checked.fixedTables.map((value) => ({
+    ...[...checked.fixedTables, ...modeTables].map((value) => ({
       argument: FIXED_TABLES_ARGUMENT,
       value,
     })),

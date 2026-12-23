@@ -139,7 +139,7 @@ const BESIDES: Readonly<Record<string, Besides>> = {
   GetStructuresList: (args) =>
     states(args, 'structure_names') ? {} : { structure_name: 'ZX' },
   GetWhereUsed: usedObject,
-  HandlerGetData: () => ({ object_name: 'ZX' }),
+  HandlerGetData: () => ({ object_name: 'ZX', max_rows: 1 }),
 };
 
 /** A compact tool's arguments its routed tool's rules ask for, by the action. */

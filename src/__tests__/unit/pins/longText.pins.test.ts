@@ -1,6 +1,7 @@
 /**
  * The long-text read, pinned on each variant on `recordingConnection`:
- * `GetLongText` sends the `STXH` read, then the `STXL` read of the same
+ * `GetLongText`, and compact `HandlerGetData` with `text_object` through
+ * the same handler, send the `STXH` read, then the `STXL` read of the same
  * selection, both to the free-style data preview, the row count the largest
  * SAP accepts, no `ORDER BY`. SAP's answers are preview documents of a
  * header row and of a real text's `STXL` rows (`tests/fixtures/long-texts`,
@@ -68,6 +69,41 @@ describe('onprem', () => {
       ],
       ran: readsTheLine,
     },
+    {
+      tool: 'HandlerGetData',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        text_object: 'TEXT',
+        text_name: 'HG-E',
+        text_id: 'ST',
+        text_language: 'E',
+      },
+      answers,
+      expected: [
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646',
+          headers: {
+            Accept:
+              'application/xml, application/vnd.sap.adt.datapreview.table.v1+xml',
+            'Content-Type': 'text/plain; charset=utf-8',
+          },
+          body: "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'TEXT'\r\nAND TDNAME = 'HG-E'\r\nAND TDID = 'ST'\r\nAND TDSPRAS = 'E'",
+        },
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646',
+          headers: {
+            Accept:
+              'application/xml, application/vnd.sap.adt.datapreview.table.v1+xml',
+            'Content-Type': 'text/plain; charset=utf-8',
+          },
+          body: "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, SRTF2, CLUSTR, CLUSTD\r\nFROM STXL\r\nWHERE RELID = 'TX'\r\nAND TDOBJECT = 'TEXT'\r\nAND TDNAME = 'HG-E'\r\nAND TDID = 'ST'\r\nAND TDSPRAS = 'E'",
+        },
+      ],
+      ran: readsTheLine,
+    },
   ]);
 });
 
@@ -78,6 +114,41 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'recording',
       args: { object: 'TEXT', name: 'HG-E', id: 'ST', language: 'E' },
+      answers,
+      expected: [
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646',
+          headers: {
+            Accept:
+              'application/xml, application/vnd.sap.adt.datapreview.table.v1+xml',
+            'Content-Type': 'text/plain; charset=utf-8',
+          },
+          body: "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'TEXT'\r\nAND TDNAME = 'HG-E'\r\nAND TDID = 'ST'\r\nAND TDSPRAS = 'E'",
+        },
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646',
+          headers: {
+            Accept:
+              'application/xml, application/vnd.sap.adt.datapreview.table.v1+xml',
+            'Content-Type': 'text/plain; charset=utf-8',
+          },
+          body: "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, SRTF2, CLUSTR, CLUSTD\r\nFROM STXL\r\nWHERE RELID = 'TX'\r\nAND TDOBJECT = 'TEXT'\r\nAND TDNAME = 'HG-E'\r\nAND TDID = 'ST'\r\nAND TDSPRAS = 'E'",
+        },
+      ],
+      ran: readsTheLine,
+    },
+    {
+      tool: 'HandlerGetData',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        text_object: 'TEXT',
+        text_name: 'HG-E',
+        text_id: 'ST',
+        text_language: 'E',
+      },
       answers,
       expected: [
         {

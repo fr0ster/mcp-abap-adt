@@ -15,6 +15,10 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
+  TOOL_DEFINITION as HANDLER_GET_DATA,
+  handleHandlerGetData,
+} from '../../../compact-readonly-entries/src/handlers/handleHandlerGetData';
+import {
   handleGetLongText,
   matchesPattern,
   TOOL_DEFINITION,
@@ -287,5 +291,75 @@ describe('on the server, GetLongText is refused first where the free-style read 
       false,
     );
     await s.close();
+  });
+});
+
+describe('compact HandlerGetData with text_object reads as GetLongText does', () => {
+  it('the same reads sent and the same answer', async () => {
+    const f = fixture('TEXT_HG-E_ST_E.json');
+    const core = textConnection([headerRow('HG-E')], lineRows(f, 'HG-E'));
+    const compact = textConnection([headerRow('HG-E')], lineRows(f, 'HG-E'));
+    const viaCore = await handleGetLongText(core.context, {
+      object: 'TEXT',
+      name: 'HG-E',
+      id: 'ST',
+      language: 'E',
+    });
+    const viaCompact = await handleHandlerGetData(
+      compact.context,
+      HANDLER_GET_DATA.inputSchema.parse({
+        text_object: 'TEXT',
+        text_name: 'HG-E',
+        text_id: 'ST',
+        text_language: 'E',
+      }),
+    );
+    assert.notEqual(viaCompact.isError, true, JSON.stringify(viaCompact));
+    assert.deepEqual(compact.bodies, core.bodies);
+    assert.deepEqual(payloadOf(viaCompact), payloadOf(viaCore));
+  });
+
+  it('the schema: text_name with text_object, no table or query beside it, max_rows only for the others', () => {
+    const parsed = (args: Record<string, unknown>) =>
+      HANDLER_GET_DATA.inputSchema.safeParse(args);
+    assert.equal(parsed({ text_object: 'TEXT', text_name: 'X' }).success, true);
+    assert.equal(parsed({ text_object: 'TEXT' }).success, false);
+    assert.equal(
+      parsed({ text_object: 'TEXT', text_name: 'X', object_name: 'T000' })
+        .success,
+      false,
+    );
+    assert.equal(
+      parsed({ text_object: 'TEXT', text_name: 'X', sql_query: 'SELECT' })
+        .success,
+      false,
+    );
+    assert.equal(
+      parsed({ text_name: 'X', object_name: 'T000', max_rows: 1 }).success,
+      false,
+    );
+    assert.equal(parsed({ object_name: 'T000' }).success, false);
+    assert.equal(parsed({ object_name: 'T000', max_rows: 1 }).success, true);
+  });
+
+  it('the table lists: STXH and STXL with text_object, the table named without', () => {
+    const checked = checkedArgumentsOf(HANDLER_GET_DATA, new Set());
+    assert.ok(checked !== undefined);
+    const text = accessCallOf('HandlerGetData', checked, {
+      text_object: 'TEXT',
+      text_name: 'ANY',
+    });
+    assert.deepEqual(
+      text?.tables.map((t) => t.value),
+      ['STXH', 'STXL'],
+    );
+    const table = accessCallOf('HandlerGetData', checked, {
+      object_name: 't000',
+      max_rows: 1,
+    });
+    assert.deepEqual(
+      table?.tables.map((t) => t.value),
+      ['T000'],
+    );
   });
 });

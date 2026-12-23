@@ -1001,7 +1001,7 @@ unactivated change, and whose.
 
 `GetSqlQuery` (a freestyle ABAP SQL `SELECT`) and `GetTableContents` (the rows of a table or CDS
 view), and their compact form `HandlerGetData`, read business data through ADT's data preview.
-`GetLongText` (core only) reads SAPscript texts the same way: the headers from `STXH` and the lines
+`GetLongText` (compact: `HandlerGetData` with `text_object`) reads SAPscript texts the same way: the headers from `STXH` and the lines
 from `STXL`, whose compressed cluster it decodes itself; a text it cannot decode is named first,
 with its key and the reason. It is a data tool too, since it sends SQL.
 From 24.0.0 every binary, under either set, over stdio and Streamable HTTP,

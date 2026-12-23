@@ -217,7 +217,7 @@ export const WORKAROUNDS: readonly Page[] = [
     name: 'texts',
     title: 'Read documentation, message long texts and SAPscript texts',
     summary:
-      'Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class.',
+      'Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents), object documentation and message long texts (SE61); each step names the tool or the helper class that reads it.',
     requires: [HELPER_CLASS],
     steps: [
       {

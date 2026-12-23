@@ -312,8 +312,8 @@ async function readTableCall(table, fields, options) {
  */
 async function rowsByReadTable(read, what) {
   const options = read.where === undefined ? undefined : optionLines(read.where);
-  if (options === undefined) return { refused: `${what}: a word of the condition is longer than a line of ${READ_TABLE} (${OPTION_WIDTH} characters)` };
-  const refusedBy = (thrown) => ({ refused: `${what}: ${READ_TABLE} refused the read: ${oneLine(thrown?.message ?? thrown)}` });
+  if (options === undefined) return { refused: `${what}: a word of the condition is longer than a line of ${READ_TABLE} (${OPTION_WIDTH} characters)`, how: 'a pattern of fewer characters' };
+  const refusedBy = (thrown) => ({ refused: `${what}: ${READ_TABLE} refused the read: ${oneLine(thrown?.message ?? thrown)}`, how: `what ${READ_TABLE}'s refusal names, changed in SAP` });
   const whole = await readTableCall(read.table, read.fields, options);
   if (whole.outputs !== undefined) return { rows: (whole.outputs.DATA ?? []).map((row) => recordOf(row.WA, whole.outputs.FIELDS ?? [])) };
   if (whole.thrown?.key !== 'DATA_BUFFER_EXCEEDED') return refusedBy(whole.thrown);
@@ -582,7 +582,8 @@ function classSource(name, { listed, selectFor, linesOfRows, done = [] }) {
           `      out->write( |${MARK}T{ row-tdtitle }| ).`,
           ...(linesOfRows
             ? [
-                '      IF row-tdtxtlines <> 0 AND NOT line_exists( done[ tdobject = row-tdobject tdname = row-tdname tdid = row-tdid tdspras = row-tdspras ] ).',
+                '      IF row-tdtxtlines <> 0 AND NOT line_exists( done[ tdobject = row-tdobject tdname = row-tdname tdid = row-tdid tdspras = row-tdspras ] )',
+                '          AND NOT line_exists( texts[ tdobject = row-tdobject tdname = row-tdname tdid = row-tdid tdspras = row-tdspras ] ).',
                 '        APPEND row TO texts.',
                 '      ENDIF.',
               ]
@@ -699,8 +700,14 @@ function gave(route, what, count) {
   if (count > 0) routes.push({ route, gave: what, texts: count });
 }
 
-/** What was not read, said first: `{ what, texts?, why, how? }`. */
+/** What was not read, said first: `{ what, texts?, why, how }`. */
 const unread = [];
+
+/** How the texts beyond those read are got: the call again, for fewer of them. */
+const INCOMPLETE_HOW = 'the call again, for fewer texts (a narrower pattern or fewer keys)';
+
+/** How an entry no closed route explains is got: every route open here was tried, and what each answered is in `why`. */
+const TRIED_HOW = 'every route open here was tried: what each answered, in why, is what to change';
 
 /** Each text asked for by its whole key that was not found: `{ object, name, id, language, why }`. */
 const absent = [];
@@ -714,7 +721,7 @@ function unreadOf(what, texts) {
   }
   for (const members of byWhy.values()) {
     const [first] = members;
-    unread.push({ what, texts: members.map(named), why: first.why, ...(first.how === undefined ? {} : { how: first.how }) });
+    unread.push({ what, texts: members.map(named), why: first.why, how: first.how ?? TRIED_HOW });
   }
 }
 
@@ -727,8 +734,8 @@ const NO_CLASS = 'the server allows no temporary objects';
 /** Why no class runs where the system has no IF_OO_ADT_CLASSRUN: the route is not served there. */
 const NO_CLASS_RUN = 'the system has no IF_OO_ADT_CLASSRUN (SEOCLASS), so no temporary class can run on it: the temporary-class route is not served here';
 
-/** Why no class runs where the system's ADT creates no class: the route is not served there. */
-const NO_CLASS_CREATION = "the system's ADT has no handler for creating a class (a release before it), so no temporary class can be created on it: the temporary-class route is not served here";
+/** Why no class runs where the system's ADT refused the class creation for want of a handler: the route is not served there. */
+const NO_CLASS_CREATION = "the system's ADT answered the class creation ExceptionContentHandlerNotFound (no handler for the content type this server sends), so no temporary class can be created on it: the temporary-class route is not served here";
 
 /** What is known of whether a temporary class can run: undefined until asked; then `{ runs: true }` or `{ why }`. */
 let classRun;
@@ -737,8 +744,8 @@ let classRun;
  * Whether a temporary class can run here: the server allows temporary
  * objects, and the system has IF_OO_ADT_CLASSRUN, which the class
  * implements (read once, from SEOCLASS, by the table read; where no table
- * read serves SEOCLASS it is taken to run, and a class whose failure names
- * the interface tells it after).
+ * read serves SEOCLASS it is taken to run; only a create the system's ADT
+ * has no handler for tells it after).
  */
 async function classRuns() {
   if (!temporary.allowed) return false;
@@ -797,8 +804,8 @@ const found = new Map();
 const notByRfc = new Map();
 /** Keys of the texts READ_TEXT in a temporary class was asked for: none is asked twice. */
 const byClassTried = new Set();
-/** What became of each temporary class, in the order they ran. */
-const helpers = [];
+/** What became of the temporary class, where one was created. */
+let helper = {};
 
 /** Adds `rows` of STXH to the texts found, `route` the route that read them. */
 function takeRows(rows, route) {
@@ -848,11 +855,10 @@ async function runClass(parts) {
   const ran = await inClass(name, classSource(name, parts), 'Temporary: reads SAPscript texts');
   // A create the system's ADT has no handler for wrote nothing: the release serves no class creation.
   const noCreation = ran.createRefused === true && ran.failure.includes('ExceptionContentHandlerNotFound');
-  if (Object.keys(ran.helper).length > 0 && !noCreation) helpers.push(ran.helper);
+  if (!noCreation) helper = ran.helper;
   if (ran.failed !== undefined) {
-    // A class the system cannot create, or that fails on the interface it implements, tells that no class can run here.
+    // Only a create the system's ADT has no handler for tells that no class can be made here; any other failure is the class's.
     if (noCreation) classRun = { why: `${NO_CLASS_CREATION} (${ran.failure})` };
-    else if (ran.failed.toUpperCase().includes('IF_OO_ADT_CLASSRUN')) classRun = { why: `${NO_CLASS_RUN} (${ran.failure})` };
     return { failed: ran.failed };
   }
   try {
@@ -868,7 +874,7 @@ async function runClass(parts) {
 let headerless = [];
 let noHeader;
 if (headerRead.refused === undefined) {
-  if (headerRead.incomplete !== undefined) unread.push({ what: 'texts beyond those read', why: headerRead.incomplete });
+  if (headerRead.incomplete !== undefined) unread.push({ what: 'texts beyond those read', why: headerRead.incomplete, how: INCOMPLETE_HOW });
   takeRows(headerRead.rows, tableRoute());
   if (tableRoute() === 'rfc-table') {
     headerless = keys.filter((key) => !fitting.includes(key));
@@ -1003,7 +1009,9 @@ unreadOf(
 );
 
 // Where the system cannot run a class, that is said first: the route is not served here.
-if (classRun?.why !== undefined) unread.unshift({ what: 'the temporary-class route', why: classRun.why });
+if (classRun?.why !== undefined) {
+  unread.unshift({ what: 'the temporary-class route', why: classRun.why, how: 'none on this system: the headers by the SQL read or RFC_READ_TABLE, the lines by RFC_READ_TEXT' });
+}
 
 /** A text as the answer carries it: its key, its header, its lines or why they were not read. */
 function answerOf(text) {
@@ -1011,12 +1019,6 @@ function answerOf(text) {
   return text.lines === undefined ? { ...head, lines_unread: text.linesUnread } : { ...head, lines: text.lines };
 }
 
-/** What became of the temporary classes: one class as it is; two joined, deleted only where both were. */
-function helperOf() {
-  if (helpers.length < 2) return helpers[0] ?? {};
-  const failed = helpers.filter((each) => each.deleted !== true).map((each) => `${each.class_name}: ${each.delete_failed}`);
-  return { class_name: helpers.map((each) => each.class_name).join(', '), ...(failed.length === 0 ? { deleted: true } : { deleted: false, delete_failed: failed.join('; ') }) };
-}
 
 const data = [...found.values()]
   .sort((first, second) => (keyOf(first) < keyOf(second) ? -1 : keyOf(first) > keyOf(second) ? 1 : 0))
@@ -1027,6 +1029,6 @@ const summary = {
   lines: data.reduce((sum, text) => sum + (text.lines?.length ?? 0), 0),
   ...(absent.length > 0 ? { absent } : {}),
   routes,
-  ...helperOf(),
+  ...helper,
 };
 return { summary, data };

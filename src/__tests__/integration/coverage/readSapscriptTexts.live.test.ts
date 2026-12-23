@@ -527,6 +527,10 @@ function assertNotServed(answer: Ran): void {
     ),
     JSON.stringify(unread[0]),
   );
+  // Every entry says how, the route not served included.
+  for (const entry of unread) {
+    assert.equal(typeof member(entry, 'how'), 'string', JSON.stringify(entry));
+  }
   if (member(answer.summary, 'class_name') !== undefined) {
     assert.equal(member(answer.summary, 'deleted'), true);
   }

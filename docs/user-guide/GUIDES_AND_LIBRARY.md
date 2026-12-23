@@ -1522,8 +1522,10 @@ route refused for one text leaves the others read:
    the lines of each text `RFC_READ_TEXT` answered no line of, or of every text where it is not
    allowed. After a class that failed no other is created. A text the class ran and wrote nothing
    of is named in `unread` as a defect of the class. Where the system has no
-   `IF_OO_ADT_CLASSRUN` (read in `SEOCLASS`; on SAP 7.40, say), the route is not served: no class is
-   created, and `unread` names it first with why.
+   `IF_OO_ADT_CLASSRUN` (read in `SEOCLASS`; on SAP 7.40, say), or where its ADT answers the class
+   creation `ExceptionContentHandlerNotFound`, the route is not served: no class is created, and
+   `unread` names it first with why. Any other failure of the class, its run included, is the
+   class's: the texts it was to read carry its words.
 
 Where no route gives the headers, a text named by its whole key is read by its lines alone, its
 title, creation and change named in `unread`; a pattern is named in `unread`. Where no route reads
@@ -1536,10 +1538,10 @@ and `RFC_READ_TEXT` (optional) under the script.
 - Example: `{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }`.
 
 It returns `{ summary, data }`. `summary`: `unread` first, only where something was not read —
-each `{ what, texts?, why, how? }` (`how` the option or the allow list entry that opens a route) —;
+each `{ what, texts?, why, how }` (`how` the option, the allow list entry or the change that opens a route) —;
 then `texts` and `lines` (the counts in `data`), `absent` (each text asked for by its whole key that
 a header read, or `READ_TEXT`, found missing, with why), `routes` (each `{ route, gave, texts }`) and, where a class was created,
-`class_name` (two joined, where two ran), `deleted` and `delete_failed?`. `data`: each text found `{ object, name, id, language,
+`class_name`, `deleted` and `delete_failed?`. `data`: each text found `{ object, name, id, language,
 title?, created_on?, created_by?, changed_on?, changed_by?, lines }`, sorted by its key, each line its
 paragraph format (two characters) and its text; a text whose lines were not read carries
 `lines_unread` instead. The script writes no resource of its own: the run's answer handler places

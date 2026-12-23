@@ -143,6 +143,12 @@ export interface IServerConfig {
    */
   scriptNestingDepth?: number | undefined;
   /**
+   * The threshold of a script's answer, in KiB (`--script-answer-max-kb`,
+   * `MCP_SCRIPT_ANSWER_MAX_KB`, `scripts.answer-max-kb`): a whole number
+   * from 1. Absent: the provisional default, 64.
+   */
+  scriptAnswerMaxKb?: number | undefined;
+  /**
    * The function modules a script may call with `mcp.rfcCall` on an RFC
    * destination (`rfc.allow` in the config file, `readRfcAllow`); absent,
    * none is called.

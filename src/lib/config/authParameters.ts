@@ -30,6 +30,11 @@ import {
   resourceMaxMbRefusal,
 } from '../resources/index.js';
 import {
+  answerMaxKbRefusal,
+  DEFAULT_SCRIPT_ANSWER_MAX_KB,
+  isAnswerMaxKb,
+} from '../scriptRuns/answerMaxKb.js';
+import {
   DEFAULT_PARALLEL_CALLS,
   DEFAULT_SCRIPT_NESTING_DEPTH,
   DEFAULT_SCRIPT_RUNS_PARALLEL,
@@ -1525,6 +1530,47 @@ export const SCRIPT_NESTING_DEPTH_ROW: Parameter = {
   default: DEFAULT_SCRIPT_NESTING_DEPTH,
   section: 'OPTIONS',
   help: `How many levels of scripts a script may start below itself (RunScript, or HandlerScriptRun, called from a script in wait mode): 0, no script runs a script. A whole number of at least 0. Default (not given or blank): ${DEFAULT_SCRIPT_NESTING_DEPTH}.`,
+};
+
+export const SCRIPT_ANSWER_MAX_KB_CLI = '--script-answer-max-kb';
+export const SCRIPT_ANSWER_MAX_KB_ENV = 'MCP_SCRIPT_ANSWER_MAX_KB';
+export const SCRIPT_ANSWER_MAX_KB_YAML = 'scripts.answer-max-kb';
+
+/**
+ * `--script-answer-max-kb`'s value: a whole number of KiB, at least 1, read
+ * by plain code — ASCII digits as a string, or a YAML integer. Any other
+ * value is refused in fixed words (`answerMaxKbRefusal`), never repeated.
+ */
+export function parseScriptAnswerMaxKb(raw: JsonValue, name: string): number {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  const value =
+    typeof raw === 'number'
+      ? raw
+      : isDigits(text)
+        ? Number.parseInt(text, 10)
+        : Number.NaN;
+  if (!isAnswerMaxKb(value)) {
+    throw new ParameterRefusal(answerMaxKbRefusal(name));
+  }
+  return value;
+}
+
+/**
+ * `--script-answer-max-kb` / `MCP_SCRIPT_ANSWER_MAX_KB` / YAML
+ * `scripts.answer-max-kb`: the threshold of a script's answer, in KiB. In
+ * the table of every binary that serves script runs.
+ */
+export const SCRIPT_ANSWER_MAX_KB_ROW: Parameter = {
+  key: 'scriptAnswerMaxKb',
+  cli: SCRIPT_ANSWER_MAX_KB_CLI,
+  env: SCRIPT_ANSWER_MAX_KB_ENV,
+  yaml: SCRIPT_ANSWER_MAX_KB_YAML,
+  kind: 'custom',
+  parse: parseScriptAnswerMaxKb,
+  valueHint: '=<kilobytes>',
+  default: DEFAULT_SCRIPT_ANSWER_MAX_KB,
+  section: 'OPTIONS',
+  help: `The size of a script's answer above which its result is not handed to the model whole, in KiB of the result's JSON text. A whole number of at least 1. Default (not given or blank): ${DEFAULT_SCRIPT_ANSWER_MAX_KB}.`,
 };
 
 export const ALLOW_TEMPORARY_OBJECTS_CLI = '--allow-temporary-objects';

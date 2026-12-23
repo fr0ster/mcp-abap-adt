@@ -848,6 +848,7 @@ export async function launch(
     parallelCalls: config.scriptParallelCalls,
     scriptRunsParallel: config.scriptRunsParallel,
     scriptNestingDepth: config.scriptNestingDepth,
+    answerMaxKb: config.scriptAnswerMaxKb,
     rfcModules: config.rfcModules,
   });
   // The resource directory cannot be used: told with the configuration's

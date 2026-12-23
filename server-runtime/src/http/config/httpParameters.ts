@@ -39,6 +39,7 @@ import {
   readOnlyHintActionsValue,
   readParameters,
   readRfcAllow,
+  SCRIPT_ANSWER_MAX_KB_ROW,
   SCRIPT_LIBRARY_ROW,
   SCRIPT_NESTING_DEPTH_ROW,
   SCRIPT_PARALLEL_CALLS_ROW,
@@ -170,6 +171,7 @@ export function httpParameters(
       SCRIPT_PARALLEL_CALLS_ROW,
       SCRIPT_RUNS_PARALLEL_ROW,
       SCRIPT_NESTING_DEPTH_ROW,
+      SCRIPT_ANSWER_MAX_KB_ROW,
       ALLOW_TEMPORARY_OBJECTS_ROW,
       SCRIPT_LIBRARY_ROW,
       GUIDES_ROW,
@@ -280,6 +282,7 @@ export function readHttpConfig(
     scriptParallelCalls: numberValue(values.scriptParallelCalls),
     scriptRunsParallel: numberValue(values.scriptRunsParallel),
     scriptNestingDepth: numberValue(values.scriptNestingDepth),
+    scriptAnswerMaxKb: numberValue(values.scriptAnswerMaxKb),
     rfcModules: readRfcAllow(yaml),
     // Off unless a form switched it on.
     allowTemporaryObjects: values.allowTemporaryObjects === true,

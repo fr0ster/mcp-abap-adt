@@ -53,6 +53,8 @@ export interface LauncherResourceSettings {
   readonly scriptRunsParallel?: number | undefined;
   /** `--script-nesting-depth` / `MCP_SCRIPT_NESTING_DEPTH` / YAML `script-runs.nesting-depth`; absent, the default. */
   readonly scriptNestingDepth?: number | undefined;
+  /** `--script-answer-max-kb` / `MCP_SCRIPT_ANSWER_MAX_KB` / YAML `scripts.answer-max-kb`; absent, the default. */
+  readonly answerMaxKb?: number | undefined;
   /** The config file's `rfc.allow` (`readRfcAllow`); absent, no function module is called. */
   readonly rfcModules?: readonly string[] | undefined;
 }
@@ -143,6 +145,7 @@ function ownerOver(
       parallelCalls: settings.parallelCalls,
       scriptRunsParallel: settings.scriptRunsParallel,
       scriptNestingDepth: settings.scriptNestingDepth,
+      answerMaxKb: settings.answerMaxKb,
       rfcModules,
     });
   } catch {

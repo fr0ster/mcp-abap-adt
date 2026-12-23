@@ -46,6 +46,11 @@ import type { IResourceStore } from '../resources/index.js';
 import type { ScriptRunChildren } from '../shutdownSequence';
 import type { HeldLockEntry } from '../state/heldLocks';
 import type { SessionKey } from '../state/sessionKeys';
+import {
+  answerMaxKbRefusal,
+  DEFAULT_SCRIPT_ANSWER_MAX_KB,
+  isAnswerMaxKb,
+} from './answerMaxKb';
 import { CallScope } from './callRuns';
 import type {
   IScriptRuns,
@@ -131,6 +136,13 @@ export interface ScriptRunOwnerOptions {
    * throw (`nestingDepthRefusal`).
    */
   readonly scriptNestingDepth?: number | undefined;
+  /**
+   * The threshold of a script's answer, in KiB: a whole number of at least
+   * 1; absent, `DEFAULT_SCRIPT_ANSWER_MAX_KB`; any other value makes the
+   * constructor throw (`answerMaxKbRefusal`). Read once into
+   * `answerMaxBytes`.
+   */
+  readonly answerMaxKb?: number | undefined;
   /**
    * The function modules a script may call with `mcp.rfcCall` on an RFC
    * destination: exact names (1 to 30 characters of `A`–`Z`, `0`–`9`, `_`,
@@ -233,6 +245,8 @@ export class ScriptRunOwner implements ScriptRunChildren {
   readonly scriptRunsParallel: number;
   /** How many levels of scripts a script may start below itself (`ScriptRunOwnerOptions.scriptNestingDepth`). */
   readonly scriptNestingDepth: number;
+  /** The threshold of a script's answer in bytes (`ScriptRunOwnerOptions.answerMaxKb` × 1024). */
+  readonly answerMaxBytes: number;
   /** The function modules a script may call (`ScriptRunOwnerOptions.rfcModules`), in order. */
   readonly rfcModules: readonly string[];
   /**
@@ -265,6 +279,11 @@ export class ScriptRunOwner implements ScriptRunChildren {
       throw new RangeError(nestingDepthRefusal('scriptNestingDepth'));
     }
     this.scriptNestingDepth = scriptNestingDepth;
+    const answerMaxKb = own.answerMaxKb ?? DEFAULT_SCRIPT_ANSWER_MAX_KB;
+    if (!isAnswerMaxKb(answerMaxKb)) {
+      throw new RangeError(answerMaxKbRefusal('answerMaxKb'));
+    }
+    this.answerMaxBytes = answerMaxKb * 1024;
     const rfcModules = [...(own.rfcModules ?? [])];
     rfcModules.forEach((name, index) => {
       if (!isRfcModuleName(name)) throw new RangeError(rfcModuleRefusal(index));

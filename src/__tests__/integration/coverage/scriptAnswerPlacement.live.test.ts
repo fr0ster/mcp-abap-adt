@@ -20,10 +20,12 @@
  *   `shape`, and the resource read back is that raw answer.
  *
  * Each case logs the size of the script's answer (the UTF-8 bytes of its
- * JSON) in one line. Before and after the cases the suite lists the `$TMP`
- * classes named `ZCL_TMP_*` through the server's own `GetPackageContents`
- * and logs both lists; a script run here creates nothing, so the two are
- * equal.
+ * JSON) in one line. Before and after the cases the suite lists the test
+ * user's own `$TMP` classes named `ZCL_TMP_*` through the server's own
+ * `GetPackageContents` — the `$TMP` listing shows only the logged-on user's
+ * objects, so another user's `ZCL_TMP_*` classes are not in it — logs both
+ * lists and asserts they are equal: the test user's own `ZCL_TMP_*` set is
+ * unchanged by the cases.
  *
  * Read only: the shared package of the test config
  * (`shared_dependencies.package`); nothing is created, changed or deleted.
@@ -99,7 +101,7 @@ function bytesOf(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), 'utf8');
 }
 
-/** The `$TMP` classes named `ZCL_TMP_*`, sorted, as `server` lists `$TMP`. */
+/** The test user's own `$TMP` classes named `ZCL_TMP_*`, sorted, as `server` lists `$TMP` (only the logged-on user's objects). */
 async function temporaryClasses(server: LaunchedServer): Promise<string[]> {
   const listed: unknown = JSON.parse(
     textOf(
@@ -216,13 +218,13 @@ function packageHere(): string | undefined {
   return pkg;
 }
 
-/** `server`'s `$TMP` classes named `ZCL_TMP_*`, logged under `when`. */
+/** The test user's own `$TMP` classes named `ZCL_TMP_*`, logged under `when`. */
 async function logTemporaryClasses(when: string): Promise<string[]> {
   const server = await launched('full', []);
   try {
     const names = await temporaryClasses(server);
     console.log(
-      `[scriptAnswerPlacement] $TMP ZCL_TMP_* ${when}: ${names.join(', ') || '(none)'}`,
+      `[scriptAnswerPlacement] $TMP ZCL_TMP_* of the test user (other users' not listed) ${when}: ${names.join(', ') || '(none)'}`,
     );
     return names;
   } finally {

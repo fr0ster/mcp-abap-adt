@@ -283,6 +283,29 @@ See [tools/README.md](../../tools/README.md) for more details on available devel
 - Provide a CLI tool for generating new handlers from templates
 - Add unit tests for tool definition structure
 
+## Answer size
+
+Every tool answers with the least volume that carries the most information the model needs
+for its task. Each answer goes into the model's context and is read again on every later turn,
+so a byte that carries nothing the model uses costs on every turn after it.
+
+- The default answer carries what the task needs: the facts, the counts, the place of each
+  thing. The whole content (a whole dump, a whole message class, every use with every line, a
+  whole source) comes only when the model asks for it by an argument (`detail`, a line range, a
+  part, a filter, a limit).
+- An answer states first whether it is whole: before any data, it says what it covers and, when
+  it is not everything, what is left out, why (a filter, a limit, what SAP does not serve, a read
+  that failed) and how to get the rest. An empty answer says whether nothing exists or nothing
+  was found by a search that cannot find it (a where-used over a whole message class finds no
+  message's use). Incompleteness is never left for the model to discover in the data or after
+  it.
+- Nothing is repeated: no field or text carried twice in one answer, no echo of the request, no
+  words the tool's description already states.
+- A tool that can only answer whole is a defect to fix in the tool, not a reason to read whole.
+- Every tool is checked for this on a real system: its default answer on typical and large
+  objects is measured, and a review of a tool states that size and what of it the model uses.
+  The same holds for a script's answer (see the script library's "Accepting a script").
+
 ## Structured answers
 
 The shared structured-answer frame exposes optional Zod output schemas on tool

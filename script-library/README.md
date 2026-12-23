@@ -243,6 +243,40 @@ A script is added by pull request:
 
 What a script does is its author's responsibility: the server runs it as written.
 
+## Accepting a script
+
+A shipped script works correctly first, and is efficient and economical after that, never at the
+cost of correctness: it gives the right and complete answer on a real system and says first what
+it could not read; then it reads by the fewest and cheapest requests the server serves, and it
+costs the model fewer tokens and turns than the tool calls it replaces. A script that answers
+wrongly or leaves out without saying so fails, whatever it saves. A review accepts a script only when all
+three conditions below hold; a script that fails one is reworked or removed, whatever else its
+review found:
+
+1. **It ran on a real system.** A live test runs the script on an on-premise system through the
+   server, on objects that system has, and asserts its answer; for a workaround script, every
+   route the test system serves. Unit tests with answers the test supplies do not count.
+2. **It takes the cheapest way the server serves.** A script that does what one or two tool calls
+   do is not shipped: the model makes those calls itself. Its routes go in this order, each
+   taken only for what the ones before it cannot give, and only where the server serves it:
+   1. **ADT**: the server's own tools;
+   2. **tables**: the dictionary or database tables, by the SQL read (`--enable-data-tools`);
+   3. **a function module over RFC**: a module on the RFC destination's allow list;
+   4. **a temporary class**: the last route, only where the configuration enables temporary
+      objects (`--allow-temporary-objects`), for what nothing before it gives.
+
+   A route is chosen per case of the request, not for the whole request: what an earlier route
+   gives is read by it, and only the rest goes on to a later one.
+3. **The model gets a short answer.** The script does the work on the server and returns what
+   the task needs, small and structured. A script does not decide where its answer goes and
+   writes no resource for it: it hands the answer to the run's answer handler, as it calls tools
+   through `mcp.call`, telling apart the summary (what the task needs) from the data. The handler
+   measures the answer against the threshold the server's configuration sets: below it, the
+   answer goes to the model whole; above it, the summary goes to the model and the data into
+   session resources, named in the summary. The same handler serves the scripts a model writes.
+   A script stores a resource itself only for what another script reads next. The review states,
+   from a live run, the size of the answer and the calls the model makes after it.
+
 ## Requirements
 
 Node 22 or later. `@mcp-abap-adt/lib` is a peer dependency: the provider contract and the view are

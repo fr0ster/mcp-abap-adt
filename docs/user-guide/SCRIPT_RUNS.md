@@ -1150,19 +1150,29 @@ ended they are refused `state_unavailable` (`the session this run belonged to ha
   session first; another session's handle reads exactly as an unknown one — two sessions of one
   technical SAP user see nothing of each other's runs.
 - **Connection identity is still checked.** At start the server reads the SAP user your
-  connection authenticates as — the user SAP reports for that session, whatever the credential; a
-  responsible stated in a header or the configuration, or the configured `SAP_USERNAME`, does not
-  count. Over HTTP SAP reports it in `systeminformation` (`userName`); a `404` or an answer that
-  names no user (7.40 answers `200` with an empty body) is no user. Over RFC it is the user of the
-  password logon — the destination's user (`SAP_USERNAME`) its credential logs on with, which SAP
-  accepted — upper case, nothing asked of SAP; so 7.40 runs scripts over RFC. An RFC logon without a
-  password (SNC) names no user here: its user is in the RFC connection's attributes, which
-  `@mcp-abap-adt/sap-rfc-lite` and `@mcp-abap-adt/connection` do not expose yet. The user is
-  resolved once per connection and kept beside it by the server instance that holds the
-  connection; later runs, and the check of each run's own connection, read it there.
+  connection authenticates as. A header or a stated responsible never counts.
+  - **Over HTTP** it is the user SAP reports for that session in `systeminformation` (`userName`);
+    the configured `SAP_USERNAME` does not count. A `404`, or an answer that names no user (SAP 7.40
+    answers `200` with an empty body), is no user.
+  - **Over a destination's RFC connection with a password logon** it is the logon user the
+    destination's credential logs on with (`SAP_USERNAME`), which SAP accepted at that logon,
+    upper case; nothing is asked of SAP. So SAP 7.40 runs scripts over a destination's RFC
+    connection.
+  - **Over RFC without a password** (SNC) no user is named: its user is in the RFC connection's
+    attributes, which `@mcp-abap-adt/sap-rfc-lite` and `@mcp-abap-adt/connection` do not expose
+    yet. An embedding application's own connection (one the server did not build) is asked
+    `systeminformation`, whatever its transport, so on SAP 7.40 it names no user either.
+  - The user is resolved once per connection object and kept beside it by the server instance
+    that holds the connection; later runs, and the check of each run's own connection, read it
+    there. It is the connection object's: an application that logs another user on under the same
+    object keeps the first user — give a new user a new connection object.
+
   When it cannot be read, `RunScript` is refused (`script_owner_unknown`); the run's own
-  connection must authenticate as the same user (`script_owner_mismatch`). The user identifies the
-  connection; it no longer owns the run.
+  connection must authenticate as the same user (`script_owner_mismatch`). A run connection the
+  server builds for a destination logs on with the same credential, so over RFC it always matches;
+  the check matters for a connection an application's `freshConnection` returns, which is read as
+  an application's own connection is (above). The user identifies the connection; it no longer
+  owns the run.
 - **16 runs executing at once per long session**, counted from the start until the run ends. A
   kept answer counts nothing: it stays until you discard it with `StopScript` or its long
   session ends.

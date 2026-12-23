@@ -15,7 +15,8 @@
  *
  * Only where the test config's destination is an RFC one
  * (`environment.connection_type: rfc`); else each case skips, saying so.
- * Measured on E19 (S/4HANA) and E77 (7.40) over RFC (2026-12-23).
+ * Measured on premise (BASIS 816) and legacy (SAP 7.40) over RFC
+ * (2026-12-23).
  *
  * Read only: `DDIF_FIELDINFO_GET` reads the dictionary; nothing is created,
  * changed or deleted.

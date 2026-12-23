@@ -21,7 +21,7 @@
  * and a difference fails the start (`script_owner_mismatch`).
  */
 
-import { authError, OK } from '@mcp-abap-adt/auth-errors';
+import { AuthProviderFailure, authError, OK } from '@mcp-abap-adt/auth-errors';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import { siblingRecordOf } from '../connectionFactory';
@@ -103,8 +103,9 @@ export async function sapUserOf(
  * `user` it writes beside a `passwd` into its logon parameters — what the
  * RFC transport logs on with, so the user SAP accepted. Written to a target
  * that sends nothing. `undefined` for a logon without a password (SNC: its
- * user is the RFC connection's attribute, not exposed upstream yet) and for
- * a credential that refuses.
+ * user is the RFC connection's attribute, not exposed upstream yet). A
+ * credential that refuses is a failure, thrown (`AuthProviderFailure` of its
+ * refusal), so a holder keeps nothing and the next need asks again.
  */
 async function rfcPasswordUser(
   provider: IAuthProvider,
@@ -123,7 +124,7 @@ async function rfcPasswordUser(
       return OK;
     },
   });
-  if (!outcome.ok) return undefined;
+  if (!outcome.ok) throw new AuthProviderFailure(outcome.refusal);
   const user = logon.user?.trim();
   const password = logon.passwd;
   if (user === undefined || user === '' || password === undefined) {

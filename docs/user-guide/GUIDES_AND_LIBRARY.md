@@ -1313,7 +1313,9 @@ it did not give; a route refused for one job leaves the others read:
    the run's tools, or the release has no data preview (`/sap/bc/adt/datapreview/freestyle`
    answers 404, as on SAP 7.40) — and the run's RFC destination allows `RFC_READ_TABLE`: the same
    tables, one per call, the rows joined by the script. The module's limits are kept: a row holds
-   at most 512 characters (the fields are read in parts, each with the row's key, and joined), a
+   at most 512 characters (where the module refuses a row as wider, `DATA_BUFFER_EXCEEDED`, the
+   fields are read in parts, each the row's key and one field, and joined on the key; a row a part
+   lacks, the table changed between the parts, is left out and named in `unread`), a
    condition line at most 72 (the condition goes in lines, a literal whole on one). A read the
    server serves and refuses — a table outside the operator's table lists, SAP's authority — does
    not fall to `RFC_READ_TABLE`: the operator's lists keep their say.

@@ -6,7 +6,7 @@
  * not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Works with background jobs (SM37), which ADT does not serve. action names what is done. list, log and status go by the routes in this order, each only for what the ones before it did not give: the job table TBTCO by the SQL read where the server serves it (--enable-data-tools) — where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, one table per call, the rows joined here, its limits kept (a row of 512 characters: the fields in parts; a condition line of 72: the condition in lines) — the jobs by name (a * pattern), start date, user and status, or as named; each log from the job log table TBTCO names (JOBLOG DB<n>: TBTCJOBLOG<n>), its texts built from T100 as BP_JOBLOG_READ builds them, in language (default E); a log marked trivial (TRIV) has no stored line; status the STATUS of each job named. Then, over RFC through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT) where the run's RFC destination allows the module: the jobs by BAPI_XBP_JOB_SELECT where the SQL read is refused, and each log the tables do not give — a log in TemSe, a log whose table the SQL read refused, every log where the jobs came over RFC — by BAPI_XBP_JOB_JOBLOG_READ, its texts as SAP built them; the status where TBTCO is refused, by BAPI_XBP_JOB_STATUS_GET. A route refused for one job leaves the others read. The other actions go over RFC alone: read (BAPI_XBP_JOB_READ: header and steps), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON and BAPI_XMI_LOGOFF both allowed the run logs on to XBP 3.0 once (BAPI_XMI_LOGON: EXTCOMPANY, EXTPRODUCT, INTERFACE XBP, VERSION 3.0), repeats that call and logs off at its end, also after a failure (BAPI_XMI_LOGOFF: INTERFACE XBP); else list, log and status name first, in unread, that reading jobs over XBP needs that logon and the two modules to allow, and read, spool and the writing actions fail with SAP's message and those words. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module.",
+ *   "description": "Works with background jobs (SM37), which ADT does not serve. action names what is done. list, log and status go by the routes in this order, each only for what the ones before it did not give: the job table TBTCO by the SQL read where the server serves it (--enable-data-tools) — where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, one table per call, the rows joined here, its limits kept (a row it refuses as wider than 512 characters, DATA_BUFFER_EXCEEDED: the fields in parts, each the row's key and one field, joined on the key, a row a part lacks left out and named; a condition line of 72: the condition in lines) — the jobs by name (a * pattern), start date, user and status, or as named; each log from the job log table TBTCO names (JOBLOG DB<n>: TBTCJOBLOG<n>), its texts built from T100 as BP_JOBLOG_READ builds them, in language (default E); a log marked trivial (TRIV) has no stored line; status the STATUS of each job named. Then, over RFC through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT) where the run's RFC destination allows the module: the jobs by BAPI_XBP_JOB_SELECT where the SQL read is refused, and each log the tables do not give — a log in TemSe, a log whose table the SQL read refused, every log where the jobs came over RFC — by BAPI_XBP_JOB_JOBLOG_READ, its texts as SAP built them; the status where TBTCO is refused, by BAPI_XBP_JOB_STATUS_GET. A route refused for one job leaves the others read. The other actions go over RFC alone: read (BAPI_XBP_JOB_READ: header and steps), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON and BAPI_XMI_LOGOFF both allowed the run logs on to XBP 3.0 once (BAPI_XMI_LOGON: EXTCOMPANY, EXTPRODUCT, INTERFACE XBP, VERSION 3.0), repeats that call and logs off at its end, also after a failure (BAPI_XMI_LOGOFF: INTERFACE XBP); else list, log and status name first, in unread, that reading jobs over XBP needs that logon and the two modules to allow, and read, spool and the writing actions fail with SAP's message and those words. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module.",
  *   "properties": {
  *     "action": {"type": "string", "enum": ["list", "log", "read", "status", "spool", "create", "start", "abort", "deschedule", "delete", "copy"], "description": "What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy change jobs (RFC only)."},
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
@@ -301,52 +301,14 @@ async function inLanes(items, work) {
 /** The function module that reads a table where the server serves no SQL read. */
 const READ_TABLE = 'RFC_READ_TABLE';
 
-/** The widest row RFC_READ_TABLE answers (DATA, TAB512): its fields together, in characters. */
-const ROW_WIDTH = 512;
-
 /** The longest line of RFC_READ_TABLE's condition (OPTIONS, RFC_DB_OPT-TEXT). */
 const OPTION_WIDTH = 72;
 
-/** The fields this script reads with RFC_READ_TABLE, by table, each with its width as RFC_READ_TABLE answers it (DD03L-LENG; LINENUMBER an INT4 of 10). */
-const FIELD_WIDTHS = {
-  TBTCO: { JOBNAME: 32, JOBCOUNT: 8, STATUS: 1, STRTDATE: 8, STRTTIME: 6, ENDDATE: 8, ENDTIME: 6, SDLUNAME: 12, AUTHCKMAN: 3, JOBLOG: 20 },
-  TBTCJOBLOG: { JOBNAME: 32, JOBCOUNT: 8, LINENUMBER: 10, ENTERDATE: 8, ENTERTIME: 6, MSGID: 20, MSGNO: 3, MSGTYPE: 1, MSGV1: 50, MSGV2: 50, MSGV3: 50, MSGV4: 50 },
-  T100: { ARBGB: 20, MSGNR: 3, TEXT: 73 },
-};
-
-/** The fields that tell a row of each table from the others: what the parts of a read split by width are joined on. */
+/** The fields that tell a row of each table from the others: what the parts of a split read are joined on. */
 const ROW_KEYS = { TBTCO: ['JOBNAME', 'JOBCOUNT'], TBTCJOBLOG: ['JOBNAME', 'JOBCOUNT', 'LINENUMBER'], T100: ['ARBGB', 'MSGNR'] };
 
-/** The family of `table` in FIELD_WIDTHS and ROW_KEYS: the job log tables share one. */
-const familyOf = (table) => (table.startsWith('TBTCJOBLOG') ? 'TBTCJOBLOG' : table);
-
-/**
- * `fields` of `table` in parts each at most ROW_WIDTH wide, each holding
- * the row's key, so the parts join back; undefined where the key and one
- * field are wider together.
- */
-function fieldParts(table, fields) {
-  const widths = FIELD_WIDTHS[familyOf(table)];
-  const keys = ROW_KEYS[familyOf(table)];
-  const keyWidth = keys.reduce((sum, field) => sum + widths[field], 0);
-  const whole = fields.reduce((sum, field) => sum + widths[field], 0);
-  if (whole <= ROW_WIDTH) return [fields];
-  const parts = [];
-  let part = [...keys];
-  let width = keyWidth;
-  for (const field of fields.filter((each) => !keys.includes(each))) {
-    if (keyWidth + widths[field] > ROW_WIDTH) return undefined;
-    if (width + widths[field] > ROW_WIDTH) {
-      parts.push(part);
-      part = [...keys];
-      width = keyWidth;
-    }
-    part.push(field);
-    width += widths[field];
-  }
-  parts.push(part);
-  return parts;
-}
+/** The row key of `table`: the job log tables share one. */
+const keysOf = (table) => ROW_KEYS[table.startsWith('TBTCJOBLOG') ? 'TBTCJOBLOG' : table];
 
 /**
  * A condition as RFC_READ_TABLE's lines: its words, a quoted literal one
@@ -392,37 +354,56 @@ function recordOf(wa, fields) {
   return record;
 }
 
+/** One call of RFC_READ_TABLE: its outputs, or `thrown` with what the call rejected with. */
+async function readTableCall(table, fields, options) {
+  try {
+    return {
+      outputs: await mcp.rfcCall(READ_TABLE, {
+        QUERY_TABLE: table,
+        FIELDS: fields.map((field) => ({ FIELDNAME: field })),
+        OPTIONS: options.map((line) => ({ TEXT: line })),
+      }),
+    };
+  } catch (thrown) {
+    return { thrown };
+  }
+}
+
 /**
  * The rows of `read.table` that meet `read.where`, its `read.fields`, read
- * with RFC_READ_TABLE: one call per part of the fields a row of 512 holds,
- * the condition in lines of 72, the parts joined on the row's key. What it
- * cannot ask or SAP refuses is `refused` with the words.
+ * with RFC_READ_TABLE, the condition in lines of 72. A row wider than the
+ * module answers (512 characters: it raises DATA_BUFFER_EXCEEDED) is read
+ * in parts, each the row's key and one field, joined on the key; a row a
+ * part lacks (the table changed between the parts) is left out and said
+ * in `incomplete`. What it cannot ask or SAP refuses is `refused` with the
+ * words.
  */
 async function rowsByReadTable(read, what) {
-  const parts = fieldParts(read.table, read.fields);
-  if (parts === undefined) return { refused: `${what}: a row of the fields asked for is wider than ${READ_TABLE} answers (${ROW_WIDTH} characters)` };
   const options = optionLines(read.where);
   if (options === undefined) return { refused: `${what}: a word of the condition is longer than a line of ${READ_TABLE} (${OPTION_WIDTH} characters)` };
-  const keys = ROW_KEYS[familyOf(read.table)];
+  const refusedBy = (thrown) => ({ refused: `${what}: ${READ_TABLE} refused the read: ${oneLine(thrown?.message ?? thrown)}` });
+  const whole = await readTableCall(read.table, read.fields, options);
+  if (whole.outputs !== undefined) return { rows: (whole.outputs.DATA ?? []).map((row) => recordOf(row.WA, whole.outputs.FIELDS ?? [])) };
+  if (whole.thrown?.key !== 'DATA_BUFFER_EXCEEDED') return refusedBy(whole.thrown);
+  const keys = keysOf(read.table);
+  const parts = read.fields.filter((field) => !keys.includes(field)).map((field) => [...keys, field]);
   const joined = new Map();
+  const seen = new Map();
   for (const part of parts) {
-    let outputs;
-    try {
-      outputs = await mcp.rfcCall(READ_TABLE, {
-        QUERY_TABLE: read.table,
-        FIELDS: part.map((field) => ({ FIELDNAME: field })),
-        OPTIONS: options.map((line) => ({ TEXT: line })),
-      });
-    } catch (thrown) {
-      return { refused: `${what}: ${READ_TABLE} refused the read: ${oneLine(thrown?.message ?? thrown)}` };
-    }
-    for (const row of outputs.DATA ?? []) {
-      const record = recordOf(row.WA, outputs.FIELDS ?? []);
-      const key = keys.map((field) => record[field]).join('\n');
+    const answered = await readTableCall(read.table, part, options);
+    if (answered.outputs === undefined) return refusedBy(answered.thrown);
+    for (const row of answered.outputs.DATA ?? []) {
+      const record = recordOf(row.WA, answered.outputs.FIELDS ?? []);
+      const key = keys.map((field) => record[field].trim()).join('\n');
       joined.set(key, { ...(joined.get(key) ?? {}), ...record });
+      seen.set(key, (seen.get(key) ?? 0) + 1);
     }
   }
-  return { rows: [...joined.values()] };
+  const complete = [...joined.keys()].filter((key) => seen.get(key) === parts.length);
+  const left = joined.size - complete.length;
+  const rows = complete.map((key) => joined.get(key));
+  if (left === 0) return { rows };
+  return { rows, incomplete: `${what}: ${left} ${left === 1 ? 'row was' : 'rows were'} missing from a part of the read, split for ${READ_TABLE}, and ${left === 1 ? 'was' : 'were'} left out: the table changed between the parts` };
 }
 
 /** The SQL read's words where the server serves none: then each table is read with RFC_READ_TABLE. */
@@ -789,7 +770,9 @@ async function xbp(module, parameters) {
 /** The words of a refused call: SAP's message, and what XM/028 needs where the logon is not allowed. */
 function refusal(module, given) {
   const words = `${module}: ${returnWords(given)}`;
-  return notLoggedOn(given) ? `${words}; the system has no default XBP logon: reading jobs over XBP needs the XMI logon, and ${LOGON} and ${LOGOFF} are not both on the allow list for this run to log on and off` : words;
+  if (!notLoggedOn(given)) return words;
+  if (loggedOn) return `${words}; the run logged on to XBP 3.0 (${LOGON}), and SAP still answers that it is not logged on`;
+  return `${words}; the system has no default XBP logon: reading jobs over XBP needs the XMI logon, and ${LOGON} and ${LOGOFF} are not both on the allow list for this run to log on and off`;
 }
 
 /** The outputs of a call SAP did not refuse; a refusal is the run's error, `after` saying what was done before it. */
@@ -865,7 +848,7 @@ async function logsByRfc(jobs) {
     const outputs = await xbp(JOBLOG, { JOBNAME: job.name, JOBCOUNT: job.count, PROT_NEW: 'X' });
     if (failed(outputs.RETURN)) {
       job.refused = refusal(JOBLOG, outputs.RETURN);
-      if (notLoggedOn(outputs.RETURN)) job.how = XMI_HOW;
+      if (notLoggedOn(outputs.RETURN) && !loggedOn) job.how = XMI_HOW;
     } else {
       job.refused = undefined;
       job.answer.log = (outputs.JOB_PROTOCOL_NEW ?? []).map(protocolLine);
@@ -944,7 +927,7 @@ async function selected() {
   } else if (callable(SELECT)) {
     const selection = await selectedJobs();
     if (selection.refused !== undefined) {
-      unread.push({ what: 'the jobs', why: `${read.refused}; ${selection.refused}`, how: XMI_HOW });
+      unread.push({ what: 'the jobs', why: `${read.refused}; ${selection.refused}`, ...(loggedOn ? {} : { how: XMI_HOW }) });
       return { summary: summaryOf({ jobs: 0 }), data: [] };
     }
     jobs = selection.jobs.map((answer) => ({ name: answer.name, count: answer.count, answer }));
@@ -1072,7 +1055,7 @@ async function statusOf() {
         absent.push({ ...jobNamed(job), why: refusal(STATUS_GET, outputs.RETURN) });
       }
     }
-    if (left.length > 0) unread.push({ what: 'the status', jobs: namesOf(left), why, how: XMI_HOW });
+    if (left.length > 0) unread.push({ what: 'the status', jobs: namesOf(left), why, ...(loggedOn ? {} : { how: XMI_HOW }) });
     gave('rfc-read', `the status (${STATUS_GET})`, data.length);
   } else {
     unread.push({ what: 'the status', jobs: namesOf(named), why: `${read.refused}; ${rfcWhy(STATUS_GET)}`, how: `${read.how ?? 'start the server with --enable-data-tools'}, or ${rfcHow(STATUS_GET)}` });

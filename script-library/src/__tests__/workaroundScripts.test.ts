@@ -1722,7 +1722,7 @@ for (const set of SETS) {
       log: [],
       empty: 'TBTCO marks its job log trivial (TRIV): no line of it is stored',
     };
-    /** A job whose log SAP keeps in TBTCJOBLOG9, its four lines as E19 stored them for BTCTEST, out of order. */
+    /** A job whose log SAP keeps in TBTCJOBLOG9, its four lines as a current release stored them for BTCTEST, out of order. */
     const IN_TABLE = {
       ...JOB,
       JOBNAME: 'ZBENCH_BTCTEST',
@@ -2640,6 +2640,35 @@ for (const set of SETS) {
       assert.deepEqual(rfc.calls[4]?.parameters, { INTERFACE: 'XBP' });
     });
 
+    it('XM/028 after a logon SAP took: the words say the run logged on and SAP still answers XM/028, naming no module to allow', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      const rfc = fakeRfc([...XBP_ALL, ...LOGONS], (module) => ({
+        outputs:
+          module === 'BAPI_XMI_LOGON' || module === 'BAPI_XMI_LOGOFF'
+            ? OK
+            : NOT_LOGGED_ON,
+      }));
+      const { summary } = await jobsRun(
+        { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+        server,
+        { rfc },
+      );
+      const [entry] = objectsOf(summary.unread);
+      assert.equal(entry?.what, 'the status');
+      assert.ok(
+        String(entry?.why).endsWith(
+          'the run logged on to XBP 3.0 (BAPI_XMI_LOGON), and SAP still answers that it is not logged on',
+        ),
+        String(entry?.why),
+      );
+      assert.ok(!String(entry?.why).includes('allow list'), String(entry?.why));
+      assert.equal(entry?.how, undefined);
+      assert.equal(
+        summary.logon,
+        'logged on to XBP 3.0 (BAPI_XMI_LOGON) and off (BAPI_XMI_LOGOFF)',
+      );
+    });
+
     it('XM/028: the logoff also follows a failed step', async () => {
       const server = new WorkaroundServer(set, undefined, '', undefined);
       let loggedOn = false;
@@ -2760,7 +2789,7 @@ for (const set of SETS) {
 
     // ---- RFC_READ_TABLE, where the server serves no SQL read ----
 
-    /** The widths RFC_READ_TABLE gives each field this script reads (DD03L-LENG, as E19 and E77 hold them). */
+    /** The widths RFC_READ_TABLE gives each field this script reads (DD03L-LENG, as DD03L holds them). */
     const WIDTHS: Readonly<Record<string, number>> = {
       JOBNAME: 32,
       JOBCOUNT: 8,
@@ -2966,6 +2995,181 @@ for (const set of SETS) {
           'RFC_READ_TABLE',
         ]);
       }
+    });
+
+    /**
+     * RFC_READ_TABLE of a release whose message variables are 150 wide: a
+     * job log row of more than 512, so the whole field list is refused
+     * DATA_BUFFER_EXCEEDED, as the module raises it; each part answered in
+     * its own order (every other part reversed), `dropped` left out of the
+     * part of `droppedFrom`. Line numbers rendered right-aligned in 10, as
+     * the module renders an INT4.
+     */
+    function wideRelease(
+      byTable: Readonly<Record<string, JsonObject[]>>,
+      dropped?: { field: string; line: number },
+    ): FakeRfc['answer'] {
+      const wide: Readonly<Record<string, number>> = {
+        ...WIDTHS,
+        MSGV1: 150,
+        MSGV2: 150,
+        MSGV3: 150,
+        MSGV4: 150,
+      };
+      let part = 0;
+      return (module, parameters) => {
+        if (module !== 'RFC_READ_TABLE') return { outputs: OK };
+        const table = String(parameters.QUERY_TABLE);
+        const asked = objectsOf(parameters.FIELDS).map((each) =>
+          String(each.FIELDNAME),
+        );
+        const width = asked.reduce((sum, name) => sum + (wide[name] ?? 0), 0);
+        if (width > 512) {
+          return {
+            error: {
+              message: `rfc_call_failed: the function module call failed: ID:AD Type:E Number:559 ${table}512`,
+              reason: 'rfc_call_failed',
+              key: 'DATA_BUFFER_EXCEEDED',
+            },
+          };
+        }
+        const fields: JsonObject[] = [];
+        let offset = 0;
+        for (const name of asked) {
+          fields.push({
+            FIELDNAME: name,
+            OFFSET: String(offset).padStart(6, '0'),
+            LENGTH: String(wide[name] ?? 0).padStart(6, '0'),
+          });
+          offset += wide[name] ?? 0;
+        }
+        part += 1;
+        let rows = [...(byTable[table] ?? [])];
+        if (part % 2 === 0) rows.reverse();
+        if (dropped !== undefined && asked.includes(dropped.field)) {
+          rows = rows.filter((row) => row.LINENUMBER !== dropped.line);
+        }
+        const data = rows.map((row) => ({
+          WA: asked
+            .map((name) => {
+              const text = row[name] === undefined ? '' : String(row[name]);
+              return name === 'LINENUMBER'
+                ? text.padStart(wide[name] ?? 0)
+                : text.padEnd(wide[name] ?? 0);
+            })
+            .join('')
+            .trimEnd(),
+        }));
+        return { outputs: { FIELDS: fields, DATA: data } };
+      };
+    }
+
+    it('route rfc-table: a row RFC_READ_TABLE refuses as wider than 512 is read in parts, each the row key and one field, joined on the key whatever order each part answers; line 1000 sorts after 999', async () => {
+      const many = Array.from({ length: 1001 }, (_, at) => ({
+        ...STORED_LINE,
+        LINENUMBER: at + 1,
+        MSGID: '00',
+        MSGNO: '516',
+        MSGV1: `v${at + 1}`,
+        MSGV2: 'x',
+      }));
+      const rfc = fakeRfc(
+        ['RFC_READ_TABLE'],
+        wideRelease({
+          TBTCO: [IN_TABLE],
+          TBTCJOBLOG9: [...STORED, ...many.slice(4)],
+          T100: T100,
+        }),
+      );
+      const { summary, data } = await jobsRun(
+        { action: 'log', name: 'ZBENCH_BTCTEST' },
+        new UnservedSqlServer(set, TOOL_NOT_FOUND),
+        { rfc },
+      );
+      const job = data[0];
+      const log = objectsOf(job?.log);
+      assert.equal(log.length, 1001);
+      assert.deepEqual(log.slice(0, 4), LINES);
+      assert.deepEqual(log[999], {
+        time: '2026-12-21 21:59:46',
+        type: 'S',
+        message: '00/516',
+        text: 'Job v1000 x started',
+      });
+      assert.equal(log[1000]?.text, 'Job v1001 x started');
+      assert.equal(summary.unread, undefined, JSON.stringify(summary.unread));
+      const reads = tableReads(rfc).filter(
+        (read) => read.table === 'TBTCJOBLOG9',
+      );
+      // The whole list once, refused; then the key and one field per part.
+      assert.equal(reads.length, 1 + 9);
+      for (const read of reads.slice(1)) {
+        assert.deepEqual(read.fields.slice(0, 3), [
+          'JOBNAME',
+          'JOBCOUNT',
+          'LINENUMBER',
+        ]);
+        assert.equal(read.fields.length, 4);
+      }
+    });
+
+    it('route rfc-table: a row one part of a split read lacks is left out and named, first, not answered half read', async () => {
+      const rfc = fakeRfc(
+        ['RFC_READ_TABLE'],
+        wideRelease(
+          { TBTCO: [IN_TABLE], TBTCJOBLOG9: STORED, T100: T100 },
+          { field: 'MSGV1', line: 2 },
+        ),
+      );
+      const { summary, data } = await jobsRun(
+        { action: 'log', name: 'ZBENCH_BTCTEST' },
+        new UnservedSqlServer(set, TOOL_NOT_FOUND),
+        { rfc },
+      );
+      const log = objectsOf(data[0]?.log);
+      assert.deepEqual(
+        log.map((line) => line.message),
+        ['00/516', 'BT/645', '00/517'],
+      );
+      const [entry] = objectsOf(summary.unread);
+      assert.equal(entry?.what, 'part of the log lines or their texts');
+      assert.equal(
+        entry?.why,
+        'the job logs (TBTCJOBLOG9): 1 row was missing from a part of the read, split for RFC_READ_TABLE, and was left out: the table changed between the parts',
+      );
+    });
+
+    it('route rfc-table: the condition lines hold at most 72, a line of exactly 72 among them, and a literal with blanks stays whole on one line; joined they are the condition', async () => {
+      let exactly = 0;
+      for (let length = 1; length <= 32; length += 1) {
+        const name = `Z JOB ${'X'.repeat(length)}`.slice(0, 32);
+        const rfc = fakeRfc(['RFC_READ_TABLE'], readTable({ TBTCO: [] }));
+        await jobsRun(
+          {
+            action: 'list',
+            jobs: [
+              { name, count: '12345678' },
+              { name: 'ZOTHER', count: '00000001' },
+            ],
+            user: 'DEV',
+          },
+          new UnservedSqlServer(set, TOOL_NOT_FOUND),
+          { rfc },
+        );
+        const [read] = tableReads(rfc);
+        const lines = read?.lines ?? [];
+        for (const line of lines) assert.ok(line.length <= 72, line);
+        exactly += lines.filter((line) => line.length === 72).length;
+        assert.ok(
+          lines.some((line) => line.includes(`'${name}'`)),
+          JSON.stringify(lines),
+        );
+        assert.equal(
+          lines.join(' '),
+          `( ( jobname = '${name}' AND jobcount = '12345678' ) OR ( jobname = 'ZOTHER' AND jobcount = '00000001' ) ) AND sdluname = 'DEV'`,
+        );
+      }
+      assert.ok(exactly > 0, 'no line of exactly 72 was built');
     });
 
     it('route rfc-table: status reads TBTCO with RFC_READ_TABLE where no SQL read is served, the XBP module uncalled', async () => {

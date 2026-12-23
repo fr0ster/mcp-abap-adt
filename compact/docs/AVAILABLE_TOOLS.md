@@ -510,7 +510,7 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries` (`compactDataEntries`). **Opt-in:** served only by a binary started with `--enable-data-tools` (`MCP_ENABLE_DATA_TOOLS`, `enable-data-tools`); off by default. SAP API Policy FAQ v1.3 (June 2026), Q33, says ADT APIs are not intended for reading application tables, exporting business data or running SQL against SAP systems; whether to enable it is the customer's decision.
 
-**Description:** [read-only] Reads the data of an ABAP database table (TABL) or CDS view (DDLS), or the data an ABAP SQL SELECT selects, up to the number of records asked. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
+**Description:** [read-only] Reads the data of an ABAP database table (TABL) or CDS view (DDLS), or what an ABAP SQL SELECT selects, up to the records asked; or SAPscript texts, as GetLongText does. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
 
 **Available in:** cloud, onprem
 
@@ -519,7 +519,11 @@ per request.
 - `background` — Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, and HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
 - `object_name` — Table or CDS view whose rows are read, all columns. Used when sql_query is absent.
 - `sql_query` — ABAP SQL SELECT naming the columns, conditions and order to read.
-- `max_rows` (required) — Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.
+- `text_object` — Reads SAPscript texts as GetLongText does, in place of a table or SQL read. Text object (TDOBJECT): FORM for a form, TEXT for a standard text, or the object of a document text.
+- `text_name` — With text_object, required. Text name (TDNAME), or a pattern with * for any characters.
+- `text_id` — Text ID (TDID): for a form DEF its definition and TXT its texts, ST for a standard text. Not given: every ID.
+- `text_language` — SAP's one-character language key (TDSPRAS) as stored. Not given: every language.
+- `max_rows` — Most records to read, required for a table or SQL read (not read for texts). SAP refuses 0, and the largest count it accepts is 2147483646.
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
 ### HandlerCreate

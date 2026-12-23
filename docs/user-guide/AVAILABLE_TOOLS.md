@@ -4,8 +4,8 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 391
-- Read-only tools: 150
+- Total tools: 392
+- Read-only tools: 151
 - High-level tools: 206
 - Debug tools: 33
 - Session tools: 2
@@ -189,6 +189,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetAbapKeywordDocumentation](#getabapkeyworddocumentation-read-only-system)
     - [GetAdtTypes](#getadttypes-read-only-system)
     - [GetInactiveObjects](#getinactiveobjects-read-only-system)
+    - [GetLongText](#getlongtext-read-only-system)
     - [GetObjectInfo](#getobjectinfo-read-only-system)
     - [GetObjectNodeFromCache](#getobjectnodefromcache-read-only-system)
     - [GetObjectOutline](#getobjectoutline-read-only-system)
@@ -2302,6 +2303,20 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `envelope_handle` (string, optional) - Open read envelope handle.
+
+---
+
+<a id="getlongtext-read-only-system"></a>
+#### GetLongText (Read-Only / System)
+**Description:** [read-only] Reads SAPscript texts by object, name or pattern, ID and language: each header and its lines; a text the decoder refuses comes first, with its key and reason.
+
+**Source:** `src/handlers/system/readonly/handleGetLongText.ts`
+
+**Parameters:**
+- `id` (string, optional) - Text ID (TDID): for a form DEF its definition and TXT its texts, ST for a standard text. Not given: every ID.
+- `language` (string, optional) - SAP's one-character language key (TDSPRAS) as stored. Not given: every language.
+- `name` (string, required) - Text name (TDNAME), or a pattern with * for any characters.
+- `object` (string, required) - Text object (TDOBJECT): FORM for a form, TEXT for a standard text, or the object of a document text.
 
 ---
 

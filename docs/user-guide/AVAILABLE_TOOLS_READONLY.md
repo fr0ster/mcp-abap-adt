@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt --set ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set itself; the profile `full` shows the model all of them, `tiny` its scripts. `mcp-abap-adt-http --set ro` serves them without `ListLeftoverSessions` and `LogoffLeftoverSession`, which are stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here creates, changes, activates, deletes or transports a development object; the class, program and unit-test runs, profiling and the debugger are here, and what a program writes when it runs is the program's, under the SAP user's authorizations. The leftover-session logoff only tells SAP to end a session, and SAP frees its locks. No resume tool; the background-run tools serve the long tools called with `background: true`; without it a long tool answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt --set rw` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 199
+- Total tools: 200
 
 ## Structured answers
 
@@ -232,6 +232,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [DescribeByList](#describebylist-read-only-system)
     - [GetPackageTree](#getpackagetree-read-only-system)
     - [GetSqlQuery](#getsqlquery-read-only-system)
+    - [GetLongText](#getlongtext-read-only-system)
     - [SearchSource](#searchsource-read-only-system)
     - [RuntimeCreateProfilerTraceParameters](#runtimecreateprofilertraceparameters-read-only-system)
     - [RuntimeRunClass](#runtimerunclass-read-only-system)
@@ -2879,6 +2880,20 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `row_number` (number, required) - [read-only] Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.
 - `sql_query` (string, required) - SQL query to execute
+
+---
+
+<a id="getlongtext-read-only-system"></a>
+#### GetLongText (Read-Only / System)
+**Description:** [read-only] Reads SAPscript texts by object, name or pattern, ID and language: each header and its lines; a text the decoder refuses comes first, with its key and reason.
+
+**Source:** `src/handlers/system/readonly/handleGetLongText.ts`
+
+**Parameters:**
+- `id` (string, optional) - Text ID (TDID): for a form DEF its definition and TXT its texts, ST for a standard text. Not given: every ID.
+- `language` (string, optional) - SAP's one-character language key (TDSPRAS) as stored. Not given: every language.
+- `name` (string, required) - Text name (TDNAME), or a pattern with * for any characters.
+- `object` (string, required) - Text object (TDOBJECT): FORM for a form, TEXT for a standard text, or the object of a document text.
 
 ---
 

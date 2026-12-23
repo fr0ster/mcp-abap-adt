@@ -595,7 +595,7 @@ function listingOf(listed, kind, binary) {
 const PROMPT_CLIENT_WORDS = [
   [
     'claude',
-    'the run call is made once; where Claude Code asks for background tasks it comes back as an MCP task the client follows, and the model reads what the run stored and reports when the task completes',
+    "the run call is made once and waits until the run ends, bounded by Claude Code's per-tool time limit; work that may take longer is split into runs that each fit, and the model reads what the run stored and reports",
   ],
   [
     'codex',

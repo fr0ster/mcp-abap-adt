@@ -130,36 +130,30 @@ const instanceOf = (handle: string) =>
   (s.mcp as unknown as { pool: PoolInternals }).pool.index.get(handle)
     ?.instance;
 
-it("an envelope is accepted by a later call of its long session with another password of the session's user; another user or another client reaches nothing", async () => {
+it('an envelope is accepted by a later call of its long session carrying other credential headers', async () => {
   const session = await openSession();
   const envelope = await createEnvelope(session);
   const base = basicHeaders(s.standIn.url);
-  const renewed = { ...base, 'x-sap-password': 'other-password' };
-  const listed = await s.call(
-    'ListReadEnvelopes',
-    { state_handle: session },
-    renewed,
-  );
-  assert.equal(listed.isError, false, listed.text);
-  assert.deepStrictEqual(JSON.parse(listed.text), [
-    { envelope_handle: envelope, recorded: 0 },
-  ]);
-  for (const foreign of [
+  const variants: Record<string, string>[] = [
     { ...base, 'x-sap-login': 'OTHER_USER' },
+    { ...base, 'x-sap-password': 'other-password' },
     { ...base, 'x-sap-client': '200' },
-  ]) {
-    const refused = await s.call(
+  ];
+  for (const headers of variants) {
+    const listed = await s.call(
       'ListReadEnvelopes',
       { state_handle: session },
-      foreign,
+      headers,
     );
-    assert.equal(refused.isError, true, refused.text);
-    assert.equal(refused.text, 'state is not available');
+    assert.equal(listed.isError, false, listed.text);
+    assert.deepStrictEqual(JSON.parse(listed.text), [
+      { envelope_handle: envelope, recorded: 0 },
+    ]);
   }
   const executed = await s.call(
     'ExecuteReadEnvelope',
     { envelope_handle: envelope, state_handle: session },
-    renewed,
+    { ...base, 'x-sap-login': 'OTHER_USER' },
   );
   assert.equal(executed.isError, false, executed.text);
   assert.deepStrictEqual(JSON.parse(executed.text), []);

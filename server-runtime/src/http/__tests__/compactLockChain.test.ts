@@ -105,10 +105,6 @@ afterEach(async () => {
   mock.restoreAll();
 });
 
-/** A JWT whose payload names `user` (`user_name`): the token the server reads the SAP user of. */
-const jwtFor = (user: string) =>
-  `${Buffer.from('{"alg":"none"}').toString('base64url')}.${Buffer.from(JSON.stringify({ user_name: user })).toString('base64url')}.sig`;
-
 const withHeader = (
   handle: string,
   headers: Record<string, string> = basicHeaders(s.standIn.url),
@@ -243,15 +239,14 @@ it('without the header or the argument the write and the unlock are refused, sen
   assert.equal(poolSize(), 1);
 });
 
-it("a request with another credential of the session's user (a renewed token) works on the held connection: same SAP session, the lock kept, the write sent with the new credential", async () => {
+it('a request with another credential (a renewed token) works on the held connection: same SAP session, the lock kept, the write sent with the new credential', async () => {
   const { lockHandle, stateHandle } = await lock();
   const lockedWith = lockRequests()[0]?.authorization;
   assert.equal(lockedWith?.startsWith('Basic '), true);
   const renewed = {
     'x-sap-url': s.standIn.url,
     'x-sap-client': '100',
-    // The same SAP user the session was opened with: the pair holds.
-    'x-sap-jwt-token': jwtFor('SHUTDOWN_USER'),
+    'x-sap-jwt-token': 'renewed-token',
   };
   const updated = await s.call(
     'HandlerUpdate',
@@ -262,7 +257,7 @@ it("a request with another credential of the session's user (a renewed token) wo
   assert.equal(puts().length, 1);
   const session = lockRequests()[0]?.session;
   assert.equal(puts()[0]?.session, session);
-  assert.equal(puts()[0]?.authorization, `Bearer ${jwtFor('SHUTDOWN_USER')}`);
+  assert.equal(puts()[0]?.authorization, 'Bearer renewed-token');
   assert.ok(puts()[0]?.url.includes(`lockHandle=${lockHandle}`));
   // Nothing logged off: the session lives on.
   assert.deepStrictEqual(s.standIn.loggedOff(), []);
@@ -275,10 +270,7 @@ it("a request with another credential of the session's user (a renewed token) wo
   assert.equal(unlocked.isError, false);
   assert.equal(unlocks().length, 1);
   assert.equal(unlocks()[0]?.session, session);
-  assert.equal(
-    unlocks()[0]?.authorization,
-    `Bearer ${jwtFor('SHUTDOWN_USER')}`,
-  );
+  assert.equal(unlocks()[0]?.authorization, 'Bearer renewed-token');
   await turns(10);
   assert.equal(poolSize(), 1);
 });

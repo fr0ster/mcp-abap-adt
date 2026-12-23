@@ -51,7 +51,6 @@ import {
   refuseDestinationHeader,
   refuseIncompleteDnsRebinding,
   refuseListenerOptionsBesideApp,
-  requestCaller,
   requestFailureAnswer,
   withDnsRebindingProtection,
 } from '@mcp-abap-adt/lib/http-transport';
@@ -674,7 +673,7 @@ export class StreamableHttpServer extends BaseMcpServer {
         const context = isPing ? undefined : headerContext(req.headers);
 
         // The handle: the `x-mcp-state-handle` header first, else the
-        // `tools/call` argument. A secret, checked with the caller: never logged.
+        // `tools/call` argument. A bearer value: never logged.
         let handle: string | undefined;
         try {
           handle = handleFrom(req.headers, body);
@@ -692,16 +691,14 @@ export class StreamableHttpServer extends BaseMcpServer {
           );
         }
         // A request to a long session releases its held switch answer.
-        // Who is calling: the pair a long session's handle is checked with.
-        const caller = requestCaller(req.headers);
-        this.releaseHeldFor(handle, caller);
-        if (this.cancelledInLongSession(body, handle, caller)) {
+        this.releaseHeldFor(handle);
+        if (this.cancelledInLongSession(body, handle)) {
           res.status(202).end();
           return;
         }
 
         await this.pool.serve(
-          { handle, refuseUnknown: carriesToolCall(body), caller },
+          { handle, refuseUnknown: carriesToolCall(body) },
           () => this.createPerRequestServer(),
           async (server) => {
             // A client that left while this request waited for the lease gets nothing.
@@ -846,14 +843,12 @@ export class StreamableHttpServer extends BaseMcpServer {
     // A header this server no longer serves is refused, never ignored.
     refuseDestinationHeader(req.headers);
     const handle = handleFrom(req.headers, body);
-    // Who is calling: the pair a long session's handle is checked with.
-    const caller = requestCaller(req.headers);
     // Any request to a long session releases its held switch answer; its
     // re-list does so after its own answer (`exchange`).
     if (!(era.isRequest && era.method === 'tools/list')) {
-      this.releaseHeldFor(handle, caller);
+      this.releaseHeldFor(handle);
     }
-    if (this.cancelledInLongSession(body, handle, caller)) {
+    if (this.cancelledInLongSession(body, handle)) {
       res.status(202).end();
       return;
     }
@@ -888,7 +883,7 @@ export class StreamableHttpServer extends BaseMcpServer {
       return;
     }
     if (era.isRequest && era.method === 'subscriptions/listen') {
-      this.serveListen(req, res, params, id, caller);
+      this.serveListen(req, res, params, id);
       return;
     }
     // The request's own source, from its x-sap-* headers alone; `ping` is a
@@ -899,7 +894,7 @@ export class StreamableHttpServer extends BaseMcpServer {
         : headerContext(req.headers);
     try {
       await this.pool.serve(
-        { handle, refuseUnknown: carriesToolCall(body), caller },
+        { handle, refuseUnknown: carriesToolCall(body) },
         () => this.createPerRequestServer(),
         (server) =>
           this.exchange(req, res, message, era.isRequest, server, {
@@ -1001,7 +996,6 @@ export class StreamableHttpServer extends BaseMcpServer {
     res: Response,
     params: JsonValue | undefined,
     id: RequestId | null,
-    caller: string | undefined,
   ): void {
     if (!this.pool.isAdmitting()) {
       res.status(503).send(POOL_CLOSED_WORDS);
@@ -1015,7 +1009,6 @@ export class StreamableHttpServer extends BaseMcpServer {
     const header = req.headers[STATE_HANDLE_HEADER];
     const instance = this.pool.longSessionInstance(
       typeof header === 'string' && header !== '' ? header : undefined,
-      caller,
     );
     this.listens.open(
       res,
@@ -1032,13 +1025,11 @@ export class StreamableHttpServer extends BaseMcpServer {
    * the turn —, and answered `202` here. The instance aborts the waiting
    * call of that `requestId` alone; an id it does not know changes nothing,
    * with the same answer. Any other message, or a handle that names no open
-   * long session of `caller` (another caller's is no long session here):
-   * `false`, served as before — as an unknown handle is.
+   * long session: `false`, served as before.
    */
   private cancelledInLongSession(
     body: JsonValue | undefined,
     handle: string | undefined,
-    caller: string | undefined,
   ): boolean {
     if (
       jsonAt(body, 'method') !== 'notifications/cancelled' ||
@@ -1046,7 +1037,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     ) {
       return false;
     }
-    const instance = this.pool.longSessionInstance(handle, caller);
+    const instance = this.pool.longSessionInstance(handle);
     if (instance === undefined) return false;
     const requestId = jsonAt(body, 'params', 'requestId');
     if (typeof requestId === 'string' || typeof requestId === 'number') {
@@ -1055,12 +1046,9 @@ export class StreamableHttpServer extends BaseMcpServer {
     return true;
   }
 
-  /** A request to the long session `handle` names for `caller`: its held switch answers released first. */
-  private releaseHeldFor(
-    handle: string | undefined,
-    caller: string | undefined,
-  ): void {
-    const instance = this.pool.longSessionInstance(handle, caller);
+  /** A request to the long session `handle` names: its held switch answers released first. */
+  private releaseHeldFor(handle: string | undefined): void {
+    const instance = this.pool.longSessionInstance(handle);
     if (instance !== undefined) this.listens.otherRequest(instance);
   }
 

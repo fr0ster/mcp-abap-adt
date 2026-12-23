@@ -104,8 +104,6 @@ class Fake {
 
 let n = 0;
 const create = () => new Fake(++n);
-/** The caller every case's requests state, unless a case names another. */
-const C = 'caller';
 const gate = () => {
   let open!: () => void;
   const p = new Promise<void>((r) => {
@@ -182,7 +180,7 @@ describe('handleFrom', () => {
 describe('InstancePool', () => {
   async function holding(pool: InstancePool<Fake>) {
     let inst!: Fake;
-    await pool.serve({ caller: C }, create, async (i) => {
+    await pool.serve({}, create, async (i) => {
       inst = i;
       i.set(true);
     });
@@ -193,84 +191,16 @@ describe('InstancePool', () => {
     const pool = new InstancePool<Fake>();
     const first = await holding(pool);
     let second!: Fake;
-    await pool.serve(
-      { caller: C, handle: first.stateHandle },
-      create,
-      async (i) => {
-        second = i;
-      },
-    );
+    await pool.serve({ handle: first.stateHandle }, create, async (i) => {
+      second = i;
+    });
     assert.equal(second, first);
-  });
-
-  describe('the pair (handle, caller)', () => {
-    it('another caller with the same handle gets a new instance, as an unknown handle does', async () => {
-      const pool = new InstancePool<Fake>();
-      const held = await holding(pool);
-      let got!: Fake;
-      await pool.serve(
-        { caller: 'another', handle: held.stateHandle },
-        create,
-        async (i) => {
-          got = i;
-        },
-      );
-      assert.notEqual(got, held);
-    });
-
-    it('a tool call of another caller, or of none, is refused as an unknown handle is, and runs nothing', async () => {
-      const pool = new InstancePool<Fake>();
-      const held = await holding(pool);
-      let ran = false;
-      for (const caller of ['another', undefined]) {
-        await assertRejects(
-          pool.serve(
-            { caller, handle: held.stateHandle, refuseUnknown: true },
-            create,
-            async () => {
-              ran = true;
-            },
-          ),
-          StateUnavailableError,
-        );
-      }
-      assert.equal(ran, false);
-    });
-
-    it('longSessionInstance answers the instance for its caller alone', async () => {
-      const pool = new InstancePool<Fake>();
-      const held = await holding(pool);
-      assert.equal(pool.longSessionInstance(held.stateHandle, C), held);
-      assert.equal(
-        pool.longSessionInstance(held.stateHandle, 'another'),
-        undefined,
-      );
-      assert.equal(
-        pool.longSessionInstance(held.stateHandle, undefined),
-        undefined,
-      );
-    });
-
-    it('the caller is the one of the request that kept the instance: a later request of the same pair does not change it', async () => {
-      const pool = new InstancePool<Fake>();
-      const held = await holding(pool);
-      await pool.serve(
-        { caller: C, handle: held.stateHandle },
-        create,
-        async () => {},
-      );
-      assert.equal(
-        pool.longSessionInstance(held.stateHandle, 'another'),
-        undefined,
-      );
-      assert.equal(pool.longSessionInstance(held.stateHandle, C), held);
-    });
   });
 
   it('disposes an instance that holds nothing', async () => {
     const pool = new InstancePool<Fake>();
     let i0!: Fake;
-    await pool.serve({ caller: C }, create, async (i) => {
+    await pool.serve({}, create, async (i) => {
       i0 = i;
     });
     assert.equal(pool.size(), 0);
@@ -281,7 +211,7 @@ describe('InstancePool', () => {
     const pool = new InstancePool<Fake>();
     const held = await holding(pool);
     let got!: Fake;
-    await pool.serve({ caller: C, handle: 'NOPE' }, create, async (i) => {
+    await pool.serve({ handle: 'NOPE' }, create, async (i) => {
       got = i;
     });
     assert.notEqual(got, held);
@@ -293,24 +223,16 @@ describe('InstancePool', () => {
     const g = gate();
     const order: string[] = [];
     let second!: Fake;
-    const a = pool.serve(
-      { caller: C, handle: held.stateHandle },
-      create,
-      async (i) => {
-        order.push('a-in');
-        await g.p;
-        i.set(false);
-        order.push('a-out');
-      },
-    );
-    const b = pool.serve(
-      { caller: C, handle: held.stateHandle },
-      create,
-      async (i) => {
-        order.push('b-in');
-        second = i;
-      },
-    );
+    const a = pool.serve({ handle: held.stateHandle }, create, async (i) => {
+      order.push('a-in');
+      await g.p;
+      i.set(false);
+      order.push('a-out');
+    });
+    const b = pool.serve({ handle: held.stateHandle }, create, async (i) => {
+      order.push('b-in');
+      second = i;
+    });
     await tick();
     assert.deepStrictEqual(order, ['a-in']);
     g.open();
@@ -332,15 +254,11 @@ describe('InstancePool', () => {
     const pool = new InstancePool<Fake>();
     const held = await holding(pool);
     let disposedDuringWork = -1;
-    await pool.serve(
-      { caller: C, handle: held.stateHandle },
-      create,
-      async (i) => {
-        i.set(false);
-        await tick();
-        disposedDuringWork = i.disposed;
-      },
-    );
+    await pool.serve({ handle: held.stateHandle }, create, async (i) => {
+      i.set(false);
+      await tick();
+      disposedDuringWork = i.disposed;
+    });
     assert.equal(disposedDuringWork, 0);
     assert.equal(held.disposed, 1);
     assert.equal(pool.size(), 0);
@@ -358,7 +276,7 @@ describe('InstancePool', () => {
     assert.equal((pool as any).index.size, 0); // no longer routed
     assert.equal((pool as any).retained.has(held), true); // kept for a retry
     let got!: Fake;
-    await pool.serve({ caller: C, handle }, create, async (i) => {
+    await pool.serve({ handle }, create, async (i) => {
       got = i;
     });
     assert.notEqual(got, held);
@@ -384,7 +302,7 @@ describe('InstancePool', () => {
     const pool = new InstancePool<Fake>();
     let fresh!: Fake;
     await pool.serve(
-      { caller: C },
+      {},
       () => {
         fresh = create();
         fresh.failDispose = true;
@@ -444,7 +362,7 @@ describe('InstancePool', () => {
 
   it('a request that leaves nothing behind leaves no entry in the pool', async () => {
     const pool = new InstancePool<Fake>();
-    await pool.serve({ caller: C }, create, async () => {});
+    await pool.serve({}, create, async () => {});
     assert.equal((pool as any).busy.size, 0);
     assert.equal((pool as any).retained.size, 0);
     assert.equal(pool.size(), 0);
@@ -461,7 +379,7 @@ describe('InstancePool', () => {
   it('an unknown handle gets a fresh instance whose state is not available', async () => {
     const pool = new InstancePool<Fake>();
     await holding(pool);
-    await pool.serve({ caller: C, handle: 'NOPE' }, create, async (i) => {
+    await pool.serve({ handle: 'NOPE' }, create, async (i) => {
       assertThrows(() => i.state.check('NOPE'), 'state is not available');
     });
   });
@@ -471,7 +389,7 @@ describe('InstancePool', () => {
     const held = await holding(pool);
     const old = held.stateHandle;
     // A complete stop empties the instance (the handle rotates), and new state is created under the new handle.
-    await pool.serve({ caller: C, handle: old }, create, async (i) => {
+    await pool.serve({ handle: old }, create, async (i) => {
       i.state.endWhenEmpty();
       i.set(false);
       i.set(true);
@@ -481,13 +399,13 @@ describe('InstancePool', () => {
     assert.equal(pool.size(), 1);
     assert.deepStrictEqual([...(pool as any).index.keys()], [rotated]);
     let viaOld!: Fake;
-    await pool.serve({ caller: C, handle: old }, create, async (i) => {
+    await pool.serve({ handle: old }, create, async (i) => {
       viaOld = i;
     });
     assert.notEqual(viaOld, held);
     assertThrows(() => viaOld.state.check(old), 'state is not available');
     let viaNew!: Fake;
-    await pool.serve({ caller: C, handle: rotated }, create, async (i) => {
+    await pool.serve({ handle: rotated }, create, async (i) => {
       viaNew = i;
     });
     assert.equal(viaNew, held);
@@ -505,7 +423,7 @@ describe('InstancePool', () => {
     assert.notEqual(held.stateHandle, old);
     assert.equal((pool as any).index.size, 0);
     let got!: Fake;
-    await pool.serve({ caller: C, handle: old }, create, async (i) => {
+    await pool.serve({ handle: old }, create, async (i) => {
       got = i;
     });
     assert.notEqual(got, held);
@@ -518,14 +436,14 @@ describe('InstancePool', () => {
     const held = await holding(pool);
     const old = held.stateHandle;
     const g = gate();
-    const a = pool.serve({ caller: C, handle: old }, create, async (i) => {
+    const a = pool.serve({ handle: old }, create, async (i) => {
       await g.p;
       i.state.endWhenEmpty();
       i.set(false);
       i.set(true);
     });
     let second!: Fake;
-    const b = pool.serve({ caller: C, handle: old }, create, async (i) => {
+    const b = pool.serve({ handle: old }, create, async (i) => {
       second = i;
     });
     await tick();
@@ -538,7 +456,7 @@ describe('InstancePool', () => {
   it('an instance holding state outside a long session is not kept: disposed after its request', async () => {
     const pool = new InstancePool<Fake>();
     let inst!: Fake;
-    await pool.serve({ caller: C }, create, async (i) => {
+    await pool.serve({}, create, async (i) => {
       inst = i;
       i.sessionEnded = true;
       i.set(true);
@@ -559,19 +477,15 @@ describe('InstancePool', () => {
     assert.equal((pool as any).index.has(handle), true);
     let ran = false;
     await assertRejects(
-      pool.serve(
-        { caller: C, handle, refuseUnknown: true },
-        create,
-        async () => {
-          ran = true;
-        },
-      ),
+      pool.serve({ handle, refuseUnknown: true }, create, async () => {
+        ran = true;
+      }),
       StateUnavailableError,
     );
     assert.equal(ran, false);
     // Any other request with it gets a new instance, as an unknown handle does.
     let got!: Fake;
-    await pool.serve({ caller: C, handle }, create, async (i) => {
+    await pool.serve({ handle }, create, async (i) => {
       got = i;
     });
     assert.notEqual(got, held);
@@ -583,19 +497,15 @@ describe('InstancePool', () => {
     const held = await holding(pool);
     const handle = held.stateHandle;
     const g = gate();
-    const a = pool.serve({ caller: C, handle }, create, async (i) => {
+    const a = pool.serve({ handle }, create, async (i) => {
       await g.p;
       i.failDispose = true;
       i.sessionEnded = true;
     });
     let ran = false;
-    const b = pool.serve(
-      { caller: C, handle, refuseUnknown: true },
-      create,
-      async () => {
-        ran = true;
-      },
-    );
+    const b = pool.serve({ handle, refuseUnknown: true }, create, async () => {
+      ran = true;
+    });
     await tick();
     g.open();
     await a;
@@ -611,7 +521,7 @@ describe('InstancePool', () => {
     const g = gate();
     let leaseDone = false;
     const active = pool.serve(
-      { caller: C, handle: held.stateHandle },
+      { handle: held.stateHandle },
       create,
       async () => {
         await g.p;
@@ -626,7 +536,7 @@ describe('InstancePool', () => {
     await active;
     assertNamedOnly(await shutting, 'listener still up');
     await assertRejects(
-      pool.serve({ caller: C }, create, async () => {}),
+      pool.serve({}, create, async () => {}),
       PoolClosedError,
     );
   });
@@ -635,7 +545,7 @@ describe('InstancePool', () => {
 describe('the pool never names a failure by its handle', () => {
   async function holding(pool: InstancePool<Fake>) {
     let inst!: Fake;
-    await pool.serve({ caller: C }, create, async (i) => {
+    await pool.serve({}, create, async (i) => {
       inst = i;
       i.set(true);
     });
@@ -700,7 +610,7 @@ describe('unique handles across the pool', () => {
     const first = new Drawn(pool, source(1));
     first.held = true;
     await pool.serve(
-      { caller: C },
+      {},
       () => first,
       async () => {},
     );
@@ -714,14 +624,14 @@ describe('unique handles across the pool', () => {
     const first = new Drawn(pool, source(1));
     first.held = true;
     await pool.serve(
-      { caller: C },
+      {},
       () => first,
       async () => {},
     );
     const second = new Drawn(pool, source(2, 1, 3));
     second.held = true;
     await pool.serve(
-      { caller: C },
+      {},
       () => second,
       async () => {},
     );

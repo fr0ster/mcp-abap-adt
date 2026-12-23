@@ -526,19 +526,18 @@ describe('StreamableHttpServer pool over real HTTP: the handle is a bearer secre
     }
   }
 
-  it('a token request creates state; its handle reaches it with the same pair only, not from a basic user of the system', async () => {
+  it('a token request creates state; its handle reaches it from any credentials', async () => {
     const session = openedHandle(await call(token, 'SessionOpen'));
     const held = await call(token, 'PoolProbeHold', { state_handle: session });
     if (held.isError) throw new Error(held.text);
     const handle = JSON.parse(held.text).state_handle;
-    assert.deepStrictEqual(
-      await call(token, 'PoolProbeEcho', { state_handle: handle }),
-      { text: handle, isError: false },
-    );
-    for (const headers of [basic('one'), basic('two')]) {
+    for (const headers of [token, basic('one'), basic('two')]) {
       assert.deepStrictEqual(
         await call(headers, 'PoolProbeEcho', { state_handle: handle }),
-        { text: 'state is not available', isError: true },
+        {
+          text: handle,
+          isError: false,
+        },
       );
     }
     assert.equal(
@@ -547,7 +546,7 @@ describe('StreamableHttpServer pool over real HTTP: the handle is a bearer secre
     );
   });
 
-  it("a basic request creates state; another password of the session's login reaches it with the handle, and nobody without it", async () => {
+  it('a basic request creates state; another login reaches it with the handle, and nobody without it', async () => {
     const session = openedHandle(await call(basic('one'), 'SessionOpen'));
     const held = await call(basic('one'), 'PoolProbeHold', {
       state_handle: session,

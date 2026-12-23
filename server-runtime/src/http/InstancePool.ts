@@ -8,13 +8,9 @@
  * an instance once: the one the request's handle names (the
  * `x-mcp-state-handle` header, else the `tools/call`'s `state_handle`), or a
  * new one.
- * The handle identifies an LLM session's state, and possession of it is not
- * authorization: every request that names a long session by its handle is
- * checked with the pair (handle, who is calling) — the caller the instance
- * was kept with (`serve`'s `caller`: what the host reads of the request, the
- * session's `SessionOpen` request first) against the request's own. A handle
- * whose caller differs reaches nothing and is answered as an unknown handle
- * is, on the same path. There is no owner and no limit of ours: two
+ * The handle identifies an LLM session's state and is a bearer secret:
+ * whoever holds it reaches the instance, like a session cookie; keeping it
+ * safe is the deployer's. There is no owner and no limit of ours: two
  * listeners of one SAP user meet as SAP answers them (see the debugger's
  * `ids.ts`). One request at a time per instance (the SDK binds one
  * transport).
@@ -130,36 +126,8 @@ export function handleFrom(
   return typeof header === 'string' && header !== '' ? header : argument;
 }
 
-/** What a request asks of the pool. */
-export interface ServeRequest {
-  /** The handle the request names (`handleFrom`); absent: none. */
-  readonly handle?: string | undefined;
-  /** Whether an unknown handle is refused (a tool call) rather than given a new instance. */
-  readonly refuseUnknown?: boolean;
-  /**
-   * Who is calling, as the host reads it of the request — a key, compared
-   * and never logged; `undefined`: no caller, which reaches no long session.
-   * Required: every request states it, so no route can leave it out.
-   */
-  readonly caller: string | undefined;
-}
-
-/** Whether `caller` is the one `entry` was kept for; no caller is no one's. */
-function sameCaller(
-  entry: { readonly caller: string | undefined },
-  caller: string | undefined,
-): boolean {
-  return caller !== undefined && entry.caller === caller;
-}
-
 interface Held<T> {
   instance: T;
-  /**
-   * Who the instance was kept for: the caller of the request that opened
-   * its long session (`serve`'s `caller`). Never changes; a request of
-   * another caller, or of none, does not reach it by its handle.
-   */
-  readonly caller: string | undefined;
   /** The handle the index files this entry under; follows rotation. */
   handle: string;
   /** The lease: requests on this instance queue here. */
@@ -236,28 +204,16 @@ export class InstancePool<T extends Poolable> {
     return this.held.size;
   }
 
-  /**
-   * The entry `handle` names for `caller`: the pair checked — an entry kept
-   * for another caller, or a request of no caller, is no entry, alike.
-   */
-  private byHandle(
-    handle: string,
-    caller: string | undefined,
-  ): Held<T> | undefined {
+  private byHandle(handle: string): Held<T> | undefined {
     const entry = this.index.get(handle);
     // The index follows rotation; the check keeps a stale key from ever routing.
-    return entry !== undefined &&
-      entry.instance.stateHandle === handle &&
-      sameCaller(entry, caller)
-      ? entry
-      : undefined;
+    return entry && entry.instance.stateHandle === handle ? entry : undefined;
   }
 
-  private keep(instance: T, caller: string | undefined): void {
+  private keep(instance: T): void {
     if (this.held.has(instance)) return;
     const entry: Held<T> = {
       instance,
-      caller,
       handle: instance.stateHandle,
       tail: Promise.resolve(),
       unsubscribe: () => {},
@@ -291,16 +247,13 @@ export class InstancePool<T extends Poolable> {
   }
 
   /**
-   * The instance whose open long session `handle` names for `caller`,
-   * outside any turn (a listen, a held answer's release, a cancel);
-   * `undefined` for any other handle or another caller, alike.
+   * The instance whose open long session `handle` names, outside any turn
+   * (a listen, a held answer's release); `undefined` for any other handle,
+   * alike.
    */
-  longSessionInstance(
-    handle: string | undefined,
-    caller: string | undefined,
-  ): T | undefined {
+  longSessionInstance(handle: string | undefined): T | undefined {
     if (handle === undefined) return undefined;
-    const instance = this.byHandle(handle, caller)?.instance;
+    const instance = this.byHandle(handle)?.instance;
     return instance !== undefined &&
       !this.evicting.has(instance) &&
       instance.inLongSession()
@@ -323,7 +276,7 @@ export class InstancePool<T extends Poolable> {
    * instance as ever.
    */
   async serve(
-    request: ServeRequest,
+    request: { handle?: string | undefined; refuseUnknown?: boolean },
     create: () => T,
     work: (instance: T) => Promise<void>,
   ): Promise<void> {
@@ -354,24 +307,22 @@ export class InstancePool<T extends Poolable> {
   }
 
   private route(
-    request: ServeRequest,
+    request: { handle?: string | undefined; refuseUnknown?: boolean },
     create: () => T,
     work: (instance: T) => Promise<void>,
   ): Promise<void> {
-    const found = request.handle
-      ? this.byHandle(request.handle, request.caller)
-      : undefined;
+    const found = request.handle ? this.byHandle(request.handle) : undefined;
     // Only an open long session is reached by its handle: an instance kept
     // for a disposal's retry is not (spec §1.2).
     const entry = found?.instance.inLongSession() ? found : undefined;
-    // The handle reaches its instance only with the caller it was kept for
-    // (`byHandle`): another caller's request is an unknown handle's. An unknown handle on a tool call is not available, answered here; on any
+    // The handle is a bearer secret: it reaches its instance whoever sends it.
+    // An unknown handle on a tool call is not available, answered here; on any
     // other request (initialize, a list) it gets a new instance, which logs on
     // nowhere until a tool call.
     if (!entry) {
       if (request.handle && request.refuseUnknown)
         return Promise.reject(new StateUnavailableError());
-      return this.run(create(), work, request.caller);
+      return this.run(create(), work);
     }
     const turn = entry.tail.then(() =>
       // Revalidate: the instance may have left the pool, be leaving it, or
@@ -380,10 +331,10 @@ export class InstancePool<T extends Poolable> {
       !this.evicting.has(entry.instance) &&
       entry.instance.stateHandle === request.handle &&
       entry.instance.inLongSession()
-        ? this.run(entry.instance, work, request.caller)
+        ? this.run(entry.instance, work)
         : request.refuseUnknown
           ? Promise.reject(new StateUnavailableError())
-          : this.run(create(), work, request.caller),
+          : this.run(create(), work),
     );
     entry.tail = turn.then(
       () => undefined,
@@ -395,7 +346,6 @@ export class InstancePool<T extends Poolable> {
   private async run(
     instance: T,
     work: (instance: T) => Promise<void>,
-    caller: string | undefined,
   ): Promise<void> {
     if (!this.subscribed.has(instance)) {
       this.subscribed.add(instance);
@@ -411,7 +361,7 @@ export class InstancePool<T extends Poolable> {
       const left = (this.busy.get(instance) ?? 1) - 1;
       if (left > 0) this.busy.set(instance, left);
       else this.busy.delete(instance);
-      await this.settle(instance, caller);
+      await this.settle(instance);
     }
   }
 
@@ -420,14 +370,13 @@ export class InstancePool<T extends Poolable> {
    * long session is open is kept; the rest is disposed. No call outside a
    * long session creates state (spec §1.2), so nothing else is kept.
    */
-  private async settle(instance: T, caller: string | undefined): Promise<void> {
+  private async settle(instance: T): Promise<void> {
     if (instance.closeAsked?.() && instance.instanceClose) {
       this.closeOut(instance);
       return;
     }
     if (instance.inLongSession()) {
-      // Kept for the caller of the request that opened its long session.
-      this.keep(instance, caller);
+      this.keep(instance);
       return;
     }
     if (!this.busy.get(instance)) await this.evict(instance);

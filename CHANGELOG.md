@@ -542,6 +542,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Scripts run on SAP 7.40: the script owner over RFC is the connection's own logon user** (2026-12-23, owner). On 7.40 every `RunScript` was refused `script_owner_unknown` before it started: the owner was read from `systeminformation`, which 7.40 answers `200`, `text/html`, an empty body (any URI under `/sap/bc/adt/core/http/`). What establishes the owner now:
+  - **over RFC with a password logon**, the destination's user its credential logs on with (`SAP_USERNAME`), upper case: SAP accepted that user at the logon. Nothing is asked of SAP, `systeminformation` included;
+  - **over RFC without a password** (SNC or any other logon), no user: `script_owner_unknown`, its words saying so. The exact source there is the RFC connection's attributes (`RfcGetConnectionAttributes`), which `@mcp-abap-adt/sap-rfc-lite` and `@mcp-abap-adt/connection` do not expose yet — an upstream change;
+  - **over HTTP**, `systeminformation`'s `userName` as before; a `404` and a `2xx` that names no user are both no user (`script_owner_unknown`), never a user;
+  - never a header or a stated responsible.
+  - **Resolved once per connection, kept beside it** by the instance that holds the connection (`BaseMcpServer`, `HandlerExporter`: `ConnectionUsers`): a run's start and the check of the run's own connection (`script_owner_mismatch`, each run connection's user resolved the same way at its own first need) read it there instead of asking SAP per run. A connection with no user keeps "unknown"; a failed read is not kept. `exporterCaller` takes the holder as a second argument.
+  - Measured over RFC (2026-12-23, read only): on E77 (7.40) and E19 (S/4HANA) `RunScript` `return 1` finishes, and `mcp.rfcCall` of `DDIF_FIELDINFO_GET` and `RFC_READ_TEXT` answers (`coverage/scriptOwnerRfc.live.test.ts`). The live harness passes `SAPNWRFC_HOME` and `LD_LIBRARY_PATH` to the binaries it starts, so an RFC destination's child loads the SDK where it is not on the system's loader path.
+
 - **The `--init-conf` file controls the server whole** (2026-12-23, owner), on all four binaries. Written, every key uncommented with a valid value, it starts each binary with no error and no warning (`platform/initConfStarts.test.ts`, one start per binary).
   - **New keys:** `resources.dir` (`--resource-dir`, `MCP_RESOURCE_DIR`), `resources.script-dir` (`--script-dir`, `MCP_SCRIPT_DIR`) and, on the HTTP binaries, `http.path` (`--path` / `--http-path`, the new `MCP_HTTP_PATH`); CLI, then the environment, then the file. The variables work as before.
   - **Each key's whole help** reaches the file, wrapped, no longer cut to its first sentence; `http.json-response` shows its real default (`true`); `sysnr` and `client` are written quoted (`# sysnr: "00"`, `# client: "001"`) and their comment says to keep the quotes: unquoted, YAML reads digits as a number and drops their leading zeros.

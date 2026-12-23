@@ -49,6 +49,7 @@ import {
   exporterRunContext,
   type RunEntry,
 } from '../../../lib/scriptRuns/exporterContext';
+import { ConnectionUsers } from '../../../lib/scriptRuns/identity';
 import {
   DISPATCH_FAILED_WORDS,
   FRESH_CONNECTION_NOT_NEW_WORDS,
@@ -124,7 +125,7 @@ describe('exporterCaller', () => {
         headers: {},
       }),
     });
-    const resolved = await exporterCaller(built);
+    const resolved = await exporterCaller(built, new ConnectionUsers());
     const system = adtSystemKey(settings);
     assert.deepEqual(resolved, {
       system,
@@ -142,7 +143,7 @@ describe('exporterCaller', () => {
       getBaseUrl: async () => ' https://h.example.invalid/// ',
     });
     const system = JSON.stringify(['http', 'https://h.example.invalid', '']);
-    assert.deepEqual(await exporterCaller(connection), {
+    assert.deepEqual(await exporterCaller(connection, new ConnectionUsers()), {
       system,
       client: '',
       user: 'RUN_USER',
@@ -165,9 +166,12 @@ describe('exporterCaller', () => {
           throw new Error('not asked');
         }) as IAbapConnection['makeAdtRequest'],
       });
-      assert.deepEqual(await exporterCaller(connection), {
-        refused: 'script_runs_unavailable',
-      });
+      assert.deepEqual(
+        await exporterCaller(connection, new ConnectionUsers()),
+        {
+          refused: 'script_runs_unavailable',
+        },
+      );
       assert.equal(reads, 0);
     }
   });
@@ -178,9 +182,12 @@ describe('exporterCaller', () => {
       Object.assign(connection, {
         getBaseUrl: async () => 'https://h.example.invalid',
       });
-      assert.deepEqual(await exporterCaller(connection), {
-        refused: 'script_owner_unknown',
-      });
+      assert.deepEqual(
+        await exporterCaller(connection, new ConnectionUsers()),
+        {
+          refused: 'script_owner_unknown',
+        },
+      );
     }
   });
 
@@ -191,7 +198,7 @@ describe('exporterCaller', () => {
       getBaseUrl: async () => 'https://h.example.invalid',
     });
     await assert.rejects(
-      exporterCaller(connection),
+      exporterCaller(connection, new ConnectionUsers()),
       (thrown) => thrown === failure,
     );
   });
@@ -414,6 +421,7 @@ function exporterRun(
     exporterRunContext({
       entries,
       wrap,
+      users: new ConnectionUsers(),
       scripted: {
         caller: CALLER,
         admit: options.admit ?? (() => ({ allowed: true })),

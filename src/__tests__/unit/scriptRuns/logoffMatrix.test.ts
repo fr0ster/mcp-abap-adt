@@ -34,6 +34,7 @@ import {
   exporterRunContext,
   type RunEntry,
 } from '../../../lib/scriptRuns/exporterContext';
+import { ConnectionUsers } from '../../../lib/scriptRuns/identity';
 import { logOffAtOnce } from '../../../lib/shutdownSequence';
 import { declareSystemKind } from '../../../lib/systemKind';
 import {
@@ -273,6 +274,7 @@ const EXPORTER: Path = {
     const build = exporterRunContext({
       entries,
       wrap,
+      users: new ConnectionUsers(),
       scripted: { caller: CALLER, admit: () => ({ allowed: true }) },
       runConnections: {
         from,

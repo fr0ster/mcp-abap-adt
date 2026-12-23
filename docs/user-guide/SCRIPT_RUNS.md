@@ -1150,8 +1150,16 @@ ended they are refused `state_unavailable` (`the session this run belonged to ha
   session first; another session's handle reads exactly as an unknown one — two sessions of one
   technical SAP user see nothing of each other's runs.
 - **Connection identity is still checked.** At start the server reads the SAP user your
-  connection authenticates as — the user SAP reports for that session (`systeminformation`),
-  whatever the credential; a responsible stated in a header or the configuration does not count.
+  connection authenticates as — the user SAP reports for that session, whatever the credential; a
+  responsible stated in a header or the configuration, or the configured `SAP_USERNAME`, does not
+  count. Over HTTP SAP reports it in `systeminformation` (`userName`); a `404` or an answer that
+  names no user (7.40 answers `200` with an empty body) is no user. Over RFC it is the user of the
+  password logon — the destination's user (`SAP_USERNAME`) its credential logs on with, which SAP
+  accepted — upper case, nothing asked of SAP; so 7.40 runs scripts over RFC. An RFC logon without a
+  password (SNC) names no user here: its user is in the RFC connection's attributes, which
+  `@mcp-abap-adt/sap-rfc-lite` and `@mcp-abap-adt/connection` do not expose yet. The user is
+  resolved once per connection and kept beside it by the server instance that holds the
+  connection; later runs, and the check of each run's own connection, read it there.
   When it cannot be read, `RunScript` is refused (`script_owner_unknown`); the run's own
   connection must authenticate as the same user (`script_owner_mismatch`). The user identifies the
   connection; it no longer owns the run.

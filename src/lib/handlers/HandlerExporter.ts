@@ -104,6 +104,7 @@ import {
   type RunEntry,
 } from '../scriptRuns/exporterContext.js';
 import { captureScriptTools, declaredReadOnly } from '../scriptRuns/front.js';
+import { ConnectionUsers } from '../scriptRuns/identity.js';
 import type { ScriptRunOwner } from '../scriptRuns/owner.js';
 import {
   type ScriptRunBatchTools,
@@ -1221,6 +1222,12 @@ export class HandlerExporter {
   private readonly sessions = new WeakMap<object, SessionKey>();
 
   /**
+   * The SAP user of each connection this exporter's script runs start on or
+   * open, resolved once per connection (`ConnectionUsers`).
+   */
+  private readonly connectionUsers = new ConnectionUsers();
+
+  /**
    * What `registerOnServer(server)` registered resource tools on, by
    * server: its session's key and its provider view — the latest
    * registration's.
@@ -1582,7 +1589,7 @@ export class HandlerExporter {
         }
         throwIfRequestAborted(signal);
         const resolved = await raceRequestSignal(
-          exporterCaller(connection),
+          exporterCaller(connection, this.connectionUsers),
           signal,
         );
         if ('refused' in resolved) return resolved;
@@ -1603,6 +1610,7 @@ export class HandlerExporter {
             entries,
             wrap: (entry) => this.wrapEntry(entry),
             scripted,
+            users: this.connectionUsers,
             runConnections: {
               from: connection,
               factory: config.freshConnection,

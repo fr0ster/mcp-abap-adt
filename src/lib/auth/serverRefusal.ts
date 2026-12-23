@@ -249,7 +249,7 @@ export const SCRIPT_TOOLS_UNAVAILABLE_WORDS =
  * reserved.
  */
 export const SCRIPT_OWNER_UNKNOWN_WORDS =
-  "script runs start only from a known SAP user: the SAP user this session authenticates as could not be established, so the run's own connection could not be checked against it; nothing was reserved";
+  "script runs start only from a known SAP user: the SAP user this session authenticates as could not be established (over HTTP systeminformation names none; over RFC only a password logon names its user — the user of an SNC logon is in the RFC connection's attributes, which @mcp-abap-adt/sap-rfc-lite and @mcp-abap-adt/connection do not expose yet), so the run's own connection could not be checked against it; nothing was reserved";
 
 /**
  * A handle that names no script run of the caller's long session: unknown,

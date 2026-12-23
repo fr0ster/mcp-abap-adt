@@ -265,15 +265,21 @@ export function siblingModules(): string {
 
 /**
  * A launched child's environment: the client SDK's safe default, the
- * siblings' `NODE_PATH`, and the switches a run asks for (the wire log,
- * debugger ids). `SAP_SYSTEM_TYPE` is not passed: the kind is a flag.
+ * siblings' `NODE_PATH`, the switches a run asks for (the wire log,
+ * debugger ids), and where the NW RFC SDK is (`SAPNWRFC_HOME`,
+ * `LD_LIBRARY_PATH`), so an RFC destination's child loads the binding where
+ * the SDK is not on the system's loader path. `SAP_SYSTEM_TYPE` is not
+ * passed: the kind is a flag.
  */
 export function childEnvironment(): Record<string, string> {
   const env: Record<string, string> = getDefaultEnvironment();
   for (const [name, value] of Object.entries(process.env)) {
     if (
       value !== undefined &&
-      (name.startsWith('DEBUG_') || name.startsWith('SAP_DEBUG_'))
+      (name.startsWith('DEBUG_') ||
+        name.startsWith('SAP_DEBUG_') ||
+        name === 'SAPNWRFC_HOME' ||
+        name === 'LD_LIBRARY_PATH')
     ) {
       env[name] = value;
     }

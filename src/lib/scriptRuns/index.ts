@@ -26,6 +26,7 @@ export {
 export { scriptEligible } from './eligibility';
 export { scriptArgumentWords, scriptExcludedWords } from './exclusions';
 export {
+  ConnectionUsers,
   resolveScriptCaller,
   type ScriptCallerSource,
   type ScriptOwnerRefusal,

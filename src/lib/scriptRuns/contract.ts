@@ -55,6 +55,12 @@ export interface ScriptRunAnswer {
   /** Only when `stopped`. */
   readonly stopped_by?: 'stop' | 'session_closed' | 'host_shutdown';
   readonly result?: unknown;
+  /**
+   * Only beside a `result` the server placed and could not place as the
+   * threshold asks (a store that refused it, a summary above the
+   * threshold): what the model is told of it, in fixed words.
+   */
+  readonly warning?: string;
   readonly error?: { readonly message: string; readonly stack?: string };
   /** Tool calls the script made. */
   readonly calls: number;

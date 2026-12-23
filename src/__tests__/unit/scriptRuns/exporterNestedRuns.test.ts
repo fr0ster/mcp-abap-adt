@@ -432,6 +432,42 @@ describe("a start of a sub-run takes none of the run's SAP connections", () => {
   }
 });
 
+describe("a run's answer placed by its size on the exporter's own paths", () => {
+  for (const path of ['getHandlerEntries()', 'registerOnServer()'] as const) {
+    it(`${path}: a large answer is its summary and a resource of the run's session`, async () => {
+      const s = standOf({ answerMaxKb: 1 });
+      const store = new MemoryResourceStore();
+      Object.assign(s.owner, { resources: store });
+      const on = await channel(path, s, recording().tools);
+      try {
+        const call = on.tool('RunScript', { script: 'top' });
+        const top = await running(s, 0);
+        const data = Array.from({ length: 300 }, (_, index) => ({ index }));
+        top.done({ summary: { rows: 300 }, data });
+        const answer = await call;
+        assert.equal(answer.isError, false, `${path}: ${answer.text}`);
+        const document = JSON.parse(answer.text) as {
+          result: {
+            summary: unknown;
+            data_stored: { resources: { uri: string }[] };
+          };
+        };
+        assert.deepEqual(document.result.summary, { rows: 300 });
+        const [stored, ...others] = document.result.data_stored.resources;
+        assert.ok(stored !== undefined);
+        assert.equal(others.length, 0);
+        // Under the run's own session, kind transfer, the data as its text.
+        const record = await store.read(on.key(), stored.uri);
+        assert.equal(record?.kind, 'transfer', path);
+        assert.equal(record?.scope, 'session', path);
+        assert.deepEqual(JSON.parse(record?.text ?? 'null'), data, path);
+      } finally {
+        await on.close();
+      }
+    });
+  }
+});
+
 describe("a sub-run's saved script on the exporter's own paths", () => {
   /** A stand whose owner holds an in-memory resource store. */
   function withStore(): Stand {

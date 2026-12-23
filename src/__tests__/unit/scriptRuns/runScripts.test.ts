@@ -20,6 +20,7 @@ import type { RunScriptsItem } from '../../../handlers/script_run/handleRunScrip
 import { shutdownRefusalAnswer } from '../../../lib/activeTools';
 import {
   FRESH_CONNECTION_UNAVAILABLE_WORDS,
+  RESOURCE_STORE_UNAVAILABLE_WORDS,
   type ScriptUriRefusalCode,
   ServerRefusal,
   scriptItemRefusalWords,
@@ -40,6 +41,7 @@ import {
 import {
   deferred,
   type FakeChild,
+  memoryResources,
   type Stand,
   type StandOptions,
   stand,
@@ -154,6 +156,83 @@ function tracked<T>(promise: Promise<T>): { settled: () => boolean } {
 }
 
 describe('RunScripts', () => {
+  it('each run is placed by itself: the small one whole, the large one stored', async () => {
+    const resources = memoryResources();
+    const b = batch({ answerMaxKb: 1, resources });
+    const large = {
+      summary: { rows: 300 },
+      data: Array.from({ length: 300 }, (_, index) => ({ index })),
+    };
+    const answer = answerScriptsStarted(
+      b.context,
+      { runs: items('small', 'large', 'nothing') },
+      new AbortController().signal,
+    );
+    await readied(b.s, 3);
+    childOf(b.s, 'small').done({ summary: 1, data: [1, 2] });
+    childOf(b.s, 'large').done(large);
+    childOf(b.s, 'nothing').done();
+    const document = documentOf(await answer) as {
+      runs: Array<Record<string, unknown>>;
+    };
+    const [small, placed, nothing] = document.runs;
+    assert.deepEqual(small?.result, { summary: 1, data: [1, 2] });
+    assert.deepEqual(placed?.result, {
+      summary: large.summary,
+      data_stored: {
+        resources: [
+          {
+            uri: 'transfer://answer/1',
+            holds: 'script / data, items 1 to 300 of 300',
+          },
+        ],
+        bytes: Buffer.byteLength(JSON.stringify(large.data), 'utf8'),
+      },
+    });
+    // A script that returns nothing: no result, nothing stored for it.
+    assert.ok(nothing !== undefined);
+    assert.equal('result' in nothing, false);
+    assert.equal(resources.written.length, 1);
+    const written = resources.written[0];
+    assert.deepEqual(
+      {
+        kind: written?.kind,
+        scope: written?.scope,
+        mime_type: written?.mime_type,
+      },
+      { kind: 'transfer', scope: 'session', mime_type: 'application/json' },
+    );
+    assert.deepEqual(JSON.parse(written?.text ?? 'null'), large.data);
+  });
+
+  it('a large run without a store in reach: whole, with a warning naming why', async () => {
+    const b = batch({ answerMaxKb: 1 });
+    const large = Array.from({ length: 300 }, (_, index) => ({ index }));
+    const answer = answerScriptsStarted(
+      b.context,
+      { runs: items('large') },
+      new AbortController().signal,
+    );
+    await readied(b.s, 1);
+    childOf(b.s, 'large').done(large);
+    const document = documentOf(await answer) as {
+      runs: Array<Record<string, unknown>>;
+    };
+    const run = document.runs[0];
+    assert.deepEqual(run?.result, large);
+    assert.equal(
+      run?.warning,
+      `the answer is ${Buffer.byteLength(JSON.stringify(large), 'utf8')} bytes, larger than the threshold of 1024 bytes; storing it was refused (${RESOURCE_STORE_UNAVAILABLE_WORDS}), so it is given whole`,
+    );
+    assert.deepEqual(Object.keys(run ?? {}).slice(0, 4), [
+      'state',
+      'started_at',
+      'ended_at',
+      'result',
+    ]);
+    assert.equal(Object.keys(run ?? {})[4], 'warning');
+  });
+
   it('scripts run in parallel', async () => {
     const b = batch();
     const answer = answerScriptsStarted(

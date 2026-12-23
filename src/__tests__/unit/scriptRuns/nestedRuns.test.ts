@@ -52,6 +52,7 @@ import type { StartAnswer } from '../../../lib/scriptRuns/start';
 import {
   deferred,
   type FakeChild,
+  memoryResources,
   type Stand,
   type StandOptions,
   settledWithin,
@@ -366,6 +367,42 @@ describe("a script's RunScript", () => {
     await started.ended();
     assert.equal(s.owner.heldRuns(), 0);
   });
+
+  for (const tool of ['RunScript', 'HandlerScriptRun'] as const) {
+    it(`${tool}: a sub-run's large answer reaches its caller whole, nothing stored; the top run's is placed`, async () => {
+      const resources = memoryResources();
+      const s = nesting({ answerMaxKb: 1, resources });
+      const { started, child } = await top(s);
+      child.call(1, tool, { script: 'sub' });
+      const sub = await running(s, 1);
+      const inner = {
+        summary: { rows: 300 },
+        data: Array.from({ length: 300 }, (_, index) => ({ index })),
+      };
+      sub.done(inner);
+      const answer = await answerTo(child, 1);
+      assert.equal(answer.isError, false);
+      const document = answer.payload as Record<string, unknown>;
+      assert.deepEqual(document.result, inner);
+      assert.equal('warning' in document, false);
+      assert.equal(resources.written.length, 0);
+      child.done(inner);
+      const ended = await started.ended();
+      assert.equal(resources.written.length, 1);
+      assert.deepEqual(ended.result, {
+        summary: inner.summary,
+        data_stored: {
+          resources: [
+            {
+              uri: 'transfer://answer/1',
+              holds: 'script / data, items 1 to 300 of 300',
+            },
+          ],
+          bytes: Buffer.byteLength(JSON.stringify(inner.data), 'utf8'),
+        },
+      });
+    });
+  }
 
   it('wait: false is refused before a saved script is read or anything is reserved', async () => {
     const s = nesting();

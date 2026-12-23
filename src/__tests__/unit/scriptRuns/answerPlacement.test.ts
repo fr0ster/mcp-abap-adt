@@ -437,6 +437,12 @@ describe('placeAnswer', () => {
       { uri: 'u2:156', holds: 'demo / data, items 1 to 5 of 10' },
     ]);
     assert.ok(placed.warning?.includes(SCOPE_REFUSED.words));
+    // The part written before the refusal is named: nothing points nowhere.
+    assert.ok(
+      placed.warning?.endsWith(
+        '; the parts written before the refusal stay as resources: u2:156',
+      ),
+    );
     assert.equal(calls, 3);
   });
 

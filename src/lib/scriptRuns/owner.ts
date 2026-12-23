@@ -294,6 +294,7 @@ export class ScriptRunOwner implements ScriptRunChildren {
       liveChildren: this.children,
       parallelCalls: this.parallelCalls,
       rfcModules: this.rfcModules,
+      answerMaxBytes: this.answerMaxBytes,
       now,
       hold: (run, scope) => {
         this.runs.set(run.handle, run);

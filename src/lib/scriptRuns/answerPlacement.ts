@@ -13,8 +13,13 @@
  * answer whole, with a warning that says why: nothing is lost.
  */
 
-import type { ServerRefusalCode } from '../auth/serverRefusal';
+import {
+  RESOURCE_STORE_UNAVAILABLE_WORDS,
+  type ServerRefusalCode,
+  serverRefusalOf,
+} from '../auth/serverRefusal';
 import { isJsonObject, type JsonValue } from '../json';
+import type { ResourceTools } from '../resources/port';
 
 /**
  * The store's refusal of a write larger than one resource: the one refusal
@@ -37,6 +42,46 @@ export type AnswerWrite = (part: {
   text: string;
   description: string;
 }) => Promise<{ uri: string } | { refusal: StoreRefusal }>;
+
+/**
+ * The write of an answer's parts over the resource tools `WriteResource`
+ * uses (`resourceTools`, bound to the run's session key, so the store's
+ * bound per resource holds): each part a session resource of kind
+ * `transfer`, mime `application/json`. A refusal of the port or the store
+ * is answered with its code and words; anything else thrown — an abort at
+ * the host's shutdown — as `resource_store_unavailable`. No resource tools
+ * (the host keeps no store): every write is refused so, nothing thrown.
+ */
+export function answerWriteOn(
+  resources: ResourceTools | undefined,
+): AnswerWrite {
+  return async ({ text, description }) => {
+    if (resources === undefined) return { refusal: STORE_UNAVAILABLE };
+    try {
+      const written = await resources.write({
+        kind: 'transfer',
+        scope: 'session',
+        mime_type: 'application/json',
+        text,
+        description,
+      });
+      return { uri: written.uri };
+    } catch (thrown) {
+      return { refusal: serverRefusalOrUnavailable(thrown) };
+    }
+  };
+}
+
+/** The server's refusal `thrown` is, else `resource_store_unavailable` in its fixed words. */
+function serverRefusalOrUnavailable(thrown: unknown): StoreRefusal {
+  return serverRefusalOf(thrown) ?? STORE_UNAVAILABLE;
+}
+
+/** `resource_store_unavailable` in its fixed words. */
+const STORE_UNAVAILABLE: StoreRefusal = {
+  code: 'resource_store_unavailable',
+  words: RESOURCE_STORE_UNAVAILABLE_WORDS,
+};
 
 /** A part of the answer that went to a resource: its URI and what it holds. */
 export type StoredPart = { readonly uri: string; readonly holds: string };
@@ -94,10 +139,16 @@ export async function placeAnswer(
   if ('stopped' in outcome || outcome.stored.length === 0) {
     const why =
       stopped === undefined ? 'the store answered nothing' : stopped.words;
+    // Parts written before the refusal stay where they are: named, so no
+    // resource of this answer is left unknown to the model.
+    const written =
+      outcome.stored.length === 0
+        ? ''
+        : `; the parts written before the refusal stay as resources: ${outcome.stored.map((part) => part.uri).join(', ')}`;
     return {
       result,
       stored: outcome.stored,
-      warning: `the answer is ${bytes} bytes, larger than the threshold of ${options.maxBytes} bytes; storing it was refused (${why}), so it is given whole`,
+      warning: `the answer is ${bytes} bytes, larger than the threshold of ${options.maxBytes} bytes; storing it was refused (${why}), so it is given whole${written}`,
     };
   }
   const dataStored: { [key: string]: JsonValue } = {

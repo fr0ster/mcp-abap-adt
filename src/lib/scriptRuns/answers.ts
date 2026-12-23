@@ -96,6 +96,7 @@ export function endedDocument(answer: ScriptRunAnswer) {
     started_at: answer.started_at,
     ...(answer.ended_at !== undefined ? { ended_at: answer.ended_at } : {}),
     ...(answer.result !== undefined ? { result: answer.result } : {}),
+    ...(answer.warning !== undefined ? { warning: answer.warning } : {}),
     ...(answer.error !== undefined ? { error: answer.error } : {}),
     calls: answer.calls,
     log: answer.log,

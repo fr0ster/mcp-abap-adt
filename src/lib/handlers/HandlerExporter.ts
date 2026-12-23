@@ -1617,6 +1617,14 @@ export class HandlerExporter {
               this.systemType,
             ),
             writes: this.scriptWrites,
+            // The run's answer is placed in the store the resource tools
+            // reach, under the session this run is started in.
+            ...(resources !== undefined
+              ? {
+                  answerResources: (placing: AbortSignal) =>
+                    this.resourcePort(resources, key, placing, viewOf),
+                }
+              : {}),
             // A sub-run's saved script, where the script view reads
             // resources: under the session this run is started in.
             ...(resources !== undefined &&

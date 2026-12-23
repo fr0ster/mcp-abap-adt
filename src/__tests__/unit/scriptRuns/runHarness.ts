@@ -33,6 +33,8 @@ import {
 import { own } from '../../../lib/ownedConnections';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { currentRequestSignal } from '../../../lib/requestSignal';
+import type { ResourceInput } from '../../../lib/resources/index';
+import type { ResourceTools } from '../../../lib/resources/port';
 import type {
   IScriptRuns,
   ScriptRunAnswer,
@@ -734,6 +736,50 @@ export interface StandOptions {
   rfcOpener?: RfcOpener;
   /** The snapshot's starting connection whose record opens RFC (`rfcConnection`). */
   rfcConnection?: IAbapConnection;
+  /** The owner's answer threshold in KiB (`answerMaxKb`); absent, its default. */
+  answerMaxKb?: number;
+  /** The run's resource tools (`ScriptRunSnapshot.resources`); absent, none. */
+  resources?: ResourceTools;
+}
+
+/**
+ * Resource tools that keep what is written in memory and count the writes:
+ * what a run's answer is placed in, where a case needs no store's rules.
+ */
+export function memoryResources(): ResourceTools & {
+  readonly written: ResourceInput[];
+} {
+  const written: ResourceInput[] = [];
+  const uriOf = (index: number) => `transfer://answer/${index + 1}`;
+  return {
+    written,
+    read: async (uri) => {
+      const index = written.findIndex((_, at) => uriOf(at) === uri);
+      const input = written[index];
+      if (input === undefined) throw new Error('not written');
+      return {
+        uri,
+        kind: input.kind,
+        scope: input.scope ?? 'session',
+        mime_type: input.mime_type ?? 'text/plain',
+        bytes: Buffer.byteLength(input.text, 'utf8'),
+        text: input.text,
+      };
+    },
+    write: async (input) => {
+      written.push(input);
+      return {
+        uri: uriOf(written.length - 1),
+        kind: input.kind,
+        scope: input.scope ?? 'session',
+        mime_type: input.mime_type ?? 'text/plain',
+        bytes: Buffer.byteLength(input.text, 'utf8'),
+      };
+    },
+    list: async () => [],
+    listProvided: () => [],
+    discard: async (uri) => uri,
+  };
 }
 
 /** A stand: an owner over a recording store and a fake runner, one instance, a snapshot. */
@@ -760,7 +806,11 @@ export function stand(options: StandOptions = {}): Stand {
     ...(options.rfcModules !== undefined
       ? { rfcModules: options.rfcModules }
       : {}),
+    ...(options.answerMaxKb !== undefined
+      ? { answerMaxKb: options.answerMaxKb }
+      : {}),
   });
+  const { resources } = options;
   const seen: Seen[] = [];
   const gate = deferred();
   const opened: FakeConnection[] = [];
@@ -775,6 +825,7 @@ export function stand(options: StandOptions = {}): Stand {
       ? { rfcConnection: options.rfcConnection }
       : {}),
     readOnlyTools: READ_ONLY_TEST_TOOLS,
+    ...(resources !== undefined ? { resources: () => resources } : {}),
     logger: noopLogger,
     systemType: 'onprem',
     accessChecks: undefined,

@@ -1127,6 +1127,11 @@ export function detachedContext(
     dispose: () => locks.dispose(),
     logger: snapshot.logger,
     writes: snapshot.writes === true,
+    // The run's answer is placed in the store its resource tools reach,
+    // under the key of the session that started it.
+    ...(snapshot.resources !== undefined
+      ? { answerResources: snapshot.resources }
+      : {}),
     ...(snapshot.temporaryObjects === true
       ? {
           temporaryObjects: new RunTemporaryObjects(

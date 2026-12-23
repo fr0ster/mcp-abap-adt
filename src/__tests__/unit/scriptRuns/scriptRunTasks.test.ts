@@ -22,7 +22,13 @@ import {
   scriptRunTasks,
   taskStatusOf,
 } from '../../../lib/scriptRuns/tasks';
-import { type FakeChild, type Stand, stand, until } from './runHarness';
+import {
+  type FakeChild,
+  memoryResources,
+  type Stand,
+  stand,
+  until,
+} from './runHarness';
 
 /** What the host's rendering makes of an answer: marked, so a case sees it was used. */
 const render = (answer: ScriptRunToolAnswer): CallToolResult => ({
@@ -76,6 +82,38 @@ describe('scriptRunTasks.get', () => {
       lastUpdatedAt: answer.ended_at,
       result: render(runAnswer(handle, answer)),
     });
+  });
+
+  it('a large answer read twice: the same placed document, written once', async () => {
+    const resources = memoryResources();
+    const s = stand({ answerMaxKb: 1, resources });
+    const { handle, child, ended } = await started(s);
+    const data = Array.from({ length: 300 }, (_, index) => ({ index }));
+    child.done({ summary: { rows: 300 }, data });
+    const answer = await ended();
+    await until(() => s.store.finished.length === 1);
+    const placed = {
+      summary: { rows: 300 },
+      data_stored: {
+        resources: [
+          {
+            uri: 'transfer://answer/1',
+            holds: 'script / data, items 1 to 300 of 300',
+          },
+        ],
+        bytes: Buffer.byteLength(JSON.stringify(data), 'utf8'),
+      },
+    };
+    assert.deepEqual(answer.result, placed);
+    const tasks = tasksOf(s);
+    const first = await tasks.get(handle);
+    const second = await tasks.get(handle);
+    assert.deepEqual(first?.result, render(runAnswer(handle, answer)));
+    assert.deepEqual(second?.result, first?.result);
+    // GetScriptRun reads the same record.
+    assert.deepEqual((await s.runs.get(handle))?.result, placed);
+    assert.equal(resources.written.length, 1);
+    assert.deepEqual(JSON.parse(resources.written[0]?.text ?? 'null'), data);
   });
 
   it('a failed script: completed, with its run document', async () => {

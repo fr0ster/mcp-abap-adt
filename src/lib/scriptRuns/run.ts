@@ -75,7 +75,10 @@ import {
   ownedConnections,
   retainUntilLogoffCompleted,
 } from '../ownedConnections';
+import type { ResourceTools } from '../resources/port';
+import { parseScriptHeader } from '../scriptHeader';
 import type { HeldLockEntry } from '../state/heldLocks';
+import { answerWriteOn, placeAnswer } from './answerPlacement';
 import type { ScriptRunAnswer, ScriptRunListing } from './contract';
 import {
   type RfcAnswer,
@@ -281,6 +284,15 @@ export interface RunContext {
   /** What `mcp.writes` tells the script: whether the served set writes. Absent: `false`. */
   readonly writes?: boolean | undefined;
   /**
+   * The resource tools a top run's answer is placed in (`answerWriteOn`):
+   * the store `WriteResource` uses, bound to the key of the session that
+   * started the run, with its bound per resource. Absent (the host keeps
+   * no store): a large answer goes whole, with a warning.
+   */
+  readonly answerResources?:
+    | ((signal: AbortSignal) => ResourceTools)
+    | undefined;
+  /**
    * The cleanup's deletion of the temporary classes the run left: the locks
    * its sessions hold released in them first, then each deletion on
    * session 0, under the run's cleanup permit, in the order given; one
@@ -302,6 +314,11 @@ export interface RunOwnerPort {
   readonly parallelCalls: number;
   /** The function modules a script may call with `mcp.rfcCall`. */
   readonly rfcModules: readonly string[];
+  /**
+   * The threshold of a script's answer in bytes: a top run's `result`
+   * above it is placed (`placeAnswer`) before it is recorded.
+   */
+  readonly answerMaxBytes: number;
   now(): Date;
   /** The store kept the run's terminal record: the owner lets it go. */
   kept(run: ScriptRun): void;
@@ -460,6 +477,8 @@ export class ScriptRun {
   /** The run's RFC (`mcp.rfcCall`), set at the start once its connection is known. */
   private rfc: RunRfc | undefined;
   private terminal: ScriptRunAnswer | undefined;
+  /** The script's `@script` name, read at its start; `script` without one. */
+  private scriptName = 'script';
   private storeFailure: string | undefined;
   private readonly unregister: () => void;
   /** Aborted by the host's shutdown alone: the cleanup's lock releases run under it. */
@@ -665,6 +684,10 @@ export class ScriptRun {
    */
   sendStart(script: string, args?: JsonObject): boolean {
     this.phase = 'running';
+    const header = parseScriptHeader(script);
+    if (header !== undefined && !('problems' in header)) {
+      this.scriptName = header.name;
+    }
     return this.sendToChild(
       {
         type: 'start',
@@ -1129,7 +1152,7 @@ export class ScriptRun {
     } catch {
       failures.push(STATE_NOT_DISPOSED_WORDS);
     }
-    this.terminal = this.record(failures, notes);
+    this.terminal = this.record(failures, notes, await this.placed());
     let kept = false;
     let sessionEnded = false;
     try {
@@ -1185,21 +1208,55 @@ export class ScriptRun {
     return { failures, notes };
   }
 
+  /** What the script ended with: its end as decided, else as it reported it. */
+  private end(): ScriptEnd | undefined {
+    return this.decided?.state === 'finished'
+      ? this.decided.end
+      : this.scriptEnd;
+  }
+
+  /**
+   * The script's `result` as the model gets it, placed once, here, before
+   * the record — so the waiting answer, `GetScriptRun` and a task's result
+   * are the one placed document. Only a top run's (depth 0, a `RunScripts`
+   * item's included): a sub-run's result reaches its caller script whole.
+   * No `result`: nothing is placed.
+   */
+  private async placed(): Promise<
+    { readonly result: JsonValue; readonly warning?: string } | undefined
+  > {
+    const end = this.end();
+    if (end?.kind !== 'done' || end.result === undefined) return undefined;
+    if (this.depth > 0) return { result: end.result };
+    const resources = this.context?.answerResources?.(this.releases.signal);
+    const placed = await placeAnswer(end.result, {
+      maxBytes: this.port.answerMaxBytes,
+      write: answerWriteOn(resources),
+      script: this.scriptName,
+    });
+    return {
+      result: placed.result,
+      ...(placed.warning !== undefined ? { warning: placed.warning } : {}),
+    };
+  }
+
   /** The terminal record (spec §4). */
   private record(
     failures: readonly string[],
     notes: readonly string[],
+    placed:
+      | { readonly result: JsonValue; readonly warning?: string }
+      | undefined,
   ): ScriptRunAnswer {
-    const end =
-      this.decided?.state === 'finished' ? this.decided.end : this.scriptEnd;
+    const end = this.end();
     const error =
       this.decided?.state === 'failed'
         ? this.decided.error
         : end?.kind === 'failed'
           ? end.error
           : undefined;
-    const result =
-      end?.kind === 'done' && end.result !== undefined ? end.result : undefined;
+    const result = placed?.result;
+    const warning = placed?.warning;
     return {
       state:
         this.stoppedBy !== undefined
@@ -1210,6 +1267,7 @@ export class ScriptRun {
       ended_at: this.port.now().toISOString(),
       ...(this.stoppedBy !== undefined ? { stopped_by: this.stoppedBy } : {}),
       ...(result !== undefined ? { result } : {}),
+      ...(warning !== undefined ? { warning } : {}),
       ...(error !== undefined ? { error } : {}),
       calls: this.calls,
       log: [...this.log],

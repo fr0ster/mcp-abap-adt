@@ -70,6 +70,7 @@ import {
   runWithRequestSignal,
   throwIfRequestAborted,
 } from '../requestSignal';
+import type { ResourceTools } from '../resources/port';
 import { statedSystemKind } from '../systemKind';
 import { plainToolAnswer } from '../toolResult';
 import {
@@ -196,6 +197,14 @@ export interface ExporterRunInput {
   readonly temporaryObjects?: boolean | undefined;
   /** What `mcp.writes` tells the run: whether the served set writes. Absent: `false`. */
   readonly writes?: boolean | undefined;
+  /**
+   * The resource tools the run's answer is placed in, under the session the
+   * run is started in (`RunContext.answerResources`); absent where the
+   * path keeps no store.
+   */
+  readonly answerResources?:
+    | ((signal: AbortSignal) => ResourceTools)
+    | undefined;
 }
 
 /**
@@ -418,6 +427,9 @@ export function exporterRunContext(input: ExporterRunInput): RunContextBuilder {
       },
       logger: exporter.logger,
       writes: input.writes === true,
+      ...(input.answerResources !== undefined
+        ? { answerResources: input.answerResources }
+        : {}),
       ...(input.temporaryObjects === true
         ? {
             temporaryObjects: new RunTemporaryObjects(

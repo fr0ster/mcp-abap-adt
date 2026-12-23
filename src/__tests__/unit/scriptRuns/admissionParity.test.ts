@@ -409,13 +409,14 @@ describe('a script’s call on the script’s map', () => {
       model,
     );
     const script = await inRun(compactToolSet, policy, 'HandlerAbapGit', push);
-    // Past the raw admission: refused only where the system serves no
-    // abapGit (the recording connection's).
+    // Past the raw admission: the system's map knows nothing of abapGit
+    // (no logon read here), so the admission goes on to its repository
+    // pre-read, which the recording connection does not answer.
     assert.equal(
       script.includes('Invalid arguments for tool HandlerAbapGit'),
       false,
       script,
     );
-    assert.ok(script.includes('abapgit_not_served'), script);
+    assert.ok(script.includes('abapgit_repository_unknown'), script);
   });
 });

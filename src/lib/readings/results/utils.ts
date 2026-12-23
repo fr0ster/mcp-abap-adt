@@ -689,6 +689,39 @@ export const utilDiscoveryAccepts: IResultStrategy<
 };
 
 /**
+ * What `GET /sap/bc/adt/discovery` answers, read as `utilDiscoveryAccepts`
+ * reads it (`accepts`), and beside it the titles of its workspaces
+ * (`workspaces`: every `app:workspace/atom:title`, trimmed, an empty one
+ * skipped). An answer that is no `app:service` document reads as
+ * `undefined`. Beside them each collection's template parameters, as
+ * `utilDiscoveryTemplates` reads them (`templates`). Measured: the S/4HANA
+ * 2025 and the ABAP cloud discoveries title each workspace (`Deletion`, `Data Preview`, `Debugger`, …); a 7.40
+ * discovery titles its 36.
+ */
+export const utilDiscoveryReading: IResultStrategy<
+  | {
+      readonly accepts: ReadonlyMap<string, readonly string[]>;
+      readonly workspaces: ReadonlySet<string>;
+      readonly templates: ReadonlyMap<string, ReadonlySet<string>>;
+    }
+  | undefined
+> = (answer) => {
+  const accepts = utilDiscoveryAccepts(answer);
+  if (accepts === undefined) return undefined;
+  const templates = utilDiscoveryTemplates(answer) ?? new Map();
+  const service = field(
+    parsedOrNothing(discoveryParser, rawOf(answer)),
+    'service',
+  );
+  const workspaces = new Set<string>();
+  for (const workspace of listOf(field(service, 'workspace'))) {
+    const title = leafText(field(workspace, 'title'))?.trim();
+    if (title !== undefined && title !== '') workspaces.add(title);
+  }
+  return { accepts, workspaces, templates };
+};
+
+/**
  * The parameter names a discovery template declares in its `{?a,b,…}`
  * expressions, in order of appearance; a template with none declares none.
  */

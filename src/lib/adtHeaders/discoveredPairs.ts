@@ -52,9 +52,20 @@ const CLASS_TYPE_OPERATIONS: readonly AdtOperation[] = [
   'behaviorImplementation.create',
 ];
 
-/** A system's discovery: each collection's path and the types it accepts. */
+/**
+ * A system's discovery: each collection's path and the types it accepts,
+ * and the titles of the workspaces it lists (what the capability map reads
+ * as "this workspace is listed", `capabilities/capabilityMap.ts`).
+ */
 export interface SystemDiscovery {
   readonly accepts: ReadonlyMap<string, readonly string[]>;
+  readonly workspaces: ReadonlySet<string>;
+  /**
+   * Each collection's template parameters (`{?a,b,…}` of its template
+   * links; a collection with none, the empty set): what a support read
+   * checks its form against (`supportReads/served.ts`).
+   */
+  readonly templates: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /**

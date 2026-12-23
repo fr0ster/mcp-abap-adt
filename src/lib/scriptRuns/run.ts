@@ -69,6 +69,11 @@ import type { Logger } from '@mcp-abap-adt/logger';
 import type { CallAnswer } from '../../embeddable/admission/admitAndExecute';
 import { latch, registerActiveTool } from '../activeTools';
 import { ServerRefusal } from '../auth/serverRefusal';
+import {
+  type CapabilityMap,
+  capabilitiesJson,
+  UNKNOWN_CAPABILITIES,
+} from '../capabilities/capabilityMap';
 import type { JsonObject, JsonValue } from '../json';
 import {
   closeOwnedConnections,
@@ -117,6 +122,8 @@ export type RunnerParentMessage =
       readonly temporaryObjects: TemporaryObjectsStatus;
       /** What `mcp.writes` tells the script: whether the served set writes. */
       readonly writes: boolean;
+      /** What `mcp.capabilities()` answers: the system's capability map. */
+      readonly capabilities: JsonObject;
     }
   | {
       readonly type: 'answer';
@@ -283,6 +290,11 @@ export interface RunContext {
   readonly temporaryObjects?: RunTemporaryObjects | undefined;
   /** What `mcp.writes` tells the script: whether the served set writes. Absent: `false`. */
   readonly writes?: boolean | undefined;
+  /**
+   * The capability map of the system the run's calls reach: what
+   * `mcp.capabilities()` answers. Absent: every capability `unknown`.
+   */
+  readonly capabilities?: CapabilityMap | undefined;
   /**
    * The resource tools a top run's answer is placed in (`answerWriteOn`):
    * the store `WriteResource` uses, bound to the key of the session that
@@ -706,6 +718,9 @@ export class ScriptRun {
           this.context?.temporaryObjects !== undefined,
         ),
         writes: this.context?.writes === true,
+        capabilities: capabilitiesJson(
+          this.context?.capabilities ?? UNKNOWN_CAPABILITIES,
+        ),
       },
       START_NOT_SENT_WORDS,
     );

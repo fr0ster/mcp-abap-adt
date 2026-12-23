@@ -93,6 +93,7 @@ describe('the index', () => {
       'utilActivationRunId',
       'utilDiscoveryAccepts',
       'utilDiscoveryCollections',
+      'utilDiscoveryReading',
       'utilDiscoveryTemplates',
       'utilInactiveObjects',
       'utilNamedItems',

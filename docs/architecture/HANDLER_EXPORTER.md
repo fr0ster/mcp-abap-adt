@@ -88,8 +88,11 @@ Every abapGit call on the exporter's own paths — an entry of `getHandlerEntrie
 `registerOnServer` registered, and a script run's call through either — is admitted as the server
 admits it, by the same function (`admitAbapGitCall`) and in the same order, on the call's
 connection, before the handler runs: the raw refusals (an undeclared `background` or `overwrite`,
-the import refusal, a blank package), the system's discovery listing `/sap/bc/adt/abapgit/repos`
-(else `abapgit_not_served`), the repository-list pre-read for a key-addressed call, the package
+the import refusal, a blank package), availability by the system's capability map — the
+exporter's `adtHeaderPairs` (the host's owner, adopted from a server's logon read): refused
+`abapgit_not_served` only where it reads `abapgit/repos` not served; the exporter reads no
+discovery, and where the map knows nothing (no owner given, or no logon to that system) the call
+goes on —, the repository-list pre-read for a key-addressed call, the package
 check through the exporter's `accessChecks`, the run-log pairing, and the endpoint binding. The
 admission is handed to the handler as `abapGitAdmission`; one a caller's context carries is never
 taken. A refused call is answered with the server's refusal and sends nothing but what its

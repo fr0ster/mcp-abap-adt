@@ -165,6 +165,7 @@ export {
   utilActivationRunId,
   utilDiscoveryAccepts,
   utilDiscoveryCollections,
+  utilDiscoveryReading,
   utilDiscoveryTemplates,
   utilInactiveObjects,
   utilNamedItems,

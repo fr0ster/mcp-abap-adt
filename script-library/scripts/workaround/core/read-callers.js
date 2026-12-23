@@ -31,6 +31,7 @@
  * @calls WriteResource
  * @route sql: tool GetSqlQuery
  * @kind onprem
+ * @needs datapreview/freestyle
  * @tables CROSS, D010INC
  * @set core
  * @group workaround

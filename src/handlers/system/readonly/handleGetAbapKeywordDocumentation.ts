@@ -14,9 +14,10 @@
  *
  * The position form (`uri=`) is offered by no schema: the one position tried
  * answered the documentation's start page (`supportReads/eligibility.ts`).
- * The read is served only where the system's discovery lists what its form
- * needs (`supportReads/served.ts`), else refused `support_read_not_served`
- * with nothing read. A long read: a first read of a page took up to about
+ * The read is refused `support_read_not_served`, nothing sent, where the
+ * system's capability map (the discovery its logon read) says its form is
+ * not served (`supportReads/served.ts`); where the map knows nothing, SAP's
+ * answer decides. A long read: a first read of a page took up to about
  * 100 s on SAP's side on the cloud (measured, `sap-perf-fesrec`).
  */
 
@@ -28,6 +29,7 @@ import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
+import { UNKNOWN_CAPABILITIES } from '../../../lib/capabilities/capabilityMap';
 import {
   longRunning,
   purpose,
@@ -259,7 +261,7 @@ export async function handleGetAbapKeywordDocumentation(
   return answer(
     { tool: 'GetAbapKeywordDocumentation', detail: detailOf(args) },
     async () => {
-      if (!(await docuFormServed(connection, form, logger))) {
+      if (!docuFormServed(context.capabilities ?? UNKNOWN_CAPABILITIES, form)) {
         throw new ServerRefusal('support_read_not_served');
       }
       return args.query !== undefined

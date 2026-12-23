@@ -145,6 +145,7 @@ class Runner {
           message.temporaryObjects ?? NO_TEMPORARY_OBJECTS,
         ),
         writes: message.writes === true,
+        capabilitiesText: jsonText(message.capabilities ?? {}),
       }));
     } else {
       // An answer: to a call in flight, of its own kind.

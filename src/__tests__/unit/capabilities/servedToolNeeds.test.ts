@@ -1,0 +1,106 @@
+/**
+ * The tool needs table (`capabilities/toolNeeds.ts`) against what the
+ * starts serve: every tool `tools/list` answers, on every binary, set and
+ * variant, is a row of `SERVED_TOOLS` (whose mapped type makes `TOOL_NEEDS`
+ * refuse a row missing at compile time), and no row names a tool no start
+ * serves. The compact tools that dispatch read their needs per object type,
+ * mode or kind.
+ *
+ * Runs in the unit suite over the ADT stand-in; nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  COMPACT_DELETE,
+  COMPACT_DELETE_ROUTES,
+} from '../../../lib/adtProjections';
+import {
+  needsOf,
+  SERVED_TOOLS,
+  TOOL_NEEDS,
+} from '../../../lib/capabilities/toolNeeds';
+import { servedTools } from '../../helpers/servedTools';
+
+describe('every served tool has a row', () => {
+  it('the rows are exactly the tools the starts list', async () => {
+    const served = new Set((await servedTools()).map((tool) => tool.name));
+    const rows = new Set<string>(SERVED_TOOLS);
+    assert.deepEqual(
+      [...served].filter((name) => !rows.has(name)).sort(),
+      [],
+      'served without a row',
+    );
+    assert.deepEqual(
+      [...rows].filter((name) => !served.has(name)).sort(),
+      [],
+      'a row no start serves',
+    );
+    assert.equal(Object.keys(TOOL_NEEDS).length, SERVED_TOOLS.length);
+  });
+
+  it('a tool with no row (a host tool) needs nothing', () => {
+    assert.deepEqual(needsOf('HostOwnTool', {}), []);
+  });
+});
+
+describe('the compact tools read their needs from the call', () => {
+  it('HandlerDelete: the deletion framework exactly where its route deletes through it', () => {
+    const members = new Set([
+      ...COMPACT_DELETE.onprem,
+      ...COMPACT_DELETE.cloud,
+    ]);
+    for (const member of members) {
+      const route: { api: string; operation: string } =
+        COMPACT_DELETE_ROUTES[member];
+      const framework =
+        route.operation === 'delete' &&
+        route.api !== 'metadataExtension' &&
+        route.api !== 'typeGroup';
+      assert.deepEqual(
+        needsOf('HandlerDelete', { object_type: member }),
+        framework ? ['deletion/delete'] : [],
+        member,
+      );
+    }
+  });
+
+  it('HandlerGetData: the free-style preview for SQL, the DDIC preview for a table', () => {
+    assert.deepEqual(needsOf('HandlerGetData', { sql_query: 'SELECT' }), [
+      'datapreview/freestyle',
+    ]);
+    assert.deepEqual(needsOf('HandlerGetData', { object_name: 'T' }), [
+      'datapreview/ddic',
+    ]);
+  });
+
+  it('HandlerProfileRun: the class run or the program run', () => {
+    assert.deepEqual(needsOf('HandlerProfileRun', { target_type: 'CLASS' }), [
+      'oo/classrun',
+    ]);
+    assert.deepEqual(needsOf('HandlerProfileRun', { target_type: 'PROGRAM' }), [
+      'programs/programrun',
+    ]);
+  });
+
+  it('the compact debugger: AMDP for kind amdp, the ABAP debugger else', () => {
+    for (const tool of [
+      'HandlerDebugSession',
+      'HandlerDebugStep',
+      'HandlerDebugBreakpoints',
+      'HandlerDebugMaintain',
+    ]) {
+      assert.deepEqual(needsOf(tool, { kind: 'amdp' }), ['amdp/debugger/main']);
+      assert.deepEqual(needsOf(tool, { kind: 'abap' }), ['debugger']);
+    }
+  });
+
+  it('the compact reads and writes: a class or an interface its collection, another type nothing', () => {
+    for (const tool of ['HandlerGet', 'HandlerCreate', 'HandlerUpdate']) {
+      assert.deepEqual(needsOf(tool, { object_type: 'CLASS' }), ['oo/classes']);
+      assert.deepEqual(needsOf(tool, { object_type: 'INTERFACE' }), [
+        'oo/interfaces',
+      ]);
+      assert.deepEqual(needsOf(tool, { object_type: 'TABLE' }), []);
+    }
+  });
+});

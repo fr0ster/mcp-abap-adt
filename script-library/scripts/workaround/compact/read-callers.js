@@ -31,6 +31,7 @@
  * @calls WriteResource
  * @route sql: tool HandlerGetData
  * @kind onprem
+ * @needs datapreview/freestyle
  * @tables CROSS, D010INC
  * @set compact
  * @group workaround

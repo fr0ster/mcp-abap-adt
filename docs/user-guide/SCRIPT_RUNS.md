@@ -548,6 +548,16 @@ The `script` argument is the body of an async function. Three names reach outsid
   — the set bounds the tools, the operator's allow list the RFC modules —: a script with writing
   actions reads it and refuses them where it is `false`, before any call, as the library's
   `workaround/background-jobs.js` does.
+- **`mcp.capabilities()`** (since 26.6.0) answers what the system the run's calls reach serves, read
+  from its discovery at logon (no request): an object with one key per capability — a collection
+  under `/sap/bc/adt/`, such as `datapreview/freestyle`, `oo/classrun`, `deletion/delete` — and
+  `{ state }`, `served` (with its `accepts` types and the `parameters` its templates declare),
+  `not-served` or `unknown`; `docu/abap/langu` (the keyword documentation) among them. A fresh object at each
+  call. A script chooses its route by it: a tool whose need is `not-served` is refused anyway
+  (`capability_not_served`), nothing sent; `unknown` means the discovery says nothing, and the call's
+  own answer decides. A library script names what it cannot do without in its header (`@needs`).
+  A run started through `HandlerExporter` reads the map of the exporter's `adtHeaderPairs` (the
+  host's owner); without one, every capability is `unknown`.
 - **`console.log(...values)`** writes one line to the run's `log`: strings as they are, any other
   value as JSON (one JSON refuses, as `String(value)`), joined by spaces.
 

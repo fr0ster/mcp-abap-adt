@@ -90,6 +90,7 @@ export type FailureCode =
   | 'no_connection'
   | 'abapgit_not_served'
   | 'support_read_not_served'
+  | 'capability_not_served'
   | 'abapgit_import_not_allowed'
   | 'abapgit_background_not_declared'
   | 'abapgit_package_required'

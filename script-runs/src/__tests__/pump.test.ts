@@ -42,6 +42,7 @@ async function started(
   rfcText?: string,
   temporaryText?: string,
   writes?: boolean,
+  capabilitiesText?: string,
 ): Promise<Harness> {
   const engine = await import('quickjs-wasi');
   const vm = await engine.QuickJS.create({
@@ -72,7 +73,7 @@ async function started(
     },
     bound,
   );
-  pump.start(script, '{}', rfcText, temporaryText, writes);
+  pump.start(script, '{}', rfcText, temporaryText, writes, capabilitiesText);
   return { pump, calls, rfcCalls, ended: () => last, end };
 }
 
@@ -316,6 +317,30 @@ describe('mcp.writes', () => {
       result: [false, 'boolean', false, false],
       log: [],
     });
+  });
+});
+
+describe('mcp.capabilities()', () => {
+  const MAP = JSON.stringify({
+    'datapreview/freestyle': { state: 'served', accepts: [] },
+    'oo/classrun': { state: 'not-served' },
+  });
+
+  it('answers the start map, a fresh copy at each call; absent, {}', async () => {
+    const script = [
+      'const first = mcp.capabilities();',
+      "first['oo/classrun'].state = 'served';",
+      'const second = mcp.capabilities();',
+      "return [typeof mcp.capabilities, second['oo/classrun'].state, second['datapreview/freestyle'].state, first === second];",
+    ].join('\n');
+    const told = await started(script, 1, undefined, undefined, false, MAP);
+    assert.deepEqual(await told.end, {
+      type: 'done',
+      result: ['function', 'not-served', 'served', false],
+      log: [],
+    });
+    const none = await started('return mcp.capabilities();', 1);
+    assert.deepEqual(await none.end, { type: 'done', result: {}, log: [] });
   });
 });
 

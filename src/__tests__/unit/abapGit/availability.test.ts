@@ -1,11 +1,14 @@
 /**
- * abapGit availability is decided at call time only (spec §4.5, owner
- * 2026-11-23): `tools/list` lists the abapGit tools without any SAP request
- * (no logon, no discovery), and a call of one on a system whose discovery
- * does not list `/sap/bc/adt/abapgit/repos` is refused "abapGit is not
- * served by this system", nothing else sent. The answer is kept by system
- * key for the process; a failed read is not kept; the connection-reset hook
- * drops it. stdio's `--deferred-logon` lists them before any logon, and its
+ * abapGit availability is decided at call time from the system's capability
+ * map (spec §4.5, owner 2026-11-23 and 2026-12-24): `tools/list` lists the
+ * abapGit tools without any SAP request (no logon, no discovery); the one
+ * discovery read is the logon's, kept for the system by the owner of the
+ * header pairs, and no abapGit call reads it. A call on a system whose
+ * discovery lists the `abapGit Repositories` workspace without
+ * `/sap/bc/adt/abapgit/repos` is refused "abapGit is not served by this
+ * system", nothing else sent; where the map knows nothing (the logon's read
+ * failed, or the workspace is not listed) the call goes on and SAP's answer
+ * decides. stdio's `--deferred-logon` lists them before any logon, and its
  * first birth sends no `tools/list_changed`.
  *
  * Against the ADT stand-in, through real servers: stdio over an in-memory
@@ -17,11 +20,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
-import type {
-  IAbapConnection,
-  IAbapRequestOptions,
-  IAdtWireResponse,
-} from '@mcp-abap-adt/interfaces-adt-connection';
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -30,7 +29,6 @@ import * as z from 'zod';
 import { StreamableHttpServer } from '../../../../server-runtime/src/http/StreamableHttpServer';
 import type { IDestinations } from '../../../../server-runtime/src/stdio/auth/IAuthBrokerFactory';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
-import { abapGitServed } from '../../../lib/abapGit/availability';
 import { notifyConnectionResetListeners } from '../../../lib/connectionEvents';
 import type { HandlerEntry } from '../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
@@ -51,7 +49,16 @@ const SERVED_DISCOVERY =
   '<app:collection href="/sap/bc/adt/abapgit/externalrepoinfo"/>' +
   '</app:workspace></app:service>';
 
+/** The abapGit workspace listed without the repositories collection: not served. */
 const UNSERVED_DISCOVERY =
+  '<?xml version="1.0" encoding="utf-8"?><app:service xmlns:app="http://www.w3.org/2007/app" xmlns:atom="http://www.w3.org/2005/Atom"><app:workspace>' +
+  '<atom:title>abapGit Repositories</atom:title>' +
+  '<app:collection href="/sap/bc/adt/abapgit/externalrepoinfo"/>' +
+  '</app:workspace><app:workspace><app:collection href="/sap/bc/adt/activation"/>' +
+  '</app:workspace></app:service>';
+
+/** No abapGit workspace listed: the map knows nothing of abapGit. */
+const SILENT_DISCOVERY =
   '<?xml version="1.0" encoding="utf-8"?><app:service xmlns:app="http://www.w3.org/2007/app"><app:workspace>' +
   '<app:collection href="/sap/bc/adt/activation"/>' +
   '</app:workspace></app:service>';
@@ -171,14 +178,6 @@ async function called(client: Client, name: string) {
   return { isError: result.isError === true, text };
 }
 
-async function until(done: () => boolean, limitMs = 10_000): Promise<void> {
-  const end = Date.now() + limitMs;
-  while (!done()) {
-    if (Date.now() > end) throw new Error('the condition never held');
-    await new Promise((resolve) => setTimeout(resolve, 2));
-  }
-}
-
 let previousType: string | undefined;
 beforeEach(() => {
   previousType = process.env.SAP_SYSTEM_TYPE;
@@ -260,22 +259,33 @@ describe('stdio: abapGit always listed, served by the system’s discovery read 
     }
   });
 
-  it('a failed discovery refuses the call, keeps nothing, and is read again next time', async () => {
+  it('a failed logon read: the map knows nothing, the call goes on, and no call reads the discovery', async () => {
     const standIn = await adtStandIn();
     standIn.answer(isDiscoveryRead, 500);
     const s = await stdio(standIn);
     try {
-      const refused = await called(s.client, ABAPGIT_TOOL);
-      assert.match(refused.text, /abapgit_not_served/);
-      // The logon's read failed and kept nothing, so the call reads again.
-      assert.equal(discoveryReads(standIn), 2);
-      standIn.respond(isDiscoveryRead, () => ({
-        status: 200,
-        text: SERVED_DISCOVERY,
-      }));
-      const served = await called(s.client, ABAPGIT_TOOL);
-      assert.equal(served.text, 'abapgit');
-      assert.equal(discoveryReads(standIn), 3);
+      for (const _ of [1, 2]) {
+        const answer = await called(s.client, ABAPGIT_TOOL);
+        assert.equal(answer.isError, false, answer.text);
+        assert.equal(answer.text, 'abapgit');
+      }
+      // The logon's read alone; neither call read the discovery.
+      assert.equal(discoveryReads(standIn), 1);
+      assert.equal(standIn.requests.filter(isProbe).length, 2);
+    } finally {
+      await s.close();
+      await standIn.close();
+    }
+  });
+
+  it('a discovery listing no abapGit workspace: unknown, the call goes on', async () => {
+    const standIn = await adtStandIn();
+    standIn.body(isDiscovery, SILENT_DISCOVERY);
+    const s = await stdio(standIn);
+    try {
+      const answer = await called(s.client, ABAPGIT_TOOL);
+      assert.equal(answer.text, 'abapgit');
+      assert.equal(discoveryReads(standIn), 1);
     } finally {
       await s.close();
       await standIn.close();
@@ -422,67 +432,3 @@ for (const [transport, session] of [
     });
   });
 }
-
-/** A connection whose discovery reads wait until `release()`, counted. */
-function heldDiscovery() {
-  let reads = 0;
-  const waiting: Array<() => void> = [];
-  const connection: IAbapConnection = {
-    async connect() {},
-    async getBaseUrl() {
-      return 'https://sap.example.invalid';
-    },
-    getSessionId() {
-      return null;
-    },
-    setSessionType() {},
-    async makeAdtRequest<T = unknown, D = unknown>(
-      _options: IAbapRequestOptions,
-    ): Promise<IAdtWireResponse<T, D>> {
-      reads += 1;
-      await new Promise<void>((resolve) => waiting.push(resolve));
-      // A recorded body is text; `T` is the caller's view of it.
-      return {
-        data: SERVED_DISCOVERY as T,
-        status: 200,
-        statusText: 'OK',
-        headers: {},
-      };
-    },
-  };
-  return {
-    connection,
-    reads: () => reads,
-    release: () => {
-      for (const resolve of waiting.splice(0)) resolve();
-    },
-  };
-}
-
-describe('one discovery read in flight per system key', () => {
-  const SYSTEM = JSON.stringify(['http', 'https://sap.example.invalid', '100']);
-
-  it('two concurrent cold lookups share one request', async () => {
-    const sap = heldDiscovery();
-    const first = abapGitServed(sap.connection, SYSTEM);
-    const second = abapGitServed(sap.connection, SYSTEM);
-    await until(() => sap.reads() >= 1);
-    sap.release();
-    assert.deepEqual(await Promise.all([first, second]), [true, true]);
-    assert.equal(sap.reads(), 1);
-  });
-
-  it('a reset while a read is in flight: that read fills nothing, the next lookup reads again', async () => {
-    const sap = heldDiscovery();
-    const before = abapGitServed(sap.connection, SYSTEM);
-    await until(() => sap.reads() === 1);
-    notifyConnectionResetListeners();
-    sap.release();
-    assert.equal(await before, true);
-    const after = abapGitServed(sap.connection, SYSTEM);
-    await until(() => sap.reads() === 2);
-    sap.release();
-    assert.equal(await after, true);
-    assert.equal(sap.reads(), 2);
-  });
-});

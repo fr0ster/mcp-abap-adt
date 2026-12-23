@@ -13,6 +13,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { CallAnswer } from '../../../embeddable/admission/admitAndExecute';
 import {
+  capabilitiesJson,
+  UNKNOWN_CAPABILITIES,
+} from '../../../lib/capabilities/capabilityMap';
+import {
   childEndedWords,
   MALFORMED_CHILD_MESSAGE_WORDS,
 } from '../../../lib/scriptRuns/run';
@@ -25,6 +29,9 @@ import {
   turns,
   until,
 } from './runHarness';
+
+/** What a start tells `mcp.capabilities()` where no discovery was adopted. */
+const NO_CAPABILITIES = capabilitiesJson(UNKNOWN_CAPABILITIES);
 
 /** A call as the run's context received it: its signal, its answer held by the case. */
 interface HeldCall {
@@ -403,6 +410,7 @@ describe('a script run ends', () => {
       rfc: { connected: false, modules: [] },
       temporaryObjects: { allowed: false, package: '', prefix: '' },
       writes: false,
+      capabilities: NO_CAPABILITIES,
     });
     const bounded = stand({ parallelCalls: 3 });
     const b = await running(bounded);
@@ -413,6 +421,7 @@ describe('a script run ends', () => {
       rfc: { connected: false, modules: [] },
       temporaryObjects: { allowed: false, package: '', prefix: '' },
       writes: false,
+      capabilities: NO_CAPABILITIES,
     });
   });
 

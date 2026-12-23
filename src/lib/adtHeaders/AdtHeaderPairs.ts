@@ -5,7 +5,9 @@
  * - **Discovered at logon.** What the system's discovery decides
  *   (`discoveredPairs.ts`), adopted when a connection to it logs on
  *   (`adopt`). The port also answers the class type it read (`classType`),
- *   and the owner whether it lists a collection (`listed`, abapGit's).
+ *   and the owner whether it lists a collection (`listed`, abapGit's) and
+ *   what the system serves (`capabilities`, the capability map, built once
+ *   with the pairs from the same read).
  * - **Corrected.** What a system answered `406`/`415` to, corrected
  *   (`withAdtHeaders`), and kept for the next call of the same operation on
  *   the same system.
@@ -19,6 +21,11 @@
  * instances); no module state.
  */
 import type { IAdtHeaders } from '@mcp-abap-adt/interfaces-adt';
+import {
+  type CapabilityMap,
+  capabilityMap,
+  UNKNOWN_CAPABILITIES,
+} from '../capabilities/capabilityMap';
 import { type AdtOperation, DEFAULT_ADT_HEADERS } from './defaultPairs';
 import {
   discoveredClassType,
@@ -50,6 +57,7 @@ interface SystemPairs {
         readonly discovery: SystemDiscovery;
         readonly pairs: ReadonlyMap<AdtOperation, IAdtHeaders>;
         readonly classType: string | undefined;
+        readonly capabilities: CapabilityMap;
       }
     | undefined;
 }
@@ -79,6 +87,7 @@ function adoptInto(state: SystemPairs, discovery: SystemDiscovery): void {
     discovery,
     pairs: discoveredPairs(discovery),
     classType: discoveredClassType(discovery),
+    capabilities: capabilityMap(discovery),
   };
 }
 
@@ -106,6 +115,19 @@ export class AdtHeaderPairs {
     return this.bySystem
       .get(system)
       ?.discovered?.discovery.accepts.has(collection);
+  }
+
+  /**
+   * The capability map of the system named `system`: built from the
+   * discovery adopted for it, every capability `unknown` when none was. It
+   * reads; it makes no port. Destinations to one system share it, whatever
+   * their credentials: the key is the system's.
+   */
+  capabilities(system: string): CapabilityMap {
+    return (
+      this.bySystem.get(system)?.discovered?.capabilities ??
+      UNKNOWN_CAPABILITIES
+    );
   }
 
   /**

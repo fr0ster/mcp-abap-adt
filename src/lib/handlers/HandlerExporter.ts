@@ -18,7 +18,7 @@ import {
   type ApprovedEndpointConfig,
   parseApprovedEndpoints,
 } from '../abapGit/approvedEndpoints.js';
-import { abapGitServed } from '../abapGit/availability.js';
+import { abapGitServedIn } from '../abapGit/availability.js';
 import { deniedActionIn } from '../abapGit/deniedAction.js';
 import { endpointsOfCall } from '../abapGit/endpointSources.js';
 import { isAbapGitTool } from '../abapGit/tools.js';
@@ -39,6 +39,7 @@ import {
   type ToolProfile,
   toolAccess,
 } from '../access/toolAccess.js';
+import { AdtHeaderPairs } from '../adtHeaders/AdtHeaderPairs.js';
 import {
   NO_RUN_CONNECTION_SOURCE_WORDS,
   ServerRefusal,
@@ -50,6 +51,10 @@ import {
   withoutBackgroundParameter,
 } from '../backgroundRuns/tools.js';
 import { partsPerEnvelopeOf } from '../batch/phases.js';
+import {
+  type CapabilityMap,
+  UNKNOWN_CAPABILITIES,
+} from '../capabilities/capabilityMap.js';
 import {
   readOnlyHintAnnotations,
   readOnlyHintOption,
@@ -577,8 +582,9 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * `getHandlerEntries()`, the tools `registerOnServer()` registers, and a
    * script run's calls through either — every call is admitted as the
    * server admits it (`admitAbapGitCall`, the same steps in the same order:
-   * the raw refusals, the system's discovery listing
-   * `/sap/bc/adt/abapgit/repos` (else `abapgit_not_served`), the repository
+   * the raw refusals, the system's capability map (`adtHeaderPairs`; refused
+   * `abapgit_not_served` only where it reads `abapgit/repos` not served,
+   * no discovery read by the exporter), the repository
    * pre-read, the package check through `accessChecks`, the run-log
    * pairing, the endpoint binding with `abapGitEndpoints`), on the call's
    * connection and before the handler runs; a refused call sends nothing
@@ -709,6 +715,17 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    */
   scriptWrites?: boolean | undefined;
   /**
+   * The owner of the request header pairs and the capability maps, by
+   * system (`AdtHeaderPairs`): the host's, the one it gives its servers
+   * (`BaseMcpServer`'s `adtHeaderPairs`). Every handed-out call and every
+   * script run (`mcp.capabilities()`) reads the capability map of its
+   * system there, by `exporterSystemKey` — the map built from the discovery
+   * a server's logon to that system read. The exporter itself logs on to
+   * nothing and reads no discovery: a system no server logged on to, or no
+   * owner given, has every capability `unknown`.
+   */
+  adtHeaderPairs?: AdtHeaderPairs | undefined;
+  /**
    * Read-only resources served beside the store (spec §1): each provider's
    * entries are listed by `ListResources` after the store's, a URI under
    * its prefix is read from it — a provider `script` entry runs by its URI
@@ -790,6 +807,8 @@ export class HandlerExporter {
   private readonly allowTemporaryObjects: boolean;
   /** What `mcp.writes` tells a script run (`scriptWrites`). */
   private readonly scriptWrites: boolean;
+  /** The host's owner of the capability maps (`adtHeaderPairs`), else one of its own. */
+  private readonly adtHeaderPairs: AdtHeaderPairs;
   private readonly connectionType: 'http' | 'rfc' | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
   private readonly lineMatchStrategy: LineMatchStrategy | undefined;
@@ -849,6 +868,7 @@ export class HandlerExporter {
     this.systemType = options?.systemType;
     this.allowTemporaryObjects = options?.allowTemporaryObjects === true;
     this.scriptWrites = options?.scriptWrites === true;
+    this.adtHeaderPairs = options?.adtHeaderPairs ?? new AdtHeaderPairs();
     this.connectionType = options?.connectionType;
     this.systemContextResolver = options?.systemContextResolver ?? null;
     this.systemContextRules = options?.systemContextRules ?? null;
@@ -1625,6 +1645,9 @@ export class HandlerExporter {
               this.systemType,
             ),
             writes: this.scriptWrites,
+            // What `mcp.capabilities()` answers: the map of the system the
+            // starting connection reaches (the caller's), as its calls see it.
+            capabilities: this.adtHeaderPairs.capabilities(resolved.system),
             // The run's answer is placed in the store the resource tools
             // reach, under the session this run is started in.
             ...(resources !== undefined
@@ -1757,7 +1780,13 @@ export class HandlerExporter {
             // The last step before the handler: a stop during the
             // resolution or an access check never invokes it.
             throwIfRequestAborted(requestSignal);
-            return original(this.withStrategies(context), args);
+            return original(
+              {
+                ...this.withStrategies(context),
+                capabilities: await this.capabilitiesOf(context.connection),
+              },
+              args,
+            );
           },
         );
       },
@@ -1768,7 +1797,8 @@ export class HandlerExporter {
    * One abapGit call on the exporter's own paths: admitted as the server
    * admits it (`admitAbapGitCall`, spec §4.3–§4.5, §5.1) on the call's
    * connection — the raw steps again, availability by the system's
-   * discovery (kept by its system key, `exporterSystemKey`), the R1
+   * capability map (the host's owner's, `adtHeaderPairs`, by
+   * `exporterSystemKey`; no discovery read), the R1
    * pre-read, the package check through `accessChecks`, the run-log
    * pairing, the endpoint binding with `abapGitEndpoints` — then the
    * handler, given the admission as `abapGitAdmission` (one the caller's
@@ -1789,11 +1819,7 @@ export class HandlerExporter {
         ...this.abapGitRawContext(),
         connection: async () => context.connection,
         served: async (connection) =>
-          abapGitServed(
-            connection,
-            await exporterSystemKey(connection),
-            logger,
-          ),
+          abapGitServedIn(await this.capabilitiesOf(connection)),
         endpoints: () => endpointsOfCall(this.abapGitEndpoints),
         accessChecks: this.access?.checks,
         packageReader: () =>
@@ -1832,6 +1858,23 @@ export class HandlerExporter {
    * with the exporter's `logger` when one was given (the embedder's
    * context logger otherwise).
    */
+  /**
+   * The capability map of the system `connection` reaches: the host's
+   * owner's, by `exporterSystemKey`; every capability `unknown` where no key
+   * can be named or no discovery was adopted. It sends nothing.
+   */
+  private async capabilitiesOf(
+    connection: IAbapConnection | undefined,
+  ): Promise<CapabilityMap> {
+    const system =
+      connection === undefined
+        ? undefined
+        : await exporterSystemKey(connection);
+    return system === undefined
+      ? UNKNOWN_CAPABILITIES
+      : this.adtHeaderPairs.capabilities(system);
+  }
+
   private withStrategies(context: HandlerContext): HandlerContext {
     const {
       sapAnswerStrategy: _sap,

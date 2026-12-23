@@ -71,6 +71,30 @@ describe('the wire reads whether a start writes', () => {
   });
 });
 
+describe('the wire reads the capability map of a start', () => {
+  const start = (capabilities: unknown): unknown => ({
+    type: 'start',
+    script: 'return 1;',
+    parallelCalls: 1,
+    capabilities,
+  });
+
+  it('a JSON object is read as it is', () => {
+    const map = { 'oo/classrun': { state: 'not-served' } };
+    assert.deepEqual(readParentMessage(start(map)), start(map));
+  });
+
+  it('anything but a JSON object is malformed', () => {
+    for (const capabilities of ['{}', 1, null, []]) {
+      assert.equal(
+        readParentMessage(start(capabilities)),
+        undefined,
+        String(capabilities),
+      );
+    }
+  });
+});
+
 describe('the wire reads the temporary objects of a start', () => {
   const start = (temporaryObjects: unknown): unknown => ({
     type: 'start',

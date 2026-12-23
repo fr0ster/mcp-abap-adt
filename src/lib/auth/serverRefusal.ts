@@ -85,6 +85,7 @@ export type ServerRefusalCode =
   | 'abapgit_endpoint_refused'
   | 'abapgit_not_admitted'
   | 'support_read_not_served'
+  | 'capability_not_served'
   | AccessRefusalCode;
 
 /**
@@ -642,6 +643,7 @@ type WordedCode =
   | 'envelope_limit'
   | 'envelope_not_recordable'
   | 'envelope_node_structure'
+  | 'capability_not_served'
   | AccessRefusalCode;
 
 /**
@@ -780,7 +782,8 @@ export class ServerRefusal extends Error {
    * `batch_parts_mismatch` in `batchPartsMismatchWords` or
    * `batchMorePartsWords`; `envelope_limit` in `envelopeLimitWords`,
    * `envelope_not_recordable` in `envelopeNotRecordableWords`,
-   * `envelope_node_structure` in `envelopeNodeStructureWords`; an access
+   * `envelope_node_structure` in `envelopeNodeStructureWords`;
+   * `capability_not_served` in `capabilityNotServedWords`; an access
    * refusal in `accessRefusalWords`.
    */
   constructor(code: WordedCode, words: string);
@@ -826,6 +829,7 @@ export class ServerRefusal extends Error {
               code === 'envelope_limit' ||
               code === 'envelope_not_recordable' ||
               code === 'envelope_node_structure' ||
+              code === 'capability_not_served' ||
               code === 'package_not_allowed' ||
               code === 'package_tree_unreadable' ||
               code === 'request_not_allowed' ||

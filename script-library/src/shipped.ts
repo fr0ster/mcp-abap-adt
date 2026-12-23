@@ -29799,6 +29799,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * @calls WriteResource
  * @route sql: tool GetSqlQuery
  * @kind onprem
+ * @needs datapreview/freestyle
  * @tables CROSS, D010INC
  * @set core
  * @group workaround
@@ -33101,6 +33102,7 @@ return {
  * @calls WriteResource
  * @route sql: tool GetSqlQuery
  * @kind onprem
+ * @needs datapreview/freestyle
  * @tables E070, SMODILOG, TADIR
  * @set core
  * @group workaround
@@ -37780,6 +37782,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * @calls WriteResource
  * @route sql: tool HandlerGetData
  * @kind onprem
+ * @needs datapreview/freestyle
  * @tables CROSS, D010INC
  * @set compact
  * @group workaround
@@ -41147,6 +41150,7 @@ return {
  * @calls WriteResource
  * @route sql: tool HandlerGetData
  * @kind onprem
+ * @needs datapreview/freestyle
  * @tables E070, SMODILOG, TADIR
  * @set compact
  * @group workaround

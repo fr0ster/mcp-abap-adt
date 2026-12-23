@@ -2885,7 +2885,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlongtext-read-only-system"></a>
 #### GetLongText (Read-Only / System)
-**Description:** [read-only] Reads SAPscript texts by object, name or pattern, ID and language: each header and its lines; a text the decoder refuses comes first, with its key and reason.
+**Description:** [read-only] Reads SAPscript texts by object, name or pattern, ID and language, each with its header; a text the decoder refuses comes first, with its key and reason.
 
 **Source:** `src/handlers/system/readonly/handleGetLongText.ts`
 

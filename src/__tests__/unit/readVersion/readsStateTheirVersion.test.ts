@@ -249,6 +249,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   GetProgramVersionSource:
     'reads the version list, or a listed version by its own address',
   GetSqlQuery: 'reads data through the data preview',
+  GetLongText: 'reads data through the data preview',
   GetStructureVersionDiff:
     'reads the version list, or a listed version by its own address',
   GetStructureVersions:

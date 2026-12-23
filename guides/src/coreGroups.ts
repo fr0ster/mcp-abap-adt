@@ -223,7 +223,6 @@ export const CORE_GROUP_TOOLS: Readonly<Record<ToolGroup, readonly string[]>> =
       ...ACTIVATION,
       'GetTableContents',
       'GetSqlQuery',
-      'GetLongText',
       'GetTableVersions',
       'GetTableVersionSource',
       'GetTableVersionDiff',
@@ -243,6 +242,7 @@ export const CORE_GROUP_TOOLS: Readonly<Record<ToolGroup, readonly string[]>> =
       'DeleteDataElement',
       'DeleteDomain',
     ],
+    texts: ['GetLongText'],
     rap: [
       'GetBehaviorDefinition',
       'GetBehaviorImplementation',

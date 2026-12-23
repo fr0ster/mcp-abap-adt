@@ -114,7 +114,8 @@ function ownMembers(tool: string): ReadonlySet<string> {
     ...(narrowing?.values('onprem') ?? []),
     ...(narrowing?.values('cloud') ?? []),
     ...(narrowing?.actions ?? []),
-    ...(tool === 'HandlerGetData' ? ['table'] : []),
+    // HandlerGetData's unnamed modes: the table read and the long-text read.
+    ...(tool === 'HandlerGetData' ? ['table', 'text'] : []),
   ]);
 }
 

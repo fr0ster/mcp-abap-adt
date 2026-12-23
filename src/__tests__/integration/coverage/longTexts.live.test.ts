@@ -6,9 +6,8 @@
  * from `STXH` and `STXL` and decodes it here; its lines must be those, line
  * for line, and its header must carry the key asked.
  *
- * One case per text: a text the system does not hold (a form of one
- * system, a standard text a system does not ship) is logged and passed
- * over. The fixture cut into several rows by us (`…_SPLIT.json`) is the
+ * One case per text. The fixtures were recorded on the on-premise system
+ * this suite runs on, so a text not returned fails its case. The fixture cut into several rows by us (`…_SPLIT.json`) is the
  * same text as `TEXT_EDI_RECHNUNG_ST_D`, so it has no live case of its own.
  *
  * Compact `HandlerGetData` with `text_object` reads one of them through the
@@ -23,7 +22,7 @@ import { longTextFixture } from '../../helpers/longTextPreview';
 import { liveCall, liveSuite } from '../helpers/live';
 import { member, payloadOf, succeeded } from './ownObjects';
 
-/** The answer read for `fixture` holds its lines as RFC_READ_TEXT gave them, where the system holds it. */
+/** The answer read for `fixture` holds its one text, its lines as RFC_READ_TEXT gave them. */
 function readsAsRfc(
   fixture: string,
   raw: Parameters<typeof succeeded>[1],
@@ -34,10 +33,8 @@ function readsAsRfc(
   assert.equal(member(payload, 'unread'), undefined, answer.text);
   const texts = member(payload, 'texts');
   assert.ok(Array.isArray(texts), answer.text.slice(0, 500));
-  if (texts.length === 0) {
-    console.log(`[longTexts] ${fixture}: not held by this system`);
-    return;
-  }
+  // The fixtures were recorded on the on-premise system the suite runs on:
+  // a text not returned is a selection that went wrong, never skipped.
   assert.equal(texts.length, 1, answer.text.slice(0, 500));
   const [text] = texts;
   assert.equal(member(text, 'name'), key.TDNAME);

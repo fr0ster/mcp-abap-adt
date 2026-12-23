@@ -138,6 +138,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     ),
     { tool: 'HandlerGetData' },
   ],
+  texts: [{ tool: 'HandlerGetData' }],
   rap: [
     ...objectTools(
       [

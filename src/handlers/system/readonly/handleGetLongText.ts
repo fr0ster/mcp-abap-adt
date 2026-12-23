@@ -46,8 +46,9 @@ import type { SqlPreview } from '../../../lib/strategies/sqlPreview';
 
 /**
  * The largest row count the data preview accepts (measured on the BTP ABAP
- * environment, 2026-11-27: 2147483646 accepted, 2147483647 refused): SAP's
- * bound, so the caller's selection alone decides what is read.
+ * environment, 2026-11-27: 2147483646 accepted, 2147483647 refused; and on
+ * premise, 2026-12-24: the long-text live run read with it): SAP's bound, so
+ * the caller's selection alone decides what is read.
  */
 export const LARGEST_ROW_COUNT = 2147483646;
 
@@ -86,7 +87,7 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      'Reads SAPscript texts by object, name or pattern, ID and language: each header and its lines; a text the decoder refuses comes first, with its key and reason.',
+      'Reads SAPscript texts by object, name or pattern, ID and language, each with its header; a text the decoder refuses comes first, with its key and reason.',
     ),
   }),
   inputSchema: z.object({
@@ -113,7 +114,7 @@ export const TOOL_DEFINITION = {
 
 type GetLongTextArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
-/** The selection as sent: object, ID and language upper-cased, the name as given. */
+/** The selection as sent: object and ID upper-cased, the name and the language key as given. */
 interface Selection {
   readonly object: string;
   readonly name: string;
@@ -312,10 +313,14 @@ export function longTextAnswer(
   };
 }
 
-/** The selection of `args`: object, ID and language upper-cased; a blank ID or language not given. */
+/**
+ * The selection of `args`: object and ID upper-cased; the language key as
+ * stored, trimmed only — SAP's internal keys (T002-SPRAS) are of either
+ * case (`i` Indonesian, `I` Italian); a blank ID or language not given.
+ */
 function selectionOf(args: GetLongTextArgs): Selection {
   const id = args.id?.trim().toUpperCase();
-  const language = args.language?.trim().toUpperCase();
+  const language = args.language?.trim();
   return {
     object: args.object.trim().toUpperCase(),
     name: args.name.trim(),

@@ -24,6 +24,7 @@ export const GROUP_OBJECTS: Readonly<Record<ToolGroup, readonly string[]>> = {
     'type-group',
     'message-class',
   ],
+  texts: ['text'],
   rap: ['rap'],
   package: ['package'],
   transport: ['transport'],

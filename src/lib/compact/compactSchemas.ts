@@ -3990,7 +3990,7 @@ const MAX_ROWS_UNLESS_TEXT = {
     .number()
     .optional()
     .describe(
-      'Most records to read, required for a table or SQL read (not read for texts). SAP refuses 0, and the largest count it accepts is 2147483646.',
+      'Most records to read, required for a table or SQL read, refused beside text_object. SAP refuses 0, and the largest count it accepts is 2147483646.',
     ),
 };
 
@@ -4003,7 +4003,7 @@ const TEXT_FIELDS = {
     .string()
     .optional()
     .describe(
-      `Reads SAPscript texts as GetLongText does, in place of a table or SQL read. ${LONG_TEXT_SHAPE.object.description ?? ''}`,
+      `Reads SAPscript texts as GetLongText does, in place of a table or SQL read: every text whole, max_rows refused beside it and detail read by the table and SQL reads only. ${LONG_TEXT_SHAPE.object.description ?? ''}`,
     ),
   text_name: z
     .string()
@@ -4058,6 +4058,17 @@ function oneDataRead(
         path: ['text_name'],
       });
     }
+    // The long-text read answers every row, as GetLongText does: a count
+    // beside it would be dropped. (`detail` has a default, so a level cannot
+    // be told from none here; `text_object`'s description says it.)
+    if (args.max_rows !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'text_object reads every text whole: give max_rows only to a table or SQL read',
+        path: ['max_rows'],
+      });
+    }
     return;
   }
   if (
@@ -4074,7 +4085,8 @@ function oneDataRead(
   if (!stated(args.sql_query) && !stated(args.object_name)) {
     ctx.addIssue({
       code: 'custom',
-      message: 'object_name, sql_query or text_object is required',
+      message:
+        'object_name or sql_query is required (or text_object for SAPscript texts)',
       path: ['object_name'],
     });
   }

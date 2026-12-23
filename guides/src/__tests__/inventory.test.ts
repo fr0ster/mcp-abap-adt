@@ -41,6 +41,7 @@ const TOOL_HINTS = [
   'tools/function',
   'tools/cds',
   'tools/ddic',
+  'tools/texts',
   'tools/rap',
   'tools/package',
   'tools/transport',

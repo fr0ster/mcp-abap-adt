@@ -23,8 +23,11 @@
  * 2. **The header**, in the first row only: `FF`, the version, the code
  *    page as four ASCII digits at bytes 8–11, the length of the
  *    decompressed data as a little-endian 32-bit integer at 16–19, then the
- *    LZH marker `12 1F 9D 02` at 20–23. Measured: version `06` with code
- *    page `4103` (UTF-16LE), and version `05` with `1100` (Latin-1).
+ *    LZH marker `12 1F 9D 02` at 20–23. Measured and read: version `06`
+ *    with code page `4103` (UTF-16LE). Version `05` with `1100` (Latin-1)
+ *    has its layout written below from the format description and one
+ *    sample no second reader confirmed, so its header is refused
+ *    (`version-not-measured`) until a sample is verified and committed.
  * 3. **The compressed stream** from byte 24: read least significant bit
  *    first, its first two bits give how many more bits to skip; after
  *    `2 + that` bits it is plain raw DEFLATE, inflated by node's zlib.
@@ -51,6 +54,7 @@
  * named). Plain code, no regular expression; nothing here throws past its
  * caller — every malformed input is a refusal.
  */
+import { constants as bufferConstants } from 'node:buffer';
 import { inflateRawSync } from 'node:zlib';
 
 /** Why a cluster was not decoded: one fixed reason each. */
@@ -68,6 +72,7 @@ export type ClusterRefusal =
   | 'code-page-not-measured'
   | 'compression-not-measured'
   | 'inflate-failed'
+  | 'declared-length-too-large'
   | 'length-mismatch'
   | 'record-truncated'
   | 'record-not-measured'
@@ -75,6 +80,9 @@ export type ClusterRefusal =
   | 'row-length-mismatch'
   | 'row-count-mismatch'
   | 'deep-table-rows'
+  | 'field-rows-not-one'
+  | 'text-length-odd'
+  | 'packed-digit-not-decimal'
   | 'field-type-not-measured'
   | 'packed-sign-not-measured'
   | 'no-end'
@@ -93,12 +101,15 @@ export const CLUSTER_REFUSAL_WORDS: Readonly<Record<ClusterRefusal, string>> = {
     'a row length (CLUSTR) is longer than the row (CLUSTD) holds',
   'header-truncated': 'the cluster is shorter than its header',
   'not-a-cluster': 'the data does not start as a cluster (FF)',
-  'version-not-measured': 'the cluster version is not one measured (06, 05)',
+  'version-not-measured':
+    'the cluster version is not the one measured (06); 05 is refused until a sample is verified',
   'code-page-not-measured':
     'the cluster code page is not the one measured for its version (06: 4103, UTF-16LE; 05: 1100, Latin-1)',
   'compression-not-measured':
     'the cluster is not compressed the way measured (LZH, 12 1F 9D 02)',
   'inflate-failed': 'the compressed data does not inflate',
+  'declared-length-too-large':
+    'the header declares more decompressed data than one buffer can hold',
   'length-mismatch':
     'the decompressed data is not as long as the header declares',
   'record-truncated': 'a record of the cluster is cut short',
@@ -106,6 +117,11 @@ export const CLUSTER_REFUSAL_WORDS: Readonly<Record<ClusterRefusal, string>> = {
   'record-out-of-order': 'a record of the cluster stands where none is read',
   'row-length-mismatch': 'a row is not as long as its declared fields',
   'row-count-mismatch': 'a table holds another number of rows than it declares',
+  'field-rows-not-one': 'a single field holds another number of rows than one',
+  'text-length-odd':
+    'a character field of a UTF-16 cluster has an odd number of bytes',
+  'packed-digit-not-decimal':
+    'a packed number holds a digit nibble that is not decimal (0-9)',
   'deep-table-rows':
     'a deep table holds rows, which are not read yet (only empty ones were measured)',
   'field-type-not-measured': 'a field has a type not measured',
@@ -221,6 +237,8 @@ export function joinedRows(rows: readonly ClusterRow[]): Decoded<Buffer> {
 const CLUSTER_MARK = 0xff;
 /** The measured versions and the code page each was measured with. */
 export type ClusterVersion = 5 | 6;
+/** The versions whose header is read: those measured against another reader. */
+const MEASURED_VERSIONS: ReadonlySet<number> = new Set([6]);
 const CODE_PAGES: Readonly<Record<ClusterVersion, string>> = {
   6: '4103',
   5: '1100',
@@ -242,7 +260,9 @@ export function clusterHeader(cluster: Buffer): Decoded<ClusterHeader> {
   if (cluster.length < HEADER_LENGTH) return refused('header-truncated');
   if (cluster[0] !== CLUSTER_MARK) return refused('not-a-cluster', 0);
   const byte = cluster[1];
-  if (byte !== 5 && byte !== 6) return refused('version-not-measured', 1);
+  if (byte !== 6 || !MEASURED_VERSIONS.has(byte)) {
+    return refused('version-not-measured', 1);
+  }
   const version: ClusterVersion = byte;
   const codePage = cluster.toString('latin1', 8, 12);
   if (codePage !== CODE_PAGES[version]) {
@@ -288,6 +308,11 @@ export function inflatedCluster(cluster: Buffer): Decoded<InflatedCluster> {
   if (stream.length === 0) return refused('inflate-failed', HEADER_LENGTH);
   // The first two bits say how many more to skip before the DEFLATE data.
   const skip = 2 + ((stream[0] ?? 0) & 0b11);
+  // zlib refuses a `maxOutputLength` above one buffer's size for the
+  // option itself: a declaration that large is its own refusal.
+  if (header.value.length > bufferConstants.MAX_LENGTH) {
+    return refused('declared-length-too-large', 16);
+  }
   let data: Buffer;
   try {
     // The declared length bounds the output: the data's own, not ours.
@@ -479,6 +504,8 @@ function objectAt(
       if (depth > 1) deep = true;
     } else if (marker === ROW_END_DESCRIPTOR) {
       depth -= 1;
+      // A row's end before its begin: the descriptors do not nest.
+      if (depth < 0) return refused('record-out-of-order', p, name);
     } else if ((marker === FIELD || marker === PADDING) && depth <= 1) {
       const typeByte = data[p + 1] ?? 0;
       fields.push({
@@ -536,6 +563,10 @@ function objectAt(
     } else {
       break;
     }
+  }
+  // A single field holds exactly one row (measured: one `BC`, no `BE`/`BF`).
+  if (kind === 'field' && rows.length !== 1) {
+    return refused('field-rows-not-one', p, name);
   }
   if (layout.framed && kind !== 'field') {
     if (p >= data.length) return refused('no-end', p, name);
@@ -614,20 +645,28 @@ function trimmedEnd(text: string): string {
   return text.slice(0, end);
 }
 
-/** A packed number's digits with its decimals, its sign from the last nibble. */
-function packed(bytes: Buffer, decimals: number): FieldValue | undefined {
+/** A packed number's digits with its decimals, its sign from the last nibble; or why it is not one. */
+function packed(
+  bytes: Buffer,
+  decimals: number,
+): FieldValue | 'packed-digit-not-decimal' | 'packed-sign-not-measured' {
   let digits = '';
-  for (const byte of bytes) {
+  for (let i = 0; i < bytes.length; i += 1) {
+    const byte = bytes[i] ?? 0;
     const high = byte >> 4;
     const low = byte & 0x0f;
-    if (high > 9) return undefined;
-    digits += `${high}${low.toString(16)}`;
+    // Every nibble is a digit but the last, which is the sign.
+    if (high > 9 || (i < bytes.length - 1 && low > 9)) {
+      return 'packed-digit-not-decimal';
+    }
+    digits += `${high}${i < bytes.length - 1 ? low : ''}`;
   }
   const sign =
     bytes.length === 0 ? 0x0c : (bytes[bytes.length - 1] ?? 0) & 0x0f;
-  if (sign !== 0x0c && sign !== 0x0d && sign !== 0x0f) return undefined;
-  let number = digits.slice(0, -1);
-  for (const char of number) if (char > '9') return undefined;
+  if (sign !== 0x0c && sign !== 0x0d && sign !== 0x0f) {
+    return 'packed-sign-not-measured';
+  }
+  let number = digits;
   let first = 0;
   while (first < number.length - 1 && number[first] === '0') first += 1;
   number = number.slice(first);
@@ -658,13 +697,16 @@ export function rowValues(
     if (field.padding) continue;
     switch (field.type) {
       case 'C':
-        values.push(trimmedEnd(bytes.toString(encoding)));
-        break;
       case 'D':
       case 'T':
-      case 'N':
-        values.push(bytes.toString(encoding));
+      case 'N': {
+        if (encoding === 'utf16le' && bytes.length % 2 !== 0) {
+          return refused('text-length-odd', undefined, object.name);
+        }
+        const text = bytes.toString(encoding);
+        values.push(field.type === 'C' ? trimmedEnd(text) : text);
         break;
+      }
       case 'X':
         values.push(bytes.toString('hex').toUpperCase());
         break;
@@ -676,8 +718,11 @@ export function rowValues(
         break;
       case 'P': {
         const value = packed(bytes, field.decimals);
-        if (value === undefined) {
-          return refused('packed-sign-not-measured', undefined, object.name);
+        if (
+          value === 'packed-digit-not-decimal' ||
+          value === 'packed-sign-not-measured'
+        ) {
+          return refused(value, undefined, object.name);
         }
         values.push(value);
         break;

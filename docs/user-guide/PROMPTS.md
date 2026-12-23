@@ -310,7 +310,7 @@ Read the logs no tool reads: application log messages (SLG1), through a helper c
 
 #### `workaround-texts`
 
-Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. Step by step, with this server's tools.
+Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents), object documentation and message long texts (SE61); each step names the tool or the helper class that reads it. Step by step, with this server's tools.
 
 - `text` (required): The text to read: a document (its class and object), a message long text (its message class and number) or a SAPscript text (its object, name, ID and language).
 
@@ -394,7 +394,7 @@ Read the logs no tool reads: application log messages (SLG1), through a helper c
 
 #### `workaround-texts-script`
 
-Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. One run of the library script read-documentation.js.
+Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents), object documentation and message long texts (SE61); each step names the tool or the helper class that reads it. One run of the library script read-documentation.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `language` (required): The one-letter SAP language key (E, D, …) the documents and messages are read in; one that names its own language is read in that one.

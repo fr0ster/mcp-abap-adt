@@ -104,7 +104,7 @@ describe('GetLongText reads STXH, then STXL, and decodes the lines', () => {
       object: 'text',
       name: 'EDI_RECHNUNG',
       id: 'st',
-      language: 'e',
+      language: 'E',
     });
     assert.notEqual(answered.isError, true, JSON.stringify(answered));
     assert.equal(bodies.length, 2);
@@ -191,6 +191,17 @@ describe('GetLongText reads STXH, then STXL, and decodes the lines', () => {
       payload.texts.map((t: { name: string }) => t.name),
       ['Z_A1'],
     );
+  });
+
+  it('the language key goes as stored: a lower-case key is not upper-cased', async () => {
+    const { context, bodies } = textConnection([], []);
+    await handleGetLongText(context, {
+      object: 'TEXT',
+      name: 'X',
+      language: ' i ',
+    });
+    const [stxh] = bodies.map(flat);
+    assert.ok(stxh?.includes("AND TDSPRAS = 'i'"), stxh);
   });
 
   it('a quote in a name is doubled in the literal', async () => {
@@ -339,6 +350,11 @@ describe('compact HandlerGetData with text_object reads as GetLongText does', ()
       false,
     );
     assert.equal(parsed({ object_name: 'T000' }).success, false);
+    assert.equal(
+      parsed({ text_object: 'TEXT', text_name: 'X', max_rows: 5 }).success,
+      false,
+    );
+
     assert.equal(parsed({ object_name: 'T000', max_rows: 1 }).success, true);
   });
 

@@ -175,8 +175,13 @@ describe('a malformed input is refused with its reason, nothing thrown', () => {
     };
     assert.equal(reasonOf(changed(0, 0xfe)), 'not-a-cluster');
     assert.equal(reasonOf(changed(1, 0x07)), 'version-not-measured');
-    // Version 05 is measured with code page 1100 only.
-    assert.equal(reasonOf(changed(1, 0x05)), 'code-page-not-measured');
+    // Version 05 (code page 1100) is refused until a sample is verified:
+    // whatever its code page says.
+    assert.equal(reasonOf(changed(1, 0x05)), 'version-not-measured');
+    const v5 = Buffer.from(bytes);
+    v5[1] = 0x05;
+    v5.write('1100', 8, 'latin1');
+    assert.equal(reasonOf([rowOf(v5)]), 'version-not-measured');
     assert.equal(reasonOf(changed(8, 0x31)), 'code-page-not-measured');
     assert.equal(reasonOf(changed(21, 0x00)), 'compression-not-measured');
   });
@@ -188,6 +193,22 @@ describe('a malformed input is refused with its reason, nothing thrown', () => {
     assert.equal(reasonOf([rowOf(copy)]), 'length-mismatch');
     copy.writeUInt32LE(copy.readUInt32LE(16) + 2, 16);
     assert.equal(reasonOf([rowOf(copy)]), 'length-mismatch');
+  });
+
+  it('a zlib bomb: inflation stops at the declared length, refused, nothing past it kept', () => {
+    // 64 MiB of zeros deflate to a few KiB; the header declares 100 bytes.
+    const bomb = clusterAround(Buffer.alloc(64 * 1024 * 1024));
+    bomb.writeUInt32LE(100, 16);
+    const started = process.hrtime.bigint();
+    assert.equal(reasonOf([rowOf(bomb)]), 'length-mismatch');
+    // Bounded by the declaration: refused long before 64 MiB are inflated.
+    assert.ok(process.hrtime.bigint() - started < 2_000_000_000n);
+    // The largest declaration a header holds, over a small stream: refused
+    // as the wrong length, the output only as large as the data.
+    const { bytes } = smallCluster();
+    const declared = Buffer.from(bytes);
+    declared.writeUInt32LE(0xffffffff, 16);
+    assert.equal(reasonOf([rowOf(declared)]), 'length-mismatch');
   });
 
   it('the cluster written here round-trips, so the record cases below test the records alone', () => {
@@ -377,5 +398,149 @@ describe('the same decoder reads the other clusters it is shared by', () => {
     });
     assert.deepEqual(read, f.expected);
     assert.ok(cluster.objects.some((o) => o.kind === 'field'));
+  });
+});
+
+/** A version-6 object header: kind, type, length, the name in UTF-16LE. */
+function objectHeader(
+  kind: number,
+  type: number,
+  length: number,
+  name: string,
+): Buffer {
+  const header = Buffer.alloc(32);
+  header[0] = kind;
+  header[1] = type;
+  header.writeUInt32BE(length, 3);
+  header[11] = name.length;
+  return Buffer.concat([header, Buffer.from(name, 'utf16le')]);
+}
+
+/** A version-6 descriptor of 7 bytes: marker, type, decimals, length. */
+function descriptor(
+  marker: number,
+  type = 0,
+  decimals = 0,
+  length = 0,
+): Buffer {
+  const bytes = Buffer.alloc(7);
+  bytes[0] = marker;
+  bytes[1] = type;
+  bytes[2] = decimals;
+  bytes.writeUInt32BE(length, 3);
+  return bytes;
+}
+
+/** `BE`: a table's row length and row count. */
+function declared(rowLength: number, count: number): Buffer {
+  const bytes = Buffer.alloc(9);
+  bytes[0] = 0xbe;
+  bytes.writeUInt32BE(rowLength, 1);
+  bytes.writeUInt32BE(count, 5);
+  return bytes;
+}
+
+/** `BC` <length> <row> `BD`: one row. */
+function row(bytes: Buffer): Buffer {
+  const head = Buffer.alloc(5);
+  head[0] = 0xbc;
+  head.writeUInt32BE(bytes.length, 1);
+  return Buffer.concat([head, bytes, Buffer.from([0xbd])]);
+}
+
+/** A table `T` of one field of `type`, `length` bytes and `decimals`, holding `rows`. */
+function oneFieldTable(
+  type: number,
+  length: number,
+  rows: readonly Buffer[],
+  decimals = 0,
+): Buffer {
+  return Buffer.concat([
+    objectHeader(0x03, type, length, 'T'),
+    descriptor(0xad),
+    descriptor(0xaa, type, decimals, length),
+    descriptor(0xae),
+    declared(length, rows.length),
+    ...rows.map(row),
+    Buffer.from([0xbf, 0x04]),
+  ]);
+}
+
+/** The cluster `data` decoded, or its refusal's reason. */
+function decodedOf(data: Buffer) {
+  return decodedCluster([rowOf(clusterAround(data))]);
+}
+
+/** The values of every row of the first object of `data`, or the refusal's reason. */
+function firstValues(data: Buffer): unknown {
+  const decoded = decodedOf(data);
+  if (!decoded.ok) return decoded.reason;
+  const [object] = decoded.value.objects;
+  assert.ok(object !== undefined);
+  return object.rows.map((bytes) => {
+    const values = rowValues(object, bytes, decoded.value.version);
+    return values.ok ? values.value : values.reason;
+  });
+}
+
+describe('the records and fields a cluster holds are read only as measured', () => {
+  it('a row end before its begin is out of order', () => {
+    const data = Buffer.concat([
+      objectHeader(0x03, 0, 4, 'T'),
+      descriptor(0xae),
+      descriptor(0xad),
+      descriptor(0xaa, 0, 0, 4),
+      descriptor(0xae),
+      declared(4, 0),
+      Buffer.from([0xbf, 0x04]),
+    ]);
+    const decoded = decodedOf(data);
+    assert.equal(
+      decoded.ok ? 'decoded' : decoded.reason,
+      'record-out-of-order',
+    );
+  });
+
+  it('a single field holds exactly one row', () => {
+    const field = (rows: readonly Buffer[]) =>
+      Buffer.concat([
+        objectHeader(0x01, 0, 4, 'F'),
+        ...rows.map(row),
+        Buffer.from([0x04]),
+      ]);
+    const ab = Buffer.from('AB', 'utf16le');
+    assert.deepEqual(firstValues(field([ab])), [['AB']]);
+    assert.equal(firstValues(field([])), 'field-rows-not-one');
+    assert.equal(firstValues(field([ab, ab])), 'field-rows-not-one');
+  });
+
+  it('a character field of a UTF-16 cluster with an odd number of bytes is refused', () => {
+    assert.deepEqual(
+      firstValues(oneFieldTable(0, 3, [Buffer.from([0x41, 0, 0x42])])),
+      ['text-length-odd'],
+    );
+  });
+
+  it('a lone surrogate is kept as its code unit, and JSON escapes it', () => {
+    const [[value]] = firstValues(
+      oneFieldTable(0, 2, [Buffer.from([0x00, 0xd8])]),
+    ) as [[string]];
+    assert.equal(value, '\ud800');
+    assert.equal(JSON.stringify(value), '"\\ud800"');
+  });
+
+  it('a packed number: digits and sign read, a bad digit and a bad sign each its own reason', () => {
+    assert.deepEqual(
+      firstValues(oneFieldTable(2, 3, [Buffer.from([0x01, 0x23, 0x4d])], 2)),
+      [['-12.34']],
+    );
+    assert.deepEqual(
+      firstValues(oneFieldTable(2, 2, [Buffer.from([0x1a, 0x2c])])),
+      ['packed-digit-not-decimal'],
+    );
+    assert.deepEqual(
+      firstValues(oneFieldTable(2, 2, [Buffer.from([0x12, 0x3e])])),
+      ['packed-sign-not-measured'],
+    );
   });
 });

@@ -320,7 +320,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetInactiveObjects' },
           { tool: 'GetTableContents' },
           { tool: 'GetSqlQuery' },
-          { tool: 'GetLongText' },
           { tool: 'GetTableVersions' },
           { tool: 'GetTableVersionSource' },
           { tool: 'GetTableVersionDiff' },
@@ -340,6 +339,16 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'DeleteDataElement' },
           { tool: 'DeleteDomain' },
         ],
+      },
+      {
+        name: 'tools/texts',
+        title: 'SAPscript texts',
+        description:
+          'Tool hint: SAPscript texts (standard texts, forms, document long texts): read headers and lines.',
+        group: 'texts',
+        head: "# SAPscript texts\n\nSAPscript texts — standard texts (SO10, object TEXT, ID ST), forms (object FORM, ID DEF for the\ndefinition and TXT for the texts) and the long texts of documents — are rows of STXH, their lines\ncompressed in STXL. `GetLongText` selects them by object, name or a pattern with *, ID and language, and\nanswers each text's header and lines; a text it cannot decode is named first, with its key and the reason.\n\nThe language is SAP's one-character key as stored: the keys are of either case.\n\nPitfalls: a text with no rows is named unread; an empty answer means nothing matched the selection.\n",
+        extras: [],
+        entries: [{ tool: 'GetLongText' }],
       },
       {
         name: 'tools/rap',
@@ -4293,19 +4302,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         actions: ['activate'],
         objects: ['type-group'],
       },
-      GetLongText: {
-        groups: ['ddic'],
-        actions: ['read'],
-        objects: [
-          'table',
-          'structure',
-          'domain',
-          'data-element',
-          'table-type',
-          'type-group',
-          'message-class',
-        ],
-      },
       GetTableVersions: {
         groups: ['ddic'],
         actions: ['read'],
@@ -4396,6 +4392,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         actions: ['delete'],
         objects: ['domain'],
       },
+      GetLongText: { groups: ['texts'], actions: ['read'], objects: ['text'] },
       GetBehaviorDefinition: {
         groups: ['rap'],
         actions: ['read'],
@@ -7634,6 +7631,16 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { tool: 'HandlerGetData' },
         ],
+      },
+      {
+        name: 'tools/texts',
+        title: 'SAPscript texts',
+        description:
+          'Tool hint: SAPscript texts (standard texts, forms, document long texts): read headers and lines.',
+        group: 'texts',
+        head: "# SAPscript texts\n\nSAPscript texts — standard texts (SO10, object TEXT, ID ST), forms (object FORM, ID DEF for the\ndefinition and TXT for the texts) and the long texts of documents — are rows of STXH, their lines\ncompressed in STXL. `HandlerGetData` with `text_object` and `text_name` (a pattern with *), and\n`text_id` and `text_language` where known, answers each text's header and lines; a text it cannot\ndecode is named first, with its key and the reason.\n\nThe language is SAP's one-character key as stored: the keys are of either case.\n\nPitfalls: a text with no rows is named unread; an empty answer means nothing matched the selection.\n",
+        extras: [],
+        entries: [{ tool: 'HandlerGetData' }],
       },
       {
         name: 'tools/rap',
@@ -12019,7 +12026,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       HandlerGetData: {
-        groups: ['cds', 'ddic'],
+        groups: ['cds', 'ddic', 'texts'],
         actions: ['read'],
         objects: [
           'cds',
@@ -12030,6 +12037,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           'table-type',
           'type-group',
           'message-class',
+          'text',
         ],
         advice: [
           {

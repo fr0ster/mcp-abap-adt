@@ -734,10 +734,16 @@ const NO_CLASS = 'the server allows no temporary objects';
 /** Why no class runs where the system has no IF_OO_ADT_CLASSRUN: the route is not served there. */
 const NO_CLASS_RUN = 'the system has no IF_OO_ADT_CLASSRUN (SEOCLASS), so no temporary class can run on it: the temporary-class route is not served here';
 
-/** Why no class runs where the system's ADT refused the class creation for want of a handler: the route is not served there. */
-const NO_CLASS_CREATION = "the system's ADT answered the class creation ExceptionContentHandlerNotFound (no handler for the content type this server sends), so no temporary class can be created on it: the temporary-class route is not served here";
+/** How a route the system does not serve is replaced: by the other routes. */
+const NOT_SERVED_HOW = 'none on this system: the headers by the SQL read or RFC_READ_TABLE, the lines by RFC_READ_TEXT';
 
-/** What is known of whether a temporary class can run: undefined until asked; then `{ runs: true }` or `{ why }`. */
+/** Why no class is created where the system's ADT has no handler for the content type the server's class creation sends: a defect of the server's class tools. */
+const CLASS_TOOL_DEFECT = "the server's class creation sent a content type this system's ADT does not accept (ExceptionContentHandlerNotFound): a defect of the server's class tools on this release, so no temporary class is created";
+
+/** How the temporary-class route is opened where the server's class tools are at fault. */
+const CLASS_TOOL_HOW = "only a fix of the server's class tools for this release opens this route here (no option opens it)";
+
+/** What is known of whether a temporary class can run: undefined until asked; then `{ runs: true }` or `{ why, how, toolDefect? }`. */
 let classRun;
 
 /**
@@ -756,7 +762,7 @@ async function classRuns() {
       0,
       'the class-run interface (SEOCLASS)',
     );
-    classRun = read.refused !== undefined || read.rows.length > 0 ? { runs: true } : { why: NO_CLASS_RUN };
+    classRun = read.refused !== undefined || read.rows.length > 0 ? { runs: true } : { why: NO_CLASS_RUN, how: NOT_SERVED_HOW };
   }
   return classRun.runs === true;
 }
@@ -764,8 +770,8 @@ async function classRuns() {
 /** Why no temporary class reads here, or undefined where one may. */
 const classWhy = () => (temporary.allowed ? classRun?.why : NO_CLASS);
 
-/** How the temporary-class route is opened, where an option opens it. */
-const classHow = () => (temporary.allowed ? undefined : HOW.temporary);
+/** How the temporary-class route is opened: an option, or a fix of the server's class tools. */
+const classHow = () => (temporary.allowed ? (classRun?.toolDefect === true ? CLASS_TOOL_HOW : undefined) : HOW.temporary);
 
 /** The words of a class that ran and left a text it was asked for unread: a defect of the class. */
 const CLASS_DEFECT = 'the temporary class ran and wrote nothing of it: a defect of the class';
@@ -853,12 +859,12 @@ function takeClassTexts(written) {
 async function runClass(parts) {
   const name = className('RST');
   const ran = await inClass(name, classSource(name, parts), 'Temporary: reads SAPscript texts');
-  // A create the system's ADT has no handler for wrote nothing: the release serves no class creation.
+  // A create the system's ADT has no handler for wrote nothing: the server's class tools sent what this release does not accept.
   const noCreation = ran.createRefused === true && ran.failure.includes('ExceptionContentHandlerNotFound');
   if (!noCreation) helper = ran.helper;
   if (ran.failed !== undefined) {
-    // Only a create the system's ADT has no handler for tells that no class can be made here; any other failure is the class's.
-    if (noCreation) classRun = { why: `${NO_CLASS_CREATION} (${ran.failure})` };
+    // A create the system's ADT has no handler for is the class tools' defect: no other class is tried. Any other failure is the class's.
+    if (noCreation) classRun = { why: `${CLASS_TOOL_DEFECT} (${ran.failure})`, how: CLASS_TOOL_HOW, toolDefect: true };
     return { failed: ran.failed };
   }
   try {
@@ -1008,10 +1014,8 @@ unreadOf(
   [...found.values()].filter((text) => text.headerUnread !== undefined).map((text) => ({ ...text, ...headerWhy(text.headerUnread) })),
 );
 
-// Where the system cannot run a class, that is said first: the route is not served here.
-if (classRun?.why !== undefined) {
-  unread.unshift({ what: 'the temporary-class route', why: classRun.why, how: 'none on this system: the headers by the SQL read or RFC_READ_TABLE, the lines by RFC_READ_TEXT' });
-}
+// Where no class can run, that is said first: the route not served here, or the server's class tools at fault.
+if (classRun?.why !== undefined) unread.unshift({ what: 'the temporary-class route', why: classRun.why, how: classRun.how });
 
 /** A text as the answer carries it: its key, its header, its lines or why they were not read. */
 function answerOf(text) {

@@ -42,8 +42,10 @@
  *   table read: the key's lines by RFC_READ_TEXT first, then one class for
  *   the headers and the pattern's lines;
  * - the SQL read alone gives no lines: the script is not served there;
- * - where the system has no IF_OO_ADT_CLASSRUN or creates no class, the
- *   temporary-class route is said not served first, with why;
+ * - where the system has no IF_OO_ADT_CLASSRUN (SEOCLASS read), the
+ *   temporary-class route is said not served first; where SEOCLASS is not
+ *   read and the class creation is refused for its content type, the
+ *   server's class tools are named at fault first, their fix as how;
  * - every route that served an object whole answered the same data, field
  *   for field (the order of the routes changes nothing of the result);
  * - compact answers the same data as core on each route; the small answer
@@ -515,19 +517,31 @@ function classCases(
   });
 }
 
-/** The answer of a run where no class can run: the route said not served first, and any class it tried deleted. */
+/**
+ * The answer of a run where no class can run, said first: the route not
+ * served (the system has no IF_OO_ADT_CLASSRUN), or, where SEOCLASS was not
+ * read, the class creation refused for its content type, named as the
+ * server's class tools' defect; any class it tried deleted.
+ */
 function assertNotServed(answer: Ran): void {
   const unread = member(answer.summary, 'unread');
   assert.ok(Array.isArray(unread), JSON.stringify(answer.summary));
   assert.equal(Object.keys(answer.summary as object)[0], 'unread');
   assert.equal(member(unread[0], 'what'), 'the temporary-class route');
-  assert.ok(
-    String(member(unread[0], 'why')).includes(
-      'the temporary-class route is not served here',
-    ),
-    JSON.stringify(unread[0]),
-  );
-  // Every entry says how, the route not served included.
+  const why = String(member(unread[0], 'why'));
+  const how = member(unread[0], 'how');
+  const notServed =
+    why.includes('the temporary-class route is not served here') &&
+    how ===
+      'none on this system: the headers by the SQL read or RFC_READ_TABLE, the lines by RFC_READ_TEXT';
+  const toolDefect =
+    why.startsWith(
+      "the server's class creation sent a content type this system's ADT does not accept (ExceptionContentHandlerNotFound): a defect of the server's class tools on this release",
+    ) &&
+    how ===
+      "only a fix of the server's class tools for this release opens this route here (no option opens it)";
+  assert.ok(notServed || toolDefect, JSON.stringify(unread[0]));
+  // Every entry says how, the first included.
   for (const entry of unread) {
     assert.equal(typeof member(entry, 'how'), 'string', JSON.stringify(entry));
   }

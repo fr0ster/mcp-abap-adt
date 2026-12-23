@@ -1522,9 +1522,11 @@ route refused for one text leaves the others read:
    the lines of each text `RFC_READ_TEXT` answered no line of, or of every text where it is not
    allowed. After a class that failed no other is created. A text the class ran and wrote nothing
    of is named in `unread` as a defect of the class. Where the system has no
-   `IF_OO_ADT_CLASSRUN` (read in `SEOCLASS`; on SAP 7.40, say), or where its ADT answers the class
-   creation `ExceptionContentHandlerNotFound`, the route is not served: no class is created, and
-   `unread` names it first with why. Any other failure of the class, its run included, is the
+   `IF_OO_ADT_CLASSRUN` (read in `SEOCLASS`; on SAP 7.40, say), the route is not served: no class is
+   created, and `unread` names it first with why. Where its ADT answers the class creation
+   `ExceptionContentHandlerNotFound` (the server's class creation sent a content type that release
+   does not accept), no other class is created, and `unread` names first the server's class tools
+   at fault, `how` a fix of those tools. Any other failure of the class, its run included, is the
    class's: the texts it was to read carry its words.
 
 Where no route gives the headers, a text named by its whole key is read by its lines alone, its

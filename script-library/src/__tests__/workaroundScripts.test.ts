@@ -6058,7 +6058,7 @@ for (const set of SETS) {
       assert.deepEqual(classSteps(server), []);
     });
 
-    it('a class creation ADT answers ExceptionContentHandlerNotFound tells the route is not served, said first; no class named, none deleted', async () => {
+    it('a class creation ADT answers ExceptionContentHandlerNotFound is the class tools defect, not a route not served: said first with the fix as its how; no other class, none named', async () => {
       class CreateRefusingServer extends SqlRefusingServer {
         override async answer(
           name: string,
@@ -6095,12 +6095,24 @@ for (const set of SETS) {
       const unread = objectsOf(summary.unread);
       assert.equal(unread[0]?.what, 'the temporary-class route');
       assert.ok(
-        String(unread[0]?.why).includes(
-          'the temporary-class route is not served here',
+        String(unread[0]?.why).startsWith(
+          "the server's class creation sent a content type this system's ADT does not accept (ExceptionContentHandlerNotFound): a defect of the server's class tools on this release",
         ),
         JSON.stringify(unread[0]),
       );
+      assert.equal(
+        unread[0]?.how,
+        "only a fix of the server's class tools for this release opens this route here (no option opens it)",
+      );
+      assert.ok(
+        !JSON.stringify(summary).includes('not served'),
+        JSON.stringify(summary),
+      );
       assert.equal(unread[1]?.what, 'the title, creation and last change');
+      assert.ok(
+        String(unread[1]?.how).includes("a fix of the server's class tools"),
+        JSON.stringify(unread[1]),
+      );
       assert.equal(summary.class_name, undefined);
       assert.equal(
         server.calls.filter((each) => each.name === step.create).length,

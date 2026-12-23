@@ -23,6 +23,7 @@ const KEPT: IAdtHeaders = {
 const keptPort: AdtHeaderPort = {
   pairFor: () => KEPT,
   remember: () => undefined,
+  classType: () => undefined,
 };
 
 /** The `headers` of every setBreakpoints the fake debugger was sent. */

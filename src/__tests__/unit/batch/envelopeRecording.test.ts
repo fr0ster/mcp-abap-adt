@@ -23,7 +23,7 @@ import { InstanceEnvelopes } from '../../../lib/batch/InstanceEnvelopes';
 import { headerContext } from '../../../lib/httpTransport/headerSource';
 import { closeInstance } from '../../../lib/instanceClose';
 import type { InnerRequest, PartAnswer } from '../../helpers/batchEnvelope';
-import { batchStand, payloadOf } from '../../helpers/batchStand';
+import { batchStand, beyondLogon, payloadOf } from '../../helpers/batchStand';
 
 process.env.SAP_SYSTEM_TYPE = 'onprem';
 
@@ -55,7 +55,7 @@ async function stand(options: { stateHandleArgument?: boolean } = {}) {
   const create = async () =>
     payloadOf(await s.call('CreateReadEnvelope')).envelope_handle as string;
   const envelopesSent = () => s.built.flatMap((b) => b.envelopes).length;
-  const directs = () => s.built.flatMap((b) => b.directs).length;
+  const directs = () => s.built.flatMap((b) => beyondLogon(b.directs)).length;
   return { s, owner, create, envelopesSent, directs };
 }
 

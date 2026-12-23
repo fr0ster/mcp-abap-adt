@@ -233,7 +233,7 @@ Refused, with nothing kept:
 
 | Code | When |
 |---|---|
-| `script_owner_unknown` | the SAP user your connection authenticates as cannot be read, so the run's own connection cannot be checked against it |
+| `script_owner_unknown` | SAP names no user for your connection (an HTTP `systeminformation` without one, an RFC logon without a password), so the run's own connection cannot be checked against it; a read that fails — the credential refusing — fails the start with that error instead, and the next start asks again |
 | `script_runs_unavailable` | the server cannot name the system (an embedding application's connection with no URL and no stated system; on an exporter's own paths, no stated system is read at all), or it has no script runs at all |
 | `fresh_connection_unavailable` | on an exporter's own paths: `the run cannot open a connection of its own: the connection is not one the library built and no freshConnection was given; nothing was started` |
 | `script_tool_name_conflict` | an embedding application's own tools name a tool this channel serves: `the embedder's tools name a tool this channel serves; the run did not start` |
@@ -242,79 +242,6 @@ Refused, with nothing kept:
 | `long_session_required` | over Streamable HTTP without a long session's `state_handle`: `open a long session first (SessionOpen, or HandlerSession with action open) and pass its state_handle` |
 | `state_unavailable` | the long session ended while the run was starting |
 | the shutdown refusal | the server's shutdown has begun |
-
-### A run as a task
-
-New in 26.6.0, on stdio and Streamable HTTP. A client that speaks MCP 2026-07-28 and names the tasks extension
-(`io.modelcontextprotocol/tasks`) in the client capabilities of its request's `_meta` gets a
-`RunScript` (compact `HandlerScriptRun`) as an MCP task: the run starts as with `wait: false`, and
-the call answers at once:
-
-```json
-{ "resultType": "task", "taskId": "…", "status": "working", "createdAt": "2026-12-15T09:15:02.118Z",
-  "lastUpdatedAt": "2026-12-15T09:15:02.118Z", "ttlMs": null, "pollIntervalMs": 10000 }
-```
-
-The task id is the run's handle: `GetScriptRun` and `StopScript` take it as they take any handle.
-
-**When a call becomes a task.** Only `RunScript` and `HandlerScriptRun`, only in the 2026-07-28 era,
-and only when the request names the extension. Everything else is the call it was: a request of an
-earlier era (`initialize`), a request that does not name the extension, an explicit `wait: false`
-(its handle answer, as above), `RunScripts` and `HandlerScriptRuns`, a script's own `RunScript`, and
-a start that already ended — stopped or failed while starting, answered with its ended document as
-the waiting call answers it. `server/discover` names the extension only where `RunScript` or
-`HandlerScriptRun` is served; `--protocol legacy` ([CLI options](CLI_OPTIONS.md)) serves no task.
-
-**What `tasks/get` answers.** The task's `status`, its `createdAt` (the run's `started_at`) and
-`lastUpdatedAt` (its `ended_at`, else its `started_at`):
-
-| The run | `status` | Also |
-|---|---|---|
-| `starting`, `running` | `working` | |
-| `finished`, `failed` | `completed` | `result`: exactly the result the waiting call gives, the run's document as `GetScriptRun` answers it — a script's failure is a `failed` run inside a `completed` task |
-| `stopped` (by `StopScript`, a task's cancel, the session's end, the shutdown) | `cancelled` | |
-| discarded by `StopScript` after it ended | `cancelled` | `statusMessage` `The run was discarded by StopScript after it ended; its result is gone.`; no `result` — until the session ends |
-
-The task status `failed` is never used.
-
-**`tasks/cancel`** stops a run that has not ended as `StopScript` does (`stopped_by` `stop`): its
-sub-runs too, and its cleanup logs its connections off. On an ended task it changes nothing and
-discards nothing. **`tasks/update`** changes nothing: no script asks for input. Both answer an
-empty result on the caller's own task.
-
-**A discarded task.** `StopScript` on a task's run that has ended discards the run, as for any
-run (`{ handle, state: "discarded" }`). The server keeps a trace of it for the session — the handle
-and the task's times, never its result — so `tasks/get` answers the task `cancelled`, with the
-status message above and no `result`, and `tasks/cancel` and `tasks/update` acknowledge it, until
-the session ends. The trace is checked like a live run: another session's caller gets the
-not-available answer below. No timer and no limit: it ends with its session. The result itself is
-gone: the 2026-07-28 tasks extension carries a task's result only in `tasks/get`, so there is no
-other place to ask for it.
-
-**Not available.** A task id that is unknown, another session's, or whose session ended is
-answered alike: `-32602` `Failed to retrieve task: Task not found`. Reading and
-cancelling a task asks no access verdict of `GetScriptRun` or `StopScript`: the verdict that
-admitted the starting call covers them.
-
-**Over Streamable HTTP** a task exists only inside a long session: the `tools/call` carries the
-session's `state_handle` (the `x-mcp-state-handle` header or the argument); outside one the call is
-refused `long_session_required`, as every call that would create state, and no task is made. The
-`tasks/*` requests carry the task id alone, in `params.taskId` and the `Mcp-Name` header: no
-`x-sap-*` header and no `state_handle` is needed. The server routes the task id to the long
-session that started the run, and that session alone answers it — like `state_handle`, the task id
-is a bearer value, and no caller is checked. A task whose session closed or ended at the idle bound
-is not available, as an unknown one. Each `tasks/get` counts as a call of its session for the idle
-bound, and none waits for a call of that session in flight.
-
-**Finding a task again.** `GetScriptRun` without a handle (compact `HandlerScriptGet`) lists the
-session's runs, those started as tasks among them.
-
-**No TTL.** `ttlMs` is `null`: the server expires nothing. A task lives as its run's record lives
-([below](#whose-run-and-how-long-it-lives)) — until `StopScript` discards it (its task then answers `cancelled`: "A discarded task" above),
-its session ends, or the server ends. On stdio the client closing its input ends the process, and the shutdown stops every
-run (`host_shutdown`): a client gets no task back after it closed. A cancellation
-(`notifications/cancelled`) of the `tools/call` already answered as a task is ignored: the run
-started without the call's signal, as with `wait: false`.
 
 ### `RunScripts`
 
@@ -530,8 +457,7 @@ An unknown handle and another session's handle get the same answer: `script_run_
 ### A large answer
 
 A script's answer is not always handed to the model whole. Once per run the model started — `RunScript`
-(compact `HandlerScriptRun`), each item of `RunScripts` (`HandlerScriptRuns`), waiting or as a
-task — the server measures the JSON text of the `result` against a threshold, `--script-answer-max-kb`
+(compact `HandlerScriptRun`), each item of `RunScripts` (`HandlerScriptRuns`) — the server measures the JSON text of the `result` against a threshold, `--script-answer-max-kb`
 (default 64 KiB, provisional until measured; [CLI options](CLI_OPTIONS.md),
 [YAML](../configuration/YAML_CONFIG.md): `script-runs.answer-max-kb`). A script that a script runs
 answers its caller whole; only the top run's answer is placed. At or below the threshold the answer is
@@ -1150,19 +1076,30 @@ ended they are refused `state_unavailable` (`the session this run belonged to ha
   session first; another session's handle reads exactly as an unknown one — two sessions of one
   technical SAP user see nothing of each other's runs.
 - **Connection identity is still checked.** At start the server reads the SAP user your
-  connection authenticates as — the user SAP reports for that session, whatever the credential; a
-  responsible stated in a header or the configuration, or the configured `SAP_USERNAME`, does not
-  count. Over HTTP SAP reports it in `systeminformation` (`userName`); a `404` or an answer that
-  names no user (7.40 answers `200` with an empty body) is no user. Over RFC it is the user of the
-  password logon — the destination's user (`SAP_USERNAME`) its credential logs on with, which SAP
-  accepted — upper case, nothing asked of SAP; so 7.40 runs scripts over RFC. An RFC logon without a
-  password (SNC) names no user here: its user is in the RFC connection's attributes, which
-  `@mcp-abap-adt/sap-rfc-lite` and `@mcp-abap-adt/connection` do not expose yet. The user is
-  resolved once per connection and kept beside it by the server instance that holds the
-  connection; later runs, and the check of each run's own connection, read it there.
-  When it cannot be read, `RunScript` is refused (`script_owner_unknown`); the run's own
-  connection must authenticate as the same user (`script_owner_mismatch`). The user identifies the
-  connection; it no longer owns the run.
+  connection authenticates as. A header or a stated responsible never counts.
+  - **Over HTTP** it is the user SAP reports for that session in `systeminformation` (`userName`);
+    the configured `SAP_USERNAME` does not count. A `404`, or an answer that names no user (SAP 7.40
+    answers `200` with an empty body), is no user.
+  - **Over a destination's RFC connection with a password logon** it is the logon user the
+    destination's credential logs on with (`SAP_USERNAME`), which SAP accepted at that logon,
+    upper case; nothing is asked of SAP. So SAP 7.40 runs scripts over a destination's RFC
+    connection.
+  - **Over RFC without a password** (SNC) no user is named: its user is in the RFC connection's
+    attributes, which `@mcp-abap-adt/sap-rfc-lite` and `@mcp-abap-adt/connection` do not expose
+    yet. An embedding application's own connection (one the server did not build) is asked
+    `systeminformation`, whatever its transport, so on SAP 7.40 it names no user either.
+  - The user is resolved once per connection object and kept beside it by the server instance
+    that holds the connection; later runs, and the check of each run's own connection, read it
+    there. It is the connection object's: an application that logs another user on under the same
+    object keeps the first user — give a new user a new connection object.
+
+  When SAP names no user, `RunScript` is refused (`script_owner_unknown`); a read that fails
+  (the credential refusing) fails the start with that error, and the next start asks again. The run's own
+  connection must authenticate as the same user (`script_owner_mismatch`). A run connection the
+  server builds for a destination logs on with the same credential, so over RFC it always matches;
+  the check matters for a connection an application's `freshConnection` returns, which is read as
+  an application's own connection is (above). The user identifies the connection; it no longer
+  owns the run.
 - **16 runs executing at once per long session**, counted from the start until the run ends. A
   kept answer counts nothing: it stays until you discard it with `StopScript` or its long
   session ends.

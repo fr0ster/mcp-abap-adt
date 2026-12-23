@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import { batchNotRecordableWords } from '../../../lib/auth/serverRefusal';
 import * as connectionFactory from '../../../lib/connectionFactory';
-import { batchStand, payloadOf } from '../../helpers/batchStand';
+import { batchStand, beyondLogon, payloadOf } from '../../helpers/batchStand';
 
 // lib/connectionFactory's names replaced on the module that defines them
 // (mock.method; their callers read them at call time); the names not replaced stay real.
@@ -64,7 +64,7 @@ describe('the transport creates in a batch', () => {
         });
         assert.deepStrictEqual(s.owner.opened()?.recorded ?? [], []);
         assert.deepStrictEqual(
-          s.built.map((b) => b.calls.makeAdtRequest.length),
+          s.built.map((b) => beyondLogon(b.calls.makeAdtRequest).length),
           s.built.map(() => 0),
         );
         assert.equal(s.executes.mock.callCount(), 0);

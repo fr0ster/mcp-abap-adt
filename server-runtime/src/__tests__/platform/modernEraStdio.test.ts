@@ -5,17 +5,16 @@
  * `--protocol legacy`, or with `MCP_PROTOCOL=legacy`, no shim is installed
  * and `server/discover` is the SDK's `-32601`.
  *
- * A script run as a task on the same binary (MCP Tasks spec §3, §6, the
- * bench self-check `tasks2-selfcheck.py` ported): `server/discover` names
- * the tasks extension, a `RunScript` naming it is answered as a task,
- * `tasks/get` is polled until `completed` with the run document, an
- * unknown id is `-32602`, the same call without the extension and a
- * legacy `initialize` connection's call wait for their run.
+ * A script run on the same binary: `server/discover` names no extension,
+ * a `RunScript` from a client that lists the tasks extension answers in
+ * its call with the run document, as one without it and a legacy
+ * `initialize` connection's call do; `tasks/get` is a method the server
+ * does not know (`-32601`).
  *
  * The platform part: each era case is a child process of its own
  * (`scenarios/coreStdio.scenario.ts`, the launcher's `main` on that
  * process's stdin and stdout), driven by raw JSON-RPC lines; no SAP
- * system, no destination. The task cases run the launcher in this process
+ * system, no destination. The script cases run the launcher in this process
  * (`launch` on an in-memory transport, the shim installed by `StdioServer`
  * as on stdio): a script run needs the runner's packages, which resolve
  * for an installed server and in the test build, never for a child run
@@ -322,8 +321,8 @@ function documentOf(result: Received): Received {
 
 const SCRIPT = { script: 'return 6 * 7' };
 
-describe('the core stdio launcher in-process (stand-in destination, real runner): a script run as a task (the self-check)', () => {
-  it('modern: discover, a task polled until completed, an unknown id, a call without the extension waits', async () => {
+describe('the core stdio launcher in-process (stand-in destination, real runner): a script run answers in its call', () => {
+  it('modern: discover names no extension, RunScript with and without the tasks extension waits for its run, tasks/get is unknown', async () => {
     const p = await peer();
     try {
       const discovered = resultOf(
@@ -332,53 +331,26 @@ describe('the core stdio launcher in-process (stand-in destination, real runner)
       assert.deepEqual(discovered.supportedVersions, ['2026-07-28']);
       const capabilities = discovered.capabilities;
       assert.ok(typeof capabilities === 'object' && capabilities !== null);
-      assert.deepEqual(Reflect.get(capabilities, 'extensions'), {
-        [TASKS]: {},
-      });
-      const task = resultOf(
-        await p.call('tools/call', {
-          name: 'RunScript',
-          arguments: SCRIPT,
-          _meta: meta(true),
-        }),
-      );
-      assert.equal(task.resultType, 'task', JSON.stringify(task));
-      assert.equal(task.status, 'working');
-      assert.equal(task.ttlMs, null);
-      assert.equal(task.pollIntervalMs, 10000);
-      // Polled as a client does, a short interval in place of its 10 s,
-      // a bounded number of times: a run that never completes fails here.
-      let view: Received = {};
-      for (let poll = 0; poll < 200; poll += 1) {
-        view = resultOf(
-          await p.call('tasks/get', { taskId: task.taskId, _meta: meta(true) }),
+      assert.equal(Reflect.get(capabilities, 'extensions'), undefined);
+      for (const withTasks of [true, false]) {
+        const result = resultOf(
+          await p.call('tools/call', {
+            name: 'RunScript',
+            arguments: SCRIPT,
+            _meta: meta(withTasks),
+          }),
         );
-        if (view.status !== 'working') break;
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        assert.equal(result.resultType, 'complete', JSON.stringify(result));
+        assert.equal('taskId' in result, false, JSON.stringify(result));
+        const document = documentOf(result);
+        assert.equal(document.state, 'finished', JSON.stringify(document));
+        assert.equal(document.result, 42);
       }
-      assert.equal(view.status, 'completed', JSON.stringify(view));
-      assert.equal(view.resultType, 'complete');
-      const result = view.result;
-      assert.ok(typeof result === 'object' && result !== null);
-      const document = documentOf({ ...result });
-      assert.equal(document.handle, task.taskId);
-      assert.equal(document.state, 'finished', JSON.stringify(document));
-      assert.equal(document.result, 42);
       const unknown = await p.call('tasks/get', {
         taskId: 'nope',
         _meta: meta(true),
       });
-      assert.equal(errorCodeOf(unknown), -32602);
-      const blocking = resultOf(
-        await p.call('tools/call', {
-          name: 'RunScript',
-          arguments: SCRIPT,
-          _meta: meta(false),
-        }),
-      );
-      assert.equal(blocking.resultType, 'complete');
-      assert.equal(documentOf(blocking).state, 'finished');
-      assert.equal(documentOf(blocking).result, 42);
+      assert.equal(errorCodeOf(unknown), -32601);
     } finally {
       await p.close();
     }

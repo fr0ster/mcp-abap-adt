@@ -1,9 +1,7 @@
 /**
- * The readers of a 2026-07-28 request's `_meta` (spec §1, §4): the protocol
- * version it claims, and whether its client capabilities name the tasks
- * extension. A `_meta` is a raw JSON-RPC value: anything that is not the
- * expected shape, a throwing getter and a hostile Proxy included, reads as
- * absent.
+ * The readers of a 2026-07-28 request's `_meta` (spec §1): the protocol
+ * version it claims. A `_meta` is a raw JSON-RPC value: anything that is
+ * not the expected shape, a throwing getter included, reads as absent.
  *
  * Runs in the unit suite: plain values, nothing leaves the process.
  */
@@ -13,21 +11,9 @@ import {
   CLIENT_CAPABILITIES_META,
   claimedVersion,
   MODERN_PROTOCOL_VERSION,
-  namesTasksExtension,
   PROTOCOL_VERSION_META,
   SERVER_INFO_META,
-  TASKS_EXTENSION,
 } from '../../../lib/protocol/modern';
-
-/** An object every read of which throws. */
-const throwing = new Proxy(
-  {},
-  {
-    get() {
-      throw new Error('read');
-    },
-  },
-);
 
 describe('the wire constants', () => {
   it('are the 2026-07-28 values', () => {
@@ -41,7 +27,6 @@ describe('the wire constants', () => {
       'io.modelcontextprotocol/clientCapabilities',
     );
     assert.equal(SERVER_INFO_META, 'io.modelcontextprotocol/serverInfo');
-    assert.equal(TASKS_EXTENSION, 'io.modelcontextprotocol/tasks');
   });
 });
 
@@ -75,44 +60,5 @@ describe('claimedVersion', () => {
       },
     };
     assert.equal(claimedVersion(params), undefined);
-  });
-});
-
-describe('namesTasksExtension', () => {
-  it('is true where the client capabilities name the extension', () => {
-    assert.equal(
-      namesTasksExtension({
-        [CLIENT_CAPABILITIES_META]: { extensions: { [TASKS_EXTENSION]: {} } },
-      }),
-      true,
-    );
-  });
-
-  it('is false for empty capabilities', () => {
-    assert.equal(
-      namesTasksExtension({ [CLIENT_CAPABILITIES_META]: {} }),
-      false,
-    );
-  });
-
-  it('is false for extensions that are an array', () => {
-    assert.equal(
-      namesTasksExtension({ [CLIENT_CAPABILITIES_META]: { extensions: [] } }),
-      false,
-    );
-  });
-
-  it('is false for a Proxy whose get throws', () => {
-    assert.equal(namesTasksExtension(throwing), false);
-    assert.equal(
-      namesTasksExtension({ [CLIENT_CAPABILITIES_META]: throwing }),
-      false,
-    );
-    assert.equal(
-      namesTasksExtension({
-        [CLIENT_CAPABILITIES_META]: { extensions: throwing },
-      }),
-      false,
-    );
   });
 });

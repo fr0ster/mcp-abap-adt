@@ -275,6 +275,22 @@ export interface StandOptions {
 }
 
 /**
+ * `requests` without its first, when that is the logon's discovery read
+ * (`GET /sap/bc/adt/discovery`, the first request a connection the server
+ * builds here sends at its logon): what the tools sent on the connection.
+ */
+export function beyondLogon(
+  requests: readonly IAbapRequestOptions[],
+): IAbapRequestOptions[] {
+  const [first, ...rest] = requests;
+  if (first === undefined) return [];
+  return first.method === 'GET' &&
+    first.url.split('?')[0] === '/sap/bc/adt/discovery'
+    ? rest
+    : [first, ...rest];
+}
+
+/**
  * A stand: `createAbapConnection` replaced so every connection the server
  * builds is a fake answered by `options`.
  */

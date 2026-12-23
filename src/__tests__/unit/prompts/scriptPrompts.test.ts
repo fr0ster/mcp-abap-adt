@@ -417,12 +417,16 @@ describe('the per-script analysis prompts', () => {
   });
 
   it('the launch paragraphs say how each client launches the run', () => {
+    // Claude Code's call waits for its run, bounded by its per-tool limit.
     assert.ok(
       LAUNCH_PARAGRAPHS.claude.includes(
-        'Where Claude Code asks for background tasks, the call comes back as an MCP task',
+        'it waits until the run ends and answers with the result',
       ),
     );
-    assert.ok(LAUNCH_PARAGRAPHS.claude.includes('when the task completes'));
+    assert.ok(
+      LAUNCH_PARAGRAPHS.claude.includes("Claude Code's per-tool time limit"),
+    );
+    assert.equal(LAUNCH_PARAGRAPHS.claude.includes('task'), false);
     // The subagent hands the run's answer back as it came, so whoever
     // needs the stored resources knows them, and reads what it was asked to.
     for (const value of ['codex', 'antigravity'] as const) {

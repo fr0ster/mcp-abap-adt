@@ -135,7 +135,7 @@ A 2026-07-28 request carries these headers beside its body, as the binding of th
 |---|---|
 | `MCP-Protocol-Version` | `2026-07-28` |
 | `Mcp-Method` | the body's `method` |
-| `Mcp-Name` | `params.name` of `tools/call` and `prompts/get`, `params.uri` of `resources/read`, `params.taskId` of `tasks/get`, `tasks/update` and `tasks/cancel`; a value that is not plain ASCII as `=?base64?<Base64 of its UTF-8>?=` |
+| `Mcp-Name` | `params.name` of `tools/call` and `prompts/get`, `params.uri` of `resources/read`; a value that is not plain ASCII as `=?base64?<Base64 of its UTF-8>?=` |
 
 A missing or different header is answered `400`, JSON-RPC `-32020`, in fixed words. A request
 claiming another version is answered `-32022` with the supported versions; a JSON-RPC batch holding
@@ -147,9 +147,8 @@ stamped with the listen's id — closed with its empty result when the long sess
 that names no open long session is acknowledged with nothing to deliver and closed at once, since there is no list
 change outside one. `server/discover` states `listChanged` for tools and prompts only where `UseProfile` is served. `server/discover` and `ping`
 need no `x-sap-*` header; every other request carries them as before, and `x-mcp-state-handle` (or the
-`state_handle` argument) where it works in a long session. A script run is a task only inside a
-long session, and its task id is the run's handle: `tasks/get` and `tasks/cancel` carry the task id
-alone ([A run as a task](SCRIPT_RUNS.md#a-run-as-a-task)).
+`state_handle` argument) where it works in a long session. The server serves no MCP task:
+`server/discover` names no extension, and `tasks/*` is a method it does not implement.
 
 **Notes:**
 - For a token that is renewed for you, use a destination with browser login on `mcp-abap-adt` (stdio, below), not a header.
@@ -590,7 +589,7 @@ Guide page: `mcp-abap://guide/clients/antigravity`.
 
 ## Long script runs
 
-A client that asks for background tasks (MCP 2026-07-28, the tasks extension) runs a `RunScript` call (compact `HandlerScriptRun`) as a task, below. A client without tasks makes one synchronous call that waits and answers when the run ended: the client's per-tool time limit bounds that wait, and a call cut by it is cancelled and stops its run. For such a client, raise the limit when a run needs longer, and split work larger than any limit into runs (by root, package or objects) that each fit.
+Every client makes one synchronous call that waits and answers when the run ended, also one that lists the MCP tasks extension (2026-07-28) in its capabilities — the server serves no task: the client's per-tool time limit bounds that wait, and a call cut by it is cancelled and stops its run. For such a client, raise the limit when a run needs longer, and split work larger than any limit into runs (by root, package or objects) that each fit.
 
 | Client | Per-tool time limit | Example |
 | --- | --- | --- |
@@ -599,8 +598,6 @@ A client that asks for background tasks (MCP 2026-07-28, the tasks extension) ru
 | Antigravity (agy) | `timeoutSeconds` in the server's entry of `mcp_config.json` (default 180 seconds per tool call; a negative value turns it off) | `"timeoutSeconds": 600` |
 
 In Codex and Antigravity a long run is given to a subagent, which makes the one synchronous call with a long per-tool timeout (the settings above), so the main agent's context is not spent; the subagent's call is bound by that limit as well.
-
-A client that speaks MCP 2026-07-28 and names the tasks extension gets every `RunScript` call (compact `HandlerScriptRun`) that has `wait` absent or true as a task on stdio, and over Streamable HTTP inside a long session (outside one every `RunScript` is refused `long_session_required`, with tasks or without), not only a long one: the call answers at once with the task, and the client polls `tasks/get` until the run ended, so the per-tool limit does not bound the run ([A run as a task](SCRIPT_RUNS.md#a-run-as-a-task)). The tool's description and the scripts guide say so to the model: where the client asks for background tasks, such a run comes back as a task the client follows; `wait: false` keeps the answer with the run's handle, and `RunScripts` stays a waiting call. Claude Code runs a tool call as a task when the server offers the extension (measured on a bench server, 2026-12-15), so there the turn ends after the task answer and the result is reported after the task's notification; Codex and Antigravity do not name the extension, and keep the waiting call, bound by the limits in the table above (for them the subagent route stays).
 
 ## Security Considerations
 

@@ -1797,7 +1797,7 @@ workarounds `helper-class`, `run-sequence` and `customizing`, which have a tools
 model's own, so it shows the steps — look for a library script first, compose library
 scripts, read in parallel within `mcp.parallelCalls`, store results in resources, keep each run
 within the client's limit for one call, try a small input first — and takes `client` for lib's
-script-run paragraph: one long run as an MCP task on Claude Code, stages that each fit
+script-run paragraph: stages that each fit Claude Code's per-tool time limit,
 `tool_timeout_sec` (Codex) or `timeoutSeconds` (Antigravity), or the client's per-tool limit.
 
 Every count is a ceiling. Nothing switched off is shown — no prompt, no route inside one, no step

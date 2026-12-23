@@ -1,12 +1,10 @@
 /**
- * The 2026-07-28 era on the Streamable HTTP binary (MCP Tasks spec §1,
- * §7.2; the bench self-check `tasks2-selfcheck.py` ported to HTTP):
- * `server/discover` answers without `x-sap-*` headers and names the tasks
- * extension; inside a long session a `RunScript` naming the extension is
- * answered as a task, `tasks/get` — the task id alone, no headers — is
- * polled until `completed` with the run document; an unknown id is
- * `-32602`; the same call without the extension, and a legacy POST, wait
- * for their run.
+ * The 2026-07-28 era on the Streamable HTTP binary (spec §1, §7.2):
+ * `server/discover` answers without `x-sap-*` headers and names no
+ * extension; inside a long session a `RunScript` answers in its call with
+ * the run document — from a client that lists the tasks extension and from
+ * one that does not alike —, and so does a legacy POST; `tasks/*` is a
+ * method the server does not know (`-32601`).
  *
  * The platform part: the HTTP launcher runs in this process (`launch`,
  * listening on 127.0.0.1 port 0, driven over real sockets with `fetch`)
@@ -170,16 +168,13 @@ function documentOf(result: Record<string, unknown>): Record<string, unknown> {
 
 const SCRIPT = { script: 'return 6 * 7' };
 
-describe('the Streamable HTTP launcher in-process (port 0, stand-in headers, real runner): a script run as a task (the self-check)', () => {
-  it('discover, a task polled until completed, an unknown id, a call without the extension and a legacy POST wait', async () => {
+describe('the Streamable HTTP launcher in-process (port 0, stand-in headers, real runner): a script run answers in its call', () => {
+  it('discover names no extension; RunScript from a client listing the tasks extension, one without it and a legacy POST wait; tasks/get is unknown', async () => {
     const p = await served();
     try {
       const discovered = resultOfPosted(await p.modern('server/discover', {}));
       assert.deepEqual(discovered.supportedVersions, ['2026-07-28']);
-      assert.deepEqual(
-        Reflect.get(Object(discovered.capabilities), 'extensions'),
-        { 'io.modelcontextprotocol/tasks': {} },
-      );
+      assert.equal('extensions' in Object(discovered.capabilities), false);
 
       const opened = resultOfPosted(
         await p.modern(
@@ -191,51 +186,25 @@ describe('the Streamable HTTP launcher in-process (port 0, stand-in headers, rea
       const handle = String(documentOf(opened).state_handle);
       const inSession = { ...p.sap, 'x-mcp-state-handle': handle };
 
-      const taskPosted = await p.modern(
-        'tools/call',
-        { name: 'RunScript', arguments: SCRIPT },
-        { withTasks: true, name: 'RunScript', headers: inSession },
-      );
-      const task = resultOfPosted(taskPosted);
-      assert.equal(task.resultType, 'task', taskPosted.text);
-      assert.equal(task.status, 'working');
-      assert.equal(task.ttlMs, null);
-      assert.equal(task.pollIntervalMs, 10000);
-      const taskId = String(task.taskId);
-
-      // Polled as a client does, a short interval in place of its 10 s, a
-      // bounded number of times, by the task id alone.
-      let view: Record<string, unknown> = {};
-      for (let poll = 0; poll < 200; poll += 1) {
-        view = resultOfPosted(
-          await p.modern('tasks/get', { taskId }, { name: taskId }),
-        );
-        if (view.status !== 'working') break;
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      assert.equal(view.status, 'completed', JSON.stringify(view));
-      const document = documentOf(Object(view.result));
-      assert.equal(document.handle, taskId);
-      assert.equal(document.state, 'finished', JSON.stringify(document));
-      assert.equal(document.result, 42);
-
-      const unknown = await p.modern(
-        'tasks/get',
-        { taskId: 'nope' },
-        { name: 'nope' },
-      );
-      assert.equal(errorOfPosted(unknown).code, -32602);
-
-      const blocking = resultOfPosted(
-        await p.modern(
+      for (const withTasks of [true, false]) {
+        const posted = await p.modern(
           'tools/call',
           { name: 'RunScript', arguments: SCRIPT },
-          { name: 'RunScript', headers: inSession },
-        ),
+          { withTasks, name: 'RunScript', headers: inSession },
+        );
+        const result = resultOfPosted(posted);
+        assert.equal(result.resultType, 'complete', posted.text);
+        assert.equal('taskId' in result, false, posted.text);
+        assert.equal(documentOf(result).state, 'finished', posted.text);
+        assert.equal(documentOf(result).result, 42);
+      }
+
+      const tasksGet = await p.modern(
+        'tasks/get',
+        { taskId: 'nope' },
+        { withTasks: true, headers: p.sap },
       );
-      assert.equal(blocking.resultType, 'complete');
-      assert.equal(documentOf(blocking).state, 'finished');
-      assert.equal(documentOf(blocking).result, 42);
+      assert.equal(errorOfPosted(tasksGet).code, -32601, tasksGet.text);
 
       const legacy = resultOfPosted(
         await p.legacy('RunScript', SCRIPT, {

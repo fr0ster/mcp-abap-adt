@@ -27,7 +27,9 @@ afterEach(async () => {
 });
 
 const connects = () =>
-  s.standIn.requests.filter((r) => r.url.includes('discovery')).length;
+  s.standIn.requests.filter((r) =>
+    r.url.startsWith('/sap/bc/adt/core/discovery'),
+  ).length;
 const failedLine = (lines: string[]) =>
   lines.filter((l) => l.startsWith('[MCP] The process failed (TypeError)'));
 

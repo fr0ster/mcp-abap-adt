@@ -18,7 +18,6 @@ import type {
   GetPromptResult,
   Implementation,
   Prompt,
-  RequestMeta,
   ServerCapabilities,
 } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
@@ -30,7 +29,10 @@ import {
   type RawAdmissionContext,
 } from '../lib/abapGit/admission.js';
 import type { ApprovedEndpoint } from '../lib/abapGit/approvedEndpoints.js';
-import { abapGitServed } from '../lib/abapGit/availability.js';
+import {
+  ABAPGIT_REPOS_COLLECTION,
+  abapGitServed,
+} from '../lib/abapGit/availability.js';
 import { deniedActionIn } from '../lib/abapGit/deniedAction.js';
 import {
   type CallEndpoints,
@@ -75,6 +77,7 @@ import {
   AdtHeaderPairs,
   type AdtHeaderPort,
 } from '../lib/adtHeaders/AdtHeaderPairs.js';
+import { readSystemDiscovery } from '../lib/adtHeaders/systemDiscovery.js';
 import {
   adtSystemKey,
   withoutTrailingSlashes,
@@ -233,12 +236,7 @@ import type {
   ListedPromptTool,
   PromptSource,
 } from '../lib/prompts/types.js';
-import {
-  namesTasksExtension,
-  type ProtocolEra,
-  type ServerDiscovery,
-  TASK_TOOLS,
-} from '../lib/protocol/modern.js';
+import type { ProtocolEra, ServerDiscovery } from '../lib/protocol/modern.js';
 import { getRequestContext } from '../lib/requestContext.js';
 import {
   currentRequestSignal,
@@ -259,7 +257,6 @@ import {
   withDestinationSystemContext,
   withKnownSystemContext,
 } from '../lib/requestSystemResolution.js';
-import { runAsTaskRequest } from '../lib/requestTask.js';
 import {
   answersThroughPort,
   LIST_RESOURCES,
@@ -340,10 +337,6 @@ import type {
   RunContextBuilder,
   ScriptedRun,
 } from '../lib/scriptRuns/start.js';
-import {
-  type ScriptRunTasks,
-  scriptRunTasks,
-} from '../lib/scriptRuns/tasks.js';
 import { temporaryObjectsServed } from '../lib/scriptRuns/temporaryObjects.js';
 import {
   isScriptRunTool,
@@ -401,11 +394,7 @@ import {
   statedCodeRuns,
   statedSystemKind,
 } from '../lib/systemKind.js';
-import {
-  mcpToolAnswer,
-  plainToolAnswer,
-  type ToolResultLike,
-} from '../lib/toolResult.js';
+import { plainToolAnswer, type ToolResultLike } from '../lib/toolResult.js';
 import { defaultProfileRules, readOnlyToolNames } from '../lib/toolSet.js';
 import { return_error } from '../lib/utils.js';
 import {
@@ -2078,51 +2067,6 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * The tasks of this instance's script runs (spec §3), under its session
-   * key, for a host's `tasks/*`: each read and cancel counts as a call for
-   * the idle bound; a completed task's result is rendered as the waiting
-   * call delivers it. `undefined`: no owner of script runs, or no live
-   * session key.
-   */
-  scriptRunTasks(): ScriptRunTasks | undefined {
-    const owner = this.scriptRunOwner;
-    const key = this.sessionKey;
-    if (owner === undefined || key === undefined) return undefined;
-    if (!this.liveSessionKeys.isLive(key)) return undefined;
-    const tasks = scriptRunTasks({
-      owner,
-      runs: sessionScriptRuns({
-        store: owner.store,
-        keys: this.liveSessionKeys,
-        key,
-      }),
-      render: (answer): CallToolResult =>
-        mcpToolAnswer(answer, this.structuredContent),
-    });
-    const asCall = async <T>(work: () => Promise<T>): Promise<T> => {
-      this.state.callStarted();
-      try {
-        return await work();
-      } finally {
-        this.state.callEnded();
-      }
-    };
-    return {
-      get: (taskId) => asCall(() => tasks.get(taskId)),
-      cancel: (taskId) => asCall(() => tasks.cancel(taskId)),
-    };
-  }
-
-  /** Whether the model's view serves a tool that may run as a task (`TASK_TOOLS`). */
-  servesScriptTasks(): boolean {
-    if (this.scriptRunOwner === undefined) return false;
-    for (const name of TASK_TOOLS) {
-      if (this.modelViewTools.has(name)) return true;
-    }
-    return false;
-  }
-
-  /**
    * Whether the request this instance serves now carried a `state_handle`
    * (spec §1.2): set by a host whose instances last one request each
    * (Streamable HTTP) before the request is dispatched. Read only where
@@ -2354,13 +2298,30 @@ export abstract class BaseMcpServer extends McpServer {
     return deniedActionIn(this.abapGitSchemas)(call);
   }
 
-  /** Whether the system `connection` reaches serves abapGit (`abapGitServed`), by its system key. */
+  /** Whether the system `connection` reaches serves abapGit, by its system key (`abapGitServedBy`). */
   private async abapGitServedOn(connection: IAbapConnection): Promise<boolean> {
-    return abapGitServed(
+    return this.abapGitServedBy(
       connection,
       await this.systemKeyOf(connection),
       this.logger,
     );
+  }
+
+  /**
+   * Whether the system named `system` serves abapGit: what the discovery its
+   * logon read says (the owner's, `AdtHeaderPairs.listed`), else the read at
+   * call time (`abapGitServed`) — a system whose logon read none.
+   */
+  private async abapGitServedBy(
+    connection: IAbapConnection,
+    system: string | undefined,
+    logger: Logger | undefined,
+  ): Promise<boolean> {
+    const listed =
+      system === undefined
+        ? undefined
+        : this.adtHeaderPairs.listed(system, ABAPGIT_REPOS_COLLECTION);
+    return listed ?? abapGitServed(connection, system, logger);
   }
 
   /**
@@ -2531,6 +2492,36 @@ export abstract class BaseMcpServer extends McpServer {
     return destination === undefined
       ? undefined
       : this.destinationRecord(destination).batchAvailability;
+  }
+
+  /**
+   * At a connection's logon, the system's discovery, once per system
+   * (`readSystemDiscovery`). What it decides (`discoveredPairs.ts`) is
+   * adopted for the system, so every tool sends it and none reads the
+   * discovery during a call. A discovery already adopted for the system is
+   * not read again. Whether it lists abapGit is read from it too
+   * (`abapGitServedBy`), so an abapGit call reads no discovery of its own.
+   * One that cannot be read, or answers no collection, keeps today's
+   * defaults: a log line says so, and the next logon reads again. It never
+   * fails the logon.
+   */
+  private async discoverAtLogon(
+    connection: IAbapConnection,
+    system: string,
+  ): Promise<void> {
+    if (this.adtHeaderPairs.discovered(system)) return;
+    const discovery = await readSystemDiscovery(connection, this.logger);
+    if (discovery === undefined) {
+      try {
+        this.logger?.warn?.(
+          'The system discovery could not be read at logon: the default ADT header pairs stay for this system.',
+        );
+      } catch {
+        // A logger that throws fails no logon.
+      }
+      return;
+    }
+    this.adtHeaderPairs.adopt(system, discovery);
   }
 
   /**
@@ -2865,6 +2856,7 @@ export abstract class BaseMcpServer extends McpServer {
         } else {
           await this.requireSystem(connection);
         }
+        await this.discoverAtLogon(connection, destination.target);
       } catch (error) {
         await failed(connection);
         throw error;
@@ -4323,37 +4315,20 @@ export abstract class BaseMcpServer extends McpServer {
         // (`clientCancelReachesCall`): every other call runs to its end.
         const joinsCancel =
           this.clientCancelReachesCall && startsScriptRun(toolName);
-        // A task tool's modern request whose `_meta` names the tasks
-        // extension runs as a task request (spec §4): its run starts as a
-        // `wait: false` run does, so nothing of the call's cancellation
-        // reaches it either. `_meta` is the client's: read at run time.
-        const taskTool = TASK_TOOLS.has(toolName);
         const wrappedHandler = (
           args: ToolArgs,
-          extra: {
-            readonly signal: AbortSignal;
-            readonly _meta?: RequestMeta | undefined;
-          },
-        ) => {
-          const task =
-            taskTool &&
-            this.requestEra() === 'modern' &&
-            namesTasksExtension(extra._meta);
-          const execute = () =>
-            executeValidated(
-              this.callSite(),
-              toolName,
-              args,
-              // A `wait: false` start waits for no run: nothing of its
-              // call's cancellation reaches the start.
-              joinsCancel &&
-                !task &&
-                (startsScriptRuns(toolName) || args.wait !== false)
-                ? extra.signal
-                : undefined,
-            );
-          return task ? runAsTaskRequest(execute) : execute();
-        };
+          extra: { readonly signal: AbortSignal },
+        ) =>
+          executeValidated(
+            this.callSite(),
+            toolName,
+            args,
+            // A `wait: false` start waits for no run: nothing of its
+            // call's cancellation reaches the start.
+            joinsCancel && (startsScriptRuns(toolName) || args.wait !== false)
+              ? extra.signal
+              : undefined,
+          );
         if (isAbapGitTool(entry.toolDefinition.name)) {
           const schema = abapGitSchemaOf(definition, environment);
           this.abapGitSchemas.set(entry.toolDefinition.name, schema);
@@ -5251,7 +5226,7 @@ export abstract class BaseMcpServer extends McpServer {
             ),
           },
           endpoints,
-          servedOn: (own) => abapGitServed(own, systemKey, logger),
+          servedOn: (own) => this.abapGitServedBy(own, systemKey, logger),
         },
         searchStrategies: this.searchStrategies(),
         system,

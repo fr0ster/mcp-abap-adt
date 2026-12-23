@@ -34,17 +34,9 @@
  *   on a listen, `UseProfile`'s answer is held until the client's
  *   `tools/list` has been answered or another request arrives, whichever
  *   comes first — no timer; a cancel drops it, the close sends it.
- * - **Tasks (spec §3, §4, §7):** a modern `tools/call` of a task tool
- *   (`TASK_TOOLS`) whose `_meta` names the tasks extension is recorded as
- *   task-eligible; when its answer carries the instance's marker
- *   (`SCRIPT_TASK_MARKER`) it is answered as a task (`taskCreatedResult`),
- *   and `onTaskCreated` is told. The marker is stripped from every other
- *   answer, on every era: it never reaches a client. `tasks/get`,
- *   `tasks/cancel` and `tasks/update` are answered on the modern era from
- *   the instance's `scriptRunTasks()`; a task that is not available —
- *   unknown, another session's, no `taskId` — is `TASK_NOT_FOUND`, all
- *   alike. `server/discover` names the tasks extension only where the
- *   instance serves a task tool.
+ * - **No tasks:** every tool call answers in the call; `server/discover`
+ *   names no extension, and a `tasks/*` goes to the SDK, which does not
+ *   know the method (`-32601`).
  *
  * `onclose` / `onerror` / `onmessage` are accessor pairs over stored
  * fields, as `SdkTransport`'s: the getter answers the handler stored, or a
@@ -56,12 +48,9 @@ import {
   claimedVersion,
   type ListenFilter,
   MODERN_PROTOCOL_VERSION,
-  namesTasksExtension,
   type ProtocolEra,
   requestedListenFilter,
-  type ScriptRunTasks,
   type ServerDiscovery,
-  TASK_TOOLS,
 } from '@mcp-abap-adt/lib/embeddable';
 import { USE_PROFILE } from '@mcp-abap-adt/lib/tool-set';
 import type {
@@ -87,13 +76,8 @@ import {
 } from './listen.js';
 import {
   discoverResult,
-  markerOf,
   stampedResult,
-  TASK_METHODS,
-  taskAnswer,
-  taskCreatedResult,
   unsupportedVersionError,
-  withoutMarker,
 } from './wire.js';
 
 /** What the shim asks of the instance it serves. */
@@ -102,18 +86,12 @@ export interface ShimTarget {
   discovery(): ServerDiscovery;
   /** The era of the request the instance serves now. */
   setRequestEra(era: ProtocolEra): void;
-  /** The tasks of the instance's script runs; `undefined`: none to ask. */
-  scriptRunTasks(): ScriptRunTasks | undefined;
-  /** Whether the instance serves a tool that may run as a task. */
-  servesScriptTasks(): boolean;
 }
 
 export interface ModernEraShimOptions {
   /** 'first-request': stdio, pinned by the first request; 'modern': an HTTP modern POST. */
   readonly era: 'first-request' | 'modern';
   readonly target: ShimTarget;
-  /** Told each task the shim answered a `tools/call` with, by its id. */
-  readonly onTaskCreated?: ((taskId: string) => void) | undefined;
 }
 
 type CloseHandler = () => void;
@@ -130,13 +108,6 @@ const NO_MESSAGE: MessageHandler = () => {};
 /** The words of a failed send of the shim's own answer. */
 const UNSENT_ANSWER_WORDS = 'the protocol shim could not send its answer';
 
-/** `message` with its result's marker stripped (`withoutMarker`); the same object without one. */
-function unmarked(message: JSONRPCMessage): JSONRPCMessage {
-  if (!('result' in message)) return message;
-  const result = withoutMarker(message.result);
-  return result === message.result ? message : { ...message, result };
-}
-
 export class ModernEraShim implements Transport {
   /** The transport the shim decorates: what it reads from and writes to. */
   readonly inner: Transport;
@@ -146,9 +117,6 @@ export class ModernEraShim implements Transport {
   #era: ProtocolEra | undefined;
   /** The modern requests passed to the SDK, by id: the method each answer is stamped for. */
   readonly #modernRequests = new Map<RequestId, string>();
-  /** The recorded `tools/call` ids whose answer may be a task. */
-  readonly #taskCalls = new Set<RequestId>();
-  readonly #onTaskCreated: ((taskId: string) => void) | undefined;
   /** The open listen subscriptions, by the listen request's id: what each receives. */
   readonly #listens = new Map<RequestId, ListenFilter>();
   /** The `UseProfile` calls in flight whose answer may be held, by id: none once another request arrived. */
@@ -184,7 +152,6 @@ export class ModernEraShim implements Transport {
   constructor(inner: Transport, options: ModernEraShimOptions) {
     this.inner = inner;
     this.#target = options.target;
-    this.#onTaskCreated = options.onTaskCreated;
     this.#firstRequest = options.era === 'first-request';
     if (options.era === 'modern') this.#pin('modern');
     inner.onclose = () => {
@@ -253,15 +220,12 @@ export class ModernEraShim implements Transport {
   }
 
   /**
-   * The SDK's message out: on the modern era a notification is dropped, the
-   * result of a recorded request stamped, and a task-eligible call's marked
-   * result answered as a task; the marker is stripped from every other
-   * result; anything else goes as the same object.
+   * The SDK's message out: on the modern era a notification is dropped and
+   * the result of a recorded request stamped; anything else goes as the
+   * same object.
    */
   send(message: JSONRPCMessage, options?: TransportSendOptions): Promise<void> {
-    if (this.#era !== 'modern') {
-      return this.inner.send(unmarked(message), options);
-    }
+    if (this.#era !== 'modern') return this.inner.send(message, options);
     if ('method' in message) {
       // A notification travels only on a listen stream: a list change,
       // stamped, on each subscription that asked for it; any other
@@ -269,22 +233,17 @@ export class ModernEraShim implements Transport {
       if (!('id' in message)) return this.#onListens(message, options);
       return this.inner.send(message, options);
     }
-    if (message.id === undefined) {
-      return this.inner.send(unmarked(message), options);
-    }
+    if (message.id === undefined) return this.inner.send(message, options);
     const method = this.#modernRequests.get(message.id);
-    if (method === undefined) {
-      return this.inner.send(unmarked(message), options);
-    }
+    if (method === undefined) return this.inner.send(message, options);
     this.#modernRequests.delete(message.id);
-    const taskCall = this.#taskCalls.delete(message.id);
     const switchCall = this.#switchCalls.delete(message.id);
     if (!('result' in message)) return this.inner.send(message, options);
     if (switchCall && this.#relistExpected) {
       this.#held.set(message.id, {
         message: {
           ...message,
-          result: stampedResult(method, withoutMarker(message.result)),
+          result: stampedResult(method, message.result),
         },
         options,
       });
@@ -299,19 +258,8 @@ export class ModernEraShim implements Transport {
         )
         .then(() => this.#release());
     }
-    const marker = taskCall ? markerOf(message.result) : undefined;
-    if (marker !== undefined) {
-      this.#onTaskCreated?.(marker.handle);
-      return this.inner.send(
-        { ...message, result: taskCreatedResult(marker) },
-        options,
-      );
-    }
     return this.inner.send(
-      {
-        ...message,
-        result: stampedResult(method, withoutMarker(message.result)),
-      },
+      { ...message, result: stampedResult(method, message.result) },
       options,
     );
   }
@@ -382,21 +330,11 @@ export class ModernEraShim implements Transport {
       }
     }
     if (request.method === 'server/discover') {
-      this.#answer(
-        request.id,
-        discoverResult(
-          this.#target.discovery(),
-          this.#target.servesScriptTasks(),
-        ),
-      );
+      this.#answer(request.id, discoverResult(this.#target.discovery()));
       return;
     }
     if (request.method === 'subscriptions/listen') {
       this.#listen(request);
-      return;
-    }
-    if (TASK_METHODS.has(request.method)) {
-      void this.#task(request);
       return;
     }
     this.#modernRequests.set(request.id, request.method);
@@ -406,21 +344,7 @@ export class ModernEraShim implements Transport {
     ) {
       this.#switchCalls.add(request.id);
     }
-    if (request.method === 'tools/call' && taskEligible(request)) {
-      this.#taskCalls.add(request.id);
-    }
     this.#pass(request, extra);
-  }
-
-  /** A `tasks/*` of the modern era, answered from the instance's tasks (`taskAnswer`). */
-  async #task(request: JSONRPCRequest): Promise<void> {
-    const answer = await taskAnswer(
-      request.method,
-      request.params?.taskId,
-      this.#target.scriptRunTasks(),
-    );
-    if ('error' in answer) this.#answerError(request.id, answer.error);
-    else this.#answer(request.id, answer.result);
   }
 
   /**
@@ -480,7 +404,6 @@ export class ModernEraShim implements Transport {
       this.#onerror?.(new Error(UNSENT_ANSWER_WORDS));
     });
     this.#modernRequests.clear();
-    this.#taskCalls.clear();
     this.#switchCalls.clear();
     this.#listens.clear();
     this.#pin('legacy');
@@ -491,7 +414,6 @@ export class ModernEraShim implements Transport {
   #forget(requestId: unknown): void {
     if (typeof requestId !== 'string' && typeof requestId !== 'number') return;
     this.#modernRequests.delete(requestId);
-    this.#taskCalls.delete(requestId);
     // A cancelled switch is answered no more: a reused id is no switch.
     this.#switchCalls.delete(requestId);
   }
@@ -519,14 +441,4 @@ export class ModernEraShim implements Transport {
       this.#onerror?.(new Error(UNSENT_ANSWER_WORDS));
     });
   }
-}
-
-/** Whether `request` (a `tools/call`) names a task tool and, in its `_meta`, the tasks extension. */
-function taskEligible(request: JSONRPCRequest): boolean {
-  const name = request.params?.name;
-  return (
-    typeof name === 'string' &&
-    TASK_TOOLS.has(name) &&
-    namesTasksExtension(request.params?._meta)
-  );
 }

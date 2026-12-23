@@ -32,7 +32,7 @@ const CLIENT_WORDS =
  */
 export const LAUNCH_PARAGRAPHS: { readonly [C in PromptClient]: string } = {
   claude:
-    'Launch: make the call of step 1 once, with wait absent. Where Claude Code asks for background tasks, the call comes back as an MCP task, and the client follows the task until the run ends: do not call the tool again and do not poll the run; end your turn, and when the task completes, read what the run stored as below and report.',
+    "Launch: make the call of step 1 once, with wait absent; it waits until the run ends and answers with the result: do not call the tool again and do not poll the run. Claude Code's per-tool time limit bounds that wait, and a call cut by it stops its run: where the work may take longer than the limit, split it into smaller runs that each fit, one call per run.",
   codex:
     "Launch: hand the call of step 1 to a subagent and go on; the subagent makes that one call, which waits until the run ends, does whatever reading of the stored resources it was asked to do, and returns the run's answer as it came — stored_in with the index URI, resources with each URI and its one-line description, and next — so whoever needs them knows them. Codex needs subagents enabled (`[agents] enabled = true` in config.toml) and this server's `tool_timeout_sec` above the run's time: a call cut by the limit stops its run.",
   antigravity:
@@ -44,15 +44,14 @@ export const LAUNCH_PARAGRAPHS: { readonly [C in PromptClient]: string } = {
 /**
  * How the runs of a script the model writes itself fit the client, one
  * paragraph per client (the support use case script-generation, owner
- * 2026-12-16): a client that follows a run as an MCP task takes one long
- * run; one whose per-tool time limit bounds a call has the work split into
- * stages that each fit.
+ * 2026-12-16): every call waits for its run, so a client's per-tool time
+ * limit bounds a call and the work is split into stages that each fit.
  */
 export const SCRIPT_RUN_PARAGRAPHS: {
   readonly [C in PromptClient]: string;
 } = {
   claude:
-    'Runs: start each run of your script once, with wait absent. Where Claude Code asks for background tasks, the call comes back as an MCP task, and the client follows the task until the run ends, so one long run fits: do not call the tool again and do not poll the run; end your turn, and when the task completes, read what the run stored and go on.',
+    "Runs: start each run of your script once, with wait absent; the call waits until the run ends and answers with the result: do not call the tool again and do not poll the run. Claude Code's per-tool time limit bounds each run, and a call cut by it stops its run. Split work that may take longer into stages, one run each, that each fit, every stage storing in resources what the next one reads.",
   codex:
     "Runs: each run of your script ends within this server's `tool_timeout_sec` in Codex's config.toml, and a call cut by the limit stops its run. Split work that may take longer into stages, one run each, that each fit, every stage storing in resources what the next one reads.",
   antigravity:

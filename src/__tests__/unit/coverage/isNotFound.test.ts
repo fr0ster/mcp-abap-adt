@@ -14,6 +14,7 @@ import { describe, it } from 'node:test';
 import {
   isGoneOnDelete,
   isNotFound,
+  isNotFoundOnDelete,
   type LiveAnswer,
 } from '../../integration/helpers/live';
 
@@ -170,5 +171,26 @@ describe('isGoneOnDelete', () => {
       ),
       false,
     );
+  });
+});
+
+describe('isNotFoundOnDelete', () => {
+  const notFoundAt = (url: string) =>
+    errorOf({ origin: 'connection', status: 404, request: { url } });
+
+  it("the object's own 404 is gone", () => {
+    assert.equal(
+      isNotFoundOnDelete(notFoundAt('/sap/bc/adt/oo/classes/zcl_a')),
+      true,
+    );
+  });
+
+  it("a 404 of the deletion framework's endpoint is not, as a path or a full URL", () => {
+    for (const url of [
+      '/sap/bc/adt/deletion/delete',
+      'http://host.invalid:8000/sap/bc/adt/deletion/delete?sap-client=100',
+    ]) {
+      assert.equal(isNotFoundOnDelete(notFoundAt(url)), false, url);
+    }
   });
 });

@@ -103,8 +103,6 @@ export type CallAnswer = {
   structuredContent?: NonNullable<ToolResultLike['structuredContent']>;
   content: { type: 'text'; text: string }[];
   isError?: true;
-  /** A run started as a task: the marker the host's shim reads and strips. */
-  _meta?: NonNullable<ToolResultLike['_meta']>;
 };
 
 /** A tool of the session's set, as the site registered it (step 1). */

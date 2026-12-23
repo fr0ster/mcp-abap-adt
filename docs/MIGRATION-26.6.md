@@ -22,7 +22,7 @@ Eight changes in 26.6.0 can break what you have. The first one touches every ins
 - **`GetWhereUsed` refuses the main type `MSAG`**: it now names a message class and a message. Send `MSAG/N` for a
   class. See [Where-used of a message](#where-used-of-a-message-changed).
 
-The release also adds the MCP 2026-07-28 era and script runs as tasks. If an access list or a profile of yours names a
+The release also adds the MCP 2026-07-28 era. If an access list or a profile of yours names a
 compact transport tool, see [Compact transport writes](#compact-transport-writes-under-one-name), and if one names
 `HandlerDumpList` or `HandlerDumpView`, see [Compact runtime feeds](#compact-runtime-feeds-under-one-name): an old name
 stops the start, and the message names the new one.
@@ -233,7 +233,7 @@ Every client of the earlier eras (`initialize`) is served exactly as in 26.5, by
   `protocol: legacy`). The default is `auto`. With `legacy` nothing of the new era is installed: `server/discover` is
   `-32601` on stdio, and a 2026-07-28 POST meets the SDK transport's own `400` on HTTP.
 - A 2026-07-28 request over HTTP needs `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method` equal to its method and
-  `Mcp-Name` equal to its `params.name`, `params.uri` or `params.taskId`; a fault is `400` `-32020`. See
+  `Mcp-Name` equal to its `params.name` or `params.uri`; a fault is `400` `-32020`. See
   [client configuration](user-guide/CLIENT_CONFIGURATION.md#the-2026-07-28-era-over-streamable-http) and
   [CLI options](user-guide/CLI_OPTIONS.md).
 
@@ -255,15 +255,6 @@ Beside the [removals and the launchers' `ToolSets`](#embedders) above:
 
 What a store has to do and what each option gives:
 [the embedder's guide](../src/embeddable/docs/ARCHITECTURE.md#own-guides-tool-profiles-and-prompts-2660).
-
-## Script runs as tasks
-
-In the 2026-07-28 era, a client that names the tasks extension (`io.modelcontextprotocol/tasks`) in the client
-capabilities of its request's `_meta` gets `RunScript` (compact `HandlerScriptRun`) answered as a task: the call
-returns at once with a `taskId`, and the client polls `tasks/get` until `completed`, or stops the run with
-`tasks/cancel`. The task id is the run's handle; over HTTP it is checked by its long session alone. Every other
-client, an explicit `wait: false`, and `RunScripts` keep the waiting call as before. Nothing to do for a client that
-does not name the extension. See [Script runs](user-guide/SCRIPT_RUNS.md#a-run-as-a-task).
 
 ## The operation prompts are off by default
 

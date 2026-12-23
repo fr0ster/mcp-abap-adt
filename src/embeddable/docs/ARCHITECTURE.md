@@ -1149,18 +1149,12 @@ await server.start('trial'); // the destination the process serves; undefined: i
   the SDK's results. The bounded stdio transport stays inside it. The shim asks the instance two
   things, both on `BaseMcpServer` for any host: `discovery()` — its `serverInfo`, `instructions`
   and the capabilities the SDK registered, what `initialize` answers — and `setRequestEra(era)`,
-  called once at the pin (default `'legacy'`). The wire constants and `_meta` readers
-  (`claimedVersion`, `namesTasksExtension`) are exported from `@mcp-abap-adt/lib/embeddable`.
-- **Script runs as tasks.** On the 2026-07-28 era the registered callback of `RunScript` /
-  `HandlerScriptRun` (`TASK_TOOLS`) runs a call whose `_meta` names the tasks extension inside
-  `runAsTaskRequest`; `answerScriptStarted` then starts the run as `wait: false` does and answers
-  the start document with a server-private marker (`_meta["mcp-abap-adt/script-task"]`, kept by
-  `plainToolAnswer` and `CallAnswer`). The shim answers that call as a task and strips the marker
-  from every other answer; it answers `tasks/get`, `tasks/cancel` and `tasks/update` from the
-  instance's `scriptRunTasks()` — the owner's runs under the instance's session key, the task id
-  the run's handle, a cancel `ScriptRunOwner.cancel` (a stop that never discards), each counted as a
-  call for the idle bound — and names the extension in `server/discover` only where
-  `servesScriptTasks()`. No TTL, no timer.
+  called once at the pin (default `'legacy'`). The wire constants and `_meta` reader
+  (`claimedVersion`) are exported from `@mcp-abap-adt/lib/embeddable`.
+- **No MCP tasks.** Every tool call answers in its call, a script run's too (`RunScript` waits
+  for its run unless `wait: false`), whatever the client lists in its capabilities: the shim
+  names no extension in `server/discover`, and `tasks/*` reaches the SDK, which does not know it
+  (`-32601`).
 
 ### StreamableHttpServer (`@mcp-abap-adt/http`)
 
@@ -1212,30 +1206,17 @@ await server.start(); // standalone, or registers its routes on `app` (registerR
   claim of another version is `-32022` in band (HTTP `200`), before any header is read; a JSON-RPC
   batch holding a modern element is `400` `-32600`. A modern request then needs the binding's
   headers (`bindingFault`): `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method` equal to its method,
-  and `Mcp-Name` equal to `params.name` (`tools/call`, `prompts/get`), `params.uri`
-  (`resources/read`) or `params.taskId` (`tasks/*`), plain or as a `=?base64?…?=` sentinel
+  and `Mcp-Name` equal to `params.name` (`tools/call`, `prompts/get`) or `params.uri`
+  (`resources/read`), plain or as a `=?base64?…?=` sentinel
   (`decodeMcpName`); a fault is `400` `-32020` in fixed words that echo no value sent. A modern
   POST does not go through `StreamableHTTPServerTransport` (SDK 1.32 refuses the `2026-07-28`
   header):
   - `server/discover` is answered from a fresh instance built like a call's, never pooled and
     closed after the answer, without `x-sap-*` headers;
-  - `tasks/get`, `tasks/cancel` and `tasks/update` are routed by the task id alone to the instance
-    whose call started the task (`InstancePool.recordTask` / `taskInstance`), and answered from its
-    `scriptRunTasks()` without taking its turn — no `x-sap-*` header, no state handle, no SAP call;
-    the long session checks the task, and an unknown task and a task of an ended session answer
-    the same `-32602`;
   - any other message goes through the pool as before (the headers, `state_handle`, the lease), on
     a one-exchange transport (`ExchangeTransport`) behind the shim (`ModernEraShim`, era
-    `'modern'`, `onTaskCreated` recording the task's route); its answer is written as JSON (a
+    `'modern'`); its answer is written as JSON (a
     notification: `202`), then the exchange is closed, so the instance can be connected again.
-
-  A task's route goes with its instance: a long session's close, the idle bound, an eviction, the
-  shutdown. A run `StopScript` discarded keeps its route: the owner keeps a trace per discarded
-  run (`ScriptRunOwner.discardedTask`: the handle, the session's store it was discarded under and
-  the task's times, never the result), checked by the caller's session as a held run is, so
-  `tasks/get` answers it `cancelled` with `DISCARDED_TASK_WORDS` as `statusMessage` until the
-  session ends; a trace goes once its session is no longer live (checked at every use of the
-  traces and at a session's cut). No timer, no limit. A `tasks/*` counts as a call for the idle bound.
 - **Shutdown** (`beginShutdown()`, `stopListening()`, `releaseConnections()`, driven by lib's
   `installTransportShutdown`): the pool stops admitting (`503`) in the latch's tick, the listener
   closes, every connection of the process is logged off at once and every running tool

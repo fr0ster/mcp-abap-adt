@@ -15,13 +15,21 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { OK } from '@mcp-abap-adt/auth-errors';
+import {
+  authError,
+  isAuthProviderFailure,
+  OK,
+} from '@mcp-abap-adt/auth-errors';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
+import { CurrentCredential } from '../../../lib/auth/currentCredential';
 import { createAbapConnection } from '../../../lib/connectionFactory';
-import { credentialFromDestination } from '../../../lib/credentialSources';
+import {
+  credentialFromDestination,
+  heldCredential,
+} from '../../../lib/credentialSources';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { runWithRequestContext } from '../../../lib/requestContext';
@@ -232,7 +240,7 @@ describe("an injected connection's identity", () => {
 });
 
 /** A connection the server's factory built for an RFC destination, logging on with `provider`. */
-const rfcBuilt = (provider: IAuthProvider) =>
+const rfcBuilt = (provider: IAuthProvider, held = false) =>
   createAbapConnection(
     {
       connectionType: 'rfc',
@@ -242,7 +250,13 @@ const rfcBuilt = (provider: IAuthProvider) =>
       language: 'EN',
       authType: 'basic',
     },
-    credentialFromDestination(provider),
+    // `held`: as every server-built connection carries it, through the
+    // instance's current credential (`CurrentCredential`).
+    held
+      ? heldCredential(
+          new CurrentCredential(credentialFromDestination(provider)),
+        )
+      : credentialFromDestination(provider),
     undefined,
     undefined,
     undefined,
@@ -256,7 +270,7 @@ const sncLike: IAuthProvider = {
   establish: async (logon) =>
     logon.logonParameters({
       snc_mode: '1',
-      snc_partnername: 'p:CN=E77',
+      snc_partnername: 'p:CN=TESTSYS',
       snc_lib: '/opt/sapcrypto/libsapcrypto.so',
     }),
   authorize: async () => OK,
@@ -264,9 +278,45 @@ const sncLike: IAuthProvider = {
 };
 
 describe("an RFC connection's user", () => {
+  it("through the server's current credential (CurrentCredential), as a server-built connection holds it: the same password user", async () => {
+    const connection = rfcBuilt(
+      new BasicAuthProvider('ztest_user', 'secret'),
+      true,
+    );
+    assert.equal(await sapUserOf(connection), 'ZTEST_USER');
+  });
+
+  it('a credential that refuses is a failure, thrown, and not kept: the next need asks again', async () => {
+    let asked = 0;
+    const refusing: IAuthProvider = {
+      kind: 'refusing',
+      prepare: async () => OK,
+      establish: async () => {
+        asked += 1;
+        return {
+          ok: false,
+          refusal: authError['logon-target']({
+            wire: 'rfc',
+            refused: 'logon-parameters',
+          }),
+        };
+      },
+      authorize: async () => OK,
+      rejected: async () => OK,
+    };
+    const connection = rfcBuilt(refusing);
+    const users = new ConnectionUsers();
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await assert.rejects(users.of(connection), (thrown) =>
+        isAuthProviderFailure(thrown),
+      );
+    }
+    assert.equal(asked, 2);
+  });
+
   it('is the user its credential logs on with by password, upper case; nothing is asked of SAP', async () => {
-    const connection = rfcBuilt(new BasicAuthProvider('okyslytsia', 'secret'));
-    assert.equal(await sapUserOf(connection), 'OKYSLYTSIA');
+    const connection = rfcBuilt(new BasicAuthProvider('ztest_user', 'secret'));
+    assert.equal(await sapUserOf(connection), 'ZTEST_USER');
   });
 
   it('a logon without a password (SNC) names no user: script_owner_unknown, nothing reserved', async () => {
@@ -274,7 +324,7 @@ describe("an RFC connection's user", () => {
     assert.equal(await sapUserOf(connection), undefined);
     assert.deepEqual(
       await resolveScriptCaller({
-        system: 'E77',
+        system: 'TESTSYS',
         client: '182',
         user: () => sapUserOf(connection),
       }),
@@ -284,7 +334,7 @@ describe("an RFC connection's user", () => {
 
   it("the run's own connection is compared the same way: another password user differs, the same user in another case does not", async () => {
     const starting = await sapUserOf(
-      rfcBuilt(new BasicAuthProvider('OKYSLYTSIA', 'secret')),
+      rfcBuilt(new BasicAuthProvider('ZTEST_USER', 'secret')),
     );
     assert.equal(
       sameSapUser(
@@ -297,7 +347,7 @@ describe("an RFC connection's user", () => {
       sameSapUser(
         starting,
         await sapUserOf(
-          rfcBuilt(new BasicAuthProvider('okyslytsia', 'other-secret')),
+          rfcBuilt(new BasicAuthProvider('ztest_user', 'other-secret')),
         ),
       ),
       true,

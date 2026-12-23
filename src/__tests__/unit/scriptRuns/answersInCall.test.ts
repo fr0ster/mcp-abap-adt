@@ -1,12 +1,11 @@
 /**
- * A script run started as an MCP task (MCP Tasks spec §4, §7.3, §7.6): a
- * modern-era `RunScript` / `HandlerScriptRun` whose request `_meta` names
- * the tasks extension starts its run as `wait: false` does and answers the
- * start's document carrying the server-private marker
- * (`SCRIPT_TASK_MARKER`) — through every answer type down to the SDK's
- * result. Everything else keeps the waiting call: no flag, `wait: false`,
- * a start already ended, a script's own `RunScript`, the exporter's path,
- * the tools of several runs, and the legacy era.
+ * A script run answers in its call (owner, 2026-12-23: MCP tools are
+ * synchronous): a `RunScript` / `HandlerScriptRun` whose request `_meta`
+ * lists the MCP tasks extension — a client capability, sent on every
+ * request — waits for its run and answers its document, with no `_meta`,
+ * as every waiting call does; its cancellation stops the run; `wait: false`
+ * answers the start's handle document; `RunScripts`, the legacy era and
+ * the exporter's path alike.
  *
  * Runs in the unit suite: real instances (`TestMcpServer`, an exporter's
  * `registerOnServer`) and an SDK `Client` over the in-memory transport,
@@ -24,10 +23,7 @@ import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import {
   CLIENT_CAPABILITIES_META,
   type ProtocolEra,
-  SCRIPT_TASK_MARKER,
-  TASKS_EXTENSION,
 } from '../../../lib/protocol/modern';
-import { runAsTaskRequest } from '../../../lib/requestTask';
 import { startDocument } from '../../../lib/scriptRuns/answers';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import type { IScriptTools } from '../../../lib/scriptRuns/scriptTools';
@@ -51,9 +47,11 @@ afterEach(() => {
   resetProcessLatchForTests();
 });
 
-/** A request `_meta` naming the tasks extension. */
+/** A request `_meta` listing the tasks extension, as a client may on every request. */
 const TASKS_META = {
-  [CLIENT_CAPABILITIES_META]: { extensions: { [TASKS_EXTENSION]: {} } },
+  [CLIENT_CAPABILITIES_META]: {
+    extensions: { 'io.modelcontextprotocol/tasks': {} },
+  },
 };
 
 const NAMES = {
@@ -105,6 +103,23 @@ async function stand(tools: 'full' | 'compact', era: ProtocolEra) {
         arguments: args,
         ...(meta !== undefined ? { _meta: meta } : {}),
       }) as Promise<CallToolResult>,
+    /** A call the client cancels with its own signal (`notifications/cancelled`). */
+    cancellable: (
+      name: string,
+      args: Record<string, unknown>,
+      meta: Record<string, unknown>,
+    ) => {
+      const controller = new AbortController();
+      const done = client
+        .callTool({ name, arguments: args, _meta: meta }, undefined, {
+          signal: controller.signal,
+        })
+        .then(
+          (answer) => ({ answer }),
+          (error: unknown) => ({ error }),
+        );
+      return { cancel: () => controller.abort(), done };
+    },
     close: async () => {
       owner.killAll();
       await client.close();
@@ -162,137 +177,29 @@ async function blocks(
   return result;
 }
 
-describe('a run started as a task', () => {
+describe('a script run answers in its call: listing the tasks extension asks for nothing', () => {
   for (const tools of ['full', 'compact'] as const) {
-    it(`with the flag, ${NAMES[tools].run} starts as wait:false and its answer carries the marker`, async () => {
+    it(`${NAMES[tools].run} waits for its run: its document, no _meta`, async () => {
       const s = await stand(tools, 'modern');
       try {
-        const pending = s.call(s.names.run, { script: 'return 1' }, TASKS_META);
-        const child = await ready(s, 0);
-        const result = await settledWithin(pending);
+        const result = await blocks(
+          s,
+          s.call(s.names.run, { script: 'return 1' }, TASKS_META),
+          0,
+        );
         const started = s.starts[0];
         assert.ok(started !== undefined);
-        // Through CallAnswer, plainToolAnswer and the SDK: the marker came.
-        assert.deepEqual(result._meta, {
-          [SCRIPT_TASK_MARKER]: {
-            handle: started.handle,
-            started_at: started.started_at,
-          },
-        });
-        assert.deepEqual(documentOf(result), {
-          ...startDocument(started),
-        });
-        assert.equal(documentOf(result).state, 'running');
-        // The list tool finds it.
-        const listed = documentOf(await s.call(s.names.get, {}));
-        assert.deepEqual(
-          Array.isArray(listed.runs)
-            ? listed.runs.map((run: { handle: string }) => run.handle)
-            : undefined,
-          [started.handle],
-        );
-        // It runs on, unwaited: its own end.
-        child.done(1);
-        assert.equal((await started.ended()).state, 'finished');
+        const document = documentOf(result);
+        assert.equal(document.handle, started.handle);
+        assert.equal(document.state, 'finished');
+        assert.equal(document.result, 7);
+        assert.ok('ended_at' in document);
       } finally {
         await s.close();
       }
     });
-  }
 
-  it('without the flag, RunScript blocks', async () => {
-    const s = await stand('full', 'modern');
-    try {
-      const result = await blocks(
-        s,
-        s.call('RunScript', { script: 'return 1' }),
-        0,
-      );
-      const document = documentOf(result);
-      assert.equal(document.state, 'finished');
-      assert.equal(document.result, 7);
-    } finally {
-      await s.close();
-    }
-  });
-
-  it('wait:false keeps the handle answer', async () => {
-    const s = await stand('full', 'modern');
-    try {
-      const pending = s.call(
-        'RunScript',
-        { script: 'return 1', wait: false },
-        TASKS_META,
-      );
-      const child = await ready(s, 0);
-      const result = await settledWithin(pending);
-      assert.equal('_meta' in result, false, JSON.stringify(result));
-      const started = s.starts[0];
-      assert.ok(started !== undefined);
-      assert.deepEqual(documentOf(result), { ...startDocument(started) });
-      child.done(1);
-    } finally {
-      await s.close();
-    }
-  });
-
-  it('a start that already ended answers the blocking result', async () => {
-    const s = await stand('full', 'modern');
-    try {
-      const pending = s.call('RunScript', { script: 'return 1' }, TASKS_META);
-      await until(() => s.runner.children.length > 0);
-      // The runner's process dies before it is ready: the start fails.
-      s.runner.children[0]?.exit(1);
-      const result = await settledWithin(pending);
-      assert.equal('_meta' in result, false, JSON.stringify(result));
-      const document = documentOf(result);
-      assert.equal(document.state, 'failed');
-      assert.equal(document.handle, s.starts[0]?.handle);
-      assert.ok('ended_at' in document);
-    } finally {
-      await s.close();
-    }
-  });
-
-  it("a script's own RunScript inside a task run blocks", async () => {
-    const s = await stand('full', 'modern');
-    try {
-      const pending = s.call('RunScript', { script: 'top' }, TASKS_META);
-      const top = await ready(s, 0);
-      const answered = await settledWithin(pending);
-      assert.ok(answered._meta !== undefined);
-      // The script's call, as a real child's message arrives: inside the
-      // task request's scope (its IPC events were set up there).
-      runAsTaskRequest(() => top.call(1, 'RunScript', { script: 'sub' }));
-      const sub = await ready(s, 1);
-      await turns(50);
-      assert.equal(
-        top.sent.some((message) => message.type === 'answer'),
-        false,
-        'the sub-run is waited for',
-      );
-      sub.done(5);
-      let answer: unknown;
-      await until(() => {
-        for (const message of top.sent) {
-          if (message.type === 'answer' && message.id === 1) {
-            answer = message.result;
-            return true;
-          }
-        }
-        return false;
-      });
-      assert.ok(typeof answer === 'object' && answer !== null);
-      assert.equal('_meta' in answer, false, JSON.stringify(answer));
-      assert.ok(JSON.stringify(answer).includes('finished'));
-      top.done(1);
-    } finally {
-      await s.close();
-    }
-  });
-
-  for (const tools of ['full', 'compact'] as const) {
-    it(`${NAMES[tools].runs} never becomes a task`, async () => {
+    it(`${NAMES[tools].runs} waits for its runs`, async () => {
       const s = await stand(tools, 'modern');
       try {
         const result = await blocks(
@@ -309,7 +216,48 @@ describe('a run started as a task', () => {
     });
   }
 
-  it('the flag needs the modern era', async () => {
+  it('a cancelled RunScript call stops the run it waits for', async () => {
+    const s = await stand('full', 'modern');
+    try {
+      const call = s.cancellable(
+        'RunScript',
+        { script: 'return 1' },
+        TASKS_META,
+      );
+      await ready(s, 0);
+      const started = s.starts[0];
+      assert.ok(started !== undefined);
+      call.cancel();
+      assert.ok('error' in (await call.done));
+      const ended = await settledWithin(started.ended());
+      assert.equal(ended.state, 'stopped', JSON.stringify(ended));
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('wait:false answers the handle document, no _meta', async () => {
+    const s = await stand('full', 'modern');
+    try {
+      const pending = s.call(
+        'RunScript',
+        { script: 'return 1', wait: false },
+        TASKS_META,
+      );
+      const child = await ready(s, 0);
+      const result = await settledWithin(pending);
+      assert.equal('_meta' in result, false, JSON.stringify(result));
+      const started = s.starts[0];
+      assert.ok(started !== undefined);
+      assert.deepEqual(documentOf(result), { ...startDocument(started) });
+      child.done(1);
+      assert.equal((await started.ended()).state, 'finished');
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('in the legacy era too', async () => {
     const s = await stand('full', 'legacy');
     try {
       const result = await blocks(
@@ -325,7 +273,7 @@ describe('a run started as a task', () => {
 });
 
 describe("HandlerExporter's RunScript", () => {
-  it('never becomes a task', async () => {
+  it('waits for its run', async () => {
     const events: string[] = [];
     const store = new RecordingStore(events);
     const runner = fakeRunner(events);

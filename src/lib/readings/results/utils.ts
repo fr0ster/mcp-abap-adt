@@ -653,6 +653,42 @@ export const utilDiscoveryCollections: IResultStrategy<ReadonlySet<string>> = (
 };
 
 /**
+ * What `GET /sap/bc/adt/discovery` answers, read into each collection's path
+ * (as `utilDiscoveryCollections` reads them) and the media types it names in
+ * its `app:accept` elements, in document order; a collection listed with no
+ * `app:accept` maps to the empty list. An answer that is no `app:service`
+ * document reads as `undefined`: a consumer answers that as "discovery could
+ * not be read". Measured: the S/4HANA 2025 and the ABAP cloud discoveries
+ * name `application/vnd.sap.adt.oo.classes.v4+xml` for
+ * `/sap/bc/adt/oo/classes`; a 7.40 discovery names no type for any
+ * collection.
+ */
+export const utilDiscoveryAccepts: IResultStrategy<
+  ReadonlyMap<string, readonly string[]> | undefined
+> = (answer) => {
+  const xml = rawOf(answer);
+  if (xml.trim() === '' || XMLValidator.validate(xml) !== true) {
+    return undefined;
+  }
+  const service = field(parsedOrNothing(discoveryParser, xml), 'service');
+  if (!isElement(service)) return undefined;
+  const collections = new Map<string, string[]>();
+  for (const workspace of listOf(field(service, 'workspace'))) {
+    for (const collection of listOf(field(workspace, 'collection'))) {
+      const href = leafText(at(collection, '@href'));
+      if (!href?.startsWith('/')) continue;
+      const accepts = collections.get(href) ?? [];
+      for (const accept of listOf(field(collection, 'accept'))) {
+        const type = leafText(accept)?.trim();
+        if (type !== undefined && type !== '') accepts.push(type);
+      }
+      collections.set(href, accepts);
+    }
+  }
+  return collections;
+};
+
+/**
  * The parameter names a discovery template declares in its `{?a,b,…}`
  * expressions, in order of appearance; a template with none declares none.
  */

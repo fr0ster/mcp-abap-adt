@@ -99,7 +99,9 @@ for (const [_name, timeoutMs] of [
       ]);
       assert.deepStrictEqual(ownedConnections(), []);
       const connects = () =>
-        s.adt.requests.filter((r) => r.url.includes('discovery')).length;
+        s.adt.requests.filter((r) =>
+          r.url.startsWith('/sap/bc/adt/core/discovery'),
+        ).length;
       // The instance's connection and the state's own: two logoffs, once each.
       assert.equal(s.adt.logoffs(), connects());
       assert.equal(s.adt.logoffs(), 2);

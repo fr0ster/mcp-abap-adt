@@ -43,6 +43,7 @@ import { envelopeResponse, statusError } from '../../helpers/batchEnvelope';
 import {
   type Answer,
   batchStand,
+  beyondLogon,
   LOCK_HANDLE_OF_XML,
   LOCK_SUCCESS_XML,
   payloadOf,
@@ -590,7 +591,7 @@ describe('BatchEnd', () => {
       [],
     );
     assert.deepStrictEqual(
-      s.built.flatMap((b) => b.directs),
+      s.built.flatMap((b) => beyondLogon(b.directs)),
       [],
     );
     // Ended: a second BatchEnd is refused, and nothing recorded is sent.
@@ -945,7 +946,7 @@ describe('BatchEnd splits, the read answers', () => {
     });
     assert.equal(s.built.flatMap((b) => b.envelopes).length, 1);
     assert.deepStrictEqual(
-      s.built.flatMap((b) => b.directs),
+      s.built.flatMap((b) => beyondLogon(b.directs)),
       [],
     );
     await s.close();

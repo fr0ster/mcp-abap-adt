@@ -191,7 +191,7 @@ afterEach(() => {
   notifyConnectionResetListeners();
 });
 
-describe('stdio: abapGit always listed, served by the system’s discovery at call time', () => {
+describe('stdio: abapGit always listed, served by the system’s discovery read at logon', () => {
   it('lists the abapGit tool without any SAP request and without taking the connection', async () => {
     const standIn = await adtStandIn();
     standIn.body(isDiscovery, UNSERVED_DISCOVERY);
@@ -267,21 +267,22 @@ describe('stdio: abapGit always listed, served by the system’s discovery at ca
     try {
       const refused = await called(s.client, ABAPGIT_TOOL);
       assert.match(refused.text, /abapgit_not_served/);
-      assert.equal(discoveryReads(standIn), 1);
+      // The logon's read failed and kept nothing, so the call reads again.
+      assert.equal(discoveryReads(standIn), 2);
       standIn.respond(isDiscoveryRead, () => ({
         status: 200,
         text: SERVED_DISCOVERY,
       }));
       const served = await called(s.client, ABAPGIT_TOOL);
       assert.equal(served.text, 'abapgit');
-      assert.equal(discoveryReads(standIn), 2);
+      assert.equal(discoveryReads(standIn), 3);
     } finally {
       await s.close();
       await standIn.close();
     }
   });
 
-  it('one read per system key across two instances (two state handles), until the reset hook drops it', async () => {
+  it('one read per instance’s logon, none at call time, across two instances (two state handles), a reset included', async () => {
     const standIn = await adtStandIn();
     standIn.body(isDiscovery, SERVED_DISCOVERY);
     const first = await stdio(standIn);
@@ -291,7 +292,10 @@ describe('stdio: abapGit always listed, served by the system’s discovery at ca
       await called(first.client, ABAPGIT_TOOL);
       await called(second.client, ABAPGIT_TOOL);
       await called(first.client, ABAPGIT_TOOL);
-      assert.equal(discoveryReads(standIn), 1);
+      // Each instance owns its header pairs (no host shares one here), so
+      // each logon reads the discovery once; no call reads it.
+      assert.equal(discoveryReads(standIn), 2);
+      // The answer is the owner's, by system: a reset drops nothing of it.
       notifyConnectionResetListeners();
       await called(second.client, ABAPGIT_TOOL);
       assert.equal(discoveryReads(standIn), 2);

@@ -163,6 +163,7 @@ export {
   type IWhereUsedReference,
   readSearchHits,
   utilActivationRunId,
+  utilDiscoveryAccepts,
   utilDiscoveryCollections,
   utilDiscoveryTemplates,
   utilInactiveObjects,

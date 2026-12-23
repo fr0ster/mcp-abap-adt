@@ -57,6 +57,24 @@ one module, `src/lib/adtHeaders/defaultPairs.ts` (`DEFAULT_ADT_HEADERS`).
   lists ("The corrected pairs, measured"): the enhancement's `check`, whose
   `application/vnd.sap.adt.checkrun.v1+xml` pair is refused `415`. It goes with the request document
   adt-clients 36.0.2 and later send (the server requires `^37.2.0`).
+- **What the system's discovery decides, read once at logon** (`src/lib/adtHeaders/discoveredPairs.ts`,
+  `systemDiscovery.ts`): when a connection logs on, the server reads `GET /sap/bc/adt/discovery`
+  once per system and adopts what it decides for that system (`AdtHeaderPairs.adopt`); no tool reads
+  the discovery during a call, so a create stays one request and a batch entry waits for nothing.
+  - The class type, read and never inferred: the newest of `application/vnd.sap.adt.oo.classes.v1+xml`
+    … `v4+xml` named for `/sap/bc/adt/oo/classes`, else the unversioned
+    `application/vnd.sap.adt.oo.classes+xml` when that is named; otherwise nothing is decided and the
+    default (`v4`) stays. The class creates (`class.create`, `behaviorImplementation.create`) send it
+    as both headers; the class metadata read sends it as its Accept. A 7.40 system's classes resource
+    takes only the unversioned type, but none of its documents names it (its discovery lists only the
+    Enterprise Services workspace, its core discovery is empty, its compatibility graph names no media
+    type — measured): there a class create answers SAP's refusal as it is.
+  - Deletes: nothing of the discovery decides them.
+  - abapGit: whether the discovery lists `/sap/bc/adt/abapgit/repos` is the owner's answer for the
+    system (`AdtHeaderPairs.listed`), so an abapGit call reads no discovery of its own.
+  - A kept `406`/`415` correction comes before the discovered pair. A discovery that cannot be read,
+    or answers no collection, keeps the defaults, logs one line, and is read again at the next logon.
+    A host's own connection (no logon by the server) keeps the defaults.
 - **Members with no pair** keep the headers adt-clients hard-codes, and have no entry here. Since
   36.0.2 the feature toggle's `validate` (`POST /sap/bc/adt/sfw/featuretoggles/validation`,
   `IAdtValidatable`, which takes no headers) sends Accept `application/vnd.sap.as+xml`, and the

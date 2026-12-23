@@ -49,8 +49,6 @@ export {
   scriptParallelCalls,
   scriptRunsParallel,
   scriptSavedRun,
-  scriptTaskNoRead,
-  scriptTaskRoute,
   searchSourceCost,
   sessionKeyHeld,
   sourcePartTargets,

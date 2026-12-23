@@ -2,7 +2,6 @@ import * as z from 'zod';
 import {
   purpose,
   scriptLargeAnswer,
-  scriptTaskNoRead,
   toolDescription,
 } from '../../lib/description';
 import { answerScriptGet } from '../../lib/scriptRuns/answers';
@@ -24,7 +23,7 @@ export const TOOL_DEFINITION = {
     purpose: purpose(
       "Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs.",
     ),
-    notes: [scriptTaskNoRead, scriptLargeAnswer],
+    notes: [scriptLargeAnswer],
   }),
   inputSchema: GET_SCRIPT_RUN_SCHEMA,
 } as const;

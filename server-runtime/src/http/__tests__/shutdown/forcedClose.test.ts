@@ -35,9 +35,11 @@ afterEach(async () => {
   errorSpy.mock.restore();
 });
 
-/** Connections opened at the stand-in: each connect reads the discovery once. */
+/** Connections opened at the stand-in: each connect fetches its CSRF token from the core discovery once. */
 const connects = () =>
-  s.standIn.requests.filter((r) => r.url.includes('discovery')).length;
+  s.standIn.requests.filter((r) =>
+    r.url.startsWith('/sap/bc/adt/core/discovery'),
+  ).length;
 
 for (const [_name, shutdownTimeoutMs] of [
   ['no --shutdown-timeout', undefined],

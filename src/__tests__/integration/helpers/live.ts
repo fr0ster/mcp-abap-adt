@@ -166,6 +166,26 @@ export function isNotFound(answer: LiveAnswer): boolean {
   );
 }
 
+/** The path every deletion-framework request starts with. */
+const DELETION_FRAMEWORK = '/sap/bc/adt/deletion/';
+
+/**
+ * Whether a delete's answer says the object is gone: "not found"
+ * (`isNotFound`) of the object itself. A `404` of the deletion framework's
+ * own endpoint (`/sap/bc/adt/deletion/…`, as a path or a full URL; a 7.40
+ * system serves none) says nothing about the object, and is not gone.
+ */
+export function isNotFoundOnDelete(answer: LiveAnswer): boolean {
+  if (!isNotFound(answer)) return false;
+  const url = member(member(jsonOf(answer), 'request'), 'url');
+  if (typeof url !== 'string') return true;
+  // A path or a full URL alike: its path, read by the URL parser.
+  const path = URL.canParse(url, 'http://path.invalid')
+    ? new URL(url, 'http://path.invalid').pathname
+    : url;
+  return !path.startsWith(DELETION_FRAMEWORK);
+}
+
 /**
  * Whether a delete's refusal says the object is already gone: SAP's deletion
  * check refusing it (`origin: 'refusal'`, step `delete check`, `200`) with
@@ -851,7 +871,7 @@ export async function deleteRecorded(): Promise<void> {
       // done (send() ends it above); an absent object is.
       const done =
         answerOutcome(answer) === 'ok' ||
-        isNotFound(answer) ||
+        isNotFoundOnDelete(answer) ||
         isGoneOnDelete(answer, names);
       if (done) {
         deleteSent.splice(deleteSent.indexOf(record), 1);
@@ -883,7 +903,7 @@ async function deleteRecordedInHardMode(): Promise<void> {
       );
       if (
         answer.isError &&
-        !isNotFound(answer) &&
+        !isNotFoundOnDelete(answer) &&
         !isGoneOnDelete(answer, names)
       ) {
         kept.unshift(record);

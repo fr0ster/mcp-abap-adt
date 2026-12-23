@@ -121,6 +121,12 @@ export interface Parameter {
    */
   readonly unstatedInTemplate?: true;
   /**
+   * The value the `--conf` template writes for a key with no default, quoted
+   * as YAML must read it: a digit string (`"00"`) that YAML would otherwise
+   * read as a number and lose its leading zeros.
+   */
+  readonly templateExample?: string;
+  /**
    * A `port` that may be 0: a listener's port, where 0 is a free port the
    * system chooses (announced by the listener). Absent: 1-65535 only — a
    * port someone else must know in advance, such as a login callback.

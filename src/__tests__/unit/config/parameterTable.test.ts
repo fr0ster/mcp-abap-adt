@@ -192,6 +192,33 @@ describe('the template', () => {
   });
 });
 
+describe('a template example', () => {
+  it('a key with no default writes its quoted example, which YAML reads as the digit string', () => {
+    const table: ParameterTable = {
+      program: 'test-binary',
+      rows: [
+        {
+          key: 'sysnr',
+          cli: '--sysnr',
+          yaml: 'sysnr',
+          kind: 'string',
+          help: 'The system number',
+          section: 'X',
+          templateExample: '"00"',
+        },
+      ],
+      removed: [],
+    };
+    const text = parametersTemplate(table, 'conf.yaml');
+    assert.ok(text.includes('# sysnr: "00"'), text);
+    const stated = text
+      .split('\n')
+      .map((line) => (line.startsWith('# ') ? line.slice(2) : line))
+      .join('\n');
+    assert.deepStrictEqual(load(stated), { sysnr: '00' });
+  });
+});
+
 describe('--tls-ca', () => {
   it('says it is the chain the server sends, not a trust store for clients', () => {
     const help = tlsRows('http').find((row) => row.cli === '--tls-ca')?.help;

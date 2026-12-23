@@ -315,7 +315,8 @@ function wrapWords(text: string, width: number): readonly string[] {
 function settingValue(p: Parameter): string {
   if (p.unstatedInTemplate === true) return '';
   const value: ParameterValue | undefined = p.default;
-  if (value === undefined) return '';
+  if (value === undefined)
+    return p.templateExample === undefined ? '' : ` ${p.templateExample}`;
   if (Array.isArray(value))
     return value.length === 0 ? '' : ` ${value.join(',')}`;
   return ` ${String(value)}`;

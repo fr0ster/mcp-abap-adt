@@ -229,6 +229,14 @@ const DESTINATION_KEY_HELP: Readonly<Record<DestinationKey, string>> = {
     'The logon language (RFC, required) and the master language of created objects',
 };
 
+/** The quoted examples the template writes for the destination's digit keys. */
+const DESTINATION_KEY_EXAMPLE: Readonly<
+  Partial<Record<DestinationKey, string>>
+> = {
+  sysnr: '"00"',
+  client: '"001"',
+};
+
 export const DESTINATION_KEY_ROWS: readonly Parameter[] = DESTINATION_KEYS.map(
   (key) => ({
     key,
@@ -238,6 +246,9 @@ export const DESTINATION_KEY_ROWS: readonly Parameter[] = DESTINATION_KEYS.map(
     kind: 'string',
     section: DESTINATION,
     help: DESTINATION_KEY_HELP[key],
+    ...(DESTINATION_KEY_EXAMPLE[key] === undefined
+      ? {}
+      : { templateExample: DESTINATION_KEY_EXAMPLE[key] }),
   }),
 );
 

@@ -61,10 +61,13 @@ its keys. A request is read with its tasks.
 Answers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —
 whose lines SAP stores compressed.
 
-## read-screens
+## screens
 
-Answers: the screens (dynpros) of programs — their list, titles and field texts, their header,
-containers, fields and flow logic.
+Answers: the screens (dynpros) of programs, which only this script serves — `read`: their list,
+titles and element texts, their header, containers, elements and flow logic; `write`: one screen
+written in the shape `read` answers it (a new number creates it), generated, and read back. What
+stayed unread comes first in the answer, with how to get it. A write changes the program: give the
+transport request where its package needs one.
 
 ## read-modifications
 

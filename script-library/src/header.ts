@@ -41,7 +41,9 @@
  *                                       `rfc <MODULE>` on the RFC allow
  *                                       list, or `temporary-class`: a
  *                                       temporary class it creates and
- *                                       deletes at the end; `when` the
+ *                                       deletes at the end, `temporary-class
+ *                                       writes` where the class changes the
+ *                                       system; `when` the
  *                                       case the route alone serves)
  *  * @kind onprem|cloud                 (listed on that system kind only)
  *  * @set core|compact
@@ -72,7 +74,15 @@ export type RouteMeans =
       /** Declared `@rfc <MODULE> writes`: the module changes the system. */
       readonly writes: boolean;
     }
-  | { readonly kind: 'temporary-class' };
+  | {
+      readonly kind: 'temporary-class';
+      /**
+       * Written `temporary-class writes`: the author's word that the class
+       * changes the system (a development object, through the modules it
+       * calls), not only reads it.
+       */
+      readonly writes: boolean;
+    };
 
 /** One way a script can take (`@route`): its name, what it needs, the case it alone serves. */
 export interface LibraryRoute {
@@ -295,7 +305,12 @@ function meansOf(
   text: string,
   writes: readonly string[],
 ): RouteMeans | undefined {
-  if (text === 'temporary-class') return { kind: 'temporary-class' };
+  if (text === 'temporary-class') {
+    return { kind: 'temporary-class', writes: false };
+  }
+  if (text === 'temporary-class writes') {
+    return { kind: 'temporary-class', writes: true };
+  }
   const space = text.indexOf(' ');
   if (space === -1) return undefined;
   const word = text.slice(0, space);
@@ -336,7 +351,7 @@ function routeOf(
 /**
  * The header of `code`, or what is wrong with it: the typed header's
  * problems (none at all is `no typed header (@script)`), no `@calls` but
- * `[tool]` ones or a `[]`, a `@calls` with more than a tool and one value,
+ * `[tool]` ones (allowed where it declares a `@route`) or a `[]`, a `@calls` with more than a tool and one value,
  * a `@runs` that is not `<group>/<name>`, a `@stores` that names no kind, a
  * `@purpose` longer than `PURPOSE_MOST`, with no verb first or of more than
  * one sentence, a `@route` of another form, given twice or needing what
@@ -385,7 +400,11 @@ export function parseHeader(
       else calls.push(call);
     }
   }
-  if (calls.length === 0 || badCall) problems.push('@calls is missing');
+  // A script that declares routes is listed by them: every tool it calls may be one it calls only where served.
+  const declaresRoutes = script.tags.some((tag) => tag.name === 'route');
+  if ((calls.length === 0 && !declaresRoutes) || badCall) {
+    problems.push('@calls is missing');
+  }
   if (callTooLong) problems.push('@calls takes a tool and at most one value');
   if (badRun) problems.push('@runs names <group>/<name>');
   if (badStores) {

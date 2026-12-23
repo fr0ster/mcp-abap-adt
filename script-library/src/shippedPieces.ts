@@ -5676,10 +5676,13 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'sql+helper-class',
           needs: [
             { kind: 'tool', tool: 'GetSqlQuery' },
-            { kind: 'temporary-class' },
+            { kind: 'temporary-class', writes: false },
           ],
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       kind: 'onprem',
       set: 'core',
@@ -6018,7 +6021,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'rfc',
           needs: [{ kind: 'rfc', module: 'RPY_PROGRAM_READ', writes: false }],
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       kind: 'onprem',
       set: 'core',
@@ -6228,7 +6234,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Reads object documentation and message long texts (SE61), the newest active version of each.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       kind: 'onprem',
       set: 'core',
@@ -6481,7 +6490,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
         {
           name: 'adt',
           needs: [
@@ -6655,7 +6667,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'temporary-class',
           needs: [
             { kind: 'tool', tool: 'GetDdicFields' },
-            { kind: 'temporary-class' },
+            { kind: 'temporary-class', writes: false },
           ],
           when: 'the offsets, and what the routes before it leave open',
         },
@@ -7025,10 +7037,13 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'sql+helper-class',
           needs: [
             { kind: 'tool', tool: 'GetSqlQuery' },
-            { kind: 'temporary-class' },
+            { kind: 'temporary-class', writes: false },
           ],
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       kind: 'onprem',
       set: 'core',
@@ -7051,179 +7066,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         model: "- In full: `FindScript({ query: 'read-sapscript-texts' })`",
         script:
           "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-sapscript-texts.js' })`, its header at the top of its code",
-      },
-    },
-  },
-  {
-    group: 'workaround',
-    set: 'core',
-    name: 'read-screens',
-    header: {
-      script: {
-        name: 'read-screens',
-        description:
-          'Reads the screens of programs, which ADT does not serve: their list, titles and field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'programs',
-              schema: {
-                types: ['array'],
-                items: { types: ['string'] },
-                description:
-                  "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
-              },
-            },
-            {
-              name: 'screens',
-              schema: {
-                types: ['array'],
-                items: { types: ['string'] },
-                description:
-                  'The screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
-              },
-            },
-          ],
-          required: ['programs'],
-          description:
-            "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
-          properties: {
-            programs: {
-              type: 'array',
-              items: { type: 'string' },
-              description:
-                "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
-            },
-            screens: {
-              type: 'array',
-              items: { type: 'string' },
-              description:
-                'The screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
-            },
-          },
-          required: ['programs'],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'absent', schema: { types: ['array'] } },
-            { name: 'gaps', schema: { types: ['array'] } },
-            { name: 'route', schema: { types: ['string'] } },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
-          ],
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-          description:
-            "The result, JSON { screens: [{ program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }], absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }: each screen with its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the helper class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, as the module gives them; their texts in the logon language) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read; absent names each program, or program and screen, asked for with no screen found; gaps names what was not read for every screen and what it needs; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each screen a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class, absent, gaps) are answered beside.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "The result, JSON { screens: [{ program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }], absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }: each screen with its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the helper class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, as the module gives them; their texts in the logon language) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read; absent names each program, or program and screen, asked for with no screen found; gaps names what was not read for every screen and what it needs; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each screen a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class, absent, gaps) are answered beside.",
-          properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            absent: { type: 'array' },
-            gaps: { type: 'array' },
-            route: { type: 'string' },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
-          },
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-        },
-        tags: [
-          {
-            name: 'purpose',
-            text: 'Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.',
-          },
-          { name: 'calls', text: '[CreateClass]' },
-          { name: 'calls', text: '[UpdateClass]' },
-          { name: 'calls', text: '[ActivateClass]' },
-          { name: 'calls', text: '[RuntimeRunClass]' },
-          { name: 'calls', text: '[DeleteClass]' },
-          { name: 'calls', text: '[GetSqlQuery]' },
-          { name: 'calls', text: 'WriteResource' },
-          {
-            name: 'route',
-            text: 'sql+helper-class: tool GetSqlQuery, temporary-class',
-          },
-          { name: 'route', text: 'sql: tool GetSqlQuery' },
-          { name: 'route', text: 'helper-class: temporary-class' },
-          { name: 'kind', text: 'onprem' },
-          { name: 'tables', text: 'D020S, D020T, D021T' },
-          { name: 'set', text: 'core' },
-          { name: 'group', text: 'workaround' },
-        ],
-      },
-      calls: [{ tool: 'WriteResource' }],
-      callsWhenServed: [
-        'CreateClass',
-        'UpdateClass',
-        'ActivateClass',
-        'RuntimeRunClass',
-        'DeleteClass',
-        'GetSqlQuery',
-      ],
-      runs: [],
-      stores: [],
-      rfc: [],
-      rfcWhenAllowed: [],
-      rfcWrites: [],
-      tables: ['D020S', 'D020T', 'D021T'],
-      purpose:
-        'Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.',
-      routes: [
-        {
-          name: 'sql+helper-class',
-          needs: [
-            { kind: 'tool', tool: 'GetSqlQuery' },
-            { kind: 'temporary-class' },
-          ],
-        },
-        { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
-      ],
-      kind: 'onprem',
-      set: 'core',
-      group: 'workaround',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/workaround/read-screens.js',
-      signature:
-        'read-screens(programs: string[], screens?: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, gaps, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the screens of programs, which ADT does not serve: their list, titles and field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.',
-      bytes: 31955,
-      block:
-        '## read-screens\n\nReads the screens of programs: their titles, element texts, header, containers, elements and flow logic.\n\nAnswers: the screens (dynpros) of programs — their list, titles and field texts, their header,\ncontainers, fields and flow logic.\n\n- Args: programs: string[], screens?: string[]',
-      run: {
-        model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-screens.js', args: { programs } })`",
-        script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-screens.js', args: { programs } })`",
-      },
-      full: {
-        model: "- In full: `FindScript({ query: 'read-screens' })`",
-        script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-screens.js' })`, its header at the top of its code",
       },
     },
   },
@@ -7342,7 +7184,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Reads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       kind: 'onprem',
       set: 'core',
@@ -7551,7 +7396,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           when: 'a version of a program include (REPS)',
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       kind: 'onprem',
       set: 'core',
@@ -7574,6 +7422,250 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         model: "- In full: `FindScript({ query: 'read-version-history' })`",
         script:
           "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-version-history.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'core',
+    name: 'screens',
+    header: {
+      script: {
+        name: 'screens',
+        description:
+          'Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'action',
+              schema: {
+                types: ['string'],
+                enum: ['read', 'write'],
+                description: 'read: read screens; write: write one screen.',
+              },
+            },
+            {
+              name: 'programs',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
+              },
+            },
+            {
+              name: 'screens',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
+              },
+            },
+            {
+              name: 'screen',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'program', schema: { types: ['string'] } },
+                  { name: 'screen', schema: { types: ['string'] } },
+                  { name: 'header', schema: { types: ['object'] } },
+                  {
+                    name: 'containers',
+                    schema: { types: ['array'], items: { types: ['object'] } },
+                  },
+                  {
+                    name: 'fields',
+                    schema: { types: ['array'], items: { types: ['object'] } },
+                  },
+                  {
+                    name: 'flow_logic',
+                    schema: { types: ['array'], items: { types: ['string'] } },
+                  },
+                  {
+                    name: 'params',
+                    schema: { types: ['array'], items: { types: ['object'] } },
+                  },
+                ],
+                required: [
+                  'program',
+                  'screen',
+                  'header',
+                  'containers',
+                  'fields',
+                  'flow_logic',
+                ],
+                description:
+                  "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
+              },
+            },
+            {
+              name: 'transport',
+              schema: {
+                types: ['string'],
+                description:
+                  "write: the transport request the change is recorded in, where the program's package needs one.",
+              },
+            },
+          ],
+          required: ['action'],
+          description:
+            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+          properties: {
+            action: {
+              type: 'string',
+              enum: ['read', 'write'],
+              description: 'read: read screens; write: write one screen.',
+            },
+            programs: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
+            },
+            screens: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
+            },
+            screen: {
+              type: 'object',
+              description:
+                "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
+              properties: {
+                program: { type: 'string' },
+                screen: { type: 'string' },
+                header: { type: 'object' },
+                containers: { type: 'array', items: { type: 'object' } },
+                fields: { type: 'array', items: { type: 'object' } },
+                flow_logic: { type: 'array', items: { type: 'string' } },
+                params: { type: 'array', items: { type: 'object' } },
+              },
+              required: [
+                'program',
+                'screen',
+                'header',
+                'containers',
+                'fields',
+                'flow_logic',
+              ],
+            },
+            transport: {
+              type: 'string',
+              description:
+                "write: the transport request the change is recorded in, where the program's package needs one.",
+            },
+          },
+          required: ['action'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['array'] } },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+          properties: { summary: { type: 'object' }, data: { type: 'array' } },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: 'Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.',
+          },
+          { name: 'calls', text: '[GetSqlQuery]' },
+          { name: 'calls', text: '[CreateClass]' },
+          { name: 'calls', text: '[UpdateClass]' },
+          { name: 'calls', text: '[ActivateClass]' },
+          { name: 'calls', text: '[RuntimeRunClass]' },
+          { name: 'calls', text: '[DeleteClass]' },
+          {
+            name: 'route',
+            text: 'sql: tool GetSqlQuery; when read: the screens, their types, titles and element texts',
+          },
+          {
+            name: 'route',
+            text: 'temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
+          },
+          {
+            name: 'route',
+            text: 'write: temporary-class writes; when write: one screen written, generated and read back',
+          },
+          { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'D020S, D020T, D021T' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [],
+      callsWhenServed: [
+        'GetSqlQuery',
+        'CreateClass',
+        'UpdateClass',
+        'ActivateClass',
+        'RuntimeRunClass',
+        'DeleteClass',
+      ],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['D020S', 'D020T', 'D021T'],
+      purpose:
+        'Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.',
+      routes: [
+        {
+          name: 'sql',
+          needs: [{ kind: 'tool', tool: 'GetSqlQuery' }],
+          when: 'read: the screens, their types, titles and element texts',
+        },
+        {
+          name: 'temporary-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+          when: 'read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
+        },
+        {
+          name: 'write',
+          needs: [{ kind: 'temporary-class', writes: true }],
+          when: 'write: one screen written, generated and read back',
+        },
+      ],
+      kind: 'onprem',
+      set: 'core',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/screens.js',
+      signature:
+        'screens(action: "read"|"write", programs?: string[], screens?: string[], screen?: {…}, transport?) → { summary, data } — Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
+      bytes: 40009,
+      block:
+        '## screens\n\nReads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.\n\nAnswers: the screens (dynpros) of programs, which only this script serves — `read`: their list,\ntitles and element texts, their header, containers, elements and flow logic; `write`: one screen\nwritten in the shape `read` answers it (a new number creates it), generated, and read back. What\nstayed unread comes first in the answer, with how to get it. A write changes the program: give the\ntransport request where its package needs one.\n\n- Args: action: "read"|"write", programs?: string[], screens?: string[], screen?: { program: string, screen: string, header: object, containers: object[], fields: object[], flow_logic: string[], params?: object[] }, transport?: string',
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'screens' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/screens.js' })`, its header at the top of its code",
       },
     },
   },
@@ -8282,10 +8374,13 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'sql+helper-class',
           needs: [
             { kind: 'tool', tool: 'HandlerGetData' },
-            { kind: 'temporary-class' },
+            { kind: 'temporary-class', writes: false },
           ],
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       kind: 'onprem',
       set: 'compact',
@@ -8631,7 +8726,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'rfc',
           needs: [{ kind: 'rfc', module: 'RPY_PROGRAM_READ', writes: false }],
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       kind: 'onprem',
       set: 'compact',
@@ -8843,7 +8941,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Reads object documentation and message long texts (SE61), the newest active version of each.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       kind: 'onprem',
       set: 'compact',
@@ -9095,7 +9196,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
         {
           name: 'adt',
           needs: [
@@ -9267,7 +9371,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'temporary-class',
           needs: [
             { kind: 'tool', tool: 'HandlerGet' },
-            { kind: 'temporary-class' },
+            { kind: 'temporary-class', writes: false },
           ],
           when: 'the offsets, and what the routes before it leave open',
         },
@@ -9641,10 +9745,13 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'sql+helper-class',
           needs: [
             { kind: 'tool', tool: 'HandlerGetData' },
-            { kind: 'temporary-class' },
+            { kind: 'temporary-class', writes: false },
           ],
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       kind: 'onprem',
       set: 'compact',
@@ -9667,181 +9774,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         model: "- In full: `FindScript({ query: 'read-sapscript-texts' })`",
         script:
           "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-sapscript-texts.js' })`, its header at the top of its code",
-      },
-    },
-  },
-  {
-    group: 'workaround',
-    set: 'compact',
-    name: 'read-screens',
-    header: {
-      script: {
-        name: 'read-screens',
-        description:
-          'Reads the screens of programs, which ADT does not serve: their list, titles and field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'programs',
-              schema: {
-                types: ['array'],
-                items: { types: ['string'] },
-                description:
-                  "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
-              },
-            },
-            {
-              name: 'screens',
-              schema: {
-                types: ['array'],
-                items: { types: ['string'] },
-                description:
-                  'The screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
-              },
-            },
-          ],
-          required: ['programs'],
-          description:
-            "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
-          properties: {
-            programs: {
-              type: 'array',
-              items: { type: 'string' },
-              description:
-                "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
-            },
-            screens: {
-              type: 'array',
-              items: { type: 'string' },
-              description:
-                'The screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
-            },
-          },
-          required: ['programs'],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'absent', schema: { types: ['array'] } },
-            { name: 'gaps', schema: { types: ['array'] } },
-            { name: 'route', schema: { types: ['string'] } },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
-          ],
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-          description:
-            "The result, JSON { screens: [{ program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }], absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }: each screen with its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the helper class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, as the module gives them; their texts in the logon language) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read; absent names each program, or program and screen, asked for with no screen found; gaps names what was not read for every screen and what it needs; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each screen a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class, absent, gaps) are answered beside.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "The result, JSON { screens: [{ program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }], absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }: each screen with its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the helper class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, as the module gives them; their texts in the logon language) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read; absent names each program, or program and screen, asked for with no screen found; gaps names what was not read for every screen and what it needs; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each screen a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class, absent, gaps) are answered beside.",
-          properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            absent: { type: 'array' },
-            gaps: { type: 'array' },
-            route: { type: 'string' },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
-          },
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-        },
-        tags: [
-          {
-            name: 'purpose',
-            text: 'Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.',
-          },
-          { name: 'calls', text: '[HandlerCreate]' },
-          { name: 'calls', text: '[HandlerLock]' },
-          { name: 'calls', text: '[HandlerUpdate]' },
-          { name: 'calls', text: '[HandlerActivate]' },
-          { name: 'calls', text: '[HandlerProfileRun]' },
-          { name: 'calls', text: '[HandlerDelete]' },
-          { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'WriteResource' },
-          {
-            name: 'route',
-            text: 'sql+helper-class: tool HandlerGetData, temporary-class',
-          },
-          { name: 'route', text: 'sql: tool HandlerGetData' },
-          { name: 'route', text: 'helper-class: temporary-class' },
-          { name: 'kind', text: 'onprem' },
-          { name: 'tables', text: 'D020S, D020T, D021T' },
-          { name: 'set', text: 'compact' },
-          { name: 'group', text: 'workaround' },
-        ],
-      },
-      calls: [{ tool: 'WriteResource' }],
-      callsWhenServed: [
-        'HandlerCreate',
-        'HandlerLock',
-        'HandlerUpdate',
-        'HandlerActivate',
-        'HandlerProfileRun',
-        'HandlerDelete',
-        'HandlerGetData',
-      ],
-      runs: [],
-      stores: [],
-      rfc: [],
-      rfcWhenAllowed: [],
-      rfcWrites: [],
-      tables: ['D020S', 'D020T', 'D021T'],
-      purpose:
-        'Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.',
-      routes: [
-        {
-          name: 'sql+helper-class',
-          needs: [
-            { kind: 'tool', tool: 'HandlerGetData' },
-            { kind: 'temporary-class' },
-          ],
-        },
-        { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
-      ],
-      kind: 'onprem',
-      set: 'compact',
-      group: 'workaround',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/workaround/read-screens.js',
-      signature:
-        'read-screens(programs: string[], screens?: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, gaps, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the screens of programs, which ADT does not serve: their list, titles and field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.',
-      bytes: 32855,
-      block:
-        '## read-screens\n\nReads the screens of programs: their titles, element texts, header, containers, elements and flow logic.\n\nAnswers: the screens (dynpros) of programs — their list, titles and field texts, their header,\ncontainers, fields and flow logic.\n\n- Args: programs: string[], screens?: string[]',
-      run: {
-        model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-screens.js', args: { programs } })`",
-        script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-screens.js', args: { programs } })`",
-      },
-      full: {
-        model: "- In full: `FindScript({ query: 'read-screens' })`",
-        script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-screens.js' })`, its header at the top of its code",
       },
     },
   },
@@ -9962,7 +9894,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Reads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       kind: 'onprem',
       set: 'compact',
@@ -10173,7 +10108,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           when: 'a version of a program include (REPS)',
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       kind: 'onprem',
       set: 'compact',
@@ -10196,6 +10134,252 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         model: "- In full: `FindScript({ query: 'read-version-history' })`",
         script:
           "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-version-history.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'compact',
+    name: 'screens',
+    header: {
+      script: {
+        name: 'screens',
+        description:
+          'Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'action',
+              schema: {
+                types: ['string'],
+                enum: ['read', 'write'],
+                description: 'read: read screens; write: write one screen.',
+              },
+            },
+            {
+              name: 'programs',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
+              },
+            },
+            {
+              name: 'screens',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
+              },
+            },
+            {
+              name: 'screen',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'program', schema: { types: ['string'] } },
+                  { name: 'screen', schema: { types: ['string'] } },
+                  { name: 'header', schema: { types: ['object'] } },
+                  {
+                    name: 'containers',
+                    schema: { types: ['array'], items: { types: ['object'] } },
+                  },
+                  {
+                    name: 'fields',
+                    schema: { types: ['array'], items: { types: ['object'] } },
+                  },
+                  {
+                    name: 'flow_logic',
+                    schema: { types: ['array'], items: { types: ['string'] } },
+                  },
+                  {
+                    name: 'params',
+                    schema: { types: ['array'], items: { types: ['object'] } },
+                  },
+                ],
+                required: [
+                  'program',
+                  'screen',
+                  'header',
+                  'containers',
+                  'fields',
+                  'flow_logic',
+                ],
+                description:
+                  "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
+              },
+            },
+            {
+              name: 'transport',
+              schema: {
+                types: ['string'],
+                description:
+                  "write: the transport request the change is recorded in, where the program's package needs one.",
+              },
+            },
+          ],
+          required: ['action'],
+          description:
+            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+          properties: {
+            action: {
+              type: 'string',
+              enum: ['read', 'write'],
+              description: 'read: read screens; write: write one screen.',
+            },
+            programs: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
+            },
+            screens: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
+            },
+            screen: {
+              type: 'object',
+              description:
+                "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
+              properties: {
+                program: { type: 'string' },
+                screen: { type: 'string' },
+                header: { type: 'object' },
+                containers: { type: 'array', items: { type: 'object' } },
+                fields: { type: 'array', items: { type: 'object' } },
+                flow_logic: { type: 'array', items: { type: 'string' } },
+                params: { type: 'array', items: { type: 'object' } },
+              },
+              required: [
+                'program',
+                'screen',
+                'header',
+                'containers',
+                'fields',
+                'flow_logic',
+              ],
+            },
+            transport: {
+              type: 'string',
+              description:
+                "write: the transport request the change is recorded in, where the program's package needs one.",
+            },
+          },
+          required: ['action'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['array'] } },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+          properties: { summary: { type: 'object' }, data: { type: 'array' } },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: 'Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.',
+          },
+          { name: 'calls', text: '[HandlerGetData]' },
+          { name: 'calls', text: '[HandlerCreate]' },
+          { name: 'calls', text: '[HandlerLock]' },
+          { name: 'calls', text: '[HandlerUpdate]' },
+          { name: 'calls', text: '[HandlerActivate]' },
+          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerDelete]' },
+          {
+            name: 'route',
+            text: 'sql: tool HandlerGetData; when read: the screens, their types, titles and element texts',
+          },
+          {
+            name: 'route',
+            text: 'temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
+          },
+          {
+            name: 'route',
+            text: 'write: temporary-class writes; when write: one screen written, generated and read back',
+          },
+          { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'D020S, D020T, D021T' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [],
+      callsWhenServed: [
+        'HandlerGetData',
+        'HandlerCreate',
+        'HandlerLock',
+        'HandlerUpdate',
+        'HandlerActivate',
+        'HandlerProfileRun',
+        'HandlerDelete',
+      ],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['D020S', 'D020T', 'D021T'],
+      purpose:
+        'Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.',
+      routes: [
+        {
+          name: 'sql',
+          needs: [{ kind: 'tool', tool: 'HandlerGetData' }],
+          when: 'read: the screens, their types, titles and element texts',
+        },
+        {
+          name: 'temporary-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+          when: 'read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
+        },
+        {
+          name: 'write',
+          needs: [{ kind: 'temporary-class', writes: true }],
+          when: 'write: one screen written, generated and read back',
+        },
+      ],
+      kind: 'onprem',
+      set: 'compact',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/screens.js',
+      signature:
+        'screens(action: "read"|"write", programs?: string[], screens?: string[], screen?: {…}, transport?) → { summary, data } — Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
+      bytes: 40825,
+      block:
+        '## screens\n\nReads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.\n\nAnswers: the screens (dynpros) of programs, which only this script serves — `read`: their list,\ntitles and element texts, their header, containers, elements and flow logic; `write`: one screen\nwritten in the shape `read` answers it (a new number creates it), generated, and read back. What\nstayed unread comes first in the answer, with how to get it. A write changes the program: give the\ntransport request where its package needs one.\n\n- Args: action: "read"|"write", programs?: string[], screens?: string[], screen?: { program: string, screen: string, header: object, containers: object[], fields: object[], flow_logic: string[], params?: object[] }, transport?: string',
+      run: {
+        model:
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'screens' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/screens.js' })`, its header at the top of its code",
       },
     },
   },

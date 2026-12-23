@@ -34008,640 +34008,6 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
   {
     group: 'workaround',
     set: 'core',
-    name: 'read-screens',
-    code: `/**
- * @script read-screens
- * @description Reads the screens of programs, which ADT does not serve: their list, titles and
- * field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.
- * @input {
- *   "type": "object",
- *   "description": "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
- *   "properties": {
- *     "programs": {"type": "array", "items": {"type": "string"}, "description": "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
- *     "screens": {"type": "array", "items": {"type": "string"}, "description": "The screen numbers to read of each program, up to four digits each (absent: every screen of each program)."}
- *   },
- *   "required": ["programs"]
- * }
- * @output {
- *   "type": "object",
- *   "description": "The result, JSON { screens: [{ program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }], absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }: each screen with its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the helper class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, as the module gives them; their texts in the logon language) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read; absent names each program, or program and screen, asked for with no screen found; gaps names what was not read for every screen and what it needs; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each screen a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class, absent, gaps) are answered beside.",
- *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "gaps": {"type": "array"},
- *     "route": {"type": "string"},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"}
- *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored"]
- * }
- * @purpose Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.
- * @calls [CreateClass]
- * @calls [UpdateClass]
- * @calls [ActivateClass]
- * @calls [RuntimeRunClass]
- * @calls [DeleteClass]
- * @calls [GetSqlQuery]
- * @calls WriteResource
- * @route sql+helper-class: tool GetSqlQuery, temporary-class
- * @route sql: tool GetSqlQuery
- * @route helper-class: temporary-class
- * @kind onprem
- * @tables D020S, D020T, D021T
- * @set core
- * @group workaround
- */
-
-// ---- the answer ------------------------------------------------------------
-
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-screens';
-
-/** The units the result is stored in: one screen, each. */
-const UNITS = {
-  screens: {
-    list: true,
-    unit: (screen) => \`\${screen.program} \${screen.screen}\`,
-    holds: (screen) =>
-      \`screen \${screen.screen} of \${screen.program}: \${Object.keys(screen.field_texts).length} field texts\${screen.fields === undefined ? '' : \`, \${screen.fields.length} fields, \${screen.flow_logic.length} flow logic lines\`}\${screen.unread === undefined ? '' : \`, not read: \${oneLine(screen.unread)}\`}\`,
-  },
-};
-
-
-/**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
- */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
-  };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
-}
-
-
-/** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, at most \`most\`, and is not empty. */
-function plainName(text, most) {
-  if (text === '' || text.length > most) return false;
-  for (const character of text) {
-    const letter = character >= 'A' && character <= 'Z';
-    const digit = character >= '0' && character <= '9';
-    if (!letter && !digit && character !== '_' && character !== '/') return false;
-  }
-  return true;
-}
-
-/** Whether \`text\` holds only digits, one to four. */
-function screenNumber(text) {
-  if (text === '' || text.length > 4) return false;
-  for (const character of text) {
-    if (character < '0' || character > '9') return false;
-  }
-  return true;
-}
-
-const programs = [];
-for (const [at, each] of (args.programs ?? []).entries()) {
-  const name = String(each ?? '').trim().toUpperCase();
-  if (!plainName(name, 40)) throw new Error(\`programs[\${at}] must be a program name: letters, digits, _ and /, at most 40\`);
-  // A program asked for twice is read once.
-  if (!programs.includes(name)) programs.push(name);
-}
-if (programs.length === 0) throw new Error('programs must name a program, at least one');
-const numbers = [];
-for (const [at, each] of (args.screens ?? []).entries()) {
-  const number = String(each ?? '').trim();
-  if (!screenNumber(number)) throw new Error(\`screens[\${at}] must be a screen number: one to four digits\`);
-  const padded = number.padStart(4, '0');
-  if (!numbers.includes(padded)) numbers.push(padded);
-}
-
-/**
- * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
- * tells it. Without the permission no class is created.
- */
-const temporary = mcp.temporaryObjects;
-
-/** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
-
-/** The error of a read with no way here: what it needs, and each way it could take. */
-function lacking(need, ways) {
-  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
-}
-
-/** The run's bound of calls in flight: the session keys its reads spread over. */
-const parallel = mcp.parallelCalls;
-
-// ---- calls -----------------------------------------------------------------
-
-function textOf(answer) {
-  return answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-}
-
-/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
-async function call(tool, input, key) {
-  const answer = await mcp.call(tool, input, { session: key ?? 0 });
-  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
-    return structured.data;
-  }
-  const text = textOf(answer);
-  return text.startsWith('{') ? JSON.parse(text) : { output: text };
-}
-
-/** The largest row count SAP's SQL read accepts. */
-const MOST_ROWS = 2147483646;
-
-/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
-function tableOf(answer) {
-  const text = textOf(answer);
-  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
-  if (answer.isError) return refused(text);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
-  }
-  return text.startsWith('{') ? JSON.parse(text) : refused(text);
-}
-
-/**
- * The rows of an SQL read, or \`refused\` with the words where the server
- * serves no SQL read or its first answer is an error. It asks for \`expected\`
- * rows and, when there are more than came, reads once more for all of them.
- * What came is kept: a later read that is refused or brings fewer rows
- * takes nothing away, and a count SAP gave holds whatever a later read
- * counts. The rows are all there are only when a read shows it; where none
- * does, \`incomplete\` says so, \`what\` naming what was read.
- */
-async function sqlRows(sql, expected, key, what) {
-  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
-  let highest;
-  let best;
-  for (;;) {
-    const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    const table = tableOf(answer);
-    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
-    const listed = table.rows ?? [];
-    const fewer = best !== undefined && listed.length < best.length;
-    if (!fewer) best = listed;
-    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
-    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
-    if (shown || highest === best.length) return { rows: best };
-    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (table.refused !== undefined || fewer || all <= rows) {
-      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
-      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
-      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
-    }
-    rows = all;
-  }
-}
-
-/** A field of an SQL row, as text without its trailing blanks. */
-function cell(row, name) {
-  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
-}
-
-// ---- the helper class --------------------------------------------------------
-
-/** A helper class name that says what it is, unlikely to meet another's: 8 hex digits. */
-function helperName(kind) {
-  let suffix = '';
-  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
-}
-
-/**
- * Creates the class \`className\` with \`source\`, activates and runs it, and
- * hands its console output to \`read\`; deletes the class at the end, also
- * when a step failed. It answers what \`read\` made of the output and the
- * facts of the class: its name and whether it was deleted, with the words of
- * a deletion that failed. A failed step is an error, which says whether the
- * class was deleted, and names it when it was not.
- */
-async function inHelperClass(className, source, description, read) {
-  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
-  let created = false;
-  let failure;
-  let result;
-  try {
-    await call('CreateClass', { class_name: className, package_name: temporary.package, description, final: true });
-    created = true;
-    await call('UpdateClass', { class_name: className, source_code: source });
-    await call('ActivateClass', { class_name: className });
-    const ran = await call('RuntimeRunClass', { class_name: className });
-    result = read(String(ran.output ?? ''));
-  } catch (error) {
-    failure = error;
-  }
-  // The class goes, whatever happened above.
-  let deleteFailure;
-  if (created) {
-    try {
-      await call('DeleteClass', { class_name: className });
-    } catch (error) {
-      deleteFailure = error;
-    }
-  }
-  if (failure !== undefined) {
-    const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
-    throw new Error(\`\${failure?.message ?? failure}\${left}\`);
-  }
-  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
-}
-
-/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
-function deletion(failure) {
-  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
-}
-
-// ---- the screens -----------------------------------------------------------------
-
-/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
-const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
-
-/** A list of values as SQL writes it, in pieces of a line each. */
-function listParts(values) {
-  return values.map((value, at) => \`\${literal(value)}\${at === values.length - 1 ? '' : ','}\`);
-}
-
-/**
- * The condition on the screen tables, the same in the SQL read and in ABAP
- * SQL, as its parts (each a line of its own in the helper class): the
- * programs, and the screen numbers where some are asked for; \`column\` is
- * the table's column of the screen number.
- */
-function conditionParts(column) {
-  const parts = ['prog IN (', ...listParts(programs), ')'];
-  return numbers.length === 0 ? parts : [...parts, \`AND \${column} IN (\`, ...listParts(numbers), ')'];
-}
-
-const LIST = 'SELECT prog, dnum, type FROM d020s';
-const TITLES = 'SELECT prog, dynr, lang, dtxt FROM d020t';
-const TEXTS = 'SELECT prog, dynr, lang, fldn, dtxt FROM d021t';
-
-/** RPY_DYNPRO_READ's exceptions, by sy-subrc. */
-const REFUSALS = {
-  1: 'RPY_DYNPRO_READ cancelled the read',
-  2: 'RPY_DYNPRO_READ found no such screen',
-  3: 'RPY_DYNPRO_READ refused it: no authorization',
-  4: 'RPY_DYNPRO_READ failed',
-};
-
-/** What the screens need where they were read without the helper class. */
-const HELPER_GAP = \`the header, containers, fields and flow logic of each screen: RPY_DYNPRO_READ is called inside \${HELPER_WAY}\`;
-
-/** A read's rows by the key of a screen (\`<program> <screen>\`), in the order they came. */
-function byScreen(rows, column) {
-  const grouped = new Map();
-  for (const row of rows) {
-    const key = \`\${cell(row, 'PROG')} \${cell(row, column)}\`;
-    if (!grouped.has(key)) grouped.set(key, []);
-    grouped.get(key).push(row);
-  }
-  return grouped;
-}
-
-/**
- * The screens as answered, from the list rows (D020S), the title rows
- * (D020T) and the field text rows (D021T), and where the helper class read
- * them, its screens by their key; ordered by program as asked, then by
- * screen number.
- */
-function screensOf(listed, titleRows, textRows, read) {
-  const titles = byScreen(titleRows, 'DYNR');
-  const texts = byScreen(textRows, 'DYNR');
-  const screens = listed.map((row) => {
-    const program = cell(row, 'PROG');
-    const screen = cell(row, 'DNUM');
-    const key = \`\${program} \${screen}\`;
-    const answer = { program, screen, type: cell(row, 'TYPE'), titles: {}, field_texts: {} };
-    for (const title of titles.get(key) ?? []) answer.titles[cell(title, 'LANG')] = cell(title, 'DTXT');
-    const fieldTexts = [...(texts.get(key) ?? [])].sort((first, second) => cell(first, 'FLDN').localeCompare(cell(second, 'FLDN')));
-    for (const text of fieldTexts) {
-      const field = cell(text, 'FLDN');
-      if (answer.field_texts[field] === undefined) answer.field_texts[field] = {};
-      answer.field_texts[field][cell(text, 'LANG')] = cell(text, 'DTXT');
-    }
-    const found = read?.get(key);
-    if (found === undefined) return answer;
-    if (found.unread !== undefined) return { ...answer, unread: found.unread };
-    const header = { ...(found.header ?? {}) };
-    delete header.program;
-    delete header.screen;
-    return {
-      ...answer,
-      // D020S may hold no type: the header's is the screen's.
-      type: answer.type === '' ? String(header.type ?? '') : answer.type,
-      header,
-      containers: found.containers,
-      fields: found.fields,
-      flow_logic: found.flow,
-      ...(found.params.length === 0 ? {} : { params: found.params }),
-    };
-  });
-  const rank = (program) => programs.indexOf(program);
-  return screens.sort((first, second) => rank(first.program) - rank(second.program) || first.screen.localeCompare(second.screen));
-}
-
-/** Each program, or program and screen number, asked for with no screen among \`screens\`. */
-function absentOf(screens) {
-  const absent = [];
-  for (const program of programs) {
-    const found = screens.filter((screen) => screen.program === program);
-    if (found.length === 0) absent.push(program);
-    else for (const number of numbers) if (!found.some((screen) => screen.screen === number)) absent.push(\`\${program} \${number}\`);
-  }
-  return absent.length === 0 ? {} : { absent };
-}
-
-/** The marker before each line the class writes: lines are told from the run's own text by it. */
-const MARK = 'RSC:';
-
-/**
- * The helper class: RPY_DYNPRO_READ for each screen of \`listed\` (or, with
- * none, of its own SELECT of D020S, written with the titles of D020T as
- * \`T\` and the field texts of D021T as \`X\`), each screen written as
- * \`S<subrc>;<program>;<screen>;<type>\`, then its header (\`H\`), containers
- * (\`C\`), fields (\`F\`) and params (\`P\`), each a row whose elementary
- * components that hold a value follow as \`V<NAME>=<value>\`, and its flow
- * logic, a source line each (\`L\`).
- */
-function helperSource(className, listed) {
-  const lower = className.toLowerCase();
-  const where = (column) => conditionParts(column).map((part) => \`        \${part}\`);
-  const fill =
-    listed === undefined
-      ? [
-          \`    \${LIST}\`,
-          '      WHERE',
-          ...where('dnum'),
-          '      INTO CORRESPONDING FIELDS OF TABLE @screens.',
-          \`    \${TITLES}\`,
-          '      WHERE',
-          ...where('dynr'),
-          '      INTO TABLE @DATA(titles).',
-          '    LOOP AT titles INTO DATA(title).',
-          \`      out->write( |\${MARK}T{ title-prog };{ title-dynr };{ title-lang };{ title-dtxt }| ).\`,
-          '    ENDLOOP.',
-          \`    \${TEXTS}\`,
-          '      WHERE',
-          ...where('dynr'),
-          '      INTO TABLE @DATA(texts).',
-          '    LOOP AT texts INTO DATA(text).',
-          \`      out->write( |\${MARK}X{ text-prog };{ text-dynr };{ text-lang };{ text-fldn };{ text-dtxt }| ).\`,
-          '    ENDLOOP.',
-        ]
-      : listed.map((screen) => \`    APPEND VALUE #( prog = \${literal(screen.program)} dnum = \${literal(screen.screen)} ) TO screens.\`);
-  return [
-    \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
-    '  PUBLIC SECTION.',
-    '    INTERFACES if_oo_adt_classrun.',
-    '  PRIVATE SECTION.',
-    '    METHODS dump IMPORTING tag TYPE string row TYPE any out TYPE REF TO if_oo_adt_classrun_out.',
-    'ENDCLASS.',
-    '',
-    \`CLASS \${lower} IMPLEMENTATION.\`,
-    '  METHOD dump.',
-    \`    out->write( |\${MARK}{ tag }| ).\`,
-    '    DATA(description) = CAST cl_abap_structdescr( cl_abap_typedescr=>describe_by_data( row ) ).',
-    '    LOOP AT description->components INTO DATA(component).',
-    '      ASSIGN COMPONENT component-name OF STRUCTURE row TO FIELD-SYMBOL(<value>).',
-    '      IF sy-subrc = 0 AND <value> IS NOT INITIAL',
-    '         AND cl_abap_typedescr=>describe_by_data( <value> )->kind = cl_abap_typedescr=>kind_elem.',
-    \`        out->write( |\${MARK}V{ component-name }={ <value> }| ).\`,
-    '      ENDIF.',
-    '    ENDLOOP.',
-    '  ENDMETHOD.',
-    '',
-    '  METHOD if_oo_adt_classrun~main.',
-    '    DATA screens TYPE STANDARD TABLE OF d020s WITH DEFAULT KEY.',
-    '    DATA header TYPE rpy_dyhead.',
-    '    DATA containers TYPE dycatt_tab.',
-    '    DATA fields TYPE dyfatc_tab.',
-    '    DATA flow TYPE STANDARD TABLE OF rpy_dyflow WITH DEFAULT KEY.',
-    '    DATA params TYPE STANDARD TABLE OF rpy_dypara WITH DEFAULT KEY.',
-    ...fill,
-    '    LOOP AT screens INTO DATA(screen).',
-    '      CLEAR: header, containers, fields, flow, params.',
-    "      CALL FUNCTION 'RPY_DYNPRO_READ'",
-    '        EXPORTING progname = screen-prog dynnr = screen-dnum',
-    '        IMPORTING header = header',
-    '        TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
-    '        EXCEPTIONS cancelled = 1 not_found = 2 permission_error = 3 OTHERS = 4.',
-    '      DATA(subrc) = sy-subrc.',
-    \`      out->write( |\${MARK}S{ subrc };{ screen-prog };{ screen-dnum };{ screen-type }| ).\`,
-    '      IF subrc = 0.',
-    '        dump( tag = \`H\` row = header out = out ).',
-    '        LOOP AT containers INTO DATA(container).',
-    '          dump( tag = \`C\` row = container out = out ).',
-    '        ENDLOOP.',
-    '        LOOP AT fields INTO DATA(field).',
-    '          dump( tag = \`F\` row = field out = out ).',
-    '        ENDLOOP.',
-    '        LOOP AT flow INTO DATA(line).',
-    \`          out->write( |\${MARK}L{ line-line }| ).\`,
-    '        ENDLOOP.',
-    '        LOOP AT params INTO DATA(param).',
-    '          dump( tag = \`P\` row = param out = out ).',
-    '        ENDLOOP.',
-    '      ENDIF.',
-    '    ENDLOOP.',
-    \`    out->write( |\${MARK}END| ).\`,
-    '  ENDMETHOD.',
-    'ENDCLASS.',
-  ].join('\\n');
-}
-
-/**
- * What the class wrote: its screens by their key (\`<program> <screen>\`),
- * each \`{ header, containers, fields, flow, params }\` or \`{ unread }\`; the
- * list rows of the screens (D020S); and, where it selected them, the title
- * and field text rows. No end mark is an error.
- */
-function readOutput(output) {
-  const read = new Map();
-  const listed = [];
-  const titles = [];
-  const texts = [];
-  let current;
-  let row;
-  let ended = false;
-  for (const raw of output.split('\\n')) {
-    const at = raw.indexOf(MARK);
-    if (at === -1) continue;
-    const rest = raw.slice(at + MARK.length);
-    const tag = rest.slice(0, 1);
-    const fields = rest.slice(1).split(';');
-    const from = (first) => fields.slice(first).join(';').trimEnd();
-    const field = (index) => String(fields[index] ?? '').trim();
-    const reading = current !== undefined && current.unread === undefined;
-    if (rest.startsWith('END')) {
-      ended = true;
-    } else if (tag === 'S') {
-      const subrc = field(0);
-      listed.push({ PROG: field(1), DNUM: field(2), TYPE: from(3) });
-      current = subrc === '0' ? { containers: [], fields: [], flow: [], params: [] } : { unread: \`the header, containers, fields and flow logic: \${REFUSALS[Number(subrc)] ?? \`RPY_DYNPRO_READ answered sy-subrc \${subrc}\`}\` };
-      read.set(\`\${field(1)} \${field(2)}\`, current);
-      row = undefined;
-    } else if (tag === 'H' && reading) {
-      row = {};
-      current.header = row;
-    } else if ((tag === 'C' || tag === 'F' || tag === 'P') && reading) {
-      row = {};
-      if (tag === 'C') current.containers.push(row);
-      else if (tag === 'F') current.fields.push(row);
-      else current.params.push(row);
-    } else if (tag === 'V' && row !== undefined) {
-      const named = rest.slice(1);
-      const equals = named.indexOf('=');
-      if (equals > 0) row[named.slice(0, equals).toLowerCase()] = named.slice(equals + 1).trimEnd();
-    } else if (tag === 'L' && reading) {
-      current.flow.push(rest.slice(1).trimEnd());
-    } else if (tag === 'T') {
-      titles.push({ PROG: field(0), DYNR: field(1), LANG: field(2), DTXT: from(3) });
-    } else if (tag === 'X') {
-      texts.push({ PROG: field(0), DYNR: field(1), LANG: field(2), FLDN: field(3), DTXT: from(4) });
-    }
-  }
-  if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return { read, listed, titles, texts };
-}
-
-/** The screens by SQL: the list, the titles and the field texts side by side; undefined where the server reads no SQL. */
-async function bySql() {
-  const where = (column) => conditionParts(column).join(' ');
-  const per = programs.length * Math.max(numbers.length, 20);
-  const [listed, titles, texts] = await Promise.all([
-    sqlRows(\`\${LIST} WHERE \${where('dnum')}\`, per, 0, 'the screens (D020S)'),
-    sqlRows(\`\${TITLES} WHERE \${where('dynr')}\`, per * 2, 1 % parallel, 'the screen titles (D020T)'),
-    sqlRows(\`\${TEXTS} WHERE \${where('dynr')}\`, per * 20, 2 % parallel, 'the field texts (D021T)'),
-  ]);
-  if (listed.refused !== undefined) return undefined;
-  const gaps = [titles.refused, texts.refused].filter((each) => each !== undefined);
-  const incomplete = [listed.incomplete, titles.incomplete, texts.incomplete].filter((each) => each !== undefined);
-  return { listed: listed.rows, titles: titles.rows ?? [], texts: texts.rows ?? [], gaps, incomplete, whole: listed.incomplete === undefined };
-}
-
-const className = helperName('RSC');
-const description = 'Temporary: reads screens';
-const sql = await bySql();
-if (sql === undefined) {
-  if (!temporary.allowed) throw lacking('the screens (D020S)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
-  const { result, helper } = await inHelperClass(className, helperSource(className, undefined), description, readOutput);
-  const screens = screensOf(result.listed, result.titles, result.texts, result.read);
-  return stored({ screens, ...absentOf(screens), route: 'helper-class', ...helper });
-}
-const short = sql.incomplete.length === 0 ? {} : { incomplete: sql.incomplete };
-const listed = screensOf(sql.listed, sql.titles, sql.texts, undefined);
-const absent = sql.whole ? absentOf(listed) : {};
-if (listed.length === 0 || !temporary.allowed) {
-  const gaps = [...sql.gaps, ...(listed.length === 0 ? [] : [HELPER_GAP])];
-  return stored({ screens: listed, ...absent, ...(gaps.length === 0 ? {} : { gaps }), route: 'sql', ...short });
-}
-const { result, helper } = await inHelperClass(className, helperSource(className, listed), description, readOutput);
-const screens = screensOf(sql.listed, sql.titles, sql.texts, result.read);
-return stored({ screens, ...absent, ...(sql.gaps.length === 0 ? {} : { gaps: sql.gaps }), route: 'sql+helper-class', ...short, ...helper });
-`,
-  },
-  {
-    group: 'workaround',
-    set: 'core',
     name: 'read-transport-keys',
     code: `/**
  * @script read-transport-keys
@@ -36135,6 +35501,775 @@ if (failure !== undefined) {
 // What was read is answered also when the class could not be deleted, with its name and why.
 const deletion = deleteFailure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(deleteFailure?.message ?? deleteFailure) };
 return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), route: 'helper-class', class_name: className, ...deletion });
+`,
+  },
+  {
+    group: 'workaround',
+    set: 'core',
+    name: 'screens',
+    code: `/**
+ * @script screens
+ * @description Reads and writes the screens (dynpros) of programs, which ADT does not serve;
+ * returns { summary, data }, what was not read said first in the summary.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+ *   "properties": {
+ *     "action": {"type": "string", "enum": ["read", "write"], "description": "read: read screens; write: write one screen."},
+ *     "programs": {"type": "array", "items": {"type": "string"}, "description": "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
+ *     "screens": {"type": "array", "items": {"type": "string"}, "description": "read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program)."},
+ *     "screen": {"type": "object", "description": "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.", "properties": {"program": {"type": "string"}, "screen": {"type": "string"}, "header": {"type": "object"}, "containers": {"type": "array", "items": {"type": "object"}}, "fields": {"type": "array", "items": {"type": "object"}}, "flow_logic": {"type": "array", "items": {"type": "string"}}, "params": {"type": "array", "items": {"type": "object"}}}, "required": ["program", "screen", "header", "containers", "fields", "flow_logic"]},
+ *     "transport": {"type": "string", "description": "write: the transport request the change is recorded in, where the program's package needs one."}
+ *   },
+ *   "required": ["action"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+ *   "properties": {
+ *     "summary": {"type": "object"},
+ *     "data": {"type": "array"}
+ *   },
+ *   "required": ["summary", "data"]
+ * }
+ * @purpose Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.
+ * @calls [GetSqlQuery]
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
+ * @route sql: tool GetSqlQuery; when read: the screens, their types, titles and element texts
+ * @route temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
+ * @route write: temporary-class writes; when write: one screen written, generated and read back
+ * @kind onprem
+ * @tables D020S, D020T, D021T
+ * @set core
+ * @group workaround
+ */
+
+// ---- the tools of this set ---------------------------------------------------
+
+/** The tools this script calls, by what it does with them: the one place core and compact differ. */
+const TOOLS = {
+  sql: (statement, rows) => ['GetSqlQuery', { sql_query: statement, row_number: rows, detail: 'medium' }],
+  create: (className, pkg, description) => ['CreateClass', { class_name: className, package_name: pkg, description, final: true }],
+  /** Writes the class's source. */
+  write: async (className, source) => {
+    await call(['UpdateClass', { class_name: className, source_code: source }]);
+  },
+  activate: (className) => ['ActivateClass', { class_name: className }],
+  run: (className) => ['RuntimeRunClass', { class_name: className }],
+  remove: (className) => ['DeleteClass', { class_name: className }],
+};
+
+/** The SQL read, as the answer names it. */
+const SQL_TOOL = 'GetSqlQuery';
+
+// ---- calls -----------------------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ').trim();
+}
+
+/** The words of an error. */
+function wordsOf(error) {
+  return oneLine(error?.message ?? error);
+}
+
+/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
+async function call([tool, input], key) {
+  const answer = await mcp.call(tool, input, { session: key ?? 0 });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
+    return structured.data;
+  }
+  const text = textOf(answer);
+  return text.startsWith('{') ? JSON.parse(text) : { output: text };
+}
+
+// ---- the request ---------------------------------------------------------------
+
+/** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, at most \`most\`, and is not empty. */
+function plainName(text, most) {
+  if (text === '' || text.length > most) return false;
+  for (const character of text) {
+    const letter = character >= 'A' && character <= 'Z';
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && character !== '_' && character !== '/') return false;
+  }
+  return true;
+}
+
+/** Whether \`text\` holds only digits, one to four. */
+function screenNumber(text) {
+  if (text === '' || text.length > 4) return false;
+  for (const character of text) {
+    if (character < '0' || character > '9') return false;
+  }
+  return true;
+}
+
+/** Whether \`text\` is a component name of SAP's screen structures: letters, digits and \`_\`, a letter first. */
+function componentName(text) {
+  if (text === '' || text.length > 30) return false;
+  for (const [at, character] of [...text].entries()) {
+    const letter = (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z');
+    const digit = character >= '0' && character <= '9';
+    if (at === 0 ? !letter : !letter && !digit && character !== '_') return false;
+  }
+  return true;
+}
+
+/** A program name of the request, upper case, or the error naming \`where\`. */
+function programOf(each, where) {
+  const name = String(each ?? '').trim().toUpperCase();
+  if (!plainName(name, 40)) throw new Error(\`\${where} must be a program name: letters, digits, _ and /, at most 40\`);
+  return name;
+}
+
+/** A screen number of the request, four digits, or the error naming \`where\`. */
+function numberOf(each, where) {
+  const number = String(each ?? '').trim();
+  if (!screenNumber(number)) throw new Error(\`\${where} must be a screen number: one to four digits\`);
+  return number.padStart(4, '0');
+}
+
+const action = args.action;
+if (action !== 'read' && action !== 'write') throw new Error('action must be read or write');
+
+/** Where and under which name a temporary class may be created: the server's rule (\`mcp.temporaryObjects\`). */
+const temporary = mcp.temporaryObjects;
+
+const parallel = mcp.parallelCalls;
+
+/** How each route is opened, as an unread fact says it. */
+const HOW = {
+  sql: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow D020S, D020T and D021T)',
+  temporary: 'start the server with --allow-temporary-objects',
+};
+
+/** Why the class route is not there, in words. */
+const NO_CLASS = 'a temporary class is the one way to RPY_DYNPRO_READ and RPY_DYNPRO_INSERT, which are not RFC-enabled, and the server allows no temporary objects';
+
+// ---- the SQL read ----------------------------------------------------------------
+
+/** The largest row count SAP's SQL read accepts. */
+const MOST_ROWS = 2147483646;
+
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: oneLine(words) });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
+/**
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when SAP counts more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows takes
+ * nothing away. Where no read shows the rows are all there are,
+ * \`incomplete\` says so, \`what\` naming what was read.
+ */
+async function sqlRows(statement, expected, key, what) {
+  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
+  for (;;) {
+    const [tool, input] = TOOLS.sql(statement, rows);
+    const table = tableOf(await mcp.call(tool, input, { session: key }));
+    if (table.refused !== undefined && best === undefined) return { refused: table.refused };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
+    }
+    rows = all;
+  }
+}
+
+/** A field of an SQL row, as text without its trailing blanks. */
+function cell(row, name) {
+  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
+}
+
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
+/** \`text\` as an ABAP string literal in pieces of at most 60 characters joined by &&, each on a line of its own after \`indent\`. */
+function stringLiteral(text, indent) {
+  const value = String(text);
+  if (value === '') return '\`\`';
+  const pieces = [];
+  for (let at = 0; at < value.length; at += 60) pieces.push(\`\\\`\${value.slice(at, at + 60).split('\`').join('\`\`')}\\\`\`);
+  return pieces.join(\`\\n\${indent}&& \`);
+}
+
+// ---- the temporary class ------------------------------------------------------------
+
+/** A class name that says what it is, unlikely to meet another's: 8 hex digits. */
+function className(kind) {
+  let suffix = '';
+  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
+}
+
+/**
+ * Creates the class \`name\` with \`source\`, activates and runs it, and
+ * answers its console output; deletes the class at the end, also when a
+ * step failed. It answers \`{ output, helper }\` or \`{ failed, helper }\`,
+ * \`failed\` the words of the failed step and of what became of the class.
+ */
+async function inClass(name, source, description) {
+  let created = false;
+  let createFailed = false;
+  let failure;
+  let output;
+  try {
+    try {
+      await call(TOOLS.create(name, temporary.package, description));
+    } catch (error) {
+      // A create may have written the class and still answered an error: the delete below is tried all the same.
+      createFailed = true;
+      throw error;
+    }
+    created = true;
+    await TOOLS.write(name, source);
+    await call(TOOLS.activate(name));
+    const ran = await call(TOOLS.run(name));
+    output = String(ran.output ?? '');
+  } catch (error) {
+    failure = error;
+  }
+  // The class goes, whatever happened above.
+  let deleteFailure;
+  if (created || createFailed) {
+    try {
+      await call(TOOLS.remove(name));
+    } catch (error) {
+      deleteFailure = error;
+    }
+  }
+  const deleteWords = deleteFailure === undefined ? undefined : created ? wordsOf(deleteFailure) : \`after the failed create: \${wordsOf(deleteFailure)}\`;
+  const helper = created || createFailed ? { class_name: name, ...(deleteWords === undefined ? { deleted: true } : { deleted: false, delete_failed: deleteWords }) } : {};
+  if (failure !== undefined) {
+    const left = deleteWords === undefined ? \`; the temporary class \${name} was deleted\` : \`; the temporary class \${name} could not be deleted: \${deleteWords}\`;
+    return { failed: \`the temporary class failed: \${wordsOf(failure)}\${left}\`, helper };
+  }
+  return { output, helper };
+}
+
+/** The marker before each line the class writes: lines are told from the run's own text by it. */
+const MARK = 'RSC:';
+
+/** RPY_DYNPRO_READ's exceptions, by sy-subrc. */
+const READ_REFUSALS = {
+  1: 'RPY_DYNPRO_READ raised CANCELLED',
+  2: 'RPY_DYNPRO_READ raised NOT_FOUND: no such screen',
+  3: 'RPY_DYNPRO_READ raised PERMISSION_ERROR: no authorization',
+  4: 'RPY_DYNPRO_READ raised OTHERS',
+};
+
+/** The class's methods shared by read and write: \`dump\` writes a row's elementary components that hold a value; \`read_screen\` reads one screen with RPY_DYNPRO_READ and dumps it. */
+const SHARED_DEFINITIONS = [
+  '    METHODS dump IMPORTING tag TYPE string row TYPE any.',
+  '    METHODS read_screen IMPORTING program TYPE d020s-prog number TYPE d020s-dnum kind TYPE d020s-type.',
+  '    DATA out TYPE REF TO if_oo_adt_classrun_out.',
+];
+
+const SHARED_METHODS = [
+  '  METHOD dump.',
+  \`    out->write( |\${MARK}{ tag }| ).\`,
+  '    DATA(description) = CAST cl_abap_structdescr( cl_abap_typedescr=>describe_by_data( row ) ).',
+  '    LOOP AT description->components INTO DATA(component).',
+  '      ASSIGN COMPONENT component-name OF STRUCTURE row TO FIELD-SYMBOL(<value>).',
+  '      IF sy-subrc = 0 AND <value> IS NOT INITIAL',
+  '         AND cl_abap_typedescr=>describe_by_data( <value> )->kind = cl_abap_typedescr=>kind_elem.',
+  \`        out->write( |\${MARK}V{ component-name }={ <value> }| ).\`,
+  '      ENDIF.',
+  '    ENDLOOP.',
+  '  ENDMETHOD.',
+  '',
+  '  METHOD read_screen.',
+  '    DATA header TYPE rpy_dyhead.',
+  '    DATA containers TYPE dycatt_tab.',
+  '    DATA fields TYPE dyfatc_tab.',
+  '    DATA flow TYPE STANDARD TABLE OF rpy_dyflow WITH DEFAULT KEY.',
+  '    DATA params TYPE STANDARD TABLE OF rpy_dypara WITH DEFAULT KEY.',
+  "    CALL FUNCTION 'RPY_DYNPRO_READ'",
+  '      EXPORTING progname = program dynnr = number',
+  '      IMPORTING header = header',
+  '      TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
+  '      EXCEPTIONS cancelled = 1 not_found = 2 permission_error = 3 OTHERS = 4.',
+  '    DATA(subrc) = sy-subrc.',
+  \`    out->write( |\${MARK}S{ subrc };{ program };{ number };{ kind }| ).\`,
+  '    IF subrc <> 0.',
+  '      RETURN.',
+  '    ENDIF.',
+  '    dump( tag = \`H\` row = header ).',
+  '    LOOP AT containers INTO DATA(container).',
+  '      dump( tag = \`C\` row = container ).',
+  '    ENDLOOP.',
+  '    LOOP AT fields INTO DATA(field).',
+  '      dump( tag = \`F\` row = field ).',
+  '    ENDLOOP.',
+  '    LOOP AT flow INTO DATA(line).',
+  \`      out->write( |\${MARK}L{ line-line }| ).\`,
+  '    ENDLOOP.',
+  '    LOOP AT params INTO DATA(param).',
+  '      dump( tag = \`P\` row = param ).',
+  '    ENDLOOP.',
+  '  ENDMETHOD.',
+];
+
+/**
+ * What the class wrote: its screens by their key (\`<program> <screen>\`),
+ * each \`{ header, containers, fields, flow, params }\` or \`{ unread }\`; the
+ * list rows (D020S), title rows and field text rows it selected; for a
+ * write, its outcome (\`W\`, \`M\`, \`U\`, \`E\` lines). No end mark is an error.
+ */
+function readOutput(output) {
+  const read = new Map();
+  const listed = [];
+  const titles = [];
+  const texts = [];
+  const write = { unknown: [] };
+  let current;
+  let row;
+  let ended = false;
+  for (const raw of output.split('\\n')) {
+    const at = raw.indexOf(MARK);
+    if (at === -1) continue;
+    const rest = raw.slice(at + MARK.length);
+    const tag = rest.slice(0, 1);
+    const fields = rest.slice(1).split(';');
+    const from = (first) => fields.slice(first).join(';').trimEnd();
+    const field = (index) => String(fields[index] ?? '').trim();
+    const reading = current !== undefined && current.unread === undefined;
+    if (rest.startsWith('END')) {
+      ended = true;
+    } else if (tag === 'S') {
+      const subrc = field(0);
+      listed.push({ PROG: field(1), DNUM: field(2), TYPE: from(3) });
+      current = subrc === '0' ? { containers: [], fields: [], flow: [], params: [] } : { unread: \`the header, containers, fields and flow logic: \${READ_REFUSALS[Number(subrc)] ?? \`RPY_DYNPRO_READ answered sy-subrc \${subrc}\`}\` };
+      read.set(\`\${field(1)} \${field(2)}\`, current);
+      row = undefined;
+    } else if (tag === 'H' && reading) {
+      row = {};
+      current.header = row;
+    } else if ((tag === 'C' || tag === 'F' || tag === 'P') && reading) {
+      row = {};
+      if (tag === 'C') current.containers.push(row);
+      else if (tag === 'F') current.fields.push(row);
+      else current.params.push(row);
+    } else if (tag === 'V' && row !== undefined) {
+      const named = rest.slice(1);
+      const equals = named.indexOf('=');
+      if (equals > 0) row[named.slice(0, equals).toLowerCase()] = named.slice(equals + 1).trimEnd();
+    } else if (tag === 'L' && reading) {
+      current.flow.push(rest.slice(1).trimEnd());
+    } else if (tag === 'T') {
+      titles.push({ PROG: field(0), DYNR: field(1), LANG: field(2), DTXT: from(3) });
+    } else if (tag === 'X') {
+      texts.push({ PROG: field(0), DYNR: field(1), LANG: field(2), FLDN: field(3), DTXT: from(4) });
+    } else if (tag === 'E') {
+      write.existed = field(0) === 'X';
+    } else if (tag === 'U') {
+      write.unknown.push(\`\${field(0)} \${field(1)}\`);
+    } else if (tag === 'W') {
+      write.subrc = field(0);
+    } else if (tag === 'M') {
+      write.message = { id: field(0), number: field(1), text: from(2) };
+    }
+  }
+  if (!ended) throw new Error('the temporary class wrote no end mark: its output is incomplete');
+  return { read, listed, titles, texts, write };
+}
+
+/**
+ * The screens as answered, from the list rows (D020S), the title rows
+ * (D020T) and the field text rows (D021T), and where the class read them,
+ * its screens by their key; ordered by program as \`order\` names them, then
+ * by screen number.
+ */
+function screensOf(listed, titleRows, textRows, read, order) {
+  const byScreen = (rows) => {
+    const grouped = new Map();
+    for (const row of rows) {
+      const key = \`\${cell(row, 'PROG')} \${cell(row, 'DYNR')}\`;
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key).push(row);
+    }
+    return grouped;
+  };
+  const titles = byScreen(titleRows);
+  const texts = byScreen(textRows);
+  const screens = listed.map((row) => {
+    const program = cell(row, 'PROG');
+    const screen = cell(row, 'DNUM');
+    const key = \`\${program} \${screen}\`;
+    const answer = { program, screen, type: cell(row, 'TYPE'), titles: {}, field_texts: {} };
+    for (const title of titles.get(key) ?? []) answer.titles[cell(title, 'LANG')] = cell(title, 'DTXT');
+    const fieldTexts = [...(texts.get(key) ?? [])].sort((first, second) => cell(first, 'FLDN').localeCompare(cell(second, 'FLDN')));
+    for (const text of fieldTexts) {
+      const field = cell(text, 'FLDN');
+      if (answer.field_texts[field] === undefined) answer.field_texts[field] = {};
+      answer.field_texts[field][cell(text, 'LANG')] = cell(text, 'DTXT');
+    }
+    const found = read?.get(key);
+    if (found === undefined) return answer;
+    if (found.unread !== undefined) return { ...answer, unread: found.unread };
+    const header = { ...(found.header ?? {}) };
+    delete header.program;
+    delete header.screen;
+    return {
+      ...answer,
+      // D020S holds a blank for a normal screen: the header's type is the screen's.
+      type: answer.type === '' ? String(header.type ?? '') : answer.type,
+      header,
+      containers: found.containers,
+      fields: found.fields,
+      flow_logic: found.flow,
+      ...(found.params.length === 0 ? {} : { params: found.params }),
+    };
+  });
+  const rank = (program) => order.indexOf(program);
+  return screens.sort((first, second) => rank(first.program) - rank(second.program) || first.screen.localeCompare(second.screen));
+}
+
+// ---- read ---------------------------------------------------------------------
+
+const LIST = 'SELECT prog, dnum, type FROM d020s';
+const TITLES = 'SELECT prog, dynr, lang, dtxt FROM d020t';
+const TEXTS = 'SELECT prog, dynr, lang, fldn, dtxt FROM d021t';
+
+/** The read: the screens by SQL and by the class, each for what the other leaves. */
+async function readScreens() {
+  const programs = [];
+  for (const [at, each] of (args.programs ?? []).entries()) {
+    const name = programOf(each, \`programs[\${at}]\`);
+    if (!programs.includes(name)) programs.push(name);
+  }
+  if (programs.length === 0) throw new Error('read: programs must name a program, at least one');
+  const numbers = [];
+  for (const [at, each] of (args.screens ?? []).entries()) {
+    const number = numberOf(each, \`screens[\${at}]\`);
+    if (!numbers.includes(number)) numbers.push(number);
+  }
+
+  /** The condition on a screen table, as its parts, each a line of its own in the class: \`column\` is the table's column of the screen number. */
+  const conditionParts = (column) => {
+    const list = (values) => values.map((value, at) => \`\${literal(value)}\${at === values.length - 1 ? '' : ','}\`);
+    const parts = ['prog IN (', ...list(programs), ')'];
+    return numbers.length === 0 ? parts : [...parts, \`AND \${column} IN (\`, ...list(numbers), ')'];
+  };
+
+  // Route 1: the screen tables by SQL, side by side.
+  const where = (column) => conditionParts(column).join(' ');
+  const per = programs.length * Math.max(numbers.length, 20);
+  const [listRead, titleRead, textRead] = await Promise.all([
+    sqlRows(\`\${LIST} WHERE \${where('dnum')}\`, per, 0, 'the screens (D020S)'),
+    sqlRows(\`\${TITLES} WHERE \${where('dynr')}\`, per * 2, 1 % parallel, 'the screen titles (D020T)'),
+    sqlRows(\`\${TEXTS} WHERE \${where('dynr')}\`, per * 20, 2 % parallel, 'the field texts (D021T)'),
+  ]);
+  const unread = [];
+  const tableGap = (read, what) => {
+    if (read.incomplete !== undefined) unread.push({ what: \`part of \${what}\`, why: read.incomplete });
+  };
+  tableGap(listRead, 'the screens');
+  tableGap(titleRead, 'the titles');
+  tableGap(textRead, 'the field texts');
+
+  // Route 2: one class for the details, and for each table the SQL read did not give.
+  let listed = listRead.rows;
+  let titles = titleRead.rows;
+  let texts = textRead.rows;
+  let read;
+  let helper = {};
+  const wanted = listed === undefined || listed.length > 0;
+  if (temporary.allowed && wanted) {
+    const name = className('RSC');
+    const lower = name.toLowerCase();
+    const whereLines = (column) => conditionParts(column).map((part) => \`        \${part}\`);
+    const fill = [];
+    if (listed === undefined) {
+      fill.push(\`    \${LIST}\`, '      WHERE', ...whereLines('dnum'), '      INTO CORRESPONDING FIELDS OF TABLE @screens.');
+    } else {
+      fill.push(...listed.map((row) => \`    APPEND VALUE #( prog = \${literal(cell(row, 'PROG'))} dnum = \${literal(cell(row, 'DNUM'))} type = \${literal(cell(row, 'TYPE'))} ) TO screens.\`));
+    }
+    if (titles === undefined) {
+      fill.push(\`    \${TITLES}\`, '      WHERE', ...whereLines('dynr'), '      INTO TABLE @DATA(titles).', '    LOOP AT titles INTO DATA(title).', \`      out->write( |\${MARK}T{ title-prog };{ title-dynr };{ title-lang };{ title-dtxt }| ).\`, '    ENDLOOP.');
+    }
+    if (texts === undefined) {
+      fill.push(\`    \${TEXTS}\`, '      WHERE', ...whereLines('dynr'), '      INTO TABLE @DATA(texts).', '    LOOP AT texts INTO DATA(text).', \`      out->write( |\${MARK}X{ text-prog };{ text-dynr };{ text-lang };{ text-fldn };{ text-dtxt }| ).\`, '    ENDLOOP.');
+    }
+    const source = [
+      \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
+      '  PUBLIC SECTION.',
+      '    INTERFACES if_oo_adt_classrun.',
+      '  PRIVATE SECTION.',
+      ...SHARED_DEFINITIONS,
+      'ENDCLASS.',
+      '',
+      \`CLASS \${lower} IMPLEMENTATION.\`,
+      ...SHARED_METHODS,
+      '',
+      '  METHOD if_oo_adt_classrun~main.',
+      '    me->out = out.',
+      '    DATA screens TYPE STANDARD TABLE OF d020s WITH DEFAULT KEY.',
+      ...fill,
+      '    LOOP AT screens INTO DATA(screen).',
+      '      read_screen( program = screen-prog number = screen-dnum kind = screen-type ).',
+      '    ENDLOOP.',
+      \`    out->write( |\${MARK}END| ).\`,
+      '  ENDMETHOD.',
+      'ENDCLASS.',
+    ].join('\\n');
+    const ran = await inClass(name, source, 'Temporary: reads screens');
+    helper = ran.helper;
+    if (ran.failed !== undefined) {
+      unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: ran.failed });
+    } else {
+      let result;
+      try {
+        result = readOutput(ran.output);
+      } catch (error) {
+        const left = ran.helper.deleted ? \`the temporary class \${name} was deleted\` : \`the temporary class \${name} could not be deleted: \${ran.helper.delete_failed}\`;
+        unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: \`\${wordsOf(error)}; \${left}\` });
+      }
+      if (result !== undefined) {
+        read = result.read;
+        if (listed === undefined) listed = result.listed;
+        if (titles === undefined) titles = result.titles;
+        if (texts === undefined) texts = result.texts;
+      }
+    }
+  } else if (wanted) {
+    unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: NO_CLASS, how: HOW.temporary });
+  }
+  const refused = (what, sqlRead) => ({ what, why: \`\${SQL_TOOL}: \${sqlRead.refused}\`, ...(temporary.allowed ? {} : { how: HOW.sql }) });
+  if (listed === undefined) {
+    unread.unshift(refused('the screens: their list, types, titles and field texts', listRead));
+    return { summary: { unread, screens: [], ...helper }, data: [] };
+  }
+  if (titles === undefined) unread.unshift(refused('the titles of every screen', titleRead));
+  if (texts === undefined) unread.unshift(refused('the field texts of every screen', textRead));
+
+  const screens = screensOf(listed, titles ?? [], texts ?? [], read, programs);
+  for (const screen of screens) {
+    if (screen.unread !== undefined) unread.push({ what: \`the header, containers, fields and flow logic of \${screen.program} \${screen.screen}\`, why: screen.unread });
+  }
+  const absent = [];
+  if (listRead.incomplete === undefined) {
+    for (const program of programs) {
+      const found = screens.filter((screen) => screen.program === program);
+      if (found.length === 0) absent.push(program);
+      else for (const number of numbers) if (!found.some((screen) => screen.screen === number)) absent.push(\`\${program} \${number}\`);
+    }
+  }
+  const sqlGave = listRead.rows !== undefined;
+  const summaryScreens = screens.map((screen) => ({
+    program: screen.program,
+    screen: screen.screen,
+    type: screen.type,
+    field_texts: Object.keys(screen.field_texts).length,
+    ...(screen.fields === undefined ? {} : { fields: screen.fields.length, flow_lines: screen.flow_logic.length }),
+    routes: [...(sqlGave ? ['sql'] : []), ...(screen.fields !== undefined || !sqlGave ? ['temporary-class'] : [])],
+  }));
+  return {
+    summary: {
+      ...(unread.length > 0 ? { unread } : {}),
+      screens: summaryScreens,
+      ...(absent.length > 0 ? { absent } : {}),
+      ...helper,
+    },
+    data: screens,
+  };
+}
+
+// ---- write --------------------------------------------------------------------
+
+/** RPY_DYNPRO_INSERT's exceptions, by sy-subrc. */
+const INSERT_EXCEPTIONS = {
+  1: 'CANCELLED',
+  2: 'ALREADY_EXISTS',
+  3: 'PROGRAM_NOT_EXISTS',
+  4: 'NOT_EXECUTED',
+  5: 'MISSING_REQUIRED_FIELD',
+  6: 'ILLEGAL_FIELD_VALUE',
+  7: 'FIELD_NOT_ALLOWED',
+  8: 'NOT_GENERATED',
+  9: 'ILLEGAL_FIELD_POSITION',
+  10: 'OTHERS',
+};
+
+/** The components of one row of the screen (\`what\` names it), each \`[NAME, value]\`, or the error naming the row. */
+function componentsOf(row, what) {
+  if (row === null || typeof row !== 'object' || Array.isArray(row)) throw new Error(\`write: \${what} must be an object of components\`);
+  const components = [];
+  for (const [name, value] of Object.entries(row)) {
+    if (!componentName(name)) throw new Error(\`write: \${what} names \${JSON.stringify(name)}, which is no component name\`);
+    if (typeof value !== 'string' && !(typeof value === 'number' && Number.isFinite(value)) && typeof value !== 'boolean') {
+      throw new Error(\`write: \${what}.\${name} must be a text, a number or a boolean\`);
+    }
+    const text = value === true ? 'X' : value === false ? '' : String(value);
+    components.push([name.toUpperCase(), text]);
+  }
+  return components;
+}
+
+/** The rows of a list of the screen (\`what\` names it), or the error naming it. */
+function rowsOf(list, what) {
+  if (!Array.isArray(list)) throw new Error(\`write: \${what} must be a list\`);
+  return list.map((row, at) => componentsOf(row, \`\${what}[\${at}]\`));
+}
+
+/** The write: one screen inserted by RPY_DYNPRO_INSERT, generated, and read back. */
+async function writeScreen() {
+  const given = args.screen;
+  if (given === null || typeof given !== 'object' || Array.isArray(given)) throw new Error('write: screen must be the screen, as read answers it');
+  const program = programOf(given.program, 'screen.program');
+  const number = numberOf(given.screen, 'screen.screen');
+  // The header's program and screen are the screen's own.
+  const header = componentsOf(given.header, 'screen.header').filter(([name]) => name !== 'PROGRAM' && name !== 'SCREEN');
+  const containers = rowsOf(given.containers, 'screen.containers');
+  const fields = rowsOf(given.fields, 'screen.fields');
+  const params = given.params === undefined ? [] : rowsOf(given.params, 'screen.params');
+  if (!Array.isArray(given.flow_logic) || given.flow_logic.some((line) => typeof line !== 'string')) throw new Error('write: screen.flow_logic must be its source lines, each a text');
+  // A flow logic line is RPY_DYFLOW-LINE, 72 characters.
+  const long = given.flow_logic.findIndex((line) => line.length > 72);
+  if (long !== -1) throw new Error(\`write: screen.flow_logic[\${long}] is longer than a flow logic line takes (72 characters)\`);
+  let transport = '';
+  if (args.transport !== undefined) {
+    transport = String(args.transport).trim().toUpperCase();
+    if (!plainName(transport, 20)) throw new Error('transport must be a transport request: letters and digits, at most 20');
+  }
+  if (!temporary.allowed) throw new Error(\`write: \${NO_CLASS}; nothing was written (\${HOW.temporary})\`);
+
+  const name = className('WSC');
+  const lower = name.toLowerCase();
+  const indent = '          ';
+  const puts = (tag, target, components) => components.map(([component, value]) => \`      put( EXPORTING tag = \\\`\${tag}\\\` name = \\\`\${component}\\\` value = \${stringLiteral(value, indent)} CHANGING row = \${target} ).\`);
+  const fill = [
+    ...puts('H', 'header', [['PROGRAM', program], ['SCREEN', number], ...header]),
+    ...containers.flatMap((row) => ['      APPEND INITIAL LINE TO containers ASSIGNING <container>.', ...puts('C', '<container>', row)]),
+    ...fields.flatMap((row) => ['      APPEND INITIAL LINE TO fields ASSIGNING <field>.', ...puts('F', '<field>', row)]),
+    ...params.flatMap((row) => ['      APPEND INITIAL LINE TO params ASSIGNING <param>.', ...puts('P', '<param>', row)]),
+    ...given.flow_logic.map((line) => \`      APPEND VALUE #( line = \${stringLiteral(line, indent)} ) TO flow.\`),
+  ];
+  const source = [
+    \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
+    '  PUBLIC SECTION.',
+    '    INTERFACES if_oo_adt_classrun.',
+    '  PRIVATE SECTION.',
+    ...SHARED_DEFINITIONS,
+    '    METHODS put IMPORTING tag TYPE string name TYPE string value TYPE string CHANGING row TYPE any.',
+    '    DATA unknown TYPE abap_bool.',
+    'ENDCLASS.',
+    '',
+    \`CLASS \${lower} IMPLEMENTATION.\`,
+    ...SHARED_METHODS,
+    '',
+    '  METHOD put.',
+    '    ASSIGN COMPONENT name OF STRUCTURE row TO FIELD-SYMBOL(<value>).',
+    '    IF sy-subrc <> 0.',
+    \`      out->write( |\${MARK}U{ tag };{ name }| ).\`,
+    '      unknown = abap_true.',
+    '      RETURN.',
+    '    ENDIF.',
+    '    <value> = value.',
+    '  ENDMETHOD.',
+    '',
+    '  METHOD if_oo_adt_classrun~main.',
+    '    me->out = out.',
+    '    DATA header TYPE rpy_dyhead.',
+    '    DATA containers TYPE dycatt_tab.',
+    '    DATA fields TYPE dyfatc_tab.',
+    '    DATA flow TYPE STANDARD TABLE OF rpy_dyflow WITH DEFAULT KEY.',
+    '    DATA params TYPE STANDARD TABLE OF rpy_dypara WITH DEFAULT KEY.',
+    '    FIELD-SYMBOLS <container> LIKE LINE OF containers.',
+    '    FIELD-SYMBOLS <field> LIKE LINE OF fields.',
+    '    FIELD-SYMBOLS <param> LIKE LINE OF params.',
+    '    DATA exists TYPE c LENGTH 1.',
+    \`    SELECT SINGLE @abap_true FROM d020s WHERE prog = \${literal(program)} AND dnum = \${literal(number)} INTO @exists.\`,
+    \`    out->write( |\${MARK}E{ exists }| ).\`,
+    ...fill,
+    '    IF unknown = abap_false.',
+    "      CALL FUNCTION 'RPY_DYNPRO_INSERT'",
+    // An existing screen is replaced: its existence checks would refuse it (ALREADY_EXISTS).
+    \`        EXPORTING header = header suppress_exist_checks = exists corrnum = \${literal(transport)}\`,
+    '        TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
+    '        EXCEPTIONS cancelled = 1 already_exists = 2 program_not_exists = 3 not_executed = 4',
+    '          missing_required_field = 5 illegal_field_value = 6 field_not_allowed = 7',
+    '          not_generated = 8 illegal_field_position = 9 OTHERS = 10.',
+    '      DATA(subrc) = sy-subrc.',
+    \`      out->write( |\${MARK}W{ subrc }| ).\`,
+    '      IF subrc <> 0 AND sy-msgid IS NOT INITIAL.',
+    "        MESSAGE ID sy-msgid TYPE 'S' NUMBER sy-msgno WITH sy-msgv1 sy-msgv2 sy-msgv3 sy-msgv4 INTO DATA(words).",
+    \`        out->write( |\${MARK}M{ sy-msgid };{ sy-msgno };{ words }| ).\`,
+    '      ENDIF.',
+    '      IF subrc = 0.',
+    \`        read_screen( program = \${literal(program)} number = \${literal(number)} kind = space ).\`,
+    '      ENDIF.',
+    '    ENDIF.',
+    \`    out->write( |\${MARK}END| ).\`,
+    '  ENDMETHOD.',
+    'ENDCLASS.',
+  ].join('\\n');
+  const ran = await inClass(name, source, 'Temporary: writes a screen');
+  if (ran.failed !== undefined) throw new Error(\`write of \${program} \${number}: nothing was written: \${ran.failed}\`);
+  const left = ran.helper.deleted ? \`the temporary class \${name} was deleted\` : \`the temporary class \${name} could not be deleted: \${ran.helper.delete_failed}\`;
+  let result;
+  try {
+    result = readOutput(ran.output);
+  } catch (error) {
+    throw new Error(\`write of \${program} \${number}: \${wordsOf(error)}, whether it was written is not known: read the screen; \${left}\`);
+  }
+  if (result.write.unknown.length > 0) {
+    throw new Error(\`write of \${program} \${number}: nothing was written: these components are none of SAP's screen structures (H header, C container, F field, P param): \${result.write.unknown.join(', ')}; \${left}\`);
+  }
+  if (result.write.subrc !== '0') {
+    const exception = INSERT_EXCEPTIONS[Number(result.write.subrc)] ?? \`sy-subrc \${result.write.subrc}\`;
+    const message = result.write.message === undefined ? '' : \`: \${result.write.message.id} \${result.write.message.number} \${result.write.message.text}\`;
+    throw new Error(\`write of \${program} \${number}: RPY_DYNPRO_INSERT raised \${exception}\${message}; \${left}\`);
+  }
+  // The class reads the screen back with RPY_DYNPRO_READ alone: its titles and field texts are not read again.
+  const screens = screensOf(result.listed, [], [], result.read, [program]).map(({ titles, field_texts, ...screen }) => screen);
+  const back = screens[0];
+  const summary = {
+    written: { program, screen: number, created: result.write.existed !== true },
+    ...(transport === '' ? {} : { transport }),
+    generated: true,
+    ...(back === undefined || back.unread !== undefined ? { unread: [{ what: 'the screen as SAP holds it after the write', why: back?.unread ?? 'the class read nothing back' }] } : { fields: back.fields.length, flow_lines: back.flow_logic.length }),
+    ...ran.helper,
+  };
+  return { summary, data: screens };
+}
+
+return action === 'read' ? readScreens() : writeScreen();
 `,
   },
   {
@@ -42069,655 +42204,6 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
   {
     group: 'workaround',
     set: 'compact',
-    name: 'read-screens',
-    code: `/**
- * @script read-screens
- * @description Reads the screens of programs, which ADT does not serve: their list, titles and
- * field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.
- * @input {
- *   "type": "object",
- *   "description": "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
- *   "properties": {
- *     "programs": {"type": "array", "items": {"type": "string"}, "description": "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
- *     "screens": {"type": "array", "items": {"type": "string"}, "description": "The screen numbers to read of each program, up to four digits each (absent: every screen of each program)."}
- *   },
- *   "required": ["programs"]
- * }
- * @output {
- *   "type": "object",
- *   "description": "The result, JSON { screens: [{ program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }], absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }: each screen with its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the helper class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, as the module gives them; their texts in the logon language) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read; absent names each program, or program and screen, asked for with no screen found; gaps names what was not read for every screen and what it needs; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each screen a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class, absent, gaps) are answered beside.",
- *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "gaps": {"type": "array"},
- *     "route": {"type": "string"},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"}
- *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored"]
- * }
- * @purpose Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
- * @calls [HandlerGetData]
- * @calls WriteResource
- * @route sql+helper-class: tool HandlerGetData, temporary-class
- * @route sql: tool HandlerGetData
- * @route helper-class: temporary-class
- * @kind onprem
- * @tables D020S, D020T, D021T
- * @set compact
- * @group workaround
- */
-
-// ---- the answer ------------------------------------------------------------
-
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-screens';
-
-/** The units the result is stored in: one screen, each. */
-const UNITS = {
-  screens: {
-    list: true,
-    unit: (screen) => \`\${screen.program} \${screen.screen}\`,
-    holds: (screen) =>
-      \`screen \${screen.screen} of \${screen.program}: \${Object.keys(screen.field_texts).length} field texts\${screen.fields === undefined ? '' : \`, \${screen.fields.length} fields, \${screen.flow_logic.length} flow logic lines\`}\${screen.unread === undefined ? '' : \`, not read: \${oneLine(screen.unread)}\`}\`,
-  },
-};
-
-
-/**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
- */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
-  };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
-}
-
-
-/** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, at most \`most\`, and is not empty. */
-function plainName(text, most) {
-  if (text === '' || text.length > most) return false;
-  for (const character of text) {
-    const letter = character >= 'A' && character <= 'Z';
-    const digit = character >= '0' && character <= '9';
-    if (!letter && !digit && character !== '_' && character !== '/') return false;
-  }
-  return true;
-}
-
-/** Whether \`text\` holds only digits, one to four. */
-function screenNumber(text) {
-  if (text === '' || text.length > 4) return false;
-  for (const character of text) {
-    if (character < '0' || character > '9') return false;
-  }
-  return true;
-}
-
-const programs = [];
-for (const [at, each] of (args.programs ?? []).entries()) {
-  const name = String(each ?? '').trim().toUpperCase();
-  if (!plainName(name, 40)) throw new Error(\`programs[\${at}] must be a program name: letters, digits, _ and /, at most 40\`);
-  // A program asked for twice is read once.
-  if (!programs.includes(name)) programs.push(name);
-}
-if (programs.length === 0) throw new Error('programs must name a program, at least one');
-const numbers = [];
-for (const [at, each] of (args.screens ?? []).entries()) {
-  const number = String(each ?? '').trim();
-  if (!screenNumber(number)) throw new Error(\`screens[\${at}] must be a screen number: one to four digits\`);
-  const padded = number.padStart(4, '0');
-  if (!numbers.includes(padded)) numbers.push(padded);
-}
-
-/**
- * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
- * tells it. Without the permission no class is created.
- */
-const temporary = mcp.temporaryObjects;
-
-/** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
-
-/** The error of a read with no way here: what it needs, and each way it could take. */
-function lacking(need, ways) {
-  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
-}
-
-/** The run's bound of calls in flight: the session keys its reads spread over. */
-const parallel = mcp.parallelCalls;
-
-// ---- calls -----------------------------------------------------------------
-
-function textOf(answer) {
-  return answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-}
-
-/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
-async function call(tool, input, key) {
-  const answer = await mcp.call(tool, input, { session: key ?? 0 });
-  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
-    return structured.data;
-  }
-  const text = textOf(answer);
-  return text.startsWith('{') ? JSON.parse(text) : { output: text };
-}
-
-/** The largest row count SAP's SQL read accepts. */
-const MOST_ROWS = 2147483646;
-
-/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
-function tableOf(answer) {
-  const text = textOf(answer);
-  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
-  if (answer.isError) return refused(text);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
-  }
-  return text.startsWith('{') ? JSON.parse(text) : refused(text);
-}
-
-/**
- * The rows of an SQL read, or \`refused\` with the words where the server
- * serves no SQL read or its first answer is an error. It asks for \`expected\`
- * rows and, when there are more than came, reads once more for all of them.
- * What came is kept: a later read that is refused or brings fewer rows
- * takes nothing away, and a count SAP gave holds whatever a later read
- * counts. The rows are all there are only when a read shows it; where none
- * does, \`incomplete\` says so, \`what\` naming what was read.
- */
-async function sqlRows(sql, expected, key, what) {
-  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
-  let highest;
-  let best;
-  for (;;) {
-    const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    const table = tableOf(answer);
-    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
-    const listed = table.rows ?? [];
-    const fewer = best !== undefined && listed.length < best.length;
-    if (!fewer) best = listed;
-    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
-    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
-    if (shown || highest === best.length) return { rows: best };
-    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (table.refused !== undefined || fewer || all <= rows) {
-      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
-      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
-      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
-    }
-    rows = all;
-  }
-}
-
-/** A field of an SQL row, as text without its trailing blanks. */
-function cell(row, name) {
-  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
-}
-
-// ---- the helper class --------------------------------------------------------
-
-/** A helper class name that says what it is, unlikely to meet another's: 8 hex digits. */
-function helperName(kind) {
-  let suffix = '';
-  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
-}
-
-/**
- * Creates the class \`className\` with \`source\` (written under the lock it
- * takes and releases), activates and runs it, and hands its console output
- * to \`read\`; releases a lock still held and deletes the class at the end,
- * also when a step failed. It answers what \`read\` made of the output and
- * the facts of the class: its name and whether it was deleted, with the
- * words of a deletion that failed. A failed step is an error, which says
- * whether the class was deleted, and names it when it was not.
- */
-async function inHelperClass(className, source, description, read) {
-  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
-  let created = false;
-  let failure;
-  let result;
-  let lockHandle;
-  try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
-    created = true;
-    const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
-    lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
-    lockHandle = undefined;
-    await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
-    result = read(String(ran.output ?? ''));
-  } catch (error) {
-    failure = error;
-  }
-  // A lock still held is released before the class is deleted.
-  if (lockHandle !== undefined) {
-    try {
-      await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
-    } catch {
-      // The delete below says whether the class could go.
-    }
-  }
-  // The class goes, whatever happened above.
-  let deleteFailure;
-  if (created) {
-    try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
-    } catch (error) {
-      deleteFailure = error;
-    }
-  }
-  if (failure !== undefined) {
-    const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
-    throw new Error(\`\${failure?.message ?? failure}\${left}\`);
-  }
-  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
-}
-
-/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
-function deletion(failure) {
-  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
-}
-
-// ---- the screens -----------------------------------------------------------------
-
-/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
-const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
-
-/** A list of values as SQL writes it, in pieces of a line each. */
-function listParts(values) {
-  return values.map((value, at) => \`\${literal(value)}\${at === values.length - 1 ? '' : ','}\`);
-}
-
-/**
- * The condition on the screen tables, the same in the SQL read and in ABAP
- * SQL, as its parts (each a line of its own in the helper class): the
- * programs, and the screen numbers where some are asked for; \`column\` is
- * the table's column of the screen number.
- */
-function conditionParts(column) {
-  const parts = ['prog IN (', ...listParts(programs), ')'];
-  return numbers.length === 0 ? parts : [...parts, \`AND \${column} IN (\`, ...listParts(numbers), ')'];
-}
-
-const LIST = 'SELECT prog, dnum, type FROM d020s';
-const TITLES = 'SELECT prog, dynr, lang, dtxt FROM d020t';
-const TEXTS = 'SELECT prog, dynr, lang, fldn, dtxt FROM d021t';
-
-/** RPY_DYNPRO_READ's exceptions, by sy-subrc. */
-const REFUSALS = {
-  1: 'RPY_DYNPRO_READ cancelled the read',
-  2: 'RPY_DYNPRO_READ found no such screen',
-  3: 'RPY_DYNPRO_READ refused it: no authorization',
-  4: 'RPY_DYNPRO_READ failed',
-};
-
-/** What the screens need where they were read without the helper class. */
-const HELPER_GAP = \`the header, containers, fields and flow logic of each screen: RPY_DYNPRO_READ is called inside \${HELPER_WAY}\`;
-
-/** A read's rows by the key of a screen (\`<program> <screen>\`), in the order they came. */
-function byScreen(rows, column) {
-  const grouped = new Map();
-  for (const row of rows) {
-    const key = \`\${cell(row, 'PROG')} \${cell(row, column)}\`;
-    if (!grouped.has(key)) grouped.set(key, []);
-    grouped.get(key).push(row);
-  }
-  return grouped;
-}
-
-/**
- * The screens as answered, from the list rows (D020S), the title rows
- * (D020T) and the field text rows (D021T), and where the helper class read
- * them, its screens by their key; ordered by program as asked, then by
- * screen number.
- */
-function screensOf(listed, titleRows, textRows, read) {
-  const titles = byScreen(titleRows, 'DYNR');
-  const texts = byScreen(textRows, 'DYNR');
-  const screens = listed.map((row) => {
-    const program = cell(row, 'PROG');
-    const screen = cell(row, 'DNUM');
-    const key = \`\${program} \${screen}\`;
-    const answer = { program, screen, type: cell(row, 'TYPE'), titles: {}, field_texts: {} };
-    for (const title of titles.get(key) ?? []) answer.titles[cell(title, 'LANG')] = cell(title, 'DTXT');
-    const fieldTexts = [...(texts.get(key) ?? [])].sort((first, second) => cell(first, 'FLDN').localeCompare(cell(second, 'FLDN')));
-    for (const text of fieldTexts) {
-      const field = cell(text, 'FLDN');
-      if (answer.field_texts[field] === undefined) answer.field_texts[field] = {};
-      answer.field_texts[field][cell(text, 'LANG')] = cell(text, 'DTXT');
-    }
-    const found = read?.get(key);
-    if (found === undefined) return answer;
-    if (found.unread !== undefined) return { ...answer, unread: found.unread };
-    const header = { ...(found.header ?? {}) };
-    delete header.program;
-    delete header.screen;
-    return {
-      ...answer,
-      // D020S may hold no type: the header's is the screen's.
-      type: answer.type === '' ? String(header.type ?? '') : answer.type,
-      header,
-      containers: found.containers,
-      fields: found.fields,
-      flow_logic: found.flow,
-      ...(found.params.length === 0 ? {} : { params: found.params }),
-    };
-  });
-  const rank = (program) => programs.indexOf(program);
-  return screens.sort((first, second) => rank(first.program) - rank(second.program) || first.screen.localeCompare(second.screen));
-}
-
-/** Each program, or program and screen number, asked for with no screen among \`screens\`. */
-function absentOf(screens) {
-  const absent = [];
-  for (const program of programs) {
-    const found = screens.filter((screen) => screen.program === program);
-    if (found.length === 0) absent.push(program);
-    else for (const number of numbers) if (!found.some((screen) => screen.screen === number)) absent.push(\`\${program} \${number}\`);
-  }
-  return absent.length === 0 ? {} : { absent };
-}
-
-/** The marker before each line the class writes: lines are told from the run's own text by it. */
-const MARK = 'RSC:';
-
-/**
- * The helper class: RPY_DYNPRO_READ for each screen of \`listed\` (or, with
- * none, of its own SELECT of D020S, written with the titles of D020T as
- * \`T\` and the field texts of D021T as \`X\`), each screen written as
- * \`S<subrc>;<program>;<screen>;<type>\`, then its header (\`H\`), containers
- * (\`C\`), fields (\`F\`) and params (\`P\`), each a row whose elementary
- * components that hold a value follow as \`V<NAME>=<value>\`, and its flow
- * logic, a source line each (\`L\`).
- */
-function helperSource(className, listed) {
-  const lower = className.toLowerCase();
-  const where = (column) => conditionParts(column).map((part) => \`        \${part}\`);
-  const fill =
-    listed === undefined
-      ? [
-          \`    \${LIST}\`,
-          '      WHERE',
-          ...where('dnum'),
-          '      INTO CORRESPONDING FIELDS OF TABLE @screens.',
-          \`    \${TITLES}\`,
-          '      WHERE',
-          ...where('dynr'),
-          '      INTO TABLE @DATA(titles).',
-          '    LOOP AT titles INTO DATA(title).',
-          \`      out->write( |\${MARK}T{ title-prog };{ title-dynr };{ title-lang };{ title-dtxt }| ).\`,
-          '    ENDLOOP.',
-          \`    \${TEXTS}\`,
-          '      WHERE',
-          ...where('dynr'),
-          '      INTO TABLE @DATA(texts).',
-          '    LOOP AT texts INTO DATA(text).',
-          \`      out->write( |\${MARK}X{ text-prog };{ text-dynr };{ text-lang };{ text-fldn };{ text-dtxt }| ).\`,
-          '    ENDLOOP.',
-        ]
-      : listed.map((screen) => \`    APPEND VALUE #( prog = \${literal(screen.program)} dnum = \${literal(screen.screen)} ) TO screens.\`);
-  return [
-    \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
-    '  PUBLIC SECTION.',
-    '    INTERFACES if_oo_adt_classrun.',
-    '  PRIVATE SECTION.',
-    '    METHODS dump IMPORTING tag TYPE string row TYPE any out TYPE REF TO if_oo_adt_classrun_out.',
-    'ENDCLASS.',
-    '',
-    \`CLASS \${lower} IMPLEMENTATION.\`,
-    '  METHOD dump.',
-    \`    out->write( |\${MARK}{ tag }| ).\`,
-    '    DATA(description) = CAST cl_abap_structdescr( cl_abap_typedescr=>describe_by_data( row ) ).',
-    '    LOOP AT description->components INTO DATA(component).',
-    '      ASSIGN COMPONENT component-name OF STRUCTURE row TO FIELD-SYMBOL(<value>).',
-    '      IF sy-subrc = 0 AND <value> IS NOT INITIAL',
-    '         AND cl_abap_typedescr=>describe_by_data( <value> )->kind = cl_abap_typedescr=>kind_elem.',
-    \`        out->write( |\${MARK}V{ component-name }={ <value> }| ).\`,
-    '      ENDIF.',
-    '    ENDLOOP.',
-    '  ENDMETHOD.',
-    '',
-    '  METHOD if_oo_adt_classrun~main.',
-    '    DATA screens TYPE STANDARD TABLE OF d020s WITH DEFAULT KEY.',
-    '    DATA header TYPE rpy_dyhead.',
-    '    DATA containers TYPE dycatt_tab.',
-    '    DATA fields TYPE dyfatc_tab.',
-    '    DATA flow TYPE STANDARD TABLE OF rpy_dyflow WITH DEFAULT KEY.',
-    '    DATA params TYPE STANDARD TABLE OF rpy_dypara WITH DEFAULT KEY.',
-    ...fill,
-    '    LOOP AT screens INTO DATA(screen).',
-    '      CLEAR: header, containers, fields, flow, params.',
-    "      CALL FUNCTION 'RPY_DYNPRO_READ'",
-    '        EXPORTING progname = screen-prog dynnr = screen-dnum',
-    '        IMPORTING header = header',
-    '        TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
-    '        EXCEPTIONS cancelled = 1 not_found = 2 permission_error = 3 OTHERS = 4.',
-    '      DATA(subrc) = sy-subrc.',
-    \`      out->write( |\${MARK}S{ subrc };{ screen-prog };{ screen-dnum };{ screen-type }| ).\`,
-    '      IF subrc = 0.',
-    '        dump( tag = \`H\` row = header out = out ).',
-    '        LOOP AT containers INTO DATA(container).',
-    '          dump( tag = \`C\` row = container out = out ).',
-    '        ENDLOOP.',
-    '        LOOP AT fields INTO DATA(field).',
-    '          dump( tag = \`F\` row = field out = out ).',
-    '        ENDLOOP.',
-    '        LOOP AT flow INTO DATA(line).',
-    \`          out->write( |\${MARK}L{ line-line }| ).\`,
-    '        ENDLOOP.',
-    '        LOOP AT params INTO DATA(param).',
-    '          dump( tag = \`P\` row = param out = out ).',
-    '        ENDLOOP.',
-    '      ENDIF.',
-    '    ENDLOOP.',
-    \`    out->write( |\${MARK}END| ).\`,
-    '  ENDMETHOD.',
-    'ENDCLASS.',
-  ].join('\\n');
-}
-
-/**
- * What the class wrote: its screens by their key (\`<program> <screen>\`),
- * each \`{ header, containers, fields, flow, params }\` or \`{ unread }\`; the
- * list rows of the screens (D020S); and, where it selected them, the title
- * and field text rows. No end mark is an error.
- */
-function readOutput(output) {
-  const read = new Map();
-  const listed = [];
-  const titles = [];
-  const texts = [];
-  let current;
-  let row;
-  let ended = false;
-  for (const raw of output.split('\\n')) {
-    const at = raw.indexOf(MARK);
-    if (at === -1) continue;
-    const rest = raw.slice(at + MARK.length);
-    const tag = rest.slice(0, 1);
-    const fields = rest.slice(1).split(';');
-    const from = (first) => fields.slice(first).join(';').trimEnd();
-    const field = (index) => String(fields[index] ?? '').trim();
-    const reading = current !== undefined && current.unread === undefined;
-    if (rest.startsWith('END')) {
-      ended = true;
-    } else if (tag === 'S') {
-      const subrc = field(0);
-      listed.push({ PROG: field(1), DNUM: field(2), TYPE: from(3) });
-      current = subrc === '0' ? { containers: [], fields: [], flow: [], params: [] } : { unread: \`the header, containers, fields and flow logic: \${REFUSALS[Number(subrc)] ?? \`RPY_DYNPRO_READ answered sy-subrc \${subrc}\`}\` };
-      read.set(\`\${field(1)} \${field(2)}\`, current);
-      row = undefined;
-    } else if (tag === 'H' && reading) {
-      row = {};
-      current.header = row;
-    } else if ((tag === 'C' || tag === 'F' || tag === 'P') && reading) {
-      row = {};
-      if (tag === 'C') current.containers.push(row);
-      else if (tag === 'F') current.fields.push(row);
-      else current.params.push(row);
-    } else if (tag === 'V' && row !== undefined) {
-      const named = rest.slice(1);
-      const equals = named.indexOf('=');
-      if (equals > 0) row[named.slice(0, equals).toLowerCase()] = named.slice(equals + 1).trimEnd();
-    } else if (tag === 'L' && reading) {
-      current.flow.push(rest.slice(1).trimEnd());
-    } else if (tag === 'T') {
-      titles.push({ PROG: field(0), DYNR: field(1), LANG: field(2), DTXT: from(3) });
-    } else if (tag === 'X') {
-      texts.push({ PROG: field(0), DYNR: field(1), LANG: field(2), FLDN: field(3), DTXT: from(4) });
-    }
-  }
-  if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return { read, listed, titles, texts };
-}
-
-/** The screens by SQL: the list, the titles and the field texts side by side; undefined where the server reads no SQL. */
-async function bySql() {
-  const where = (column) => conditionParts(column).join(' ');
-  const per = programs.length * Math.max(numbers.length, 20);
-  const [listed, titles, texts] = await Promise.all([
-    sqlRows(\`\${LIST} WHERE \${where('dnum')}\`, per, 0, 'the screens (D020S)'),
-    sqlRows(\`\${TITLES} WHERE \${where('dynr')}\`, per * 2, 1 % parallel, 'the screen titles (D020T)'),
-    sqlRows(\`\${TEXTS} WHERE \${where('dynr')}\`, per * 20, 2 % parallel, 'the field texts (D021T)'),
-  ]);
-  if (listed.refused !== undefined) return undefined;
-  const gaps = [titles.refused, texts.refused].filter((each) => each !== undefined);
-  const incomplete = [listed.incomplete, titles.incomplete, texts.incomplete].filter((each) => each !== undefined);
-  return { listed: listed.rows, titles: titles.rows ?? [], texts: texts.rows ?? [], gaps, incomplete, whole: listed.incomplete === undefined };
-}
-
-const className = helperName('RSC');
-const description = 'Temporary: reads screens';
-const sql = await bySql();
-if (sql === undefined) {
-  if (!temporary.allowed) throw lacking('the screens (D020S)', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);
-  const { result, helper } = await inHelperClass(className, helperSource(className, undefined), description, readOutput);
-  const screens = screensOf(result.listed, result.titles, result.texts, result.read);
-  return stored({ screens, ...absentOf(screens), route: 'helper-class', ...helper });
-}
-const short = sql.incomplete.length === 0 ? {} : { incomplete: sql.incomplete };
-const listed = screensOf(sql.listed, sql.titles, sql.texts, undefined);
-const absent = sql.whole ? absentOf(listed) : {};
-if (listed.length === 0 || !temporary.allowed) {
-  const gaps = [...sql.gaps, ...(listed.length === 0 ? [] : [HELPER_GAP])];
-  return stored({ screens: listed, ...absent, ...(gaps.length === 0 ? {} : { gaps }), route: 'sql', ...short });
-}
-const { result, helper } = await inHelperClass(className, helperSource(className, listed), description, readOutput);
-const screens = screensOf(sql.listed, sql.titles, sql.texts, result.read);
-return stored({ screens, ...absent, ...(sql.gaps.length === 0 ? {} : { gaps: sql.gaps }), route: 'sql+helper-class', ...short, ...helper });
-`,
-  },
-  {
-    group: 'workaround',
-    set: 'compact',
     name: 'read-transport-keys',
     code: `/**
  * @script read-transport-keys
@@ -44248,6 +43734,790 @@ const deletion = deleteFailure === undefined ? { deleted: true } : { deleted: fa
 return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), route: 'helper-class', class_name: className, ...deletion });
 `,
   },
+  {
+    group: 'workaround',
+    set: 'compact',
+    name: 'screens',
+    code: `/**
+ * @script screens
+ * @description Reads and writes the screens (dynpros) of programs, which ADT does not serve;
+ * returns { summary, data }, what was not read said first in the summary.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+ *   "properties": {
+ *     "action": {"type": "string", "enum": ["read", "write"], "description": "read: read screens; write: write one screen."},
+ *     "programs": {"type": "array", "items": {"type": "string"}, "description": "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
+ *     "screens": {"type": "array", "items": {"type": "string"}, "description": "read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program)."},
+ *     "screen": {"type": "object", "description": "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.", "properties": {"program": {"type": "string"}, "screen": {"type": "string"}, "header": {"type": "object"}, "containers": {"type": "array", "items": {"type": "object"}}, "fields": {"type": "array", "items": {"type": "object"}}, "flow_logic": {"type": "array", "items": {"type": "string"}}, "params": {"type": "array", "items": {"type": "object"}}}, "required": ["program", "screen", "header", "containers", "fields", "flow_logic"]},
+ *     "transport": {"type": "string", "description": "write: the transport request the change is recorded in, where the program's package needs one."}
+ *   },
+ *   "required": ["action"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+ *   "properties": {
+ *     "summary": {"type": "object"},
+ *     "data": {"type": "array"}
+ *   },
+ *   "required": ["summary", "data"]
+ * }
+ * @purpose Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.
+ * @calls [HandlerGetData]
+ * @calls [HandlerCreate]
+ * @calls [HandlerLock]
+ * @calls [HandlerUpdate]
+ * @calls [HandlerActivate]
+ * @calls [HandlerProfileRun]
+ * @calls [HandlerDelete]
+ * @route sql: tool HandlerGetData; when read: the screens, their types, titles and element texts
+ * @route temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
+ * @route write: temporary-class writes; when write: one screen written, generated and read back
+ * @kind onprem
+ * @tables D020S, D020T, D021T
+ * @set compact
+ * @group workaround
+ */
+
+// ---- the tools of this set ---------------------------------------------------
+
+/** The tools this script calls, by what it does with them: the one place core and compact differ. */
+const TOOLS = {
+  sql: (statement, rows) => ['HandlerGetData', { sql_query: statement, max_rows: rows, detail: 'medium' }],
+  create: (className, pkg, description) => ['HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, final: true }],
+  /** Writes the class's source under a lock it takes and releases (HandlerUpdate takes a lock handle). */
+  write: async (className, source) => {
+    const locked = await call(['HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className }]);
+    const unlock = ['HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: locked.lock_handle }];
+    let failure;
+    try {
+      await call(['HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: locked.lock_handle }]);
+    } catch (error) {
+      failure = error;
+    }
+    try {
+      await call(unlock);
+    } catch (error) {
+      // A failed write is told before a failed release.
+      if (failure === undefined) throw error;
+    }
+    if (failure !== undefined) throw failure;
+  },
+  activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
+  run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
+  remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
+};
+
+/** The SQL read, as the answer names it. */
+const SQL_TOOL = 'HandlerGetData';
+
+// ---- calls -----------------------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ').trim();
+}
+
+/** The words of an error. */
+function wordsOf(error) {
+  return oneLine(error?.message ?? error);
+}
+
+/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
+async function call([tool, input], key) {
+  const answer = await mcp.call(tool, input, { session: key ?? 0 });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
+    return structured.data;
+  }
+  const text = textOf(answer);
+  return text.startsWith('{') ? JSON.parse(text) : { output: text };
+}
+
+// ---- the request ---------------------------------------------------------------
+
+/** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, at most \`most\`, and is not empty. */
+function plainName(text, most) {
+  if (text === '' || text.length > most) return false;
+  for (const character of text) {
+    const letter = character >= 'A' && character <= 'Z';
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && character !== '_' && character !== '/') return false;
+  }
+  return true;
+}
+
+/** Whether \`text\` holds only digits, one to four. */
+function screenNumber(text) {
+  if (text === '' || text.length > 4) return false;
+  for (const character of text) {
+    if (character < '0' || character > '9') return false;
+  }
+  return true;
+}
+
+/** Whether \`text\` is a component name of SAP's screen structures: letters, digits and \`_\`, a letter first. */
+function componentName(text) {
+  if (text === '' || text.length > 30) return false;
+  for (const [at, character] of [...text].entries()) {
+    const letter = (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z');
+    const digit = character >= '0' && character <= '9';
+    if (at === 0 ? !letter : !letter && !digit && character !== '_') return false;
+  }
+  return true;
+}
+
+/** A program name of the request, upper case, or the error naming \`where\`. */
+function programOf(each, where) {
+  const name = String(each ?? '').trim().toUpperCase();
+  if (!plainName(name, 40)) throw new Error(\`\${where} must be a program name: letters, digits, _ and /, at most 40\`);
+  return name;
+}
+
+/** A screen number of the request, four digits, or the error naming \`where\`. */
+function numberOf(each, where) {
+  const number = String(each ?? '').trim();
+  if (!screenNumber(number)) throw new Error(\`\${where} must be a screen number: one to four digits\`);
+  return number.padStart(4, '0');
+}
+
+const action = args.action;
+if (action !== 'read' && action !== 'write') throw new Error('action must be read or write');
+
+/** Where and under which name a temporary class may be created: the server's rule (\`mcp.temporaryObjects\`). */
+const temporary = mcp.temporaryObjects;
+
+const parallel = mcp.parallelCalls;
+
+/** How each route is opened, as an unread fact says it. */
+const HOW = {
+  sql: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow D020S, D020T and D021T)',
+  temporary: 'start the server with --allow-temporary-objects',
+};
+
+/** Why the class route is not there, in words. */
+const NO_CLASS = 'a temporary class is the one way to RPY_DYNPRO_READ and RPY_DYNPRO_INSERT, which are not RFC-enabled, and the server allows no temporary objects';
+
+// ---- the SQL read ----------------------------------------------------------------
+
+/** The largest row count SAP's SQL read accepts. */
+const MOST_ROWS = 2147483646;
+
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: oneLine(words) });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
+/**
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when SAP counts more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows takes
+ * nothing away. Where no read shows the rows are all there are,
+ * \`incomplete\` says so, \`what\` naming what was read.
+ */
+async function sqlRows(statement, expected, key, what) {
+  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
+  for (;;) {
+    const [tool, input] = TOOLS.sql(statement, rows);
+    const table = tableOf(await mcp.call(tool, input, { session: key }));
+    if (table.refused !== undefined && best === undefined) return { refused: table.refused };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
+    }
+    rows = all;
+  }
+}
+
+/** A field of an SQL row, as text without its trailing blanks. */
+function cell(row, name) {
+  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
+}
+
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
+/** \`text\` as an ABAP string literal in pieces of at most 60 characters joined by &&, each on a line of its own after \`indent\`. */
+function stringLiteral(text, indent) {
+  const value = String(text);
+  if (value === '') return '\`\`';
+  const pieces = [];
+  for (let at = 0; at < value.length; at += 60) pieces.push(\`\\\`\${value.slice(at, at + 60).split('\`').join('\`\`')}\\\`\`);
+  return pieces.join(\`\\n\${indent}&& \`);
+}
+
+// ---- the temporary class ------------------------------------------------------------
+
+/** A class name that says what it is, unlikely to meet another's: 8 hex digits. */
+function className(kind) {
+  let suffix = '';
+  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
+}
+
+/**
+ * Creates the class \`name\` with \`source\`, activates and runs it, and
+ * answers its console output; deletes the class at the end, also when a
+ * step failed. It answers \`{ output, helper }\` or \`{ failed, helper }\`,
+ * \`failed\` the words of the failed step and of what became of the class.
+ */
+async function inClass(name, source, description) {
+  let created = false;
+  let createFailed = false;
+  let failure;
+  let output;
+  try {
+    try {
+      await call(TOOLS.create(name, temporary.package, description));
+    } catch (error) {
+      // A create may have written the class and still answered an error: the delete below is tried all the same.
+      createFailed = true;
+      throw error;
+    }
+    created = true;
+    await TOOLS.write(name, source);
+    await call(TOOLS.activate(name));
+    const ran = await call(TOOLS.run(name));
+    output = String(ran.output ?? '');
+  } catch (error) {
+    failure = error;
+  }
+  // The class goes, whatever happened above.
+  let deleteFailure;
+  if (created || createFailed) {
+    try {
+      await call(TOOLS.remove(name));
+    } catch (error) {
+      deleteFailure = error;
+    }
+  }
+  const deleteWords = deleteFailure === undefined ? undefined : created ? wordsOf(deleteFailure) : \`after the failed create: \${wordsOf(deleteFailure)}\`;
+  const helper = created || createFailed ? { class_name: name, ...(deleteWords === undefined ? { deleted: true } : { deleted: false, delete_failed: deleteWords }) } : {};
+  if (failure !== undefined) {
+    const left = deleteWords === undefined ? \`; the temporary class \${name} was deleted\` : \`; the temporary class \${name} could not be deleted: \${deleteWords}\`;
+    return { failed: \`the temporary class failed: \${wordsOf(failure)}\${left}\`, helper };
+  }
+  return { output, helper };
+}
+
+/** The marker before each line the class writes: lines are told from the run's own text by it. */
+const MARK = 'RSC:';
+
+/** RPY_DYNPRO_READ's exceptions, by sy-subrc. */
+const READ_REFUSALS = {
+  1: 'RPY_DYNPRO_READ raised CANCELLED',
+  2: 'RPY_DYNPRO_READ raised NOT_FOUND: no such screen',
+  3: 'RPY_DYNPRO_READ raised PERMISSION_ERROR: no authorization',
+  4: 'RPY_DYNPRO_READ raised OTHERS',
+};
+
+/** The class's methods shared by read and write: \`dump\` writes a row's elementary components that hold a value; \`read_screen\` reads one screen with RPY_DYNPRO_READ and dumps it. */
+const SHARED_DEFINITIONS = [
+  '    METHODS dump IMPORTING tag TYPE string row TYPE any.',
+  '    METHODS read_screen IMPORTING program TYPE d020s-prog number TYPE d020s-dnum kind TYPE d020s-type.',
+  '    DATA out TYPE REF TO if_oo_adt_classrun_out.',
+];
+
+const SHARED_METHODS = [
+  '  METHOD dump.',
+  \`    out->write( |\${MARK}{ tag }| ).\`,
+  '    DATA(description) = CAST cl_abap_structdescr( cl_abap_typedescr=>describe_by_data( row ) ).',
+  '    LOOP AT description->components INTO DATA(component).',
+  '      ASSIGN COMPONENT component-name OF STRUCTURE row TO FIELD-SYMBOL(<value>).',
+  '      IF sy-subrc = 0 AND <value> IS NOT INITIAL',
+  '         AND cl_abap_typedescr=>describe_by_data( <value> )->kind = cl_abap_typedescr=>kind_elem.',
+  \`        out->write( |\${MARK}V{ component-name }={ <value> }| ).\`,
+  '      ENDIF.',
+  '    ENDLOOP.',
+  '  ENDMETHOD.',
+  '',
+  '  METHOD read_screen.',
+  '    DATA header TYPE rpy_dyhead.',
+  '    DATA containers TYPE dycatt_tab.',
+  '    DATA fields TYPE dyfatc_tab.',
+  '    DATA flow TYPE STANDARD TABLE OF rpy_dyflow WITH DEFAULT KEY.',
+  '    DATA params TYPE STANDARD TABLE OF rpy_dypara WITH DEFAULT KEY.',
+  "    CALL FUNCTION 'RPY_DYNPRO_READ'",
+  '      EXPORTING progname = program dynnr = number',
+  '      IMPORTING header = header',
+  '      TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
+  '      EXCEPTIONS cancelled = 1 not_found = 2 permission_error = 3 OTHERS = 4.',
+  '    DATA(subrc) = sy-subrc.',
+  \`    out->write( |\${MARK}S{ subrc };{ program };{ number };{ kind }| ).\`,
+  '    IF subrc <> 0.',
+  '      RETURN.',
+  '    ENDIF.',
+  '    dump( tag = \`H\` row = header ).',
+  '    LOOP AT containers INTO DATA(container).',
+  '      dump( tag = \`C\` row = container ).',
+  '    ENDLOOP.',
+  '    LOOP AT fields INTO DATA(field).',
+  '      dump( tag = \`F\` row = field ).',
+  '    ENDLOOP.',
+  '    LOOP AT flow INTO DATA(line).',
+  \`      out->write( |\${MARK}L{ line-line }| ).\`,
+  '    ENDLOOP.',
+  '    LOOP AT params INTO DATA(param).',
+  '      dump( tag = \`P\` row = param ).',
+  '    ENDLOOP.',
+  '  ENDMETHOD.',
+];
+
+/**
+ * What the class wrote: its screens by their key (\`<program> <screen>\`),
+ * each \`{ header, containers, fields, flow, params }\` or \`{ unread }\`; the
+ * list rows (D020S), title rows and field text rows it selected; for a
+ * write, its outcome (\`W\`, \`M\`, \`U\`, \`E\` lines). No end mark is an error.
+ */
+function readOutput(output) {
+  const read = new Map();
+  const listed = [];
+  const titles = [];
+  const texts = [];
+  const write = { unknown: [] };
+  let current;
+  let row;
+  let ended = false;
+  for (const raw of output.split('\\n')) {
+    const at = raw.indexOf(MARK);
+    if (at === -1) continue;
+    const rest = raw.slice(at + MARK.length);
+    const tag = rest.slice(0, 1);
+    const fields = rest.slice(1).split(';');
+    const from = (first) => fields.slice(first).join(';').trimEnd();
+    const field = (index) => String(fields[index] ?? '').trim();
+    const reading = current !== undefined && current.unread === undefined;
+    if (rest.startsWith('END')) {
+      ended = true;
+    } else if (tag === 'S') {
+      const subrc = field(0);
+      listed.push({ PROG: field(1), DNUM: field(2), TYPE: from(3) });
+      current = subrc === '0' ? { containers: [], fields: [], flow: [], params: [] } : { unread: \`the header, containers, fields and flow logic: \${READ_REFUSALS[Number(subrc)] ?? \`RPY_DYNPRO_READ answered sy-subrc \${subrc}\`}\` };
+      read.set(\`\${field(1)} \${field(2)}\`, current);
+      row = undefined;
+    } else if (tag === 'H' && reading) {
+      row = {};
+      current.header = row;
+    } else if ((tag === 'C' || tag === 'F' || tag === 'P') && reading) {
+      row = {};
+      if (tag === 'C') current.containers.push(row);
+      else if (tag === 'F') current.fields.push(row);
+      else current.params.push(row);
+    } else if (tag === 'V' && row !== undefined) {
+      const named = rest.slice(1);
+      const equals = named.indexOf('=');
+      if (equals > 0) row[named.slice(0, equals).toLowerCase()] = named.slice(equals + 1).trimEnd();
+    } else if (tag === 'L' && reading) {
+      current.flow.push(rest.slice(1).trimEnd());
+    } else if (tag === 'T') {
+      titles.push({ PROG: field(0), DYNR: field(1), LANG: field(2), DTXT: from(3) });
+    } else if (tag === 'X') {
+      texts.push({ PROG: field(0), DYNR: field(1), LANG: field(2), FLDN: field(3), DTXT: from(4) });
+    } else if (tag === 'E') {
+      write.existed = field(0) === 'X';
+    } else if (tag === 'U') {
+      write.unknown.push(\`\${field(0)} \${field(1)}\`);
+    } else if (tag === 'W') {
+      write.subrc = field(0);
+    } else if (tag === 'M') {
+      write.message = { id: field(0), number: field(1), text: from(2) };
+    }
+  }
+  if (!ended) throw new Error('the temporary class wrote no end mark: its output is incomplete');
+  return { read, listed, titles, texts, write };
+}
+
+/**
+ * The screens as answered, from the list rows (D020S), the title rows
+ * (D020T) and the field text rows (D021T), and where the class read them,
+ * its screens by their key; ordered by program as \`order\` names them, then
+ * by screen number.
+ */
+function screensOf(listed, titleRows, textRows, read, order) {
+  const byScreen = (rows) => {
+    const grouped = new Map();
+    for (const row of rows) {
+      const key = \`\${cell(row, 'PROG')} \${cell(row, 'DYNR')}\`;
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key).push(row);
+    }
+    return grouped;
+  };
+  const titles = byScreen(titleRows);
+  const texts = byScreen(textRows);
+  const screens = listed.map((row) => {
+    const program = cell(row, 'PROG');
+    const screen = cell(row, 'DNUM');
+    const key = \`\${program} \${screen}\`;
+    const answer = { program, screen, type: cell(row, 'TYPE'), titles: {}, field_texts: {} };
+    for (const title of titles.get(key) ?? []) answer.titles[cell(title, 'LANG')] = cell(title, 'DTXT');
+    const fieldTexts = [...(texts.get(key) ?? [])].sort((first, second) => cell(first, 'FLDN').localeCompare(cell(second, 'FLDN')));
+    for (const text of fieldTexts) {
+      const field = cell(text, 'FLDN');
+      if (answer.field_texts[field] === undefined) answer.field_texts[field] = {};
+      answer.field_texts[field][cell(text, 'LANG')] = cell(text, 'DTXT');
+    }
+    const found = read?.get(key);
+    if (found === undefined) return answer;
+    if (found.unread !== undefined) return { ...answer, unread: found.unread };
+    const header = { ...(found.header ?? {}) };
+    delete header.program;
+    delete header.screen;
+    return {
+      ...answer,
+      // D020S holds a blank for a normal screen: the header's type is the screen's.
+      type: answer.type === '' ? String(header.type ?? '') : answer.type,
+      header,
+      containers: found.containers,
+      fields: found.fields,
+      flow_logic: found.flow,
+      ...(found.params.length === 0 ? {} : { params: found.params }),
+    };
+  });
+  const rank = (program) => order.indexOf(program);
+  return screens.sort((first, second) => rank(first.program) - rank(second.program) || first.screen.localeCompare(second.screen));
+}
+
+// ---- read ---------------------------------------------------------------------
+
+const LIST = 'SELECT prog, dnum, type FROM d020s';
+const TITLES = 'SELECT prog, dynr, lang, dtxt FROM d020t';
+const TEXTS = 'SELECT prog, dynr, lang, fldn, dtxt FROM d021t';
+
+/** The read: the screens by SQL and by the class, each for what the other leaves. */
+async function readScreens() {
+  const programs = [];
+  for (const [at, each] of (args.programs ?? []).entries()) {
+    const name = programOf(each, \`programs[\${at}]\`);
+    if (!programs.includes(name)) programs.push(name);
+  }
+  if (programs.length === 0) throw new Error('read: programs must name a program, at least one');
+  const numbers = [];
+  for (const [at, each] of (args.screens ?? []).entries()) {
+    const number = numberOf(each, \`screens[\${at}]\`);
+    if (!numbers.includes(number)) numbers.push(number);
+  }
+
+  /** The condition on a screen table, as its parts, each a line of its own in the class: \`column\` is the table's column of the screen number. */
+  const conditionParts = (column) => {
+    const list = (values) => values.map((value, at) => \`\${literal(value)}\${at === values.length - 1 ? '' : ','}\`);
+    const parts = ['prog IN (', ...list(programs), ')'];
+    return numbers.length === 0 ? parts : [...parts, \`AND \${column} IN (\`, ...list(numbers), ')'];
+  };
+
+  // Route 1: the screen tables by SQL, side by side.
+  const where = (column) => conditionParts(column).join(' ');
+  const per = programs.length * Math.max(numbers.length, 20);
+  const [listRead, titleRead, textRead] = await Promise.all([
+    sqlRows(\`\${LIST} WHERE \${where('dnum')}\`, per, 0, 'the screens (D020S)'),
+    sqlRows(\`\${TITLES} WHERE \${where('dynr')}\`, per * 2, 1 % parallel, 'the screen titles (D020T)'),
+    sqlRows(\`\${TEXTS} WHERE \${where('dynr')}\`, per * 20, 2 % parallel, 'the field texts (D021T)'),
+  ]);
+  const unread = [];
+  const tableGap = (read, what) => {
+    if (read.incomplete !== undefined) unread.push({ what: \`part of \${what}\`, why: read.incomplete });
+  };
+  tableGap(listRead, 'the screens');
+  tableGap(titleRead, 'the titles');
+  tableGap(textRead, 'the field texts');
+
+  // Route 2: one class for the details, and for each table the SQL read did not give.
+  let listed = listRead.rows;
+  let titles = titleRead.rows;
+  let texts = textRead.rows;
+  let read;
+  let helper = {};
+  const wanted = listed === undefined || listed.length > 0;
+  if (temporary.allowed && wanted) {
+    const name = className('RSC');
+    const lower = name.toLowerCase();
+    const whereLines = (column) => conditionParts(column).map((part) => \`        \${part}\`);
+    const fill = [];
+    if (listed === undefined) {
+      fill.push(\`    \${LIST}\`, '      WHERE', ...whereLines('dnum'), '      INTO CORRESPONDING FIELDS OF TABLE @screens.');
+    } else {
+      fill.push(...listed.map((row) => \`    APPEND VALUE #( prog = \${literal(cell(row, 'PROG'))} dnum = \${literal(cell(row, 'DNUM'))} type = \${literal(cell(row, 'TYPE'))} ) TO screens.\`));
+    }
+    if (titles === undefined) {
+      fill.push(\`    \${TITLES}\`, '      WHERE', ...whereLines('dynr'), '      INTO TABLE @DATA(titles).', '    LOOP AT titles INTO DATA(title).', \`      out->write( |\${MARK}T{ title-prog };{ title-dynr };{ title-lang };{ title-dtxt }| ).\`, '    ENDLOOP.');
+    }
+    if (texts === undefined) {
+      fill.push(\`    \${TEXTS}\`, '      WHERE', ...whereLines('dynr'), '      INTO TABLE @DATA(texts).', '    LOOP AT texts INTO DATA(text).', \`      out->write( |\${MARK}X{ text-prog };{ text-dynr };{ text-lang };{ text-fldn };{ text-dtxt }| ).\`, '    ENDLOOP.');
+    }
+    const source = [
+      \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
+      '  PUBLIC SECTION.',
+      '    INTERFACES if_oo_adt_classrun.',
+      '  PRIVATE SECTION.',
+      ...SHARED_DEFINITIONS,
+      'ENDCLASS.',
+      '',
+      \`CLASS \${lower} IMPLEMENTATION.\`,
+      ...SHARED_METHODS,
+      '',
+      '  METHOD if_oo_adt_classrun~main.',
+      '    me->out = out.',
+      '    DATA screens TYPE STANDARD TABLE OF d020s WITH DEFAULT KEY.',
+      ...fill,
+      '    LOOP AT screens INTO DATA(screen).',
+      '      read_screen( program = screen-prog number = screen-dnum kind = screen-type ).',
+      '    ENDLOOP.',
+      \`    out->write( |\${MARK}END| ).\`,
+      '  ENDMETHOD.',
+      'ENDCLASS.',
+    ].join('\\n');
+    const ran = await inClass(name, source, 'Temporary: reads screens');
+    helper = ran.helper;
+    if (ran.failed !== undefined) {
+      unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: ran.failed });
+    } else {
+      let result;
+      try {
+        result = readOutput(ran.output);
+      } catch (error) {
+        const left = ran.helper.deleted ? \`the temporary class \${name} was deleted\` : \`the temporary class \${name} could not be deleted: \${ran.helper.delete_failed}\`;
+        unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: \`\${wordsOf(error)}; \${left}\` });
+      }
+      if (result !== undefined) {
+        read = result.read;
+        if (listed === undefined) listed = result.listed;
+        if (titles === undefined) titles = result.titles;
+        if (texts === undefined) texts = result.texts;
+      }
+    }
+  } else if (wanted) {
+    unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: NO_CLASS, how: HOW.temporary });
+  }
+  const refused = (what, sqlRead) => ({ what, why: \`\${SQL_TOOL}: \${sqlRead.refused}\`, ...(temporary.allowed ? {} : { how: HOW.sql }) });
+  if (listed === undefined) {
+    unread.unshift(refused('the screens: their list, types, titles and field texts', listRead));
+    return { summary: { unread, screens: [], ...helper }, data: [] };
+  }
+  if (titles === undefined) unread.unshift(refused('the titles of every screen', titleRead));
+  if (texts === undefined) unread.unshift(refused('the field texts of every screen', textRead));
+
+  const screens = screensOf(listed, titles ?? [], texts ?? [], read, programs);
+  for (const screen of screens) {
+    if (screen.unread !== undefined) unread.push({ what: \`the header, containers, fields and flow logic of \${screen.program} \${screen.screen}\`, why: screen.unread });
+  }
+  const absent = [];
+  if (listRead.incomplete === undefined) {
+    for (const program of programs) {
+      const found = screens.filter((screen) => screen.program === program);
+      if (found.length === 0) absent.push(program);
+      else for (const number of numbers) if (!found.some((screen) => screen.screen === number)) absent.push(\`\${program} \${number}\`);
+    }
+  }
+  const sqlGave = listRead.rows !== undefined;
+  const summaryScreens = screens.map((screen) => ({
+    program: screen.program,
+    screen: screen.screen,
+    type: screen.type,
+    field_texts: Object.keys(screen.field_texts).length,
+    ...(screen.fields === undefined ? {} : { fields: screen.fields.length, flow_lines: screen.flow_logic.length }),
+    routes: [...(sqlGave ? ['sql'] : []), ...(screen.fields !== undefined || !sqlGave ? ['temporary-class'] : [])],
+  }));
+  return {
+    summary: {
+      ...(unread.length > 0 ? { unread } : {}),
+      screens: summaryScreens,
+      ...(absent.length > 0 ? { absent } : {}),
+      ...helper,
+    },
+    data: screens,
+  };
+}
+
+// ---- write --------------------------------------------------------------------
+
+/** RPY_DYNPRO_INSERT's exceptions, by sy-subrc. */
+const INSERT_EXCEPTIONS = {
+  1: 'CANCELLED',
+  2: 'ALREADY_EXISTS',
+  3: 'PROGRAM_NOT_EXISTS',
+  4: 'NOT_EXECUTED',
+  5: 'MISSING_REQUIRED_FIELD',
+  6: 'ILLEGAL_FIELD_VALUE',
+  7: 'FIELD_NOT_ALLOWED',
+  8: 'NOT_GENERATED',
+  9: 'ILLEGAL_FIELD_POSITION',
+  10: 'OTHERS',
+};
+
+/** The components of one row of the screen (\`what\` names it), each \`[NAME, value]\`, or the error naming the row. */
+function componentsOf(row, what) {
+  if (row === null || typeof row !== 'object' || Array.isArray(row)) throw new Error(\`write: \${what} must be an object of components\`);
+  const components = [];
+  for (const [name, value] of Object.entries(row)) {
+    if (!componentName(name)) throw new Error(\`write: \${what} names \${JSON.stringify(name)}, which is no component name\`);
+    if (typeof value !== 'string' && !(typeof value === 'number' && Number.isFinite(value)) && typeof value !== 'boolean') {
+      throw new Error(\`write: \${what}.\${name} must be a text, a number or a boolean\`);
+    }
+    const text = value === true ? 'X' : value === false ? '' : String(value);
+    components.push([name.toUpperCase(), text]);
+  }
+  return components;
+}
+
+/** The rows of a list of the screen (\`what\` names it), or the error naming it. */
+function rowsOf(list, what) {
+  if (!Array.isArray(list)) throw new Error(\`write: \${what} must be a list\`);
+  return list.map((row, at) => componentsOf(row, \`\${what}[\${at}]\`));
+}
+
+/** The write: one screen inserted by RPY_DYNPRO_INSERT, generated, and read back. */
+async function writeScreen() {
+  const given = args.screen;
+  if (given === null || typeof given !== 'object' || Array.isArray(given)) throw new Error('write: screen must be the screen, as read answers it');
+  const program = programOf(given.program, 'screen.program');
+  const number = numberOf(given.screen, 'screen.screen');
+  // The header's program and screen are the screen's own.
+  const header = componentsOf(given.header, 'screen.header').filter(([name]) => name !== 'PROGRAM' && name !== 'SCREEN');
+  const containers = rowsOf(given.containers, 'screen.containers');
+  const fields = rowsOf(given.fields, 'screen.fields');
+  const params = given.params === undefined ? [] : rowsOf(given.params, 'screen.params');
+  if (!Array.isArray(given.flow_logic) || given.flow_logic.some((line) => typeof line !== 'string')) throw new Error('write: screen.flow_logic must be its source lines, each a text');
+  // A flow logic line is RPY_DYFLOW-LINE, 72 characters.
+  const long = given.flow_logic.findIndex((line) => line.length > 72);
+  if (long !== -1) throw new Error(\`write: screen.flow_logic[\${long}] is longer than a flow logic line takes (72 characters)\`);
+  let transport = '';
+  if (args.transport !== undefined) {
+    transport = String(args.transport).trim().toUpperCase();
+    if (!plainName(transport, 20)) throw new Error('transport must be a transport request: letters and digits, at most 20');
+  }
+  if (!temporary.allowed) throw new Error(\`write: \${NO_CLASS}; nothing was written (\${HOW.temporary})\`);
+
+  const name = className('WSC');
+  const lower = name.toLowerCase();
+  const indent = '          ';
+  const puts = (tag, target, components) => components.map(([component, value]) => \`      put( EXPORTING tag = \\\`\${tag}\\\` name = \\\`\${component}\\\` value = \${stringLiteral(value, indent)} CHANGING row = \${target} ).\`);
+  const fill = [
+    ...puts('H', 'header', [['PROGRAM', program], ['SCREEN', number], ...header]),
+    ...containers.flatMap((row) => ['      APPEND INITIAL LINE TO containers ASSIGNING <container>.', ...puts('C', '<container>', row)]),
+    ...fields.flatMap((row) => ['      APPEND INITIAL LINE TO fields ASSIGNING <field>.', ...puts('F', '<field>', row)]),
+    ...params.flatMap((row) => ['      APPEND INITIAL LINE TO params ASSIGNING <param>.', ...puts('P', '<param>', row)]),
+    ...given.flow_logic.map((line) => \`      APPEND VALUE #( line = \${stringLiteral(line, indent)} ) TO flow.\`),
+  ];
+  const source = [
+    \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
+    '  PUBLIC SECTION.',
+    '    INTERFACES if_oo_adt_classrun.',
+    '  PRIVATE SECTION.',
+    ...SHARED_DEFINITIONS,
+    '    METHODS put IMPORTING tag TYPE string name TYPE string value TYPE string CHANGING row TYPE any.',
+    '    DATA unknown TYPE abap_bool.',
+    'ENDCLASS.',
+    '',
+    \`CLASS \${lower} IMPLEMENTATION.\`,
+    ...SHARED_METHODS,
+    '',
+    '  METHOD put.',
+    '    ASSIGN COMPONENT name OF STRUCTURE row TO FIELD-SYMBOL(<value>).',
+    '    IF sy-subrc <> 0.',
+    \`      out->write( |\${MARK}U{ tag };{ name }| ).\`,
+    '      unknown = abap_true.',
+    '      RETURN.',
+    '    ENDIF.',
+    '    <value> = value.',
+    '  ENDMETHOD.',
+    '',
+    '  METHOD if_oo_adt_classrun~main.',
+    '    me->out = out.',
+    '    DATA header TYPE rpy_dyhead.',
+    '    DATA containers TYPE dycatt_tab.',
+    '    DATA fields TYPE dyfatc_tab.',
+    '    DATA flow TYPE STANDARD TABLE OF rpy_dyflow WITH DEFAULT KEY.',
+    '    DATA params TYPE STANDARD TABLE OF rpy_dypara WITH DEFAULT KEY.',
+    '    FIELD-SYMBOLS <container> LIKE LINE OF containers.',
+    '    FIELD-SYMBOLS <field> LIKE LINE OF fields.',
+    '    FIELD-SYMBOLS <param> LIKE LINE OF params.',
+    '    DATA exists TYPE c LENGTH 1.',
+    \`    SELECT SINGLE @abap_true FROM d020s WHERE prog = \${literal(program)} AND dnum = \${literal(number)} INTO @exists.\`,
+    \`    out->write( |\${MARK}E{ exists }| ).\`,
+    ...fill,
+    '    IF unknown = abap_false.',
+    "      CALL FUNCTION 'RPY_DYNPRO_INSERT'",
+    // An existing screen is replaced: its existence checks would refuse it (ALREADY_EXISTS).
+    \`        EXPORTING header = header suppress_exist_checks = exists corrnum = \${literal(transport)}\`,
+    '        TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
+    '        EXCEPTIONS cancelled = 1 already_exists = 2 program_not_exists = 3 not_executed = 4',
+    '          missing_required_field = 5 illegal_field_value = 6 field_not_allowed = 7',
+    '          not_generated = 8 illegal_field_position = 9 OTHERS = 10.',
+    '      DATA(subrc) = sy-subrc.',
+    \`      out->write( |\${MARK}W{ subrc }| ).\`,
+    '      IF subrc <> 0 AND sy-msgid IS NOT INITIAL.',
+    "        MESSAGE ID sy-msgid TYPE 'S' NUMBER sy-msgno WITH sy-msgv1 sy-msgv2 sy-msgv3 sy-msgv4 INTO DATA(words).",
+    \`        out->write( |\${MARK}M{ sy-msgid };{ sy-msgno };{ words }| ).\`,
+    '      ENDIF.',
+    '      IF subrc = 0.',
+    \`        read_screen( program = \${literal(program)} number = \${literal(number)} kind = space ).\`,
+    '      ENDIF.',
+    '    ENDIF.',
+    \`    out->write( |\${MARK}END| ).\`,
+    '  ENDMETHOD.',
+    'ENDCLASS.',
+  ].join('\\n');
+  const ran = await inClass(name, source, 'Temporary: writes a screen');
+  if (ran.failed !== undefined) throw new Error(\`write of \${program} \${number}: nothing was written: \${ran.failed}\`);
+  const left = ran.helper.deleted ? \`the temporary class \${name} was deleted\` : \`the temporary class \${name} could not be deleted: \${ran.helper.delete_failed}\`;
+  let result;
+  try {
+    result = readOutput(ran.output);
+  } catch (error) {
+    throw new Error(\`write of \${program} \${number}: \${wordsOf(error)}, whether it was written is not known: read the screen; \${left}\`);
+  }
+  if (result.write.unknown.length > 0) {
+    throw new Error(\`write of \${program} \${number}: nothing was written: these components are none of SAP's screen structures (H header, C container, F field, P param): \${result.write.unknown.join(', ')}; \${left}\`);
+  }
+  if (result.write.subrc !== '0') {
+    const exception = INSERT_EXCEPTIONS[Number(result.write.subrc)] ?? \`sy-subrc \${result.write.subrc}\`;
+    const message = result.write.message === undefined ? '' : \`: \${result.write.message.id} \${result.write.message.number} \${result.write.message.text}\`;
+    throw new Error(\`write of \${program} \${number}: RPY_DYNPRO_INSERT raised \${exception}\${message}; \${left}\`);
+  }
+  // The class reads the screen back with RPY_DYNPRO_READ alone: its titles and field texts are not read again.
+  const screens = screensOf(result.listed, [], [], result.read, [program]).map(({ titles, field_texts, ...screen }) => screen);
+  const back = screens[0];
+  const summary = {
+    written: { program, screen: number, created: result.write.existed !== true },
+    ...(transport === '' ? {} : { transport }),
+    generated: true,
+    ...(back === undefined || back.unread !== undefined ? { unread: [{ what: 'the screen as SAP holds it after the write', why: back?.unread ?? 'the class read nothing back' }] } : { fields: back.fields.length, flow_lines: back.flow_logic.length }),
+    ...ran.helper,
+  };
+  return { summary, data: screens };
+}
+
+return action === 'read' ? readScreens() : writeScreen();
+`,
+  },
 ];
 
 export const SHIPPED_USE_TEXTS: readonly ShippedUseText[] = [
@@ -44515,10 +44785,13 @@ its keys. A request is read with its tasks.
 Answers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —
 whose lines SAP stores compressed.
 
-## read-screens
+## screens
 
-Answers: the screens (dynpros) of programs — their list, titles and field texts, their header,
-containers, fields and flow logic.
+Answers: the screens (dynpros) of programs, which only this script serves — \`read\`: their list,
+titles and element texts, their header, containers, elements and flow logic; \`write\`: one screen
+written in the shape \`read\` answers it (a new number creates it), generated, and read back. What
+stayed unread comes first in the answer, with how to get it. A write changes the program: give the
+transport request where its package needs one.
 
 ## read-modifications
 

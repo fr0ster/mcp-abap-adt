@@ -166,6 +166,48 @@ describe('parseHeader', () => {
     );
   });
 
+  it('takes only optional @calls where the header declares routes, and reads temporary-class writes', () => {
+    const optional = FULL.replace(' * @calls GetClass\n', '')
+      .replace(' * @calls GetPackageContents\n', '')
+      .replace(
+        ' * @calls [GetSqlQuery]',
+        [
+          ' * @calls [GetSqlQuery]',
+          ' * @calls [CreateClass]',
+          ' * @calls [UpdateClass]',
+          ' * @calls [ActivateClass]',
+          ' * @calls [RuntimeRunClass]',
+          ' * @calls [DeleteClass]',
+          ' * @route sql: tool GetSqlQuery; when read',
+          ' * @route write: temporary-class writes; when write',
+        ].join('\n'),
+      );
+    const header = parseHeader(optional);
+    assert.ok(!('problems' in header), JSON.stringify(header));
+    assert.deepEqual(header.routes, [
+      {
+        name: 'sql',
+        needs: [{ kind: 'tool', tool: 'GetSqlQuery' }],
+        when: 'read',
+      },
+      {
+        name: 'write',
+        needs: [{ kind: 'temporary-class', writes: true }],
+        when: 'write',
+      },
+    ]);
+    // Without a route, a header of optional tools alone still lacks @calls.
+    assert.deepEqual(
+      parseHeader(
+        FULL.replace(' * @calls GetClass\n', '').replace(
+          ' * @calls GetPackageContents\n',
+          '',
+        ),
+      ),
+      { problems: ['@calls is missing'] },
+    );
+  });
+
   it('passes on the typed header’s problems, and names a script without one', () => {
     assert.deepEqual(parseHeader(without('input')), {
       problems: ['@input is missing'],
@@ -250,10 +292,13 @@ describe('parseHeader: @purpose and @route', () => {
         name: 'sql+helper-class',
         needs: [
           { kind: 'tool', tool: 'GetSqlQuery' },
-          { kind: 'temporary-class' },
+          { kind: 'temporary-class', writes: false },
         ],
       },
-      { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+      {
+        name: 'helper-class',
+        needs: [{ kind: 'temporary-class', writes: false }],
+      },
     ]);
   });
 

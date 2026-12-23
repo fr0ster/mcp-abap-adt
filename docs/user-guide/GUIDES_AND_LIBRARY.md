@@ -1098,7 +1098,7 @@ serves it); `read-version-history`, the executable form of the version-history w
 `read-application-logs` and `background-jobs` (named by `workaround/logs`), `read-documentation` and
 `read-sapscript-texts` (`workaround/texts`), `read-field-catalog` (`workaround/field-catalog`) and
 `read-transport-keys` (`workaround/transport-keys`), each named by its workaround where the library
-serves it; `read-screens`, the screens of programs; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; and `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
+serves it; `screens`, which reads the screens of programs and writes one; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; and `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
 (`[CreateClass]` …, compact `[HandlerCreate]` …), a script that reads table rows uses the SQL read
 where it is served (`[GetSqlQuery]`, compact `[HandlerGetData]`), one that needs a function module
 calls it over RFC where the operator allows it (`@rfc [MODULE]`), and a helper class is created only
@@ -1476,32 +1476,57 @@ It returns `{ texts, route, class_name?, deleted?, delete_failed?, incomplete? }
 title?, changed_by?, changed_on?, lines }`, each line its paragraph format (two characters) and its
 text; or, for a text asked for by its full key, `{ …, missing }`.
 
-#### read-screens
+#### screens
 
-Answers: the screens (dynpros) of programs — their list, titles and field texts, their header,
-containers, fields and flow logic — which ADT does not serve.
+Answers: the screens (dynpros) of programs, which ADT does not serve: `action: 'read'` reads them,
+`action: 'write'` writes one.
 
-The list (`D020S`), the titles (`D020T`) and the field texts (`D021T`), in every language, are read
-with the SQL read where it is served, side by side, and create nothing. The header, the containers,
-the fields and the flow logic come from `RPY_DYNPRO_READ`, which takes no RFC call, so it runs for
-each screen inside a temporary class (the server's prefix, `RSC_` and 8 hex digits), deleted at the
-end, also when a step failed. Without `--allow-temporary-objects` the list, titles and field texts
-are answered and `gaps` names the parameter the rest needs; without the SQL read the helper class
-selects the three tables itself; without either, the script says what it lacks and creates nothing.
+**read.** Each case goes by the routes in order, each only for what the ones before it leave open,
+and a route refused for one table leaves the others read:
+
+1. **SQL** (`--enable-data-tools`): the list (`D020S`), the titles (`D020T`) and the field texts
+   (`D021T`), in every language, one read per table, side by side;
+2. **a temporary class** (`--allow-temporary-objects`): the header, the containers, the fields, the
+   flow logic and the params from `RPY_DYNPRO_READ`, which is not RFC-enabled, in one class for
+   every screen (the server's prefix, `RSC_` and 8 hex digits), which also selects the screen
+   tables the SQL read did not give; deleted at the end, also when a step failed.
+
+What was not read comes first in the summary's `unread`, each `{ what, why, how? }`, `how` the
+option that opens the route.
 
 - **`programs`**: the programs whose screens are read — a report, a module pool, or a function
   group's main program (`SAPL` and the group's name).
 - **`screens`** (optional): the screen numbers to read of each program; absent, every screen.
-- Example: `{ programs: ['ZMY_MODULE_POOL'], screens: ['0100'] }`.
+- Example: `{ action: 'read', programs: ['ZMY_MODULE_POOL'], screens: ['0100'] }`.
 
-It returns `{ screens, absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }`:
-each screen `{ program, screen, type, titles, field_texts, header?, containers?, fields?,
-flow_logic?, params?, unread? }` — `type` from `D020S`, else from the header (`N` normal, `M` modal dialog box, `I`
-subscreen, `S` selection screen); `titles` by language, `{ E: … }`; `field_texts` by element and
-language, `{ ELEMENT: { E: … } }`; `header`, `containers`, `fields` and `params` with SAP's
-component names in lower case, as the module gives them, their texts in the logon language;
-`flow_logic` its source lines; `unread` why the module did not read that screen. `absent` names
-each program, or program and screen number, asked for with no screen found.
+It returns `{ summary, data }`: `summary` holds `unread?`, `screens` (each `{ program, screen, type,
+field_texts, fields?, flow_lines?, routes }`, the counts of what `data` holds), `absent?` and the
+temporary class (`class_name`, `deleted`, `delete_failed?`); `data` each screen `{ program, screen,
+type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }` — `type`
+from `D020S`, else from the header (`N` normal, `M` modal dialog box, `I` subscreen, `S` selection
+screen); `titles` by language, `{ E: … }`; `field_texts` by element and language; the header,
+containers, fields and params with SAP's component names in lower case, a component left out where
+it is initial; `flow_logic` its source lines.
+
+**write** changes the system through a temporary class (`(w)`): one screen, given in the shape
+`read` answers it in `data` (`program`, `screen`, `header`, `containers`, `fields`, `flow_logic`,
+`params`), is written by `RPY_DYNPRO_INSERT` inside a temporary class (the server's prefix, `WSC_` and
+8 hex digits), only where the server allows temporary objects. A screen number the program does not
+have creates the screen; one it has is replaced. `RPY_DYNPRO_INSERT` takes and releases the
+screen's lock itself (`RS_ACCESS_PERMISSION`), records the change in the transport request given
+(`RS_CORR_INSERT`; none for a local package), generates the screen (`GENERATE DYNPRO`) and
+commits; the same class reads it back with `RPY_DYNPRO_READ`. SAP's refusal — its exception and its
+message — is the run's error as SAP gives it; nothing is retried.
+
+- **`screen`**: the screen, as `read` answers it; `type`, `titles` and `field_texts` are not
+  written: SAP takes them from the header and the fields.
+- **`transport`** (optional): the transport request, where the program's package needs one.
+- Example: `{ action: 'write', screen: { program: 'ZMY_PROGRAM', screen: '0100', header: { … },
+  containers: [ … ], fields: [ … ], flow_logic: ['PROCESS BEFORE OUTPUT.', 'PROCESS AFTER INPUT.'] } }`.
+
+It returns `{ summary, data }`: `summary` `{ written: { program, screen, created }, transport?,
+generated, fields, flow_lines, class_name, deleted, delete_failed? }`; `data` the screen as SAP holds
+it after the write, read back in the read's shape without titles and field texts.
 
 #### read-modifications
 

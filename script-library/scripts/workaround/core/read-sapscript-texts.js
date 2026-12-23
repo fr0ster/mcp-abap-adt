@@ -5,7 +5,7 @@
  * what was not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created): created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Where neither table read serves the headers, a text named by its whole key is read by its lines alone (its title, creation and change said unread), and the texts a pattern names only by the temporary class, which selects STXH itself and gives each text's header with its lines. A route refused for one text leaves the others read.",
+ *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
  *   "properties": {
  *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one; a _ or a % in it is itself), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."}
  *   },
@@ -31,12 +31,12 @@
  * @rfc [RFC_READ_TEXT]
  * @route sql+rfc: tool GetSqlQuery, rfc RFC_READ_TEXT
  * @route rfc-table+rfc: rfc RFC_READ_TABLE, rfc RFC_READ_TEXT; when the server serves the SQL read nowhere (a release without the data preview): the headers by RFC_READ_TABLE
+ * @route rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included, their title, creation and change unread
  * @route sql+temporary-class: tool GetSqlQuery, temporary-class
  * @route rfc-table+temporary-class: rfc RFC_READ_TABLE, temporary-class; when the server serves the SQL read nowhere: the headers by RFC_READ_TABLE
- * @route rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included, their title, creation and change unread
  * @route temporary-class: temporary-class
  * @kind onprem
- * @tables STXH
+ * @tables STXH, SEOCLASS
  * @set core
  * @group workaround
  */
@@ -311,7 +311,7 @@ async function readTableCall(table, fields, options) {
  * words.
  */
 async function rowsByReadTable(read, what) {
-  const options = optionLines(read.where);
+  const options = read.where === undefined ? undefined : optionLines(read.where);
   if (options === undefined) return { refused: `${what}: a word of the condition is longer than a line of ${READ_TABLE} (${OPTION_WIDTH} characters)` };
   const refusedBy = (thrown) => ({ refused: `${what}: ${READ_TABLE} refused the read: ${oneLine(thrown?.message ?? thrown)}` });
   const whole = await readTableCall(read.table, read.fields, options);
@@ -546,7 +546,7 @@ async function inClass(name, source, description) {
   const helper = created || createFailed ? { class_name: name, ...(deleteWords === undefined ? { deleted: true } : { deleted: false, delete_failed: deleteWords }) } : {};
   if (failure !== undefined) {
     const left = deleteWords === undefined ? `; the temporary class ${name} was deleted` : `; the temporary class ${name} could not be deleted: ${deleteWords}`;
-    return { failed: `the temporary class failed: ${wordsOf(failure)}${left}`, helper };
+    return { failed: `the temporary class failed: ${wordsOf(failure)}${left}`, failure: wordsOf(failure), createRefused: createFailed, helper };
   }
   return { output, helper };
 }
@@ -555,19 +555,40 @@ async function inClass(name, source, description) {
 const MARK = 'RST:';
 
 /**
- * The class: the texts `listed`, and those its own SELECT of STXH finds for
- * `selected` (keys whose texts no table read listed), each read with
- * READ_TEXT and written as
+ * The class. Where `selectFor` names keys (those no table read gave the
+ * headers of), it selects their rows of STXH and writes each as
+ * `R<object>;<id>;<language>;<created on>;<created by>;<changed on>;<changed by>;<lines counted>;<name>`
+ * and its title (`T`); with `linesOfRows`, it reads each row STXH counts a
+ * line of with READ_TEXT too, but those `done` names (their lines read
+ * before). It reads the texts `listed` with READ_TEXT.
+ * Each text READ_TEXT reads is written as
  * `X<subrc>;<object>;<id>;<language>;<created on>;<created by>;<changed on>;<changed by>;<name>`,
  * its title (`H`) and its lines (`L`).
  */
-function classSource(name, listed, selected) {
+function classSource(name, { listed, selectFor, linesOfRows, done = [] }) {
   const lower = name.toLowerCase();
-  const append = listed.map((text) => `    APPEND VALUE #( tdobject = ${literal(text.object)} tdid = ${literal(text.id)} tdspras = ${literal(text.language)}\n      tdname = ${literal(text.name)} ) TO texts.`);
+  const appendTo = (table) => (text) => `    APPEND VALUE #( tdobject = ${literal(text.object)} tdid = ${literal(text.id)} tdspras = ${literal(text.language)}\n      tdname = ${literal(text.name)} ) TO ${table}.`;
+  const append = [...listed.map(appendTo('texts')), ...done.map(appendTo('done'))];
   const select =
-    selected.length === 0
+    selectFor.length === 0
       ? []
-      : ['    SELECT tdobject, tdname, tdid, tdspras FROM stxh', '      WHERE', ...conditionParts(selected).map((part) => `        ${part}`), '      APPENDING CORRESPONDING FIELDS OF TABLE @texts.'];
+      : [
+          '    SELECT * FROM stxh',
+          '      WHERE',
+          ...conditionParts(selectFor).map((part) => `        ${part}`),
+          '      INTO TABLE @rows.',
+          '    LOOP AT rows INTO row.',
+          `      out->write( |${MARK}R{ row-tdobject };{ row-tdid };{ row-tdspras };{ row-tdfdate };{ row-tdfuser };{ row-tdldate };{ row-tdluser };{ row-tdtxtlines };{ row-tdname }| ).`,
+          `      out->write( |${MARK}T{ row-tdtitle }| ).`,
+          ...(linesOfRows
+            ? [
+                '      IF row-tdtxtlines <> 0 AND NOT line_exists( done[ tdobject = row-tdobject tdname = row-tdname tdid = row-tdid tdspras = row-tdspras ] ).',
+                '        APPEND row TO texts.',
+                '      ENDIF.',
+              ]
+            : []),
+          '    ENDLOOP.',
+        ];
   return [
     `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
     '  PUBLIC SECTION.',
@@ -576,7 +597,10 @@ function classSource(name, listed, selected) {
     '',
     `CLASS ${lower} IMPLEMENTATION.`,
     '  METHOD if_oo_adt_classrun~main.',
+    '    DATA rows TYPE STANDARD TABLE OF stxh WITH DEFAULT KEY.',
+    '    DATA row TYPE stxh.',
     '    DATA texts TYPE STANDARD TABLE OF stxh WITH DEFAULT KEY.',
+    '    DATA done TYPE STANDARD TABLE OF stxh WITH DEFAULT KEY.',
     '    DATA text TYPE stxh.',
     '    DATA header TYPE thead.',
     '    DATA lines TYPE STANDARD TABLE OF tline WITH DEFAULT KEY.',
@@ -615,10 +639,17 @@ const REFUSALS = {
   8: 'READ_TEXT failed',
 };
 
-/** The texts the class wrote, in its order, each `{ object, name, id, language, header, lines }` or `{ …, refused }`; no end mark is an error. */
+/**
+ * What the class wrote: `rows`, the rows of STXH it selected, each a record
+ * as the table reads give one; `texts`, those READ_TEXT read, in its order,
+ * each `{ object, name, id, language, lines }` or `{ …, refused }`. No end
+ * mark is an error.
+ */
 function readOutput(output) {
+  const rows = [];
   const texts = [];
   let current;
+  let row;
   let ended = false;
   for (const raw of output.split('\n')) {
     const at = raw.indexOf(MARK);
@@ -626,21 +657,36 @@ function readOutput(output) {
     const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('END')) {
       ended = true;
+    } else if (rest.startsWith('R')) {
+      const fields = rest.slice(1).split(';');
+      const field = (index) => String(fields[index] ?? '');
+      row = {
+        TDOBJECT: field(0),
+        TDID: field(1),
+        TDSPRAS: field(2),
+        TDFDATE: field(3),
+        TDFUSER: field(4),
+        TDLDATE: field(5),
+        TDLUSER: field(6),
+        TDTXTLINES: field(7),
+        TDNAME: fields.slice(8).join(';').trimEnd(),
+        TDTITLE: '',
+      };
+      rows.push(row);
+    } else if (rest.startsWith('T') && row !== undefined) {
+      row.TDTITLE = rest.slice(1);
     } else if (rest.startsWith('X')) {
       const fields = rest.slice(1).split(';');
       const field = (index) => String(fields[index] ?? '').trim();
       const key = { object: field(1), name: fields.slice(8).join(';').trimEnd(), id: field(2), language: field(3) };
-      current = field(0) === '0' ? { ...key, header: headerFacts('', field(4), field(5), field(6), field(7)), lines: [] } : { ...key, refused: REFUSALS[Number(field(0))] ?? `READ_TEXT answered sy-subrc ${field(0)}` };
+      current = field(0) === '0' ? { ...key, lines: [] } : { ...key, refused: REFUSALS[Number(field(0))] ?? `READ_TEXT answered sy-subrc ${field(0)}` };
       texts.push(current);
-    } else if (rest.startsWith('H') && current?.lines !== undefined) {
-      const title = rest.slice(1).trim();
-      if (title !== '') current.header = { title, ...current.header };
     } else if (rest.startsWith('L') && current?.lines !== undefined) {
       current.lines.push(itfLine(rest.slice(1, 3).trimEnd(), rest.slice(3)));
     }
   }
   if (!ended) throw new Error('the temporary class wrote no end mark: its output is incomplete');
-  return texts;
+  return { rows, texts };
 }
 
 // ---- the answer ------------------------------------------------------------------
@@ -675,24 +721,67 @@ function unreadOf(what, texts) {
 /** `ways` that open a route, joined: those given. */
 const orWays = (...ways) => ways.filter((way) => way !== undefined).join(', or ');
 
-/** How the lines are got where neither RFC_READ_TEXT nor the class read them: the routes closed here. */
-const LINES_HOW = orWays(callable(READER) ? undefined : rfcHow(READER), temporary.allowed ? undefined : HOW.temporary) || undefined;
-
 /** Why the class read nothing for a text: the server allows no temporary objects. */
 const NO_CLASS = 'the server allows no temporary objects';
 
+/** Why no class runs where the system has no IF_OO_ADT_CLASSRUN: the route is not served there. */
+const NO_CLASS_RUN = 'the system has no IF_OO_ADT_CLASSRUN (SEOCLASS), so no temporary class can run on it: the temporary-class route is not served here';
+
+/** Why no class runs where the system's ADT creates no class: the route is not served there. */
+const NO_CLASS_CREATION = "the system's ADT has no handler for creating a class (a release before it), so no temporary class can be created on it: the temporary-class route is not served here";
+
+/** What is known of whether a temporary class can run: undefined until asked; then `{ runs: true }` or `{ why }`. */
+let classRun;
+
+/**
+ * Whether a temporary class can run here: the server allows temporary
+ * objects, and the system has IF_OO_ADT_CLASSRUN, which the class
+ * implements (read once, from SEOCLASS, by the table read; where no table
+ * read serves SEOCLASS it is taken to run, and a class whose failure names
+ * the interface tells it after).
+ */
+async function classRuns() {
+  if (!temporary.allowed) return false;
+  if (classRun === undefined) {
+    const read = await tableRows(
+      { sql: "SELECT clsname FROM seoclass WHERE clsname = 'IF_OO_ADT_CLASSRUN'", table: 'SEOCLASS', fields: ['CLSNAME'], where: "CLSNAME = 'IF_OO_ADT_CLASSRUN'" },
+      1,
+      0,
+      'the class-run interface (SEOCLASS)',
+    );
+    classRun = read.refused !== undefined || read.rows.length > 0 ? { runs: true } : { why: NO_CLASS_RUN };
+  }
+  return classRun.runs === true;
+}
+
+/** Why no temporary class reads here, or undefined where one may. */
+const classWhy = () => (temporary.allowed ? classRun?.why : NO_CLASS);
+
+/** How the temporary-class route is opened, where an option opens it. */
+const classHow = () => (temporary.allowed ? undefined : HOW.temporary);
+
+/** The words of a class that ran and left a text it was asked for unread: a defect of the class. */
+const CLASS_DEFECT = 'the temporary class ran and wrote nothing of it: a defect of the class';
+
 // ---- the run ----------------------------------------------------------------
 
-const condition = conditionParts(keys).join(' ');
+const WHAT = 'the text headers (STXH)';
+const exact = keys.filter(whole);
+// RFC_READ_TABLE takes a condition in lines of 72: a key whose literal is longer is left out of
+// its read (the others are read), and goes where no table read gave the headers.
+const fitting = keys.filter((key) => optionLines(conditionParts([key])[0]) !== undefined);
 const headerRead = await tableRows(
-  { sql: `SELECT ${HEADER_COLUMNS} FROM stxh WHERE ${condition}`, table: 'STXH', fields: HEADER_COLUMNS.split(', ').map((column) => column.toUpperCase()), where: condition },
+  {
+    sql: `SELECT ${HEADER_COLUMNS} FROM stxh WHERE ${conditionParts(keys).join(' ')}`,
+    table: 'STXH',
+    fields: HEADER_COLUMNS.split(', ').map((column) => column.toUpperCase()),
+    where: fitting.length === 0 ? undefined : conditionParts(fitting).join(' '),
+  },
   keys.length,
   0,
-  'the text headers (STXH)',
+  WHAT,
 );
-const headersRead = headerRead.refused === undefined;
-const exact = keys.filter(whole);
-if (!headersRead && !temporary.allowed && (!callable(READER) || exact.length === 0)) {
+if (headerRead.refused !== undefined && !temporary.allowed && (!callable(READER) || exact.length === 0)) {
   const ways = [
     `the SQL read (${SQL_TOOL}: start the server with --enable-data-tools; ${headerRead.refused})`,
     `${READ_TABLE} over RFC where the server serves no SQL read (an RFC destination with it on the allow list)`,
@@ -702,124 +791,199 @@ if (!headersRead && !temporary.allowed && (!callable(READER) || exact.length ===
   throw lacking('the texts', ways);
 }
 
-/** The texts found, by key, each `{ object, name, id, language, header?, counted?, lines?, lines_unread? }`. */
+/** The texts found, by key, each `{ object, name, id, language, header?, counted?, headerUnread?, lines?, linesUnread? }`. */
 const found = new Map();
-/** Texts whose lines are still to read, in order. */
-let pending = [];
-/** Keys whose texts the class selects from STXH itself: those no table read listed. */
-let selected = [];
+/** Why each text's lines were not read by the routes tried: by key. */
+const notByRfc = new Map();
+/** Keys of the texts READ_TEXT in a temporary class was asked for: none is asked twice. */
+const byClassTried = new Set();
+/** What became of each temporary class, in the order they ran. */
+const helpers = [];
 
-if (headersRead) {
-  if (headerRead.incomplete !== undefined) unread.push({ what: 'texts beyond those read', why: headerRead.incomplete });
-  for (const row of headerRead.rows) {
+/** Adds `rows` of STXH to the texts found, `route` the route that read them. */
+function takeRows(rows, route) {
+  let count = 0;
+  for (const row of rows) {
     const text = textOfRow(row);
-    if (wanted(text) && !found.has(keyOf(text))) found.set(keyOf(text), text);
+    const held = found.get(keyOf(text));
+    if (!wanted(text) || (held !== undefined && held.headerUnread === undefined)) continue;
+    // A whole key read by its lines before keeps them; its header and count are the row's.
+    found.set(keyOf(text), held === undefined ? text : { ...held, header: text.header, counted: text.counted, headerUnread: undefined });
+    count += 1;
   }
-  gave(tableRoute(), 'the headers (STXH)', found.size);
-  for (const key of exact) {
-    if (found.has(keyOf(key))) continue;
-    absent.push({ ...key, why: headerRead.incomplete === undefined ? 'no such text' : `not found, but ${headerRead.incomplete}` });
-  }
-  pending = [...found.values()];
-} else {
-  // No table read gave the headers: a whole key is read by its lines, a pattern only by the class.
-  const why = headerRead.refused;
-  const how = headerRead.how;
-  if (temporary.allowed) selected = keys.filter((key) => !whole(key));
-  else unreadOf('the texts a pattern or a missing language names', keys.filter((key) => !whole(key)).map((key) => ({ ...key, why: `${why}; ${NO_CLASS}`, how: orWays(how, HOW.temporary) })));
-  pending = exact.map((key) => ({ ...key, headerUnread: { why, how } }));
+  gave(route, 'the headers (STXH)', count);
 }
 
-// The lines: RFC_READ_TEXT first, then the class for what it left, else unread. Where no table
-// read gave the headers and the class runs, it reads each text's header and lines in one READ_TEXT:
-// RFC_READ_TEXT would read the same lines again.
-/** Why each pending text's lines were not read by the routes before the class: by key. */
-const notByRfc = new Map();
-if (pending.length > 0 && callable(READER) && (headersRead || !temporary.allowed)) {
+/** Each of `of` (whole keys) not found among the rows read: absent, `why` saying so. */
+function absentOf(of, why) {
+  for (const key of of) {
+    if (!found.has(keyOf(key))) absent.push({ ...key, why });
+  }
+}
+
+/** Adds what READ_TEXT in a class answered for `texts` (its `written` texts): lines, a missing text, or why not. */
+function takeClassTexts(written) {
+  let count = 0;
+  for (const text of written) {
+    const key = keyOf(text);
+    const asked = found.get(key);
+    if (asked === undefined || asked.lines !== undefined) continue;
+    if (text.lines !== undefined) {
+      found.set(key, { ...asked, lines: text.lines });
+      count += 1;
+    } else if (asked.headerUnread !== undefined && text.refused === REFUSALS[4]) {
+      found.delete(key);
+      absent.push({ object: asked.object, name: asked.name, id: asked.id, language: asked.language, why: REFUSALS[4] });
+    } else {
+      const said = `READ_TEXT in the temporary class: ${text.refused}`;
+      notByRfc.set(key, notByRfc.has(key) ? `${notByRfc.get(key)}; ${said}` : said);
+    }
+  }
+  gave('temporary-class', 'the lines (READ_TEXT)', count);
+}
+
+/** Runs one temporary class of `parts`: what it wrote, or `failed` with the words. */
+async function runClass(parts) {
+  const name = className('RST');
+  const ran = await inClass(name, classSource(name, parts), 'Temporary: reads SAPscript texts');
+  // A create the system's ADT has no handler for wrote nothing: the release serves no class creation.
+  const noCreation = ran.createRefused === true && ran.failure.includes('ExceptionContentHandlerNotFound');
+  if (Object.keys(ran.helper).length > 0 && !noCreation) helpers.push(ran.helper);
+  if (ran.failed !== undefined) {
+    // A class the system cannot create, or that fails on the interface it implements, tells that no class can run here.
+    if (noCreation) classRun = { why: `${NO_CLASS_CREATION} (${ran.failure})` };
+    else if (ran.failed.toUpperCase().includes('IF_OO_ADT_CLASSRUN')) classRun = { why: `${NO_CLASS_RUN} (${ran.failure})` };
+    return { failed: ran.failed };
+  }
+  try {
+    return readOutput(ran.output);
+  } catch (error) {
+    return { failed: wordsOf(error) };
+  }
+}
+
+// 1. The headers by the table read. A key it gave none of waits for the class; a whole key is
+// read by its lines meanwhile.
+/** The keys no table read gave the headers of, and why. */
+let headerless = [];
+let noHeader;
+if (headerRead.refused === undefined) {
+  if (headerRead.incomplete !== undefined) unread.push({ what: 'texts beyond those read', why: headerRead.incomplete });
+  takeRows(headerRead.rows, tableRoute());
+  if (tableRoute() === 'rfc-table') {
+    headerless = keys.filter((key) => !fitting.includes(key));
+    noHeader = {
+      why: `${WHAT}: its condition is longer than a line of ${READ_TABLE} (${OPTION_WIDTH} characters)`,
+      how: `a pattern of fewer characters, or the SQL read on a release with the data preview (${HOW.sql})`,
+    };
+  }
+  absentOf(
+    exact.filter((key) => !headerless.includes(key)),
+    headerRead.incomplete === undefined ? 'no such text' : `not found, but ${headerRead.incomplete}`,
+  );
+} else {
+  headerless = keys;
+  noHeader = { why: headerRead.refused, how: headerRead.how };
+}
+for (const key of headerless.filter(whole)) {
+  if (!found.has(keyOf(key))) found.set(keyOf(key), { ...key, headerUnread: noHeader });
+}
+
+/** Answers empty each text STXH counts no line of: it has none, no route is asked. */
+function settleEmpty() {
+  for (const text of found.values()) {
+    if (text.lines === undefined && text.counted === 0) text.lines = [];
+  }
+}
+
+// 2. A text STXH counts no line of has none.
+settleEmpty();
+
+// 3. The lines: RFC_READ_TEXT for every text, where it can be called.
+const lineless = () => [...found.values()].filter((text) => text.lines === undefined);
+if (lineless().length > 0 && callable(READER)) {
+  const pending = lineless();
   const read = await linesByRfc(pending);
-  const left = [];
+  let count = 0;
   for (const text of pending) {
     const lines = read.lines?.get(keyOf(text));
-    if (lines !== undefined) {
-      found.set(keyOf(text), { ...text, lines });
-    } else if (read.failed === undefined && text.counted === 0) {
-      // STXH counts no line of it: there is none to read.
-      found.set(keyOf(text), { ...text, lines: [] });
-    } else {
+    if (lines === undefined) {
       notByRfc.set(keyOf(text), read.failed ?? read.words.get(keyOf(text)));
-      left.push(text);
+    } else {
+      found.set(keyOf(text), { ...text, lines });
+      count += 1;
     }
   }
-  gave('rfc', `the lines (${READER})`, pending.length - left.length);
-  pending = left;
+  gave('rfc', `the lines (${READER})`, count);
 }
 
-let helper = {};
-if ((pending.length > 0 || selected.length > 0) && temporary.allowed) {
-  const name = className('RST');
-  const ran = await inClass(name, classSource(name, pending, selected), 'Temporary: reads SAPscript texts');
-  helper = ran.helper;
-  let written;
-  let failed = ran.failed;
-  if (failed === undefined) {
-    try {
-      written = readOutput(ran.output);
-    } catch (error) {
-      failed = wordsOf(error);
+// 4. The temporary class, last, where the server allows one and the system can run it: the
+// headers no table read gave (its own read of STXH), and with READ_TEXT the lines no route
+// before read. One class for all of it.
+const forClass = lineless().filter((text) => text.headerUnread === undefined);
+const lined = [...found.values()].filter((text) => text.headerUnread !== undefined && text.lines !== undefined);
+if ((headerless.length > 0 || forClass.length > 0) && (await classRuns())) {
+  for (const text of forClass) byClassTried.add(keyOf(text));
+  const written = await runClass({ listed: forClass, selectFor: headerless, linesOfRows: true, done: lined });
+  if (written.failed === undefined) {
+    if (headerless.length > 0) {
+      takeRows(written.rows, 'temporary-class');
+      for (const row of written.rows) {
+        const text = textOfRow(row);
+        if (text.counted !== 0 && found.get(keyOf(text))?.lines === undefined) byClassTried.add(keyOf(text));
+      }
+      // A whole key STXH lacks is absent.
+      for (const key of headerless.filter(whole)) {
+        if (found.get(keyOf(key))?.headerUnread !== undefined) {
+          found.delete(keyOf(key));
+          absent.push({ ...key, why: 'no such text' });
+        }
+      }
+      settleEmpty();
+      headerless = [];
     }
-  }
-  if (written === undefined) {
-    for (const text of pending) notByRfc.set(keyOf(text), notByRfc.has(keyOf(text)) ? `${notByRfc.get(keyOf(text))}; ${failed}` : failed);
-    if (selected.length > 0) unreadOf('the texts a pattern or a missing language names', selected.map((key) => ({ ...key, why: `${headerRead.refused}; ${failed}` })));
-  } else {
-    let lines = 0;
-    let headers = 0;
-    const byClass = new Map();
-    for (const text of written) {
-      if (!byClass.has(keyOf(text)) && wanted(text)) byClass.set(keyOf(text), text);
-    }
-    for (const text of pending) {
-      const answered = byClass.get(keyOf(text));
-      byClass.delete(keyOf(text));
-      if (answered?.lines !== undefined) {
-        const own = text.headerUnread === undefined ? {} : { header: answered.header };
-        if (text.headerUnread !== undefined) headers += 1;
-        found.set(keyOf(text), { ...text, ...own, headerUnread: undefined, lines: answered.lines });
-        lines += 1;
-      } else if (text.headerUnread !== undefined && answered?.refused === REFUSALS[4]) {
-        absent.push({ object: text.object, name: text.name, id: text.id, language: text.language, why: REFUSALS[4] });
-        notByRfc.delete(keyOf(text));
-      } else {
-        const said = answered === undefined ? 'the temporary class wrote nothing of it' : `READ_TEXT in the temporary class: ${answered.refused}`;
-        notByRfc.set(keyOf(text), notByRfc.has(keyOf(text)) ? `${notByRfc.get(keyOf(text))}; ${said}` : said);
+    takeClassTexts(written.texts);
+    for (const key of byClassTried) {
+      if (found.has(key) && found.get(key)?.lines === undefined && !written.texts.some((each) => keyOf(each) === key)) {
+        notByRfc.set(key, notByRfc.has(key) ? `${notByRfc.get(key)}; ${CLASS_DEFECT}` : CLASS_DEFECT);
       }
     }
-    // What the class's own SELECT of STXH found: header and lines.
-    for (const text of byClass.values()) {
-      if (found.has(keyOf(text))) continue;
-      if (text.lines !== undefined) {
-        found.set(keyOf(text), text);
-        headers += 1;
-        lines += 1;
-      } else {
-        found.set(keyOf(text), { object: text.object, name: text.name, id: text.id, language: text.language, linesUnread: `READ_TEXT in the temporary class: ${text.refused}` });
-      }
+  } else if (classRun?.why === undefined) {
+    // The class failed: the headers it was to read carry its words; the lines it was to read too.
+    if (noHeader !== undefined) noHeader = { why: `${noHeader.why}; ${written.failed}`, how: noHeader.how };
+    for (const text of found.values()) {
+      if (text.headerUnread !== undefined) text.headerUnread = noHeader;
     }
-    gave('temporary-class', 'the headers and lines (READ_TEXT)', headers);
-    gave('temporary-class', 'the lines (READ_TEXT)', lines - headers);
+    for (const text of forClass) {
+      const key = keyOf(text);
+      notByRfc.set(key, notByRfc.has(key) ? `${notByRfc.get(key)}; ${written.failed}` : written.failed);
+    }
   }
-  pending = pending.filter((text) => found.get(keyOf(text))?.lines === undefined && notByRfc.has(keyOf(text)));
 }
+
+/** Why a header was not read, and how to get it, the class's part included. */
+const headerWhy = (why) => (classWhy() === undefined || why === undefined ? why : { why: `${why.why}; ${classWhy()}`, how: orWays(why.how, classHow()) || undefined });
+if (headerless.length > 0) {
+  // No route gave their headers: a pattern stays unread; a whole key keeps the lines read.
+  unreadOf(
+    'the texts a pattern or a missing language names',
+    headerless.filter((key) => !whole(key)).map((key) => ({ ...key, ...headerWhy(noHeader) })),
+  );
+}
+
+/** How the lines are got where no route read them: the routes closed here. */
+const LINES_HOW = orWays(callable(READER) ? undefined : rfcHow(READER), classHow()) || undefined;
 
 // What no route read.
 const linesLeft = [];
-for (const text of pending) {
+for (const text of lineless()) {
   const before = notByRfc.get(keyOf(text));
-  const closed = [...(callable(READER) ? [] : [rfcWhy(READER)]), ...(temporary.allowed ? [] : [NO_CLASS])].join('; ');
+  const closed = [...(callable(READER) ? [] : [rfcWhy(READER)]), ...(classWhy() === undefined ? [] : [classWhy()])].join('; ');
   const why = [before, closed].filter((part) => part !== undefined && part !== '').join('; ');
   if (text.headerUnread !== undefined) {
     // Neither its header nor its lines were read: it is said, not listed.
-    linesLeft.push({ ...text, why: `${text.headerUnread.why}; ${why}`, how: orWays(text.headerUnread.how, LINES_HOW), whole: true });
+    found.delete(keyOf(text));
+    linesLeft.push({ ...text, why: `${text.headerUnread.why}; ${why}`, how: orWays(text.headerUnread.how, LINES_HOW) || undefined, whole: true });
   } else {
     found.set(keyOf(text), { ...text, linesUnread: why });
     linesLeft.push({ ...text, why, ...(LINES_HOW === undefined ? {} : { how: LINES_HOW }) });
@@ -833,11 +997,13 @@ unreadOf(
   'the text',
   linesLeft.filter((text) => text.whole),
 );
-const headerLeft = [...found.values()].filter((text) => text.headerUnread !== undefined && text.lines !== undefined);
 unreadOf(
   'the title, creation and last change',
-  headerLeft.map((text) => ({ ...text, why: `${text.headerUnread.why}; ${NO_CLASS}`, how: orWays(text.headerUnread.how, HOW.temporary) })),
+  [...found.values()].filter((text) => text.headerUnread !== undefined).map((text) => ({ ...text, ...headerWhy(text.headerUnread) })),
 );
+
+// Where the system cannot run a class, that is said first: the route is not served here.
+if (classRun?.why !== undefined) unread.unshift({ what: 'the temporary-class route', why: classRun.why });
 
 /** A text as the answer carries it: its key, its header, its lines or why they were not read. */
 function answerOf(text) {
@@ -845,8 +1011,14 @@ function answerOf(text) {
   return text.lines === undefined ? { ...head, lines_unread: text.linesUnread } : { ...head, lines: text.lines };
 }
 
+/** What became of the temporary classes: one class as it is; two joined, deleted only where both were. */
+function helperOf() {
+  if (helpers.length < 2) return helpers[0] ?? {};
+  const failed = helpers.filter((each) => each.deleted !== true).map((each) => `${each.class_name}: ${each.delete_failed}`);
+  return { class_name: helpers.map((each) => each.class_name).join(', '), ...(failed.length === 0 ? { deleted: true } : { deleted: false, delete_failed: failed.join('; ') }) };
+}
+
 const data = [...found.values()]
-  .filter((text) => text.lines !== undefined || text.linesUnread !== undefined)
   .sort((first, second) => (keyOf(first) < keyOf(second) ? -1 : keyOf(first) > keyOf(second) ? 1 : 0))
   .map(answerOf);
 const summary = {
@@ -855,6 +1027,6 @@ const summary = {
   lines: data.reduce((sum, text) => sum + (text.lines?.length ?? 0), 0),
   ...(absent.length > 0 ? { absent } : {}),
   routes,
-  ...helper,
+  ...helperOf(),
 };
 return { summary, data };

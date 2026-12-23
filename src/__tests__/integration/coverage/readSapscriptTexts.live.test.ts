@@ -36,6 +36,16 @@
  *     and change —, each with why and how;
  *   - the lines of the key are the same on every route that read them.
  *   Elsewhere these cases skip, saying so;
+ * - routes opened together: all three (SQL, RFC, class): the headers by
+ *   SQL, the lines by RFC_READ_TEXT, no class; RFC and the class: the
+ *   headers by RFC_READ_TABLE, no class; RFC_READ_TEXT and the class, no
+ *   table read: the key's lines by RFC_READ_TEXT first, then one class for
+ *   the headers and the pattern's lines;
+ * - the SQL read alone gives no lines: the script is not served there;
+ * - where the system has no IF_OO_ADT_CLASSRUN or creates no class, the
+ *   temporary-class route is said not served first, with why;
+ * - every route that served an object whole answered the same data, field
+ *   for field (the order of the routes changes nothing of the result);
  * - compact answers the same data as core on each route; the small answer
  *   carries its data inline.
  *
@@ -232,10 +242,10 @@ const facts = once(async (): Promise<Facts> => {
   }
 });
 
+const NO_CLASS_RUN =
+  'the system has no IF_OO_ADT_CLASSRUN: no temporary class can run; the route not served is its own case';
 const NO_SQL =
   'the release serves no SQL read (its data preview answers 404): the route sql cases are not run';
-const NO_CLASS =
-  'the system has no IF_OO_ADT_CLASSRUN: no temporary class can run, so the class cases are not run';
 
 /** The SAP requests the child logged on its wire so far. */
 function wireLines(started: ScriptServer): number {
@@ -373,6 +383,23 @@ function sameKeyLines(answer: Ran, want: Facts, route: string): void {
   keyLines.set(route, lines);
 }
 
+/** The whole data each route answered, by object (typical, large): every route's must be the same. */
+const byRoute = new Map<string, { route: string; data: unknown[] }[]>();
+
+/** Records the whole data `answer` gave for the typical or the large object on `route` (of `binary`). */
+function recordFull(
+  binary: Binary,
+  route: string,
+  large: boolean,
+  answer: Ran,
+): void {
+  const object = large ? 'large' : 'typical';
+  byRoute.set(object, [
+    ...(byRoute.get(object) ?? []),
+    { route: `${binary} ${route}`, data: answer.data },
+  ]);
+}
+
 /** The data each binary answered on each route: compact's is core's. */
 const answers = new Map<string, unknown[]>();
 
@@ -427,7 +454,7 @@ function classCases(
     if (!scriptRunsHere()) return undefined;
     const want = await facts();
     if (!want.classRuns) {
-      skipRunningTest(NO_CLASS);
+      skipRunningTest(NO_CLASS_RUN);
       return undefined;
     }
     if (route === 'sql+temporary-class' && !want.sql) {
@@ -439,7 +466,10 @@ function classCases(
   const routes =
     route === 'sql+temporary-class'
       ? ['sql: the headers (STXH)', 'temporary-class: the lines (READ_TEXT)']
-      : ['temporary-class: the headers and lines (READ_TEXT)'];
+      : [
+          'temporary-class: the headers (STXH)',
+          'temporary-class: the lines (READ_TEXT)',
+        ];
 
   for (const large of [false, true]) {
     const label = `route ${route}, ${large ? 'the key and the pattern (large)' : 'the key (typical)'}`;
@@ -462,8 +492,65 @@ function classCases(
       }
       sameKeyLines(answer, want, route);
       sameAsCore(binary, label, answer);
+      recordFull(binary, route, large, answer);
     });
   }
+
+  if (route !== 'temporary-class') return;
+  it(`${binary}, route temporary-class where the system has no IF_OO_ADT_CLASSRUN: the route said not served first, with why; no class left`, async () => {
+    if (!scriptRunsHere()) return;
+    const want = await facts();
+    if (want.classRuns) {
+      skipRunningTest(
+        'the system has IF_OO_ADT_CLASSRUN: a temporary class runs here, the cases above read by it',
+      );
+      return;
+    }
+    const answer = await ran(
+      await server(),
+      'route temporary-class, not served',
+      argsOf(want, false),
+    );
+    assertNotServed(answer);
+  });
+}
+
+/** The answer of a run where no class can run: the route said not served first, and any class it tried deleted. */
+function assertNotServed(answer: Ran): void {
+  const unread = member(answer.summary, 'unread');
+  assert.ok(Array.isArray(unread), JSON.stringify(answer.summary));
+  assert.equal(Object.keys(answer.summary as object)[0], 'unread');
+  assert.equal(member(unread[0], 'what'), 'the temporary-class route');
+  assert.ok(
+    String(member(unread[0], 'why')).includes(
+      'the temporary-class route is not served here',
+    ),
+    JSON.stringify(unread[0]),
+  );
+  if (member(answer.summary, 'class_name') !== undefined) {
+    assert.equal(member(answer.summary, 'deleted'), true);
+  }
+}
+
+/**
+ * The SQL read alone (no RFC, no class): no route of the script gives the
+ * lines there, so the server serves no such script — the run is refused
+ * as not available, nothing read.
+ */
+function sqlOnlyCases(binary: Binary): void {
+  const server = lazyServer(binary, ROUTE_FLAGS.sql);
+  it(`${binary}, the SQL read alone: no route gives the lines, the script is not served there, nothing read`, async () => {
+    if (!scriptRunsHere()) return;
+    const want = await facts();
+    if (!want.sql) {
+      skipRunningTest(NO_SQL);
+      return;
+    }
+    await assert.rejects(
+      ran(await server(), 'the SQL read alone', argsOf(want, true)),
+      /resource_not_available/,
+    );
+  });
 }
 
 /** Whether the RFC route cases run here: on an RFC destination; elsewhere the case skips, saying so. */
@@ -500,6 +587,7 @@ function rfcCases(binary: Binary): void {
       assert.equal(member(answer.summary, 'class_name'), undefined);
       sameKeyLines(answer, want, 'sql+rfc');
       sameAsCore(binary, label, answer);
+      recordFull(binary, 'sql+rfc', large, answer);
     });
   }
 
@@ -518,8 +606,98 @@ function rfcCases(binary: Binary): void {
       if (!large) assert.equal(answer.placed, undefined);
       sameKeyLines(answer, want, 'rfc-table+rfc');
       sameAsCore(binary, label, answer);
+      recordFull(binary, 'rfc-table+rfc', large, answer);
     });
   }
+
+  const everything = lazyServer(binary, ROUTE_FLAGS['sql+helper-class'], {});
+  const tableAndClass = lazyServer(binary, ROUTE_FLAGS['helper-class'], {});
+  const classAndReader = lazyServer(binary, ROUTE_FLAGS['helper-class'], {
+    without: ['RFC_READ_TABLE'],
+  });
+
+  it(`${binary}, all three routes open (SQL, RFC, class), the key and the pattern: the headers by the SQL read, the lines by RFC_READ_TEXT, no class created`, async () => {
+    if (!rfcHere()) return;
+    const want = await facts();
+    if (!want.sql) {
+      skipRunningTest(NO_SQL);
+      return;
+    }
+    const answer = await ran(
+      await everything(),
+      'all three routes open',
+      argsOf(want, true),
+    );
+    assertTexts(answer, want, true);
+    assert.equal(member(answer.summary, 'unread'), undefined);
+    assert.deepEqual(routesOf(answer.summary), [
+      'sql: the headers (STXH)',
+      'rfc: the lines (RFC_READ_TEXT)',
+    ]);
+    assert.equal(member(answer.summary, 'class_name'), undefined);
+    sameKeyLines(answer, want, 'all three');
+    recordFull(binary, 'all three open', true, answer);
+  });
+
+  it(`${binary}, RFC and the class open, no SQL read, the key and the pattern: the headers by RFC_READ_TABLE, the lines by RFC_READ_TEXT, no class created`, async () => {
+    if (!rfcHere()) return;
+    const want = await facts();
+    const answer = await ran(
+      await tableAndClass(),
+      'RFC and the class open',
+      argsOf(want, true),
+    );
+    assertTexts(answer, want, true);
+    assert.equal(member(answer.summary, 'unread'), undefined);
+    assert.deepEqual(routesOf(answer.summary), [
+      'rfc-table: the headers (STXH)',
+      'rfc: the lines (RFC_READ_TEXT)',
+    ]);
+    assert.equal(member(answer.summary, 'class_name'), undefined);
+    sameKeyLines(answer, want, 'rfc-table+rfc, class open');
+    recordFull(binary, 'RFC and the class open', true, answer);
+  });
+
+  it(`${binary}, RFC_READ_TEXT and the class open, no table read, the key and the pattern: the key's lines by RFC_READ_TEXT first, then one class: the headers by its read of STXH, the pattern's lines by READ_TEXT; the class deleted`, async () => {
+    if (!rfcHere()) return;
+    const want = await facts();
+    const answer = await ran(
+      await classAndReader(),
+      'RFC_READ_TEXT and the class open',
+      argsOf(want, true),
+    );
+    if (!want.classRuns) {
+      assertNotServed(answer);
+      return;
+    }
+    assertTexts(answer, want, true);
+    assert.equal(member(answer.summary, 'unread'), undefined);
+    assert.deepEqual(routesOf(answer.summary), [
+      'rfc: the lines (RFC_READ_TEXT)',
+      'temporary-class: the headers (STXH)',
+      'temporary-class: the lines (READ_TEXT)',
+    ]);
+    const routes = member(answer.summary, 'routes');
+    assert.ok(Array.isArray(routes));
+    // RFC_READ_TEXT read the key alone; the class read the pattern's lines and every header.
+    assert.deepEqual(
+      routes.map((each) => member(each, 'texts')),
+      [1, want.headers.size, want.headers.size - 1],
+    );
+    const name = member(answer.summary, 'class_name');
+    assert.ok(
+      typeof name === 'string' && name.startsWith('ZCL_TMP_RST_'),
+      JSON.stringify(answer.summary),
+    );
+    assert.equal(
+      name.includes(','),
+      false,
+      'one class: RFC_READ_TEXT left nothing to it',
+    );
+    assert.equal(member(answer.summary, 'deleted'), true);
+    sameKeyLines(answer, want, 'class headers + rfc');
+    recordFull(binary, 'RFC_READ_TEXT and the class open', true, answer);
+  });
 
   const label = 'route rfc, the key and the pattern';
   it(`${binary}, ${label}: no table read: the key by its lines alone, what stayed unread said first with why and how`, async () => {
@@ -568,6 +746,33 @@ liveSuite(['onprem'], 'read-sapscript-texts: SAPscript texts (SO10)', () => {
     classCases('core', 'temporary-class'));
   describe('compact, route temporary-class', () =>
     classCases('compact', 'temporary-class'));
+  describe('core, route sql alone', () => sqlOnlyCases('core'));
+  describe('compact, route sql alone', () => sqlOnlyCases('compact'));
   describe('core, RFC routes', () => rfcCases('core'));
   describe('compact, RFC routes', () => rfcCases('compact'));
+  describe('the same data on every route', () => {
+    for (const object of ['typical', 'large']) {
+      it(`${object} object: every route that served it whole answered the same data, field for field`, () => {
+        if (!scriptRunsHere()) return;
+        const answers = byRoute.get(object) ?? [];
+        console.log(
+          `[${SCRIPT}] the same data, ${object} object: ${answers.length} route runs compared (${answers.map((each) => each.route).join(', ')})`,
+        );
+        if (answers.length < 2) {
+          skipRunningTest(
+            `fewer than two routes served the ${object} object whole here: nothing to compare`,
+          );
+          return;
+        }
+        const [first, ...rest] = answers;
+        for (const other of rest) {
+          assert.deepEqual(
+            other.data,
+            first?.data,
+            `${other.route} differs from ${first?.route}`,
+          );
+        }
+      });
+    }
+  });
 });

@@ -6910,12 +6910,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['texts'],
           description:
-            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created): created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Where neither table read serves the headers, a text named by its whole key is read by its lines alone (its title, creation and change said unread), and the texts a pattern names only by the temporary class, which selects STXH itself and gives each text's header with its lines. A route refused for one text leaves the others read.",
+            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created): created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Where neither table read serves the headers, a text named by its whole key is read by its lines alone (its title, creation and change said unread), and the texts a pattern names only by the temporary class, which selects STXH itself and gives each text's header with its lines. A route refused for one text leaves the others read.",
+            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
           properties: {
             texts: {
               type: 'array',
@@ -6975,19 +6975,19 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           {
             name: 'route',
+            text: 'rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included, their title, creation and change unread',
+          },
+          {
+            name: 'route',
             text: 'sql+temporary-class: tool GetSqlQuery, temporary-class',
           },
           {
             name: 'route',
             text: 'rfc-table+temporary-class: rfc RFC_READ_TABLE, temporary-class; when the server serves the SQL read nowhere: the headers by RFC_READ_TABLE',
           },
-          {
-            name: 'route',
-            text: 'rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included, their title, creation and change unread',
-          },
           { name: 'route', text: 'temporary-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
-          { name: 'tables', text: 'STXH' },
+          { name: 'tables', text: 'STXH, SEOCLASS' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
@@ -7006,7 +7006,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       rfc: [],
       rfcWhenAllowed: ['RFC_READ_TABLE', 'RFC_READ_TEXT'],
       rfcWrites: [],
-      tables: ['STXH'],
+      tables: ['STXH', 'SEOCLASS'],
       purpose:
         'Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.',
       routes: [
@@ -7026,6 +7026,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           when: 'the server serves the SQL read nowhere (a release without the data preview): the headers by RFC_READ_TABLE',
         },
         {
+          name: 'rfc',
+          needs: [{ kind: 'rfc', module: 'RFC_READ_TEXT', writes: false }],
+          when: 'texts named by their whole key, language included, their title, creation and change unread',
+        },
+        {
           name: 'sql+temporary-class',
           needs: [
             { kind: 'tool', tool: 'GetSqlQuery' },
@@ -7041,11 +7046,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           when: 'the server serves the SQL read nowhere: the headers by RFC_READ_TABLE',
         },
         {
-          name: 'rfc',
-          needs: [{ kind: 'rfc', module: 'RFC_READ_TEXT', writes: false }],
-          when: 'texts named by their whole key, language included, their title, creation and change unread',
-        },
-        {
           name: 'temporary-class',
           needs: [{ kind: 'temporary-class', writes: false }],
         },
@@ -7058,7 +7058,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
       signature:
         'read-sapscript-texts(texts: { object, name, id, language? }[]) → { summary, data } — Reads SAPscript texts, which ADT does not serve: their headers from STXH and their lines over RFC or inside a temporary class, by key or by name pattern; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 42091,
+      bytes: 49832,
       block:
         "## read-sapscript-texts\n\nReads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nby key or by name pattern: each text's title, creation and last change, and its lines, which SAP\nstores compressed. What stayed unread comes first in the answer, with how to get it.\n\n- Args: texts: { object: string, name: string, id: string, language?: string }[]",
       run: {
@@ -9621,12 +9621,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['texts'],
           description:
-            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created): created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Where neither table read serves the headers, a text named by its whole key is read by its lines alone (its title, creation and change said unread), and the texts a pattern names only by the temporary class, which selects STXH itself and gives each text's header with its lines. A route refused for one text leaves the others read.",
+            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created): created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Where neither table read serves the headers, a text named by its whole key is read by its lines alone (its title, creation and change said unread), and the texts a pattern names only by the temporary class, which selects STXH itself and gives each text's header with its lines. A route refused for one text leaves the others read.",
+            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
           properties: {
             texts: {
               type: 'array',
@@ -9687,19 +9687,19 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           {
             name: 'route',
+            text: 'rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included, their title, creation and change unread',
+          },
+          {
+            name: 'route',
             text: 'sql+temporary-class: tool HandlerGetData, temporary-class',
           },
           {
             name: 'route',
             text: 'rfc-table+temporary-class: rfc RFC_READ_TABLE, temporary-class; when the server serves the SQL read nowhere: the headers by RFC_READ_TABLE',
           },
-          {
-            name: 'route',
-            text: 'rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included, their title, creation and change unread',
-          },
           { name: 'route', text: 'temporary-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
-          { name: 'tables', text: 'STXH' },
+          { name: 'tables', text: 'STXH, SEOCLASS' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
@@ -9719,7 +9719,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       rfc: [],
       rfcWhenAllowed: ['RFC_READ_TABLE', 'RFC_READ_TEXT'],
       rfcWrites: [],
-      tables: ['STXH'],
+      tables: ['STXH', 'SEOCLASS'],
       purpose:
         'Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.',
       routes: [
@@ -9739,6 +9739,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           when: 'the server serves the SQL read nowhere (a release without the data preview): the headers by RFC_READ_TABLE',
         },
         {
+          name: 'rfc',
+          needs: [{ kind: 'rfc', module: 'RFC_READ_TEXT', writes: false }],
+          when: 'texts named by their whole key, language included, their title, creation and change unread',
+        },
+        {
           name: 'sql+temporary-class',
           needs: [
             { kind: 'tool', tool: 'HandlerGetData' },
@@ -9754,11 +9759,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           when: 'the server serves the SQL read nowhere: the headers by RFC_READ_TABLE',
         },
         {
-          name: 'rfc',
-          needs: [{ kind: 'rfc', module: 'RFC_READ_TEXT', writes: false }],
-          when: 'texts named by their whole key, language included, their title, creation and change unread',
-        },
-        {
           name: 'temporary-class',
           needs: [{ kind: 'temporary-class', writes: false }],
         },
@@ -9771,7 +9771,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
       signature:
         'read-sapscript-texts(texts: { object, name, id, language? }[]) → { summary, data } — Reads SAPscript texts, which ADT does not serve: their headers from STXH and their lines over RFC or inside a temporary class, by key or by name pattern; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 42910,
+      bytes: 50651,
       block:
         "## read-sapscript-texts\n\nReads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nby key or by name pattern: each text's title, creation and last change, and its lines, which SAP\nstores compressed. What stayed unread comes first in the answer, with how to get it.\n\n- Args: texts: { object: string, name: string, id: string, language?: string }[]",
       run: {

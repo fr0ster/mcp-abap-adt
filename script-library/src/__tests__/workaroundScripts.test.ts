@@ -5239,13 +5239,18 @@ for (const set of SETS) {
     const A2_HEAD = { ...A1_HEAD, name: 'Z_A2' };
     delete (A2_HEAD as Record<string, unknown>).title;
 
-    /** The header reads of STXH: `rows` for each statement that reads it. */
+    /** The class-run interface's row of SEOCLASS, on a system a temporary class runs on. */
+    const CLASS_RUN = [{ CLSNAME: 'IF_OO_ADT_CLASSRUN' }];
+
+    /** The header reads of STXH: `rows` for each statement that reads it; SEOCLASS holds `classRun`. */
     const headers =
-      (rows: JsonObject[]) =>
+      (rows: JsonObject[], classRun: JsonObject[] = CLASS_RUN) =>
       (statement: string): JsonObject[] =>
         statement.startsWith('SELECT tdobject, tdname, tdid, tdspras, tdtitle')
           ? rows
-          : [];
+          : statement.includes('FROM seoclass')
+            ? classRun
+            : [];
 
     /** RFC_READ_TEXT's answer: the lines of each text by name, with the module's messages. */
     const reader =
@@ -5458,9 +5463,16 @@ for (const set of SETS) {
       ]);
       assert.deepEqual(summary.routes, [
         { route: 'sql', gave: 'the headers (STXH)', texts: 3 },
-        { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 2 },
+        { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 1 },
         { route: 'temporary-class', gave: 'the lines (READ_TEXT)', texts: 1 },
       ]);
+      // The text STXH counts no line of is asked of no route.
+      assert.deepEqual(
+        rfc.calls.map((each) =>
+          objectsOf(each.parameters.TEXT_LINES).map((text) => text.TDNAME),
+        ),
+        [['Z_A1', 'Z_A2']],
+      );
       const source = server.sources[0] ?? '';
       assert.ok(source.includes("tdname = 'Z_A1' ) TO texts."), source);
       assert.equal(source.includes('Z_A2'), false, source);
@@ -5497,11 +5509,19 @@ for (const set of SETS) {
         set: SetName,
         output: string,
         private readonly words: (tool: string) => string,
+        /** Where given, the class's activation is refused with these words. */
+        private readonly activateRefused?: string,
       ) {
         super(set, undefined, output, undefined);
       }
 
       override async answer(name: string, args: JsonValue): Promise<McpResult> {
+        if (
+          this.activateRefused !== undefined &&
+          name === STEP[this.setName].activate
+        ) {
+          return refused(this.activateRefused);
+        }
         if (name !== SQL_TOOL[this.setName]) return super.answer(name, args);
         this.statements.push(field(args, 'sql_query') ?? '');
         return refused(this.words(name));
@@ -5643,6 +5663,41 @@ for (const set of SETS) {
       }
     });
 
+    it('route rfc-table: a key whose condition is longer than a line of RFC_READ_TABLE is left out of its read, said unread alone; the others read', async () => {
+      const long = `Z${'_'.repeat(35)}*`;
+      const server = new SqlRefusingServer(set, '', TOOL_NOT_FOUND);
+      const rfc = fakeRfc(
+        ['RFC_READ_TABLE', 'RFC_READ_TEXT'],
+        readTable([A1], reader({ Z_A1: [['*', 'hello']] })),
+      );
+      const { summary, data } = await textsRun(
+        {
+          texts: [
+            { object: 'TEXT', name: 'Z_A1', id: 'ST', language: 'E' },
+            { object: 'TEXT', name: long, id: 'ST' },
+          ],
+        },
+        server,
+        { rfc, temporary: NO_TEMPORARY },
+      );
+      assert.deepEqual(data, [{ ...A1_HEAD, lines: ['*  hello'] }]);
+      assert.deepEqual(summary.unread, [
+        {
+          what: 'the texts a pattern or a missing language names',
+          texts: [`TEXT ${long} ST *`],
+          why: 'the text headers (STXH): its condition is longer than a line of RFC_READ_TABLE (72 characters); the server allows no temporary objects',
+          how: 'a pattern of fewer characters, or the SQL read on a release with the data preview (start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow STXH)), or start the server with --allow-temporary-objects',
+        },
+      ]);
+      const reads = tableReads(rfc);
+      assert.equal(reads.length, 1);
+      assert.equal(
+        reads[0]?.lines.some((line) => line.includes('#_')),
+        false,
+        JSON.stringify(reads),
+      );
+    });
+
     it('route rfc-table: a row RFC_READ_TABLE refuses as too wide is read in parts joined on the key; a row a part lacks is left out and said first', async () => {
       const server = new SqlRefusingServer(set, '', TOOL_NOT_FOUND);
       const rfc = fakeRfc(
@@ -5753,24 +5808,28 @@ for (const set of SETS) {
       assert.deepEqual(classSteps(server), []);
     });
 
-    it('route temporary-class: an SQL read served and refused is not stood in for; the class selects STXH for the pattern, reads each text with its header, a whole key READ_TEXT does not find absent', async () => {
+    /** STXH's rows as the class writes them: R with the header, T with the title. */
+    function classRows(rows: JsonObject[]): string[] {
+      return rows.flatMap((row) => [
+        `RST:R${row.TDOBJECT};${row.TDID};${row.TDSPRAS};${row.TDFDATE};${row.TDFUSER};${row.TDLDATE};${row.TDLUSER};${row.TDTXTLINES};${row.TDNAME}`,
+        `RST:T${row.TDTITLE}`,
+      ]);
+    }
+
+    it('route temporary-class: an SQL read served and refused is not stood in for; RFC_READ_TEXT reads the whole keys first, then one class reads STXH and, with READ_TEXT, what no route before read; a whole key STXH lacks absent', async () => {
+      const beyond = { ...HEADER, TDNAME: 'ZXA1' };
       const server = new SqlRefusingServer(
         set,
         [
-          'RST:X4;TEXT;ST;E;00000000;;00000000;;ZGONE',
-          'RST:H',
+          ...classRows([A1, beyond]),
           'RST:X0;TEXT;ST;E;20230103;CREATOR;20240105;CHANGER;Z_A1',
-          'RST:HA title',
-          'RST:L* hello',
-          'RST:X0;TEXT;ST;E;20230103;CREATOR;20240105;CHANGER;ZXA1',
           'RST:H',
+          'RST:L* hello',
           'RST:END',
         ].join('\n'),
         NO_AUTHORITY,
       );
-      const rfc = fakeRfc(['RFC_READ_TABLE', 'RFC_READ_TEXT'], () => ({
-        outputs: {},
-      }));
+      const rfc = fakeRfc(['RFC_READ_TABLE', 'RFC_READ_TEXT'], reader({}));
       const { summary, data } = await textsRun({ texts: TEXTS }, server, {
         rfc,
       });
@@ -5785,26 +5844,253 @@ for (const set of SETS) {
         },
       ]);
       assert.deepEqual(summary.routes, [
-        {
-          route: 'temporary-class',
-          gave: 'the headers and lines (READ_TEXT)',
-          texts: 1,
-        },
+        { route: 'temporary-class', gave: 'the headers (STXH)', texts: 1 },
+        { route: 'temporary-class', gave: 'the lines (READ_TEXT)', texts: 1 },
       ]);
       assert.equal(summary.unread, undefined);
-      // Neither module: the read was served and refused, and the class reads header and lines in one.
-      assert.deepEqual(rfc.calls, []);
+      // The read was served and refused: no RFC_READ_TABLE. RFC_READ_TEXT before the class, for the whole key.
+      assert.deepEqual(
+        rfc.calls.map((each) => [
+          each.module,
+          objectsOf(each.parameters.TEXT_LINES).map((text) => text.TDNAME),
+        ]),
+        [['RFC_READ_TEXT', ['ZGONE']]],
+      );
+      assert.equal(server.sources.length, 1);
       const source = server.sources[0] ?? '';
-      assert.ok(source.includes("tdname = 'ZGONE' ) TO texts."), source);
-      assert.ok(
-        source.includes('SELECT tdobject, tdname, tdid, tdspras FROM stxh'),
-      );
+      assert.ok(source.includes('SELECT * FROM stxh'), source);
       assert.ok(source.includes("tdname LIKE 'Z#_%' ESCAPE '#'"), source);
-      assert.ok(
-        source.includes('APPENDING CORRESPONDING FIELDS OF TABLE @texts.'),
-      );
-      assert.equal(source.split('ZGONE').length - 1, 1, source);
+      assert.ok(source.includes("tdname = 'ZGONE'"), source);
       shortLines(server);
+    });
+
+    it('a whole key RFC_READ_TEXT read, no table read: the class gives its header alone, READ_TEXT never asked for it', async () => {
+      const server = new SqlRefusingServer(
+        set,
+        [...classRows([{ ...A1, TDNAME: 'ZT' }]), 'RST:END'].join('\n'),
+        NO_AUTHORITY,
+      );
+      const rfc = fakeRfc(['RFC_READ_TEXT'], reader({ ZT: [['*', 'text']] }));
+      const { summary, data } = await textsRun(
+        { texts: [{ object: 'TEXT', name: 'ZT', id: 'ST', language: 'E' }] },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(data, [{ ...A1_HEAD, name: 'ZT', lines: ['*  text'] }]);
+      assert.deepEqual(summary.routes, [
+        { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 1 },
+        { route: 'temporary-class', gave: 'the headers (STXH)', texts: 1 },
+      ]);
+      assert.equal(summary.unread, undefined);
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes("tdname = 'ZT' ) TO done."), source);
+      assert.equal(source.includes(' ) TO texts.'), false, source);
+    });
+
+    it('route temporary-class without RFC_READ_TEXT: one class selects STXH and reads each row it counts a line of with READ_TEXT', async () => {
+      const empty = { ...HEADER, TDNAME: 'Z_A3', TDTXTLINES: '00000' };
+      const server = new SqlRefusingServer(
+        set,
+        [
+          ...classRows([A1, empty]),
+          'RST:X0;TEXT;ST;E;20230103;CREATOR;20240105;CHANGER;Z_A1',
+          'RST:H',
+          'RST:L* hello',
+          'RST:END',
+        ].join('\n'),
+        NO_AUTHORITY,
+      );
+      const { summary, data } = await textsRun({ texts: TEXTS }, server);
+      assert.deepEqual(data, [
+        { ...A1_HEAD, lines: ['*  hello'] },
+        { ...A2_HEAD, name: 'Z_A3', lines: [] },
+      ]);
+      assert.deepEqual(summary.routes, [
+        { route: 'temporary-class', gave: 'the headers (STXH)', texts: 2 },
+        { route: 'temporary-class', gave: 'the lines (READ_TEXT)', texts: 1 },
+      ]);
+      assert.equal(summary.unread, undefined);
+      assert.equal(server.sources.length, 1);
+      const source = server.sources[0] ?? '';
+      assert.ok(
+        source.includes('IF row-tdtxtlines <> 0 AND NOT line_exists( done['),
+        source,
+      );
+      assert.ok(source.includes('APPEND row TO texts.'), source);
+    });
+
+    it('a class that ran and left a text STXH lists unread is a defect of the class, said, never read by another route after it', async () => {
+      const server = new SqlRefusingServer(
+        set,
+        [...classRows([A1]), 'RST:END'].join('\n'),
+        NO_AUTHORITY,
+      );
+      const { summary, data } = await textsRun({ texts: TEXTS }, server);
+      const why =
+        "the temporary class ran and wrote nothing of it: a defect of the class; the run's connection is no RFC one, so RFC_READ_TEXT cannot be called";
+      assert.deepEqual(data, [{ ...A1_HEAD, lines_unread: why }]);
+      assert.deepEqual(summary.unread, [
+        {
+          what: 'the lines',
+          texts: ['TEXT Z_A1 ST E'],
+          why,
+          how: 'an RFC destination with RFC_READ_TEXT on its allow list',
+        },
+      ]);
+      assert.equal(server.sources.length, 1);
+    });
+
+    it('lines by RFC_READ_TEXT though the class that would select STXH fails: the headers said unread with its words, no second class', async () => {
+      const server = new SqlRefusingServer(
+        set,
+        '',
+        TOOL_NOT_FOUND,
+        'syntax error',
+      );
+      const rfc = fakeRfc(['RFC_READ_TEXT'], reader({ ZT: [['*', 'text']] }));
+      const { summary, data } = await textsRun(
+        {
+          texts: [
+            { object: 'TEXT', name: 'ZT', id: 'ST', language: 'E' },
+            { object: 'TEXT', name: 'Z_*', id: 'ST' },
+          ],
+        },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(data, [
+        {
+          object: 'TEXT',
+          name: 'ZT',
+          id: 'ST',
+          language: 'E',
+          lines: ['*  text'],
+        },
+      ]);
+      const unread = objectsOf(summary.unread);
+      assert.deepEqual(
+        unread.map((entry) => [entry.what, entry.texts]),
+        [
+          [
+            'the texts a pattern or a missing language names',
+            ['TEXT Z_* ST *'],
+          ],
+          ['the title, creation and last change', ['TEXT ZT ST E']],
+        ],
+      );
+      for (const entry of unread) {
+        assert.ok(
+          String(entry.why).includes(`${step.activate}: syntax error`),
+          JSON.stringify(entry),
+        );
+        assert.equal(
+          entry.how,
+          "RFC_READ_TABLE on the RFC destination's allow list",
+          JSON.stringify(entry),
+        );
+      }
+      assert.deepEqual(summary.routes, [
+        { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 1 },
+      ]);
+      assert.equal(
+        server.calls.filter((each) => each.name === step.create).length,
+        1,
+      );
+    });
+
+    it('where the system has no IF_OO_ADT_CLASSRUN the temporary-class route is not served: said first, no class created', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        headers([A1], []),
+      );
+      const { summary, data } = await textsRun(
+        { texts: [TEXTS[0] ?? {}] },
+        server,
+      );
+      const notServed =
+        'the system has no IF_OO_ADT_CLASSRUN (SEOCLASS), so no temporary class can run on it: the temporary-class route is not served here';
+      const why = `the run's connection is no RFC one, so RFC_READ_TEXT cannot be called; ${notServed}`;
+      assert.deepEqual(data, [{ ...A1_HEAD, lines_unread: why }]);
+      assert.deepEqual(summary.unread, [
+        { what: 'the temporary-class route', why: notServed },
+        {
+          what: 'the lines',
+          texts: ['TEXT Z_A1 ST E'],
+          why,
+          how: 'an RFC destination with RFC_READ_TEXT on its allow list',
+        },
+      ]);
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('a class the system ADT cannot create (no handler: a release before it) tells the route is not served, said first; no class named, none deleted', async () => {
+      class CreateRefusingServer extends SqlRefusingServer {
+        override async answer(
+          name: string,
+          args: JsonValue,
+        ): Promise<McpResult> {
+          if (name === STEP[this.setName].create) {
+            return refused(
+              JSON.stringify({
+                status: 400,
+                adt_type: 'ExceptionContentHandlerNotFound',
+                messages: [{ type: 'E', text: 'No content handler found' }],
+              }),
+            );
+          }
+          return super.answer(name, args);
+        }
+      }
+      const server = new CreateRefusingServer(set, '', TOOL_NOT_FOUND);
+      const rfc = fakeRfc(['RFC_READ_TEXT'], reader({ ZT: [['*', 'text']] }));
+      const { summary, data } = await textsRun(
+        { texts: [{ object: 'TEXT', name: 'ZT', id: 'ST', language: 'E' }] },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(data, [
+        {
+          object: 'TEXT',
+          name: 'ZT',
+          id: 'ST',
+          language: 'E',
+          lines: ['*  text'],
+        },
+      ]);
+      const unread = objectsOf(summary.unread);
+      assert.equal(unread[0]?.what, 'the temporary-class route');
+      assert.ok(
+        String(unread[0]?.why).includes(
+          'the temporary-class route is not served here',
+        ),
+        JSON.stringify(unread[0]),
+      );
+      assert.equal(unread[1]?.what, 'the title, creation and last change');
+      assert.equal(summary.class_name, undefined);
+      assert.equal(
+        server.calls.filter((each) => each.name === step.create).length,
+        1,
+      );
+    });
+
+    it('a class failing on IF_OO_ADT_CLASSRUN tells the route is not served, said first', async () => {
+      const server = new SqlRefusingServer(
+        set,
+        '',
+        NO_AUTHORITY,
+        'The type IF_OO_ADT_CLASSRUN is unknown',
+      );
+      const { summary } = await textsRun({ texts: [TEXTS[0] ?? {}] }, server);
+      const first = objectsOf(summary.unread)[0];
+      assert.equal(first?.what, 'the temporary-class route');
+      assert.ok(
+        String(first?.why).includes(
+          'the temporary-class route is not served here',
+        ),
+        JSON.stringify(first),
+      );
     });
 
     it('a class that fails loses nothing the routes before it gave: the lines it should have read are unread with its words, the class named', async () => {
@@ -6144,8 +6430,9 @@ for (const set of SETS) {
         },
         server,
       );
+      // Each language once in the class's own read of STXH.
       const source = server.sources[0] ?? '';
-      assert.equal(source.split(' ) TO texts.').length - 1, 2, source);
+      assert.equal(source.split("tdname = 'ZT'").length - 1, 2, source);
     });
 
     it('read-documentation: a document asked for twice, by its name or as a message, is read once', async () => {

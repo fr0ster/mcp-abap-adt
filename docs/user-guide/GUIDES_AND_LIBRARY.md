@@ -1508,20 +1508,27 @@ route refused for one text leaves the others read:
    preview, as on SAP 7.40), by `RFC_READ_TABLE` where the run's RFC destination allows it (route
    `rfc-table`), with the module's limits kept as in [background-jobs](#background-jobs) (a row of
    at most 512 characters, the fields in parts joined on the key where it refuses one; condition
-   lines of at most 72). A read the server serves and refuses does not fall to `RFC_READ_TABLE`.
-2. **The lines** by `RFC_READ_TEXT`, one call for every text, where the RFC destination allows it
-   (route `rfc`). The module answers lines only (`TEXT_LINES`: object, name, ID, language,
-   counter, paragraph format, line): the header comes from step 1.
-3. **The temporary class** (route `temporary-class`, only with `--allow-temporary-objects`): the
-   lines of each text `RFC_READ_TEXT` answered no line of, or of every text where it is not
-   allowed, by `READ_TEXT`, in one class (the server's prefix, `RST_` and 8 hex digits), deleted at
-   the end, also when a step failed. Where no table read gave the headers, the class selects
-   `STXH` for the patterns itself and reads each text's header with its lines.
+   lines of at most 72: a key whose condition is longer is left out of that read, the others
+   read). A read the server serves and refuses does not fall to `RFC_READ_TABLE`. Where no table
+   read gives a key's headers, the temporary class (step 3) selects `STXH` for it. A text `STXH`
+   counts no line of is answered with none, no route asked.
+2. **The lines** by `RFC_READ_TEXT`, one call for every text, wherever the RFC destination allows
+   it (route `rfc`), before any temporary class. The module answers lines only (`TEXT_LINES`:
+   object, name, ID, language, counter, paragraph format, line): the header comes from step 1.
+3. **The temporary class** (route `temporary-class`, only with `--allow-temporary-objects`), in
+   the server's prefix, `RST_` and 8 hex digits, deleted at the end, also when a step failed: it
+   selects `STXH` for the keys no table read gave the headers of (reading their lines with
+   `READ_TEXT` in the same class where `RFC_READ_TEXT` is not allowed), and reads with `READ_TEXT`
+   the lines of each text `RFC_READ_TEXT` answered no line of, or of every text where it is not
+   allowed. After a class that failed no other is created. A text the class ran and wrote nothing
+   of is named in `unread` as a defect of the class. Where the system has no
+   `IF_OO_ADT_CLASSRUN` (read in `SEOCLASS`; on SAP 7.40, say), the route is not served: no class is
+   created, and `unread` names it first with why.
 
-Where no table read gives the headers and no class may be created, a text named by its whole key is
-read by its lines alone, its title, creation and change named in `unread`; a pattern is named in
-`unread`. Where no route reads anything, the script says what it needs and reads nothing.
-`--init-conf` lists `RFC_READ_TABLE` and `RFC_READ_TEXT` (optional) under the script.
+Where no route gives the headers, a text named by its whole key is read by its lines alone, its
+title, creation and change named in `unread`; a pattern is named in `unread`. Where no route reads
+anything, the script says what it needs and reads nothing. `--init-conf` lists `RFC_READ_TABLE`
+and `RFC_READ_TEXT` (optional) under the script.
 
 - **`texts`**: each `{ object, name, id, language? }` — the text object (`TEXT` for a standard
   text), the text name (a `*` pattern finds every matching one; a `_` or a `%` in it is itself), the text ID (`ST` for a standard
@@ -1531,8 +1538,8 @@ read by its lines alone, its title, creation and change named in `unread`; a pat
 It returns `{ summary, data }`. `summary`: `unread` first, only where something was not read —
 each `{ what, texts?, why, how? }` (`how` the option or the allow list entry that opens a route) —;
 then `texts` and `lines` (the counts in `data`), `absent` (each text asked for by its whole key that
-was not found, with why), `routes` (each `{ route, gave, texts }`) and, where a class was created,
-`class_name`, `deleted` and `delete_failed?`. `data`: each text found `{ object, name, id, language,
+a header read, or `READ_TEXT`, found missing, with why), `routes` (each `{ route, gave, texts }`) and, where a class was created,
+`class_name` (two joined, where two ran), `deleted` and `delete_failed?`. `data`: each text found `{ object, name, id, language,
 title?, created_on?, created_by?, changed_on?, changed_by?, lines }`, sorted by its key, each line its
 paragraph format (two characters) and its text; a text whose lines were not read carries
 `lines_unread` instead. The script writes no resource of its own: the run's answer handler places

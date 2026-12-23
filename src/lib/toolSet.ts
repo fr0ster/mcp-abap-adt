@@ -143,6 +143,7 @@ import {
   type HandlerContext,
   type HandlerEntry,
   type IHandlerGroup,
+  type SapEnvironment,
   schemaOn,
 } from './handlers/interfaces';
 import { CompositeHandlersRegistry } from './handlers/registry/CompositeHandlersRegistry';
@@ -1097,13 +1098,18 @@ export interface FamilyNames {
 
 /**
  * Everything a binary of the family `tools` is can serve under any start —
- * either set, both transports, the data tools on, every system kind — and
- * the tools a server adds beside its set (resources, guides, `UseProfile`).
+ * either set, both transports (or `transport` alone), the data tools on,
+ * every system kind — and the tools a server adds beside its set
+ * (resources, guides, `UseProfile`).
  */
-function servableNames(tools: ToolSets): readonly string[] {
+function servableNames(
+  tools: ToolSets,
+  transport?: ServedTransport | undefined,
+): readonly string[] {
   const compact = familyOf(tools.rw) === 'compact';
   const context = noConnectionContext();
-  const transports: readonly ServedTransport[] = ['stdio', 'http'];
+  const transports: readonly ServedTransport[] =
+    transport === undefined ? ['stdio', 'http'] : [transport];
   return [
     ...toolNamesOf([
       ...transports.flatMap((transport) =>
@@ -1130,16 +1136,23 @@ export interface ServableTool {
   readonly readOnlyHint?: true;
   /** For a name with no definition: whether it is of the compact modify half. */
   readonly modifyHalf?: true;
+  /** Its definition's systems (`available_in`), where it is not served on every one. */
+  readonly availableIn?: readonly SapEnvironment[];
 }
 
 /**
  * Every tool `servableNames` names for the family `tools` is, each once, in
  * the order the sets list them, with its definition where one is built:
- * what the config file's action catalogue lists (`--init-conf`).
+ * what the config file's action catalogue lists (`--init-conf`) — those a
+ * binary of `transport` serves, where it is given, else those of either.
  */
-export function servableTools(tools: ToolSets): readonly ServableTool[] {
+export function servableTools(
+  tools: ToolSets,
+  transport?: ServedTransport | undefined,
+): readonly ServableTool[] {
   const context = noConnectionContext();
-  const transports: readonly ServedTransport[] = ['stdio', 'http'];
+  const transports: readonly ServedTransport[] =
+    transport === undefined ? ['stdio', 'http'] : [transport];
   const groups = [
     ...transports.flatMap((transport) =>
       [tools.ro, tools.rw].flatMap((set) =>
@@ -1159,10 +1172,13 @@ export function servableTools(tools: ToolSets): readonly ServableTool[] {
         ...(definition.readOnlyHint === true
           ? { readOnlyHint: true as const }
           : {}),
+        ...(definition.available_in === undefined
+          ? {}
+          : { availableIn: definition.available_in }),
       });
     }
   }
-  for (const name of servableNames(tools)) {
+  for (const name of servableNames(tools, transport)) {
     if (listed.has(name)) continue;
     listed.set(name, {
       name,
@@ -1182,6 +1198,8 @@ export interface CatalogueEntry {
   readonly writes: boolean;
   /** What it is, in a few words: the tool's purpose sentence, or the value's tool and kind. */
   readonly words: string;
+  /** A tool whose list entries may also name a value by its ADT code (HandlerActivate's). */
+  readonly takesAdtCode?: true;
 }
 
 /** A description's purpose sentence: the assembled one, else its first sentence without its tag. */
@@ -1198,6 +1216,14 @@ function purposeOf(description: string): string {
 }
 
 /** The values of a narrowed tool on both variants, each with the one it is on where it is on one alone. */
+/** A tool's systems as the catalogue says them: ` (cloud only)`, nothing where it is served on every one. */
+function onlyOn(availableIn: readonly SapEnvironment[] | undefined): string {
+  if (availableIn === undefined) return '';
+  const every: readonly SapEnvironment[] = ['onprem', 'cloud', 'legacy'];
+  if (every.every((system) => availableIn.includes(system))) return '';
+  return ` (${availableIn.join(' and ')} only)`;
+}
+
 function valuesOnBoth(
   values: (variant: ProjectionVariant) => readonly string[],
 ): readonly { readonly value: string; readonly only?: ProjectionVariant }[] {
@@ -1221,8 +1247,11 @@ function valuesOnBoth(
  * definition is neither tagged `[read-only]` nor marked `readOnlyHint`; a
  * name with no definition writes where it is of the compact modify half.
  */
-export function actionCatalogue(tools: ToolSets): readonly CatalogueEntry[] {
-  return servableTools(tools).flatMap((tool) => {
+export function actionCatalogue(
+  tools: ToolSets,
+  transport?: ServedTransport | undefined,
+): readonly CatalogueEntry[] {
+  return servableTools(tools, transport).flatMap((tool) => {
     const writes =
       tool.description === undefined
         ? tool.modifyHalf === true
@@ -1231,13 +1260,14 @@ export function actionCatalogue(tools: ToolSets): readonly CatalogueEntry[] {
     const head: CatalogueEntry = {
       text: tool.name,
       writes,
-      words:
-        tool.description === undefined
-          ? tool.name
-          : purposeOf(tool.description),
+      words: `${
+        tool.description === undefined ? tool.name : purposeOf(tool.description)
+      }${onlyOn(tool.availableIn)}`,
     };
     const narrowing = NARROWINGS.get(tool.name);
     if (narrowing === undefined) return [head];
+    const byCode =
+      narrowing.codes !== undefined || narrowing.codeOf !== undefined;
     const values = valuesOnBoth((variant) => narrowing.values(variant)).map(
       ({ value, only }): CatalogueEntry => ({
         text: `${tool.name}.${value}`,
@@ -1257,7 +1287,11 @@ export function actionCatalogue(tools: ToolSets): readonly CatalogueEntry[] {
           words: `${tool.name}, action ${action}`,
         }),
       );
-    return [head, ...values, ...actions];
+    return [
+      byCode ? { ...head, takesAdtCode: true as const } : head,
+      ...values,
+      ...actions,
+    ];
   });
 }
 

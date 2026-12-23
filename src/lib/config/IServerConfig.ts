@@ -122,6 +122,20 @@ export interface IServerConfig {
   resourceMaxMb?: number | undefined;
 
   /**
+   * The directory of the global resources (`--resource-dir`,
+   * `MCP_RESOURCE_DIR`, `resources.dir`). Absent: none.
+   */
+  resourceDir?: string | undefined;
+  /** The form `resourceDir` came from, for the start's fault. */
+  resourceDirSource?: string | undefined;
+
+  /**
+   * The directory of the operator's scripts (`--script-dir`,
+   * `MCP_SCRIPT_DIR`, `resources.script-dir`). Absent: none.
+   */
+  scriptDir?: string | undefined;
+
+  /**
    * How many tool calls one script run has in flight at once
    * (`--script-parallel-calls`, `MCP_SCRIPT_PARALLEL_CALLS`,
    * `script-runs.parallel-calls`): a whole number from 1. Absent: 16.

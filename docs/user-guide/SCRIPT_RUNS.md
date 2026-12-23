@@ -120,7 +120,7 @@ bytes of its text and description together (since 26.6.0; the text alone before)
 `resources.max-mb`), a whole number of MiB of at least 4. A larger write is refused
 `resource_too_large`, naming the bound and the setting.
 
-**`MCP_RESOURCE_DIR`** is recommended for stdio or a single-user container only, and advised
+**`MCP_RESOURCE_DIR`** (also `--resource-dir`, YAML `resources.dir`) is recommended for stdio or a single-user container only, and advised
 against for an HTTP server reachable by several users: naming it shares the resources in
 it, and the authority to discard them, with every caller who can reach the server. The server
 accepts it on every transport. Point it at a private directory. At start the server creates the
@@ -150,7 +150,7 @@ global resources and operator scripts, `ListResources` and `DiscardResource` glo
 only, and `WriteResource` and `WriteScript` are refused `long_session_required` — open a long session first
 (`SessionOpen`). On stdio every call is inside its long session.
 
-Set `MCP_SCRIPT_DIR` to a directory managed by the server operator and place a UTF-8
+Set `MCP_SCRIPT_DIR` (also `--script-dir`, YAML `resources.script-dir`) to a directory managed by the server operator and place a UTF-8
 `.js` file such as `analyze.js` directly in it. Read or run it using
 `mcp-abap://scripts/analyze.js`. Encode spaces as `%20` in the URI.
 The server reads the file on each access. These files are shared with authenticated

@@ -41,7 +41,7 @@ The answer gives its `uri` and its `scope`. There is no file to edit by hand: th
 | `session` | in memory, until its long session ends | that session alone |
 | `global` | in the directory `MCP_RESOURCE_DIR` names, across restarts | every caller who can reach the server |
 
-`global` is offered only where the operator set `MCP_RESOURCE_DIR`, and is then what the server chooses for the three;
+`global` is offered only where the operator set `MCP_RESOURCE_DIR` (`--resource-dir`, YAML `resources.dir`), and is then what the server chooses for the three;
 elsewhere it chooses `session` and refuses `global`. Read
 [Scopes](SCRIPT_RUNS.md#resources-for-scripts) before you set it on a server of several users. Over Streamable HTTP a
 write needs a long session (`SessionOpen`, compact `HandlerSession`).

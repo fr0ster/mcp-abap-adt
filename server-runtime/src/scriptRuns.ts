@@ -6,6 +6,7 @@
  * every child the owner holds.
  */
 
+import { RESOURCE_DIR_ENV } from '@mcp-abap-adt/lib/config';
 import type {
   IResourceStore,
   ScriptRunOwner,
@@ -38,10 +39,17 @@ export const SCRIPT_RUNS_NOT_INSTALLED_LINE =
   "[MCP] script runs: the runner's packages could not be found where Node finds them: the script-run tools are not served";
 
 /**
- * The fault of a start whose `MCP_RESOURCE_DIR` names a directory the
- * resource store cannot use (spec §3.4). Fixed words: no path.
+ * The fault of a start whose resource directory (`--resource-dir`,
+ * `MCP_RESOURCE_DIR`, `resources.dir`) names a directory the resource
+ * store cannot use (spec §3.4), naming the form it came from. Fixed words:
+ * no path.
  */
-export const RESOURCE_DIRECTORY_FAULT = `MCP_RESOURCE_DIR: ${RESOURCE_DIRECTORY_REFUSAL_WORDS}`;
+export function resourceDirectoryFault(form = RESOURCE_DIR_ENV): string {
+  return `${form}: ${RESOURCE_DIRECTORY_REFUSAL_WORDS}`;
+}
+
+/** The fault of a resource directory given in `MCP_RESOURCE_DIR`. */
+export const RESOURCE_DIRECTORY_FAULT = resourceDirectoryFault();
 
 /** What a launcher's start reads for the resource store. */
 export interface LauncherResourceSettings {
@@ -57,6 +65,12 @@ export interface LauncherResourceSettings {
   readonly answerMaxKb?: number | undefined;
   /** The config file's `rfc.allow` (`readRfcAllow`); absent, no function module is called. */
   readonly rfcModules?: readonly string[] | undefined;
+  /** `--resource-dir` / `MCP_RESOURCE_DIR` / YAML `resources.dir`; absent, no global resources. */
+  readonly directory?: string | undefined;
+  /** The form `directory` came from, for its fault; absent, `MCP_RESOURCE_DIR`. */
+  readonly directorySource?: string | undefined;
+  /** `--script-dir` / `MCP_SCRIPT_DIR` / YAML `resources.script-dir`; absent, no operator scripts. */
+  readonly scriptDirectory?: string | undefined;
 }
 
 /** What a launch keeps resources and runs scripts with. */
@@ -80,8 +94,8 @@ export interface LauncherOwnStore {
 }
 
 /**
- * The process's resource store, built from `MCP_RESOURCE_DIR`,
- * `MCP_SCRIPT_DIR` and `settings`, and its owner of script runs where
+ * The process's resource store, built from `settings` — the resource
+ * directory and the operator scripts' among them — and its owner of script runs where
  * `toolSet` serves them; the `fault` where the resource directory cannot
  * be used: the launcher then stops its start, telling it with the others. No
  * owner where the set serves none, where the running Node cannot launch the
@@ -96,8 +110,7 @@ export function launcherResources(
   stderr: (line: string) => void,
   settings: LauncherResourceSettings = {},
 ): LauncherResources | { readonly fault: string } {
-  const { maxMegabytes } = settings;
-  const directory = process.env.MCP_RESOURCE_DIR;
+  const { maxMegabytes, directory } = settings;
   // Nothing could be written: a directory not there yet holds nothing
   // and is not made.
   if (!toolSet.scriptRuns && resourceDirectoryMissing(directory)) {
@@ -107,12 +120,12 @@ export function launcherResources(
   try {
     store = standaloneResourceStore({
       directory,
-      scriptDirectory: process.env.MCP_SCRIPT_DIR,
+      scriptDirectory: settings.scriptDirectory,
       maxMegabytes,
     });
   } catch (error) {
     if (!(error instanceof ResourceDirectoryRefusal)) throw error;
-    return { fault: RESOURCE_DIRECTORY_FAULT };
+    return { fault: resourceDirectoryFault(settings.directorySource) };
   }
   // The RFC allow list, read with the configuration (`rfc.allow`).
   const scriptRuns = toolSet.scriptRuns

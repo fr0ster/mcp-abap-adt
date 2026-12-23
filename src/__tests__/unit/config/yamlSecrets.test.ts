@@ -13,6 +13,14 @@ import {
   type YamlConfig,
 } from '../../../lib/config/yamlConfig';
 
+/** The text with every setting stated: "# " taken off each line that has it. */
+function stated(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => (line.startsWith('# ') ? line.slice(2) : line))
+    .join('\n');
+}
+
 /** A table of lib's shared rows: the secret check holds for every binary's. */
 const TABLE: ParameterTable = {
   program: 'any-binary',
@@ -59,7 +67,7 @@ describe('YAML holds configuration, never a secret or the session', () => {
   });
 
   it('passes the generated template and the file-path TLS keys', () => {
-    const template = load(generateYamlConfigTemplate()) as YamlConfig;
+    const template = load(stated(generateYamlConfigTemplate())) as YamlConfig;
     assert.deepStrictEqual(validateYamlConfig(template).errors, []);
     assert.equal(
       errorsFor({

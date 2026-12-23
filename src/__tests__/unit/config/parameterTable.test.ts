@@ -11,12 +11,12 @@ import { load } from 'js-yaml';
 import {
   ParameterRefusal,
   type ParameterTable,
-  parametersTemplate,
   readParameters,
   tlsConfigOf,
   tlsRows,
   validateYamlParameters,
 } from '../../../lib/config/authParameters';
+import { parametersTemplate } from '../../../lib/config/initConf';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
 import { assertThrows } from '../../helpers/assertions';
 
@@ -174,8 +174,17 @@ describe("a row's own reader", () => {
 });
 
 describe('the template', () => {
-  it('nests dotted keys and validates clean', () => {
-    const parsed = load(parametersTemplate(TABLE)) as YamlConfig;
+  it('is the --init-conf file: it states nothing; stated, it nests dotted keys and validates clean', () => {
+    const text = parametersTemplate(TABLE, 'conf.yaml');
+    for (const line of text.split('\n')) {
+      assert.ok(line === '' || line.startsWith('#'), line);
+    }
+    assert.ok(text.includes('## Start: test-binary --conf conf.yaml'));
+    const stated = text
+      .split('\n')
+      .map((line) => (line.startsWith('# ') ? line.slice(2) : line))
+      .join('\n');
+    const parsed = load(stated) as YamlConfig;
     assert.deepStrictEqual(parsed, {
       x: { hosts: null, deep: { port: 4000 } },
     });

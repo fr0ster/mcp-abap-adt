@@ -6,7 +6,11 @@ import {
   refuseUnreadArguments,
   type YamlCheck,
 } from './authParameters.js';
-import { readConfigFile, type YamlConfig } from './yamlConfig.js';
+import {
+  type ConfTemplate,
+  readConfigFile,
+  type YamlConfig,
+} from './yamlConfig.js';
 
 /** The process's edges a binary's start reports through. */
 export interface StartupEdges {
@@ -18,7 +22,8 @@ export interface StartupEdges {
 /**
  * A binary's configuration, read by its own table: every argument checked
  * against it (an unknown, positional or repeated one refused), `--conf` first (a missing
- * file gets the table's template, and the start ends `0`), then every row. A
+ * file gets `template`'s text — the binary's `--init-conf` file — else the
+ * table's template, and the start ends `0`), then every row. A
  * refusal — a removed parameter, an invalid value, a refused config file —
  * is reported in its words and ends the start `1`; undefined is returned
  * then, and the launcher stops. `check`: what of the config file `read`
@@ -36,11 +41,12 @@ export function readStartupConfig<T>(
   ) => T,
   check?: YamlCheck,
   folder?: (() => string) | undefined,
+  template?: ConfTemplate | undefined,
 ): T | undefined {
   try {
     // Every argument is read, or the start ends naming the one that is not.
     refuseUnreadArguments(table, argv);
-    const file = readConfigFile(table, argv, check, folder);
+    const file = readConfigFile(table, argv, check, folder, template);
     if (file.template) {
       edges.stderr(
         '[MCP-CONFIG] Template generated. Edit it and rerun with --conf.',

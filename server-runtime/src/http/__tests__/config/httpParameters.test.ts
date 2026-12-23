@@ -28,6 +28,14 @@ import { HTTP_PARAMETERS, readHttpConfig } from '../../config/httpParameters';
 import { httpHelp, main } from '../../launcher';
 import { StreamableHttpServer } from '../../StreamableHttpServer';
 
+/** The text with every setting stated: "# " taken off each line that has it. */
+function stated(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => (line.startsWith('# ') ? line.slice(2) : line))
+    .join('\n');
+}
+
 const HTTP_SENTENCE =
   '`--transport` is gone: `mcp-abap-adt-http` serves Streamable HTTP; for stdio run `mcp-abap-adt`';
 // SSE was removed in 26.6.0: its options name the Streamable HTTP binary.
@@ -483,7 +491,8 @@ describe('every removed parameter stops http with its words', () => {
 });
 
 describe('the YAML template and validation come from the table', () => {
-  const template = generateYamlConfigTemplate(HTTP_PARAMETERS);
+  // Written commented out; stated whole, it is the template of 26.5.
+  const template = stated(generateYamlConfigTemplate(HTTP_PARAMETERS));
   const parsed = load(template) as YamlConfig;
 
   it('the template is valid and sets only defaults', () => {
@@ -508,6 +517,7 @@ describe('the YAML template and validation come from the table', () => {
         'guides',
         'http',
         'profile',
+        'profiles',
         'protocol',
         'read-buffer',
         'requests',
@@ -554,6 +564,7 @@ describe('the YAML template and validation come from the table', () => {
         'enable-dns-protection',
         'host',
         'json-response',
+        'path',
         'port',
         'tls',
       ].sort(),
@@ -587,7 +598,27 @@ describe('the YAML template and validation come from the table', () => {
       const { exits, served } = await start([`--conf=${file}`]);
       assert.deepStrictEqual(exits, [0]);
       assert.equal(served, 0);
-      assert.equal(fs.readFileSync(file, 'utf8'), template);
+      // The --init-conf file, written for that path: it states nothing.
+      const text = fs.readFileSync(file, 'utf8');
+      // Written by the binary's own writer, which names its version (the
+      // table alone writes none).
+      assert.ok(
+        text.startsWith(
+          `## mcp-abap-adt-http 0.0.0-test: the configuration written by --conf ${file}.\n`,
+        ),
+        text.split('\n')[0],
+      );
+      assert.ok(
+        text.includes(`\n## Start: mcp-abap-adt-http --conf ${file}\n`),
+      );
+      for (const line of text.split('\n')) {
+        assert.ok(line === '' || line.startsWith('#'), line);
+      }
+      assert.deepStrictEqual(
+        validateYamlConfig(HTTP_PARAMETERS, load(stated(text)) as YamlConfig)
+          .errors,
+        [],
+      );
     });
 
     it('a file with a destination key stops the start with its words', async () => {

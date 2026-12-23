@@ -35,6 +35,7 @@ import {
   READ_BUFFER_ROW,
   READ_ONLY_HINT_ROW,
   REQUESTS_IN_FLIGHT_ROW,
+  RESOURCE_DIR_ROW,
   RESOURCE_MAX_MB_ROW,
   type RemovedParameter,
   RFC_MAPPING,
@@ -44,6 +45,7 @@ import {
   readParameters,
   readRfcAllow,
   SCRIPT_ANSWER_MAX_KB_ROW,
+  SCRIPT_DIR_ROW,
   SCRIPT_LIBRARY_ROW,
   SCRIPT_NESTING_DEPTH_ROW,
   SCRIPT_PARALLEL_CALLS_ROW,
@@ -97,7 +99,7 @@ export const CORE_ROWS: readonly Parameter[] = [
     yaml: 'mcp',
     kind: 'string',
     section: DESTINATION,
-    help: 'Default destination name (stores under the auth-broker path). Example: TRIAL',
+    help: 'The destination this start serves: a stored destination by name, its service key or session under the auth-broker path (service-keys/, sessions/). One start serves one destination: --mcp, or the env file (--env or --env-path), never both; for several systems, one config and one process each',
   },
   {
     key: 'envDestination',
@@ -105,7 +107,7 @@ export const CORE_ROWS: readonly Parameter[] = [
     yaml: 'env',
     kind: 'string',
     section: DESTINATION,
-    help: 'Env file by destination name (resolved to sessions/<name>.env)',
+    help: 'The destination this start serves, as an env file by destination name (resolved to sessions/<name>.env). Excludes --mcp and --env-path',
   },
   {
     key: 'envPath',
@@ -114,7 +116,7 @@ export const CORE_ROWS: readonly Parameter[] = [
     yaml: 'env-path',
     kind: 'string',
     section: DESTINATION,
-    help: 'Env file by explicit path (or a file name relative to the working directory)',
+    help: 'The destination this start serves, as an env file by explicit path (or a file name relative to the working directory). Excludes --mcp and --env',
   },
   {
     key: 'authBrokerPath',
@@ -123,7 +125,7 @@ export const CORE_ROWS: readonly Parameter[] = [
     yaml: 'auth-broker-path',
     kind: 'string',
     section: DESTINATION,
-    help: "The stores' base directory (default: the platform paths)",
+    help: "The stores' base directory, which holds service-keys/, sessions/ and conf/ (default: the platform paths). --conf @<name> looks for conf/<name>.yaml in the folder given by --auth-broker-path on the command line or AUTH_BROKER_PATH, never by this key: the file is found before it is read",
   },
   {
     key: 'unsafe',
@@ -213,14 +215,16 @@ export const CORE_ROWS: readonly Parameter[] = [
 const DESTINATION_KEY_HELP: Readonly<Record<DestinationKey, string>> = {
   ashost:
     'RFC: the application server host; with --sysnr, the application-server address',
-  sysnr: 'RFC: the system number of the application server (two digits)',
+  sysnr:
+    'RFC: the system number of the application server (two digits). In YAML quote it ("00"): unquoted, YAML reads digits as a number and drops their leading zeros',
   mshost:
     'RFC: the message server host; with --msserv or --sysid and --group, the message-server address',
   msserv: 'RFC: the message server service (name or port)',
   sysid: 'RFC: the system id, which names the message server service',
   group: 'RFC: the logon group of the message server, required with --mshost',
   saprouter: 'RFC: the SAProuter string, with either address',
-  client: 'The SAP client; required over RFC',
+  client:
+    'The SAP client; required over RFC. In YAML quote it ("001"): unquoted, YAML reads digits as a number and drops their leading zeros',
   language:
     'The logon language (RFC, required) and the master language of created objects',
 };
@@ -434,6 +438,7 @@ export function coreParameters(
 ): ParameterTable {
   return {
     program,
+    served: 'stdio',
     rows: [
       CONF_ROW,
       SYSTEM_TYPE_ROW,
@@ -447,6 +452,8 @@ export function coreParameters(
       READ_BUFFER_ROW,
       READ_BUFFER_MB_ROW,
       RESOURCE_MAX_MB_ROW,
+      RESOURCE_DIR_ROW,
+      SCRIPT_DIR_ROW,
       SCRIPT_PARALLEL_CALLS_ROW,
       SCRIPT_RUNS_PARALLEL_ROW,
       SCRIPT_NESTING_DEPTH_ROW,
@@ -676,6 +683,9 @@ export function readCoreConfig(
     requestsInFlight: numberValue(values.requestsInFlight),
     readBuffer: readBufferSettings(table, values, argv, env, yaml),
     resourceMaxMb: numberValue(values.resourceMaxMb),
+    resourceDir: textValue(values.resourceDir),
+    resourceDirSource: source('resourceDir'),
+    scriptDir: textValue(values.scriptDir),
     scriptParallelCalls: numberValue(values.scriptParallelCalls),
     scriptRunsParallel: numberValue(values.scriptRunsParallel),
     scriptNestingDepth: numberValue(values.scriptNestingDepth),

@@ -23,6 +23,7 @@ import {
   type ParameterTable,
   type ParameterValue,
 } from './authParameters.js';
+import type { ServedTransport } from './binaries.js';
 import { RFC_ALLOW_KEY, RFC_YAML } from './rfcAllow.js';
 
 /** The sections of the config file, in order. */
@@ -38,7 +39,7 @@ export const CONF_SECTIONS = [
 /** One section of the config file. */
 export type ConfSection = (typeof CONF_SECTIONS)[number];
 
-/** What each section holds, in its header. */
+/** What each section holds, in its header; `connection` by the binary's transport. */
 const SECTION_WORDS: { readonly [S in ConfSection]: string } = {
   connection: 'the SAP system, the destination and the logon',
   server: 'the transport, its limits and the answers',
@@ -46,8 +47,19 @@ const SECTION_WORDS: { readonly [S in ConfSection]: string } = {
   restrictions:
     'what the server serves: actions, packages, requests and tables',
   rfc: 'the function modules scripts may call over RFC',
-  scripts: 'script runs and the script library',
+  scripts: 'script runs, the script library and the resources',
 };
+
+/** The words of a section's header for a binary of `served`. */
+function sectionWords(
+  section: ConfSection,
+  served: ServedTransport | undefined,
+): string {
+  if (section === 'connection' && served === 'http') {
+    return "the kind of SAP system; the system itself comes with each request's x-sap-* headers";
+  }
+  return SECTION_WORDS[section];
+}
 
 /**
  * The section of each top-level key of a config file. A key of a table
@@ -132,22 +144,160 @@ export interface ConfLibraryScript {
   readonly tables: readonly string[];
 }
 
+/**
+ * How the config file came to be, which is how a start names it:
+ * `--init-conf <name>` into `conf/` of the folder of the stores — `folder`
+ * where that is not the platform's, so the start line names it too — or
+ * `--conf <path>` where no file was.
+ */
+export type ConfWritten =
+  | {
+      readonly by: 'init-conf';
+      /** The config's name: what `--conf @<name>` names. */
+      readonly name: string;
+      /** The folder it was written into, given by `--auth-broker-path` or `AUTH_BROKER_PATH`. */
+      readonly folder?: string | undefined;
+    }
+  | {
+      readonly by: 'conf';
+      /** The path `--conf` named. */
+      readonly path: string;
+    };
+
 /** What the config file is written from. */
 export interface InitConfSource {
   readonly table: ParameterTable;
+  /** The binary's version; empty where it is not known. */
   readonly version: string;
-  /** The config's name: what `--conf @<name>` names. */
-  readonly name: string;
+  readonly written: ConfWritten;
   /** The binary's action catalogue (`actionCatalogue`). */
   readonly catalogue: readonly CatalogueEntry[];
   /** The shipped library's scripts. */
   readonly library: readonly ConfLibraryScript[];
 }
 
-/** The first sentence of `text`: up to the first `. `, else all of it. */
-function firstSentence(text: string): string {
-  const end = text.indexOf('. ');
-  return end === -1 ? text : text.slice(0, end + 1);
+/** The CLI form of the folder of the stores, where a binary reads one. */
+const AUTH_BROKER_PATH_CLI = '--auth-broker-path';
+/** Its environment form, which every binary's `--conf @<name>` reads. */
+const AUTH_BROKER_PATH_ENV = 'AUTH_BROKER_PATH';
+
+/** A value as a start line writes it: in double quotes where it holds a space. */
+function shellWord(value: string): string {
+  return value.includes(' ') ? `"${value}"` : value;
+}
+
+/**
+ * How a start names the file: `--conf <path>`, or `--conf @<name>` with the
+ * folder too where it is not the platform's — by `--auth-broker-path` where
+ * the binary reads it, else by `AUTH_BROKER_PATH`.
+ */
+export function confStartCommand(
+  table: ParameterTable,
+  written: ConfWritten,
+): string {
+  if (written.by === 'conf') {
+    return `${table.program} --conf ${shellWord(written.path)}`;
+  }
+  const named = `${table.program} --conf @${written.name}`;
+  if (written.folder === undefined) return named;
+  const readsCli = table.rows.some((row) => row.cli === AUTH_BROKER_PATH_CLI);
+  return readsCli
+    ? `${named} ${AUTH_BROKER_PATH_CLI} ${shellWord(written.folder)}`
+    : `${named}, with ${AUTH_BROKER_PATH_ENV}=${shellWord(written.folder)} in the environment`;
+}
+
+/** The header's words on where the SAP system and its secrets come from. */
+function systemWords(served: ServedTransport | undefined): readonly string[] {
+  if (served === 'stdio') {
+    return [
+      'One start serves one destination: mcp, or the env file (env or env-path), never',
+      'both. For several systems: one config and one process each.',
+      'Secrets and sessions live in .env files, service keys and sessions/, never here:',
+      'a key that looks like a secret is refused.',
+    ];
+  }
+  if (served === 'http') {
+    return [
+      'The SAP system comes with each request, in its x-sap-* headers: x-sap-url, and',
+      'x-sap-jwt-token or x-sap-login and x-sap-password (x-sap-client and the system',
+      'context beside them). One server serves any system a request names; nothing here',
+      'names or stores one, and a key that looks like a secret is refused.',
+    ];
+  }
+  return [
+    'Secrets never live here: a key that looks like a secret is refused.',
+  ];
+}
+
+/** A switch read only from the environment: its name and what it does. */
+interface EnvironmentSwitch {
+  readonly name: string;
+  readonly words: string;
+  /** Read by the stdio binaries only. */
+  readonly stdioOnly?: true;
+}
+
+/** The debug and log switches: environment only, no key here. */
+const ENVIRONMENT_SWITCHES: readonly EnvironmentSwitch[] = [
+  {
+    name: 'DEBUG_HTTP_WIRE',
+    words:
+      'true: every HTTP exchange with SAP on stderr, header values redacted.',
+  },
+  {
+    name: 'DEBUG_HTTP_BODY_CHARS',
+    words:
+      'How much of each body DEBUG_HTTP_WIRE prints: default 2000, 0 the size alone, Infinity all.',
+  },
+  {
+    name: 'DEBUG_RFC_WIRE',
+    words: 'true: every RFC call on stderr, the twin of DEBUG_HTTP_WIRE.',
+    stdioOnly: true,
+  },
+  {
+    name: 'DEBUG_RFC_BODY_CHARS',
+    words:
+      'How much of each RFC payload DEBUG_RFC_WIRE prints, as DEBUG_HTTP_BODY_CHARS.',
+    stdioOnly: true,
+  },
+  {
+    name: 'DEBUG_CONNECTORS',
+    words:
+      "true: the connection's debug lines (sessions, CSRF token) on stderr.",
+  },
+  {
+    name: 'DEBUG_CONNECTION_MANAGER',
+    words: "true: the connection manager's debug lines on stderr.",
+  },
+  {
+    name: 'DEBUG_AUTH_LOG',
+    words: "true: the auth broker's debug lines on stderr.",
+    stdioOnly: true,
+  },
+  {
+    name: 'HANDLER_LOG_SILENT',
+    words: 'true: no handler log line at all.',
+  },
+];
+
+/** The widest line of the file's explanations, its `# ` and indentation included. */
+const NOTE_WIDTH = 88;
+
+/** `text` in lines of words, none wider than `width` unless one word is. */
+function wrapWords(text: string, width: number): readonly string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    if (word.length === 0) continue;
+    if (line.length > 0 && line.length + 1 + word.length > width) {
+      out.push(line);
+      line = word;
+    } else {
+      line = line.length > 0 ? `${line} ${word}` : word;
+    }
+  }
+  if (line.length > 0) out.push(line);
+  return out;
 }
 
 /** A YAML scalar of a row's default, after `: `; empty where none is written. */
@@ -160,16 +310,23 @@ function settingValue(p: Parameter): string {
   return ` ${String(value)}`;
 }
 
-/** The comment of a row: its help's first sentence, its values and its other forms. */
+/** The comment of a row: its whole help, its values and its other forms. */
 function rowWords(p: Parameter): string {
   const values = p.values === undefined ? '' : ` (${p.values.join(' | ')})`;
-  const forms = [p.cli, ...(p.env === undefined ? [] : [p.env])].join(', ');
-  const sentence = firstSentence(p.help);
-  const body = sentence.endsWith('.') ? sentence.slice(0, -1) : sentence;
+  const forms = [
+    p.cli,
+    ...(p.cliAliases ?? []),
+    ...(p.env === undefined ? [] : [p.env]),
+  ].join(', ');
+  const help = p.help.trim();
+  const body = help.endsWith('.') ? help.slice(0, -1) : help;
   return `${body}${values}. Also: ${forms}.`;
 }
 
-/** Lines as written: a setting (`# ` before it) or an explanation (`#` and its indentation before `# `). */
+/**
+ * Lines as written: a setting (`# ` before it) or an explanation (`#` and
+ * its indentation before `# `), wrapped over as many lines as it takes.
+ */
 interface Lines {
   setting(depth: number, text: string): void;
   note(depth: number, text: string): void;
@@ -183,7 +340,12 @@ function lines(): Lines {
   return {
     all,
     setting: (depth, text) => all.push(`# ${pad(depth)}${text}`),
-    note: (depth, text) => all.push(`# ${pad(depth)}# ${text}`),
+    note: (depth, text) => {
+      const prefix = `# ${pad(depth)}# `;
+      for (const line of wrapWords(text, NOTE_WIDTH - prefix.length)) {
+        all.push(`${prefix}${line}`);
+      }
+    },
     raw: (text) => all.push(text),
   };
 }
@@ -266,19 +428,23 @@ function writeNode(
   }
 }
 
-/** The text `--init-conf <name>` writes for `source`. */
+/** The text `--init-conf <name>` — and `--conf <path>` where no file is — writes for `source`. */
 export function initConfText(source: InitConfSource): string {
-  const { table } = source;
+  const { table, written } = source;
   const program = table.program;
+  const served = table.served;
   const out = lines();
+  const binary =
+    source.version === '' ? program : `${program} ${source.version}`;
   for (const text of [
-    `${program} ${source.version}: the configuration "${source.name}", written by --init-conf ${source.name}.`,
+    written.by === 'init-conf'
+      ? `${binary}: the configuration "${written.name}", written by --init-conf ${written.name}.`
+      : `${binary}: the configuration written by --conf ${written.path}.`,
     'Every setting is commented out: remove "# " before a line to state it; a nested',
     'key needs its parent stated too. A line "##", or "#" and then "#", explains.',
-    `Start: ${program} --conf @${source.name}`,
+    `Start: ${confStartCommand(table, written)}`,
     'The command line wins over the environment, which wins over this file.',
-    'Secrets and sessions live in .env files and sessions/, never here: a key that',
-    'looks like a secret is refused.',
+    ...systemWords(served),
     '(w): it changes the ABAP system. A tool is marked by its own definition, and its',
     'values and actions take its mark; a function module is marked where its script',
     'declares it writing.',
@@ -324,13 +490,26 @@ export function initConfText(source: InitConfSource): string {
     if (!topOrder.includes(key)) topOrder.push(key);
   }
   const tableEntries = byScript(source.library, (script) => script.tables);
+  const writing = source.catalogue.some((each) => each.writes);
   const lists: ListLines = new Map<
     string,
     readonly (readonly [string, string])[]
   >([
     [
       'restrictions.allow-actions',
-      catalogueLines(source.catalogue).map((text) => ['entry', text] as const),
+      [
+        ...(writing
+          ? [
+              [
+                'note',
+                'Under set: ro (the default) an entry marked (w) matches nothing: no tool that changes the system is served, and the start names those entries in a notice. State set: rw to serve them.',
+              ] as const,
+            ]
+          : []),
+        ...catalogueLines(source.catalogue).map(
+          (text) => ['entry', text] as const,
+        ),
+      ],
     ],
     [
       'restrictions.allowed-tables',
@@ -350,7 +529,7 @@ export function initConfText(source: InitConfSource): string {
     if (keys.length === 0) continue;
     out.raw('');
     out.raw(
-      `## ---- ${section}${section === 'other' ? '' : `: ${SECTION_WORDS[section]}`} ----`,
+      `## ---- ${section}${section === 'other' ? '' : `: ${sectionWords(section, served)}`} ----`,
     );
     for (const key of keys) {
       out.raw('');
@@ -362,20 +541,53 @@ export function initConfText(source: InitConfSource): string {
       } else if (node !== undefined) {
         out.setting(0, `${key}:`);
         if (key === 'restrictions') {
-          out.note(
-            1,
-            'deny-actions and script-only-actions take the names listed under allow-actions, and Prefix*, * and Tool.prefix*; HandlerActivate and HandlerGet also take a value by its ADT code.',
-          );
+          out.note(1, restrictionsWords(source.catalogue));
         }
         writeNode(out, node, 1, key, lists);
       } else if (key === RFC_YAML) {
         writeRfc(out, source.library);
       } else {
-        writeProfiles(out, key);
+        writeProfiles(out, key, source.catalogue);
       }
     }
   }
+  writeEnvironmentOnly(out, served);
   return `${out.all.join('\n')}\n`;
+}
+
+/** The restrictions' note: what the lists take, the tools that also take an ADT code named where the family has them. */
+function restrictionsWords(catalogue: readonly CatalogueEntry[]): string {
+  const byCode = catalogue
+    .filter((each) => each.takesAdtCode === true)
+    .map((each) => each.text);
+  const codes =
+    byCode.length === 0
+      ? ''
+      : ` ${joinNames(byCode)} also ${byCode.length === 1 ? 'takes' : 'take'} a value by its ADT code.`;
+  return `deny-actions and script-only-actions take the names listed under allow-actions, and Prefix*, * and Tool.prefix*.${codes}`;
+}
+
+/** `a`, `a and b`, `a, b and c`. */
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** The section of the switches read only from the environment: one line each. */
+function writeEnvironmentOnly(
+  out: Lines,
+  served: ServedTransport | undefined,
+): void {
+  const switches = ENVIRONMENT_SWITCHES.filter(
+    (each) => served === 'stdio' || each.stdioOnly !== true,
+  );
+  out.raw('');
+  out.raw(
+    '## ---- environment only: debug and log switches, read from the environment, no key here ----',
+  );
+  for (const each of switches) {
+    out.raw(`##   ${each.name}: ${each.words}`);
+  }
 }
 
 /** The `rfc` section: `allow`, the modules each script declares, under its name. */
@@ -398,17 +610,48 @@ function writeRfc(out: Lines, library: readonly ConfLibraryScript[]): void {
   }
 }
 
-/** A mapping of own profiles: its key and the shape of one, explained. */
-function writeProfiles(out: Lines, key: string): void {
+/**
+ * A mapping of own profiles: its key and one of them, its entry a tool of
+ * this binary's family that changes nothing — so stating the example
+ * starts on every binary.
+ */
+function writeProfiles(
+  out: Lines,
+  key: string,
+  catalogue: readonly CatalogueEntry[],
+): void {
   out.note(
     0,
-    'Your own tool profiles, each a name holding allow-actions (the names listed under restrictions.allow-actions) and an optional purpose:',
+    'Your own tool profiles, each a name holding allow-actions (the names listed under restrictions.allow-actions) and an optional purpose; profile: <name> selects one.',
   );
   out.setting(0, `${key}:`);
-  out.note(1, 'my-profile:');
-  out.note(1, '  purpose: What the profile is for, in one sentence.');
-  out.note(1, '  allow-actions:');
-  out.note(1, '    - GetClass');
+  const example = catalogue.find(
+    (each) => !each.writes && !each.text.includes('.'),
+  );
+  if (example === undefined) return;
+  out.setting(1, 'my-profile:');
+  out.setting(2, 'purpose: What the profile is for, in one sentence.');
+  out.setting(2, 'allow-actions:');
+  out.setting(3, `- ${example.text}`);
+}
+
+/**
+ * The `--conf` template of `table`: the same file `--init-conf` writes
+ * (`initConfText`), for the path `--conf` named, without a catalogue or the
+ * script library where the caller has neither.
+ */
+export function parametersTemplate(
+  table: ParameterTable,
+  path = '<this file>',
+  version = '',
+): string {
+  return initConfText({
+    table,
+    version,
+    written: { by: 'conf', path },
+    catalogue: [],
+    library: [],
+  });
 }
 
 /** The characters a config name takes: letters, digits, `-` and `_`. */

@@ -143,10 +143,12 @@ for (const binary of BINARIES) {
       assert.ok(rest.includes(`env: ${ENV}, yaml: ${YAML}`));
     });
 
-    it('is stated false in the generated --conf template', () => {
+    it('is written false, commented out, in the generated --conf template', () => {
       const template = generateYamlConfigTemplate(binary.table);
       assert.ok(
-        template.split('\n').some((line) => line.startsWith(`${YAML}: false`)),
+        template
+          .split('\n')
+          .some((line) => line.startsWith(`# ${YAML}: false`)),
         'the template does not state the flag false',
       );
     });

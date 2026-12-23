@@ -973,12 +973,12 @@ Inline comments are not parsed, so keep comments on separate lines.
 
 When `--mcp=<destination>` is specified, automatic fallback loading of `./.env` is skipped.
 
-For script resource persistence, set the process variable `MCP_RESOURCE_DIR` to a private
+For script resource persistence, set `MCP_RESOURCE_DIR` (`--resource-dir`, YAML `resources.dir`) to a private
 directory: its resources are global, read, listed and discarded by every caller who can reach the
 server, so it is recommended for stdio or a single-user container only; `WriteResource` then
 offers the scopes `session` and `global`, `session` alone without it. `MCP_RESOURCE_MAX_MB`
 (`--resource-max-mb`, YAML `resources.max-mb`, at least 4, default 4) bounds one resource. Set
-`MCP_SCRIPT_DIR` to load existing `.js` files by name.
+`MCP_SCRIPT_DIR` (`--script-dir`, YAML `resources.script-dir`) to load existing `.js` files by name.
 See [Resources for scripts](docs/user-guide/SCRIPT_RUNS.md#resources-for-scripts).
 
 #### Access restrictions

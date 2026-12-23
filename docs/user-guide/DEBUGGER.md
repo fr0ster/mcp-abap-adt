@@ -74,8 +74,9 @@ long session.
   open long session (Streamable HTTP, `SessionOpen` or compact `HandlerSession`
   `open`) the handle stays after a complete stop: the session still holds the
   instance, until `SessionClose` (or `HandlerSession` `close`) or the idle bound.
-- **The handle is a bearer secret.** Whoever holds it acts with the SAP session
-  behind it, like a session cookie. It travels in tool arguments, the model's
+- **The handle is a secret, and not authorization alone.** Over Streamable HTTP
+  it reaches its session only together with the session's caller — the same
+  SAP user on the same system (`SECURITY.md`); on stdio the process is the session. It travels in tool arguments, the model's
   context and transcripts; keeping it safe (HTTPS beyond `127.0.0.1`, isolation,
   no wire trace on a shared machine) is the deployer's. See
   [Security](../../SECURITY.md#credentials-sessions-and-state-handles). The

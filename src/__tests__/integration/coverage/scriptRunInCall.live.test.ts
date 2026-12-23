@@ -23,6 +23,12 @@
  * `GetScriptRun` (a run not stopped would end `finished`). After each, a
  * run in the same session finishes: the session survives.
  *
+ * A last case sends the session's handle with an invented user and a dummy
+ * password on the same system (never a real SAP user): it is answered byte
+ * for byte as an unknown handle is, and the server writes nothing for it
+ * but its own request lines — the pool refuses it before any instance,
+ * connection or logon.
+ *
  * Read only: the script reads one shared class (`shared_dependencies.classes`)
  * and stores what it read in session resources, which end with the session;
  * nothing in SAP is created, changed or deleted. On premise only.
@@ -337,6 +343,64 @@ liveSuite(
         assert.deepEqual([...states].sort(), ['finished', 'stopped']);
         console.log(
           `[scriptRunInCall] drop: listed stopped after ${reads} read(s)`,
+        );
+        await sessionLivesOn(handle);
+      } finally {
+        await closeSession(handle);
+      }
+    });
+
+    it("the session's handle with an invented user and a dummy password: answered as an unknown handle, nothing sent to SAP", async (t) => {
+      if (!scriptRunsSupported()) return t.skip(SCRIPT_RUNS_UNSUPPORTED);
+      const handle = await openSession();
+      try {
+        // An invented user on the same system: never a real SAP user, and
+        // refused by the server before anything is built or sent.
+        const foreign: Record<string, string> = {};
+        for (const [name, value] of Object.entries(headers)) {
+          if (name === 'x-sap-url' || name === 'x-sap-client') {
+            foreign[name] = value;
+          }
+        }
+        foreign['x-sap-login'] = 'MCP_NO_SUCH_USER';
+        foreign['x-sap-password'] = 'dummy-password';
+        const as = (sap: Record<string, string>, named: string) =>
+          post(
+            url,
+            {
+              jsonrpc: '2.0',
+              id: 9001,
+              method: 'tools/call',
+              params: {
+                name: 'RunScript',
+                arguments: { script: 'return 1' },
+                _meta: modernMeta(true),
+              },
+            },
+            {
+              ...sap,
+              ...modernHeaders('tools/call', 'RunScript'),
+              'x-mcp-state-handle': named,
+            },
+          );
+        const before = server?.child.stderr().length ?? 0;
+        const refused = await as(foreign, handle);
+        const written = (server?.child.stderr() ?? '').slice(before);
+        const unknown = await as(foreign, `${handle}x`);
+        assert.equal(refused.status, unknown.status);
+        assert.equal(refused.text, unknown.text);
+        assert.ok(
+          refused.text.includes('state is not available'),
+          refused.text,
+        );
+        // What the server wrote for it: its own request lines alone — no
+        // logon, no connection, no SAP answer.
+        for (const line of written.split('\n')) {
+          if (line.trim() === '') continue;
+          assert.ok(line.startsWith('[StreamableHttpServer] '), line);
+        }
+        console.log(
+          `[scriptRunInCall] foreign pair: ${refused.status}, byte-identical to an unknown handle`,
         );
         await sessionLivesOn(handle);
       } finally {

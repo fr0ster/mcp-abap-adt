@@ -97,8 +97,10 @@ session — one that never existed, closed, or ended — is answered `state is n
 by the pool itself, the same answer whatever the handle was, and no instance is made and nothing
 logs on for it — a JSON-RPC array holding a tool call too, one such answer per request in it with
 an `id` (an array whose tool call carries a `state_handle` argument is answered `400`); another request carrying such a handle (an `initialize`, a list) gets a new
-instance, as a request without a handle does. The handle is a bearer secret: whoever holds it
-reaches the state, and the server does not identify the caller. Held state ends
+instance, as a request without a handle does. The handle is not authorization alone: it reaches
+the state only with the session's caller — the target system (`x-sap-url`, `x-sap-client`) and the SAP
+user (`x-sap-login`, or the user a JWT names) of the `SessionOpen` request; any other pair is answered as
+an unknown handle. Held state ends
 by its stop tool (a long session's: `SessionClose`), the idle bound (`--state-idle-minutes`, 30–35 791, default 30), or the server's
 stop. See
 [the debugger guide](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/DEBUGGER.md).

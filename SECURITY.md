@@ -120,9 +120,14 @@ http:
   state without one is refused, nothing sent). The handle identifies an LLM
   session's state; ownership is the long session, never the SAP user, so two
   sessions of one technical user see nothing of each other's.
-  - **A handle is a bearer secret.** Whoever holds it acts with the SAP
-    session behind it, like a session cookie: the server does not check who
-    sends it. Keeping it safe is the deployer's job.
+  - **A handle alone is not authorization.** Over Streamable HTTP every
+    request that names a long session by its handle is checked with the pair (handle, who is calling): the target system (`x-sap-url`, `x-sap-client`) and the SAP user (`x-sap-login`, or the `user_name` / `sub` a JWT names) of each request against those of the `SessionOpen` that opened the session. A request of another user or another system with
+    the right handle is answered exactly as an unknown handle is and reaches
+    nothing; a renewed password or token of the same user is served. No
+    password or token is compared or kept for this, and the pair is never
+    logged. A JWT that names no user is the system's anonymous caller: every
+    such token of the same system passes the check, so the handle stays a
+    secret there. On stdio the process is the session.
   - It travels in tool arguments, so it ends up in the model's context, chat
     transcripts and logs. Protect it like a session cookie: HTTPS for anything
     beyond `127.0.0.1`, callers isolated from one another, and no wire trace

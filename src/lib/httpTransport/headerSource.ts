@@ -13,6 +13,7 @@ import type {
   ConnectionSource,
   ResolvedConnection,
 } from '../../embeddable/ConnectionContext';
+import { adtSystemKey } from '../adtHeaders/systemKey';
 import { failureLogLine } from '../auth/answerFailure';
 import { failureOf, readGuarded } from '../auth/failures';
 import {
@@ -135,4 +136,65 @@ export function requestFailureAnswer(error: unknown): RequestFailureAnswer {
     };
   }
   return { status: 500, text: 'Internal Server Error', known: false };
+}
+
+/**
+ * The SAP user a JWT names, read from its payload as the request gave it
+ * (a document from outside the type system, checked here): `user_name`
+ * (XSUAA), else `sub`; uppercased, SAP users being case-insensitive.
+ * `undefined` for a token that is not a readable JWT or names neither.
+ * Nothing is verified here — SAP verifies the token; this is only who the
+ * request says it is.
+ */
+function jwtUser(token: string): string | undefined {
+  const first = token.indexOf('.');
+  const second = first < 0 ? -1 : token.indexOf('.', first + 1);
+  if (second < 0) return undefined;
+  let payload: unknown;
+  try {
+    payload = JSON.parse(
+      Buffer.from(token.slice(first + 1, second), 'base64url').toString('utf8'),
+    );
+  } catch {
+    return undefined;
+  }
+  if (typeof payload !== 'object' || payload === null) return undefined;
+  for (const claim of ['user_name', 'sub']) {
+    const value: unknown = Reflect.get(payload, claim);
+    if (typeof value === 'string' && value.trim() !== '') {
+      return value.trim().toUpperCase();
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Who a Streamable HTTP request is, as its `x-sap-*` headers state it — the
+ * pair a long session's handle is checked with: the target system
+ * (`adtSystemKey` of `x-sap-url` and `x-sap-client`) and the SAP user the
+ * credential names (`x-sap-login`, uppercased; a JWT's `user_name` or
+ * `sub`, `jwtUser`) — whatever the credential is, so a renewed password or
+ * token of the same user on the same system is the same caller; a token
+ * naming no readable user is the system's anonymous caller (`''`). A key,
+ * never a secret: no password and no token is in it, and it is compared,
+ * never logged. `undefined` where the headers
+ * state no system and no credential (a `ping`): such a request matches no
+ * long session.
+ */
+export function requestCaller(headers: RequestHeaders): string | undefined {
+  const url = header(headers, 'x-sap-url');
+  if (url === undefined || url.trim() === '') return undefined;
+  const system = adtSystemKey({
+    url,
+    client: header(headers, 'x-sap-client') ?? '',
+    authType: 'basic',
+  });
+  const token = header(headers, 'x-sap-jwt-token');
+  if (token) return JSON.stringify([system, jwtUser(token) ?? '']);
+  const login = header(headers, 'x-sap-login');
+  const password = header(headers, 'x-sap-password');
+  if (login && password) {
+    return JSON.stringify([system, login.trim().toUpperCase()]);
+  }
+  return undefined;
 }

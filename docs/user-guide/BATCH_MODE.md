@@ -616,7 +616,8 @@ before any instance is made and with nothing logged on; a JSON-RPC array holding
 answered the same, one such answer per request in it that has an `id` (an array whose tool call
 carries a `state_handle` argument is answered `400`: "a JSON-RPC batch cannot carry
 state_handle"). When both the header and the argument are sent, the header wins. The handle is
-a bearer secret: whoever holds it reaches the batch. A client that leaves during `HandlerBatch` `end` does
+a secret and reaches the batch only with the session's caller: the same SAP user on the same system
+([Security](../../SECURITY.md#credentials-sessions-and-state-handles)). A client that leaves during `HandlerBatch` `end` does
 not stop it: the map is kept for the next `HandlerBatch` `answers` with the handle.
 
 **Batches inside a long session.** A long session (`SessionOpen`; compact `HandlerSession`

@@ -223,6 +223,23 @@ Removed with SSE, with no replacement under the same name:
   `ToolSets`, above) take the narrowed `ServedTransport`.
 - `TransportType` and `IClientInfo.transport` are `'stdio' | 'http'`.
 
+### A long session's handle is checked with its caller (changed)
+
+Over Streamable HTTP a `state_handle` (argument or `x-mcp-state-handle`) no longer reaches its long
+session from any request that carries it. The server records who opened the session — the target
+system (`x-sap-url`, `x-sap-client`) and the SAP user (`x-sap-login`, or the `user_name` / `sub` a JWT
+names) of its `SessionOpen` request — and serves a request naming the handle only when the request
+states the same pair. Any other pair is answered as an unknown handle is: `state is not available`
+for a tool call, a fresh instance for anything else, nothing touched; a cancel or a listen with
+another pair reaches nothing.
+
+- A renewed password or token of the same user on the same system goes on in the session.
+- A client that switches to another SAP user, or to another system or client, in the middle of a
+  session must open a new one (`SessionOpen`) with the new credentials.
+- No password or token is compared or kept for the check, and it is never logged. A JWT that names no
+  user is the system's anonymous caller: such tokens of one system pass the check alike.
+- stdio is unchanged: the process is the session.
+
 ## The 2026-07-28 era
 
 The stdio and Streamable HTTP binaries now also serve MCP protocol 2026-07-28 to a client that asks for it: its first

@@ -963,6 +963,23 @@ export abstract class BaseMcpServer extends McpServer {
    */
   private readonly longSessionCancels = new Map<RequestId, AbortController>();
 
+  /**
+   * The `tools/call` requests the host admitted to this instance's long
+   * session and whose POST has not ended (`callAdmitted`), by request id,
+   * with how many are filed under each: the request ids of a session's MCP
+   * connections may repeat.
+   */
+  private readonly admittedCalls = new Map<RequestId, number>();
+
+  /**
+   * The cancels that came for an admitted call not yet running
+   * (`cancelRequest`): consumed when a waiting script-run call of that id
+   * starts, which then ends at once, nothing run; dropped when the last
+   * admitted call of that id ends and when the long session ends. At most
+   * one per admitted id: bounded by the session's admitted calls. No timer.
+   */
+  private readonly pendingCancels = new Set<RequestId>();
+
   /** Whether the prompts are registered (`prompts` option). */
   private readonly promptsServed: boolean;
 
@@ -1776,6 +1793,8 @@ export abstract class BaseMcpServer extends McpServer {
     const key = this.currentSessionKey;
     if (key === undefined) return undefined;
     this.currentSessionKey = undefined;
+    // A cancel kept for a call not yet running ends with the session.
+    this.pendingCancels.clear();
     return this.liveSessionKeys.retire(key);
   }
 
@@ -2141,12 +2160,50 @@ export abstract class BaseMcpServer extends McpServer {
   /**
    * A client's `notifications/cancelled` for this instance's long session,
    * delivered by the host outside the call's turn: aborts the waiting
-   * script-run call of `requestId`, and nothing else. An id no call of this
-   * instance waits under changes nothing. The call answers as its stopped
-   * run ended; the session goes on.
+   * script-run call of `requestId`, and nothing else; one admitted and not
+   * running yet (`callAdmitted`) is kept for its start, which then ends at
+   * once with nothing run. An id no admitted call of this instance carries
+   * changes nothing. The call answers as its stopped run ended; the session
+   * goes on. The id alone names the call: two MCP connections of the
+   * session that use the same id are not told apart.
    */
   cancelRequest(requestId: RequestId): void {
-    this.longSessionCancels.get(requestId)?.abort();
+    const running = this.longSessionCancels.get(requestId);
+    if (running !== undefined) {
+      running.abort();
+      return;
+    }
+    // Admitted and not running yet — queued behind another call of the
+    // session, or between its admission and its handler: remembered for
+    // its start.
+    if (this.admittedCalls.has(requestId)) this.pendingCancels.add(requestId);
+  }
+
+  /**
+   * The host admitted a `tools/call` of `requestId` to this instance's long
+   * session: filed until the answer that the host calls when the call's
+   * POST ended, served or not, so a cancel that comes before the call runs
+   * reaches its start (`cancelRequest`). The answer drops the id's pending
+   * cancel with the last call filed under it; calling it again changes
+   * nothing.
+   */
+  callAdmitted(requestId: RequestId): () => void {
+    this.admittedCalls.set(
+      requestId,
+      (this.admittedCalls.get(requestId) ?? 0) + 1,
+    );
+    let ended = false;
+    return () => {
+      if (ended) return;
+      ended = true;
+      const left = (this.admittedCalls.get(requestId) ?? 1) - 1;
+      if (left > 0) {
+        this.admittedCalls.set(requestId, left);
+        return;
+      }
+      this.admittedCalls.delete(requestId);
+      this.pendingCancels.delete(requestId);
+    };
   }
 
   /**
@@ -4394,6 +4451,11 @@ export abstract class BaseMcpServer extends McpServer {
           ) {
             return executeValidated(this.callSite(), toolName, args, undefined);
           }
+          // Cancelled before it started (`cancelRequest` while it was
+          // queued): it ends at once — no run, nothing sent to SAP.
+          if (this.pendingCancels.delete(extra.requestId)) {
+            return Promise.resolve(cancelledBeforeStartAnswer());
+          }
           return this.withLongSessionCancel(extra, (cancel) =>
             executeValidated(this.callSite(), toolName, args, cancel),
           );
@@ -5899,6 +5961,25 @@ function isSpent(connection: IAbapConnection): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * The fixed words of a waiting script-run call of a long session cancelled
+ * before it started (a `notifications/cancelled` that came while its POST
+ * queued): nothing was run.
+ */
+export const CANCELLED_BEFORE_START_WORDS =
+  'the call was cancelled before it started: no script was run';
+
+/** The answer of a waiting script-run call cancelled before it started. */
+function cancelledBeforeStartAnswer(): {
+  content: { type: 'text'; text: string }[];
+  isError: true;
+} {
+  return {
+    content: [{ type: 'text', text: CANCELLED_BEFORE_START_WORDS }],
+    isError: true,
+  };
 }
 
 /** The fixed words of a leftover session's logoff that was not written. */

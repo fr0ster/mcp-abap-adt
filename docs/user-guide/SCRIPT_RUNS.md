@@ -316,8 +316,16 @@ readable afterwards. The session's end and the host's shutdown stop its scripts 
   of the response of the POST that carries the call, while the call runs; and a `notifications/cancelled`
   POST carrying the session's `x-mcp-state-handle` header, which is handed to the session's instance at
   once — not queued behind the call — and stops the call of its `requestId`. Unlike stdio, where the protocol sends no answer to a cancelled
-  request, the call then answers with its stopped runs on its own POST, where that is still open. A `requestId` no call of the session waits under,
-  or another session's handle, stops nothing, with the same `202`. The long session goes on either way;
+  request, the call then answers with its stopped runs on its own POST, where that is still open. A
+  cancellation that comes while the call's POST still queues behind another call of the session is kept by
+  the session until the call starts: the call then answers at once, as an error that it was cancelled before
+  it started, and no script runs and nothing is sent to SAP. A kept cancellation is dropped when that POST
+  ends, served or not, and when the session ends; there is no timer, and the session keeps at most one per
+  call it has admitted. The `requestId` alone names the call: where several MCP connections reach one long
+  session and number their requests alike, a cancellation of one may stop or pre-empt another's call with
+  the same id — the server cannot tell them apart. A `requestId` no admitted call of the session carries,
+  or another session's handle, stops nothing, with the same `202`; once the host's shutdown has begun the
+  cancellation is answered `503`, as every POST then is. The long session goes on either way;
   every other request of it, `SessionClose` included, still queues behind the call, and the session's idle
   bound pauses during it.
 - **On the exporter's path** (`registerOnServer`, an embedder's own transport) the SDK's signal of the

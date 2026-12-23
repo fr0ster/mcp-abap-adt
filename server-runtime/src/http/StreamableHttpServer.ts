@@ -350,6 +350,8 @@ interface PerRequestServerApi extends Poolable, ShimTarget, ListenSource {
   useRequestHandle(carried: boolean): void;
   /** A client's `notifications/cancelled` of its long session: the waiting call of that id aborted. */
   cancelRequest: BaseMcpServer['cancelRequest'];
+  /** A `tools/call` admitted to its long session: filed until its POST ends (the answer). */
+  callAdmitted: BaseMcpServer['callAdmitted'];
 }
 
 /** Whether a request body is, or holds, a `tools/call`: a JSON-RPC batch counts by its elements. */
@@ -357,6 +359,18 @@ function carriesToolCall(body: JsonValue | undefined): boolean {
   const isCall = (m: JsonValue | undefined) =>
     jsonAt(m, 'method') === 'tools/call';
   return Array.isArray(body) ? body.some(isCall) : isCall(body);
+}
+
+/** The request ids of the `tools/call` requests a body is or holds: a JSON-RPC batch by its elements. */
+function toolCallIds(body: JsonValue | undefined): RequestId[] {
+  const messages = Array.isArray(body) ? body : [body];
+  const ids: RequestId[] = [];
+  for (const message of messages) {
+    if (jsonAt(message, 'method') !== 'tools/call') continue;
+    const id = jsonAt(message, 'id');
+    if (typeof id === 'string' || typeof id === 'number') ids.push(id);
+  }
+  return ids;
 }
 
 /** Whether `message` is a `tools/call` of `UseProfile`. */
@@ -697,67 +711,72 @@ export class StreamableHttpServer extends BaseMcpServer {
           return;
         }
 
-        await this.pool.serve(
-          { handle, refuseUnknown: carriesToolCall(body) },
-          () => this.createPerRequestServer(),
-          async (server) => {
-            // A client that left while this request waited for the lease gets nothing.
-            if (res.destroyed) return;
-            this.listens.otherRequest(server);
-            // No sessionIdGenerator: stateless mode, to avoid ID collisions.
-            const transport = new StreamableHTTPServerTransport({
-              enableJsonResponse: this.enableJsonResponse,
-            });
-            let transportClosed: Promise<void> | undefined;
-            const closeTransport = () => {
-              transportClosed ??= transport.close().catch(() => undefined);
-              return transportClosed;
-            };
-            const disconnected = new Promise<void>((resolve) =>
-              res.once('close', () => {
-                void closeTransport();
-                resolve();
-              }),
-            );
-            try {
-              // The request's own credentials, every time — also on a kept
-              // instance: its tool calls build their connections from them.
-              if (context) server.useConnectionContext(context);
-              // Whether its calls carry a handle: outside a long session a
-              // call that creates state is refused (spec §1.2).
-              server.useRequestHandle(handle !== undefined);
-              // The era of this POST: a kept instance may have served a
-              // modern one before.
-              server.setRequestEra('legacy');
-
-              await server.connect(new SdkTransport(transport));
-              // Scope what the request states — x-sap-language, x-sap-responsible,
-              // x-sap-master-system — to this request's dispatch, so it cannot
-              // leak into other requests/modes via a process-global cache (#110).
-              const dispatch = runWithRequestContext(
-                requestContextFromHeaders(req.headers),
-                () => transport.handleRequest(req, res, req.body),
-              );
-              // JSON mode answers when the handler has; SSE mode when the stream
-              // ends. A client that disconnects first must not hold the lease on
-              // a dispatch that waits for a handler.
-              let failed: { error: unknown } | undefined;
-              await Promise.race([
-                dispatch.catch((error) => {
-                  failed = { error };
+        const admitted = this.admitToLongSession(body, handle);
+        try {
+          await this.pool.serve(
+            { handle, refuseUnknown: carriesToolCall(body) },
+            () => this.createPerRequestServer(),
+            async (server) => {
+              // A client that left while this request waited for the lease gets nothing.
+              if (res.destroyed) return;
+              this.listens.otherRequest(server);
+              // No sessionIdGenerator: stateless mode, to avoid ID collisions.
+              const transport = new StreamableHTTPServerTransport({
+                enableJsonResponse: this.enableJsonResponse,
+              });
+              let transportClosed: Promise<void> | undefined;
+              const closeTransport = () => {
+                transportClosed ??= transport.close().catch(() => undefined);
+                return transportClosed;
+              };
+              const disconnected = new Promise<void>((resolve) =>
+                res.once('close', () => {
+                  void closeTransport();
+                  resolve();
                 }),
-                disconnected,
-              ]);
-              // A dispatch that failed is answered below, as before the pool.
-              if (failed) throw failed.error;
-            } finally {
-              await closeTransport();
-              // The instance goes back only when its tool handlers have settled:
-              // they do not consume the transport's abort signal.
-              await server.idle();
-            }
-          },
-        );
+              );
+              try {
+                // The request's own credentials, every time — also on a kept
+                // instance: its tool calls build their connections from them.
+                if (context) server.useConnectionContext(context);
+                // Whether its calls carry a handle: outside a long session a
+                // call that creates state is refused (spec §1.2).
+                server.useRequestHandle(handle !== undefined);
+                // The era of this POST: a kept instance may have served a
+                // modern one before.
+                server.setRequestEra('legacy');
+
+                await server.connect(new SdkTransport(transport));
+                // Scope what the request states — x-sap-language, x-sap-responsible,
+                // x-sap-master-system — to this request's dispatch, so it cannot
+                // leak into other requests/modes via a process-global cache (#110).
+                const dispatch = runWithRequestContext(
+                  requestContextFromHeaders(req.headers),
+                  () => transport.handleRequest(req, res, req.body),
+                );
+                // JSON mode answers when the handler has; SSE mode when the stream
+                // ends. A client that disconnects first must not hold the lease on
+                // a dispatch that waits for a handler.
+                let failed: { error: unknown } | undefined;
+                await Promise.race([
+                  dispatch.catch((error) => {
+                    failed = { error };
+                  }),
+                  disconnected,
+                ]);
+                // A dispatch that failed is answered below, as before the pool.
+                if (failed) throw failed.error;
+              } finally {
+                await closeTransport();
+                // The instance goes back only when its tool handlers have settled:
+                // they do not consume the transport's abort signal.
+                await server.idle();
+              }
+            },
+          );
+        } finally {
+          admitted();
+        }
         if (!isPing) {
           console.error(
             `[StreamableHttpServer] ${methodInfo} (id=${mcpId ?? '-'}) completed`,
@@ -892,6 +911,7 @@ export class StreamableHttpServer extends BaseMcpServer {
       era.isRequest && era.method === 'ping'
         ? undefined
         : headerContext(req.headers);
+    const admitted = this.admitToLongSession(body, handle);
     try {
       await this.pool.serve(
         { handle, refuseUnknown: carriesToolCall(body) },
@@ -919,6 +939,8 @@ export class StreamableHttpServer extends BaseMcpServer {
           isError: true,
         }),
       });
+    } finally {
+      admitted();
     }
   }
 
@@ -1023,9 +1045,11 @@ export class StreamableHttpServer extends BaseMcpServer {
    * A `notifications/cancelled` to the long session `handle` names: handed
    * to its instance at once, outside any turn — the call it cancels holds
    * the turn —, and answered `202` here. The instance aborts the waiting
-   * call of that `requestId` alone; an id it does not know changes nothing,
-   * with the same answer. Any other message, or a handle that names no open
-   * long session: `false`, served as before.
+   * call of that `requestId` alone, or keeps the cancel for its start when
+   * the call still queues; an id it does not know changes nothing, with the
+   * same answer. Any other message, a handle that names no open long
+   * session, or a POST read once the shutdown stopped admission: `false`,
+   * served as before.
    */
   private cancelledInLongSession(
     body: JsonValue | undefined,
@@ -1037,6 +1061,9 @@ export class StreamableHttpServer extends BaseMcpServer {
     ) {
       return false;
     }
+    // Once the shutdown stops admission the cancel is served as every POST
+    // then is: refused `503` by the pool.
+    if (!this.pool.isAdmitting()) return false;
     const instance = this.pool.longSessionInstance(handle);
     if (instance === undefined) return false;
     const requestId = jsonAt(body, 'params', 'requestId');
@@ -1044,6 +1071,25 @@ export class StreamableHttpServer extends BaseMcpServer {
       instance.cancelRequest(requestId);
     }
     return true;
+  }
+
+  /**
+   * The `tools/call` requests of a POST to the long session `handle` names,
+   * filed with its instance from their admission (`callAdmitted`): a cancel
+   * that comes while they queue behind another call of the session reaches
+   * their start. Answers what ends the filing, called once the POST was
+   * served or refused; a POST to no open long session files nothing.
+   */
+  private admitToLongSession(
+    body: JsonValue | undefined,
+    handle: string | undefined,
+  ): () => void {
+    const instance = this.pool.longSessionInstance(handle);
+    if (instance === undefined) return () => {};
+    const ended = toolCallIds(body).map((id) => instance.callAdmitted(id));
+    return () => {
+      for (const end of ended) end();
+    };
   }
 
   /** A request to the long session `handle` names: its held switch answers released first. */

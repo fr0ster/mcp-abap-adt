@@ -127,15 +127,6 @@ http:
     transcripts and logs. Protect it like a session cookie: HTTPS for anything
     beyond `127.0.0.1`, callers isolated from one another, and no wire trace
     on a shared machine.
-- **Task ids** (MCP 2026-07-28, a script run started as a task) are the run's
-  handle. Over Streamable HTTP a task exists only inside a long session, and
-  its id reaches its run as `state_handle` reaches its session: the server
-  routes the id to that long session and checks nothing about who sends it —
-  no `x-sap-*` header, no state handle, no SAP call. **A task id is a bearer
-  secret**: whoever holds it reads the run's result and can cancel the run
-  while its session lives. Keeping it safe is the deployer's job, as for the
-  state handle: HTTPS beyond `127.0.0.1`, callers isolated from one another.
-  An unknown task id and one of an ended session answer the same.
 - **The read buffer** (`--read-buffer`, on by default) holds, in the server
   process's memory only, the source text and class outlines the partial reads
   fetched, per server instance (the stdio process, a kept

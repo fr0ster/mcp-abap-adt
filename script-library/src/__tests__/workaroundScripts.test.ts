@@ -5216,6 +5216,8 @@ for (const set of SETS) {
       TDID: 'ST',
       TDSPRAS: 'E',
       TDTITLE: '',
+      TDSTYLE: 'SYSTEM',
+      TDFORM: 'ZFORM',
       TDFDATE: '20230103',
       TDFUSER: 'CREATOR',
       TDLDATE: '20240105',
@@ -5231,6 +5233,8 @@ for (const set of SETS) {
       id: 'ST',
       language: 'E',
       title: 'A title',
+      style: 'SYSTEM',
+      form: 'ZFORM',
       created_on: '2023-01-03',
       created_by: 'CREATOR',
       changed_on: '2024-01-05',
@@ -5352,7 +5356,7 @@ for (const set of SETS) {
       assert.deepEqual(
         [...new Set(server.statements)],
         [
-          "SELECT tdobject, tdname, tdid, tdspras, tdtitle, tdfdate, tdfuser, tdldate, tdluser, tdtxtlines FROM stxh WHERE ( tdobject = 'TEXT' AND tdname LIKE 'Z#_%' ESCAPE '#' AND tdid = 'ST' ) OR ( tdobject = 'TEXT' AND tdname = 'ZGONE' AND tdid = 'ST' AND tdspras = 'E' )",
+          "SELECT tdobject, tdname, tdid, tdspras, tdtitle, tdstyle, tdform, tdfdate, tdfuser, tdldate, tdluser, tdtxtlines FROM stxh WHERE ( tdobject = 'TEXT' AND tdname LIKE 'Z#_%' ESCAPE '#' AND tdid = 'ST' ) OR ( tdobject = 'TEXT' AND tdname = 'ZGONE' AND tdid = 'ST' AND tdspras = 'E' )",
         ],
       );
       // One call for every text the headers list, what LIKE matched beyond the pattern dropped.
@@ -5369,6 +5373,86 @@ for (const set of SETS) {
       ]);
       assert.deepEqual(classSteps(server), []);
       storesNothing(server);
+    });
+
+    it('a form: its header with style and form, its pages and windows read from the control commands, the lines kept as they are', async () => {
+      const FORM = {
+        ...HEADER,
+        TDOBJECT: 'FORM',
+        TDNAME: 'ZF',
+        TDID: 'DEF',
+        TDTITLE: 'Invoice Form',
+        TDSTYLE: '',
+        TDFORM: '',
+        TDTXTLINES: '00009',
+      };
+      const commands: [string, string][] = [
+        ['/:', 'FORM CPI 10; START-PAGE PAGE1;'],
+        ['/:', 'WINDOW ADDRESS TYPE VAR; PARAGRAPH AD;'],
+        ['/:', 'WINDOW MAIN PARAGRAPH HD;'],
+        ['/:', 'WINDOW ITEMS TYPE VAR;'],
+        ['/:', "WINDOW MAIN TEXT 'Main Window';"],
+        ['/:', 'PAGE PAGE1 NEXT PAGE1;'],
+        ['/:', 'PAGE PAGE1 MAIN 0 5 MM 93 MM 200 MM 150 MM;'],
+        ['/:', 'PAGE PAGE1 WINDOW ADDRESS 0.50 CM 0.50 CM 10 CM 4 CM;'],
+        ['*', 'WINDOW NOT_A_COMMAND'],
+      ];
+      const server = new WorkaroundServer(set, undefined, '', headers([FORM]));
+      const rfc = fakeRfc(['RFC_READ_TEXT'], reader({ ZF: commands }));
+      const { data } = await textsRun(
+        { texts: [{ object: 'FORM', name: 'ZF', id: 'DEF', language: 'E' }] },
+        server,
+        { temporary: NO_TEMPORARY, rfc },
+      );
+      assert.deepEqual(data, [
+        {
+          object: 'FORM',
+          name: 'ZF',
+          id: 'DEF',
+          language: 'E',
+          title: 'Invoice Form',
+          created_on: '2023-01-03',
+          created_by: 'CREATOR',
+          changed_on: '2024-01-05',
+          changed_by: 'CHANGER',
+          pages: [
+            {
+              name: 'PAGE1',
+              next: 'PAGE1',
+              windows: [
+                {
+                  window: 'MAIN',
+                  index: '0',
+                  left: '5 MM',
+                  top: '93 MM',
+                  width: '200 MM',
+                  height: '150 MM',
+                },
+                {
+                  window: 'ADDRESS',
+                  left: '0.50 CM',
+                  top: '0.50 CM',
+                  width: '10 CM',
+                  height: '4 CM',
+                },
+              ],
+            },
+          ],
+          windows: [
+            { name: 'ADDRESS', type: 'VAR', paragraph: 'AD' },
+            {
+              name: 'MAIN',
+              type: 'MAIN',
+              paragraph: 'HD',
+              description: 'Main Window',
+            },
+            { name: 'ITEMS', type: 'VAR' },
+          ],
+          lines: commands.map(([format, line]) =>
+            `${format.padEnd(2)} ${line}`.trimEnd(),
+          ),
+        },
+      ]);
     });
 
     it('route sql+temporary-class: without RFC_READ_TEXT the lines by READ_TEXT in one class, the headers still STXH’s; the class deleted', async () => {
@@ -5548,6 +5632,8 @@ for (const set of SETS) {
       TDID: 4,
       TDSPRAS: 1,
       TDTITLE: 50,
+      TDSTYLE: 8,
+      TDFORM: 16,
       TDFDATE: 8,
       TDFUSER: 12,
       TDLDATE: 8,
@@ -5717,7 +5803,7 @@ for (const set of SETS) {
       assert.deepEqual(data, [{ ...A1_HEAD, lines: ['*  one'] }]);
       const reads = tableReads(rfc);
       // The whole list refused, then one part per field beside the key.
-      assert.equal(reads.length, 1 + 6);
+      assert.equal(reads.length, 1 + 8);
       for (const read of reads.slice(1)) {
         assert.deepEqual(read.fields.slice(0, 4), [
           'TDOBJECT',
@@ -5812,7 +5898,7 @@ for (const set of SETS) {
     /** STXH's rows as the class writes them: R with the header, T with the title. */
     function classRows(rows: JsonObject[]): string[] {
       return rows.flatMap((row) => [
-        `RST:R${row.TDOBJECT};${row.TDID};${row.TDSPRAS};${row.TDFDATE};${row.TDFUSER};${row.TDLDATE};${row.TDLUSER};${row.TDTXTLINES};${row.TDNAME}`,
+        `RST:R${row.TDOBJECT};${row.TDID};${row.TDSPRAS};${row.TDFDATE};${row.TDFUSER};${row.TDLDATE};${row.TDLUSER};${row.TDSTYLE ?? ''};${row.TDFORM ?? ''};${row.TDTXTLINES};${row.TDNAME}`,
         `RST:T${row.TDTITLE}`,
       ]);
     }

@@ -1544,8 +1544,13 @@ each `{ what, texts?, why, how }` (`how` the option, the allow list entry or the
 then `texts` and `lines` (the counts in `data`), `absent` (each text asked for by its whole key that
 a header read, or `READ_TEXT`, found missing, with why), `routes` (each `{ route, gave, texts }`) and, where a class was created,
 `class_name`, `deleted` and `delete_failed?`. `data`: each text found `{ object, name, id, language,
-title?, created_on?, created_by?, changed_on?, changed_by?, lines }`, sorted by its key, each line its
-paragraph format (two characters) and its text; a text whose lines were not read carries
+title?, style?, form?, created_on?, created_by?, changed_on?, changed_by?, pages?, windows?, lines }`,
+sorted by its key, its header (title, style, form, creation and change) `STXH`'s on every route, each
+line its paragraph format (two characters) and its text; for a form (object `FORM`), `pages` (each
+`{ name, next?, description?, windows }`, `windows` those the page places, each `{ window, index?,
+left, top, width, height }`) and `windows` (each `{ name, type?, paragraph?, description? }`, the
+window `MAIN` of type `MAIN`), read from its control commands (`/: PAGE`, `/: WINDOW`), a definition
+given in several commands one entry, the lines kept as they are; a text whose lines were not read carries
 `lines_unread` instead. The script writes no resource of its own: the run's answer handler places
 `data` by size.
 

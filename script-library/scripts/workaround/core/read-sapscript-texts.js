@@ -13,7 +13,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, texts?, why, how? }: what was not read, the texts it concerns (OBJECT NAME ID LANGUAGE, * for every language), why, and how to get it (the option or the allow list entry that opens a route); then texts (the number of texts in data), lines (their lines in all), absent (each text asked for by its whole key that was not found, { object, name, id, language, why }), routes, each { route, gave, texts }: the route (sql; rfc-table where the server serves no SQL read; rfc; temporary-class), what it gave and for how many texts; and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: each text found { object, name, id, language, title?, created_on?, created_by?, changed_on?, changed_by?, lines, lines_unread? } in the order of object, name, id and language: title, creation and last change (YYYY-MM-DD and the user) from STXH or READ_TEXT's header, absent where the text has none or where unread names them; lines each the paragraph format (two characters) and the text; lines_unread, where its lines were not read, says why (lines is then absent).",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, texts?, why, how? }: what was not read, the texts it concerns (OBJECT NAME ID LANGUAGE, * for every language), why, and how to get it (the option or the allow list entry that opens a route); then texts (the number of texts in data), lines (their lines in all), absent (each text asked for by its whole key that was not found, { object, name, id, language, why }), routes, each { route, gave, texts }: the route (sql; rfc-table where the server serves no SQL read; rfc; temporary-class), what it gave and for how many texts; and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: each text found { object, name, id, language, title?, style?, form?, created_on?, created_by?, changed_on?, changed_by?, pages?, windows?, lines, lines_unread? } in the order of object, name, id and language: title, style, form, creation and last change (YYYY-MM-DD and the user) from STXH, absent where the text has none or where unread names them; for a form (object FORM), pages (each { name, next?, description?, windows: [{ window, index?, left, top, width, height }] }) and windows (each { name, type?, paragraph?, description? }) read from its control commands (/: PAGE, /: WINDOW), the lines kept as they are; lines each the paragraph format (two characters) and the text; lines_unread, where its lines were not read, says why (lines is then absent).",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "array"}
@@ -433,13 +433,15 @@ function dayOf(date) {
   return day.length === 8 ? `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}` : day;
 }
 
-/** A text's title, creation and last change, each where it has one. */
-function headerFacts(title, createdOn, createdBy, changedOn, changedBy) {
+/** A text's title, style, form, creation and last change, each where it has one. */
+function headerFacts(title, style, form, createdOn, createdBy, changedOn, changedBy) {
   const facts = {};
   const put = (field, value) => {
     if (value !== undefined && value !== '') facts[field] = value;
   };
   put('title', String(title ?? '').trim());
+  put('style', String(style ?? '').trim());
+  put('form', String(form ?? '').trim());
   put('created_on', dayOf(createdOn));
   put('created_by', String(createdBy ?? '').trim());
   put('changed_on', dayOf(changedOn));
@@ -448,7 +450,7 @@ function headerFacts(title, createdOn, createdBy, changedOn, changedBy) {
 }
 
 /** The columns of STXH this script reads. */
-const HEADER_COLUMNS = 'tdobject, tdname, tdid, tdspras, tdtitle, tdfdate, tdfuser, tdldate, tdluser, tdtxtlines';
+const HEADER_COLUMNS = 'tdobject, tdname, tdid, tdspras, tdtitle, tdstyle, tdform, tdfdate, tdfuser, tdldate, tdluser, tdtxtlines';
 
 /** A text from a row of STXH (by the SQL read or RFC_READ_TABLE): its key, its header, and how many lines STXH counts. */
 function textOfRow(row) {
@@ -456,7 +458,7 @@ function textOfRow(row) {
   const counted = cell(row, 'TDTXTLINES').trim();
   return {
     ...text,
-    header: headerFacts(cell(row, 'TDTITLE'), cell(row, 'TDFDATE'), cell(row, 'TDFUSER'), cell(row, 'TDLDATE'), cell(row, 'TDLUSER')),
+    header: headerFacts(cell(row, 'TDTITLE'), cell(row, 'TDSTYLE'), cell(row, 'TDFORM'), cell(row, 'TDFDATE'), cell(row, 'TDFUSER'), cell(row, 'TDLDATE'), cell(row, 'TDLUSER')),
     ...(counted === '' ? {} : { counted: Number(counted) }),
   };
 }
@@ -578,7 +580,7 @@ function classSource(name, { listed, selectFor, linesOfRows, done = [] }) {
           ...conditionParts(selectFor).map((part) => `        ${part}`),
           '      INTO TABLE @rows.',
           '    LOOP AT rows INTO row.',
-          `      out->write( |${MARK}R{ row-tdobject };{ row-tdid };{ row-tdspras };{ row-tdfdate };{ row-tdfuser };{ row-tdldate };{ row-tdluser };{ row-tdtxtlines };{ row-tdname }| ).`,
+          `      out->write( |${MARK}R{ row-tdobject };{ row-tdid };{ row-tdspras };{ row-tdfdate };{ row-tdfuser };{ row-tdldate };{ row-tdluser };{ row-tdstyle };{ row-tdform };{ row-tdtxtlines };{ row-tdname }| ).`,
           `      out->write( |${MARK}T{ row-tdtitle }| ).`,
           ...(linesOfRows
             ? [
@@ -669,8 +671,10 @@ function readOutput(output) {
         TDFUSER: field(4),
         TDLDATE: field(5),
         TDLUSER: field(6),
-        TDTXTLINES: field(7),
-        TDNAME: fields.slice(8).join(';').trimEnd(),
+        TDSTYLE: field(7),
+        TDFORM: field(8),
+        TDTXTLINES: field(9),
+        TDNAME: fields.slice(10).join(';').trimEnd(),
         TDTITLE: '',
       };
       rows.push(row);
@@ -688,6 +692,133 @@ function readOutput(output) {
   }
   if (!ended) throw new Error('the temporary class wrote no end mark: its output is incomplete');
   return { rows, texts };
+}
+
+// ---- a form's layout ---------------------------------------------------------------
+
+/**
+ * The clauses of a control command (`/:`): split at each `;` outside
+ * quotes, each clause its words; a quoted word is its text, quotes taken
+ * away (what follows a closing quote joins it: `'0.5'CM` is `0.5CM`).
+ */
+function clausesOf(command) {
+  const clauses = [];
+  let words = [];
+  let word = '';
+  let quoted = false;
+  let inQuote = false;
+  const endWord = () => {
+    if (word !== '' || quoted) words.push(word);
+    word = '';
+    quoted = false;
+  };
+  const endClause = () => {
+    endWord();
+    if (words.length > 0) clauses.push(words);
+    words = [];
+  };
+  for (const char of command) {
+    if (inQuote) {
+      if (char === "'") inQuote = false;
+      else word += char;
+    } else if (char === "'") {
+      inQuote = true;
+      quoted = true;
+    } else if (char === ';') {
+      endClause();
+    } else if (char === ' ' || char === '\t') {
+      endWord();
+    } else {
+      word += char;
+    }
+  }
+  endClause();
+  return clauses;
+}
+
+/** The units a measure of a form's layout is given in. */
+const UNITS = ['CM', 'MM', 'IN', 'PT', 'TW', 'CH', 'LN'];
+
+/** `words` as measures: each a number with the unit that follows it, where one does. */
+function measuresOf(words) {
+  const measures = [];
+  for (let at = 0; at < words.length; at += 1) {
+    const unit = words[at + 1];
+    if (unit !== undefined && UNITS.includes(unit)) {
+      measures.push(`${words[at]} ${unit}`);
+      at += 1;
+    } else {
+      measures.push(words[at]);
+    }
+  }
+  return measures;
+}
+
+/** `entry` without the fields that have no value. */
+function given(entry) {
+  const kept = {};
+  for (const [field, value] of Object.entries(entry)) if (value !== undefined) kept[field] = value;
+  return kept;
+}
+
+/**
+ * A form's pages and windows, read from the control commands (`/:`) of its
+ * lines: `windows`, each `{ name, type?, paragraph?, description? }`
+ * (`WINDOW <name> TYPE …; PARAGRAPH …; TEXT '…'`; the window MAIN is of
+ * type MAIN), and `pages`, each `{ name, next?, description?, windows }`
+ * (`PAGE <name> NEXT …; TEXT '…'`), `windows` those the page places
+ * (`PAGE <page> MAIN <n> <left> <top> <width> <height>`, `PAGE <page>
+ * WINDOW <name> <left> <top> <width> <height>`), each `{ window, index?,
+ * left, top, width, height }`. A definition given in several commands is
+ * one entry. Nothing where the lines define none.
+ */
+function formLayout(lines) {
+  const windows = new Map();
+  const pages = new Map();
+  const windowOf = (name) => {
+    if (!windows.has(name)) windows.set(name, { name });
+    return windows.get(name);
+  };
+  const pageOf = (name) => {
+    if (!pages.has(name)) pages.set(name, { name, placed: [] });
+    return pages.get(name);
+  };
+  for (const line of lines) {
+    if (!line.startsWith('/:')) continue;
+    const [first, ...rest] = clausesOf(line.slice(2));
+    if (first === undefined || first.length < 2) continue;
+    const [keyword, name, ...more] = first;
+    const options = [more, ...rest].filter((clause) => clause.length > 0);
+    if (keyword === 'WINDOW') {
+      const defined = windowOf(name);
+      for (const [option, value] of options) {
+        if (value === undefined) continue;
+        if (option === 'TYPE') defined.type = value;
+        else if (option === 'PARAGRAPH') defined.paragraph = value;
+        else if (option === 'TEXT') defined.description = value;
+      }
+    } else if (keyword === 'PAGE') {
+      const page = pageOf(name);
+      const [what, ...args] = more;
+      if (what === 'MAIN' || what === 'WINDOW') {
+        const [label, ...sizes] = args;
+        const [left, top, width, height] = measuresOf(sizes);
+        page.placed.push(given(what === 'MAIN' ? { window: 'MAIN', index: label, left, top, width, height } : { window: label, left, top, width, height }));
+        continue;
+      }
+      for (const [option, value] of options) {
+        if (value === undefined) continue;
+        if (option === 'NEXT') page.next = value;
+        else if (option === 'TEXT') page.description = value;
+      }
+    }
+  }
+  const main = windows.get('MAIN');
+  if (main !== undefined && main.type === undefined) main.type = 'MAIN';
+  const layout = {};
+  if (pages.size > 0) layout.pages = [...pages.values()].map(({ placed, ...page }) => ({ ...page, windows: placed }));
+  if (windows.size > 0) layout.windows = [...windows.values()];
+  return layout;
 }
 
 // ---- the answer ------------------------------------------------------------------
@@ -1020,7 +1151,8 @@ if (classRun?.why !== undefined) unread.unshift({ what: 'the temporary-class rou
 /** A text as the answer carries it: its key, its header, its lines or why they were not read. */
 function answerOf(text) {
   const head = { object: text.object, name: text.name, id: text.id, language: text.language, ...(text.header ?? {}) };
-  return text.lines === undefined ? { ...head, lines_unread: text.linesUnread } : { ...head, lines: text.lines };
+  if (text.lines === undefined) return { ...head, lines_unread: text.linesUnread };
+  return { ...head, ...(text.object === 'FORM' ? formLayout(text.lines) : {}), lines: text.lines };
 }
 
 

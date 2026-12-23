@@ -128,7 +128,12 @@ interface Facts {
   readonly sql: boolean;
   /** Whether a temporary class can run: the system has IF_OO_ADT_CLASSRUN. */
   readonly classRuns: boolean;
+  /** The first customer form (Z or Y) whose definition (FORM, DEF, English) STXH holds, by name, with its header; undefined where none. */
+  readonly form: (Header & { readonly name: string }) | undefined;
 }
+
+const NO_FORM =
+  'STXH holds the definition of no customer form (Z or Y, in English) in this client: the form case is not run';
 
 /** YYYYMMDD as YYYY-MM-DD; '' for an initial date. */
 function dashed(date: string): string {
@@ -136,10 +141,12 @@ function dashed(date: string): string {
   return `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`;
 }
 
-/** A row of `STXH` as the answer's header: title, creation and change, '' where empty. */
+/** A row of `STXH` as the answer's header: title, style, form, creation and change, '' where empty. */
 function headOfRow(row: Row): string {
   return [
     col(row, 'TDTITLE'),
+    col(row, 'TDSTYLE'),
+    col(row, 'TDFORM'),
     dashed(col(row, 'TDFDATE')),
     col(row, 'TDFUSER'),
     dashed(col(row, 'TDLDATE')),
@@ -149,7 +156,15 @@ function headOfRow(row: Row): string {
 
 /** An answered text's header, as `headOfRow` writes it. */
 function headOf(text: unknown): string {
-  return ['title', 'created_on', 'created_by', 'changed_on', 'changed_by']
+  return [
+    'title',
+    'style',
+    'form',
+    'created_on',
+    'created_by',
+    'changed_on',
+    'changed_by',
+  ]
     .map((key) => String(member(text, key) ?? ''))
     .join('|');
 }
@@ -157,6 +172,8 @@ function headOf(text: unknown): string {
 const COLUMNS = [
   'TDNAME',
   'TDTITLE',
+  'TDSTYLE',
+  'TDFORM',
   'TDFDATE',
   'TDFUSER',
   'TDLDATE',
@@ -218,6 +235,26 @@ const facts = once(async (): Promise<Facts> => {
               ["CLSNAME = 'IF_OO_ADT_CLASSRUN'"],
             )
           ).length > 0;
+      const forms = sql
+        ? await sqlRows(
+            reader,
+            `SELECT ${COLUMNS.join(', ')} FROM stxh WHERE tdobject = 'FORM' AND tdid = 'DEF' AND tdspras = 'E' AND ( tdname LIKE 'Z%' OR tdname LIKE 'Y%' )`,
+          )
+        : await tableRows(reader, 'STXH', COLUMNS, [
+            "TDOBJECT = 'FORM' AND TDID = 'DEF' AND TDSPRAS = 'E'",
+            "AND ( TDNAME LIKE 'Z%' OR TDNAME LIKE 'Y%' )",
+          ]);
+      const formRow = [...forms].sort((first, second) =>
+        col(first, 'TDNAME') < col(second, 'TDNAME') ? -1 : 1,
+      )[0];
+      const form =
+        formRow === undefined
+          ? undefined
+          : {
+              name: col(formRow, 'TDNAME'),
+              head: headOfRow(formRow),
+              lines: Number(col(formRow, 'TDTXTLINES')),
+            };
       const headers = new Map(
         rows.map((row) => [
           col(row, 'TDNAME'),
@@ -225,7 +262,7 @@ const facts = once(async (): Promise<Facts> => {
         ]),
       );
       console.log(
-        `[${SCRIPT}] facts: ${candidate.name} and ${candidate.pattern}, ${headers.size} texts in STXH, SQL read ${sql ? 'served' : 'not served'}, a temporary class ${classRuns ? 'runs' : 'cannot run (no IF_OO_ADT_CLASSRUN)'}`,
+        `[${SCRIPT}] facts: ${candidate.name} and ${candidate.pattern}, ${headers.size} texts in STXH, the form ${form?.name ?? '(none)'}, SQL read ${sql ? 'served' : 'not served'}, a temporary class ${classRuns ? 'runs' : 'cannot run (no IF_OO_ADT_CLASSRUN)'}`,
       );
       return {
         name: candidate.name,
@@ -233,6 +270,7 @@ const facts = once(async (): Promise<Facts> => {
         headers,
         sql,
         classRuns,
+        form,
       };
     }
     throw new Error(
@@ -355,7 +393,7 @@ function assertTexts(
     );
     assert.equal(
       headOf(text),
-      headers ? header.head : '||||',
+      headers ? header.head : '||||||',
       `${name}: ${JSON.stringify(text)}`,
     );
     const got = member(text, 'lines');
@@ -497,6 +535,12 @@ function classCases(
       recordFull(binary, route, large, answer);
     });
   }
+  formCase(
+    binary,
+    route,
+    server,
+    (want) => want.classRuns && (route !== 'sql+temporary-class' || want.sql),
+  );
 
   if (route !== 'temporary-class') return;
   it(`${binary}, route temporary-class where the system has no IF_OO_ADT_CLASSRUN: the route said not served first, with why; no class left`, async () => {
@@ -579,6 +623,79 @@ function rfcHere(): boolean {
   return false;
 }
 
+/** The names a form's control commands give after `prefix` (`WINDOW `, `PAGE <page> WINDOW `): the word that follows. */
+function namesAfter(lines: readonly unknown[], prefix: string): string[] {
+  const names: string[] = [];
+  for (const line of lines) {
+    const command = String(line);
+    if (!command.startsWith(`/: ${prefix}`)) continue;
+    const rest = command.slice(`/: ${prefix}`.length).trimStart();
+    const end = [' ', ';']
+      .map((stop) => rest.indexOf(stop))
+      .filter((at) => at !== -1);
+    names.push(end.length === 0 ? rest : rest.slice(0, Math.min(...end)));
+  }
+  return names;
+}
+
+/**
+ * The form case on `route`: the definition of the form STXH holds, with
+ * STXH's header and as many lines as it counts, its windows and pages those
+ * its control commands define, the lines as they are; recorded for the
+ * same-data comparison.
+ */
+function formCase(
+  binary: Binary,
+  route: string,
+  server: () => Promise<ScriptServer>,
+  runs: (want: Facts) => boolean,
+): void {
+  it(`${binary}, route ${route}, a form's definition: STXH's header, its pages and windows from its control commands, its lines as they are`, async () => {
+    if (!scriptRunsHere()) return;
+    const want = await facts();
+    if (!runs(want)) return;
+    const form = want.form;
+    if (form === undefined) {
+      skipRunningTest(NO_FORM);
+      return;
+    }
+    const label = `route ${route}, the form ${form.name}`;
+    const answer = await ran(await server(), label, {
+      texts: [{ object: 'FORM', name: form.name, id: 'DEF', language: 'E' }],
+    });
+    assert.equal(answer.data.length, 1, JSON.stringify(answer.summary));
+    const [text] = answer.data;
+    assert.equal(headOf(text), form.head, JSON.stringify(text));
+    const lines = member(text, 'lines');
+    assert.ok(Array.isArray(lines), JSON.stringify(text));
+    assert.equal(lines.length, form.lines);
+    const windows = member(text, 'windows');
+    assert.ok(Array.isArray(windows), JSON.stringify(text));
+    assert.deepEqual(
+      sorted(windows.map((each) => String(member(each, 'name')))),
+      sorted(new Set(namesAfter(lines, 'WINDOW '))),
+    );
+    const pages = member(text, 'pages');
+    assert.ok(Array.isArray(pages), JSON.stringify(text));
+    for (const page of pages) {
+      const name = String(member(page, 'name'));
+      const placed = member(page, 'windows');
+      assert.ok(Array.isArray(placed), JSON.stringify(page));
+      assert.deepEqual(
+        placed
+          .map((each) => String(member(each, 'window')))
+          .filter((each) => each !== 'MAIN'),
+        namesAfter(lines, `PAGE ${name} WINDOW `),
+      );
+    }
+    sameAsCore(binary, label, answer);
+    byRoute.set('form', [
+      ...(byRoute.get('form') ?? []),
+      { route: `${binary} ${route}`, data: answer.data },
+    ]);
+  });
+}
+
 function rfcCases(binary: Binary): void {
   const bySql = lazyServer(binary, ROUTE_FLAGS.sql, {});
   const byTable = lazyServer(binary, ROUTE_FLAGS.adt, {});
@@ -627,6 +744,9 @@ function rfcCases(binary: Binary): void {
       recordFull(binary, 'rfc-table+rfc', large, answer);
     });
   }
+
+  formCase(binary, 'sql+rfc', bySql, (want) => rfcHere() && want.sql);
+  formCase(binary, 'rfc-table+rfc', byTable, () => rfcHere());
 
   const everything = lazyServer(binary, ROUTE_FLAGS['sql+helper-class'], {});
   const tableAndClass = lazyServer(binary, ROUTE_FLAGS['helper-class'], {});
@@ -769,7 +889,7 @@ liveSuite(['onprem'], 'read-sapscript-texts: SAPscript texts (SO10)', () => {
   describe('core, RFC routes', () => rfcCases('core'));
   describe('compact, RFC routes', () => rfcCases('compact'));
   describe('the same data on every route', () => {
-    for (const object of ['typical', 'large']) {
+    for (const object of ['typical', 'large', 'form']) {
       it(`${object} object: every route that served it whole answered the same data, field for field`, () => {
         if (!scriptRunsHere()) return;
         const answers = byRoute.get(object) ?? [];

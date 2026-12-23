@@ -575,11 +575,14 @@ describe('the script library: the system kind, a dispatch value and the scripts 
 
   for (const set of ['core', 'compact'] as const) {
     it(`${set}: every workaround script is listed and read on onprem only, never on cloud or with no kind`, async () => {
-      // Data tools on: read-modifications reads by the SQL read alone.
+      // Data tools and temporary objects on: a route of every workaround
+      // script runs (read-modifications reads by the SQL read alone,
+      // read-class-enhancement only through the class); a script none of
+      // whose routes runs is not listed.
       const served =
         set === 'compact'
-          ? { set: compactSet, dataTools: true }
-          : { dataTools: true };
+          ? { set: compactSet, dataTools: true, temporaryObjects: true }
+          : { dataTools: true, temporaryObjects: true };
       const onprem = await viewOf(served);
       const listed = library.list(onprem).map((entry) => entry.uri);
       for (const name of workarounds) {
@@ -591,6 +594,7 @@ describe('the script library: the system kind, a dispatch value and the scripts 
       const readOnly = await viewOf({
         set: set === 'compact' ? compactReadOnlySet : fullReadOnlyToolSet,
         dataTools: true,
+        temporaryObjects: true,
       });
       const listedOnRo = library.list(readOnly).map((entry) => entry.uri);
       for (const name of workarounds) {
@@ -627,6 +631,7 @@ describe('the script library: the system kind, a dispatch value and the scripts 
     const served = {
       set: compactSet,
       dataTools: true,
+      temporaryObjects: true,
       denied: ['HandlerCreate.CLASS'],
     };
     const view = await viewOf(served);

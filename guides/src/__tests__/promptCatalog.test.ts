@@ -155,6 +155,9 @@ async function namesOf(
   return promptsOf(await viewOf(set, served), library).map(({ name }) => name);
 }
 
+/** A start where a route of every workaround script runs (the data tools are on by default): temporary objects allowed. */
+const ROUTES_RUN: Served = { temporaryObjects: true };
+
 /** The prompt `name` among `prompts`. */
 function promptNamed(
   prompts: readonly ProvidedPrompt[],
@@ -224,7 +227,8 @@ describe('the prompt catalog', () => {
     const library = scriptLibraryProvider();
     // Deep enough for every row's script: one that runs a composing script
     // reaches two levels below the model's run.
-    const deep = { nestingDepth: 2 };
+    // Temporary objects allowed: a route of every workaround script runs, so each script's prompt is offered.
+    const deep = { nestingDepth: 2, temporaryObjects: true };
     const views = {
       core: await viewOf(fullToolSet, deep),
       compact: await viewOf(compactSet, deep),
@@ -273,17 +277,17 @@ describe('the prompt catalog', () => {
   });
 
   it('full core onprem with the library lists the use cases’, the nine tools and 17 scripts prompts; full compact the same; tiny no tools one', async () => {
-    assert.deepEqual(await namesOf(fullToolSet), [
+    assert.deepEqual(await namesOf(fullToolSet, ROUTES_RUN), [
       ...USE_CASE_NAMES,
       ...TOOLS_NAMES,
       ...SCRIPTS_NAMES,
     ]);
-    assert.deepEqual(await namesOf(compactSet), [
+    assert.deepEqual(await namesOf(compactSet, ROUTES_RUN), [
       ...USE_CASE_NAMES,
       ...TOOLS_NAMES,
       ...SCRIPTS_NAMES,
     ]);
-    assert.deepEqual(await namesOf(tinyToolSet), [
+    assert.deepEqual(await namesOf(tinyToolSet, ROUTES_RUN), [
       ...USE_CASE_NAMES,
       ...SCRIPTS_NAMES,
     ]);
@@ -445,8 +449,8 @@ describe('the prompt catalog', () => {
 
   it('the four client texts differ only in the launch paragraph, for every scripts prompt', async () => {
     for (const set of [fullToolSet, compactSet, tinyToolSet]) {
-      const prompts = promptsOf(await viewOf(set)).filter((prompt) =>
-        SCRIPTS_NAMES.includes(prompt.name),
+      const prompts = promptsOf(await viewOf(set, ROUTES_RUN)).filter(
+        (prompt) => SCRIPTS_NAMES.includes(prompt.name),
       );
       assert.equal(prompts.length, SCRIPTS_NAMES.length);
       for (const prompt of prompts) {
@@ -550,7 +554,7 @@ describe('the prompt catalog', () => {
   it('a scripts prompt renders the script route alone: one numbered step, no page step, only the run and read tools', async () => {
     const known = new Set<string>();
     for (const set of [fullToolSet, compactSet]) {
-      const view = await viewOf(set);
+      const view = await viewOf(set, ROUTES_RUN);
       for (const name of [
         ...view.modelTools.keys(),
         ...view.scriptTools.keys(),
@@ -563,8 +567,8 @@ describe('the prompt catalog', () => {
       [compactSet, 'HandlerScriptRun'],
       [tinyToolSet, 'RunScript'],
     ] as const) {
-      const prompts = promptsOf(await viewOf(set)).filter((prompt) =>
-        SCRIPTS_NAMES.includes(prompt.name),
+      const prompts = promptsOf(await viewOf(set, ROUTES_RUN)).filter(
+        (prompt) => SCRIPTS_NAMES.includes(prompt.name),
       );
       assert.equal(prompts.length, SCRIPTS_NAMES.length);
       for (const prompt of prompts) {

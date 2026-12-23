@@ -568,7 +568,8 @@ describe('a use case’s prompt', () => {
 
   it('without UseProfile the prompts of the workarounds and of the library’s scripts follow the same rule', async () => {
     for (const [, set] of FAMILIES) {
-      const view = await viewOf(set);
+      // Temporary objects allowed: read-application-logs' routes need the class or RFC, so its prompt is offered.
+      const view = await viewOf(set, { temporaryObjects: true });
       const listedWith = (profiles?: ServedProfiles): string[] =>
         (
           guidesProvider({ library: scriptLibraryProvider() }).prompts?.(
@@ -591,10 +592,11 @@ describe('a use case’s prompt', () => {
     }
     // Under tiny a script is how the model works: every one stays.
     for (const set of [tinyToolSet, compactTinyToolSet]) {
-      const kit = promptKitOf(await viewOf(set), false, {
-        ...NO_PROFILES,
-        inUse: 'tiny',
-      });
+      const kit = promptKitOf(
+        await viewOf(set, { temporaryObjects: true }),
+        false,
+        { ...NO_PROFILES, inUse: 'tiny' },
+      );
       const names = (
         guidesProvider({ library: scriptLibraryProvider() }).prompts?.(kit) ??
         []

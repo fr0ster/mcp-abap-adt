@@ -239,6 +239,8 @@ interface Settings {
   readonly guides: boolean;
   /** `--tool-prompts`: the operation prompts listed; absent, not (the default). */
   readonly toolPrompts?: boolean;
+  /** `--allow-temporary-objects`; absent, off. The case where everything is shown allows them: every library script's route runs there. */
+  readonly temporaryObjects?: boolean;
 }
 
 /** A provider stand that hands out the view its instance built. */
@@ -259,7 +261,10 @@ async function serverOf(settings: Settings): Promise<{
   const registry = registryOf(
     settings.set,
     settings.transport,
-    { dataTools: narrowing.dataTools ?? true },
+    {
+      dataTools: narrowing.dataTools ?? true,
+      temporaryObjects: settings.temporaryObjects === true,
+    },
     (narrowing.denied ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
     narrowing.scriptOnly === undefined
       ? undefined
@@ -285,6 +290,7 @@ async function serverOf(settings: Settings): Promise<{
     }),
     systemType: settings.kind,
     toolPrompts: settings.toolPrompts === true,
+    allowTemporaryObjects: settings.temporaryObjects === true,
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'prompt-matrix', version: '1' });
@@ -1420,6 +1426,7 @@ export function describeMatrixTogether(): void {
             sessionKeys,
             library: true,
             guides: true,
+            temporaryObjects: true,
           });
           try {
             const listed = await listedNames(server.client);

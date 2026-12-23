@@ -168,7 +168,8 @@ export function scriptUri(script: LibraryScript): string {
  * runnable by its URI by the model or by a script; and the levels its runs
  * go below it (`@runs`, and theirs) within the nesting depth, one more
  * where only a script can run it (a script running one that runs others
- * reaches two levels down); and not {@link onlyItsTools}. A value the
+ * reaches two levels down); and, where it declares routes, one of them
+ * given whole ({@link noRouteRuns}). A value the
  * script does not name, denied, is refused at the call.
  */
 export function visible(
@@ -228,7 +229,7 @@ function visibleUnder(
       );
     }) &&
     rfcReady(header.rfc, view) &&
-    !onlyItsTools(header, view) &&
+    !noRouteRuns(header, view) &&
     (header.runs.length === 0 || uriRunnable(view, 'script')) &&
     header.runs.every((path) => {
       const run = scripts.find(
@@ -242,24 +243,24 @@ function visibleUnder(
 }
 
 /**
- * Whether a script would run here only the tools it always calls: every
- * route it declares (`@route`) builds on such a tool (`@calls` without
- * `[ ]`) and none is given whole. Such a script does what those calls do,
- * and is not listed (owner, 2026-12-23: a script that does what one or two
- * tool calls do is not shipped). A script whose routes need nothing it
- * always calls is listed with the words of what it needs.
+ * Whether a script declares routes (`@route`) and this start gives none of
+ * them whole: the tools of the set, the SQL read (`--enable-data-tools`),
+ * the function modules over the RFC destination (`rfc.allow`) and the
+ * temporary class (`--allow-temporary-objects`) are what a route needs.
+ * Such a script is not listed, nor its prompt offered (owner, 2026-12-23:
+ * "ховай" — a script none of whose routes runs here is hidden). The set
+ * (`ro`/`rw`) is not a condition of its own: it counts only through the
+ * tools it serves. A script that declares no route is not judged here.
  */
-function onlyItsTools(
+function noRouteRuns(
   header: LibraryScript['header'],
   view: ProviderView,
 ): boolean {
-  if (header.routes.length === 0) return false;
-  const always = new Set(header.calls.map((call) => call.tool));
-  return header.routes.every(
-    (route) =>
-      route.needs.some(
-        (means) => means.kind === 'tool' && always.has(means.tool),
-      ) && !route.needs.every((means) => gives(means, view)),
+  return (
+    header.routes.length > 0 &&
+    !header.routes.some((route) =>
+      route.needs.every((means) => gives(means, view)),
+    )
   );
 }
 

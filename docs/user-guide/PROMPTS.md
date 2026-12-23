@@ -316,7 +316,7 @@ Read the long texts no tool reads: object documentation and message long texts (
 
 #### `workaround-field-catalog`
 
-Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class. Step by step, with this server's tools.
+Read what the resolved field list of a table, a structure or a view does not state (offsets, domains, check tables, labels, fixed values) from the dictionary tables, and the offsets with DDIF_FIELDINFO_GET. Step by step, with this server's tools.
 
 - `object` (required): The table, structure or database view whose field catalog is read.
 
@@ -378,20 +378,6 @@ Write and run a script of your own where no library script does the work: reuse 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `task` (required): What the script is to do: the objects it reads, what it works out, what it returns.
 
-#### `workaround-logs-script`
-
-Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC. One run of the library script read-application-logs.js.
-
-- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `lognumbers`: The log numbers, as SLG1 shows them (leading zeros may be left out).
-- `object`: The log object.
-- `subobject`: The log subobject, or a pattern with *; _ and % in it are themselves.
-- `external_id`: The external number, or a pattern with *; _ and % in it are themselves.
-- `from`: The earliest log date, YYYY-MM-DD.
-- `to`: The latest log date, YYYY-MM-DD.
-- `user`: The user who wrote the log.
-- `language`: The one-letter SAP language key of the message texts (default the logon language).
-
 #### `workaround-texts-script`
 
 Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. One run of the library script read-documentation.js.
@@ -403,7 +389,7 @@ Read the long texts no tool reads: object documentation and message long texts (
 
 #### `workaround-field-catalog-script`
 
-Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class. One run of the library script read-field-catalog.js.
+Read what the resolved field list of a table, a structure or a view does not state (offsets, domains, check tables, labels, fixed values) from the dictionary tables, and the offsets with DDIF_FIELDINFO_GET. One run of the library script read-field-catalog.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `objects` (required): The tables, structures or database views.
@@ -424,14 +410,6 @@ Read the versions of an object whose history ADT does not serve (a package, a vi
 - `name` (required): The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name.
 - `type` (required): The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.
 - `version`: A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD; any other type is refused.
-
-#### `workaround-class-enhancement-script`
-
-Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. One run of the library script read-class-enhancement.js.
-
-- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `enhancement`: With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read.
-- `class`: With class: the enhanced class; each of its active class enhancements is found and all its includes read.
 
 #### `analysis-corpus`
 
@@ -570,12 +548,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -677,12 +653,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -726,12 +700,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`

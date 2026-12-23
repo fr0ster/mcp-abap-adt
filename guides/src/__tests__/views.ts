@@ -82,6 +82,8 @@ export interface Served {
   readonly transport?: 'stdio' | 'http';
   /** The system type the instance states; absent, `onprem`; `none`, none. */
   readonly systemType?: 'onprem' | 'cloud' | 'legacy' | 'none';
+  /** `--allow-temporary-objects`; absent, off, as a server starts. */
+  readonly temporaryObjects?: boolean;
 }
 
 /** A provider stand that hands out the view its instance built. */
@@ -99,7 +101,10 @@ export async function viewOf(
   const registry = registryOf(
     set,
     served.transport ?? 'stdio',
-    { dataTools: served.dataTools ?? true },
+    {
+      dataTools: served.dataTools ?? true,
+      temporaryObjects: served.temporaryObjects === true,
+    },
     (served.denied ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
     served.scriptOnly === undefined && served.allowed === undefined
       ? undefined
@@ -138,6 +143,7 @@ export async function viewOf(
         ? new InMemoryBackgroundRuns()
         : undefined,
     systemType: served.systemType,
+    allowTemporaryObjects: served.temporaryObjects === true,
   });
   try {
     return server.view();

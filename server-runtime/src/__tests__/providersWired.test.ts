@@ -342,7 +342,8 @@ for (const binary of BINARIES) {
         t.skip('this Node cannot launch the script runner');
         return;
       }
-      const served = await binary.served([]);
+      // Temporary objects allowed: a workaround script's route runs, so the guides name the library's workaround scripts.
+      const served = await binary.served(['--allow-temporary-objects']);
       try {
         assert.ok(
           served.instructions.includes(GUIDE_INDEX),

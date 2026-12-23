@@ -179,10 +179,15 @@ const GONE_PROMPTS = [
   'support-debug',
   'support-diagnose-incident',
   'support-trace-profile',
-  // Listed only where a route beyond its field list runs (the SQL read, the
-  // RFC module or a temporary class), which none of these starts gives
-  // (review ruling, 2026-12-23).
+  // A script none of whose routes runs on the start is not listed, nor its
+  // prompt offered (owner, 2026-12-23): these starts give no SQL read, no
+  // RFC module and no temporary class.
+  'workaround-class-enhancement-script',
   'workaround-field-catalog-script',
+  'workaround-logs-script',
+  'workaround-texts-script',
+  'workaround-transport-keys-script',
+  'workaround-version-history-script',
 ];
 
 /**

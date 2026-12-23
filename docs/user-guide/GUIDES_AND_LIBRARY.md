@@ -275,7 +275,9 @@ allows temporary objects (`--allow-temporary-objects`). Its catalog block and `F
 this server, which way it takes and whether a run only reads — "Here it reads only, over RFC with
 RFC_READ_TEXT." — or creates a class: "Here it creates a temporary class in $TMP under the prefix
 ZCL_TMP_, runs it to read, and deletes it at the end." Where the server gives none of its ways, the
-line names what it would have to give: "Runs here once the server gives one of these: …".
+script is not listed and its prompt is not offered (owner, 2026-12-23): start the server with what one
+of its routes needs — `--enable-data-tools`, the module in `rfc.allow`, `--allow-temporary-objects`.
+`--set ro` or `rw` is no condition of its own: it counts only through the tools it serves.
 
 The groups are the kinds of work, `analysis`, `development` and `support`, and `workaround`,
 which holds the scripts of the workaround guides. Today `analysis` and `workaround` hold scripts;
@@ -1414,10 +1416,10 @@ a route refused for one object or one kind of fact leaves the rest read:
 `ALL_TYPES = 'X'` is what lets the module read a structure with a substructure: without it SAP
 raises `NOT_FOUND` for the active structure `FAGL_FC_DOCUMENTS` (measured on premise, 2026-12-23).
 An object is said missing only when `DDIF_FIELDINFO_GET` (with `ALL_TYPES`) raises `NOT_FOUND` for
-it after the list and `DD03L` found nothing; without that proof it is said not read, with the
-evidence the run has. The script is listed only where at least one route beyond the field list runs
-(the SQL read, the RFC module or a temporary class): with the field list alone it would do no more
-than `GetDdicFields`.
+it and the field list found nothing — nor `DD03L`, where the SQL read is served; without the
+module's `NOT_FOUND` it is said not read, with the evidence the run has. Like every script that
+declares routes, it is listed only where one of them runs (the SQL read, the RFC module or a
+temporary class): with the field list alone it would do no more than `GetDdicFields`.
 
 - **`objects`**: the tables, structures or database views.
 - **`language`** (optional): the one-letter SAP language key of the labels and fixed value texts.

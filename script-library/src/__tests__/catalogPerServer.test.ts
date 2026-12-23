@@ -150,6 +150,52 @@ async function everyView(): Promise<
   return views;
 }
 
+describe('a script none of whose routes runs here is not listed (owner, 2026-12-23)', () => {
+  /** Whether `name` is listed under `view`. */
+  const listed = (view: ProviderView, name: string): boolean =>
+    library
+      .list(view)
+      .some(
+        (entry) => entry.uri === `mcp-abap://library/workaround/${name}.js`,
+      );
+  for (const [family, set, readOnly] of [
+    ['core', fullToolSet, fullReadOnlyToolSet],
+    ['compact', compactSet, compactReadOnlySet],
+  ] as const) {
+    for (const [layer, chosen] of [
+      ['rw', set],
+      ['ro', readOnly],
+    ] as const) {
+      it(`${family} --set ${layer}: hidden with no route; listed with only SQL, only RFC, only the class`, async () => {
+        const bare = await viewOf({ set: chosen });
+        const sql = await viewOf({ set: chosen, dataTools: true });
+        const rfc = withRfc(
+          bare,
+          rfcOf(['DDIF_FIELDINFO_GET', 'RPY_PROGRAM_READ']),
+        );
+        const temporary = await viewOf({ set: chosen, temporaryObjects: true });
+        // read-field-catalog: SQL, RFC or the class, each on its field list.
+        assert.equal(listed(bare, 'read-field-catalog'), false);
+        assert.equal(listed(sql, 'read-field-catalog'), true);
+        assert.equal(listed(rfc, 'read-field-catalog'), true);
+        assert.equal(listed(temporary, 'read-field-catalog'), true);
+        // read-class-enhancement: RFC or the class, no tool of its own.
+        assert.equal(listed(bare, 'read-class-enhancement'), false);
+        assert.equal(listed(sql, 'read-class-enhancement'), false);
+        assert.equal(listed(rfc, 'read-class-enhancement'), true);
+        assert.equal(listed(temporary, 'read-class-enhancement'), true);
+        // A script with no @route is not judged by its routes.
+        const analysis = library
+          .list(bare)
+          .some((entry) =>
+            entry.uri.startsWith('mcp-abap://library/analysis/'),
+          );
+        assert.equal(analysis, true);
+      });
+    }
+  }
+});
+
 describe('every library catalog fits one answer', () => {
   it(`holds at most ${CATALOG_BUDGET} bytes under every view, every group`, async () => {
     const sizes = new Map<string, number>();
@@ -169,7 +215,13 @@ describe('every library catalog fits one answer', () => {
   });
 
   it('gives each script its purpose, args, run and where its header is read whole', async () => {
-    const view = await viewOf({ set: compactSet, dataTools: true, library });
+    // Temporary objects allowed: read-class-enhancement's one route runs, so it is listed.
+    const view = await viewOf({
+      set: compactSet,
+      dataTools: true,
+      temporaryObjects: true,
+      library,
+    });
     const block = blockOf(textOf(WORKAROUND, view), 'read-class-enhancement');
     assert.ok(
       block.includes(
@@ -272,13 +324,19 @@ describe('what a run of a script does on this server', () => {
     );
   });
 
-  it('keeps the temporary class out on the set rw without the permission, though its tools are served', async () => {
+  it('keeps the temporary class out on the set rw without the permission, though its tools are served: a script none of whose routes runs is not listed', async () => {
     const view = await viewOf({ set: compactSet, dataTools: true, library });
     assert.ok(view.scriptTools.has('HandlerCreate'));
     assert.equal(view.temporaryObjects.allowed, false);
+    // Its routes are RPY_PROGRAM_READ over RFC and the temporary class: neither runs here.
     assert.equal(
-      hereOf(blockOf(textOf(WORKAROUND, view), 'read-class-enhancement')),
-      '- Runs here once the server gives one of these: RPY_PROGRAM_READ allowed over the RFC destination; or temporary objects (--allow-temporary-objects).',
+      textOf(WORKAROUND, view).includes('## read-class-enhancement'),
+      false,
+    );
+    const overRfc = withRfc(view, rfcOf(['RPY_PROGRAM_READ']));
+    assert.equal(
+      hereOf(blockOf(textOf(WORKAROUND, overRfc), 'read-class-enhancement')),
+      '- Here it reads only, over RFC with RPY_PROGRAM_READ.',
     );
   });
 

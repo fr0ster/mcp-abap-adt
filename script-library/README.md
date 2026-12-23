@@ -215,9 +215,9 @@ route serves. Its catalog block and `FindScript` carry the **Here** line, built 
 view (`hereWords`): the routes this server gives, up to the first that serves every case, each with
 what a run does — "reads only, with T / over RFC with M", or "creates a temporary class in $TMP
 under the prefix ZCL_TMP_, runs it to read, and deletes it at the end" (`view.temporaryObjects`, the
-package and prefix the server states). Where the server gives none, the line names the means each
-route needs ("Runs here once the server gives one of these: …"). A script with no `@route` gets no
-Here line. Every workaround script declares its routes as its code takes them.
+package and prefix the server states). Where the server gives none, the script is not listed
+(`noRouteRuns`), nor its prompt offered: a script none of whose routes runs here is hidden (owner,
+2026-12-23). A script with no `@route` gets no Here line and is not judged by routes. Every workaround script declares its routes as its code takes them.
 
 ## `USE.md`
 

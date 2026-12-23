@@ -161,7 +161,8 @@ describe('a guide links only to what the server serves', () => {
 describe('a page whose requirements are gone', () => {
   it('the helper class names its worked example, the library script, where the library serves it', async () => {
     for (const set of [fullToolSet, compactSet]) {
-      const view = await viewOf(set);
+      // Temporary objects allowed: the script's route runs, so the library serves it.
+      const view = await viewOf(set, { temporaryObjects: true });
       const uri = workaroundUri('helper-class');
       const example = 'mcp-abap://library/workaround/read-class-enhancement.js';
       const text = withLibrary.read(uri, view)?.text ?? '';
@@ -174,13 +175,15 @@ describe('a page whose requirements are gone', () => {
     const script = 'mcp-abap://library/workaround/read-class-enhancement.js';
     const hint = `${GUIDE_PREFIX}tools/class-interface`;
     for (const set of [fullToolSet, compactSet, tinyToolSet]) {
-      const view = await viewOf(set);
+      // Temporary objects allowed: the script's route runs, so the library serves it.
+      const view = await viewOf(set, { temporaryObjects: true });
       const text = textOf(withLibrary, view, hint);
       assert.ok(text.includes(`\`${script}\``), text);
       assert.equal(textOf(alone, view, hint).includes(script), false);
     }
     for (const set of [fullToolSet, tinyToolSet]) {
-      const view = await viewOf(set);
+      // Temporary objects allowed: the script's route runs, so the library serves it.
+      const view = await viewOf(set, { temporaryObjects: true });
       // The advice line beside GetEnhancements in the hint (core) or on its
       // schema page (tiny, where only a script reaches it).
       const page =
@@ -205,7 +208,10 @@ describe('a page whose requirements are gone', () => {
     // wherever the part is served; the script only with the library.
     const line = 'a class enhancement (pre-, post- and overwrite';
     for (const denied of [[], ['HandlerGetPartial']]) {
-      const compact = await viewOf(compactSet, { denied });
+      const compact = await viewOf(compactSet, {
+        denied,
+        temporaryObjects: true,
+      });
       for (const [provider, named] of [
         [withLibrary, true],
         [alone, false],
@@ -264,7 +270,8 @@ describe('a page whose requirements are gone', () => {
       ['transport-keys', 'read-transport-keys'],
     ];
     for (const set of [fullToolSet, compactSet]) {
-      const view = await viewOf(set);
+      // Temporary objects allowed: the script's route runs, so the library serves it.
+      const view = await viewOf(set, { temporaryObjects: true });
       for (const [page, name] of named) {
         const uri = workaroundUri(page ?? '');
         const script = `mcp-abap://library/workaround/${name}.js`;

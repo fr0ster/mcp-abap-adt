@@ -21,14 +21,33 @@
  * - `read`, which only RFC serves, without an RFC allow list: the run stops
  *   naming BAPI_XBP_JOB_READ, and calls nothing;
  * - compact answers the same log as core;
+ * - where the release serves no SQL read (its data preview answers 404),
+ *   the route sql cases skip, saying so;
  * - on an RFC destination, with the config file the binary's `--init-conf`
- *   writes, its read modules allowed (`rfcConfText`): route rfc (no
- *   `--enable-data-tools`): `log` of the run by BAPI_XBP_JOB_SELECT and
- *   BAPI_XBP_JOB_JOBLOG_READ — its client, user and status the TBTCO
- *   values, its log naming the step's program and user — and `list` of the
- *   day as TBTCO's; `read` by BAPI_XBP_JOB_READ: its header's client
- *   (AUTHCKMAN) and its first step's program; route sql before rfc (both
- *   served): the log of the run comes from the tables, no route rfc used.
+ *   writes, its read modules allowed (`rfcConfText`), no
+ *   `--enable-data-tools`, the facts read directly with RFC_READ_TABLE (a
+ *   server allowing it alone, `startTableReader`), on the job with the most
+ *   finished runs with a log on the latest day of the last two weeks
+ *   (`SAP_ISLM_SCHEDULER` where it ran that day):
+ *   - route rfc-table (RFC_READ_TABLE allowed, no XMI logon): `list` of the
+ *     day as TBTCO's, `status` of one run as TBTCO's; `log` of the run —
+ *     a log in a job log table read with RFC_READ_TABLE, its step line
+ *     asserted; a log in TemSe by BAPI_XBP_JOB_JOBLOG_READ, or, on a system
+ *     that asks for the XMI logon (XM/028), unread, said first, naming the
+ *     logon and BAPI_XMI_LOGON and BAPI_XMI_LOGOFF;
+ *   - route rfc with the XMI logon allowed (BAPI_XMI_LOGON and
+ *     BAPI_XMI_LOGOFF, RFC_READ_TABLE not): `list` of the day by
+ *     BAPI_XBP_JOB_SELECT as TBTCO's, `log` of the run by
+ *     BAPI_XBP_JOB_JOBLOG_READ with its step line, `read` by
+ *     BAPI_XBP_JOB_READ (its header's client, its first step's program);
+ *     where the system asked for the logon the summary says it logged on
+ *     and off;
+ *   - route rfc without the XMI logon: on a system that asked for it (the
+ *     case before logged on), `list` answers no job and names first that
+ *     reading jobs needs the XMI logon and the two modules; elsewhere it
+ *     lists the day as TBTCO's;
+ *   - routes sql and rfc both served (where the release serves the SQL
+ *     read): the log of the run comes from the tables, no route rfc used.
  *   Else these cases skip saying so.
  *
  * Each run logs the UTF-8 bytes of `summary` and `data`, whether `data` was
@@ -37,15 +56,16 @@
  * it). `$TMP`'s `ZCL_TMP_*` classes are listed through TADIR before the
  * first run and after the last.
  *
- * Read only: nothing is created; no module that changes a job is called.
- * On premise only.
+ * Read only: nothing is created; no module that changes a job is called —
+ * the XMI logon and logoff (BAPI_XMI_LOGON, BAPI_XMI_LOGOFF) where allowed
+ * are the one exception. On premise only.
  *
  * **What is covered.** No coverage key: every call goes to the launched
  * child directly.
  */
 
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 import { liveSuite } from '../helpers/live';
 import { skipRunningTest } from '../helpers/runningTest';
 import { member } from './ownObjects';
@@ -70,15 +90,20 @@ import {
   serverFor,
   sorted,
   sqlRows,
+  sqlServed,
   startScriptServer,
+  startTableReader,
+  tableRows,
   temporaryClassesUnchanged,
 } from './workaroundScripts';
 
 const SCRIPT = 'background-jobs';
 const JOB = 'SAP_ISLM_SCHEDULER';
 
-/** The day and one finished run of it, read once. */
+/** The job, the day and one finished run of it, read once. */
 interface Day {
+  /** The job's name. */
+  readonly job: string;
   /** YYYYMMDD, as TBTCO holds it. */
   readonly date: string;
   /** YYYY-MM-DD, as the script takes it. */
@@ -88,6 +113,8 @@ interface Day {
   readonly user: string;
   readonly program: string;
   readonly stepUser: string;
+  /** TBTCO-JOBLOG of the run: where its log lies. */
+  readonly joblog: string;
 }
 
 let day: Promise<Day> | undefined;
@@ -102,7 +129,7 @@ function dayOn(core: ScriptServer): Promise<Day> {
     assert.equal(date.length, 8, `TBTCO holds no finished run of ${JOB}`);
     const runs = await sqlRows(
       core,
-      `SELECT jobcount, authckman, sdluname FROM tbtco WHERE jobname = '${JOB}' AND strtdate = '${date}' AND status = 'F' AND joblog <> ' ' ORDER BY jobcount`,
+      `SELECT jobcount, authckman, sdluname, joblog FROM tbtco WHERE jobname = '${JOB}' AND strtdate = '${date}' AND status = 'F' AND joblog <> ' ' ORDER BY jobcount`,
       100000,
     );
     const run = runs[0];
@@ -113,17 +140,118 @@ function dayOn(core: ScriptServer): Promise<Day> {
       `SELECT stepcount, progname, authcknam FROM tbtcp WHERE jobname = '${JOB}' AND jobcount = '${count}' ORDER BY stepcount`,
     );
     return {
+      job: JOB,
       date,
-      day: `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`,
+      day: dashed(date),
       count,
       client: col(run, 'AUTHCKMAN'),
       user: col(run, 'SDLUNAME'),
       program: col(steps[0], 'PROGNAME'),
       stepUser: col(steps[0], 'AUTHCKNAM'),
+      joblog: col(run, 'JOBLOG'),
     };
   })();
   return day;
 }
+
+/** YYYYMMDD as YYYY-MM-DD. */
+function dashed(date: string): string {
+  return `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`;
+}
+
+/** `name` as a literal of RFC_READ_TABLE's condition. */
+function quoted(name: string): string {
+  return `'${name.split("'").join("''")}'`;
+}
+
+let rfcDay: Promise<Day> | undefined;
+
+/**
+ * The facts of the RFC cases, read directly with RFC_READ_TABLE on
+ * `reader`: the latest day of the last two weeks with finished runs whose
+ * log holds lines (a JOBLOG neither blank nor TRIV), the job —
+ * SAP_ISLM_SCHEDULER where it ran that day, else the one with the most
+ * such runs —, its first such run, and that run's first step (TBTCP).
+ */
+function rfcDayOn(reader: ScriptServer): Promise<Day> {
+  rfcDay ??= (async () => {
+    const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10)
+      .split('-')
+      .join('');
+    const read = await tableRows(
+      reader,
+      'TBTCO',
+      ['JOBNAME', 'JOBCOUNT', 'STRTDATE', 'AUTHCKMAN', 'SDLUNAME', 'JOBLOG'],
+      [`STATUS = 'F' AND STRTDATE >= '${since}' AND JOBLOG <> ' '`],
+    );
+    // A run whose log holds lines: TRIV marks one that stores none.
+    const finished = read.filter(
+      (row) => !col(row, 'JOBLOG').startsWith('TRIV'),
+    );
+    const date = sorted(finished.map((row) => col(row, 'STRTDATE'))).pop();
+    assert.ok(date !== undefined, `TBTCO holds no finished run since ${since}`);
+    const ofDay = finished.filter((row) => col(row, 'STRTDATE') === date);
+    const runs = new Map<string, number>();
+    for (const row of ofDay) {
+      const name = col(row, 'JOBNAME');
+      runs.set(name, (runs.get(name) ?? 0) + 1);
+    }
+    const busiest = [...runs.entries()].sort(
+      (first, second) => second[1] - first[1],
+    )[0]?.[0];
+    const job = runs.has(JOB) ? JOB : busiest;
+    assert.ok(job !== undefined, `no finished run on ${date}`);
+    const run = sorted(
+      ofDay
+        .filter((row) => col(row, 'JOBNAME') === job)
+        .map((row) => col(row, 'JOBCOUNT')),
+    )[0];
+    const row = ofDay.find(
+      (each) => col(each, 'JOBNAME') === job && col(each, 'JOBCOUNT') === run,
+    );
+    assert.ok(row !== undefined && run !== undefined);
+    const steps = await tableRows(
+      reader,
+      'TBTCP',
+      ['STEPCOUNT', 'PROGNAME', 'AUTHCKNAM'],
+      [`JOBNAME = ${quoted(job)}`, `AND JOBCOUNT = '${run}'`],
+    );
+    const first = [...steps].sort(
+      (one, other) =>
+        Number(col(one, 'STEPCOUNT')) - Number(col(other, 'STEPCOUNT')),
+    )[0];
+    console.log(
+      `[${SCRIPT}] RFC facts: job ${job}, ${runs.get(job)} finished runs with a log on ${date}, run ${run}, its log ${col(row, 'JOBLOG')}`,
+    );
+    return {
+      job,
+      date,
+      day: dashed(date),
+      count: run,
+      client: col(row, 'AUTHCKMAN'),
+      user: col(row, 'SDLUNAME'),
+      program: col(first, 'PROGNAME'),
+      stepUser: col(first, 'AUTHCKNAM'),
+      joblog: col(row, 'JOBLOG'),
+    };
+  })();
+  return rfcDay;
+}
+
+/** Whether the release serves the SQL read, asked once of a core server with the data tools. */
+const sqlHere = once(async () => {
+  const started = await startScriptServer('core', ROUTE_FLAGS.sql);
+  try {
+    return await sqlServed(started);
+  } finally {
+    await closeScriptServer(started);
+  }
+});
+
+const NO_SQL =
+  'the release serves no SQL read (its data preview answers 404): the route sql cases are not run';
 
 function readDay(): Promise<Day> {
   if (day === undefined)
@@ -131,16 +259,33 @@ function readDay(): Promise<Day> {
   return day;
 }
 
-/** TBTCO's finished runs of the day: each job count with its client and user. */
+/** How the cases read TBTCO directly: by the SQL read on core, or with RFC_READ_TABLE. */
+type Reader = {
+  readonly by: 'sql' | 'rfc-table';
+  readonly server: ScriptServer;
+};
+
+/** TBTCO's finished runs of `want`'s job on its day: each job count with its client and user. */
 async function finishedRuns(
-  core: ScriptServer,
-  date: string,
+  reader: Reader,
+  want: Day,
 ): Promise<Map<string, { client: string; user: string }>> {
-  const rows = await sqlRows(
-    core,
-    `SELECT jobcount, authckman, sdluname FROM tbtco WHERE jobname = '${JOB}' AND strtdate = '${date}' AND status = 'F'`,
-    100000,
-  );
+  const rows =
+    reader.by === 'sql'
+      ? await sqlRows(
+          reader.server,
+          `SELECT jobcount, authckman, sdluname FROM tbtco WHERE jobname = '${want.job}' AND strtdate = '${want.date}' AND status = 'F'`,
+          100000,
+        )
+      : await tableRows(
+          reader.server,
+          'TBTCO',
+          ['JOBCOUNT', 'AUTHCKMAN', 'SDLUNAME'],
+          [
+            `JOBNAME = ${quoted(want.job)}`,
+            `AND STRTDATE = '${want.date}' AND STATUS = 'F'`,
+          ],
+        );
   return new Map(
     rows.map((row) => [
       col(row, 'JOBCOUNT'),
@@ -220,11 +365,11 @@ function routesOf(summary: unknown): string[] {
 }
 
 /** The one job a log of one run answers, asserted to be the run asked for. */
-function oneJob(answer: Ran, count: string): unknown {
+function oneJob(answer: Ran, want: Day): unknown {
   assert.equal(answer.data.length, 1, JSON.stringify(answer.data));
   const job = answer.data[0];
-  assert.equal(member(job, 'name'), JOB);
-  assert.equal(member(job, 'count'), count);
+  assert.equal(member(job, 'name'), want.job);
+  assert.equal(member(job, 'count'), want.count);
   return job;
 }
 
@@ -246,19 +391,19 @@ function assertStepLine(job: unknown, want: Day): void {
 /** A list of the day, asserted against TBTCO's finished runs read right before and right after it. */
 async function assertListOfDay(
   started: ScriptServer,
-  reader: ScriptServer,
+  reader: Reader,
   want: Day,
   label: string,
 ): Promise<Ran> {
-  const before = await finishedRuns(reader, want.date);
+  const before = await finishedRuns(reader, want);
   const answer = await ran(started, label, {
     action: 'list',
-    name: JOB,
+    name: want.job,
     from: want.day,
     to: want.day,
     status: 'F',
   });
-  const after = await finishedRuns(reader, want.date);
+  const after = await finishedRuns(reader, want);
   const listed = sorted(answer.data.map((job) => String(member(job, 'count'))));
   const absent = [...before.keys()].filter((count) => !listed.includes(count));
   const added = listed.filter((count) => !after.has(count));
@@ -295,8 +440,18 @@ function sqlCases(
   facts: (started: ScriptServer) => Promise<Day>,
 ): void {
   const server = serverFor(binary, ROUTE_FLAGS.sql);
-  const list = once(async () => {
+  /** The server of the route sql cases; undefined (the case skipped, saying why) where none runs or the release serves no SQL read. */
+  const served = async (): Promise<ScriptServer | undefined> => {
     const started = server();
+    if (started === undefined) return undefined;
+    if (!(await sqlHere())) {
+      skipRunningTest(NO_SQL);
+      return undefined;
+    }
+    return started;
+  };
+  const list = once(async () => {
+    const started = await served();
     if (started === undefined) return undefined;
     const want = await facts(started);
     const reader =
@@ -306,7 +461,7 @@ function sqlCases(
     try {
       return await assertListOfDay(
         started,
-        reader,
+        { by: 'sql', server: reader },
         want,
         'route sql, list of the day',
       );
@@ -316,12 +471,14 @@ function sqlCases(
   });
 
   it(`${binary}, route sql: list answers TBTCO's finished runs of the day, each with TBTCO's client and user`, async () => {
+    if ((await served()) === undefined) return;
     const answer = await list();
     if (answer === undefined) return;
     assert.deepEqual(routesOf(answer.summary), ['sql: the jobs (TBTCO)']);
   });
 
   it(`${binary}, route sql: list is one table, not a resource per job`, async () => {
+    if ((await served()) === undefined) return;
     const answer = await list();
     if (answer === undefined) return;
     assert.ok(
@@ -331,22 +488,23 @@ function sqlCases(
   });
 
   const log = once(async () => {
-    const started = server();
+    const started = await served();
     if (started === undefined) return undefined;
     const want = await facts(started);
     const answer = await ran(started, 'route sql, log of one run', {
       action: 'log',
-      jobs: [{ name: JOB, count: want.count }],
+      jobs: [{ name: want.job, count: want.count }],
     });
     logs.set(binary, answer.data);
     return { answer, want };
   });
 
   it(`${binary}, route sql: log of one run names TBTCO's client and user and TBTCP's step, nothing unread`, async () => {
+    if ((await served()) === undefined) return;
     const done = await log();
     if (done === undefined) return;
     const { answer, want } = done;
-    const job = oneJob(answer, want.count);
+    const job = oneJob(answer, want);
     assert.equal(member(job, 'client'), want.client);
     assert.equal(member(job, 'user'), want.user);
     assert.equal(member(job, 'status'), 'finished');
@@ -364,6 +522,7 @@ function sqlCases(
   });
 
   it(`${binary}, route sql: the small log answer carries its data inline`, async () => {
+    if ((await served()) === undefined) return;
     const done = await log();
     if (done === undefined) return;
     assert.ok(bytesOf(done.answer.data) < SMALL_ANSWER_BYTES);
@@ -371,12 +530,12 @@ function sqlCases(
   });
 
   it(`${binary}, route sql: log of every finished run of the day: each job its lines or empty, none unread`, async () => {
-    const started = server();
+    const started = await served();
     if (started === undefined) return;
     const want = await facts(started);
     const answer = await ran(started, 'route sql, log of the day', {
       action: 'log',
-      name: JOB,
+      name: want.job,
       from: want.day,
       to: want.day,
       status: 'F',
@@ -399,12 +558,12 @@ function sqlCases(
   });
 
   it(`${binary}: read, which only RFC serves, stops naming BAPI_XBP_JOB_READ and calls nothing`, async () => {
-    const started = server();
+    const started = await served();
     if (started === undefined) return;
     const want = await facts(started);
     const run = await runOf(started, SCRIPT, {
       action: 'read',
-      name: JOB,
+      name: want.job,
       count: want.count,
     });
     assert.equal(member(run, 'state'), 'failed', JSON.stringify(run));
@@ -419,6 +578,7 @@ function sqlCases(
 
   if (binary === 'compact') {
     it('compact, route sql: the same log as core', async () => {
+      if ((await served()) === undefined) return;
       const done = await log();
       if (done === undefined) return;
       const core = logs.get('core');
@@ -428,31 +588,150 @@ function sqlCases(
   }
 }
 
-/** A server on the RFC destination with the script's read modules allowed, `flags` beside; undefined (the case skipped, saying why) elsewhere. */
+/** The modules of the XMI logon. */
+const LOGONS = ['BAPI_XMI_LOGON', 'BAPI_XMI_LOGOFF'];
+
+/** What a summary says where the run logged on to XBP and off. */
+const LOGGED_ON_AND_OFF =
+  'logged on to XBP 3.0 (BAPI_XMI_LOGON) and off (BAPI_XMI_LOGOFF)';
+
+/**
+ * A server on the RFC destination with the script's read modules allowed,
+ * as `choice` widens or narrows them, `flags` beside; undefined (the case
+ * skipped, saying why) elsewhere.
+ */
 async function rfcServer(
   binary: Binary,
   flags: readonly string[],
+  choice: { also?: readonly string[]; without?: readonly string[] } = {},
 ): Promise<ScriptServer | undefined> {
   if (!scriptRunsHere()) return undefined;
   if (!rfcDestination()) {
     skipRunningTest(NO_RFC_DESTINATION);
     return undefined;
   }
-  return startScriptServer(binary, flags, SCRIPT);
+  return startScriptServer(binary, flags, SCRIPT, choice);
 }
 
+/** The RFC_READ_TABLE reader of the RFC cases, started once and closed after them. */
+function tableReader(): () => Promise<Reader> {
+  let reader: Promise<ScriptServer> | undefined;
+  after(async () => {
+    const started = reader;
+    reader = undefined;
+    if (started !== undefined) await closeScriptServer(await started);
+  });
+  return async () => {
+    reader ??= startTableReader();
+    return { by: 'rfc-table', server: await reader };
+  };
+}
+
+/** Whether TBTCO-JOBLOG names a job log table (DB<n>), not TemSe. */
+const inTable = (want: Day) => want.joblog.startsWith('DB');
+
 function rfcCases(binary: Binary): void {
-  it(`${binary}, route rfc: log of one run by BAPI_XBP_JOB_SELECT and BAPI_XBP_JOB_JOBLOG_READ, TBTCO's client, user and status, TBTCP's step; list of the day as TBTCO's`, async () => {
+  const reader = tableReader();
+  /** Whether the system asked the XMI logon of route rfc: the case with it allowed logged on. */
+  let askedLogon: boolean | undefined;
+
+  it(`${binary}, route rfc-table: list of the day, status and log of one run by RFC_READ_TABLE where no SQL read is served, as TBTCO holds them`, async () => {
     const started = await rfcServer(binary, ROUTE_FLAGS.adt);
     if (started === undefined) return;
-    const reader = await startScriptServer('core', ROUTE_FLAGS.sql);
     try {
-      const want = await dayOn(reader);
-      const answer = await ran(started, 'route rfc, log of one run', {
-        action: 'log',
-        jobs: [{ name: JOB, count: want.count }],
+      const direct = await reader();
+      const want = await rfcDayOn(direct.server);
+      const listed = await assertListOfDay(
+        started,
+        direct,
+        want,
+        'route rfc-table, list of the day',
+      );
+      assert.deepEqual(routesOf(listed.summary), [
+        'rfc-table: the jobs (TBTCO)',
+      ]);
+      const status = await ran(started, 'route rfc-table, status of one run', {
+        action: 'status',
+        jobs: [{ name: want.job, count: want.count }],
       });
-      const job = oneJob(answer, want.count);
+      assert.deepEqual(status.data, [
+        { name: want.job, count: want.count, status: 'finished' },
+      ]);
+      assert.deepEqual(routesOf(status.summary), [
+        'rfc-table: the status (TBTCO)',
+      ]);
+      const answer = await ran(started, 'route rfc-table, log of one run', {
+        action: 'log',
+        jobs: [{ name: want.job, count: want.count }],
+      });
+      const job = oneJob(answer, want);
+      assert.equal(member(job, 'client'), want.client);
+      assert.equal(member(job, 'user'), want.user);
+      const routes = routesOf(answer.summary);
+      assert.equal(routes[0], 'rfc-table: the jobs (TBTCO)');
+      if (inTable(want)) {
+        assertStepLine(job, want);
+        assert.deepEqual(routes, [
+          'rfc-table: the jobs (TBTCO)',
+          'rfc-table: the logs (TBTCJOBLOG<n>, texts from T100)',
+        ]);
+        assert.equal(member(answer.summary, 'unread'), undefined);
+        return;
+      }
+      const unread = member(answer.summary, 'unread');
+      if (unread === undefined) {
+        // A system with the default XBP logon: the TemSe log over RFC.
+        assertStepLine(job, want);
+        assert.deepEqual(routes, [
+          'rfc-table: the jobs (TBTCO)',
+          'rfc: the logs (BAPI_XBP_JOB_JOBLOG_READ, texts as SAP built them)',
+        ]);
+        return;
+      }
+      assert.ok(Array.isArray(unread), JSON.stringify(answer.summary));
+      assert.equal(Object.keys(answer.summary as object)[0], 'unread');
+      const [entry] = unread;
+      assert.equal(member(entry, 'what'), 'the log');
+      assert.ok(String(member(entry, 'why')).includes('(XM/028)'));
+      assert.ok(
+        String(member(entry, 'how')).startsWith(
+          "BAPI_XMI_LOGON and BAPI_XMI_LOGOFF on the RFC destination's allow list",
+        ),
+        JSON.stringify(entry),
+      );
+      assert.ok(String(member(job, 'log_unread')).includes('(XM/028)'));
+    } finally {
+      await closeScriptServer(started);
+    }
+  });
+
+  it(`${binary}, route rfc with the XMI logon allowed: list of the day by BAPI_XBP_JOB_SELECT as TBTCO's, log of one run by BAPI_XBP_JOB_JOBLOG_READ, read by BAPI_XBP_JOB_READ; logged on and off where the system asks it`, async () => {
+    const started = await rfcServer(binary, ROUTE_FLAGS.adt, {
+      also: LOGONS,
+      without: ['RFC_READ_TABLE'],
+    });
+    if (started === undefined) return;
+    try {
+      const direct = await reader();
+      const want = await rfcDayOn(direct.server);
+      const listed = await assertListOfDay(
+        started,
+        direct,
+        want,
+        'route rfc with the XMI logon, list of the day',
+      );
+      assert.deepEqual(routesOf(listed.summary), [
+        'rfc: the jobs (BAPI_XBP_JOB_SELECT)',
+      ]);
+      const logon = member(listed.summary, 'logon');
+      askedLogon = logon !== undefined;
+      if (askedLogon) assert.equal(logon, LOGGED_ON_AND_OFF);
+      const answer = await ran(
+        started,
+        'route rfc with the XMI logon, log of one run',
+        { action: 'log', jobs: [{ name: want.job, count: want.count }] },
+      );
+      const job = oneJob(answer, want);
       assert.equal(member(job, 'client'), want.client);
       assert.equal(member(job, 'user'), want.user);
       assert.equal(member(job, 'status'), 'finished');
@@ -466,34 +745,17 @@ function rfcCases(binary: Binary): void {
         'rfc: the jobs (BAPI_XBP_JOB_SELECT)',
         'rfc: the logs (BAPI_XBP_JOB_JOBLOG_READ, texts as SAP built them)',
       ]);
-      const listed = await assertListOfDay(
-        started,
-        reader,
-        want,
-        'route rfc, list of the day',
+      assert.equal(
+        member(answer.summary, 'logon'),
+        askedLogon ? LOGGED_ON_AND_OFF : undefined,
       );
-      assert.deepEqual(routesOf(listed.summary), [
-        'rfc: the jobs (BAPI_XBP_JOB_SELECT)',
-      ]);
-    } finally {
-      await closeScriptServer(reader);
-      await closeScriptServer(started);
-    }
-  });
-
-  it(`${binary}, route rfc: read by BAPI_XBP_JOB_READ answers the header's client and the first step's program`, async () => {
-    const started = await rfcServer(binary, ROUTE_FLAGS.adt);
-    if (started === undefined) return;
-    const reader = await startScriptServer('core', ROUTE_FLAGS.sql);
-    try {
-      const want = await dayOn(reader);
-      const answer = await ran(started, 'route rfc, read of one run', {
-        action: 'read',
-        name: JOB,
-        count: want.count,
-      });
-      assert.equal(answer.data.length, 1);
-      const definition = answer.data[0];
+      const read = await ran(
+        started,
+        'route rfc with the XMI logon, read of one run',
+        { action: 'read', name: want.job, count: want.count },
+      );
+      assert.equal(read.data.length, 1);
+      const definition = read.data[0];
       const header = member(definition, 'header');
       assert.equal(
         member(header, 'AUTHCKMAN'),
@@ -511,23 +773,84 @@ function rfcCases(binary: Binary): void {
         want.program,
         JSON.stringify(steps[0]),
       );
-      assert.equal(member(answer.summary, 'steps'), steps.length);
+      assert.equal(member(read.summary, 'steps'), steps.length);
     } finally {
-      await closeScriptServer(reader);
+      await closeScriptServer(started);
+    }
+  });
+
+  it(`${binary}, route rfc without the XMI logon: where the system asks it, list names first that reading jobs needs it and the two modules; elsewhere the day as TBTCO's`, async () => {
+    const started = await rfcServer(binary, ROUTE_FLAGS.adt, {
+      without: ['RFC_READ_TABLE'],
+    });
+    if (started === undefined) return;
+    try {
+      assert.ok(
+        askedLogon !== undefined,
+        'the case with the XMI logon allowed did not run',
+      );
+      const direct = await reader();
+      const want = await rfcDayOn(direct.server);
+      if (!askedLogon) {
+        const listed = await assertListOfDay(
+          started,
+          direct,
+          want,
+          'route rfc without the XMI logon, list of the day',
+        );
+        assert.equal(member(listed.summary, 'logon'), undefined);
+        return;
+      }
+      const answer = await ran(
+        started,
+        'route rfc without the XMI logon, list of the day',
+        {
+          action: 'list',
+          name: want.job,
+          from: want.day,
+          to: want.day,
+          status: 'F',
+        },
+      );
+      assert.deepEqual(answer.data, []);
+      assert.equal(Object.keys(answer.summary as object)[0], 'unread');
+      const unread = member(answer.summary, 'unread');
+      assert.ok(Array.isArray(unread) && unread.length === 1);
+      const [entry] = unread;
+      assert.equal(member(entry, 'what'), 'the jobs');
+      const why = String(member(entry, 'why'));
+      assert.ok(why.includes('(XM/028)'), why);
+      assert.ok(
+        why.includes(
+          'reading jobs over XBP needs the XMI logon, and BAPI_XMI_LOGON and BAPI_XMI_LOGOFF are not both on the allow list',
+        ),
+        why,
+      );
+      assert.ok(
+        String(member(entry, 'how')).startsWith(
+          "BAPI_XMI_LOGON and BAPI_XMI_LOGOFF on the RFC destination's allow list",
+        ),
+      );
+      assert.equal(member(answer.summary, 'logon'), undefined);
+    } finally {
       await closeScriptServer(started);
     }
   });
 
   it(`${binary}, routes sql and rfc both served: the log of one run comes from the tables, no route rfc used`, async () => {
+    if (scriptRunsHere() && rfcDestination() && !(await sqlHere())) {
+      skipRunningTest(NO_SQL);
+      return;
+    }
     const started = await rfcServer(binary, ROUTE_FLAGS.sql);
     if (started === undefined) return;
     try {
       const want = await readDay();
       const answer = await ran(started, 'routes sql and rfc, log of one run', {
         action: 'log',
-        jobs: [{ name: JOB, count: want.count }],
+        jobs: [{ name: want.job, count: want.count }],
       });
-      const job = oneJob(answer, want.count);
+      const job = oneJob(answer, want);
       assert.equal(member(job, 'client'), want.client);
       assertStepLine(job, want);
       assert.deepEqual(routesOf(answer.summary), [

@@ -1296,8 +1296,8 @@ then). `route` is `sql` or `helper-class`.
 Answers: background jobs (SM37), which ADT does not serve: lists them and reads their logs and,
 over RFC, also reads, starts, stops, copies and deletes them. `action` names what is done.
 
-**`list` and `log`** go by the routes in this order, each only for what the ones before it did
-not give; a route refused for one job leaves the others read:
+**`list`, `log` and `status`** go by the routes in this order, each only for what the ones before
+it did not give; a route refused for one job leaves the others read:
 
 1. **`sql`**, the SQL read (`--enable-data-tools`): the jobs from the job table `TBTCO` (by
    `name`, a `*` pattern, start dates, user and status, or as named in `jobs`), then each job's log
@@ -1308,24 +1308,32 @@ not give; a route refused for one job leaves the others read:
    that names no message is answered as `BP_JOBLOG_READ` answers it, no message and no text, with
    `blank` saying so; a line whose text cannot be built keeps its `variables` and says why in
    `unread`. A log `TBTCO` marks trivial (`TRIV`), or a job `TBTCO` names no log for, has no
-   stored line (`log: []`, `empty`).
-2. **`rfc`**, the XBP interface (`BAPI_XBP_*`, as the external user `MCP-ABAP-ADT`) where the
+   stored line (`log: []`, `empty`). `status` reads each job's `STATUS` from `TBTCO`.
+2. **`rfc-table`**, where the server serves no SQL read at all — the SQL read tool is not among
+   the run's tools, or the release has no data preview (`/sap/bc/adt/datapreview/freestyle`
+   answers 404, as on SAP 7.40) — and the run's RFC destination allows `RFC_READ_TABLE`: the same
+   tables, one per call, the rows joined by the script. The module's limits are kept: a row holds
+   at most 512 characters (the fields are read in parts, each with the row's key, and joined), a
+   condition line at most 72 (the condition goes in lines, a literal whole on one). A read the
+   server serves and refuses — a table outside the operator's table lists, SAP's authority — does
+   not fall to `RFC_READ_TABLE`: the operator's lists keep their say.
+3. **`rfc`**, the XBP interface (`BAPI_XBP_*`, as the external user `MCP-ABAP-ADT`) where the
    run's RFC destination allows the module: the jobs by `BAPI_XBP_JOB_SELECT` where the SQL read
    is refused (its `JOB_HEAD`, `BAPIXMJOB`, holds the same header fields, the client
    `AUTHCKMAN` among them); and by `BAPI_XBP_JOB_JOBLOG_READ` each log the tables did not give —
    a log kept in TemSe (any other `JOBLOG`), a log whose table the SQL read refused, every log
    where the jobs came over RFC —, its texts as SAP built them in the logon language. A log asked
    for by name and count is read this way even where neither route gives the jobs; their status,
-   start, end, user and client are then named in `unread`.
+   start, end, user and client are then named in `unread`. `status` takes
+   `BAPI_XBP_JOB_STATUS_GET` where `TBTCO` is refused (`rfc-read`).
 
-Where neither route gives the jobs, the script says what it needs and reads nothing.
+Where no route gives the jobs, the script says what it needs and reads nothing.
 
 **The other actions** go over RFC alone, with the XBP module each needs on the allow list:
 
 | `action` | Module | Writes |
 | --- | --- | --- |
 | `read` | `BAPI_XBP_JOB_READ`: the header and the steps | no |
-| `status` | `BAPI_XBP_JOB_STATUS_GET` | no |
 | `spool` | `BAPI_XBP_JOB_SPOOLLIST_READ_20`: the plain list of one step | no |
 | `create` | `BAPI_XBP_JOB_OPEN`, `BAPI_XBP_JOB_ADD_ABAP_STEP`, `BAPI_XBP_JOB_CLOSE`: a scheduled job of one ABAP step | yes |
 | `start` | `BAPI_XBP_JOB_START_IMMEDIATELY` or `BAPI_XBP_JOB_START_ASAP` (`when`) | yes |
@@ -1337,15 +1345,26 @@ Where neither route gives the jobs, the script says what it needs and reads noth
 Job control is not a development object, so the server's set (`ro` or `rw`) does not bound it:
 a writing action runs wherever its modules are on the allow list. Where `create` cannot add the
 step or close the job, the job it opened is deleted again (`BAPI_XBP_JOB_DELETE`, where allowed),
-and the error says so. A system without the default XBP logon answers `XM/028`: with
-`BAPI_XMI_LOGON` allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end
-(`BAPI_XMI_LOGOFF`), and `logon` says so; else `XM/028` is the error, naming `BAPI_XMI_LOGON`. A
-call SAP refuses fails a writing action, `read` and `spool` with SAP's message; for `log` the
-job's `log_unread` holds it, for `status` the job is `absent` with it.
+and the error says so.
+
+**The XMI logon.** A system without the default XBP logon answers `XM/028` ("Not logged on in
+interface XBP"). With both `BAPI_XMI_LOGON` and `BAPI_XMI_LOGOFF` on the allow list the run logs
+on to XBP 3.0 once (`BAPI_XMI_LOGON`: `EXTCOMPANY` and `EXTPRODUCT` `MCP-ABAP-ADT`, `INTERFACE`
+`XBP`, `VERSION` `3.0`), repeats the call, and logs off at its end, also after a failed step
+(`BAPI_XMI_LOGOFF`: `INTERFACE` `XBP`); `logon` in the summary says so. Both modules write (an
+XMI logon is recorded), so `--init-conf` lists them `(w)`, commented. Without both, `list`, `log`
+and `status` name first in `unread` that reading jobs over XBP needs the XMI logon and the two
+modules to allow — the jobs a table route gives are still answered — and `read`, `spool` and the
+writing actions fail with SAP's message and those words. A call SAP refuses otherwise fails a
+writing action, `read` and `spool` with SAP's message; for `log` the job's `log_unread` holds it,
+for `status` the job is `absent` with it.
 
 - **`action`** (required): `list`, `log`, `read`, `status`, `spool`; `create`, `start`, `abort`,
   `deschedule`, `delete`, `copy`.
 - **`jobs`** (`list`, `log`, `status`): each `{ name, count }`, as SM37 shows them.
+- **The allow list** (`rfc.allow`, listed by `--init-conf` under the script): `RFC_READ_TABLE`
+  (optional, the `rfc-table` route), the XBP read modules, the writing ones `(w)`, and
+  `BAPI_XMI_LOGON` / `BAPI_XMI_LOGOFF` `(w)`.
 - **`name`**: for `list` and `log` a job name or a pattern with `*` (a `_` or a `%` in it is
   itself; give `jobs` or `name`); for an action on one job its name, with **`count`** (8 digits);
   for `create` the new job's name.

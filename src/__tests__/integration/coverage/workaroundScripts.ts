@@ -137,14 +137,28 @@ function uncommented(line: string): string {
 }
 
 /**
+ * Which modules of a script's block a start allows beyond its default (every
+ * module its header names that does not write): `also` the `(w)` ones named
+ * (an XMI logon, say), `without` the read ones left commented.
+ */
+export interface RfcChoice {
+  readonly also?: readonly string[];
+  readonly without?: readonly string[];
+}
+
+/**
  * The `--init-conf` text of `binary` edited for the RFC route of `script`:
  * `rfc.allow` and, in the script's own block, exactly the modules its
- * header names that do not write uncommented (a `(w)` one stays commented);
- * `connection-type: rfc` stated. A module the header names that the file
- * does not list in the script's block, or whose `(w)` mark differs from
- * the header's, fails the start.
+ * header names that do not write uncommented (a `(w)` one stays commented),
+ * as `choice` widens or narrows it; `connection-type: rfc` stated. A
+ * module the header names that the file does not list in the script's
+ * block, or whose `(w)` mark differs from the header's, fails the start.
  */
-export function rfcConfText(binary: Binary, script: string): string {
+export function rfcConfText(
+  binary: Binary,
+  script: string,
+  choice: RfcChoice = {},
+): string {
   const lines = initConfOf(binary).split('\n');
   const rfcAt = lines.indexOf('# rfc:');
   assert.ok(rfcAt >= 0, `${binary} --init-conf wrote no rfc section`);
@@ -159,7 +173,9 @@ export function rfcConfText(binary: Binary, script: string): string {
     `${binary} --init-conf lists no block for workaround/${script} under rfc.allow`,
   );
   const listed = new Map<string, number>();
-  for (let index = blockAt + 1; index < lines.length; index += 1) {
+  let entriesAt = blockAt + 1;
+  while ((lines[entriesAt] ?? '').startsWith('#     # ')) entriesAt += 1;
+  for (let index = entriesAt; index < lines.length; index += 1) {
     const line = lines[index] ?? '';
     if (!line.startsWith('#     - ')) break;
     const entry = line.slice('#     - '.length);
@@ -181,7 +197,10 @@ export function rfcConfText(binary: Binary, script: string): string {
       module.writes,
       `finding: ${binary} --init-conf marks ${module.name} ${module.writes ? 'not ' : ''}(w), the header of ${script} ${module.writes ? 'writes' : 'reads'}: ${line}`,
     );
-    if (!module.writes) edited[index] = uncommented(line);
+    const allowed = module.writes
+      ? (choice.also ?? []).includes(module.name)
+      : !(choice.without ?? []).includes(module.name);
+    if (allowed) edited[index] = uncommented(line);
   }
   const typeAt = lines.indexOf('# connection-type:');
   assert.ok(typeAt >= 0, `${binary} --init-conf wrote no connection-type`);
@@ -218,17 +237,19 @@ export function scriptDestinationArgs(rfcRoute: boolean): string[] {
  * The stdio binary of `binary` on the configured destination, `--set=rw
  * --profile=full`, with `flags` alone beside the destination's arguments;
  * with `rfcScript`, the config file its `--init-conf` writes, edited for
- * that script's RFC route (`rfcConfText`), named by `--conf`.
+ * that script's RFC route (`rfcConfText`, as `choice` widens or narrows
+ * it), named by `--conf`.
  */
 export async function startScriptServer(
   binary: Binary,
   flags: readonly string[],
   rfcScript?: string,
+  choice?: RfcChoice,
 ): Promise<ScriptServer> {
   let confDir: string | undefined;
   const conf: string[] = [];
   if (rfcScript !== undefined) {
-    const text = rfcConfText(binary, rfcScript);
+    const text = rfcConfText(binary, rfcScript, choice);
     confDir = mkdtempSync(path.join(tmpdir(), 'workaround-rfc-'));
     const file = path.join(confDir, 'rfc.yaml');
     writeFileSync(file, text);
@@ -444,18 +465,138 @@ export function col(row: Row | undefined, name: string): string {
   return (row?.[name] ?? '').trim();
 }
 
-/** The `$TMP` classes named `ZCL_TMP_*`, any author, read from TADIR on a core server with the data tools. */
+/**
+ * Whether `answer` of an SQL read says the release serves none: its data
+ * preview answers 404 (`/sap/bc/adt/datapreview/…`), as a release without
+ * one does.
+ */
+export function noDataPreview(answer: LiveAnswer): boolean {
+  if (!answer.isError || !answer.text.startsWith('{')) return false;
+  const error: unknown = JSON.parse(answer.text);
+  return (
+    member(error, 'status') === 404 &&
+    String(member(member(error, 'request'), 'url')).includes('/datapreview/')
+  );
+}
+
+/** Whether the destination serves the SQL read: a one-row read on `started` (core, with the data tools) answers rows, not a 404 of the data preview. */
+export async function sqlServed(started: ScriptServer): Promise<boolean> {
+  const answer = await call(started, 'GetSqlQuery', {
+    sql_query: "SELECT mandt FROM t000 WHERE mandt <> ' '",
+    row_number: 1,
+    detail: 'medium',
+  });
+  return !noDataPreview(answer);
+}
+
+/**
+ * The script read modules of background-jobs left commented when a server
+ * is started only to read tables with RFC_READ_TABLE: what it calls is that
+ * module alone.
+ */
+const XBP_READS = [
+  'BAPI_XBP_JOB_SELECT',
+  'BAPI_XBP_JOB_JOBLOG_READ',
+  'BAPI_XBP_JOB_READ',
+  'BAPI_XBP_JOB_STATUS_GET',
+  'BAPI_XBP_JOB_SPOOLLIST_READ_20',
+];
+
+/** A core server on the RFC destination with RFC_READ_TABLE alone allowed: the direct reader where the release serves no SQL read. */
+export function startTableReader(): Promise<ScriptServer> {
+  return startScriptServer('core', [], 'background-jobs', {
+    without: XBP_READS,
+  });
+}
+
+/** The code of a run that reads one table with RFC_READ_TABLE, its rows cut by FIELDS. */
+const READ_TABLE_CODE = `
+const outputs = await mcp.rfcCall('RFC_READ_TABLE', {
+  QUERY_TABLE: args.table,
+  FIELDS: args.fields.map((name) => ({ FIELDNAME: name })),
+  OPTIONS: args.options.map((line) => ({ TEXT: line })),
+});
+return (outputs.DATA ?? []).map((row) => {
+  const record = {};
+  for (const field of outputs.FIELDS ?? []) {
+    const offset = Number(field.OFFSET);
+    record[String(field.FIELDNAME).trim()] = String(row.WA ?? '').slice(offset, offset + Number(field.LENGTH)).trim();
+  }
+  return record;
+});
+`;
+
+/**
+ * The rows of `table` that meet `options` (RFC_READ_TABLE's condition
+ * lines, each at most 72 characters), its `fields`, read directly with
+ * RFC_READ_TABLE on `reader` (`startTableReader`); the values trimmed.
+ */
+export async function tableRows(
+  reader: ScriptServer,
+  table: string,
+  fields: readonly string[],
+  options: readonly string[],
+): Promise<Row[]> {
+  for (const line of options) {
+    assert.ok(line.length <= 72, `an RFC_READ_TABLE line over 72: ${line}`);
+  }
+  const run = answered(
+    `RunScript RFC_READ_TABLE ${table}`,
+    await call(reader, 'RunScript', {
+      script: READ_TABLE_CODE,
+      args: { table, fields: [...fields], options: [...options] },
+    }),
+  );
+  assert.equal(member(run, 'state'), 'finished', JSON.stringify(run));
+  const result = member(run, 'result');
+  const stored = member(result, 'data_stored');
+  if (stored === undefined) {
+    assert.ok(Array.isArray(result), JSON.stringify(run).slice(0, 2000));
+    return result as Row[];
+  }
+  // A large result the run's handler placed in session resources: read back.
+  const parts = member(stored, 'resources');
+  assert.ok(Array.isArray(parts), JSON.stringify(stored));
+  const rows: unknown[] = [];
+  for (const part of parts) {
+    const read = await resource(reader, member(part, 'uri'));
+    assert.ok(Array.isArray(read), JSON.stringify(part));
+    rows.push(...read);
+  }
+  return rows as Row[];
+}
+
+/** The `$TMP` classes named `ZCL_TMP_*`, any author, read from TADIR on a core server with the data tools; where the release serves no SQL read, with RFC_READ_TABLE on the RFC destination. */
 export async function temporaryClasses(
   started: ScriptServer,
 ): Promise<string[]> {
+  const listed = (rows: Row[]) =>
+    rows.map((row) => `${col(row, 'OBJ_NAME')} (${col(row, 'AUTHOR')})`).sort();
+  if (!(await sqlServed(started))) {
+    assert.ok(
+      rfcDestination(),
+      'the release serves no SQL read, and the destination is no RFC one to read TADIR with RFC_READ_TABLE',
+    );
+    const reader = await startTableReader();
+    try {
+      return listed(
+        await tableRows(
+          reader,
+          'TADIR',
+          ['OBJ_NAME', 'AUTHOR'],
+          ["DEVCLASS = '$TMP' AND OBJ_NAME LIKE 'ZCL_TMP_%'"],
+        ),
+      );
+    } finally {
+      await closeScriptServer(reader);
+    }
+  }
   const rows = await sqlRows(
     started,
     "SELECT obj_name, author FROM tadir WHERE devclass = '$TMP' AND obj_name LIKE 'ZCL_TMP_%'",
     100,
   );
-  return rows
-    .map((row) => `${col(row, 'OBJ_NAME')} (${col(row, 'AUTHOR')})`)
-    .sort();
+  return listed(rows);
 }
 
 /** The prefix of another agent's helper classes, which may come and go while it runs. */

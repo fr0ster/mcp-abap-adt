@@ -1807,15 +1807,15 @@ for (const set of SETS) {
       log: LINES,
     };
     const TEMSE_WORDS =
-      'its log lies in TemSe, outside the job log tables (TBTCJOBLOG0 to 9) the SQL read reads';
+      'its log lies in TemSe, outside the job log tables (TBTCJOBLOG0 to 9)';
     const NO_RFC = (module: string) =>
       `the run's connection is no RFC one, so ${module} cannot be called`;
     const NOT_ALLOWED = (module: string) =>
       `${module} is not on the RFC destination's allow list`;
     const HOW_NO_RFC = (module: string) =>
-      `an RFC destination with ${module} on its allow list (on a system without the default XBP logon, BAPI_XMI_LOGON too)`;
+      `an RFC destination with ${module} on its allow list (on a system without the default XBP logon, BAPI_XMI_LOGON and BAPI_XMI_LOGOFF too)`;
     const HOW_ALLOW = (module: string) =>
-      `${module} on the RFC destination's allow list (on a system without the default XBP logon, BAPI_XMI_LOGON too)`;
+      `${module} on the RFC destination's allow list (on a system without the default XBP logon, BAPI_XMI_LOGON and BAPI_XMI_LOGOFF too)`;
     const JOBS_BY_SQL = (jobs: number) => ({
       route: 'sql',
       gave: 'the jobs (TBTCO)',
@@ -2586,8 +2586,8 @@ for (const set of SETS) {
       ]);
     });
 
-    it('XM/028 with BAPI_XMI_LOGON allowed: the run logs on to XBP 3.0 once, repeats the call, and logs off at its end', async () => {
-      const server = new WorkaroundServer(set, undefined, '', () => []);
+    it('XM/028 with BAPI_XMI_LOGON and BAPI_XMI_LOGOFF allowed: where TBTCO is refused the run logs on to XBP 3.0 once, repeats the call, and logs off at its end', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
       let loggedOn = false;
       const rfc = fakeRfc([...XBP_ALL, ...LOGONS], (module) => {
         if (module === 'BAPI_XMI_LOGON') {
@@ -2640,22 +2640,99 @@ for (const set of SETS) {
       assert.deepEqual(rfc.calls[4]?.parameters, { INTERFACE: 'XBP' });
     });
 
-    it('XM/028 without BAPI_XMI_LOGON allowed is the error, naming it; a refused logon is the error with its words', async () => {
-      const server = new WorkaroundServer(set, undefined, '', () => []);
+    it('XM/028: the logoff also follows a failed step', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      let loggedOn = false;
+      const rfc = fakeRfc([...XBP_ALL, ...LOGONS], (module) => {
+        if (module === 'BAPI_XMI_LOGON') {
+          loggedOn = true;
+          return { outputs: OK };
+        }
+        if (module === 'BAPI_XMI_LOGOFF') return { outputs: OK };
+        return {
+          outputs: loggedOn
+            ? SAP_SAYS('XM', '033', 'Job Z_JOB 12345678 does not exist')
+            : NOT_LOGGED_ON,
+        };
+      });
+      await assert.rejects(
+        runScript(
+          code(),
+          { action: 'read', name: 'Z_JOB', count: '12345678' },
+          server,
+          undefined,
+          { rfc },
+        ),
+        (error: Error) =>
+          error.message.includes('(XM/033)') &&
+          error.message.includes(
+            'logged on to XBP 3.0 (BAPI_XMI_LOGON) and off (BAPI_XMI_LOGOFF)',
+          ),
+      );
+      assert.deepEqual(modulesOf(rfc), [
+        'BAPI_XBP_JOB_READ',
+        'BAPI_XMI_LOGON',
+        'BAPI_XBP_JOB_READ',
+        'BAPI_XMI_LOGOFF',
+      ]);
+    });
+
+    it('XM/028 without both logon modules allowed: list, log and status name first that reading jobs needs the XMI logon and the two modules, and log on nowhere; read is the error naming them; a refused logon is the error with its words', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      const NEEDS =
+        'the system has no default XBP logon: reading jobs over XBP needs the XMI logon, and BAPI_XMI_LOGON and BAPI_XMI_LOGOFF are not both on the allow list for this run to log on and off';
+      const HOW_XMI =
+        "BAPI_XMI_LOGON and BAPI_XMI_LOGOFF on the RFC destination's allow list: the system has no default XBP logon, and the run logs on to XBP 3.0 for its reads and off at its end";
+      for (const allowed of [XBP_ALL, [...XBP_ALL, 'BAPI_XMI_LOGON']]) {
+        const listed = fakeRfc(allowed, () => ({ outputs: NOT_LOGGED_ON }));
+        const list = await jobsRun({ action: 'list', name: 'Z*' }, server, {
+          rfc: listed,
+        });
+        assert.deepEqual(list.data, []);
+        const [jobsUnread] = objectsOf(list.summary.unread);
+        assert.equal(jobsUnread?.what, 'the jobs');
+        assert.ok(String(jobsUnread?.why).includes('(XM/028)'));
+        assert.ok(String(jobsUnread?.why).includes(NEEDS));
+        assert.equal(jobsUnread?.how, HOW_XMI);
+        assert.deepEqual(modulesOf(listed), ['BAPI_XBP_JOB_SELECT']);
+
+        const logged = fakeRfc(allowed, () => ({ outputs: NOT_LOGGED_ON }));
+        const log = await jobsRun(
+          { action: 'log', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+          server,
+          { rfc: logged },
+        );
+        assert.equal(objectsOf(log.summary.unread)[0]?.what, 'the jobs');
+        assert.deepEqual(modulesOf(logged), ['BAPI_XBP_JOB_SELECT']);
+
+        const statused = fakeRfc(allowed, () => ({ outputs: NOT_LOGGED_ON }));
+        const status = await jobsRun(
+          { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+          server,
+          { rfc: statused },
+        );
+        assert.deepEqual(status.data, []);
+        const [statusUnread] = objectsOf(status.summary.unread);
+        assert.equal(statusUnread?.what, 'the status');
+        assert.deepEqual(statusUnread?.jobs, ['Z_JOB 12345678']);
+        assert.ok(String(statusUnread?.why).includes(NEEDS));
+        assert.equal(statusUnread?.how, HOW_XMI);
+        assert.equal(status.summary.logon, undefined);
+        assert.deepEqual(modulesOf(statused), ['BAPI_XBP_JOB_STATUS_GET']);
+      }
       const without = fakeRfc(XBP_ALL, () => ({ outputs: NOT_LOGGED_ON }));
       await assert.rejects(
         runScript(
           code(),
-          { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+          { action: 'read', name: 'Z_JOB', count: '12345678' },
           server,
           undefined,
           { rfc: without },
         ),
         (error: Error) =>
-          error.message.includes('(XM/028)') &&
-          error.message.includes('BAPI_XMI_LOGON is not on the allow list'),
+          error.message.includes('(XM/028)') && error.message.includes(NEEDS),
       );
-      assert.deepEqual(modulesOf(without), ['BAPI_XBP_JOB_STATUS_GET']);
+      assert.deepEqual(modulesOf(without), ['BAPI_XBP_JOB_READ']);
       const refusedLogon = fakeRfc([...XBP_ALL, ...LOGONS], (module) => ({
         outputs:
           module === 'BAPI_XMI_LOGON'
@@ -2679,6 +2756,397 @@ for (const set of SETS) {
         'BAPI_XBP_JOB_READ',
         'BAPI_XMI_LOGON',
       ]);
+    });
+
+    // ---- RFC_READ_TABLE, where the server serves no SQL read ----
+
+    /** The widths RFC_READ_TABLE gives each field this script reads (DD03L-LENG, as E19 and E77 hold them). */
+    const WIDTHS: Readonly<Record<string, number>> = {
+      JOBNAME: 32,
+      JOBCOUNT: 8,
+      STATUS: 1,
+      STRTDATE: 8,
+      STRTTIME: 6,
+      ENDDATE: 8,
+      ENDTIME: 6,
+      SDLUNAME: 12,
+      AUTHCKMAN: 3,
+      JOBLOG: 20,
+      LINENUMBER: 10,
+      ENTERDATE: 8,
+      ENTERTIME: 6,
+      MSGID: 20,
+      MSGNO: 3,
+      MSGTYPE: 1,
+      MSGV1: 50,
+      MSGV2: 50,
+      MSGV3: 50,
+      MSGV4: 50,
+      ARBGB: 20,
+      MSGNR: 3,
+      TEXT: 73,
+    };
+
+    /**
+     * RFC_READ_TABLE over `byTable`: each row cut into the fields asked for
+     * at their widths, as SAP answers DATA (its trailing blanks dropped) and
+     * FIELDS; every row of the table, whatever the condition, which the
+     * cases assert on instead. Another module answers `other`.
+     */
+    function readTable(
+      byTable: Readonly<Record<string, JsonObject[]>>,
+      other: FakeRfc['answer'] = () => ({ outputs: {} }),
+    ): FakeRfc['answer'] {
+      return (module, parameters) => {
+        if (module !== 'RFC_READ_TABLE') return other(module, parameters);
+        const table = String(parameters.QUERY_TABLE);
+        const asked = objectsOf(parameters.FIELDS).map((each) =>
+          String(each.FIELDNAME),
+        );
+        const fields: JsonObject[] = [];
+        let offset = 0;
+        for (const name of asked) {
+          const width = WIDTHS[name] ?? 0;
+          fields.push({
+            FIELDNAME: name,
+            OFFSET: String(offset).padStart(6, '0'),
+            LENGTH: String(width).padStart(6, '0'),
+          });
+          offset += width;
+        }
+        const data = (byTable[table] ?? []).map((row) => ({
+          WA: asked
+            .map((name) => {
+              const value = row[name];
+              const text = value === undefined ? '' : String(value);
+              return name === 'LINENUMBER'
+                ? text.padStart(WIDTHS[name] ?? 0)
+                : text.padEnd(WIDTHS[name] ?? 0);
+            })
+            .join('')
+            .trimEnd(),
+        }));
+        return { outputs: { FIELDS: fields, DATA: data } };
+      };
+    }
+
+    /** A server whose SQL read is not served: the tool is not among the run's tools, as an MCP client says it. */
+    class UnservedSqlServer extends WorkaroundServer {
+      constructor(
+        set: SetName,
+        private readonly words: (tool: string) => string,
+      ) {
+        super(set, undefined, '', undefined);
+      }
+
+      override async answer(name: string, args: JsonValue): Promise<McpResult> {
+        if (name !== SQL_TOOL[this.setName]) return super.answer(name, args);
+        this.statements.push(field(args, 'sql_query') ?? '');
+        return refused(this.words(name));
+      }
+    }
+    const TOOL_NOT_FOUND = (tool: string) =>
+      `MCP error -32602: Tool ${tool} not found`;
+    const NO_DATA_PREVIEW = () =>
+      JSON.stringify({
+        message:
+          'Request failed with status 404: POST /sap/bc/adt/datapreview/freestyle?rowNumber=2',
+        origin: 'connection',
+        status: 404,
+        request: {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2',
+        },
+      });
+
+    /** The calls of RFC_READ_TABLE `rfc` took, each its table, fields and condition lines. */
+    function tableReads(
+      rfc: FakeRfc,
+    ): { table: string; fields: string[]; lines: string[] }[] {
+      return rfc.calls
+        .filter((call) => call.module === 'RFC_READ_TABLE')
+        .map((call) => ({
+          table: String(call.parameters.QUERY_TABLE),
+          fields: objectsOf(call.parameters.FIELDS).map((each) =>
+            String(each.FIELDNAME),
+          ),
+          lines: objectsOf(call.parameters.OPTIONS).map((each) =>
+            String(each.TEXT),
+          ),
+        }));
+    }
+
+    it('route rfc-table: where the server serves no SQL read, log reads TBTCO, the job log table and T100 with RFC_READ_TABLE, one table per call, its condition in lines of at most 72, a literal whole on one; the answer as by SQL', async () => {
+      for (const words of [TOOL_NOT_FOUND, NO_DATA_PREVIEW]) {
+        const server = new UnservedSqlServer(set, words);
+        const rfc = fakeRfc(
+          ['RFC_READ_TABLE', ...XBP_ALL],
+          readTable({
+            TBTCO: [IN_TABLE],
+            TBTCJOBLOG9: STORED,
+            T100: T100,
+          }),
+        );
+        const { summary, data } = await jobsRun(
+          {
+            action: 'log',
+            name: 'ZBENCH*',
+            from: '2026-12-01',
+            to: '2026-12-31',
+            user: 'DEV',
+            status: 'FA',
+          },
+          server,
+          { rfc },
+        );
+        assert.deepEqual(data, [IN_TABLE_ANSWERED]);
+        assert.deepEqual(summary, {
+          action: 'log',
+          jobs: 1,
+          statuses: { finished: 1 },
+          lines: 4,
+          language: 'E',
+          routes: [
+            { route: 'rfc-table', gave: 'the jobs (TBTCO)', jobs: 1 },
+            {
+              route: 'rfc-table',
+              gave: 'the logs (TBTCJOBLOG<n>, texts from T100)',
+              jobs: 1,
+            },
+          ],
+        });
+        const reads = tableReads(rfc);
+        assert.deepEqual(
+          reads.map((read) => read.table),
+          ['TBTCO', 'TBTCJOBLOG9', 'T100'],
+        );
+        assert.deepEqual(reads[0]?.fields, [
+          'JOBNAME',
+          'JOBCOUNT',
+          'STATUS',
+          'STRTDATE',
+          'STRTTIME',
+          'ENDDATE',
+          'ENDTIME',
+          'SDLUNAME',
+          'AUTHCKMAN',
+          'JOBLOG',
+        ]);
+        for (const read of reads) {
+          assert.ok(
+            read.fields.reduce((sum, name) => sum + (WIDTHS[name] ?? 0), 0) <=
+              512,
+            read.table,
+          );
+          for (const line of read.lines) assert.ok(line.length <= 72, line);
+          for (const line of read.lines) {
+            assert.equal(
+              line.split("'").length % 2,
+              1,
+              `a literal split: ${line}`,
+            );
+          }
+        }
+        assert.ok((reads[0]?.lines.length ?? 0) > 1);
+        assert.equal(
+          reads[0]?.lines.join(' '),
+          "jobname LIKE 'ZBENCH%' AND strtdate >= '20261201' AND strtdate <= '20261231' AND sdluname = 'DEV' AND status IN ( 'F', 'A' )",
+        );
+        assert.equal(
+          reads[1]?.lines.join(' '),
+          "( jobname = 'ZBENCH_BTCTEST' AND jobcount = '21594500' )",
+        );
+        assert.ok(
+          reads[2]?.lines.join(' ').startsWith("sprsl = 'E' AND ("),
+          reads[2]?.lines.join(' '),
+        );
+        assert.deepEqual(modulesOf(rfc), [
+          'RFC_READ_TABLE',
+          'RFC_READ_TABLE',
+          'RFC_READ_TABLE',
+        ]);
+      }
+    });
+
+    it('route rfc-table: status reads TBTCO with RFC_READ_TABLE where no SQL read is served, the XBP module uncalled', async () => {
+      const server = new UnservedSqlServer(set, TOOL_NOT_FOUND);
+      const rfc = fakeRfc(
+        ['RFC_READ_TABLE', ...XBP_ALL],
+        readTable({ TBTCO: [{ ...JOB, STATUS: 'A' }] }),
+      );
+      const { summary, data } = await jobsRun(
+        { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(data, [
+        { name: 'Z_JOB', count: '12345678', status: 'cancelled' },
+      ]);
+      assert.deepEqual(summary.routes, [
+        { route: 'rfc-table', gave: 'the status (TBTCO)', jobs: 1 },
+      ]);
+      assert.deepEqual(modulesOf(rfc), ['RFC_READ_TABLE']);
+      assert.deepEqual(tableReads(rfc)[0]?.fields, [
+        'JOBNAME',
+        'JOBCOUNT',
+        'STATUS',
+      ]);
+    });
+
+    it('route rfc-table stands in only where no SQL read is served: a served read refused leaves RFC_READ_TABLE uncalled, the XBP route taking it', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      const rfc = fakeRfc(
+        ['RFC_READ_TABLE', ...XBP_ALL],
+        readTable({}, (module) =>
+          module === 'BAPI_XBP_JOB_SELECT'
+            ? { outputs: { ...OK, JOB_HEAD: [SELECTED] } }
+            : { outputs: OK },
+        ),
+      );
+      const { summary } = await jobsRun(
+        { action: 'list', name: 'Z*' },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(summary.routes, [
+        { route: 'rfc', gave: 'the jobs (BAPI_XBP_JOB_SELECT)', jobs: 1 },
+      ]);
+      assert.ok(!modulesOf(rfc).includes('RFC_READ_TABLE'));
+    });
+
+    it('route rfc-table: RFC_READ_TABLE refused falls to the XBP route with its words; without it allowed, the jobs unread name it as the way', async () => {
+      const server = new UnservedSqlServer(set, TOOL_NOT_FOUND);
+      const rfc = fakeRfc(['RFC_READ_TABLE', ...XBP_ALL], (module) =>
+        module === 'RFC_READ_TABLE'
+          ? { error: { message: 'rfc_call_failed: TABLE_NOT_AVAILABLE' } }
+          : { outputs: { ...OK, JOB_HEAD: [SELECTED] } },
+      );
+      const { summary } = await jobsRun(
+        { action: 'list', name: 'Z*' },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(summary.routes, [
+        { route: 'rfc', gave: 'the jobs (BAPI_XBP_JOB_SELECT)', jobs: 1 },
+      ]);
+      assert.deepEqual(modulesOf(rfc), [
+        'RFC_READ_TABLE',
+        'BAPI_XBP_JOB_SELECT',
+      ]);
+
+      const status = fakeRfc([], () => ({ outputs: {} }));
+      const unread = await jobsRun(
+        { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+        new UnservedSqlServer(set, TOOL_NOT_FOUND),
+        { rfc: status },
+      );
+      const [entry] = objectsOf(unread.summary.unread);
+      assert.equal(entry?.what, 'the status');
+      assert.ok(
+        String(entry?.why).includes(
+          `the server serves no SQL read (MCP error -32602: Tool ${SQL_TOOL[set]} not found), and RFC_READ_TABLE is not on the RFC destination's allow list`,
+        ),
+        String(entry?.why),
+      );
+      assert.equal(
+        entry?.how,
+        `RFC_READ_TABLE on the RFC destination's allow list, or ${HOW_ALLOW('BAPI_XBP_JOB_STATUS_GET')}`,
+      );
+      assert.deepEqual(status.calls, []);
+    });
+
+    it('route rfc-table: a log in TemSe goes over RFC, the XMI logon taken where both modules are allowed and ended at the run end', async () => {
+      const server = new UnservedSqlServer(set, NO_DATA_PREVIEW);
+      let loggedOn = false;
+      const rfc = fakeRfc(
+        ['RFC_READ_TABLE', ...XBP_ALL, ...LOGONS],
+        readTable({ TBTCO: [{ ...JOB, JOBLOG: TEMSE_LOG }] }, (module) => {
+          if (module === 'BAPI_XMI_LOGON') {
+            loggedOn = true;
+            return { outputs: OK };
+          }
+          if (module === 'BAPI_XMI_LOGOFF') return { outputs: OK };
+          return {
+            outputs: loggedOn
+              ? { ...OK, JOB_PROTOCOL_NEW: [PROTOCOL] }
+              : NOT_LOGGED_ON,
+          };
+        }),
+      );
+      const { summary, data } = await jobsRun(
+        { action: 'log', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(data, [{ ...ANSWERED, log: [PROTOCOL_LINE] }]);
+      assert.deepEqual(summary.routes, [
+        { route: 'rfc-table', gave: 'the jobs (TBTCO)', jobs: 1 },
+        LOGS_BY_RFC(1),
+      ]);
+      assert.equal(
+        summary.logon,
+        'logged on to XBP 3.0 (BAPI_XMI_LOGON) and off (BAPI_XMI_LOGOFF)',
+      );
+      assert.deepEqual(modulesOf(rfc), [
+        'RFC_READ_TABLE',
+        'BAPI_XBP_JOB_JOBLOG_READ',
+        'BAPI_XMI_LOGON',
+        'BAPI_XBP_JOB_JOBLOG_READ',
+        'BAPI_XMI_LOGOFF',
+      ]);
+    });
+
+    it('status: from TBTCO by the SQL read first, the XBP module uncalled; a job TBTCO lacks is absent; with the table read refused and no XBP module the status is unread, said first', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        tables({ tbtco: [JOB] }),
+      );
+      const rfc = fakeRfc(XBP_ALL, () => ({ outputs: { ...OK, STATUS: 'A' } }));
+      const jobs = [
+        { name: 'Z_JOB', count: '12345678' },
+        { name: 'ZGONE', count: '00000001' },
+      ];
+      const { summary, data } = await jobsRun(
+        { action: 'status', jobs },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(data, [
+        { name: 'Z_JOB', count: '12345678', status: 'finished' },
+      ]);
+      assert.deepEqual(summary, {
+        action: 'status',
+        jobs: 1,
+        statuses: { finished: 1 },
+        absent: [{ name: 'ZGONE', count: '00000001', why: 'no such job' }],
+        routes: [{ route: 'sql', gave: 'the status (TBTCO)', jobs: 1 }],
+      });
+      assert.deepEqual(rfc.calls, []);
+      const read = server.statements[0] ?? '';
+      assert.ok(read.includes('FROM tbtco'), read);
+      assert.ok(
+        read.includes("( jobname = 'ZGONE' AND jobcount = '00000001' )"),
+        read,
+      );
+
+      const refused = new WorkaroundServer(set, undefined, '', undefined);
+      const unread = await jobsRun(
+        { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+        refused,
+      );
+      assert.deepEqual(unread.data, []);
+      const [entry] = objectsOf(unread.summary.unread);
+      assert.equal(entry?.what, 'the status');
+      assert.ok(
+        String(entry?.why).includes(NO_RFC('BAPI_XBP_JOB_STATUS_GET')),
+        String(entry?.why),
+      );
+      assert.equal(
+        entry?.how,
+        `start the server with --enable-data-tools, or ${HOW_NO_RFC('BAPI_XBP_JOB_STATUS_GET')}`,
+      );
     });
 
     it('read answers the header and the steps as SAP gives them, their empty fields left out', async () => {
@@ -2840,7 +3308,6 @@ for (const set of SETS) {
     it('without RFC an action other than list and log says what it lacks, and calls nothing', async () => {
       for (const args of [
         { action: 'read', name: 'Z_JOB', count: '12345678' },
-        { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
         { action: 'delete', name: 'Z_JOB', count: '12345678' },
       ] as JsonObject[]) {
         const server = new WorkaroundServer(set, undefined, '', () => [JOB]);

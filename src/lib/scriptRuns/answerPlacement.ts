@@ -1,0 +1,219 @@
+/**
+ * Where a script's answer goes: to the model whole when its JSON text is at
+ * most the threshold, else its data to session resources and the model a
+ * summary of it plus where the data went.
+ *
+ * A result of exactly the keys `summary` and `data` is split: the summary
+ * stays, the data is stored. Any other result is unsplit: it is stored whole
+ * and the model gets its shape. The store's bound per resource is unknown
+ * here; a write the store refuses as too large is what splits the data into
+ * consecutive groups of its top-level items (array elements, object
+ * members), halved until each fits. An item the store refuses alone is named
+ * and skipped. Any other refusal — or nothing stored at all — leaves the
+ * answer whole, with a warning that says why: nothing is lost.
+ */
+
+import { isJsonObject, type JsonValue } from '../json';
+
+/**
+ * The store's refusal of a write larger than one resource: the one refusal
+ * that splits the data instead of stopping the storing.
+ */
+export const RESOURCE_TOO_LARGE = 'resource_too_large';
+
+/**
+ * The write the run hands the placement: one part's JSON text and its
+ * description, stored as a session resource of kind `transfer` (mime
+ * `application/json`), answered with its URI or the store's refusal code.
+ */
+export type AnswerWrite = (part: {
+  text: string;
+  description: string;
+}) => Promise<{ uri: string } | { refusal: string }>;
+
+/** A part of the answer that went to a resource: its URI and what it holds. */
+export type StoredPart = { readonly uri: string; readonly holds: string };
+
+/** The answer as placed: what the model gets, what was stored, and why it differs. */
+export type PlacedAnswer = {
+  readonly result: JsonValue;
+  readonly stored: readonly StoredPart[];
+  readonly warning?: string;
+};
+
+/** The UTF-8 bytes of `result`'s JSON text. */
+export function answerBytes(result: JsonValue): number {
+  return Buffer.byteLength(JSON.stringify(result), 'utf8');
+}
+
+/** `result` split into its summary and data: an object of exactly those two own keys. */
+export function splitOf(
+  result: JsonValue,
+): { summary: JsonValue; data: JsonValue } | undefined {
+  if (!isJsonObject(result)) return undefined;
+  const keys = Object.keys(result);
+  if (keys.length !== 2) return undefined;
+  const summary = Object.hasOwn(result, 'summary') ? result.summary : undefined;
+  const data = Object.hasOwn(result, 'data') ? result.data : undefined;
+  if (summary === undefined || data === undefined) return undefined;
+  return { summary, data };
+}
+
+/**
+ * `result` placed by its size against `maxBytes`: whole when it fits, else
+ * its data (or all of it, unsplit) written through `write`, the parts'
+ * descriptions naming `script`.
+ */
+export async function placeAnswer(
+  result: JsonValue,
+  options: {
+    readonly maxBytes: number;
+    readonly write: AnswerWrite;
+    readonly script: string;
+  },
+): Promise<PlacedAnswer> {
+  const bytes = answerBytes(result);
+  if (bytes <= options.maxBytes) return { result, stored: [] };
+  const split = splitOf(result);
+  const data = split === undefined ? result : split.data;
+  const label = `${options.script} / ${split === undefined ? 'result' : 'data'}`;
+  const outcome = await storeData(data, label, options.write);
+  if ('stopped' in outcome || outcome.stored.length === 0) {
+    const refusal = 'stopped' in outcome ? outcome.stopped : RESOURCE_TOO_LARGE;
+    return {
+      result,
+      stored: outcome.stored,
+      warning: `the answer is ${bytes} bytes, larger than the threshold of ${options.maxBytes} bytes; storing it was refused (${refusal}), so it is given whole`,
+    };
+  }
+  const dataStored: { [key: string]: JsonValue } = {
+    resources: outcome.stored.map((part) => ({
+      uri: part.uri,
+      holds: part.holds,
+    })),
+    bytes: answerBytes(data),
+  };
+  if (split === undefined) dataStored.shape = shapeOf(result);
+  if (outcome.refused.length > 0) {
+    dataStored.refused = outcome.refused.map((entry) => ({
+      item: entry.item,
+      refusal: entry.refusal,
+    }));
+  }
+  if (split === undefined) {
+    return { result: { data_stored: dataStored }, stored: outcome.stored };
+  }
+  const placed = {
+    result: { summary: split.summary, data_stored: dataStored },
+    stored: outcome.stored,
+  };
+  const summaryBytes = answerBytes(split.summary);
+  if (summaryBytes <= options.maxBytes) return placed;
+  return {
+    ...placed,
+    warning: `the summary alone is ${summaryBytes} bytes, larger than the threshold of ${options.maxBytes} bytes`,
+  };
+}
+
+/** An item the store refused alone: its place (from 1) and the store's code. */
+type RefusedItem = { readonly item: number; readonly refusal: string };
+
+/** What storing the data came to: stopped by a refusal, or done. */
+type StoreOutcome =
+  | { readonly stored: StoredPart[]; readonly stopped: string }
+  | { readonly stored: StoredPart[]; readonly refused: RefusedItem[] };
+
+/** The data's top-level items, each as the JSON a group of them is built from. */
+type Items =
+  | { readonly kind: 'array'; readonly items: readonly JsonValue[] }
+  | {
+      readonly kind: 'object';
+      readonly items: readonly (readonly [string, JsonValue])[];
+    };
+
+/** `data`'s top-level items, or `undefined` for a scalar. */
+function itemsOf(data: JsonValue): Items | undefined {
+  if (Array.isArray(data)) return { kind: 'array', items: data };
+  if (isJsonObject(data))
+    return { kind: 'object', items: Object.entries(data) };
+  return undefined;
+}
+
+/** The JSON text of the items from `start` up to `end` (exclusive). */
+function groupText(items: Items, start: number, end: number): string {
+  if (items.kind === 'array') {
+    return JSON.stringify(items.items.slice(start, end));
+  }
+  return JSON.stringify(Object.fromEntries(items.items.slice(start, end)));
+}
+
+/** What a part holds: the label, and for a container its range of items. */
+function holdsOf(
+  label: string,
+  range: { readonly start: number; readonly end: number; readonly of: number },
+): string {
+  if (range.of === 0) return `${label}, no items`;
+  return `${label}, items ${range.start + 1} to ${range.end} of ${range.of}`;
+}
+
+/**
+ * `data` written whole, and on a too-large refusal of a container, as
+ * consecutive groups of its items, each refused group halved until it fits.
+ * Sequential, so the parts are listed in item order.
+ */
+async function storeData(
+  data: JsonValue,
+  label: string,
+  write: AnswerWrite,
+): Promise<StoreOutcome> {
+  const stored: StoredPart[] = [];
+  const refused: RefusedItem[] = [];
+  const items = itemsOf(data);
+  if (items === undefined) {
+    const answer = await write({
+      text: JSON.stringify(data),
+      description: label,
+    });
+    if ('refusal' in answer) return { stored, stopped: answer.refusal };
+    stored.push({ uri: answer.uri, holds: label });
+    return { stored, refused };
+  }
+  const of = items.items.length;
+  // Each entry a range still to write; the next range to write is the last.
+  const pending: Array<{ readonly start: number; readonly end: number }> = [
+    { start: 0, end: of },
+  ];
+  for (;;) {
+    const range = pending.pop();
+    if (range === undefined) return { stored, refused };
+    const holds = holdsOf(label, { ...range, of });
+    const answer = await write({
+      text: groupText(items, range.start, range.end),
+      description: holds,
+    });
+    if ('uri' in answer) {
+      stored.push({ uri: answer.uri, holds });
+      continue;
+    }
+    if (answer.refusal !== RESOURCE_TOO_LARGE) {
+      return { stored, stopped: answer.refusal };
+    }
+    if (range.end - range.start <= 1) {
+      if (range.end > range.start) {
+        refused.push({ item: range.start + 1, refusal: answer.refusal });
+      }
+      continue;
+    }
+    const middle = range.start + Math.ceil((range.end - range.start) / 2);
+    pending.push({ start: middle, end: range.end });
+    pending.push({ start: range.start, end: middle });
+  }
+}
+
+/** The JSON type of `value`, with an object's top-level keys or an array's length. */
+function shapeOf(value: JsonValue): JsonValue {
+  if (Array.isArray(value)) return { type: 'array', length: value.length };
+  if (isJsonObject(value)) return { type: 'object', keys: Object.keys(value) };
+  if (value === null) return { type: 'null' };
+  return { type: typeof value };
+}

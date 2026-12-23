@@ -20,8 +20,8 @@
  *   which is deleted;
  * - RFC (`DDIF_FIELDINFO_GET` over RFC): only where the test config's
  *   destination is an RFC one (`environment.connection_type: rfc`), the
- *   module allowed through a config file the case writes
- *   (`rfc.allow`); else it skips, saying so.
+ *   module allowed in the config file the binary's `--init-conf` writes
+ *   (`rfcConfText`); else it skips, saying so.
  *
  * Facts asserted, measured on premise (2026-12-23): the field counts (56 of
  * FAGL_FC_DOCUMENTS — 53 and the 3 components of BEZUGSNR —, 446 of VBAP),
@@ -71,13 +71,12 @@ import { liveSuite } from '../helpers/live';
 import { assertEquals } from '../helpers/liveAssert';
 import { skipRunningTest } from '../helpers/runningTest';
 import {
-  destinationArgs,
-  getHardModeConfig,
   type HardModeSet,
   launchStdio,
   testConnectionLogOn,
 } from '../helpers/testers/hardMode';
 import { member } from './ownObjects';
+import { rfcConfText, scriptDestinationArgs } from './workaroundScripts';
 
 const SCRIPT_URI = 'mcp-abap://library/workaround/read-field-catalog.js';
 const STRUCTURE = 'FAGL_FC_DOCUMENTS';
@@ -90,11 +89,10 @@ function launched(
   set: HardModeSet,
   extra: readonly string[],
 ): Promise<LaunchedServer> {
-  const config = loadTestConfig();
   return launchStdio({
     set,
     kind: 'onprem',
-    args: [...destinationArgs(getHardModeConfig(config), config), ...extra],
+    args: [...scriptDestinationArgs(false), ...extra],
     logOn: testConnectionLogOn,
   });
 }
@@ -509,7 +507,7 @@ liveSuite(['onprem'], 'read-field-catalog on every route', () => {
     );
     try {
       const conf = path.join(directory, 'rfc.yaml');
-      fs.writeFileSync(conf, 'rfc:\n  allow:\n    - DDIF_FIELDINFO_GET\n');
+      fs.writeFileSync(conf, rfcConfText('core', 'read-field-catalog'));
       const { structure, table } = await bothObjects(
         'full',
         [`--conf=${conf}`],

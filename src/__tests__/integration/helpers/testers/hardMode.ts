@@ -55,7 +55,7 @@
  * event; no forced-kill timer (`stop`).
  */
 
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import path from 'node:path';
@@ -264,9 +264,50 @@ export function siblingModules(): string {
 }
 
 /**
+ * The config file the stdio binary of `set` writes with `--init-conf`,
+ * every setting commented out: written into a temporary folder (`HOME`,
+ * `AUTH_BROKER_PATH` and `--auth-broker-path` all there, so nothing reaches
+ * the user's own config folder), read and removed with the folder.
+ */
+export function initConfText(set: HardModeSet): string {
+  const name = 'live-run';
+  const root = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'mcp-abap-adt-init-conf-'),
+  );
+  try {
+    const home = path.join(root, 'home');
+    const folder = path.join(root, 'folder');
+    fs.mkdirSync(home);
+    const ran = spawnSync(
+      process.execPath,
+      [
+        binaryPath('stdio', set),
+        `--auth-broker-path=${folder}`,
+        '--init-conf',
+        name,
+      ],
+      {
+        env: { ...childEnvironment(), HOME: home, AUTH_BROKER_PATH: folder },
+        encoding: 'utf8',
+      },
+    );
+    const file = path.join(folder, 'conf', `${name}.yaml`);
+    if (ran.status !== 0 || !ran.stderr.includes(file)) {
+      throw new Error(
+        `${set} --init-conf ${name}: exit ${ran.status}, ${ran.stderr.slice(0, 500)}`,
+      );
+    }
+    return fs.readFileSync(file, 'utf8');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/**
  * A launched child's environment: the client SDK's safe default, the
- * siblings' `NODE_PATH`, and the switches a run asks for (the wire log,
- * debugger ids). `SAP_SYSTEM_TYPE` is not passed: the kind is a flag.
+ * siblings' `NODE_PATH`, the switches a run asks for (the wire log,
+ * debugger ids), and where the SAP NW RFC SDK lies (`SAPNWRFC_HOME`,
+ * `LD_LIBRARY_PATH`) when the run states it. `SAP_SYSTEM_TYPE` is not passed: the kind is a flag.
  */
 export function childEnvironment(): Record<string, string> {
   const env: Record<string, string> = getDefaultEnvironment();
@@ -277,6 +318,11 @@ export function childEnvironment(): Record<string, string> {
     ) {
       env[name] = value;
     }
+  }
+  // An RFC destination's child loads the SAP NW RFC SDK: where it lies.
+  for (const name of ['SAPNWRFC_HOME', 'LD_LIBRARY_PATH'] as const) {
+    const value = process.env[name];
+    if (value !== undefined) env[name] = value;
   }
   const inherited = process.env.NODE_PATH;
   env.NODE_PATH =

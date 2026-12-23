@@ -498,7 +498,7 @@ With a handle, the run as it is now:
 | `system` | the id of the SAP system the run's starting call reached, as SAP's `systeminformation` names it (read once per connection for its system parameters, no request of its own); absent where it named none — a script's sub-run, a host's connection without that lookup. The server's instructions say so, so a model learns the system from its first run |
 | `started_at`, `ended_at` | `ended_at` once the run ended |
 | `result` | what the script returned, when it returned a value — kept also when a stop overtook a script that had already returned |
-| `warning` | only when the answer could not be placed as asked: the store refused it (the result is then given whole) or the summary alone is above the threshold; fixed words with the sizes and the store's refusal ([a large answer](#a-large-answer)) |
+| `warning` | only when the answer was not placed cleanly ([a large answer](#a-large-answer)): the store refused to keep it (the answer is whole), the summary alone is above the threshold (the answer is the summary and `data_stored`), or the placement itself failed (the answer is whole: "the server could not place the script's answer by its size, so it is given whole"); fixed words with the sizes and the store's refusal |
 | `error` | `{ message, stack }` when the script threw, its result could not be converted, its process ended without an answer (a crash, a kill from outside, memory exhausted: fixed words naming the exit code or signal), or a message between the server and the process was malformed |
 | `calls` | the number of tool calls the script made |
 | `log` | the script's `console.log` lines received so far |
@@ -547,11 +547,13 @@ The model reads a resource with `ReadResource`. The store's bound per resource i
 `--resource-max-mb`: data it refuses as too large is stored in consecutive groups of its top-level
 items (array elements, object members), halved until each fits; an item it refuses alone is listed in
 `refused` (its place or key, the store's code and words) and the rest is stored. If nothing can be
-stored, the answer is given whole with a `warning`; the same `warning` appears when the summary alone
-is above the threshold. The resources are of the session, kind `transfer`, and are discarded with it
+stored, the answer is given whole with a `warning` naming the sizes and the store's refusal; when the
+store stops partway, the parts already written stay as resources and the `warning` names their URIs.
+When the summary alone is above the threshold the answer is still the summary and `data_stored`, with
+a `warning` of its own words; when the placement itself fails (a fault of the server's, not the
+store's) the answer is whole with a `warning` saying so. The resources are of the session, kind `transfer`, and are discarded with it
 (`DiscardResource` sooner). The run's record (`GetScriptRun`) holds the answer as placed. A script
 stores a resource itself only for what another script reads next.
-
 
 ### `StopScript`
 

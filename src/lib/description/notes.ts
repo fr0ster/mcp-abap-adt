@@ -171,7 +171,7 @@ export const scriptLongRun: Note = new Note(
  */
 export const scriptLargeAnswer: Note = new Note(
   minted,
-  "A result above the server's size limit comes as its summary and the uris of session resources (data_stored); the data is read from those resources.",
+  "A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning.",
 );
 
 /**

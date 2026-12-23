@@ -133,9 +133,9 @@ so in their description, and declare in `@output`
   the route a workaround took and its helper class.
 
 The handler's threshold is the server operator's, not the script's. The store has a limit per
-resource too (the server operator's `--resource-max-mb`): a result that can grow with what it reads is split by its natural unit (a
-job, a log, a document, an object, a request, a version) into resources of their own, listed in an
-index, so a broad read is not refused whole. A unit the store refuses alone is named in the answer
+resource too (the server operator's `--resource-max-mb`): a result that can grow with what it
+reads is split by its natural unit (a job, a log, a document, an object, a request, a version) into
+resources of their own, listed in an index, so a broad read is not refused whole. A unit the store refuses alone is named in the answer
 with the store's words, and the rest is stored.
 
 The library's unit tests check every run of a shipped script against its header

@@ -11,16 +11,8 @@ export {
 export {
   CACHEABLE_METHODS,
   discoverResult,
-  markerOf,
   methodNotFoundError,
   stampedResult,
-  TASK_METHODS,
-  TASK_NOT_FOUND,
-  TASK_UNREADABLE,
-  taskAnswer,
-  taskCreatedResult,
-  taskGetResult,
   UNSUPPORTED_PROTOCOL_VERSION,
   unsupportedVersionError,
-  withoutMarker,
 } from './wire.js';

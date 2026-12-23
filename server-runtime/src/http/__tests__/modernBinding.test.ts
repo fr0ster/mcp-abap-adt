@@ -13,10 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import {
-  SERVER_INFO_META,
-  TASKS_EXTENSION,
-} from '@mcp-abap-adt/lib/embeddable';
+import { SERVER_INFO_META } from '@mcp-abap-adt/lib/embeddable';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import { ServerCapabilitiesSchema } from '@modelcontextprotocol/sdk/types.js';
 import {
@@ -129,10 +126,10 @@ describe('server/discover', () => {
     assert.deepEqual(result.supportedVersions, [MODERN]);
     assert.equal(result.ttlMs, 0);
     assert.equal(result.cacheScope, 'private');
-    assert.deepEqual(
-      Reflect.get(Object(result.capabilities), 'extensions'),
-      { [TASKS_EXTENSION]: {} },
-      'a script-run owner and its tools: the tasks extension',
+    assert.equal(
+      'extensions' in Object(result.capabilities),
+      false,
+      'a script-run owner and its tools: no extension (no tasks)',
     );
   });
 
@@ -152,9 +149,7 @@ describe('server/discover', () => {
         basicHeaders(s.standIn.url),
       ),
     );
-    const { extensions: _extensions, ...capabilities } = Object(
-      discovered.capabilities,
-    );
+    const capabilities = Object(discovered.capabilities);
     // No UseProfile on this stand: no list change is ever delivered, so
     // discover states none; everything else is initialize's.
     assert.deepEqual(
@@ -503,15 +498,7 @@ describe('a notification whose body claims no version (agy)', () => {
 });
 
 describe('admission during the shutdown', () => {
-  /** A `tasks/get` of an id no session holds. */
-  const taskGet = () => ({
-    jsonrpc: '2.0',
-    id: nextId++,
-    method: 'tasks/get',
-    params: { taskId: 'no-such-task', _meta: modernMeta(true) },
-  });
-
-  it('server/discover and tasks/get are answered before it, 503 after it — as a legacy POST', async () => {
+  it('server/discover is answered before it, 503 after it — as a legacy POST', async () => {
     const s = await standWith();
     const headers = basicHeaders(s.standIn.url);
     const before = [
@@ -520,10 +507,6 @@ describe('admission during the shutdown', () => {
         modern('server/discover'),
         modernHeaders('server/discover'),
       ),
-      await post(s.url, taskGet(), {
-        ...headers,
-        ...modernHeaders('tasks/get', 'no-such-task'),
-      }),
     ];
     for (const posted of before) assert.equal(posted.status, 200, posted.text);
 
@@ -534,10 +517,6 @@ describe('admission during the shutdown', () => {
         modern('server/discover'),
         modernHeaders('server/discover'),
       ),
-      await post(s.url, taskGet(), {
-        ...headers,
-        ...modernHeaders('tasks/get', 'no-such-task'),
-      }),
       await post(s.url, legacy('tools/list'), headers),
     ];
     for (const posted of after) {

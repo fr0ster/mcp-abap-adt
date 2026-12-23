@@ -175,24 +175,6 @@ export const scriptLargeAnswer: Note = new Note(
 );
 
 /**
- * RunScript only (not RunScripts): where the client asks for background
- * tasks, an eligible call becomes a task the client follows.
- */
-export const scriptTaskRoute: Note = new Note(
-  minted,
-  "Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits.",
-);
-
-/**
- * GetScriptRun and HandlerScriptGet: a run the client follows as a task is
- * not waited for by reading it (owner, 2026-12-16; task 14b).
- */
-export const scriptTaskNoRead: Note = new Note(
-  minted,
-  'A run the client follows as a task reaches the client with its result when it ends: that is the way to wait for it, rather than reads here.',
-);
-
-/**
  * ListLeftoverSessions and HandlerLeftoverSessionList: a session whose
  * logoff its ended process wrote, its answer unseen, is marked (owner,
  * 2026-12-16; task 14b).

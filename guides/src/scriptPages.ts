@@ -77,7 +77,7 @@ export const SCRIPT_PAGES: readonly Page[] = [
         see: [WRITE_RESOURCE, LIST_RESOURCES, READ_RESOURCE],
       },
       {
-        text: "Keep each run within your client's time limit for one call: a call cut by it stops its run. Split work that may take longer into stages, one run each, every stage storing in resources what the next one reads; a client that follows a run as a task takes one long run. A run started without waiting answers its handle at once: follow it by that handle, and stop it when it is no longer needed.",
+        text: "Keep each run within your client's time limit for one call: a call cut by it stops its run. Split work that may take longer into stages, one run each, every stage storing in resources what the next one reads. A run started without waiting answers its handle at once: follow it by that handle, and stop it when it is no longer needed.",
         see: [GET_SCRIPT_RUN, STOP_SCRIPT, { scriptsGuide: true }],
       },
       {

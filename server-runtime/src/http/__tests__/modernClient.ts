@@ -6,12 +6,17 @@
 import {
   CLIENT_CAPABILITIES_META,
   PROTOCOL_VERSION_META,
-  TASKS_EXTENSION,
 } from '@mcp-abap-adt/lib/embeddable';
 
 export const MODERN = '2026-07-28';
 
-/** A modern request's `_meta`, naming the tasks extension or not. */
+/** The MCP Tasks extension's id, as a client lists it (the server serves no task). */
+export const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks';
+
+/**
+ * A modern request's `_meta`, listing the tasks extension in its client
+ * capabilities or not (a client may list it on every request).
+ */
 export function modernMeta(withTasks = false, version = MODERN) {
   return {
     [PROTOCOL_VERSION_META]: version,

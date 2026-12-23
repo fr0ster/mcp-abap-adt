@@ -152,11 +152,6 @@ session's `state_handle`: send it as the `state_handle` argument (or in `x-mcp-s
 every call of the batch, its `end` and `answers` included. A call without it reaches no batch. See
 [Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md#over-streamable-http).
 
-**Script runs as tasks** (MCP 2026-07-28, new in 26.6.0). A `RunScript` naming the tasks extension
-becomes a task only inside a long session; its task id is the run's handle, and `tasks/get`,
-`tasks/cancel` and `tasks/update` carry it alone — routed to that long session and checked by it,
-like `state_handle`. See [Script runs](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/SCRIPT_RUNS.md#a-run-as-a-task).
-
 ## Every ADT session ends with a logoff
 
 An instance logs off every ADT session it opened when it leaves the pool: a request's instance

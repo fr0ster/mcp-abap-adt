@@ -75,8 +75,6 @@ function spying(server: ShimTarget): {
         eras.push(era);
         server.setRequestEra(era);
       },
-      scriptRunTasks: () => server.scriptRunTasks(),
-      servesScriptTasks: () => server.servesScriptTasks(),
     },
   };
 }
@@ -182,7 +180,7 @@ describe('the modern era', () => {
       assert.deepEqual(answer, {
         resultType: 'complete',
         supportedVersions: [MODERN],
-        capabilities: { ...discovery.capabilities, extensions: {} },
+        capabilities: discovery.capabilities,
         instructions: discovery.instructions,
         ttlMs: 0,
         cacheScope: 'private',
@@ -518,8 +516,6 @@ async function stampingStand() {
       capabilities: {},
     }),
     setRequestEra: () => {},
-    scriptRunTasks: () => undefined,
-    servesScriptTasks: () => false,
   };
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new RawClient(clientSide);
@@ -606,8 +602,6 @@ describe("the inner transport's session ID", () => {
           capabilities: {},
         }),
         setRequestEra: () => {},
-        scriptRunTasks: () => undefined,
-        servesScriptTasks: () => false,
       };
       const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
       if (sessionId !== undefined) serverSide.sessionId = sessionId;

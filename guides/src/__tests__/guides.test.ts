@@ -289,20 +289,15 @@ describe('the scripts guide', () => {
     }
   });
 
-  it('names the task route for the single-run tool only', async () => {
-    const sentence =
-      "where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits.";
+  it('the run tools answer when their runs have ended; no client is named', async () => {
     const core1 = textOf(await core(), 'scripts');
     assert.ok(
       core1.includes(
-        `**RunScript: ${sentence.slice(0, -1)} and answers when the run has ended,** with its result.`,
+        '**RunScript answers when the run has ended,** with its result. Call it and wait.',
       ),
       core1,
     );
-    assert.equal(
-      core1.includes('**RunScript answers when the run has ended,**'),
-      false,
-    );
+    assert.equal(core1.includes('task the client follows'), false, core1);
     assert.ok(
       core1.includes(
         '**RunScripts answers when the runs have ended,** with their results. Call it and wait.',
@@ -311,7 +306,7 @@ describe('the scripts guide', () => {
     const compact1 = textOf(await compact(), 'scripts');
     assert.ok(
       compact1.includes(
-        `**HandlerScriptRun: ${sentence.slice(0, -1)} and answers when the run has ended,** with its result.`,
+        '**HandlerScriptRun answers when the run has ended,** with its result. Call it and wait.',
       ),
       compact1,
     );

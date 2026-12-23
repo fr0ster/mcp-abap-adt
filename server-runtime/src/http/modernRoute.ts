@@ -75,14 +75,11 @@ export const BINDING_FAULT_WORDS = {
   nameDifferent: "the Mcp-Name header does not name the body's target",
 } as const;
 
-/** The body field `Mcp-Name` mirrors, per method (SEP-2243, SEP-2663). */
+/** The body field `Mcp-Name` mirrors, per method (SEP-2243). */
 const NAME_SOURCE: ReadonlyMap<string, string> = new Map([
   ['tools/call', 'name'],
   ['prompts/get', 'name'],
   ['resources/read', 'uri'],
-  ['tasks/get', 'taskId'],
-  ['tasks/update', 'taskId'],
-  ['tasks/cancel', 'taskId'],
 ]);
 
 /** Whether one message of a body is of the modern era (claimed or discover). */

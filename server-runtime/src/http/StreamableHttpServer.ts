@@ -92,8 +92,6 @@ import {
   ModernEraShim,
   type ShimTarget,
   stampedResult,
-  TASK_METHODS,
-  taskAnswer,
   unsupportedVersionError,
 } from '../protocol/index.js';
 import {
@@ -796,10 +794,9 @@ export class StreamableHttpServer extends BaseMcpServer {
   /**
    * A POST of the 2026-07-28 era (spec §1, §7.2): refused or answered in
    * band before any header is read; then the binding's headers; then
-   * `server/discover` from a fresh instance, a `tasks/*` from the long
-   * session its task id routes to — never taking that instance's turn —,
-   * and any other message through the pool as the legacy path serves it,
-   * on a one-exchange transport behind the shim.
+   * `server/discover` from a fresh instance, and any other message through
+   * the pool as the legacy path serves it, on a one-exchange transport
+   * behind the shim.
    */
   private async serveModern(
     req: Request,
@@ -845,8 +842,8 @@ export class StreamableHttpServer extends BaseMcpServer {
     if (!(era.isRequest && era.method === 'tools/list')) {
       this.releaseHeldFor(handle);
     }
-    // Neither takes a pool instance's turn, but both are admitted as every
-    // POST is: once the shutdown stops admission, `503` (PoolClosedError).
+    // It takes no pool instance's turn, but is admitted as every POST is:
+    // once the shutdown stops admission, `503` (PoolClosedError).
     if (era.isRequest && era.method === 'server/discover') {
       await this.pool.aside(async () => {
         // A fresh instance states what every call's instance states; it
@@ -857,43 +854,21 @@ export class StreamableHttpServer extends BaseMcpServer {
           res.status(200).json({
             jsonrpc: '2.0',
             id,
-            result: discoverResult(
-              {
-                ...discovery,
-                // A list change is delivered only where one is made: a
-                // profile switch, or an own prompt stored or discarded,
-                // on a long session's listen.
-                capabilities: deliveredCapabilities(
-                  discovery.capabilities,
-                  instance.servesProfileSwitch(),
-                  instance.servesOwnPrompts(),
-                ),
-              },
-              instance.servesScriptTasks(),
-            ),
+            result: discoverResult({
+              ...discovery,
+              // A list change is delivered only where one is made: a
+              // profile switch, or an own prompt stored or discarded,
+              // on a long session's listen.
+              capabilities: deliveredCapabilities(
+                discovery.capabilities,
+                instance.servesProfileSwitch(),
+                instance.servesOwnPrompts(),
+              ),
+            }),
           });
         } finally {
           await instance.close();
         }
-      });
-      return;
-    }
-    if (era.isRequest && TASK_METHODS.has(era.method)) {
-      const method = era.method;
-      await this.pool.aside(async () => {
-        // Routed by the task id alone; the long session's instance checks it.
-        const taskId = jsonAt(params, 'taskId');
-        const instance =
-          typeof taskId === 'string'
-            ? this.pool.taskInstance(taskId)
-            : undefined;
-        if (instance !== undefined) this.listens.otherRequest(instance);
-        const answer = await taskAnswer(
-          method,
-          taskId,
-          instance?.scriptRunTasks(),
-        );
-        res.status(200).json({ jsonrpc: '2.0', id, ...answer });
       });
       return;
     }
@@ -962,7 +937,6 @@ export class StreamableHttpServer extends BaseMcpServer {
     const shim = new ModernEraShim(exchange, {
       era: 'modern',
       target: server,
-      onTaskCreated: (taskId) => this.pool.recordTask(taskId, server),
     });
     const disconnected = new Promise<undefined>((resolve) =>
       res.once('close', () => resolve(undefined)),

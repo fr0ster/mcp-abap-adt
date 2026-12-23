@@ -886,9 +886,9 @@ describe('the scripts prompt of the model’s own scripts (support/script-genera
         assert.ok(text.includes('`WriteResource`'), text);
         assert.ok(text.includes('`WriteScript`'), text);
       }
-      // The run paragraph: one long run as a task for claude, stages for the others.
-      assert.ok(scriptRunParagraph('claude').includes('MCP task'));
-      for (const each of ['codex', 'antigravity', 'other'] as const) {
+      // The run paragraph: stages for every client, none follows a task.
+      for (const each of ['claude', 'codex', 'antigravity', 'other'] as const) {
+        assert.equal(scriptRunParagraph(each).includes('task'), false, each);
         assert.ok(scriptRunParagraph(each).includes('stages'), each);
       }
     }

@@ -24,8 +24,6 @@ export const CLIENT_CAPABILITIES_META =
   'io.modelcontextprotocol/clientCapabilities';
 /** The `_meta` key `server/discover` states the server's identity under. */
 export const SERVER_INFO_META = 'io.modelcontextprotocol/serverInfo';
-/** The id of the MCP Tasks extension. */
-export const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks';
 
 /** The era a connection (stdio) or a request (HTTP) is served in. */
 export type ProtocolEra = 'legacy' | 'modern';
@@ -75,15 +73,6 @@ export function requestedListenFilter(
   return filter;
 }
 
-/** Whether meta[CLIENT_CAPABILITIES_META].extensions[TASKS_EXTENSION] is present; read with readSafely. */
-export function namesTasksExtension(meta: unknown): boolean {
-  const extensions = readSafely(
-    readSafely(meta, CLIENT_CAPABILITIES_META),
-    'extensions',
-  );
-  return readSafely(extensions, TASKS_EXTENSION) !== undefined;
-}
-
 /**
  * What an instance states of itself for `server/discover`: what the legacy
  * `initialize` answers — its identity, its instructions and the
@@ -94,36 +83,3 @@ export interface ServerDiscovery {
   readonly instructions: string | undefined;
   readonly capabilities: ServerCapabilities;
 }
-
-/**
- * The tools a modern request may run as a task (spec §4, §7.3): one script
- * run each. `RunScripts` / `HandlerScriptRuns` never become tasks.
- */
-export const TASK_TOOLS: ReadonlySet<string> = new Set([
-  'RunScript',
-  'HandlerScriptRun',
-]);
-
-/**
- * The server-private `_meta` key of a tool answer that started a run as a
- * task (spec §4): the host's shim reads it, answers the task, and strips
- * it from every answer — it never reaches a client.
- */
-export const SCRIPT_TASK_MARKER = 'mcp-abap-adt/script-task';
-
-/** What the marker carries: the run's handle (the task id) and its start. */
-export interface ScriptTaskMarker {
-  readonly handle: string;
-  readonly started_at: string;
-}
-
-/**
- * The `_meta` of an answer that started a run as a task: a type literal, so
- * it fits the SDK result's open `_meta`.
- */
-export type ScriptTaskMeta = {
-  readonly [SCRIPT_TASK_MARKER]: ScriptTaskMarker;
-};
-
-/** The poll interval a task answer asks the client for (`pollIntervalMs`). */
-export const TASK_POLL_INTERVAL_MS = 10_000;

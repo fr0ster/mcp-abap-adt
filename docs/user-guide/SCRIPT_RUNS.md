@@ -243,79 +243,6 @@ Refused, with nothing kept:
 | `state_unavailable` | the long session ended while the run was starting |
 | the shutdown refusal | the server's shutdown has begun |
 
-### A run as a task
-
-New in 26.6.0, on stdio and Streamable HTTP. A client that speaks MCP 2026-07-28 and names the tasks extension
-(`io.modelcontextprotocol/tasks`) in the client capabilities of its request's `_meta` gets a
-`RunScript` (compact `HandlerScriptRun`) as an MCP task: the run starts as with `wait: false`, and
-the call answers at once:
-
-```json
-{ "resultType": "task", "taskId": "…", "status": "working", "createdAt": "2026-12-15T09:15:02.118Z",
-  "lastUpdatedAt": "2026-12-15T09:15:02.118Z", "ttlMs": null, "pollIntervalMs": 10000 }
-```
-
-The task id is the run's handle: `GetScriptRun` and `StopScript` take it as they take any handle.
-
-**When a call becomes a task.** Only `RunScript` and `HandlerScriptRun`, only in the 2026-07-28 era,
-and only when the request names the extension. Everything else is the call it was: a request of an
-earlier era (`initialize`), a request that does not name the extension, an explicit `wait: false`
-(its handle answer, as above), `RunScripts` and `HandlerScriptRuns`, a script's own `RunScript`, and
-a start that already ended — stopped or failed while starting, answered with its ended document as
-the waiting call answers it. `server/discover` names the extension only where `RunScript` or
-`HandlerScriptRun` is served; `--protocol legacy` ([CLI options](CLI_OPTIONS.md)) serves no task.
-
-**What `tasks/get` answers.** The task's `status`, its `createdAt` (the run's `started_at`) and
-`lastUpdatedAt` (its `ended_at`, else its `started_at`):
-
-| The run | `status` | Also |
-|---|---|---|
-| `starting`, `running` | `working` | |
-| `finished`, `failed` | `completed` | `result`: exactly the result the waiting call gives, the run's document as `GetScriptRun` answers it — a script's failure is a `failed` run inside a `completed` task |
-| `stopped` (by `StopScript`, a task's cancel, the session's end, the shutdown) | `cancelled` | |
-| discarded by `StopScript` after it ended | `cancelled` | `statusMessage` `The run was discarded by StopScript after it ended; its result is gone.`; no `result` — until the session ends |
-
-The task status `failed` is never used.
-
-**`tasks/cancel`** stops a run that has not ended as `StopScript` does (`stopped_by` `stop`): its
-sub-runs too, and its cleanup logs its connections off. On an ended task it changes nothing and
-discards nothing. **`tasks/update`** changes nothing: no script asks for input. Both answer an
-empty result on the caller's own task.
-
-**A discarded task.** `StopScript` on a task's run that has ended discards the run, as for any
-run (`{ handle, state: "discarded" }`). The server keeps a trace of it for the session — the handle
-and the task's times, never its result — so `tasks/get` answers the task `cancelled`, with the
-status message above and no `result`, and `tasks/cancel` and `tasks/update` acknowledge it, until
-the session ends. The trace is checked like a live run: another session's caller gets the
-not-available answer below. No timer and no limit: it ends with its session. The result itself is
-gone: the 2026-07-28 tasks extension carries a task's result only in `tasks/get`, so there is no
-other place to ask for it.
-
-**Not available.** A task id that is unknown, another session's, or whose session ended is
-answered alike: `-32602` `Failed to retrieve task: Task not found`. Reading and
-cancelling a task asks no access verdict of `GetScriptRun` or `StopScript`: the verdict that
-admitted the starting call covers them.
-
-**Over Streamable HTTP** a task exists only inside a long session: the `tools/call` carries the
-session's `state_handle` (the `x-mcp-state-handle` header or the argument); outside one the call is
-refused `long_session_required`, as every call that would create state, and no task is made. The
-`tasks/*` requests carry the task id alone, in `params.taskId` and the `Mcp-Name` header: no
-`x-sap-*` header and no `state_handle` is needed. The server routes the task id to the long
-session that started the run, and that session alone answers it — like `state_handle`, the task id
-is a bearer value, and no caller is checked. A task whose session closed or ended at the idle bound
-is not available, as an unknown one. Each `tasks/get` counts as a call of its session for the idle
-bound, and none waits for a call of that session in flight.
-
-**Finding a task again.** `GetScriptRun` without a handle (compact `HandlerScriptGet`) lists the
-session's runs, those started as tasks among them.
-
-**No TTL.** `ttlMs` is `null`: the server expires nothing. A task lives as its run's record lives
-([below](#whose-run-and-how-long-it-lives)) — until `StopScript` discards it (its task then answers `cancelled`: "A discarded task" above),
-its session ends, or the server ends. On stdio the client closing its input ends the process, and the shutdown stops every
-run (`host_shutdown`): a client gets no task back after it closed. A cancellation
-(`notifications/cancelled`) of the `tools/call` already answered as a task is ignored: the run
-started without the call's signal, as with `wait: false`.
-
 ### `RunScripts`
 
 New in 26.6.0. One synchronous call that runs several scripts in parallel and answers once every one has
@@ -530,8 +457,7 @@ An unknown handle and another session's handle get the same answer: `script_run_
 ### A large answer
 
 A script's answer is not always handed to the model whole. Once per run the model started — `RunScript`
-(compact `HandlerScriptRun`), each item of `RunScripts` (`HandlerScriptRuns`), waiting or as a
-task — the server measures the JSON text of the `result` against a threshold, `--script-answer-max-kb`
+(compact `HandlerScriptRun`), each item of `RunScripts` (`HandlerScriptRuns`) — the server measures the JSON text of the `result` against a threshold, `--script-answer-max-kb`
 (default 64 KiB, provisional until measured; [CLI options](CLI_OPTIONS.md),
 [YAML](../configuration/YAML_CONFIG.md): `script-runs.answer-max-kb`). A script that a script runs
 answers its caller whole; only the top run's answer is placed. At or below the threshold the answer is

@@ -96,8 +96,7 @@ reach into the connection's session.
   and the `state_handle`) or its `run` (released when that run finishes or is stopped); nothing is
   stopped and the session goes on. Otherwise it answers what the instance held, then the pool
   takes it out of its index and runs the instance close: every script run of the session stopped
-  (`stopped_by: 'session_closed'`; its unread answer is not kept, and its task's route goes with the
-  session, so a `tasks/get` answers not found), every connection it owns logged off — awaited to
+  (`stopped_by: 'session_closed'`; its unread answer is not kept), every connection it owns logged off — awaited to
   each logoff's answer, no timer —, an open batch dropped unsent, the MCP server closed; the handle
   then answers `state is not available`.
   A session never closed ends at the idle bound: its state ends and every connection of the

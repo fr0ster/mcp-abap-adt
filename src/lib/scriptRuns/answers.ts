@@ -21,9 +21,7 @@ import {
   serverRefusalOf,
 } from '../auth/serverRefusal';
 import type { AnswerObject, JsonObject } from '../json';
-import { SCRIPT_TASK_MARKER, type ScriptTaskMeta } from '../protocol/modern';
 import { throwIfRequestAborted } from '../requestSignal';
-import { taskRequested } from '../requestTask';
 import {
   parseScriptHeader,
   scriptArgsProblems,
@@ -37,14 +35,9 @@ import type { ScriptRunBatchTools, ScriptRunTools } from './port';
 import type { ScriptRunStoppedBy } from './run';
 import type { StartAnswer, StartRefusal } from './start';
 
-/**
- * A script-run tool's answer: one JSON text; a run started as a task
- * carries the server-private marker (`SCRIPT_TASK_MARKER`) the host's shim
- * reads and strips.
- */
+/** A script-run tool's answer: one JSON text. */
 export interface ScriptRunToolAnswer {
   content: Array<{ type: 'text'; text: string }>;
-  _meta?: ScriptTaskMeta;
 }
 
 function json(payload: object): ScriptRunToolAnswer {
@@ -53,8 +46,8 @@ function json(payload: object): ScriptRunToolAnswer {
 
 /**
  * The answer of an ended run: `GetScriptRun`'s document of it. The one
- * function a waiting `RunScript` and a completed task's result answer
- * with, so the two are the same document.
+ * function a waiting `RunScript` and `GetScriptRun` answer with, so the
+ * two are the same document.
  */
 export function runAnswer(
   handle: string,
@@ -206,18 +199,10 @@ export async function answerScriptStarted(
   const args = typeof source === 'string' ? undefined : source.args;
   checkScriptArgs(script, args);
   const wait = typeof source === 'string' || source.wait !== false;
-  // A request that asked for a task (spec §4) starts its run as `wait:
-  // false` starts one, unless it gave `wait: false` itself (§7.6).
-  const task = wait && taskRequested();
   // The waiting call's cancellation is the run's from its hold on, the
   // startup included: a cancelled start sends no program. A `wait: false`
-  // start, and a task's, gives none: its run goes on whatever becomes of
-  // the call.
-  const started = await port.start(
-    script,
-    args,
-    wait && !task ? signal : undefined,
-  );
+  // start gives none: its run goes on whatever becomes of the call.
+  const started = await port.start(script, args, wait ? signal : undefined);
   if ('refused' in started) {
     if (started.refused === 'shutdown') return shutdownRefusalAnswer();
     throw new ServerRefusal(
@@ -226,18 +211,6 @@ export async function answerScriptStarted(
     );
   }
   if (!wait) return json(startDocument(started));
-  // A task's start that already ended answers as the waiting call would.
-  if (task && started.state === 'running') {
-    return {
-      ...json(startDocument(started)),
-      _meta: {
-        [SCRIPT_TASK_MARKER]: {
-          handle: started.handle,
-          started_at: started.started_at,
-        },
-      },
-    };
-  }
   return runAnswer(started.handle, await started.ended());
 }
 

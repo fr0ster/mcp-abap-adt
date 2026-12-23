@@ -102,15 +102,6 @@ export type {
   StartRefusal,
 } from './start';
 export {
-  DISCARDED_TASK_WORDS,
-  type ScriptRunTasks,
-  type ScriptRunTasksOptions,
-  type ScriptRunTaskView,
-  type ScriptTaskStatus,
-  scriptRunTasks,
-  taskStatusOf,
-} from './tasks';
-export {
   ALLOW_TEMPORARY_OBJECTS,
   TEMPORARY_PACKAGE,
   TEMPORARY_PREFIX,

@@ -14,7 +14,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { object, what, why, how? }: what was not read of that object, why, and how to get it (the option or configuration that opens a route); then objects, each { name, kind?, description?, fields, routes } (fields the number of fields in data, routes the routes that gave it something: adt, sql, rfc, temporary-class) or { name, missing } for an object none of the routes found; and class_name, deleted and delete_failed? where a helper class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: per object found, { name, object_type?, description?, fields, includes? }, each field { name, key?, data_element?, type?, length?, decimals?, text?, level?, position?, offset?, domain?, check_table?, internal_type?, internal_length?, output_length?, reference?, conversion_exit?, lowercase?, labels?, fixed_values? } in the list's order, a component of a substructure right after it, named PARENT-COMPONENT with its level; labels { short?, medium?, long?, heading? }; fixed values each { low, high?, text? }. A fact is absent where its object's unread names it, or where the dictionary holds none for the field.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { object, what, why, how? }: what was not read of that object, why, and how to get it (the option or configuration that opens a route); then objects, each { name, kind?, description?, fields, routes } (fields the number of fields in data, routes the routes that gave it something: adt, sql, rfc, temporary-class) or { name, missing } for an object DDIF_FIELDINFO_GET raised NOT_FOUND for, or { name, not_read } for one no route read, with the evidence it has; and class_name, deleted and delete_failed? where a helper class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: per object found, { name, object_type?, description?, fields, includes? }, each field { name, key?, data_element?, type?, length?, decimals?, text?, level?, position?, offset?, domain?, check_table?, internal_type?, internal_length?, output_length?, reference?, conversion_exit?, lowercase?, labels?, fixed_values? } in the list's order, a component of a substructure right after it, named PARENT-COMPONENT with its level; labels { short?, medium?, long?, heading? }; fixed values each { low, high?, text? }. A fact is absent where its object's unread names it, or where the dictionary holds none for the field.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "array"}
@@ -558,6 +558,7 @@ function readOutput(output, count) {
       ended = true;
     } else if (kind === 'O') {
       catalog = catalogs[Number(text)];
+      if (catalog !== undefined) catalog.seen = true;
       row = undefined;
     } else if (kind === 'C' && catalog !== undefined) {
       if (text.trim() !== '0') catalog.subrc = text.trim();
@@ -598,10 +599,17 @@ function readOutput(output, count) {
 async function catalogsInClass(wanted) {
   const className = helperName('RFD');
   let created = false;
+  let createFailed = false;
   let failure;
   let catalogs;
   try {
-    await call(TOOLS.create(className, temporary.package, 'Temporary: reads a field catalog'));
+    try {
+      await call(TOOLS.create(className, temporary.package, 'Temporary: reads a field catalog'));
+    } catch (error) {
+      // A create may have written the class and still answered an error: the delete below is tried all the same.
+      createFailed = true;
+      throw error;
+    }
     created = true;
     await TOOLS.write(className, helperSource(className, wanted));
     await call(TOOLS.activate(className));
@@ -612,16 +620,18 @@ async function catalogsInClass(wanted) {
   }
   // The class goes, whatever happened above.
   let deleteFailure;
-  if (created) {
+  if (created || createFailed) {
     try {
       await call(TOOLS.remove(className));
     } catch (error) {
       deleteFailure = error;
     }
   }
-  const helper = created ? { class_name: className, ...(deleteFailure === undefined ? { deleted: true } : { deleted: false, delete_failed: wordsOf(deleteFailure) }) } : {};
+  // After a failed create, a failed delete most likely means the create left nothing; it is said as it is.
+  const deleteWords = deleteFailure === undefined ? undefined : created ? wordsOf(deleteFailure) : `after the failed create: ${wordsOf(deleteFailure)}`;
+  const helper = created || createFailed ? { class_name: className, ...(deleteWords === undefined ? { deleted: true } : { deleted: false, delete_failed: deleteWords }) } : {};
   if (failure !== undefined) {
-    const left = !created ? '' : deleteFailure === undefined ? `; the helper class ${className} was deleted` : `; the helper class ${className} could not be deleted: ${wordsOf(deleteFailure)}`;
+    const left = deleteWords === undefined ? `; the helper class ${className} was deleted` : `; the helper class ${className} could not be deleted: ${deleteWords}`;
     return { failed: `the helper class failed: ${wordsOf(failure)}${left}`, helper };
   }
   return { catalogs, helper };
@@ -680,11 +690,8 @@ for (const object of objects) {
   if (values.incomplete !== undefined) object.unread.push({ what: 'part of the fixed values', why: values.incomplete });
 }
 
-/** Whether `object` is worth asking DDIF_FIELDINFO_GET: SQL served and found nothing of it, nor did the list, so it is not there. */
-const gone = (object) => !object.exists && sql.fields !== undefined;
-
-// Route 3: DDIF_FIELDINFO_GET over RFC, one object after the other.
-const later = objects.filter((object) => !gone(object));
+// Route 3: DDIF_FIELDINFO_GET over RFC, one object after the other. Every object goes on, one the earlier routes found nothing of too: only the module's NOT_FOUND proves it is not there.
+const later = objects;
 for (const object of later) {
   if (!overRfc) {
     object.laterWhy = [noRfc];
@@ -695,19 +702,25 @@ for (const object of later) {
     object.routes.push('rfc');
   } catch (error) {
     object.laterWhy = [rfcWords(error)];
+    if (error?.key === 'NOT_FOUND') object.notFound = true;
   }
 }
 
 // Route 4: one helper class for every object still lacking.
 let helper = {};
-const lacking = later.filter((object) => object.dfies === undefined);
+// An object no earlier route found and DDIF_FIELDINFO_GET over RFC raised NOT_FOUND for is proven absent: the class would answer the same.
+const lacking = later.filter((object) => object.dfies === undefined && !(object.notFound && !object.exists));
 if (lacking.length > 0 && temporary.allowed) {
   const ran = await catalogsInClass(lacking.map((object) => ({ name: object.name, values: object.needs.values })));
   helper = ran.helper;
   for (const [at, object] of lacking.entries()) {
     const catalog = ran.catalogs?.[at];
     if (catalog === undefined) object.laterWhy.push(ran.failed);
-    else if (catalog.subrc !== undefined) object.laterWhy.push(classWords(catalog.subrc));
+    else if (catalog.seen !== true) object.laterWhy.push(`${MODULE} in the helper class: its output names nothing of it`);
+    else if (catalog.subrc !== undefined) {
+      object.laterWhy.push(classWords(catalog.subrc));
+      if (EXCEPTIONS[Number(catalog.subrc)] === 'NOT_FOUND') object.notFound = true;
+    }
     else {
       object.dfies = catalog.rows;
       object.routes.push('temporary-class');
@@ -785,12 +798,20 @@ for (const object of objects) {
   if (!object.exists && object.dfies === undefined) {
     const why = [`the field list: ${object.failed}`];
     if (sqlWhy !== undefined) why.push(`the dictionary tables: ${sqlWhy}`);
+    else if (sql.incomplete !== undefined) why.push(`the DD03L read is incomplete: ${sql.incomplete}`);
     else why.push('DD03L holds no active field of it');
     if (object.laterWhy !== undefined) why.push(...object.laterWhy);
-    const missing = sql.fields !== undefined ? `no active table, structure or view of this name: ${why.join('; ')}` : `not read: ${why.join('; ')}`;
-    summaryObjects.push({ name: object.name, missing });
-    const how = sql.fields !== undefined ? undefined : [sqlWhy === undefined ? undefined : HOW.sql, laterHow()].filter((each) => each !== undefined).join(', or ');
-    unread.push({ object: object.name, ...gap('the object', missing, how === '' ? undefined : how) });
+    // Missing only where DDIF_FIELDINFO_GET (ALL_TYPES) raised NOT_FOUND; anything less is said as not read, with its evidence.
+    if (object.notFound) {
+      const missing = `no active table, structure or view of this name: ${why.join('; ')}`;
+      summaryObjects.push({ name: object.name, missing });
+      unread.push({ object: object.name, ...gap('the object', missing) });
+      continue;
+    }
+    const notRead = why.join('; ');
+    summaryObjects.push({ name: object.name, not_read: notRead });
+    const ways = [sqlWhy === undefined ? undefined : HOW.sql, laterHow()].filter((each) => each !== undefined);
+    unread.push({ object: object.name, ...gap('the object', notRead, ways.length === 0 ? undefined : ways.join(', or ')) });
     continue;
   }
   const fields = catalogOf(object);
@@ -803,8 +824,9 @@ for (const object of objects) {
     else {
       if (object.needs.labels) object.unread.push(gap('the labels and the fixed value texts', `the SQL read cannot tell the logon language: ${languageWhy}; ${laterWhy}`, ['give language', laterHow()].filter((each) => each !== undefined).join(', or ')));
       if (values.values === undefined) object.unread.push(gap('the fixed values', `${valuesWhy}; ${laterWhy}`, [HOW.sql, laterHow()].filter((each) => each !== undefined).join(', or ')));
-      const unsized = fields.filter((field) => field.output_length === undefined && field.data_element === undefined && field.internal_type !== undefined).map((field) => field.name);
-      if (unsized.length > 0) object.unread.push(gap(`the output length of the fields typed without a data element (${unsized.join(', ')})`, `no table holds it; ${laterWhy}`, laterHow()));
+      // DD03L leaves a substructure's and a deep component's internal type and length empty, and no table holds the output length of a field typed without a data element.
+      const unsized = fields.filter((field) => field.internal_type === undefined || field.internal_length === undefined || field.output_length === undefined).map((field) => field.name);
+      if (unsized.length > 0) object.unread.push(gap(`the internal type, internal length or output length of ${unsized.length} field(s) (${unsized.join(', ')})`, `no table holds them for a substructure, a deep component or a field typed without a data element; ${laterWhy}`, laterHow()));
     }
   }
   const catalog = { name: object.name };

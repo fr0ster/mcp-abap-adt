@@ -36,7 +36,7 @@
  * logged on its wire (`DEBUG_HTTP_WIRE=true` in the environment of the run:
  * the `[WIRE …]` lines on its stderr; none counted without it).
  *
- * Before and after the cases the suite lists `ZCL_TMP_%` in `$TMP` through
+ * Before and after the cases the suite lists `ZCL_TMP_%` in the package the server creates temporary classes in (`TEMPORARY_PACKAGE`, `$TMP`) through
  * TADIR (`GetSqlQuery`) and logs both lists; it asserts that no helper
  * class a case created is left, nor any `ZCL_TMP_RFD_…` that was not there
  * before. It does not assert the two lists equal: other runs of the same
@@ -64,6 +64,7 @@ import {
   scriptRunsSupported,
 } from '../../../../script-runs/src/launch';
 import type { McpResult } from '../../../lib/answer';
+import { TEMPORARY_PACKAGE } from '../../../lib/scriptRuns/temporaryObjects';
 import { loadTestConfig } from '../helpers/configHelpers';
 import type { LaunchedServer } from '../helpers/launchedServers';
 import { liveSuite } from '../helpers/live';
@@ -81,9 +82,8 @@ import { member } from './ownObjects';
 const SCRIPT_URI = 'mcp-abap://library/workaround/read-field-catalog.js';
 const STRUCTURE = 'FAGL_FC_DOCUMENTS';
 const TABLE = 'VBAP';
-/** The `$TMP` classes named `ZCL_TMP_*`, by TADIR, with their authors. */
-const TMP_CLASSES =
-  "SELECT obj_name, author FROM tadir WHERE devclass = '$TMP' AND obj_name LIKE 'ZCL_TMP_%'";
+/** The classes named `ZCL_TMP_*` in the package the server creates its temporary classes in, by TADIR, with their authors. */
+const TMP_CLASSES = `SELECT obj_name, author FROM tadir WHERE devclass = '${TEMPORARY_PACKAGE}' AND obj_name LIKE 'ZCL_TMP_%'`;
 
 /** The stdio binary of `set` on the configured destination, with `extra` arguments. */
 function launched(
@@ -111,7 +111,7 @@ function bytesOf(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), 'utf8');
 }
 
-/** `ZCL_TMP_%` in `$TMP` by TADIR, each `name (author)`, sorted. */
+/** `ZCL_TMP_%` in the temporary package by TADIR, each `name (author)`, sorted. */
 async function temporaryClasses(server: LaunchedServer): Promise<string[]> {
   const read: unknown = JSON.parse(
     textOf(
@@ -133,13 +133,13 @@ async function temporaryClasses(server: LaunchedServer): Promise<string[]> {
     .sort();
 }
 
-/** `ZCL_TMP_%` in `$TMP`, logged under `when`. */
+/** `ZCL_TMP_%` in the temporary package, logged under `when`. */
 async function logTemporaryClasses(when: string): Promise<string[]> {
   const server = await launched('full', []);
   try {
     const names = await temporaryClasses(server);
     console.log(
-      `[readFieldCatalog] $TMP ZCL_TMP_% by TADIR ${when}: ${names.join(', ') || '(none)'}`,
+      `[readFieldCatalog] ${TEMPORARY_PACKAGE} ZCL_TMP_% by TADIR ${when}: ${names.join(', ') || '(none)'}`,
     );
     return names;
   } finally {
@@ -213,8 +213,10 @@ async function ran(
   if (!Array.isArray(data)) {
     throw new Error(`${object}: no data: ${JSON.stringify(result)}`);
   }
+  const parts = member(stored, 'resources');
+  const reads = Array.isArray(parts) ? parts.length : 0;
   console.log(
-    `[readFieldCatalog] ${set} route ${route} ${object}: summary ${bytesOf(summary)} bytes, data ${bytesOf(data)} bytes, placed ${stored === undefined ? 'no' : 'yes'}, calls ${String(member(run, 'calls'))}, SAP requests on the wire ${wireLines(server) - wireBefore}`,
+    `[readFieldCatalog] ${set} route ${route} ${object}: summary ${bytesOf(summary)} bytes, data ${bytesOf(data)} bytes, placed ${stored === undefined ? 'no' : `yes, ${reads} resource(s): ${reads} ReadResource call(s) to read it back`}, calls ${String(member(run, 'calls'))}, SAP requests on the wire ${wireLines(server) - wireBefore}`,
   );
   console.log(
     `[readFieldCatalog] ${set} route ${route} ${object} summary: ${JSON.stringify(summary)}`,
@@ -414,7 +416,7 @@ liveSuite(['onprem'], 'read-field-catalog on every route', () => {
         (entry.startsWith('ZCL_TMP_RFD_') && !(before_ ?? []).includes(entry)),
     );
     console.log(
-      `[readFieldCatalog] helper classes the cases created: ${created.join(', ') || '(none)'}; left in $TMP: ${left.join(', ') || '(none)'}`,
+      `[readFieldCatalog] helper classes the cases created: ${created.join(', ') || '(none)'}; left in ${TEMPORARY_PACKAGE}: ${left.join(', ') || '(none)'}`,
     );
     assertEquals(left, []);
   });
@@ -429,13 +431,38 @@ liveSuite(['onprem'], 'read-field-catalog on every route', () => {
       const unread = member(run.summary, 'unread');
       assert.ok(Array.isArray(unread), JSON.stringify(run.summary));
       assert.equal(Object.keys(run.summary as object)[0], 'unread');
-      assert.deepEqual(
-        unread.map((each) => member(each, 'what')),
-        ['the offsets'],
+      const whats = unread.map((each) => String(member(each, 'what')));
+      assert.equal(whats[0], 'the offsets', JSON.stringify(unread));
+      assertEquals(
+        { why: member(unread[0], 'why'), how: member(unread[0], 'how') },
+        {
+          why: "no table holds them; DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; a temporary helper class: the server allows no temporary objects",
+          how: 'an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET, or start the server with --allow-temporary-objects',
+        },
       );
+      // Beside the offsets, only the sizes DD03L leaves empty (a substructure's, a field's typed without a data element), each named.
       assert.ok(
-        String(member(unread[0], 'how')).includes('--allow-temporary-objects'),
+        whats
+          .slice(1)
+          .every((what) =>
+            what.startsWith(
+              'the internal type, internal length or output length of ',
+            ),
+          ),
+        JSON.stringify(whats),
       );
+      if (name === STRUCTURE) {
+        const sizes = whats.find((what) =>
+          what.startsWith(
+            'the internal type, internal length or output length of ',
+          ),
+        );
+        // The substructure itself, whose internal type and length DD03L leaves empty: measured, it is the only one.
+        assert.equal(
+          sizes,
+          'the internal type, internal length or output length of 1 field(s) (BEZUGSNR)',
+        );
+      }
       assert.deepEqual(member(summaryOf(run.summary, name), 'routes'), [
         'adt',
         'sql',

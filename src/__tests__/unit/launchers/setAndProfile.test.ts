@@ -179,6 +179,10 @@ const GONE_PROMPTS = [
   'support-debug',
   'support-diagnose-incident',
   'support-trace-profile',
+  // Listed only where a route beyond its field list runs (the SQL read, the
+  // RFC module or a temporary class), which none of these starts gives
+  // (review ruling, 2026-12-23).
+  'workaround-field-catalog-script',
 ];
 
 /**

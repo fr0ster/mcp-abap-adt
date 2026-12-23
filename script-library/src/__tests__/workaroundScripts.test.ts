@@ -3478,6 +3478,9 @@ for (const set of SETS) {
           intlen: name === 'SUB' ? '000006' : '',
         }),
       ),
+      // ZNONE, where the class is asked for it: NOT_FOUND, as SAP raises it.
+      'RFD:O2',
+      'RFD:C1',
       'RFD:END',
     ].join('\n');
 
@@ -3591,7 +3594,16 @@ for (const set of SETS) {
       { name: 'S2', fields: withOffsets('S2', S2_FIELDS) },
     ];
     const LIST_FAILED = `the field list: ${FIELDS_TOOL[set]}: not found`;
-    const ZNONE_MISSING = `no active table, structure or view of this name: ${LIST_FAILED}; DD03L holds no active field of it`;
+    const ZNONE_EVIDENCE = `${LIST_FAILED}; DD03L holds no active field of it`;
+    /** ZNONE, proven absent by DDIF_FIELDINFO_GET's NOT_FOUND on the route that asked it. */
+    const ZNONE_MISSING = (route: 'rfc' | 'temporary-class') =>
+      `no active table, structure or view of this name: ${ZNONE_EVIDENCE}; ${
+        route === 'rfc'
+          ? 'DDIF_FIELDINFO_GET over RFC failed (NOT_FOUND): rfc_call_failed: NOT_FOUND'
+          : "DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; DDIF_FIELDINFO_GET in the helper class raised NOT_FOUND"
+      }`;
+    /** ZNONE where no route beyond the tables runs: not read, with the evidence it has. */
+    const ZNONE_NOT_READ = `${ZNONE_EVIDENCE}; DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; a temporary helper class: the server allows no temporary objects`;
     /** The summary's objects, with the routes each was read by beyond the tables. */
     const summaryObjects = (route: string | undefined) => [
       {
@@ -3606,18 +3618,24 @@ for (const set of SETS) {
         fields: 4,
         routes: ['sql', ...(route === undefined ? [] : [route])],
       },
-      { name: 'ZNONE', missing: ZNONE_MISSING },
+      route === 'rfc' || route === 'temporary-class'
+        ? { name: 'ZNONE', missing: ZNONE_MISSING(route) }
+        : { name: 'ZNONE', not_read: ZNONE_NOT_READ },
     ];
     const UNREAD_KIND = {
       object: 'S2',
       what: 'the kind and the description',
       why: LIST_FAILED,
     };
-    const UNREAD_ZNONE = {
-      object: 'ZNONE',
-      what: 'the object',
-      why: ZNONE_MISSING,
-    };
+    const UNREAD_ZNONE = (route: 'rfc' | 'temporary-class' | undefined) =>
+      route === undefined
+        ? {
+            object: 'ZNONE',
+            what: 'the object',
+            why: ZNONE_NOT_READ,
+            how: 'an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET, or start the server with --allow-temporary-objects',
+          }
+        : { object: 'ZNONE', what: 'the object', why: ZNONE_MISSING(route) };
     const ARGS = { objects: ['t1', 'S2', 'ZNONE'], language: 'e' };
     const server = () =>
       new WorkaroundServer(set, undefined, OFFSET_OUTPUT, tables(), {
@@ -3632,11 +3650,11 @@ for (const set of SETS) {
       );
       assert.deepEqual(Object.keys(answer), ['summary', 'data']);
       assert.deepEqual(answer.summary, {
-        unread: [UNREAD_KIND, UNREAD_ZNONE],
+        unread: [UNREAD_KIND, UNREAD_ZNONE('rfc')],
         objects: summaryObjects('rfc'),
       });
       assert.deepEqual(answer.data, DATA_WITH_OFFSETS);
-      // One read per object by ADT, two SQL reads for every object together, one RFC call per object found.
+      // One read per object by ADT, two SQL reads for every object together, one RFC call per object: ZNONE's NOT_FOUND proves it absent, so no class is made.
       assert.equal(
         fake.calls.filter((each) => each.name === FIELDS_TOOL[set]).length,
         3,
@@ -3672,6 +3690,15 @@ for (const set of SETS) {
             LANGU: 'E',
           },
         },
+        {
+          module: 'DDIF_FIELDINFO_GET',
+          parameters: {
+            TABNAME: 'ZNONE',
+            ALL_TYPES: 'X',
+            DO_NOT_WRITE: 'X',
+            LANGU: 'E',
+          },
+        },
       ]);
       assert.deepEqual(classSteps(fake), []);
       assert.equal(
@@ -3690,7 +3717,7 @@ for (const set of SETS) {
         className,
       );
       assert.deepEqual(summary, {
-        unread: [UNREAD_KIND, UNREAD_ZNONE],
+        unread: [UNREAD_KIND, UNREAD_ZNONE('temporary-class')],
         objects: summaryObjects('temporary-class'),
         class_name: className,
         deleted: true,
@@ -3705,8 +3732,12 @@ for (const set of SETS) {
       ]) {
         assert.ok(source.includes(fragment), fragment);
       }
-      // An object the tables and the list prove absent is not asked for.
-      assert.equal(source.includes('ZNONE'), false);
+      // An object neither the list nor DD03L found is asked all the same: only the module's NOT_FOUND proves it absent.
+      assert.ok(
+        source.includes(
+          "catalog_of( object = 'ZNONE' with_values = abap_true out = out ).",
+        ),
+      );
       shortLines(fake);
       assert.deepEqual(classSteps(fake), [
         step.create,
@@ -3737,11 +3768,14 @@ for (const set of SETS) {
           { object: 'S2', what: 'the offsets', why, how },
           {
             object: 'S2',
-            what: 'the output length of the fields typed without a data element (B)',
-            why: why.replace('no table holds them', 'no table holds it'),
+            what: 'the internal type, internal length or output length of 2 field(s) (SUB, B)',
+            why: why.replace(
+              'no table holds them',
+              'no table holds them for a substructure, a deep component or a field typed without a data element',
+            ),
             how,
           },
-          UNREAD_ZNONE,
+          UNREAD_ZNONE(undefined),
         ],
         objects: summaryObjects(undefined),
       });
@@ -3849,8 +3883,7 @@ for (const set of SETS) {
         {
           object: 'ZNONE',
           what: 'the object',
-          why: `not read: ${LIST_FAILED}; the dictionary tables: ${notServed}; DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; DDIF_FIELDINFO_GET in the helper class raised NOT_FOUND`,
-          how: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow DD03L, DD03T, DD04L, DD04T, DD07L and DD07T), or an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET',
+          why: `no active table, structure or view of this name: ${LIST_FAILED}; the dictionary tables: ${notServed}; DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; DDIF_FIELDINFO_GET in the helper class raised NOT_FOUND`,
         },
       ]);
       assert.equal(JSON.stringify(answer).includes('no such'), false);
@@ -4121,6 +4154,36 @@ for (const set of SETS) {
         field(created?.args ?? null, 'class_name'),
       );
       assert.deepEqual(answer.data, DATA_WITH_OFFSETS);
+    });
+
+    it('a create that answers an error still gets a delete attempt: a class it wrote all the same does not stay', async () => {
+      class CreateFails extends WorkaroundServer {
+        override async answer(
+          name: string,
+          args: JsonValue,
+        ): Promise<McpResult> {
+          if (name === step.create) {
+            return refused('timeout after the write');
+          }
+          return super.answer(name, args);
+        }
+      }
+      const fake = new CreateFails(set, undefined, OFFSET_OUTPUT, tables(), {
+        T1: LIST,
+      });
+      const answer = objectOf(
+        await runScript(code(), { objects: ['T1'], language: 'E' }, fake),
+      );
+      const summary = objectOf(answer.summary);
+      const className = String(summary.class_name);
+      assert.ok(className.startsWith('ZCL_TMP_RFD_'), className);
+      assert.equal(summary.deleted, true);
+      assert.deepEqual(classSteps(fake), [step.create, step.delete]);
+      const [offsets] = objectsOf(summary.unread);
+      assert.equal(
+        offsets?.why,
+        `no table holds them; DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; the helper class failed: ${step.create}: timeout after the write; the helper class ${className} was deleted`,
+      );
     });
 
     it('where DD07L is refused, the fixed values come field by field over RFC; the rest of the tables is kept', async () => {

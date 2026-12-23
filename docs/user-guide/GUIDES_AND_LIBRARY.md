@@ -1413,8 +1413,11 @@ a route refused for one object or one kind of fact leaves the rest read:
 
 `ALL_TYPES = 'X'` is what lets the module read a structure with a substructure: without it SAP
 raises `NOT_FOUND` for the active structure `FAGL_FC_DOCUMENTS` (measured on premise, 2026-12-23).
-An object is said missing only when the list and `DD03L` both find nothing of it; a refusal of a
-later route is named with the module's own exception, never as "no such table".
+An object is said missing only when `DDIF_FIELDINFO_GET` (with `ALL_TYPES`) raises `NOT_FOUND` for
+it after the list and `DD03L` found nothing; without that proof it is said not read, with the
+evidence the run has. The script is listed only where at least one route beyond the field list runs
+(the SQL read, the RFC module or a temporary class): with the field list alone it would do no more
+than `GetDdicFields`.
 
 - **`objects`**: the tables, structures or database views.
 - **`language`** (optional): the one-letter SAP language key of the labels and fixed value texts.
@@ -1423,7 +1426,7 @@ later route is named with the module's own exception, never as "no such table".
 It returns `{ summary, data }` ([A large answer](SCRIPT_RUNS.md#a-large-answer)). `summary` opens with
 `unread` where something was not read — each `{ object, what, why, how? }`, `how` the option or
 configuration that opens a route —, then `objects`, each `{ name, kind?, description?, fields,
-routes }` or `{ name, missing }`, and `class_name`, `deleted`, `delete_failed?` where a helper class
+routes }`, `{ name, missing }` or `{ name, not_read }`, and `class_name`, `deleted`, `delete_failed?` where a helper class
 was created. `data` holds, per object found, `{ name, object_type?, description?, fields, includes? }`,
 a field with the list's facts (`key`, `data_element`, `type`, `length`, `decimals`, `text`) and the
 catalog's (`level`, `position`, `offset`, `domain`, `check_table`, `internal_type`,

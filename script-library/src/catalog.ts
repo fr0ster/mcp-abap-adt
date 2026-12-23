@@ -168,8 +168,8 @@ export function scriptUri(script: LibraryScript): string {
  * runnable by its URI by the model or by a script; and the levels its runs
  * go below it (`@runs`, and theirs) within the nesting depth, one more
  * where only a script can run it (a script running one that runs others
- * reaches two levels down). A value the script does not name, denied, is
- * refused at the call.
+ * reaches two levels down); and not {@link onlyItsTools}. A value the
+ * script does not name, denied, is refused at the call.
  */
 export function visible(
   script: LibraryScript,
@@ -228,6 +228,7 @@ function visibleUnder(
       );
     }) &&
     rfcReady(header.rfc, view) &&
+    !onlyItsTools(header, view) &&
     (header.runs.length === 0 || uriRunnable(view, 'script')) &&
     header.runs.every((path) => {
       const run = scripts.find(
@@ -237,6 +238,28 @@ function visibleUnder(
       return run !== undefined && visibleUnder(run, view, scripts, inner);
     }) &&
     (uriRunnable(view, 'model') || uriRunnable(view, 'script'))
+  );
+}
+
+/**
+ * Whether a script would run here only the tools it always calls: every
+ * route it declares (`@route`) builds on such a tool (`@calls` without
+ * `[ ]`) and none is given whole. Such a script does what those calls do,
+ * and is not listed (owner, 2026-12-23: a script that does what one or two
+ * tool calls do is not shipped). A script whose routes need nothing it
+ * always calls is listed with the words of what it needs.
+ */
+function onlyItsTools(
+  header: LibraryScript['header'],
+  view: ProviderView,
+): boolean {
+  if (header.routes.length === 0) return false;
+  const always = new Set(header.calls.map((call) => call.tool));
+  return header.routes.every(
+    (route) =>
+      route.needs.some(
+        (means) => means.kind === 'tool' && always.has(means.tool),
+      ) && !route.needs.every((means) => gives(means, view)),
   );
 }
 

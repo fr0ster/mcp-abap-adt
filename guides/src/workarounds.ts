@@ -241,16 +241,16 @@ export const WORKAROUNDS: readonly Page[] = [
     name: 'field-catalog',
     title: "A table's field catalog: offsets, labels, fixed values",
     summary:
-      'Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class.',
+      'Read what the resolved field list of a table, a structure or a view does not state (offsets, domains, check tables, labels, fixed values) from the dictionary tables, and the offsets with DDIF_FIELDINFO_GET.',
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: "The field list of a table, a structure or a database view, its includes and appends resolved, has a tool of its own. Each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values come from DDIF_FIELDINFO_GET in a helper class: pass DO_NOT_WRITE = 'X', since without it the function module may write its text buffer; a field's fixed values with its name as LFIELDNAME.",
+        text: "The field list of a table, a structure or a database view, its includes and appends resolved, has a tool of its own. Each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values come from DDIF_FIELDINFO_GET in a helper class: pass ALL_TYPES = 'X', since without it the function module raises NOT_FOUND for a structure with a substructure, and DO_NOT_WRITE = 'X', since without it it may write its text buffer; a field's fixed values with its name as LFIELDNAME.",
         needs: [HELPER_CLASS],
         see: [TABLE_FIELDS, { hint: 'ddic' }],
       },
       {
-        text: 'All of this in one script, which reads the field lists side by side with its helper class and deletes the class at the end:',
+        text: 'All of this in one script, which takes each fact from the first route that gives it — the dictionary tables, DDIF_FIELDINFO_GET over RFC, then a helper class it deletes at the end — and says first what it could not read:',
         needs: [READ_FIELD_CATALOG],
       },
     ],

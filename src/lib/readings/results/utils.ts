@@ -653,8 +653,22 @@ export const utilDiscoveryCollections: IResultStrategy<ReadonlySet<string>> = (
 };
 
 /**
+ * Whether a discovery collection's `href` is kept: a path (`/…`), or an
+ * absolute `http:` / `https:` URL, which the logon read keeps only where it
+ * is under the system's own origin (`readSystemDiscovery`). Plain code.
+ */
+function isCollectionHref(href: string): boolean {
+  return (
+    href.startsWith('/') ||
+    href.startsWith('https://') ||
+    href.startsWith('http://')
+  );
+}
+
+/**
  * What `GET /sap/bc/adt/discovery` answers, read into each collection's path
- * (as `utilDiscoveryCollections` reads them) and the media types it names in
+ * (a path as listed; an absolute URL kept as listed, for the logon read to
+ * place under the system's origin) and the media types it names in
  * its `app:accept` elements, in document order; a collection listed with no
  * `app:accept` maps to the empty list. An answer that is no `app:service`
  * document reads as `undefined`: a consumer answers that as "discovery could
@@ -676,7 +690,7 @@ export const utilDiscoveryAccepts: IResultStrategy<
   for (const workspace of listOf(field(service, 'workspace'))) {
     for (const collection of listOf(field(workspace, 'collection'))) {
       const href = leafText(at(collection, '@href'));
-      if (!href?.startsWith('/')) continue;
+      if (href === undefined || !isCollectionHref(href)) continue;
       const accepts = collections.get(href) ?? [];
       for (const accept of listOf(field(collection, 'accept'))) {
         const type = leafText(accept)?.trim();
@@ -761,7 +775,7 @@ export const utilDiscoveryTemplates: IResultStrategy<
   for (const workspace of listOf(field(service, 'workspace'))) {
     for (const collection of listOf(field(workspace, 'collection'))) {
       const href = leafText(at(collection, '@href'));
-      if (!href?.startsWith('/')) continue;
+      if (href === undefined || !isCollectionHref(href)) continue;
       const parameters = collections.get(href) ?? new Set<string>();
       for (const link of listOf(
         at(collection, 'templateLinks', 'templateLink'),

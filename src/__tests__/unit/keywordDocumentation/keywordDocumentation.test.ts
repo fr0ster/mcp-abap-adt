@@ -25,7 +25,6 @@ import { defineTool } from '../../../lib/handlers/interfaces';
 import { stepTagged } from '../../../lib/readings/__tests__/corpus';
 import { utilDiscoveryReading } from '../../../lib/readings/results/utils';
 import { DOCU_ELIGIBILITY } from '../../../lib/supportReads/eligibility';
-import { KEYWORD_DOCUMENTATION_COLLECTION } from '../../../lib/supportReads/served';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { corpusBody } from '../../helpers/adtCorpus';
 import { assertRejects } from '../../helpers/assertions';
@@ -34,6 +33,9 @@ import {
   recordingConnection,
 } from '../../helpers/recordingConnection';
 import { repositoryRoot } from '../../helpers/repoRoot';
+
+/** The collection of the ABAP keyword documentation. */
+const KEYWORD_DOCUMENTATION_COLLECTION = '/sap/bc/adt/docu/abap/langu';
 
 const previous = process.env.SAP_SYSTEM_TYPE;
 beforeEach(() => {

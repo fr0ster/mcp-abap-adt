@@ -22,9 +22,6 @@
 import type { CapabilityMap } from '../capabilities/capabilityMap';
 import type { DocuForm } from './eligibility';
 
-/** The collection of the ABAP keyword documentation. */
-export const KEYWORD_DOCUMENTATION_COLLECTION = '/sap/bc/adt/docu/abap/langu';
-
 /** Whether the system whose capability map is `map` serves `form`. */
 export function docuFormServed(map: CapabilityMap, form: DocuForm): boolean {
   const reading = map['docu/abap/langu'];

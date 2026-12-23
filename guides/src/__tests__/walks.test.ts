@@ -56,7 +56,6 @@ import {
   sapConnection,
   until,
 } from '../../../src/__tests__/unit/scriptRuns/runHarness';
-import { ABAPGIT_REPOS_COLLECTION } from '../../../src/lib/abapGit/availability';
 import { parseDeniedEntry } from '../../../src/lib/access/deniedActions';
 import { toolProfileOf } from '../../../src/lib/access/toolProfile';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
@@ -77,6 +76,9 @@ import { SHIPPED_USE_CASES } from '../useCases';
 import type { JsonObject as Example, UseCase } from '../useCases/types';
 import { isPlaceholder, VALUES, withTexts } from './placeholders';
 import { TOOL_SETS, viewOf } from './views';
+
+/** The collection whose listing means abapGit is served. */
+const ABAPGIT_REPOS_COLLECTION = '/sap/bc/adt/abapgit/repos';
 
 afterEach(() => {
   resetProcessLatchForTests();

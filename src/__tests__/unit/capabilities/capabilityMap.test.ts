@@ -11,6 +11,11 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type {
+  IAbapConnection,
+  IAdtWireResponse,
+} from '@mcp-abap-adt/interfaces-adt-connection';
+import { readSystemDiscovery } from '../../../lib/adtHeaders/systemDiscovery';
 import {
   CAPABILITY_NAMES,
   type Capability,
@@ -21,6 +26,8 @@ import {
 } from '../../../lib/capabilities/capabilityMap';
 import { stepTagged } from '../../../lib/readings/__tests__/corpus';
 import { utilDiscoveryReading } from '../../../lib/readings/results/utils';
+import { declareSystemKind } from '../../../lib/systemKind';
+import { recordingConnection } from '../../helpers/recordingConnection';
 
 type State = CapabilityMap[Capability]['state'];
 
@@ -154,5 +161,47 @@ describe('the capability map over the recorded discoveries', () => {
       accepts: [],
       parameters: [],
     });
+  });
+});
+
+describe('a collection listed by an absolute URL (the logon read)', () => {
+  const xml = (href: string) =>
+    '<?xml version="1.0" encoding="utf-8"?><app:service xmlns:app="http://www.w3.org/2007/app" xmlns:atom="http://www.w3.org/2005/Atom">' +
+    `<app:workspace><atom:title>Data Preview</atom:title><app:collection href="${href}"/></app:workspace>` +
+    '<app:workspace><app:collection href="/sap/bc/adt/packages"/></app:workspace></app:service>';
+
+  /** The map of the discovery `body`, read on a connection to `https://example.com`. */
+  async function mapOver(body: string): Promise<CapabilityMap> {
+    const connection: IAbapConnection = {
+      ...recordingConnection(),
+      async makeAdtRequest<T = unknown, D = unknown>() {
+        // A recorded body is text; `T` is the caller's view of it.
+        const answer: IAdtWireResponse<T, D> = {
+          data: body as T,
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+        };
+        return answer;
+      },
+    };
+    declareSystemKind(connection, 'onprem');
+    const discovery = await readSystemDiscovery(connection);
+    assert.ok(discovery !== undefined);
+    return capabilityMap(discovery);
+  }
+
+  it("counts by its path under the system's own origin", async () => {
+    const map = await mapOver(
+      xml('https://example.com/sap/bc/adt/datapreview/freestyle'),
+    );
+    assert.equal(map['datapreview/freestyle'].state, 'served');
+  });
+
+  it('another origin is not this system: not counted', async () => {
+    const map = await mapOver(
+      xml('https://other.example.com/sap/bc/adt/datapreview/freestyle'),
+    );
+    assert.equal(map['datapreview/freestyle'].state, 'not-served');
   });
 });

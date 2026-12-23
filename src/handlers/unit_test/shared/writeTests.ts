@@ -33,7 +33,7 @@ import {
   abapStatementsOf,
   includeOfStatement,
 } from '../../../lib/strategies/abapIncludeStatement';
-import { activationRunsOffered } from '../../../lib/strategies/activationEndpoint';
+import { activationRouteOf } from '../../../lib/strategies/activationEndpoint';
 import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import {
   awaitActivationRun,
@@ -361,9 +361,9 @@ export function functionGroupMainProgram(functionGroupName: string): string {
  * and the main program stayed inactive: ABAP Unit then found no test class
  * (measured on premise, BASIS 816, 2026-10-12). The three go in one
  * activation without the pre-audit, as Eclipse activates the list it was
- * shown, on the endpoint the system's discovery offers
- * (fr0ster/mcp-abap-adt#351): the run where it lists
- * `/sap/bc/adt/activation/runs` — accepted, not done, so its results are read
+ * shown, on the endpoint the system's capability map picks
+ * (fr0ster/mcp-abap-adt#351): the run where it reads `activation/runs`
+ * served — accepted, not done, so its results are read
  * before answering — else the one `POST /sap/bc/adt/activation`
  * (SAP_BASIS 751, 7.40), judged by `analyseActivation`.
  */
@@ -377,9 +377,8 @@ async function activateWithMainProgram(
   // the wire as it came (`stillInactiveAmong`).
   const utils = client.getUtils({ ...ourUtils, inactive: wireItself });
   const mainProgram = functionGroupMainProgram(groupName);
-  const offered = await activationRunsOffered(context);
-  if (!offered.ok) return failedWith(offered.getError());
-  if (!offered.getResult().value) {
+  // Which endpoint: the system's capability map; no discovery read here.
+  if (activationRouteOf(context) === 'classic') {
     return withAdtHeaders(context, 'utils.activateObjects', (headers) =>
       judgedActivation(
         context,

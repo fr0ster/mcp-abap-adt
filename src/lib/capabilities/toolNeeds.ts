@@ -13,8 +13,8 @@
  *   metadata extension's and a type group's delete and the deletes that are
  *   an update (a local section, a test class, a message) do not;
  * - the run tools go to the class run and the program run;
- * - the SQL read and the table read go to the free-style and the DDIC data
- *   preview;
+ * - the SQL read and the table read both go to the free-style data preview
+ *   (the table read sends `SELECT * FROM <table>` through it);
  * - the ABAP debugger's tools to the debugger, the AMDP debugger's to its
  *   own collection, the memory snapshots and the profiler to theirs;
  * - an ATC run and its status to the ATC runs;
@@ -22,10 +22,15 @@
  * - a class's and an interface's own reads and writes to their
  *   collections.
  *
- * Activation and the unit-test runs have no row of their own: each chooses
- * its route by what the system answers, so neither needs one collection.
+ * Activation and the unit-test runs have no row of their own: neither
+ * needs one collection. A group activation takes its route from the map
+ * (`strategies/activationEndpoint.ts`: `activation/runs` served, the run;
+ * else the classic `POST /activation`); the unit-test runs choose theirs by
+ * what the system answers.
  */
 
+import type { COMPACT_DELETE_ROUTES } from '../adtProjections';
+import type { CompactObjectType } from '../compact/compactObjectTypes';
 import type { ToolArgs } from '../handlers/interfaces';
 import type { Capability } from './capabilityMap';
 
@@ -45,7 +50,6 @@ const AMDP_DEBUGGER: Needs = Object.freeze(['amdp/debugger/main']);
 const ATC: Needs = Object.freeze(['atc/runs']);
 const CLASSES: Needs = Object.freeze(['oo/classes']);
 const CLASSRUN: Needs = Object.freeze(['oo/classrun']);
-const DDIC: Needs = Object.freeze(['datapreview/ddic']);
 const DEBUGGER: Needs = Object.freeze(['debugger']);
 const DELETION: Needs = Object.freeze(['deletion/delete']);
 const DELETION_CHECK: Needs = Object.freeze(['deletion/check']);
@@ -55,60 +59,125 @@ const PROFILER: Needs = Object.freeze(['runtime/traces/abaptraces']);
 const PROGRAMRUN: Needs = Object.freeze(['programs/programrun']);
 const SNAPSHOTS: Needs = Object.freeze(['runtime/memory/snapshots']);
 
-/** The object types of the compact reads and writes whose collection the map reads. */
-const OBJECT_TYPE_NEEDS: Readonly<Record<string, Needs>> = {
+/**
+ * What a compact read or write of each object type needs: every compact
+ * object type keyed (`CompactObjectType`), so a new one does not compile
+ * without its row. A class and an interface go to their own collections;
+ * every other type to none the map reads.
+ */
+const OBJECT_TYPE_NEEDS: { readonly [T in CompactObjectType]: Needs } = {
+  PACKAGE: NOTHING,
+  DOMAIN: NOTHING,
+  DATA_ELEMENT: NOTHING,
+  TRANSPORT: NOTHING,
+  TABLE: NOTHING,
+  STRUCTURE: NOTHING,
+  TABLE_TYPE: NOTHING,
+  DDL: NOTHING,
+  SERVICE_DEFINITION: NOTHING,
+  SERVICE_BINDING: NOTHING,
   CLASS: CLASSES,
+  UNIT_TEST: NOTHING,
+  CDS_UNIT_TEST: NOTHING,
+  LOCAL_TEST_CLASS: NOTHING,
+  LOCAL_TYPES: NOTHING,
+  LOCAL_DEFINITIONS: NOTHING,
+  LOCAL_MACROS: NOTHING,
+  PROGRAM: NOTHING,
+  INCLUDE: NOTHING,
+  TYPE_GROUP: NOTHING,
   INTERFACE: INTERFACES,
+  FUNCTION_GROUP: NOTHING,
+  FUNCTION_MODULE: NOTHING,
+  FUNCTION_INCLUDE: NOTHING,
+  BEHAVIOR_DEFINITION: NOTHING,
+  BEHAVIOR_IMPLEMENTATION: NOTHING,
+  METADATA_EXTENSION: NOTHING,
+  MESSAGE_CLASS: NOTHING,
+  MESSAGE_CLASS_MESSAGE: NOTHING,
+  RUNTIME_PROFILE: NOTHING,
+  RUNTIME_DUMP: NOTHING,
+  PROGRAM_TEXT_ELEMENTS: NOTHING,
+  FUNCTION_GROUP_TEXT_ELEMENTS: NOTHING,
+  CLASS_TEXT_ELEMENTS: NOTHING,
+  TABLE_SETTINGS: NOTHING,
+  ENHANCEMENT_IMPLEMENTATION: NOTHING,
+  ENHANCEMENT_SPOT: NOTHING,
 };
 
 /**
- * `HandlerDelete`'s object types that go through the deletion framework:
- * every delete but a metadata extension's and a type group's, and none of
- * those that are an update (`COMPACT_DELETE_ROUTES`).
+ * What `HandlerDelete` needs per object type, keyed by its routes
+ * (`COMPACT_DELETE_ROUTES`), so a new route does not compile without its
+ * row: the deletion framework for every delete but a metadata extension's
+ * and a type group's, none for those that are an update; a class's and an
+ * interface's also their own collection, as `DeleteClass` and
+ * `DeleteInterface` need.
  */
-const DELETED_BY_FRAMEWORK: ReadonlySet<string> = new Set([
-  'PACKAGE',
-  'DOMAIN',
-  'DATA_ELEMENT',
-  'TABLE',
-  'STRUCTURE',
-  'TABLE_TYPE',
-  'DDL',
-  'SERVICE_DEFINITION',
-  'SERVICE_BINDING',
-  'CLASS',
-  'CDS_UNIT_TEST',
-  'PROGRAM',
-  'INCLUDE',
-  'INTERFACE',
-  'FUNCTION_GROUP',
-  'FUNCTION_MODULE',
-  'BEHAVIOR_DEFINITION',
-  'BEHAVIOR_IMPLEMENTATION',
-  'MESSAGE_CLASS',
-]);
+const DELETE_NEEDS: {
+  readonly [T in keyof typeof COMPACT_DELETE_ROUTES]: Needs;
+} = {
+  PACKAGE: DELETION,
+  DOMAIN: DELETION,
+  DATA_ELEMENT: DELETION,
+  TABLE: DELETION,
+  STRUCTURE: DELETION,
+  TABLE_TYPE: DELETION,
+  DDL: DELETION,
+  SERVICE_DEFINITION: DELETION,
+  SERVICE_BINDING: DELETION,
+  CLASS: [...CLASSES, ...DELETION],
+  CDS_UNIT_TEST: DELETION,
+  PROGRAM: DELETION,
+  INCLUDE: DELETION,
+  TYPE_GROUP: NOTHING,
+  INTERFACE: [...INTERFACES, ...DELETION],
+  FUNCTION_GROUP: DELETION,
+  FUNCTION_MODULE: DELETION,
+  BEHAVIOR_DEFINITION: DELETION,
+  BEHAVIOR_IMPLEMENTATION: DELETION,
+  METADATA_EXTENSION: NOTHING,
+  LOCAL_TEST_CLASS: NOTHING,
+  LOCAL_TYPES: NOTHING,
+  LOCAL_DEFINITIONS: NOTHING,
+  LOCAL_MACROS: NOTHING,
+  UNIT_TEST: NOTHING,
+  MESSAGE_CLASS: DELETION,
+  MESSAGE_CLASS_MESSAGE: NOTHING,
+};
+
+/** The tables by object type, for a lookup by the call's `object_type`. */
+const BY_OBJECT_TYPE: ReadonlyMap<string, Needs> = new Map(
+  Object.entries(OBJECT_TYPE_NEEDS),
+);
+const BY_DELETED_TYPE: ReadonlyMap<string, Needs> = new Map(
+  Object.entries(DELETE_NEEDS),
+);
+
+/**
+ * `object_type` as the SDK parsed it, looked up in `table`; a value no row
+ * names (the schema refused it before) needs nothing.
+ */
+function rowOf(table: ReadonlyMap<string, Needs>, type: unknown): Needs {
+  return typeof type === 'string' ? (table.get(type) ?? NOTHING) : NOTHING;
+}
 
 /** A compact read or write of one object type: its collection where the map reads one. */
 function compactObject(args: ToolArgs): Needs {
-  const type = args.object_type;
-  return typeof type === 'string'
-    ? (OBJECT_TYPE_NEEDS[type] ?? NOTHING)
-    : NOTHING;
+  return rowOf(BY_OBJECT_TYPE, args.object_type);
 }
 
-/** `HandlerDelete`: the deletion framework for the types deleted through it. */
+/** `HandlerDelete`: its route's needs. */
 function handlerDelete(args: ToolArgs): Needs {
-  const type = args.object_type;
-  return typeof type === 'string' && DELETED_BY_FRAMEWORK.has(type)
-    ? DELETION
-    : NOTHING;
+  return rowOf(BY_DELETED_TYPE, args.object_type);
 }
 
-/** `HandlerGetData`: the SQL read where `sql_query` is stated, else the table read. */
-function handlerGetData(args: ToolArgs): Needs {
-  return typeof args.sql_query === 'string' && args.sql_query.trim() !== ''
-    ? FREESTYLE
-    : DDIC;
+/**
+ * `HandlerGetData`: the free-style data preview, whether it runs the SQL
+ * read or the table read (`handleGetTableContents` sends
+ * `SELECT * FROM <table>` through `getSqlQuery`).
+ */
+function handlerGetData(_args: ToolArgs): Needs {
+  return FREESTYLE;
 }
 
 /** `HandlerProfileRun`: the class run or the program run, by its target. */
@@ -730,7 +799,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   GetStructureVersions: NOTHING,
   GetStructureVersionSource: NOTHING,
   GetTable: NOTHING,
-  GetTableContents: DDIC,
+  GetTableContents: FREESTYLE,
   GetTableSettings: NOTHING,
   GetTableType: NOTHING,
   GetTableTypeVersions: NOTHING,

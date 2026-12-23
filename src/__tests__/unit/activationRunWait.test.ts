@@ -23,6 +23,7 @@ import { handleActivateObject as handleActivateObjectOf } from '../../handlers/c
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { declareSystemKind } from '../../lib/systemKind';
 import { corpusBody } from '../helpers/adtCorpus';
+import { RUNS_SERVED } from '../helpers/capabilities';
 import {
   getTimerCount,
   useFakeTimers,
@@ -112,13 +113,13 @@ describe('a group activation waits for its run on long polling alone', () => {
   it('every status read carries withLongPolling=true', async () => {
     const connection = runAnswering(3);
     const answered = await handleActivateObject(
-      { connection },
+      { connection, capabilities: RUNS_SERVED },
       { objects: OBJECTS },
     );
     assert.equal(answered.isError, false);
-    // The discovery read and the run's start come first.
+    // The run's start comes first; no discovery is read (the map decides).
     const reads = connection.requests
-      .slice(2)
+      .slice(1)
       .map((request) => `${request.method} ${request.url}`);
     assert.deepStrictEqual(reads, [
       `GET ${STATUS_URL}`,
@@ -132,7 +133,7 @@ describe('a group activation waits for its run on long polling alone', () => {
   it('terse, by default: the run answers its verdict alone, no objects and no prose', async () => {
     const connection = runAnswering(3);
     const answered = await handleActivateObjectOf(
-      { connection },
+      { connection, capabilities: RUNS_SERVED },
       { objects: OBJECTS },
     );
     assert.equal(answered.isError, false);
@@ -154,21 +155,24 @@ describe('a group activation waits for its run on long polling alone', () => {
     };
     // The wait completes without the fake clock being advanced.
     const answered = await handleActivateObject(
-      { connection },
+      { connection, capabilities: RUNS_SERVED },
       { objects: OBJECTS },
     );
     assert.equal(answered.isError, false);
-    // Seven requests: the discovery read first (fr0ster/mcp-abap-adt#351),
-    // then the six the run takes.
-    assert.equal(connection.requests.length, 7);
-    assert.deepStrictEqual(pendingAtReads, [0, 0, 0, 0, 0, 0, 0]);
+    // Six requests, the run's own: the route comes from the map, so no
+    // discovery is read (fr0ster/mcp-abap-adt#351).
+    assert.equal(connection.requests.length, 6);
+    assert.deepStrictEqual(pendingAtReads, [0, 0, 0, 0, 0, 0]);
     assert.equal(getTimerCount(), 0);
   });
 
   it('a run past six reads is still waited for', async () => {
     const connection = runAnswering(7);
     const payload = payloadOf(
-      await handleActivateObject({ connection }, { objects: OBJECTS }),
+      await handleActivateObject(
+        { connection, capabilities: RUNS_SERVED },
+        { objects: OBJECTS },
+      ),
     );
     assert.equal(payload.run_status, 'finished');
     assert.equal(payload.activated, true);
@@ -216,7 +220,7 @@ describe('a group activation waits for its run on long polling alone', () => {
       async () => {
         const { connection, reads } = answeringAlways(statusAttribute);
         const answered = await handleActivateObject(
-          { connection },
+          { connection, capabilities: RUNS_SERVED },
           { objects: OBJECTS },
         );
         assert.equal(reads.overRead, false);
@@ -242,13 +246,15 @@ describe('a group activation waits for its run on long polling alone', () => {
   it('running, then finished, is still waited for and read', async () => {
     const connection = runAnswering(2);
     const payload = payloadOf(
-      await handleActivateObject({ connection }, { objects: OBJECTS }),
+      await handleActivateObject(
+        { connection, capabilities: RUNS_SERVED },
+        { objects: OBJECTS },
+      ),
     );
     assert.equal(payload.run_status, 'finished');
     assert.deepStrictEqual(
       connection.requests.map((request) => request.url),
       [
-        '/sap/bc/adt/discovery',
         '/sap/bc/adt/activation/runs?method=activate&preauditRequested=true',
         STATUS_URL,
         STATUS_URL,
@@ -366,7 +372,7 @@ describe('the read after a run whose results are silent', () => {
   it('a run reference still listed: an error naming it in still_inactive', async () => {
     const { connection, requests } = run(SILENT_RESULTS, LISTED);
     const answered = await handleActivateObject(
-      { connection },
+      { connection, capabilities: RUNS_SERVED },
       { objects: GROUP_AND_PROGRAM },
     );
     assert.equal(answered.isError, true);
@@ -390,7 +396,7 @@ describe('the read after a run whose results are silent', () => {
   it('an empty list: nothing to activate, no error', async () => {
     const { connection } = run(SILENT_RESULTS, EMPTY);
     const answered = await handleActivateObject(
-      { connection },
+      { connection, capabilities: RUNS_SERVED },
       { objects: GROUP_AND_PROGRAM },
     );
     assert.equal(answered.isError, false);
@@ -400,7 +406,7 @@ describe('the read after a run whose results are silent', () => {
   it('a listed object that is no run reference is not counted', async () => {
     const { connection } = run(SILENT_RESULTS, LISTED);
     const answered = await handleActivateObject(
-      { connection },
+      { connection, capabilities: RUNS_SERVED },
       { objects: OBJECTS },
     );
     assert.equal(answered.isError, false);
@@ -410,7 +416,7 @@ describe('the read after a run whose results are silent', () => {
   it('a read that fails: an error at step inactiveObjects, the outcome not decided', async () => {
     const { connection } = run(SILENT_RESULTS, 'refused');
     const answered = await handleActivateObject(
-      { connection },
+      { connection, capabilities: RUNS_SERVED },
       { objects: GROUP_AND_PROGRAM },
     );
     assert.equal(answered.isError, true);
@@ -428,7 +434,7 @@ describe('the read after a run whose results are silent', () => {
       '<html><body>Logon</body></html>',
     );
     const answered = await handleActivateObject(
-      { connection },
+      { connection, capabilities: RUNS_SERVED },
       { objects: GROUP_AND_PROGRAM },
     );
     assert.equal(answered.isError, true);
@@ -447,7 +453,7 @@ describe('the read after a run whose results are silent', () => {
     it(format('results with %s: no read', _what), async () => {
       const { connection, requests } = run(results, LISTED);
       await handleActivateObject(
-        { connection },
+        { connection, capabilities: RUNS_SERVED },
         { objects: GROUP_AND_PROGRAM },
       );
       assert.ok(!requests.includes(READ));

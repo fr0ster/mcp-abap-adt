@@ -51,6 +51,7 @@ import {
   withoutBackgroundParameter,
 } from '../backgroundRuns/tools.js';
 import { partsPerEnvelopeOf } from '../batch/phases.js';
+import { capabilityRefusal } from '../capabilities/capabilityCheck.js';
 import {
   type CapabilityMap,
   UNKNOWN_CAPABILITIES,
@@ -1777,14 +1778,25 @@ export class HandlerExporter {
               );
               if (!verdict.allowed) return return_error(refusalOf(verdict));
             }
+            // What the call needs of the system, as the server's `runCall`
+            // reads it: a need the system's map reads not served is
+            // refused here, before the handler, and the call is not sent.
+            // An abapGit call's need is its admission's availability step,
+            // which reads the same map.
+            const capabilities = await this.capabilitiesOf(context.connection);
+            const notServed = abapGitTool
+              ? undefined
+              : capabilityRefusal(
+                  entry.toolDefinition.name,
+                  args,
+                  capabilities,
+                );
+            if (notServed !== undefined) return return_error(notServed);
             // The last step before the handler: a stop during the
             // resolution or an access check never invokes it.
             throwIfRequestAborted(requestSignal);
             return original(
-              {
-                ...this.withStrategies(context),
-                capabilities: await this.capabilitiesOf(context.connection),
-              },
+              { ...this.withStrategies(context), capabilities },
               args,
             );
           },
@@ -1852,13 +1864,6 @@ export class HandlerExporter {
   }
 
   /**
-   * `context` with this exporter's `SearchSource` strategies — the field of
-   * each is the option when given and absent when not, whatever the
-   * embedder's context held: a context is no way to pass a strategy — and
-   * with the exporter's `logger` when one was given (the embedder's
-   * context logger otherwise).
-   */
-  /**
    * The capability map of the system `connection` reaches: the host's
    * owner's, by `exporterSystemKey`; every capability `unknown` where no key
    * can be named or no discovery was adopted. It sends nothing.
@@ -1875,6 +1880,13 @@ export class HandlerExporter {
       : this.adtHeaderPairs.capabilities(system);
   }
 
+  /**
+   * `context` with this exporter's `SearchSource` strategies — the field of
+   * each is the option when given and absent when not, whatever the
+   * embedder's context held: a context is no way to pass a strategy — and
+   * with the exporter's `logger` when one was given (the embedder's
+   * context logger otherwise).
+   */
   private withStrategies(context: HandlerContext): HandlerContext {
     const {
       sapAnswerStrategy: _sap,
@@ -1998,6 +2010,10 @@ export class HandlerExporter {
         logger: this.logger,
         ...this.stated(),
         ...this.strategies(),
+        // The system's map (the host's owner): the groups refuse a call
+        // whose need it reads not served (`registerToolOnServer`), and the
+        // handler reads it.
+        capabilities: await this.capabilitiesOf(connection),
       };
     };
     new CompositeHandlersRegistry(this.handlerGroups).registerAllToolsOnCall(

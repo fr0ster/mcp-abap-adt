@@ -620,16 +620,24 @@ describe('recording in batch mode', () => {
   });
 
   it("a recording call reaches the instance's connection through the target in its turn; the target is cleared when the call returns", async () => {
+    // The tool's own call, counted where it is made: the server also asks
+    // the instance's connection for its base URL before the handler (the
+    // system key its capability map is read by).
+    const reached: number[] = [];
     const s = await stand([
       groupOf([
         tool('HandlerServiceBindingListTypes', async (context, args) => {
+          const before = s.instance.connection.getBaseUrl.mock.callCount();
           await context.connection.getBaseUrl();
+          reached.push(
+            s.instance.connection.getBaseUrl.mock.callCount() - before,
+          );
           return oneGet('/program')(context, args);
         }),
       ]),
     ]);
     await s.call('HandlerServiceBindingListTypes', { name: 'Z' });
-    assert.equal(s.instance.connection.getBaseUrl.mock.callCount(), 1);
+    assert.deepStrictEqual(reached, [1]);
     await assertRejects(s.target.getBaseUrl(), LATE_BOUND_UNPOINTED_WORDS);
     await s.close();
   });

@@ -1,14 +1,16 @@
 /**
- * A group activation goes where the system's discovery says it can
- * (fr0ster/mcp-abap-adt#351): `/sap/bc/adt/activation/runs` when the
- * discovery lists it, the synchronous `/sap/bc/adt/activation`
- * (`activateObjects`) when it does not, and nothing at all when the discovery
- * cannot be read. Nothing is tried to find out: a `404` from `/runs` is that
- * call's answer, not a reason to post elsewhere.
+ * A group activation goes where the system's capability map says
+ * (fr0ster/mcp-abap-adt#351; owner 2026-12-24: the discovery is the
+ * system's configuration, read at logon): `/sap/bc/adt/activation/runs`
+ * when the map reads it served, the synchronous `/sap/bc/adt/activation`
+ * (`activateObjects`) when it reads it not served or knows nothing. No
+ * activation reads the discovery, and no other route is tried: a `404` from
+ * `/runs` is that call's answer, not a reason to post elsewhere.
  *
  * Each case replays recorded answers over a connection that answers by
- * request — real adt-clients code, no SAP: the discovery of S/4HANA 2025,
- * of SAP_BASIS 7.40 and the 751 partial one (`tests/fixtures/adt/`).
+ * request — real adt-clients code, no SAP —, the map built from the
+ * recorded discovery of S/4HANA 2025, of SAP_BASIS 7.40 and the 751 partial
+ * one (`tests/fixtures/adt/`), as a logon builds it.
  */
 
 import assert from 'node:assert/strict';
@@ -21,11 +23,13 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { handleActivateObjects } from '../../handlers/common/high/handleActivateObjects';
 import { handleActivateObject } from '../../handlers/common/low/handleActivateObject';
+import type { CapabilityMap } from '../../lib/capabilities/capabilityMap';
 import type { HandlerContext } from '../../lib/handlers/interfaces';
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { declareSystemKind } from '../../lib/systemKind';
 import { corpusBody } from '../helpers/adtCorpus';
 import { assertMatchObject } from '../helpers/assertions';
+import { mapOfDiscovery } from '../helpers/capabilities';
 import { setSystemContext } from '../helpers/processSystemContext';
 
 const RUN_ID = 'RUN0001';
@@ -112,20 +116,28 @@ function system(
   };
 }
 
-const discoveryOf = (name: string): Answer => ({
-  status: 200,
-  data: corpusBody(name),
-});
+/** The map a logon builds from the recorded discovery `name`. */
+const mapOf = (name: string): CapabilityMap => mapOfDiscovery(corpusBody(name));
+
+/** Answered if anything read the discovery: no activation may. */
+const NO_DISCOVERY: Answer = { status: 500, data: 'the discovery was read' };
 
 const OBJECTS = [
   { name: 'ZA', type: 'TABL/DS' },
   { name: 'ZB', type: 'TABL/DS' },
 ];
 
-async function activateGroup(route: (o: IAbapRequestOptions) => Answer) {
+async function activateGroup(
+  route: (o: IAbapRequestOptions) => Answer,
+  capabilities?: CapabilityMap,
+) {
   const { connection, requests } = answering(route);
   declareSystemKind(connection, 'onprem');
-  const context: HandlerContext = { connection, logger: undefined };
+  const context: HandlerContext = {
+    connection,
+    logger: undefined,
+    ...(capabilities === undefined ? {} : { capabilities }),
+  };
   const result = await handleActivateObjects(context, { objects: OBJECTS });
   return { result, requests };
 }
@@ -153,14 +165,14 @@ before(() => {
 });
 after(() => resetSystemContextCache());
 
-describe('the group endpoint, from discovery', () => {
-  it('S/4HANA 2025 lists /activation/runs: the run sequence', async () => {
+describe("the group endpoint, from the system's capability map", () => {
+  it('S/4HANA 2025 serves /activation/runs: the run sequence, no discovery read', async () => {
     const { result, requests } = await activateGroup(
-      system(discoveryOf('system-description-s4-2025--03-discovery')),
+      system(NO_DISCOVERY),
+      mapOf('system-description-s4-2025--03-discovery'),
     );
     assert.equal(read(result).isError, false);
     assert.deepStrictEqual(requests, [
-      'GET /sap/bc/adt/discovery',
       'POST /sap/bc/adt/activation/runs',
       `GET /sap/bc/adt/activation/runs/${RUN_ID}`,
       `GET /sap/bc/adt/activation/results/${RUN_ID}`,
@@ -168,61 +180,42 @@ describe('the group endpoint, from discovery', () => {
   });
 
   for (const [_what, name] of [
-    ['SAP_BASIS 7.40', 'system-description-basis-740--03-discovery'],
-    ['751 (partial)', 'system-description-751-partial--01-discovery'],
+    [
+      'SAP_BASIS 7.40 (not served)',
+      'system-description-basis-740--03-discovery',
+    ],
+    ['751 (partial: unknown)', 'system-description-751-partial--01-discovery'],
   ]) {
     it(
-      format('%s lists no /activation/runs: one POST /activation', _what),
+      format('%s: one POST /activation, no discovery read', _what),
       async () => {
         const { result, requests } = await activateGroup(
-          system(discoveryOf(name)),
+          system(NO_DISCOVERY),
+          mapOf(name),
         );
         assert.equal(read(result).isError, false);
         assertMatchObject(read(result).payload, { activated: true });
-        assert.deepStrictEqual(requests, [
-          'GET /sap/bc/adt/discovery',
-          'POST /sap/bc/adt/activation',
-        ]);
+        assert.deepStrictEqual(requests, ['POST /sap/bc/adt/activation']);
       },
     );
   }
 
-  it('a discovery that fails: an error at step discovery, no activation request', async () => {
-    const { result, requests } = await activateGroup(
-      system({ status: 500, data: 'Internal Server Error' }),
-    );
-    const { isError, payload } = read(result);
-    assert.equal(isError, true);
-    assert.equal(payload.step, 'discovery');
-    assert.deepStrictEqual(requests, ['GET /sap/bc/adt/discovery']);
-  });
-
-  it('a discovery that lists nothing: an error at step discovery, no activation request', async () => {
-    const { result, requests } = await activateGroup(
-      system({ status: 200, data: '<html><body>Logon</body></html>' }),
-    );
-    const { isError, payload } = read(result);
-    assert.equal(isError, true);
-    assert.equal(payload.step, 'discovery');
-    assert.ok(
-      typeof payload.message === 'string' &&
-        payload.message.includes('could not be read'),
-    );
-    assert.deepStrictEqual(requests, ['GET /sap/bc/adt/discovery']);
+  it('no map (no discovery adopted): unknown, one POST /activation, no discovery read', async () => {
+    const { result, requests } = await activateGroup(system(NO_DISCOVERY));
+    assert.equal(read(result).isError, false);
+    assert.deepStrictEqual(requests, ['POST /sap/bc/adt/activation']);
   });
 
   it('a 404 from /activation/runs is the answer: nothing is posted elsewhere', async () => {
     const { result, requests } = await activateGroup(
-      system(discoveryOf('system-description-s4-2025--03-discovery'), {
+      system(NO_DISCOVERY, {
         status: 404,
         data: corpusBody('activation-runs-absent-751--01-activation'),
       }),
+      mapOf('system-description-s4-2025--03-discovery'),
     );
     assert.equal(read(result).isError, true);
-    assert.deepStrictEqual(requests, [
-      'GET /sap/bc/adt/discovery',
-      'POST /sap/bc/adt/activation/runs',
-    ]);
+    assert.deepStrictEqual(requests, ['POST /sap/bc/adt/activation/runs']);
   });
 });
 
@@ -239,17 +232,21 @@ describe('an empty 200 from /activation: activated, at every detail', () => {
     status: 200,
     data: corpusBody('activation-sync-activated-751--01-activation'),
   };
-  const SEVEN_40 = discoveryOf('system-description-basis-740--03-discovery');
+  const SEVEN_40 = mapOf('system-description-basis-740--03-discovery');
 
   async function activate(
     objects: ReadonlyArray<{ name: string; type: string }>,
     detail: 'terse' | 'full' | 'raw',
   ) {
     const { connection, requests } = answering(
-      system(SEVEN_40, { status: 202 }, EMPTY_200),
+      system(NO_DISCOVERY, { status: 202 }, EMPTY_200),
     );
     declareSystemKind(connection, 'onprem');
-    const context: HandlerContext = { connection, logger: undefined };
+    const context: HandlerContext = {
+      connection,
+      logger: undefined,
+      capabilities: SEVEN_40,
+    };
     const result = await handleActivateObject(context, {
       objects: [...objects],
       detail,
@@ -259,11 +256,11 @@ describe('an empty 200 from /activation: activated, at every detail', () => {
 
   it('ActivateObjects, two programs (the group path, as on legacy): activated', async () => {
     const { connection, requests } = answering(
-      system(SEVEN_40, { status: 202 }, EMPTY_200),
+      system(NO_DISCOVERY, { status: 202 }, EMPTY_200),
     );
     declareSystemKind(connection, 'onprem');
     const result = await handleActivateObjects(
-      { connection, logger: undefined },
+      { connection, logger: undefined, capabilities: SEVEN_40 },
       {
         objects: [
           { name: 'ZA', type: 'PROG/P' },
@@ -275,10 +272,7 @@ describe('an empty 200 from /activation: activated, at every detail', () => {
       isError: false,
       payload: { activated: true },
     });
-    assert.deepStrictEqual(requests, [
-      'GET /sap/bc/adt/discovery',
-      'POST /sap/bc/adt/activation',
-    ]);
+    assert.deepStrictEqual(requests, ['POST /sap/bc/adt/activation']);
   });
 
   for (const detail of ['terse', 'full', 'raw'] as const) {

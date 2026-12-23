@@ -9,6 +9,7 @@ import {
 import { SINGLE_ACTIVATION } from '../../lib/adtProjections';
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { declareSystemKind } from '../../lib/systemKind';
+import { RUNS_SERVED } from '../helpers/capabilities';
 import { jsonAt, listedJson } from '../helpers/listedJson';
 import { setSystemContext } from '../helpers/processSystemContext';
 import { recordingConnection } from '../helpers/recordingConnection';
@@ -65,7 +66,7 @@ describe('ActivateObject: preaudit on the wire', () => {
     const connection = recordingConnection();
     declareSystemKind(connection, 'onprem');
     await handleActivateObject(
-      { connection },
+      { connection, capabilities: RUNS_SERVED },
       preaudit === undefined ? { objects } : { objects, preaudit },
     ).catch(() => undefined);
     return connection.requests

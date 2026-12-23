@@ -21,12 +21,14 @@
  *   `adtcore:language` and `adtcore:masterLanguage` the low create wrote.
  * - `program-type-removed` (24.0.0): the same, and without the
  *   `program:programType` the low program create wrote.
- * - `discovery-read` (24.0.0, #351): the low tool reads the system's
- *   discovery first and picks the activation run or the single
+ * - `discovery-read` (24.0.0, #351): the low tool read the system's
+ *   discovery first and picked the activation run or the single
  *   `POST /activation` by it; compact `HandlerActivate` reads no discovery
- *   and always starts the run. The low handler, run here today, sends the
- *   row's `low_requests` (the discovery read first, on a discovery that
- *   offers runs); the compact call sends them without the discovery read.
+ *   and always starts the run. The row's `low_requests` keep that discovery
+ *   read first, as captured. Today (owner, 2026-12-24) the low handler takes
+ *   its route from the system's capability map and reads no discovery: run
+ *   here on a map serving the runs, it sends the row's requests without the
+ *   discovery read — the ones the compact call sends.
  * - `language-sent` (24.0.0, #348): a create given a language sends it as
  *   `sap-language` too, and writes the two language attributes together:
  *   the low request with the header, its body the same once the language
@@ -47,6 +49,7 @@ import type {
 } from '../../lib/handlers/interfaces';
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { assertNoProperty } from '../helpers/assertions';
+import { RUNS_SERVED } from '../helpers/capabilities';
 import { holdingLockOf } from '../helpers/heldLocks';
 import { listedJson } from '../helpers/listedJson';
 import {
@@ -330,7 +333,7 @@ describe('the low set → compact mapping table', () => {
   for (const [_tool, row] of discoveryRead.map((r) => [r.tool, r] as const)) {
     it(
       format(
-        '%s (accepted, discovery read): the low handler reads discovery first; the compact call sends the rest',
+        "%s (accepted, discovery read): the captured low requests read discovery first; today's low handler and the compact call send the rest",
         _tool,
       ),
       async () => {
@@ -343,16 +346,14 @@ describe('the low set → compact mapping table', () => {
             'sap-adt-request-id': REQUEST_ID,
           },
         });
-        // The low handler as it is today, on the same stand-in.
+        // The low handler as it is today, on the same stand-in: its route
+        // from the map, no discovery read.
         const connection = parityConnection();
         await handleActivateObject(
-          { connection, logger: silentLogger },
+          { connection, logger: silentLogger, capabilities: RUNS_SERVED },
           { objects: [...ACTIVATED_OBJECTS], preaudit: true },
         );
-        assert.deepStrictEqual(
-          parityRequests(connection.requests),
-          row.low_requests,
-        );
+        assert.deepStrictEqual(parityRequests(connection.requests), rest);
         assert.deepStrictEqual(await compactRequests(row), rest);
       },
     );

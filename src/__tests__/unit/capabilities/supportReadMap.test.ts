@@ -38,12 +38,14 @@ import { stepTagged } from '../../../lib/readings/__tests__/corpus';
 import { utilDiscoveryReading } from '../../../lib/readings/results/utils';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
 import type { IScriptTools } from '../../../lib/scriptRuns/scriptTools';
-import { KEYWORD_DOCUMENTATION_COLLECTION } from '../../../lib/supportReads/served';
 import { corpusBody } from '../../helpers/adtCorpus';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { stateSystemKind } from '../../helpers/systemKind';
 import { sapConnection, stand, until } from '../scriptRuns/runHarness';
+
+/** The collection of the ABAP keyword documentation. */
+const KEYWORD_DOCUMENTATION_COLLECTION = '/sap/bc/adt/docu/abap/langu';
 
 const TOOL = 'GetAbapKeywordDocumentation';
 const DISCOVERY = '/sap/bc/adt/discovery';

@@ -110,6 +110,8 @@ export class AdtHeaderPairs {
    * Whether the discovery adopted for the system named `system` lists
    * `collection`; `undefined` when none was adopted. It reads; it makes no
    * port.
+   * @deprecated Read the system's capability map (`capabilities(system)`),
+   * which says served, not served or unknown; kept for embedders.
    */
   listed(system: string, collection: string): boolean | undefined {
     return this.bySystem

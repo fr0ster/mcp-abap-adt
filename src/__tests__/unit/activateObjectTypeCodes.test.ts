@@ -40,6 +40,7 @@ import {
   TYPE_NAMES,
 } from '../../lib/adtProjections';
 import * as clients from '../../lib/clients';
+import { RUNS_SERVED } from '../helpers/capabilities';
 import { jsonAt, listedJson } from '../helpers/listedJson';
 import { stateSystemKind } from '../helpers/systemKind';
 
@@ -81,7 +82,11 @@ import { stateSystemKind } from '../helpers/systemKind';
  * `TTYP/ST` activated a structure of that name. A table type has no family
  * here: it goes to group activation.
  */
-const context = { connection: {}, logger: undefined } as never;
+const context = {
+  connection: {},
+  logger: undefined,
+  capabilities: RUNS_SERVED,
+} as never;
 
 describe('ActivateObject: each type code and where it goes', () => {
   beforeEach(() => {

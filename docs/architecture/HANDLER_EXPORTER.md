@@ -77,6 +77,14 @@ registry handed to a server runs its run tools as the server's own: with `backgr
 given `backgroundRuns` (24.0.0) (its options have no
 `includeDebug`). A server instance (`BaseMcpServer`) serves them.
 
+Every call on the exporter's paths — an entry of `getHandlerEntries()`, a tool `registerOnServer`
+registered, and a script run's call through either — is checked against the system's capability
+map, as the server checks it: the map is the exporter's `adtHeaderPairs` (the host's owner,
+adopted from a server's logon read; the exporter reads no discovery). A call whose need the map
+reads not served is answered `capability_not_served` after the access checks and before the
+handler, and sends nothing; where the map knows nothing (no owner given, or no logon to that
+system) the call goes on. The handler gets the map as `HandlerContext.capabilities`.
+
 The abapGit tools are an opt-in, like the data tools: `includeAbapGit: true` hands out every
 full abapGit tool (`ListAbapGitRepos` … `GetAbapGitErrorLog`, as `fullToolSet` carries them),
 `includeAbapGit: 'reads'` the reads alone (as `fullReadOnlyToolSet`), on every path —

@@ -146,8 +146,9 @@ export interface LibraryHeader {
   readonly routes: readonly LibraryRoute[];
   /**
    * The capabilities it cannot do without (`@needs`), in the order
-   * declared: a script that needs one the system's map reads `not-served`
-   * cannot run there.
+   * declared: words for the reader and the model. Nothing refuses or hides
+   * the script by them; where the system's map reads one `not-served`, the
+   * script's calls that need it are refused (`capability_not_served`).
    */
   readonly needs: readonly Capability[];
   /** The one system kind the script is listed on; absent, any. */

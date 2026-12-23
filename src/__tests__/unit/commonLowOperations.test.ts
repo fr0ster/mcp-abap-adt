@@ -19,6 +19,7 @@ import { structured } from '../../lib/strategies/reading';
 import { assertRecordsTheActivationVerdict } from '../helpers/activationAnalyse';
 import { corpusBody, corpusSidecar } from '../helpers/adtCorpus';
 import { assertRejects } from '../helpers/assertions';
+import { RUNS_SERVED } from '../helpers/capabilities';
 import {
   fakeClientOf,
   okResponse,
@@ -61,6 +62,7 @@ let fakeClient: unknown = seen.client;
 const context = {
   connection: { getSessionId: () => null } as any,
   logger: undefined,
+  capabilities: RUNS_SERVED,
 };
 
 beforeEach(() => {
@@ -413,11 +415,11 @@ describe('ActivateObjectLow', () => {
     // `Location` and an empty body, so the verdict is in the run's results.
     // `getActivationRun` repeats while the run has not ended; the recording
     // double answers it finished — only the sequence is pinned here.
-    // The discovery is read first: which endpoint the system offers
-    // (fr0ster/mcp-abap-adt#351); the recording double offers the runs.
+    // No discovery is read: the endpoint comes from the system's capability
+    // map (fr0ster/mcp-abap-adt#351), here one serving the runs.
     const members = seen.calls.map((c) => c.member);
-    assert.equal(members[0], 'discovery');
-    assert.equal(members[1], 'activateObjectsGroup');
+    assert.equal(members.includes('discovery'), false);
+    assert.equal(members[0], 'activateObjectsGroup');
     assert.ok(members.includes('getActivationRun'));
     assert.equal(members.at(-1), 'getActivationResults');
     for (const call of seen.calls) {
@@ -431,8 +433,7 @@ describe('ActivateObjectLow', () => {
     await handleActivateObject(context as any, {
       objects: [{ name: 'zsb', type: 'SRVB/SVB' }],
     });
-    assert.deepStrictEqual(seen.calls.map((c) => c.member).slice(0, 2), [
-      'discovery',
+    assert.deepStrictEqual(seen.calls.map((c) => c.member).slice(0, 1), [
       'activateObjectsGroup',
     ]);
   });

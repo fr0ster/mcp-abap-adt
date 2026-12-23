@@ -103,8 +103,10 @@ export type CapabilityReading =
 export type CapabilityMap = { readonly [C in Capability]: CapabilityReading };
 
 /** The collection path of `capability`. */
-export function collectionOf(capability: Capability): string {
-  return `${ADT_ROOT}${capability}`;
+export function collectionOf<C extends Capability>(
+  capability: C,
+): `/sap/bc/adt/${C}` {
+  return `/sap/bc/adt/${capability}`;
 }
 
 /** The title of the workspace `capability` is listed in. */

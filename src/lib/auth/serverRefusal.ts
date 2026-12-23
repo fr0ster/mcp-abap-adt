@@ -9,6 +9,7 @@
  * with the same fields is not one.
  */
 
+import type { Capability } from '../capabilities/capabilityMap';
 import type { ConnectionCauseCode } from './connectionCause';
 
 /** The codes of the server's own refusals, as the answer's `error` names them. */
@@ -643,8 +644,15 @@ type WordedCode =
   | 'envelope_limit'
   | 'envelope_not_recordable'
   | 'envelope_node_structure'
-  | 'capability_not_served'
   | AccessRefusalCode;
+
+/**
+ * The words of `capability_not_served`, as `capabilityNotServedWords`
+ * (`capabilities/capabilityCheck.ts`) makes them: a template the compiler
+ * holds a refusal to, naming a capability's collection.
+ */
+export type CapabilityNotServedWords =
+  `this system does not serve /sap/bc/adt/${Capability}: its discovery lists the ${string} workspace without it, so this call was not sent`;
 
 /**
  * An access refusal's words: the argument the call named and its value, as
@@ -668,7 +676,10 @@ export function accessRefusalWords(
 }
 
 /** The refusals whose words are fixed. */
-type FixedCode = Exclude<ServerRefusalCode, WordedCode | 'no_connection'>;
+type FixedCode = Exclude<
+  ServerRefusalCode,
+  WordedCode | 'no_connection' | 'capability_not_served'
+>;
 
 /** `no_connection`'s words, built from `cause` alone. */
 function noConnectionText(cause: string): string {
@@ -782,11 +793,12 @@ export class ServerRefusal extends Error {
    * `batch_parts_mismatch` in `batchPartsMismatchWords` or
    * `batchMorePartsWords`; `envelope_limit` in `envelopeLimitWords`,
    * `envelope_not_recordable` in `envelopeNotRecordableWords`,
-   * `envelope_node_structure` in `envelopeNodeStructureWords`;
-   * `capability_not_served` in `capabilityNotServedWords`; an access
+   * `envelope_node_structure` in `envelopeNodeStructureWords`; an access
    * refusal in `accessRefusalWords`.
    */
   constructor(code: WordedCode, words: string);
+  /** `capability_not_served` in `capabilityNotServedWords`, by type. */
+  constructor(code: 'capability_not_served', words: CapabilityNotServedWords);
   /** `fresh_connection_unavailable` on the exporter paths, in their own words. */
   constructor(
     code: 'fresh_connection_unavailable',

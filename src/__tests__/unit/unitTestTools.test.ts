@@ -45,6 +45,7 @@ import {
   functionGroupTestInclude,
   programTestInclude,
 } from '../../handlers/unit_test/shared/writeTests';
+import type { CapabilityMap } from '../../lib/capabilities/capabilityMap';
 import {
   defineTool,
   type HandlerContext,
@@ -53,6 +54,7 @@ import {
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { corpusBody } from '../helpers/adtCorpus';
 import { assertMatchObject, assertRejects } from '../helpers/assertions';
+import { mapOfDiscovery, RUNS_SERVED } from '../helpers/capabilities';
 import { moduleInGroup } from '../helpers/functionModuleMetadata';
 import { setSystemContext } from '../helpers/processSystemContext';
 import {
@@ -66,7 +68,11 @@ import { SAP_EXCEPTION_HEADERS, sapException } from '../helpers/sapRefusals';
 // client is the declared variant's (`variantOf`), never a default.
 process.env.SAP_SYSTEM_TYPE = 'onprem';
 
-const ctx = (connection: unknown) => ({ connection, logger: undefined });
+const ctx = (connection: unknown) => ({
+  connection,
+  logger: undefined,
+  capabilities: RUNS_SERVED,
+});
 
 const RUN = 'FA53C505DD7B1FD1ABB8599833A05D44';
 const STARTED = {
@@ -1007,22 +1013,24 @@ describe('CreateFunctionGroupUnitTest: the group test include', () => {
 
 /**
  * The function-group test include is activated with the group and its main
- * program on the endpoint the system's discovery offers
- * (fr0ster/mcp-abap-adt#351): the run where it lists
- * `/sap/bc/adt/activation/runs`, else the one `POST /sap/bc/adt/activation`.
- * The discoveries are the recorded ones of SAP_BASIS 7.40, the 751 partial
- * one and S/4HANA 2025; the 751 answers to the synchronous POST are the
- * recorded `activation-sync-activated-751` (an empty `200`: activated) and
+ * program on the endpoint the system's capability map picks
+ * (fr0ster/mcp-abap-adt#351; owner 2026-12-24): the run where the map reads
+ * `activation/runs` served, else the one `POST /sap/bc/adt/activation`. No
+ * activation reads the discovery: the connection answers a discovery read
+ * `500`, and no case may send one. The maps are built from the recorded
+ * discoveries of SAP_BASIS 7.40, the 751 partial one and S/4HANA 2025; the
+ * 751 answers to the synchronous POST are the recorded
+ * `activation-sync-activated-751` (an empty `200`: activated) and
  * `activation-preaudit-still-inactive-751` (the objects still inactive).
  */
-describe('CreateFunctionGroupUnitTest: the activation endpoint by discovery', () => {
+describe("CreateFunctionGroupUnitTest: the activation endpoint from the system's capability map", () => {
   const RUN_FINISHED =
     '<?xml version="1.0" encoding="utf-8"?><runs:run xmlns:runs="http://www.sap.com/adt/activation/runs" runs:status="finished"/>';
   const RUN_ACTIVATED =
     '<?xml version="1.0" encoding="utf-8"?><chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist"><chkl:properties checkExecuted="true" activationExecuted="true" generationExecuted="true"/></chkl:messages>';
 
-  /** A connection answering by request: the discovery and the activation as given, everything else `200`. */
-  function system(discovery: string, activation = '') {
+  /** A connection answering by request: the activation as given, a discovery read `500`, everything else `200`. */
+  function system(activation = '') {
     const lines: string[] = [];
     const connection: IAbapConnection = {
       async connect() {},
@@ -1041,7 +1049,7 @@ describe('CreateFunctionGroupUnitTest: the activation endpoint by discovery', ()
         let data = '';
         let headers: Record<string, string> = {};
         let status = 200;
-        if (url === '/sap/bc/adt/discovery') data = discovery;
+        if (url === '/sap/bc/adt/discovery') status = 500;
         else if (url.includes('_action=LOCK')) data = LOCK_SUCCESS_XML;
         else if (url.startsWith('/sap/bc/adt/activation/runs?')) {
           status = 202;
@@ -1059,62 +1067,72 @@ describe('CreateFunctionGroupUnitTest: the activation endpoint by discovery', ()
     return { connection, lines };
   }
 
-  const create = (connection: IAbapConnection) =>
-    handleCreateFunctionGroupUnitTest(ctx(connection) as any, {
-      function_group_name: 'zfg_x',
-      test_class_source: 'x',
-    });
+  const create = (connection: IAbapConnection, capabilities: CapabilityMap) =>
+    handleCreateFunctionGroupUnitTest(
+      { ...ctx(connection), capabilities } as any,
+      {
+        function_group_name: 'zfg_x',
+        test_class_source: 'x',
+      },
+    );
+
+  /** The requests from the first activation request on. */
+  const activationOf = (lines: string[]) =>
+    lines.slice(
+      lines.findIndex((l) => l.startsWith('POST /sap/bc/adt/activation')),
+    );
 
   for (const [_what, name] of [
-    ['SAP_BASIS 7.40', 'system-description-basis-740--03-discovery'],
-    ['751 (partial)', 'system-description-751-partial--01-discovery'],
+    [
+      'SAP_BASIS 7.40 (not served)',
+      'system-description-basis-740--03-discovery',
+    ],
+    ['751 (partial: unknown)', 'system-description-751-partial--01-discovery'],
   ]) {
     it(
-      format(
-        '%s lists no /activation/runs: the discovery, then one POST /activation',
-        _what,
-      ),
+      format('%s: one POST /activation, no discovery read', _what),
       async () => {
         const { connection, lines } = system(
-          corpusBody(name),
           corpusBody('activation-sync-activated-751--01-activation'),
         );
-        const result: any = await create(connection);
-        assert.equal(result.isError, false);
-        const activation = lines.slice(
-          lines.indexOf('GET /sap/bc/adt/discovery'),
+        const result: any = await create(
+          connection,
+          mapOfDiscovery(corpusBody(name)),
         );
-        assert.deepStrictEqual(activation, [
-          'GET /sap/bc/adt/discovery',
+        assert.equal(result.isError, false);
+        assert.equal(lines.includes('GET /sap/bc/adt/discovery'), false);
+        assert.deepStrictEqual(activationOf(lines), [
           'POST /sap/bc/adt/activation',
         ]);
       },
     );
   }
 
-  it('S/4HANA 2025 lists /activation/runs: the discovery, then the run', async () => {
-    const { connection, lines } = system(
-      corpusBody('system-description-s4-2025--03-discovery'),
+  it('S/4HANA 2025 (served): the run, no discovery read', async () => {
+    const { connection, lines } = system();
+    const result: any = await create(
+      connection,
+      mapOfDiscovery(corpusBody('system-description-s4-2025--03-discovery')),
     );
-    const result: any = await create(connection);
     assert.equal(result.isError, false);
-    assert.deepStrictEqual(
-      lines.slice(lines.indexOf('GET /sap/bc/adt/discovery')),
-      [
-        'GET /sap/bc/adt/discovery',
-        'POST /sap/bc/adt/activation/runs',
-        'GET /sap/bc/adt/activation/runs/RUN-9',
-        'GET /sap/bc/adt/activation/results/RUN-9',
-      ],
-    );
+    assert.equal(lines.includes('GET /sap/bc/adt/discovery'), false);
+    assert.deepStrictEqual(activationOf(lines), [
+      'POST /sap/bc/adt/activation/runs',
+      'GET /sap/bc/adt/activation/runs/RUN-9',
+      'GET /sap/bc/adt/activation/results/RUN-9',
+    ]);
   });
 
   it('751: the objects still inactive after the POST are an error naming them', async () => {
     const { connection } = system(
-      corpusBody('system-description-751-partial--01-discovery'),
       corpusBody('activation-preaudit-still-inactive-751--01-activation'),
     );
-    const result: any = await create(connection);
+    const result: any = await create(
+      connection,
+      mapOfDiscovery(
+        corpusBody('system-description-751-partial--01-discovery'),
+      ),
+    );
     assert.equal(result.isError, true);
     assert.equal(payload(result).step, 'activate');
     assert.ok(payload(result).still_inactive?.length > 0);

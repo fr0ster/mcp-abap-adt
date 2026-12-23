@@ -21,9 +21,6 @@
 
 import type { CapabilityMap } from '../capabilities/capabilityMap';
 
-/** The collection whose presence in the discovery means abapGit is served. */
-export const ABAPGIT_REPOS_COLLECTION = '/sap/bc/adt/abapgit/repos';
-
 /** Whether the system whose capability map is `map` may be sent an abapGit call. */
 export function abapGitServedIn(map: CapabilityMap): boolean {
   return map['abapgit/repos'].state !== 'not-served';

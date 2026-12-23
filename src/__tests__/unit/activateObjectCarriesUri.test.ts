@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 import { handleActivateObject } from '../../handlers/common/low/handleActivateObject';
 import * as clients from '../../lib/clients';
+import { RUNS_SERVED } from '../helpers/capabilities';
 import { stateSystemKind } from '../helpers/systemKind';
 
 {
@@ -77,7 +78,11 @@ import { stateSystemKind } from '../helpers/systemKind';
  * the name — `GROUP|MODULE`. So a function module is activated by naming it
  * that way. These cases pin the passthrough, not a cure.
  */
-const context = { connection: {}, logger: undefined } as never;
+const context = {
+  connection: {},
+  logger: undefined,
+  capabilities: RUNS_SERVED,
+} as never;
 
 describe('ActivateObjectLow and the address it was given', () => {
   beforeEach(() => {

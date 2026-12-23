@@ -33,6 +33,7 @@ import type { AdtReading } from '../../lib/strategies/reading';
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { declareSystemKind } from '../../lib/systemKind';
 import { corpusBody } from '../helpers/adtCorpus';
+import { RUNS_SERVED } from '../helpers/capabilities';
 import { setSystemContext } from '../helpers/processSystemContext';
 import { recordingConnection } from '../helpers/recordingConnection';
 
@@ -201,7 +202,7 @@ describe('activation answers follow SAP’s verdict', () => {
   ) {
     const connection = finishedRun(results);
     declareSystemKind(connection, 'onprem');
-    const answered = await activate({ connection });
+    const answered = await activate({ connection, capabilities: RUNS_SERVED });
     assert.equal(answered.isError, isError);
     const urls = connection.requests.map((request) => request.url);
     assert.equal(
@@ -324,7 +325,10 @@ describe('activation answers follow SAP’s verdict', () => {
     const connection = finishedRun(CANCELLED);
     declareSystemKind(connection, 'onprem');
     const payload = payloadOf(
-      await handleHandlerActivate({ connection }, { objects: OBJECTS }),
+      await handleHandlerActivate(
+        { connection, capabilities: RUNS_SERVED },
+        { objects: OBJECTS },
+      ),
     );
     assert.deepStrictEqual(payload, { run_id: RUN_ID });
     assert.equal(connection.requests.length, 1);
@@ -352,7 +356,10 @@ describe('activation answers follow SAP’s verdict', () => {
         const connection = resultsOnly(results);
         declareSystemKind(connection, 'onprem');
         const payload = payloadOf(
-          await handleGetActivationResults({ connection }, { run_id: RUN_ID }),
+          await handleGetActivationResults(
+            { connection, capabilities: RUNS_SERVED },
+            { run_id: RUN_ID },
+          ),
         );
         assert.equal(payload.activated, activated);
         assert.equal(payload.nothing_to_activate, nothing);

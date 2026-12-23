@@ -31,6 +31,7 @@ import { resetSystemContextCache } from '../../lib/systemContext';
 import { declareSystemKind } from '../../lib/systemKind';
 import { MEASURED_RUNS } from '../helpers/activationRunsByType';
 import { corpusBody } from '../helpers/adtCorpus';
+import { RUNS_SERVED } from '../helpers/capabilities';
 import { setSystemContext } from '../helpers/processSystemContext';
 import { recordingConnection } from '../helpers/recordingConnection';
 
@@ -352,7 +353,7 @@ describe('ActivateObjects answers the measured refusal', () => {
   async function refused(results: string) {
     const connection = finishedRun(results);
     declareSystemKind(connection, 'onprem');
-    const context: HandlerContext = { connection };
+    const context: HandlerContext = { connection, capabilities: RUNS_SERVED };
     const answered = await handleActivateObjects(context, {
       objects: [
         { name: GOOD, type: 'CLAS/OC' },
@@ -501,7 +502,7 @@ describe('the measured runs of every type', () => {
         const connection = finishedRun(run.results);
         declareSystemKind(connection, 'onprem');
         const answered = await handleActivateObjects(
-          { connection },
+          { connection, capabilities: RUNS_SERVED },
           {
             objects: run.references.map((reference) => ({
               name: reference.name,

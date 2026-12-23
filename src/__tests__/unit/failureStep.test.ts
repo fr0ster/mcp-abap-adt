@@ -33,6 +33,7 @@ import {
 } from '../../lib/strategies/activationRun';
 import { carryingFailure, methodFailureOf } from '../../lib/strategies/step';
 import { assertMatchObject, rejectionOf } from '../helpers/assertions';
+import { RUNS_SERVED } from '../helpers/capabilities';
 import {
   fakeClientOf,
   okResponse,
@@ -82,7 +83,11 @@ mock.method(clients, 'createOnPremAdtClient', () => fakeClient);
 
 let fakeClient: any;
 
-const context = { connection: {} as any, logger: undefined };
+const context = {
+  connection: {} as any,
+  logger: undefined,
+  capabilities: RUNS_SERVED,
+};
 
 const DOCUMENT =
   '<exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><message>No authorization</message></exc:exception>';

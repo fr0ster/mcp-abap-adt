@@ -56,21 +56,41 @@ describe('the compact tools read their needs from the call', () => {
         route.operation === 'delete' &&
         route.api !== 'metadataExtension' &&
         route.api !== 'typeGroup';
+      const own =
+        member === 'CLASS'
+          ? ['oo/classes']
+          : member === 'INTERFACE'
+            ? ['oo/interfaces']
+            : [];
       assert.deepEqual(
         needsOf('HandlerDelete', { object_type: member }),
-        framework ? ['deletion/delete'] : [],
+        framework ? [...own, 'deletion/delete'] : [],
         member,
       );
     }
   });
 
-  it('HandlerGetData: the free-style preview for SQL, the DDIC preview for a table', () => {
+  it('HandlerGetData and GetTableContents: the free-style preview, for SQL and for a table (the table read sends SELECT * through it)', () => {
     assert.deepEqual(needsOf('HandlerGetData', { sql_query: 'SELECT' }), [
       'datapreview/freestyle',
     ]);
     assert.deepEqual(needsOf('HandlerGetData', { object_name: 'T' }), [
-      'datapreview/ddic',
+      'datapreview/freestyle',
     ]);
+    assert.deepEqual(needsOf('GetTableContents', { table_name: 'T' }), [
+      'datapreview/freestyle',
+    ]);
+  });
+
+  it('a class and an interface delete need their collection, core and compact alike', () => {
+    assert.deepEqual(
+      needsOf('HandlerDelete', { object_type: 'CLASS' }),
+      needsOf('DeleteClass', {}),
+    );
+    assert.deepEqual(
+      needsOf('HandlerDelete', { object_type: 'INTERFACE' }),
+      needsOf('DeleteInterface', {}),
+    );
   });
 
   it('HandlerProfileRun: the class run or the program run', () => {

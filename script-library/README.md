@@ -106,9 +106,16 @@ with `@runs`, writes the record of its runs to one resource and answers every UR
 with their counts; a run that fails ends it with that run's error as JSON naming the inner script
 (`{ script, state, error }`). Where a script may not run a script they are not listed.
 
-The analysis and workaround scripts shipped today keep what they read out of the model's context:
-they store their results in session resources (`WriteResource`), say so in their description, and
-declare in `@output`
+**What a script answers.** A script returns `{ summary, data }` and decides nothing about where the
+answer goes: `summary` is what the task needs, short and structured, `data` is the rest, with no other
+key beside them. The run measures the answer against the server's threshold
+(`--script-answer-max-kb`): at or below it the model gets the result whole; above it the model gets
+the `summary` and `data_stored`, the URIs of session resources that hold the `data`, read with
+`ReadResource` (a result of any other shape is stored whole and the model gets its shape). A script
+stores a resource itself only for what another script reads next — a chain passes its URIs on. The
+analysis and workaround scripts shipped before the handler still keep what they read out of the
+model's context by that route: they store their results in session resources (`WriteResource`), say
+so in their description, and declare in `@output`
 
 - `stored_in`: one sentence, "Stored in N resources of this session; read <URI> first." (a
   workaround's `stored` is its count of units);
@@ -125,8 +132,8 @@ declare in `@output`
 - the data the next step needs: counts, the URIs a chain passes on (`index_uri`, `graph_uri`, …),
   the route a workaround took and its helper class.
 
-There is no size limit of ours, but the store has one per resource (the server operator's
-`--resource-max-mb`): a result that can grow with what it reads is split by its natural unit (a
+The handler's threshold is the server operator's, not the script's. The store has a limit per
+resource too (the server operator's `--resource-max-mb`): a result that can grow with what it reads is split by its natural unit (a
 job, a log, a document, an object, a request, a version) into resources of their own, listed in an
 index, so a broad read is not refused whole. A unit the store refuses alone is named in the answer
 with the store's words, and the rest is stored.

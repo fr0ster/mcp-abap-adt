@@ -166,6 +166,15 @@ export const scriptLongRun: Note = new Note(
 );
 
 /**
+ * RunScript, RunScripts and GetScriptRun: a large answer arrives as a
+ * summary and session resources (script answer handler, 2026-12-23).
+ */
+export const scriptLargeAnswer: Note = new Note(
+  minted,
+  "A result above the server's size limit comes as its summary and the uris of session resources (data_stored); the data is read from those resources.",
+);
+
+/**
  * RunScript only (not RunScripts): where the client asks for background
  * tasks, an eligible call becomes a task the client follows.
  */

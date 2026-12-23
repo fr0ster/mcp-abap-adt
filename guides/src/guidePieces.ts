@@ -2872,7 +2872,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         own: {
           kind: 'script',
           format:
-            'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. It does a class of tasks, not one: what changes from one to the next comes in `args`. Independent calls run in parallel, as many as `mcp.parallelCalls`, each lane on a session key of its own (`{ session: n }`). A large result is written to resources in small pieces, and the answer holds counts and their URIs. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
+            'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. It does a class of tasks, not one: what changes from one to the next comes in `args`. Independent calls run in parallel, as many as `mcp.parallelCalls`, each lane on a session key of its own (`{ session: n }`). It answers `{ summary, data }`: the summary is what the model reads first. A result above the size limit of the server comes back as its summary and session resources (`data_stored`); store a resource yourself only for what another script reads next. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
           change:
             'A stored script is never updated in place. To change the one at `uri`, read it with `ReadResource`, write the changed text as a new copy, then discard the old one with `DiscardResource`; the new copy has a URI of its own.',
           examples: [
@@ -6060,7 +6060,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'support-script-generation-script',
         description:
-          "Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources. Scripts of your own, run with this server's run tool.",
+          "Write and run a script of your own where no library script does the work: reuse the library, read in parallel, answer a summary and the data. Scripts of your own, run with this server's run tool.",
         lead: 'The use case "Write a script of your own", for ',
         group: 'support',
         subgroup: 'scripts',
@@ -6106,7 +6106,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'Store each result in a named resource and return the list of their URIs, each with a one-line description, instead of the data itself; the model reads only what it needs.',
+              text: 'Return `{ summary, data }`: the summary says what the data holds and what could not be read. The run keeps a result above the size limit in session resources and gives the model the summary and their URIs; store a resource yourself only for what a later script reads.',
               see: [
                 {
                   kind: 'tool',
@@ -10441,7 +10441,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         own: {
           kind: 'script',
           format:
-            'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. It does a class of tasks, not one: what changes from one to the next comes in `args`. Independent calls run in parallel, as many as `mcp.parallelCalls`, each lane on a session key of its own (`{ session: n }`). A large result is written to resources in small pieces, and the answer holds counts and their URIs. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
+            'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. It does a class of tasks, not one: what changes from one to the next comes in `args`. Independent calls run in parallel, as many as `mcp.parallelCalls`, each lane on a session key of its own (`{ session: n }`). It answers `{ summary, data }`: the summary is what the model reads first. A result above the size limit of the server comes back as its summary and session resources (`data_stored`); store a resource yourself only for what another script reads next. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
           change:
             'A stored script is never updated in place. To change the one at `uri`, read it with `ReadResource`, write the changed text as a new copy, then discard the old one with `DiscardResource`; the new copy has a URI of its own.',
           examples: [
@@ -13453,7 +13453,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'support-script-generation-script',
         description:
-          "Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources. Scripts of your own, run with this server's run tool.",
+          "Write and run a script of your own where no library script does the work: reuse the library, read in parallel, answer a summary and the data. Scripts of your own, run with this server's run tool.",
         lead: 'The use case "Write a script of your own", for ',
         group: 'support',
         subgroup: 'scripts',
@@ -13513,7 +13513,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'Store each result in a named resource and return the list of their URIs, each with a one-line description, instead of the data itself; the model reads only what it needs.',
+              text: 'Return `{ summary, data }`: the summary says what the data holds and what could not be read. The run keeps a result above the size limit in session resources and gives the model the summary and their URIs; store a resource yourself only for what a later script reads.',
               see: [
                 {
                   kind: 'tool',

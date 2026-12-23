@@ -1852,7 +1852,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getscriptrun-read-only-script-run"></a>
 #### GetScriptRun (Read-Only / Script Run)
-**Description:** [read-only] Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs. A run the client follows as a task reaches the client with its result when it ends: that is the way to wait for it, rather than reads here.
+**Description:** [read-only] Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs. A run the client follows as a task reaches the client with its result when it ends: that is the way to wait for it, rather than reads here. A result above the server's size limit comes as its summary and the uris of session resources (data_stored); the data is read from those resources.
 
 **Source:** `src/handlers/script_run/handleGetScriptRun.ts`
 
@@ -5061,7 +5061,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="runscript-high-level-script-run"></a>
 #### RunScript (High-Level / Script Run)
-**Description:** Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits.
+**Description:** Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as its summary and the uris of session resources (data_stored); the data is read from those resources. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits.
 
 **Source:** `src/handlers/script_run/handleRunScript.ts`
 
@@ -5077,7 +5077,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="runscripts-high-level-script-run"></a>
 #### RunScripts (High-Level / Script Run)
-**Description:** Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit.
+**Description:** Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as its summary and the uris of session resources (data_stored); the data is read from those resources.
 
 **Source:** `src/handlers/script_run/handleRunScripts.ts`
 
@@ -6758,4 +6758,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-22*
+*Last updated: 2026-12-23*

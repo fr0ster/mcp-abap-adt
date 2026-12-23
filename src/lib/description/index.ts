@@ -44,6 +44,7 @@ export {
   programIncludes,
   resourceListingFrame,
   scriptCallableTools,
+  scriptLargeAnswer,
   scriptLongRun,
   scriptParallelCalls,
   scriptRunsParallel,

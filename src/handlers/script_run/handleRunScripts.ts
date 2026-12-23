@@ -2,6 +2,7 @@ import * as z from 'zod';
 import {
   purpose,
   scriptCallableTools,
+  scriptLargeAnswer,
   scriptLongRun,
   scriptSavedRun,
   toolDescription,
@@ -44,7 +45,12 @@ const RUN_SCRIPTS_PARTS = {
   purpose: purpose(
     'Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended.',
   ),
-  notes: [scriptCallableTools, scriptSavedRun, scriptLongRun],
+  notes: [
+    scriptCallableTools,
+    scriptSavedRun,
+    scriptLongRun,
+    scriptLargeAnswer,
+  ],
 } as const;
 
 /** RunScripts in the sets that change the system. */

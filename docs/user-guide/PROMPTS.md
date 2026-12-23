@@ -373,7 +373,7 @@ Collect the facts for a specification of a report, class, function group, packag
 
 #### `support-script-generation-script`
 
-Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources. Scripts of your own, run with this server's run tool.
+Write and run a script of your own where no library script does the work: reuse the library, read in parallel, answer a summary and the data. Scripts of your own, run with this server's run tool.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `task` (required): What the script is to do: the objects it reads, what it works out, what it returns.

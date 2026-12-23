@@ -51,7 +51,7 @@ export const SCRIPT_PAGES: readonly Page[] = [
     name: 'script-generation',
     title: 'Write a script of your own',
     summary:
-      'Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources.',
+      'Write and run a script of your own where no library script does the work: reuse the library, read in parallel, answer a summary and the data.',
     requires: [RUN_SCRIPT, CODE_RUNS],
     steps: [
       {
@@ -73,7 +73,7 @@ export const SCRIPT_PAGES: readonly Page[] = [
         see: [{ scriptsGuide: true }],
       },
       {
-        text: 'Store each result in a named resource and return the list of their URIs, each with a one-line description, instead of the data itself; the model reads only what it needs.',
+        text: 'Return `{ summary, data }`: the summary says what the data holds and what could not be read. The run keeps a result above the size limit in session resources and gives the model the summary and their URIs; store a resource yourself only for what a later script reads.',
         see: [WRITE_RESOURCE, LIST_RESOURCES, READ_RESOURCE],
       },
       {

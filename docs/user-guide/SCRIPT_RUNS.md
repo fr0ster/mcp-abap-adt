@@ -498,6 +498,7 @@ With a handle, the run as it is now:
 | `system` | the id of the SAP system the run's starting call reached, as SAP's `systeminformation` names it (read once per connection for its system parameters, no request of its own); absent where it named none — a script's sub-run, a host's connection without that lookup. The server's instructions say so, so a model learns the system from its first run |
 | `started_at`, `ended_at` | `ended_at` once the run ended |
 | `result` | what the script returned, when it returned a value — kept also when a stop overtook a script that had already returned |
+| `warning` | only when the answer could not be placed as asked: the store refused it (the result is then given whole) or the summary alone is above the threshold; fixed words with the sizes and the store's refusal ([a large answer](#a-large-answer)) |
 | `error` | `{ message, stack }` when the script threw, its result could not be converted, its process ended without an answer (a crash, a kill from outside, memory exhausted: fixed words naming the exit code or signal), or a message between the server and the process was malformed |
 | `calls` | the number of tool calls the script made |
 | `log` | the script's `console.log` lines received so far |
@@ -525,6 +526,32 @@ Without a handle: `{ "runs": [{ "handle", "state", "started_at", "ended_at"? }] 
 session's runs in every state, without their output.
 
 An unknown handle and another session's handle get the same answer: `script_run_not_available`.
+
+### A large answer
+
+A script's answer is not always handed to the model whole. Once per run the model started — `RunScript`
+(compact `HandlerScriptRun`), each item of `RunScripts` (`HandlerScriptRuns`), waiting or as a
+task — the server measures the JSON text of the `result` against a threshold, `--script-answer-max-kb`
+(default 64 KiB, provisional until measured; [CLI options](CLI_OPTIONS.md),
+[YAML](../configuration/YAML_CONFIG.md): `script-runs.answer-max-kb`). A script that a script runs
+answers its caller whole; only the top run's answer is placed. At or below the threshold the answer is
+as before. Above it:
+
+- a result of exactly the keys `summary` and `data` (what a script should answer) keeps its `summary`
+  and its `data` goes to session resources: `{ "summary": …, "data_stored": { "resources": [{ "uri",
+  "holds" }], "bytes", "refused"? } }`;
+- any other result is stored whole and the answer is `{ "data_stored": { "resources", "bytes",
+  "shape" } }`, `shape` the result's structure with its values left out.
+
+The model reads a resource with `ReadResource`. The store's bound per resource is
+`--resource-max-mb`: data it refuses as too large is stored in consecutive groups of its top-level
+items (array elements, object members), halved until each fits; an item it refuses alone is listed in
+`refused` (its place or key, the store's code and words) and the rest is stored. If nothing can be
+stored, the answer is given whole with a `warning`; the same `warning` appears when the summary alone
+is above the threshold. The resources are of the session, kind `transfer`, and are discarded with it
+(`DiscardResource` sooner). The run's record (`GetScriptRun`) holds the answer as placed. A script
+stores a resource itself only for what another script reads next.
+
 
 ### `StopScript`
 

@@ -1530,12 +1530,12 @@
       },
       {
         "name": "RunScript",
-        "description": "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.",
+        "description": "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. Ready scripts are listed by FindScript, where served, each with its args and what it returns: look there first, before you write a program of your own. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.",
         "schema": "128eb049ce4a0aa450c2ddacf8b06fa9dbfbcd57a40000fa394426bfed633936"
       },
       {
         "name": "RunScripts",
-        "description": "Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0. At most 16 run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.",
+        "description": "Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. Ready scripts are listed by FindScript, where served, each with its args and what it returns: look there first, before you write a program of your own. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0. At most 16 run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.",
         "schema": "e002692062a03faae191334e94eb71fac13ad2324b437db50f3d892fefc579ea"
       },
       {
@@ -1572,6 +1572,11 @@
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object or a few words of the task, with each tool's purpose and tool hint, and a script-only tool's call.",
         "schema": "902b02ac0344f62c9f3b40dbfe97fc8d18910d66b564f44b44d32a19960aa714"
+      },
+      {
+        "name": "FindScript",
+        "description": "[read-only] Finds the ready scripts this server offers and the user’s own, each with the work it does, its args and its result.",
+        "schema": "1a58e067482c8a125b6f338365df7b466fa5ba5b63baf2864eef364516cbd899"
       }
     ],
     "resources": [
@@ -1686,6 +1691,14 @@
       {
         "uri": "mcp-abap://guide/workaround/class-enhancement",
         "description": "Workaround: Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class."
+      },
+      {
+        "uri": "mcp-abap://library/workaround",
+        "description": "Script library workaround: read-field-catalog — what each does, its args, what a run does on this server and how to run it."
+      },
+      {
+        "uri": "mcp-abap://library/workaround/read-field-catalog.js",
+        "description": "read-field-catalog(objects: string[], language?: string) → { summary, data } — Reads the field catalog of tables, structures and views — each field's offset, domain, labels and fixed values beside its list facts —; returns { summary, data }, what was not read said first in the summary."
       }
     ],
     "prompts": [
@@ -1820,6 +1833,10 @@
       {
         "name": "support-script-generation-script",
         "description": "Write and run a script of your own where no library script does the work: reuse the library, read in parallel, answer a summary and the data. Scripts of your own, run with this server's run tool."
+      },
+      {
+        "name": "workaround-field-catalog-script",
+        "description": "Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class. One run of the library script read-field-catalog.js."
       }
     ]
   },
@@ -1999,12 +2016,12 @@
       },
       {
         "name": "HandlerScriptRun",
-        "description": "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.",
+        "description": "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. Ready scripts are listed by FindScript, where served, each with its args and what it returns: look there first, before you write a program of your own. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.",
         "schema": "3e692ca02b1eb11d204f3493628d99baaec9e704116121b7d10bcdb5542bdf14"
       },
       {
         "name": "HandlerScriptRuns",
-        "description": "Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0. At most 16 run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.",
+        "description": "Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. Ready scripts are listed by FindScript, where served, each with its args and what it returns: look there first, before you write a program of your own. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0. At most 16 run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.",
         "schema": "2af51bb361920dcc7e58b661f6eaffc469a1798192388a6730ae4c7c5d178a90"
       },
       {
@@ -2056,6 +2073,11 @@
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object or a few words of the task, with each tool's purpose and tool hint, and a script-only tool's call.",
         "schema": "2fc845a7c8c7af465b02ab2c6aafa04c39c8ee03fdaa7eb11eaed07912ec5c5b"
+      },
+      {
+        "name": "FindScript",
+        "description": "[read-only] Finds the ready scripts this server offers and the user’s own, each with the work it does, its args and its result.",
+        "schema": "1a58e067482c8a125b6f338365df7b466fa5ba5b63baf2864eef364516cbd899"
       }
     ],
     "resources": [
@@ -2170,6 +2192,14 @@
       {
         "uri": "mcp-abap://guide/workaround/class-enhancement",
         "description": "Workaround: Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class."
+      },
+      {
+        "uri": "mcp-abap://library/workaround",
+        "description": "Script library workaround: read-field-catalog — what each does, its args, what a run does on this server and how to run it."
+      },
+      {
+        "uri": "mcp-abap://library/workaround/read-field-catalog.js",
+        "description": "read-field-catalog(objects: string[], language?: string) → { summary, data } — Reads the field catalog of tables, structures and views — each field's offset, domain, labels and fixed values beside its list facts —; returns { summary, data }, what was not read said first in the summary."
       }
     ],
     "prompts": [
@@ -2304,6 +2334,10 @@
       {
         "name": "support-script-generation-script",
         "description": "Write and run a script of your own where no library script does the work: reuse the library, read in parallel, answer a summary and the data. Scripts of your own, run with this server's run tool."
+      },
+      {
+        "name": "workaround-field-catalog-script",
+        "description": "Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class. One run of the library script read-field-catalog.js."
       }
     ]
   }

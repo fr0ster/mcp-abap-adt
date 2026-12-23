@@ -1389,26 +1389,46 @@ beside the logs that came.
 #### read-field-catalog
 
 Answers: what the resolved field list of a table, a structure or a database view does not state —
-each field's offset, domain, check table, internal type and lengths, conversion exit, labels and
-fixed values — added to that list.
+each field's position, offset, domain, check table, internal type and lengths, conversion exit,
+labels and fixed values — added to that list.
 
-The field list comes from `GetDdicFields` (compact: `HandlerGet` part `fields`) where it is served,
-one read per object side by side with the helper class. The rest comes from `DDIF_FIELDINFO_GET`
-with `DO_NOT_WRITE = 'X'` (so it writes nothing), a field's fixed values from a second call for that
-field, inside a temporary class (the server's prefix, `RFD_` and 8 hex digits), deleted at the
-end, also when a step failed. An object whose list is not read gets the catalog's own facts, and one
-whose catalog SAP refuses keeps its list; `unread` names the half that is not there, and why.
+Each object is read by the routes in order, each only for what the ones before it leave open, and
+a route refused for one object or one kind of fact leaves the rest read:
+
+1. **ADT**: the field list by `GetDdicFields` (compact: `HandlerGet` part `fields`, which serves
+   tables, structures and views alike), one read per object side by side;
+2. **SQL** (`--enable-data-tools`): `DD03L` joined with `DD04L`, `DD04T` and `DD03T` in one read for
+   every object (positions, domains, check tables, internal types and lengths, references, output
+   lengths, conversion exits, lowercase flags, labels; a substructure's components, named
+   `PARENT-COMPONENT` with their `level`), and `DD07L` with `DD07T` in one more for the fixed values.
+   Without `language` the labels are in the logon language, which this read finds by matching the
+   field list's texts in `DD04T`;
+3. **RFC**: for what is still open — the offsets always, which no table holds —
+   `DDIF_FIELDINFO_GET` (`ALL_TYPES = 'X'`, `DO_NOT_WRITE = 'X'`: it writes nothing) where the run's
+   RFC destination allows it (`rfc.allow`), one call per object, and one per field for fixed values
+   the SQL read did not give;
+4. **a temporary class** (`--allow-temporary-objects`): the same module in one class for every
+   object still lacking (the server's prefix, `RFD_` and 8 hex digits), deleted at the end, also
+   when a step failed.
+
+`ALL_TYPES = 'X'` is what lets the module read a structure with a substructure: without it SAP
+raises `NOT_FOUND` for the active structure `FAGL_FC_DOCUMENTS` (measured on premise, 2026-12-23).
+An object is said missing only when the list and `DD03L` both find nothing of it; a refusal of a
+later route is named with the module's own exception, never as "no such table".
 
 - **`objects`**: the tables, structures or database views.
 - **`language`** (optional): the one-letter SAP language key of the labels and fixed value texts.
 - Example: `{ objects: ['ZMY_TABLE', 'ZMY_STRUCTURE'] }`.
 
-It returns `{ objects, class_name, deleted, delete_failed? }`: each object `{ name, object_type?,
-description?, unread?, fields, includes? }`, a field with the list's facts (`key`, `data_element`, `type`, `length`,
-`decimals`, `include`, `level`, `text`) and the catalog's (`position`, `offset`, `domain`,
-`check_table`, `internal_type`, `internal_length`, `output_length`, `reference`, `conversion_exit`,
-`lowercase`, `labels` short, medium, long and heading, `fixed_values` each `{ low, high?, text }`,
-or `fixed_values_unread` with the reason they were not read); or `{ name, missing, unread? }`.
+It returns `{ summary, data }` ([A large answer](SCRIPT_RUNS.md#a-large-answer)). `summary` opens with
+`unread` where something was not read — each `{ object, what, why, how? }`, `how` the option or
+configuration that opens a route —, then `objects`, each `{ name, kind?, description?, fields,
+routes }` or `{ name, missing }`, and `class_name`, `deleted`, `delete_failed?` where a helper class
+was created. `data` holds, per object found, `{ name, object_type?, description?, fields, includes? }`,
+a field with the list's facts (`key`, `data_element`, `type`, `length`, `decimals`, `text`) and the
+catalog's (`level`, `position`, `offset`, `domain`, `check_table`, `internal_type`,
+`internal_length`, `output_length`, `reference`, `conversion_exit`, `lowercase`, `labels` short,
+medium, long and heading, `fixed_values` each `{ low, high?, text? }`).
 
 #### read-transport-keys
 

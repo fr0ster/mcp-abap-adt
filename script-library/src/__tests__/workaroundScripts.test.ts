@@ -3248,73 +3248,626 @@ for (const set of SETS) {
       ],
       includes: [],
     };
-    const OUTPUT = [
+    /** A DD03L row of the joined read, its empty columns left out. */
+    const row = (facts: Record<string, string>): JsonObject => ({
+      REFTABLE: '',
+      REFFIELD: '',
+      DECIMALS: '000000',
+      DEPTH: '00',
+      COMPTYPE: 'E',
+      KEYFLAG: '',
+      CHECKTABLE: '',
+      CONVEXIT: '',
+      LOWERCASE: '',
+      ...facts,
+    });
+    // In no order: the script orders them by position.
+    const FIELD_ROWS: JsonObject[] = [
+      row({
+        TABNAME: 'S2',
+        FIELDNAME: 'NR',
+        POSITION: '0003',
+        ROLLNAME: 'DE_NR',
+        DOMNAME: 'DOM_NR',
+        INTTYPE: 'N',
+        INTLEN: '000004',
+        DATATYPE: 'NUMC',
+        LENG: '000002',
+        DEPTH: '01',
+        OUTPUTLEN: '000002',
+        ELTEXT: 'Number',
+        SCRTEXT_M: 'No.',
+      }),
+      row({
+        TABNAME: 'T1',
+        FIELDNAME: 'V',
+        POSITION: '0002',
+        ROLLNAME: 'DE_V',
+        DOMNAME: 'DOM_V',
+        INTTYPE: 'C',
+        INTLEN: '000002',
+        DATATYPE: 'CHAR',
+        LENG: '000001',
+        OUTPUTLEN: '000001',
+        LOWERCASE: 'X',
+        ELTEXT: 'Value',
+        SCRTEXT_S: 'Val',
+      }),
+      row({
+        TABNAME: 'S2',
+        FIELDNAME: 'X',
+        POSITION: '0001',
+        KEYFLAG: 'X',
+        ROLLNAME: 'DE_X',
+        INTTYPE: 'C',
+        INTLEN: '000002',
+        DATATYPE: 'CHAR',
+        LENG: '000001',
+        OUTPUTLEN: '000001',
+        ELTEXT: 'X text',
+      }),
+      row({
+        TABNAME: 'T1',
+        FIELDNAME: 'K',
+        POSITION: '0001',
+        KEYFLAG: 'X',
+        ROLLNAME: 'DE_K',
+        DOMNAME: 'DOM_K',
+        CHECKTABLE: 'TCHECK',
+        INTTYPE: 'C',
+        INTLEN: '000008',
+        DATATYPE: 'CHAR',
+        LENG: '000004',
+        OUTPUTLEN: '000004',
+        CONVEXIT: 'ALPHA',
+        ELTEXT: 'Key',
+        SCRTEXT_S: 'Key',
+        SCRTEXT_M: 'Key m',
+        SCRTEXT_L: 'Key long',
+        REPTEXT: 'Key h',
+      }),
+      row({
+        TABNAME: 'S2',
+        FIELDNAME: 'SUB',
+        POSITION: '0002',
+        ROLLNAME: 'ZSUB',
+        INTLEN: '000000',
+        DATATYPE: 'STRU',
+        LENG: '000000',
+        COMPTYPE: 'S',
+      }),
+      row({
+        TABNAME: 'S2',
+        FIELDNAME: 'B',
+        POSITION: '0004',
+        INTTYPE: 'X',
+        INTLEN: '000004',
+        DATATYPE: 'RAW',
+        LENG: '000004',
+        FIELDTEXT: 'Bytes',
+      }),
+    ];
+    const VALUE_ROWS: JsonObject[] = [
+      {
+        DOMNAME: 'DOM_V',
+        VALPOS: '0002',
+        DOMVALUE_L: 'B',
+        DOMVALUE_H: 'C',
+        DDTEXT: 'Range',
+      },
+      {
+        DOMNAME: 'DOM_V',
+        VALPOS: '0001',
+        DOMVALUE_L: 'A',
+        DOMVALUE_H: '',
+        DDTEXT: 'Active & on',
+      },
+    ];
+    /** The rows of each of the script's reads, by its statement; `language` the rows of the DD04T read. */
+    const tables =
+      (language: JsonObject[] = []) =>
+      (statement: string): JsonObject[] => {
+        // A text column is answered only where the read joins its text table.
+        const without = (rows: JsonObject[], columns: string[]) =>
+          rows.map((each) =>
+            Object.fromEntries(
+              Object.entries(each).filter(([key]) => !columns.includes(key)),
+            ),
+          );
+        if (statement.includes('FROM dd04t WHERE')) return language;
+        if (statement.includes('INNER JOIN dd07l')) {
+          return statement.includes('dd07t')
+            ? VALUE_ROWS
+            : without(VALUE_ROWS, ['DDTEXT']);
+        }
+        if (statement.includes('FROM dd03l AS f LEFT OUTER JOIN dd04l')) {
+          return statement.includes('dd04t')
+            ? FIELD_ROWS
+            : without(FIELD_ROWS, [
+                'ELTEXT',
+                'SCRTEXT_S',
+                'SCRTEXT_M',
+                'SCRTEXT_L',
+                'REPTEXT',
+                'FIELDTEXT',
+              ]);
+        }
+        throw new Error(`a read the fake does not know: ${statement}`);
+      };
+    /** The offsets DDIF_FIELDINFO_GET answers, by object and field. */
+    const OFFSETS: Readonly<Record<string, Readonly<Record<string, string>>>> =
+      {
+        T1: { K: '000000', V: '000008' },
+        S2: { X: '000000', SUB: '000002', 'SUB-NR': '000002', B: '000006' },
+      };
+    /** DDIF_FIELDINFO_GET's row of a field, over RFC: its offset, and an output length for the raw field. */
+    const dfiesRow = (object: string, name: string): JsonObject => ({
+      LFIELDNAME: name,
+      OFFSET: OFFSETS[object]?.[name] ?? '',
+      OUTPUTLEN: name === 'B' ? '000008' : '',
+      INTTYPE: name === 'SUB' ? 'u' : '',
+      INTLEN: name === 'SUB' ? '000006' : '',
+    });
+    const offsetsOverRfc = () =>
+      fakeRfc(['DDIF_FIELDINFO_GET'], (_module, parameters) => {
+        const object = String(parameters.TABNAME ?? '');
+        const offsets = OFFSETS[object];
+        if (offsets === undefined) {
+          return {
+            error: {
+              message: 'rfc_call_failed: NOT_FOUND',
+              reason: 'rfc_call_failed',
+              key: 'NOT_FOUND',
+            },
+          };
+        }
+        return {
+          outputs: {
+            DFIES_TAB: Object.keys(offsets).map((name) =>
+              dfiesRow(object, name),
+            ),
+          },
+        };
+      });
+    /** The class's lines of a field: its facts in DFIES order, then its texts, empty where not given. */
+    const classField = (
+      name: string,
+      facts: Record<string, string>,
+      texts: Record<string, string> = {},
+    ): string[] => {
+      const order = [
+        'position',
+        'offset',
+        'domname',
+        'checktable',
+        'inttype',
+        'intlen',
+        'outputlen',
+        'datatype',
+        'leng',
+        'decimals',
+        'reftable',
+        'reffield',
+        'convexit',
+        'lowercase',
+        'keyflag',
+        'rollname',
+        'valexi',
+      ];
+      return [
+        `RFD:F${name};${order.map((fact) => facts[fact] ?? '').join(';')}`,
+        ...['T', 'S', 'M', 'L', 'H'].map(
+          (mark) => `RFD:${mark}${texts[mark] ?? ''}`,
+        ),
+      ];
+    };
+    /** The class's output where it reads only the offsets the tables lack. */
+    const OFFSET_OUTPUT = [
       'RFD:O0',
       'RFD:C0',
-      'RFD:FK;0001;000000;DOM_K;TCHECK;C;000008;000004;CHAR;000004;000000;;;ALPHA;;X;DE_K',
-      'RFD:SKey',
-      'RFD:MKey m',
-      'RFD:LKey long',
-      'RFD:HKey h',
-      'RFD:TKey',
-      'RFD:FV;0002;000008;DOM_V;;C;000002;000001;CHAR;000001;000000;;;;X;;DE_V',
-      'RFD:SVal',
-      'RFD:M',
-      'RFD:L',
-      'RFD:H',
-      'RFD:TValue',
-      'RFD:VA;;EQ;Active & on',
-      'RFD:VB;C;BT;Range',
+      ...Object.keys(OFFSETS.T1 ?? {}).flatMap((name) =>
+        classField(name, { offset: OFFSETS.T1?.[name] ?? '' }),
+      ),
       'RFD:O1',
       'RFD:C0',
-      'RFD:FX;0001;000000;;;C;000002;000001;CHAR;000001;000000;;;;;X;DE_X',
-      'RFD:S',
-      'RFD:M',
-      'RFD:L',
-      'RFD:H',
-      'RFD:TX text',
-      'RFD:O2',
-      'RFD:C1',
+      ...Object.keys(OFFSETS.S2 ?? {}).flatMap((name) =>
+        classField(name, {
+          offset: OFFSETS.S2?.[name] ?? '',
+          outputlen: name === 'B' ? '000008' : '',
+          inttype: name === 'SUB' ? 'u' : '',
+          intlen: name === 'SUB' ? '000006' : '',
+        }),
+      ),
       'RFD:END',
     ].join('\n');
 
-    it("each object's field list, read side by side with the helper class, gets the catalog's facts: offsets, domains, labels, fixed values", async () => {
-      const server = new WorkaroundServer(set, undefined, OUTPUT, undefined, {
+    /** What the routes before DDIF_FIELDINFO_GET give of each object: the list and the dictionary tables. */
+    const T1_FIELDS: JsonObject[] = [
+      {
+        name: 'K',
+        key: true,
+        data_element: 'DE_K',
+        type: 'char',
+        length: 4,
+        text: 'Key',
+        position: 1,
+        domain: 'DOM_K',
+        check_table: 'TCHECK',
+        internal_type: 'C',
+        internal_length: 8,
+        output_length: 4,
+        conversion_exit: 'ALPHA',
+        labels: {
+          short: 'Key',
+          medium: 'Key m',
+          long: 'Key long',
+          heading: 'Key h',
+        },
+      },
+      {
+        name: 'V',
+        data_element: 'DE_V',
+        type: 'char',
+        length: 1,
+        text: 'Value',
+        position: 2,
+        domain: 'DOM_V',
+        internal_type: 'C',
+        internal_length: 2,
+        output_length: 1,
+        lowercase: true,
+        labels: { short: 'Val' },
+        fixed_values: [
+          { low: 'A', text: 'Active & on' },
+          { low: 'B', high: 'C', text: 'Range' },
+        ],
+      },
+    ];
+    const S2_FIELDS: JsonObject[] = [
+      {
+        name: 'X',
+        key: true,
+        data_element: 'DE_X',
+        type: 'char',
+        length: 1,
+        text: 'X text',
+        position: 1,
+        internal_type: 'C',
+        internal_length: 2,
+        output_length: 1,
+      },
+      {
+        name: 'SUB',
+        data_element: 'ZSUB',
+        type: 'stru',
+        position: 2,
+      },
+      {
+        name: 'SUB-NR',
+        data_element: 'DE_NR',
+        type: 'numc',
+        length: 2,
+        text: 'Number',
+        position: 3,
+        level: 1,
+        domain: 'DOM_NR',
+        internal_type: 'N',
+        internal_length: 4,
+        output_length: 2,
+        labels: { medium: 'No.' },
+      },
+      {
+        name: 'B',
+        type: 'raw',
+        length: 4,
+        text: 'Bytes',
+        position: 4,
+        internal_type: 'X',
+        internal_length: 4,
+      },
+    ];
+    /** The same with what DDIF_FIELDINFO_GET adds: the offsets, and what the tables leave empty. */
+    const withOffsets = (object: string, fields: JsonObject[]) =>
+      fields.map((each) => {
+        const name = String(each.name);
+        const added: JsonObject = {
+          ...each,
+          offset: Number(OFFSETS[object]?.[name]),
+        };
+        if (name === 'B') added.output_length = 8;
+        if (name === 'SUB') {
+          added.internal_type = 'u';
+          added.internal_length = 6;
+        }
+        return added;
+      });
+    const DATA_WITH_OFFSETS = [
+      {
+        name: 'T1',
+        object_type: 'TABL/DT',
+        description: 'Table',
+        fields: withOffsets('T1', T1_FIELDS),
+      },
+      { name: 'S2', fields: withOffsets('S2', S2_FIELDS) },
+    ];
+    const LIST_FAILED = `the field list: ${FIELDS_TOOL[set]}: not found`;
+    const ZNONE_MISSING = `no active table, structure or view of this name: ${LIST_FAILED}; DD03L holds no active field of it`;
+    /** The summary's objects, with the routes each was read by beyond the tables. */
+    const summaryObjects = (route: string | undefined) => [
+      {
+        name: 'T1',
+        kind: 'TABL/DT',
+        description: 'Table',
+        fields: 2,
+        routes: ['adt', 'sql', ...(route === undefined ? [] : [route])],
+      },
+      {
+        name: 'S2',
+        fields: 4,
+        routes: ['sql', ...(route === undefined ? [] : [route])],
+      },
+      { name: 'ZNONE', missing: ZNONE_MISSING },
+    ];
+    const UNREAD_KIND = {
+      object: 'S2',
+      what: 'the kind and the description',
+      why: LIST_FAILED,
+    };
+    const UNREAD_ZNONE = {
+      object: 'ZNONE',
+      what: 'the object',
+      why: ZNONE_MISSING,
+    };
+    const ARGS = { objects: ['t1', 'S2', 'ZNONE'], language: 'e' };
+    const server = () =>
+      new WorkaroundServer(set, undefined, OFFSET_OUTPUT, tables(), {
         T1: LIST,
       });
-      const answer = answerObject(
-        await runStored(
-          code(),
-          { objects: ['t1', 'S2', 'ZNONE'], language: 'e' },
-          server,
+
+    it('every route in its order, each for what the ones before did not give: the lists by ADT, the dictionary facts by SQL, the offsets over RFC; no class, nothing stored', async () => {
+      const fake = server();
+      const rfc = offsetsOverRfc();
+      const answer = objectOf(
+        await runScript(code(), ARGS, fake, undefined, { rfc }),
+      );
+      assert.deepEqual(Object.keys(answer), ['summary', 'data']);
+      assert.deepEqual(answer.summary, {
+        unread: [UNREAD_KIND, UNREAD_ZNONE],
+        objects: summaryObjects('rfc'),
+      });
+      assert.deepEqual(answer.data, DATA_WITH_OFFSETS);
+      // One read per object by ADT, two SQL reads for every object together, one RFC call per object found.
+      assert.equal(
+        fake.calls.filter((each) => each.name === FIELDS_TOOL[set]).length,
+        3,
+      );
+      assert.equal(fake.statements.length, 2);
+      assert.ok(
+        fake.statements.every((statement) =>
+          statement.includes("tabname IN ( 'T1', 'S2', 'ZNONE' )"),
+        ),
+        fake.statements.join('\n'),
+      );
+      assert.ok(
+        fake.statements.some((statement) =>
+          statement.includes("t~ddlanguage = 'E'"),
         ),
       );
-      const className = String(answer.class_name);
+      assert.deepEqual(rfc.calls, [
+        {
+          module: 'DDIF_FIELDINFO_GET',
+          parameters: {
+            TABNAME: 'T1',
+            ALL_TYPES: 'X',
+            DO_NOT_WRITE: 'X',
+            LANGU: 'E',
+          },
+        },
+        {
+          module: 'DDIF_FIELDINFO_GET',
+          parameters: {
+            TABNAME: 'S2',
+            ALL_TYPES: 'X',
+            DO_NOT_WRITE: 'X',
+            LANGU: 'E',
+          },
+        },
+      ]);
+      assert.deepEqual(classSteps(fake), []);
+      assert.equal(
+        fake.calls.some((each) => each.name === 'WriteResource'),
+        false,
+      );
+    });
+
+    it('without RFC, the offsets of every object in one helper class with ALL_TYPES, which is deleted; the tables give the rest', async () => {
+      const fake = server();
+      const answer = objectOf(await runScript(code(), ARGS, fake));
+      const summary = objectOf(answer.summary);
+      const className = String(summary.class_name);
       assert.ok(
         className.startsWith('ZCL_TMP_RFD_') && className.length === 20,
         className,
       );
-      assert.deepEqual(listOf(answer, 'objects'), [
+      assert.deepEqual(summary, {
+        unread: [UNREAD_KIND, UNREAD_ZNONE],
+        objects: summaryObjects('temporary-class'),
+        class_name: className,
+        deleted: true,
+      });
+      assert.deepEqual(answer.data, DATA_WITH_OFFSETS);
+      const source = fake.sources[0] ?? '';
+      for (const fragment of [
+        "EXPORTING tabname = object langu = language all_types = 'X' do_not_write = 'X'",
+        "catalog_of( object = 'T1' with_values = abap_false out = out ).",
+        "catalog_of( object = 'S2' with_values = abap_false out = out ).",
+        "DATA language TYPE sy-langu VALUE 'E'.",
+      ]) {
+        assert.ok(source.includes(fragment), fragment);
+      }
+      // An object the tables and the list prove absent is not asked for.
+      assert.equal(source.includes('ZNONE'), false);
+      shortLines(fake);
+      assert.deepEqual(classSteps(fake), [
+        step.create,
+        step.update,
+        step.activate,
+        step.run,
+        step.delete,
+      ]);
+    });
+
+    it('with neither RFC nor temporary objects, what ADT and SQL read is answered and the offsets are said first as unread, with why and how; nothing is created', async () => {
+      const fake = server();
+      const answer = objectOf(
+        await runScript(code(), ARGS, fake, undefined, {
+          temporary: NO_TEMPORARY,
+        }),
+      );
+      const summary = objectOf(answer.summary);
+      assert.equal(Object.keys(summary)[0], 'unread');
+      const why =
+        "no table holds them; DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; a temporary helper class: the server allows no temporary objects";
+      const how =
+        'an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET, or start the server with --allow-temporary-objects';
+      assert.deepEqual(summary, {
+        unread: [
+          { object: 'T1', what: 'the offsets', why, how },
+          UNREAD_KIND,
+          { object: 'S2', what: 'the offsets', why, how },
+          {
+            object: 'S2',
+            what: 'the output length of the fields typed without a data element (B)',
+            why: why.replace('no table holds them', 'no table holds it'),
+            how,
+          },
+          UNREAD_ZNONE,
+        ],
+        objects: summaryObjects(undefined),
+      });
+      assert.deepEqual(answer.data, [
+        {
+          name: 'T1',
+          object_type: 'TABL/DT',
+          description: 'Table',
+          fields: T1_FIELDS,
+        },
+        { name: 'S2', fields: S2_FIELDS },
+      ]);
+      assert.deepEqual(classSteps(fake), []);
+    });
+
+    it('without the SQL read, the catalog and the fixed values from DDIF_FIELDINFO_GET in the helper class; a refused object is named with its exception, never as absent', async () => {
+      const output = [
+        'RFD:O0',
+        'RFD:C0',
+        ...classField(
+          'K',
+          {
+            position: '0001',
+            offset: '000000',
+            domname: 'DOM_K',
+            inttype: 'C',
+            intlen: '000008',
+            outputlen: '000004',
+            datatype: 'CHAR',
+            leng: '000004',
+            keyflag: 'X',
+            rollname: 'DE_K',
+          },
+          { T: 'Key', S: 'Key', M: 'Key m', L: 'Key long', H: 'Key h' },
+        ),
+        ...classField(
+          'V',
+          {
+            position: '0002',
+            offset: '000008',
+            domname: 'DOM_V',
+            inttype: 'C',
+            intlen: '000002',
+            outputlen: '000001',
+            lowercase: 'X',
+            rollname: 'DE_V',
+            valexi: 'X',
+          },
+          { T: 'Value', S: 'Val' },
+        ),
+        'RFD:VA',
+        'RFD:W',
+        'RFD:XActive; & on',
+        'RFD:VB;1',
+        'RFD:WC',
+        'RFD:XRange',
+        'RFD:O1',
+        'RFD:C0',
+        ...classField(
+          'X',
+          {
+            position: '0001',
+            offset: '000000',
+            inttype: 'C',
+            intlen: '000002',
+            outputlen: '000001',
+            datatype: 'CHAR',
+            leng: '000001',
+            keyflag: 'X',
+            rollname: 'DE_X',
+          },
+          { T: 'X text' },
+        ),
+        ...classField('SUB', {
+          position: '0002',
+          offset: '000002',
+          inttype: 'u',
+          intlen: '000006',
+          datatype: 'STRU',
+          rollname: 'ZSUB',
+        }),
+        ...classField('SUB-NR', {
+          position: '0003',
+          offset: '000002',
+          inttype: 'N',
+          intlen: '000004',
+          datatype: 'NUMC',
+          leng: '000002',
+          rollname: 'DE_NR',
+        }),
+        'RFD:O2',
+        'RFD:C1',
+        'RFD:END',
+      ].join('\n');
+      const fake = new WorkaroundServer(set, undefined, output, undefined, {
+        T1: LIST,
+      });
+      const answer = objectOf(
+        await runScript(code(), { objects: ['T1', 'S2', 'ZNONE'] }, fake),
+      );
+      const summary = objectOf(answer.summary);
+      const notServed = `${step.sql}: ${step.sql}: not served`;
+      assert.deepEqual(summary.unread, [
+        UNREAD_KIND,
+        {
+          object: 'ZNONE',
+          what: 'the object',
+          why: `not read: ${LIST_FAILED}; the dictionary tables: ${notServed}; DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; DDIF_FIELDINFO_GET in the helper class raised NOT_FOUND`,
+          how: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow DD03L, DD03T, DD04L, DD04T, DD07L and DD07T), or an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET',
+        },
+      ]);
+      assert.equal(JSON.stringify(answer).includes('no such'), false);
+      assert.deepEqual(answer.data, [
         {
           name: 'T1',
           object_type: 'TABL/DT',
           description: 'Table',
           fields: [
             {
-              name: 'K',
-              key: true,
-              data_element: 'DE_K',
-              type: 'char',
-              length: 4,
-              text: 'Key',
+              ...LIST.fields[0],
               position: 1,
               offset: 0,
               domain: 'DOM_K',
-              check_table: 'TCHECK',
               internal_type: 'C',
               internal_length: 8,
               output_length: 4,
-              conversion_exit: 'ALPHA',
               labels: {
                 short: 'Key',
                 medium: 'Key m',
@@ -3323,11 +3876,7 @@ for (const set of SETS) {
               },
             },
             {
-              name: 'V',
-              data_element: 'DE_V',
-              type: 'char',
-              length: 1,
-              text: 'Value',
+              ...LIST.fields[1],
               position: 2,
               offset: 8,
               domain: 'DOM_V',
@@ -3337,21 +3886,20 @@ for (const set of SETS) {
               lowercase: true,
               labels: { short: 'Val' },
               fixed_values: [
-                { low: 'A', text: 'Active & on' },
-                { low: 'B', high: 'C', text: 'Range' },
+                { low: 'A', text: 'Active; & on' },
+                { low: 'B;1', high: 'C', text: 'Range' },
               ],
             },
           ],
         },
         {
           name: 'S2',
-          unread: [`the field list: ${FIELDS_TOOL[set]}: not found`],
           fields: [
             {
               name: 'X',
               key: true,
               data_element: 'DE_X',
-              type: 'CHAR',
+              type: 'char',
               length: 1,
               text: 'X text',
               position: 1,
@@ -3360,116 +3908,282 @@ for (const set of SETS) {
               internal_length: 2,
               output_length: 1,
             },
+            {
+              name: 'SUB',
+              data_element: 'ZSUB',
+              type: 'stru',
+              position: 2,
+              offset: 2,
+              internal_type: 'u',
+              internal_length: 6,
+            },
+            {
+              name: 'SUB-NR',
+              data_element: 'DE_NR',
+              type: 'numc',
+              length: 2,
+              position: 3,
+              offset: 2,
+              internal_type: 'N',
+              internal_length: 4,
+              level: 1,
+            },
           ],
         },
-        {
-          name: 'ZNONE',
-          missing: 'no such table, structure or view, or it is not active',
-          unread: [`the field list: ${FIELDS_TOOL[set]}: not found`],
-        },
       ]);
-      // The lists on keys of their own, the class on key 0.
-      const reads = server.calls.filter(
-        (call) => call.name === FIELDS_TOOL[set],
-      );
-      assert.equal(reads.length, 3);
-      assert.ok(reads.every((call) => call.session >= 1));
-      const classCalls = server.calls.filter(
-        (call) =>
-          call.name !== FIELDS_TOOL[set] && call.name !== 'WriteResource',
-      );
-      assert.ok(classCalls.every((call) => call.session === 0));
+      // The language is the logon language; fixed values are read for each object.
+      const source = fake.sources[0] ?? '';
+      assert.ok(source.includes("DATA language TYPE sy-langu VALUE ''."));
       assert.ok(
-        overlapOnDistinctKeys(server.calls),
-        'the lists are read while the class runs',
+        source.includes(
+          "catalog_of( object = 'ZNONE' with_values = abap_true out = out ).",
+        ),
       );
-      if (set === 'compact') {
-        assert.equal(field(reads[0]?.args ?? null, 'part'), 'fields');
-      }
-      const source = server.sources[0] ?? '';
-      assert.equal(source.split("do_not_write = 'X'").length - 1, 2);
-      for (const fragment of [
-        "CALL FUNCTION 'DDIF_FIELDINFO_GET'",
-        "catalog_of( object = 'T1' out = out ).",
-        "DATA language TYPE sy-langu VALUE 'E'.",
-        'lfieldname = field-lfieldname',
-      ]) {
-        assert.ok(source.includes(fragment), fragment);
-      }
-      shortLines(server);
-      assert.deepEqual(classSteps(server), [
-        step.create,
-        step.update,
-        step.activate,
-        step.run,
-        step.delete,
-      ]);
+      assert.ok(source.includes('lfieldname = field-lfieldname'), source);
     });
 
-    it('the half that failed is named and the good half kept: a list without its catalog, a field whose fixed values were not read', async () => {
-      const withoutCatalog = new WorkaroundServer(
+    it('without language, the logon language is the one DD04T holds the lists’ texts in; where several hold them, the labels go on to DDIF_FIELDINFO_GET, its fixed values read field by field', async () => {
+      const found = new WorkaroundServer(
         set,
         undefined,
-        'RFD:O0\nRFD:C2\nRFD:END',
-        undefined,
+        '',
+        tables([
+          { ROLLNAME: 'DE_K', DDLANGUAGE: 'E' },
+          { ROLLNAME: 'DE_K', DDLANGUAGE: 'D' },
+          { ROLLNAME: 'DE_V', DDLANGUAGE: 'E' },
+        ]),
         { T1: LIST },
       );
-      const listed = answerObject(
-        await runStored(code(), { objects: ['T1'] }, withoutCatalog),
+      const rfc = offsetsOverRfc();
+      const answer = objectOf(
+        await runScript(code(), { objects: ['T1'] }, found, undefined, {
+          rfc,
+        }),
       );
-      assert.deepEqual(listed.objects, [
+      assert.ok(
+        found.statements[0]?.includes(
+          "( rollname = 'DE_K' AND ddtext = 'Key' ) OR ( rollname = 'DE_V' AND ddtext = 'Value' )",
+        ),
+        found.statements[0],
+      );
+      const joined = (statements: string[]) =>
+        statements.find((statement) =>
+          statement.includes('FROM dd03l AS f LEFT OUTER JOIN dd04l'),
+        ) ?? '';
+      assert.ok(joined(found.statements).includes("t~ddlanguage = 'E'"));
+      assert.equal(rfc.calls.length, 1);
+      assert.equal(rfc.calls[0]?.parameters.LANGU, undefined);
+      assert.deepEqual(answer.data, [DATA_WITH_OFFSETS[0]]);
+
+      const several = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        tables([
+          { ROLLNAME: 'DE_K', DDLANGUAGE: 'E' },
+          { ROLLNAME: 'DE_K', DDLANGUAGE: 'D' },
+          { ROLLNAME: 'DE_V', DDLANGUAGE: 'E' },
+          { ROLLNAME: 'DE_V', DDLANGUAGE: 'D' },
+        ]),
+        { T1: LIST },
+      );
+      const fieldByField = fakeRfc(['DDIF_FIELDINFO_GET'], (_m, parameters) =>
+        parameters.LFIELDNAME === 'V'
+          ? {
+              outputs: {
+                FIXED_VALUES: [{ LOW: 'A', HIGH: '', DDTEXT: 'Aktiv' }],
+              },
+            }
+          : {
+              outputs: {
+                DFIES_TAB: [
+                  { ...dfiesRow('T1', 'K'), SCRTEXT_S: 'Schl' },
+                  { ...dfiesRow('T1', 'V'), VALEXI: 'X', SCRTEXT_S: 'Wert' },
+                ],
+              },
+            },
+      );
+      const read = objectOf(
+        await runScript(code(), { objects: ['T1'] }, several, undefined, {
+          rfc: fieldByField,
+        }),
+      );
+      // No label from the tables without a language; DDIF_FIELDINFO_GET's in the logon language.
+      assert.equal(joined(several.statements).includes('dd04t'), false);
+      assert.deepEqual(
+        fieldByField.calls.map((each) => each.parameters.LFIELDNAME),
+        [undefined, 'V'],
+      );
+      const fields = objectsOf(objectOf(objectsOf(read.data)[0]).fields);
+      assert.deepEqual(fields[0]?.labels, { short: 'Schl' });
+      assert.deepEqual(fields[1]?.fixed_values, [{ low: 'A', text: 'Aktiv' }]);
+      assert.equal(objectOf(read.summary).unread, undefined);
+
+      // With no route after the tables, the labels are said unread, with why and how.
+      const alone = objectOf(
+        await runScript(
+          code(),
+          { objects: ['T1'] },
+          new WorkaroundServer(
+            set,
+            undefined,
+            '',
+            tables([
+              { ROLLNAME: 'DE_K', DDLANGUAGE: 'E' },
+              { ROLLNAME: 'DE_K', DDLANGUAGE: 'D' },
+              { ROLLNAME: 'DE_V', DDLANGUAGE: 'E' },
+              { ROLLNAME: 'DE_V', DDLANGUAGE: 'D' },
+            ]),
+            { T1: LIST },
+          ),
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      const labels = objectsOf(objectOf(alone.summary).unread).find(
+        (each) => each.what === 'the labels and the fixed value texts',
+      );
+      assert.ok(labels !== undefined, JSON.stringify(alone.summary));
+      assert.ok(
+        String(labels.why).startsWith(
+          'the SQL read cannot tell the logon language: the field list texts are in DD04T in several languages (E, D)',
+        ),
+        String(labels.why),
+      );
+      assert.ok(String(labels.how).startsWith('give language, or '));
+    });
+
+    it('a refusal of one route leaves the rest read: DDIF_FIELDINFO_GET refusing an object over RFC sends it on to the class; a failed class step is said, the class deleted', async () => {
+      const refusing = fakeRfc(['DDIF_FIELDINFO_GET'], () => ({
+        error: {
+          message: 'rfc_call_failed: NOT_FOUND',
+          reason: 'rfc_call_failed',
+          key: 'NOT_FOUND',
+        },
+      }));
+      const fake = new WorkaroundServer(
+        set,
+        'activate',
+        OFFSET_OUTPUT,
+        tables(),
+        { T1: LIST },
+      );
+      const answer = objectOf(
+        await runScript(
+          code(),
+          { objects: ['T1'], language: 'E' },
+          fake,
+          undefined,
+          {
+            rfc: refusing,
+          },
+        ),
+      );
+      const summary = objectOf(answer.summary);
+      const className = String(summary.class_name);
+      const [offsets] = objectsOf(summary.unread);
+      assert.equal(offsets?.what, 'the offsets');
+      assert.equal(
+        offsets?.why,
+        `no table holds them; DDIF_FIELDINFO_GET over RFC failed (NOT_FOUND): rfc_call_failed: NOT_FOUND; the helper class failed: ${step.activate}: syntax error; the helper class ${className} was deleted`,
+      );
+      assert.equal(offsets?.how, undefined);
+      assert.equal(summary.deleted, true);
+      assert.deepEqual(answer.data, [
         {
           name: 'T1',
           object_type: 'TABL/DT',
           description: 'Table',
-          unread: ['the catalog: DDIF_FIELDINFO_GET failed (internal error)'],
-          fields: LIST.fields,
+          fields: T1_FIELDS,
         },
       ]);
-      const withoutValues = new WorkaroundServer(
-        set,
-        undefined,
-        OUTPUT.replace('RFD:VA;;EQ;Active & on\nRFD:VB;C;BT;Range', 'RFD:N2'),
-        undefined,
-        { T1: LIST },
-      );
-      const read = answerObject(
-        await runStored(
-          code(),
-          { objects: ['T1', 'S2', 'ZNONE'] },
-          withoutValues,
-        ),
-      );
-      const first = objectsOf(
-        objectOf(objectsOf(read.objects as JsonValue)[0]).fields,
-      );
-      assert.equal(first[0]?.fixed_values_unread, undefined);
-      assert.equal(
-        first[1]?.fixed_values_unread,
-        'DDIF_FIELDINFO_GET failed (internal error)',
-      );
-      assert.equal(first[1]?.fixed_values, undefined);
-      const source = withoutValues.sources[0] ?? '';
-      assert.ok(source.includes('RFD:N{ sy-subrc }'), source);
+      assert.equal(classSteps(fake).at(-1), step.delete);
     });
 
-    it('a failed step deletes the class and says so; what it cannot take is refused before any call', async () => {
-      const failing = new WorkaroundServer(set, 'activate', OUTPUT, undefined, {
-        T1: LIST,
-      });
-      await assert.rejects(
-        runStored(code(), { objects: ['T1'] }, failing),
-        /syntax error.*the helper class ZCL_TMP_RFD_[0-9A-F]{8} was deleted/,
+    it('a deletion that fails loses nothing: the answer is whole, with the class left and why', async () => {
+      const fake = new WorkaroundServer(
+        set,
+        'delete',
+        OFFSET_OUTPUT,
+        tables(),
+        { T1: LIST },
       );
+      const answer = objectOf(await runScript(code(), ARGS, fake));
+      const summary = objectOf(answer.summary);
+      assert.equal(summary.deleted, false);
+      assert.equal(
+        summary.delete_failed,
+        `${step.delete}: locked by another user`,
+      );
+      const created = fake.calls.find((each) => each.name === step.create);
+      assert.equal(
+        summary.class_name,
+        field(created?.args ?? null, 'class_name'),
+      );
+      assert.deepEqual(answer.data, DATA_WITH_OFFSETS);
+    });
+
+    it('where DD07L is refused, the fixed values come field by field over RFC; the rest of the tables is kept', async () => {
+      class NoValues extends WorkaroundServer {
+        override async answer(
+          name: string,
+          args: JsonValue,
+        ): Promise<McpResult> {
+          const statement = field(args, 'sql_query') ?? '';
+          if (name === step.sql && statement.includes('dd07l')) {
+            this.statements.push(statement);
+            return refused('DD07L is not an allowed table');
+          }
+          return super.answer(name, args);
+        }
+      }
+      const fake = new NoValues(set, undefined, '', tables(), { T1: LIST });
+      const rfc = fakeRfc(['DDIF_FIELDINFO_GET'], (_m, parameters) =>
+        parameters.LFIELDNAME === 'V'
+          ? {
+              outputs: {
+                FIXED_VALUES: [
+                  { LOW: 'A', HIGH: '', DDTEXT: 'Active & on' },
+                  { LOW: 'B', HIGH: 'C', DDTEXT: 'Range' },
+                ],
+              },
+            }
+          : {
+              outputs: {
+                DFIES_TAB: [
+                  dfiesRow('T1', 'K'),
+                  { ...dfiesRow('T1', 'V'), VALEXI: 'X' },
+                ],
+              },
+            },
+      );
+      const answer = objectOf(
+        await runScript(
+          code(),
+          { objects: ['T1'], language: 'E' },
+          fake,
+          undefined,
+          { rfc },
+        ),
+      );
+      assert.equal(objectOf(answer.summary).unread, undefined);
+      assert.deepEqual(answer.data, [DATA_WITH_OFFSETS[0]]);
+      assert.deepEqual(
+        rfc.calls.map((each) => each.parameters.LFIELDNAME),
+        [undefined, 'V'],
+      );
+    });
+
+    it('what it cannot take is refused before any call', async () => {
       const refusals: Array<[JsonObject, RegExp]> = [
         [{ objects: [] }, /at least one/],
         [{ objects: ['A-B'] }, /must be a table, structure or view name/],
         [{ objects: ['T1'], language: 'EN' }, /language must be/],
       ];
       for (const [args, words] of refusals) {
-        const server = new WorkaroundServer(set, undefined, '', undefined);
-        await assert.rejects(runStored(code(), args, server), words);
-        assert.deepEqual(server.calls, []);
+        const fake = new WorkaroundServer(set, undefined, '', undefined);
+        await assert.rejects(runScript(code(), args, fake), words);
+        assert.deepEqual(fake.calls, []);
       }
     });
   });
@@ -3947,11 +4661,6 @@ const CLASS_RUNS: ReadonlyArray<{
     args: { object: 'ZOBJ' },
     output:
       'RAL:H00000000000000000042;20261214;052036;000000;DEV;ZOBJ;SUB;SE38;ZPROG;EXT\nRAL:END',
-  },
-  {
-    script: 'read-field-catalog',
-    args: { objects: ['T1'] },
-    output: 'RFD:O0\nRFD:C0\nRFD:END',
   },
   {
     script: 'read-transport-keys',
@@ -4783,7 +5492,6 @@ const SOME_ARGS: Readonly<Record<string, JsonObject>> = {
     language: 'E',
     documents: [{ id: 'DE', object: 'ZDTEL' }],
   },
-  'read-field-catalog': { objects: ['ZTAB'] },
   'read-sapscript-texts': {
     texts: [{ object: 'TEXT', name: 'ZTEXT', id: 'ST', language: 'E' }],
   },

@@ -1,11 +1,11 @@
 /**
  * @script read-field-catalog
- * @description Reads the field catalog ADT leaves out of a field list — offsets, domains,
- * labels, fixed values — of tables, structures and views; stores each in a
- * session resource, returns the index.
+ * @description Reads the field catalog of tables, structures and views — each field's offset,
+ * domain, labels and fixed values beside its list facts —; returns { summary, data }, what was
+ * not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RFD_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. A field's fixed values come from a second call for that field. An object whose field list is unread keeps the catalog's own facts, and one whose catalog SAP refuses keeps its list.",
+ *   "description": "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of HandlerGet (part fields). Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by HandlerGet (part fields), read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The tables, structures or database views."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."}
@@ -14,140 +14,66 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values?, fixed_values_unread? }], includes?, unread? } or { name, missing, unread? }], class_name, deleted, delete_failed? }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has neither; unread names the half of an object that was not read, the field list or the catalog, with why, its fields then holding the facts of the other; fixed_values_unread says why a field that has fixed values is without them; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { object, what, why, how? }: what was not read of that object, why, and how to get it (the option or configuration that opens a route); then objects, each { name, kind?, description?, fields, routes } (fields the number of fields in data, routes the routes that gave it something: adt, sql, rfc, temporary-class) or { name, missing } for an object none of the routes found; and class_name, deleted and delete_failed? where a helper class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: per object found, { name, object_type?, description?, fields, includes? }, each field { name, key?, data_element?, type?, length?, decimals?, text?, level?, position?, offset?, domain?, check_table?, internal_type?, internal_length?, output_length?, reference?, conversion_exit?, lowercase?, labels?, fixed_values? } in the list's order, a component of a substructure right after it, named PARENT-COMPONENT with its level; labels { short?, medium?, long?, heading? }; fixed values each { low, high?, text? }. A fact is absent where its object's unread names it, or where the dictionary holds none for the field.",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"}
+ *     "summary": {"type": "object"},
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored", "class_name", "deleted"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.
+ * @calls HandlerGet
+ * @calls [HandlerGetData]
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
  * @calls [HandlerProfileRun]
  * @calls [HandlerDelete]
- * @calls [HandlerGet]
- * @calls WriteResource
- * @route helper-class: temporary-class
+ * @rfc [DDIF_FIELDINFO_GET]
+ * @route sql: tool HandlerGet, tool HandlerGetData; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values
+ * @route rfc: tool HandlerGet, rfc DDIF_FIELDINFO_GET; when the offsets, and what the SQL read leaves open
+ * @route temporary-class: tool HandlerGet, temporary-class; when the offsets, and what the routes before it leave open
+ * @tables DD03L, DD03T, DD04L, DD04T, DD07L, DD07T
  * @kind onprem
  * @set compact
  * @group workaround
  */
 
-// ---- the answer ------------------------------------------------------------
+// ---- the tools of this set ---------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-field-catalog';
-
-/** The units the result is stored in: one object's field catalog, each. */
-const UNITS = {
-  objects: {
-    list: true,
-    unit: (object) => object.name,
-    holds: (object) => `the field catalog of ${object.name}: ${object.fields === undefined ? `missing, ${oneLine(object.missing ?? 'not read')}` : `${object.fields.length} fields${object.unread === undefined ? '' : `, not read: ${oneLine(object.unread.join('; '))}`}`}`,
+/** The tools this script calls, by what it does with them: the one place core and compact differ. */
+const TOOLS = {
+  fields: (name) => ['HandlerGet', { object_type: 'TABLE', table_name: name, part: 'fields' }],
+  sql: (statement, rows) => ['HandlerGetData', { sql_query: statement, max_rows: rows, detail: 'medium' }],
+  create: (className, pkg, description) => ['HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, final: true }],
+  /** Writes the class's source under a lock it takes and releases (HandlerUpdate takes a lock handle). */
+  write: async (className, source) => {
+    const locked = await call(['HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className }]);
+    const unlock = ['HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: locked.lock_handle }];
+    let failure;
+    try {
+      await call(['HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: locked.lock_handle }]);
+    } catch (error) {
+      failure = error;
+    }
+    try {
+      await call(unlock);
+    } catch (error) {
+      // A failed write is told before a failed release.
+      if (failure === undefined) throw error;
+    }
+    if (failure !== undefined) throw failure;
   },
+  activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
+  run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
+  remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
 };
 
-/**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of `UNITS` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
- * the helper class). A unit the store refuses alone is named in `refused`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
- */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), `${SCRIPT} / ${unit.holds}`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: `Stored in ${entries.length - refused.length + parts.length} resources of this session; read ${parts[0].uri} first.`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: ReadResource the ones you need` })),
-  };
-}
+/** The SQL read, as the answer names it. */
+const SQL_TOOL = 'HandlerGetData';
 
-/**
- * Writes the index of `entries` with `head` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each `{ uri, holds }`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : `units ${first + 1} to ${last}`;
-  const holds = `the index of ${SCRIPT}'s result, ${span}: each unit with what it holds and the URI of its resource, or why the store refused it`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), `${SCRIPT} / ${holds}`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(`WriteResource refused the index of ${SCRIPT}'s result: ${written.refused}`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes `text` as a session resource: `{ uri }`, or `{ refused }` with the
- * store's words when the store refuses it for its bound of one resource
- * (`resource_too_large`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(`WriteResource: ${words}`);
-}
-
-/** `text` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\r').join(' ').split('\n').join(' ');
-}
+// ---- the request ---------------------------------------------------------------
 
 /** Whether `text` holds only upper-case letters, digits, `_` and `/`, and is not empty. */
 function plainName(text) {
@@ -173,23 +99,15 @@ if (args.language !== undefined) {
   if (language.length !== 1 || language === "'" || language < ' ') throw new Error('language must be a one-letter SAP language key (E, D, …)');
 }
 
-/**
- * Where and under which name a temporary helper class may be created: the
- * server's rule (`--allow-temporary-objects`), as `mcp.temporaryObjects`
- * tells it. Without the permission no class is created.
- */
+/** Where and under which name a temporary helper class may be created: the server's rule (`mcp.temporaryObjects`). */
 const temporary = mcp.temporaryObjects;
 
-/** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+/** The module that reads the catalog, over RFC or inside the helper class. */
+const MODULE = 'DDIF_FIELDINFO_GET';
 
-/** Whether `module` can be called here: an RFC destination whose allow list holds it. */
-const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+/** Whether the module can be called over RFC here: an RFC destination whose allow list holds it. */
+const overRfc = mcp.rfc.connected && mcp.rfc.modules.includes(MODULE);
 
-/** The error of a read with no way here: what it needs, and each way it could take. */
-function lacking(need, ways) {
-  return new Error(`${need}: this read needs ${ways.join(', or ')}; none is there, so nothing was read and nothing was created`);
-}
 const parallel = mcp.parallelCalls;
 
 // ---- calls -----------------------------------------------------------------
@@ -201,8 +119,18 @@ function textOf(answer) {
     .join('\n');
 }
 
+/** `text` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\r').join(' ').split('\n').join(' ').trim();
+}
+
+/** The words of an error. */
+function wordsOf(error) {
+  return oneLine(error?.message ?? error);
+}
+
 /** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
-async function call(tool, input, key) {
+async function call([tool, input], key) {
   const answer = await mcp.call(tool, input, { session: key ?? 0 });
   if (answer.isError) throw new Error(`${tool}: ${textOf(answer)}`);
   const structured = answer.structuredContent?.answer;
@@ -214,7 +142,305 @@ async function call(tool, input, key) {
   return text.startsWith('{') ? JSON.parse(text) : { output: text };
 }
 
-// ---- the helper class --------------------------------------------------------
+// ---- the SQL read ----------------------------------------------------------------
+
+/** The largest row count SAP's SQL read accepts. */
+const MOST_ROWS = 2147483646;
+
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: oneLine(words) });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
+/**
+ * The rows of an SQL read, or `refused` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for `expected`
+ * rows and, when SAP counts more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows takes
+ * nothing away. Where no read shows the rows are all there are,
+ * `incomplete` says so, `what` naming what was read.
+ */
+async function sqlRows(statement, expected, key, what) {
+  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
+  for (;;) {
+    const [tool, input] = TOOLS.sql(statement, rows);
+    const table = tableOf(await mcp.call(tool, input, { session: key }));
+    if (table.refused !== undefined && best === undefined) return { refused: table.refused };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? `${best.length} of the ${highest} rows SAP counts were read` : `only the first ${best.length} rows were read`;
+      const refusal = table.refused === undefined ? '' : `; the read of the rest was refused: ${table.refused}`;
+      return { rows: best, incomplete: `${what}: ${of}${refusal}` };
+    }
+    rows = all;
+  }
+}
+
+/** A field of an SQL row, as text without its trailing blanks. */
+function cell(row, name) {
+  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
+}
+
+/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => `'${String(text).split("'").join("''")}'`;
+
+/** The objects as an SQL list. */
+const objectList = `( ${names.map(literal).join(', ')} )`;
+
+// ---- the facts of a field ---------------------------------------------------------
+
+/** A NUMC fact as a number. */
+function numberOf(text) {
+  return Number(String(text ?? '').trim() || '0');
+}
+
+/** The labels of a field from its texts, each left out when empty; undefined when none. */
+function labelsOf(short, medium, long, heading) {
+  const labels = {};
+  for (const [name, text] of [['short', short], ['medium', medium], ['long', long], ['heading', heading]]) {
+    const label = String(text ?? '').trimEnd();
+    if (label !== '') labels[name] = label;
+  }
+  return Object.keys(labels).length === 0 ? undefined : labels;
+}
+
+/**
+ * The catalog facts of a field, as the answer names them, from the
+ * dictionary's own names (`position`, `offset`, `domname`, …): a fact SAP
+ * leaves empty is left out. `own` adds the list facts too, for a field no
+ * field list named.
+ */
+function factsOf(raw, own) {
+  const text = (name) => String(raw[name] ?? '').trim();
+  const facts = {};
+  if (own) {
+    if (text('keyflag') === 'X') facts.key = true;
+    if (text('rollname') !== '') facts.data_element = text('rollname');
+    if (text('datatype') !== '') facts.type = text('datatype').toLowerCase();
+    if (numberOf(text('leng')) > 0) facts.length = numberOf(text('leng'));
+    if (numberOf(text('decimals')) > 0) facts.decimals = numberOf(text('decimals'));
+    if (text('fieldtext') !== '') facts.text = String(raw.fieldtext).trimEnd();
+  }
+  if (text('position') !== '') facts.position = numberOf(text('position'));
+  if (raw.offset !== undefined && text('offset') !== '') facts.offset = numberOf(text('offset'));
+  if (text('domname') !== '') facts.domain = text('domname');
+  if (text('checktable') !== '') facts.check_table = text('checktable');
+  // A substructure's internal type and length are DDIF_FIELDINFO_GET's (DD03L leaves them empty).
+  if (text('inttype') !== '') {
+    facts.internal_type = text('inttype');
+    facts.internal_length = numberOf(text('intlen'));
+  }
+  if (text('outputlen') !== '') facts.output_length = numberOf(text('outputlen'));
+  if (text('reftable') !== '') facts.reference = text('reffield') === '' ? text('reftable') : `${text('reftable')}-${text('reffield')}`;
+  if (text('convexit') !== '') facts.conversion_exit = text('convexit');
+  if (text('lowercase') === 'X') facts.lowercase = true;
+  const labels = labelsOf(raw.scrtext_s, raw.scrtext_m, raw.scrtext_l, raw.reptext);
+  if (labels !== undefined) facts.labels = labels;
+  return facts;
+}
+
+// ---- route 1: the field lists (ADT) -----------------------------------------------
+
+/** Each object's field list, or why it was not read: one read per object, side by side. */
+async function fieldLists() {
+  const lists = new Array(names.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < names.length) {
+      const at = next;
+      next += 1;
+      try {
+        lists[at] = { list: await call(TOOLS.fields(names[at]), key) };
+      } catch (error) {
+        lists[at] = { failed: wordsOf(error) };
+      }
+    }
+  };
+  const running = [];
+  for (let key = 0; key < Math.min(parallel, names.length); key += 1) running.push(lane(key));
+  await Promise.all(running);
+  return lists;
+}
+
+// ---- route 2: the dictionary tables (SQL) -------------------------------------------
+
+/**
+ * The logon language, as the SQL read finds it: the one language in which
+ * DD04T holds the texts the field lists show for their first data elements
+ * (the lists are read in the logon language). Undefined, with why, where no
+ * list shows a text or not exactly one language holds them all.
+ */
+async function logonLanguage(lists) {
+  const pairs = [];
+  for (const { list } of lists) {
+    for (const field of list?.fields ?? []) {
+      const element = String(field.data_element ?? '');
+      const text = String(field.text ?? '');
+      if (element === '' || text === '' || !plainName(element) || pairs.some((pair) => pair.element === element)) continue;
+      if (pairs.length < 3) pairs.push({ element, text });
+    }
+  }
+  if (pairs.length === 0) return { why: 'no field list shows a data element with its text, from which the logon language is told' };
+  const conditions = pairs.map((pair) => `( rollname = ${literal(pair.element)} AND ddtext = ${literal(pair.text)} )`).join(' OR ');
+  const read = await sqlRows(`SELECT rollname, ddlanguage FROM dd04t WHERE as4local = 'A' AND ( ${conditions} )`, pairs.length * 4, 0, 'the logon language (DD04T)');
+  if (read.refused !== undefined) return { refused: read.refused };
+  const languages = new Map();
+  for (const row of read.rows) {
+    const key = cell(row, 'DDLANGUAGE');
+    const elements = languages.get(key) ?? new Set();
+    elements.add(cell(row, 'ROLLNAME'));
+    languages.set(key, elements);
+  }
+  const matching = [...languages.entries()].filter(([, elements]) => elements.size === pairs.length).map(([key]) => key);
+  if (matching.length === 1) return { language: matching[0] };
+  return { why: matching.length === 0 ? 'DD04T holds the field list texts in no one language' : `the field list texts are in DD04T in several languages (${matching.join(', ')})` };
+}
+
+/**
+ * Each object's fields from DD03L, with the data element's facts (DD04L),
+ * its labels (DD04T) and a field's own text (DD03T) joined in one read for
+ * every object; without `labelLanguage` no text is read. A field of a
+ * substructure is named PARENT-COMPONENT, as DDIF_FIELDINFO_GET names it.
+ */
+async function dictionaryFields(labelLanguage, expected) {
+  const texts = labelLanguage === undefined ? [] : [
+    't~ddtext AS eltext', 't~scrtext_s', 't~scrtext_m', 't~scrtext_l', 't~reptext', 'x~ddtext AS fieldtext',
+  ];
+  const joins = labelLanguage === undefined ? [] : [
+    `LEFT OUTER JOIN dd04t AS t ON t~rollname = f~rollname AND t~as4local = 'A' AND t~ddlanguage = ${literal(labelLanguage)}`,
+    `LEFT OUTER JOIN dd03t AS x ON x~tabname = f~tabname AND x~fieldname = f~fieldname AND x~as4local = 'A' AND x~ddlanguage = ${literal(labelLanguage)}`,
+  ];
+  const statement = [
+    'SELECT f~tabname, f~fieldname, f~position, f~keyflag, f~rollname, f~domname, f~checktable, f~inttype, f~intlen,',
+    'f~reftable, f~reffield, f~datatype, f~leng, f~decimals, f~depth, f~comptype,',
+    ['e~outputlen, e~convexit, e~lowercase', ...texts].join(', '),
+    'FROM dd03l AS f',
+    "LEFT OUTER JOIN dd04l AS e ON e~rollname = f~rollname AND e~as4local = 'A'",
+    ...joins,
+    `WHERE f~tabname IN ${objectList} AND f~as4local = 'A' AND f~fieldname NOT LIKE '.%'`,
+  ].join(' ');
+  const read = await sqlRows(statement, expected, 0, 'the fields (DD03L)');
+  if (read.refused !== undefined) return { refused: read.refused };
+  const byObject = new Map(names.map((name) => [name, []]));
+  for (const row of read.rows) byObject.get(cell(row, 'TABNAME'))?.push(row);
+  const fields = new Map();
+  for (const [name, rows] of byObject) {
+    rows.sort((first, second) => numberOf(cell(first, 'POSITION')) - numberOf(cell(second, 'POSITION')));
+    // The name of the substructure open at each level: a component is named after it.
+    const open = [];
+    const own = [];
+    for (const row of rows) {
+      const level = numberOf(cell(row, 'DEPTH'));
+      const fieldname = cell(row, 'FIELDNAME');
+      const lfieldname = level === 0 || open[level - 1] === undefined ? fieldname : `${open[level - 1]}-${fieldname}`;
+      open[level] = lfieldname;
+      open.length = level + 1;
+      const raw = {
+        position: cell(row, 'POSITION'), keyflag: cell(row, 'KEYFLAG'), rollname: cell(row, 'ROLLNAME'), domname: cell(row, 'DOMNAME'),
+        checktable: cell(row, 'CHECKTABLE'), inttype: cell(row, 'INTTYPE'), intlen: cell(row, 'INTLEN'), reftable: cell(row, 'REFTABLE'),
+        reffield: cell(row, 'REFFIELD'), datatype: cell(row, 'DATATYPE'), leng: cell(row, 'LENG'), decimals: cell(row, 'DECIMALS'),
+        outputlen: cell(row, 'OUTPUTLEN'), convexit: cell(row, 'CONVEXIT'), lowercase: cell(row, 'LOWERCASE'),
+        scrtext_s: cell(row, 'SCRTEXT_S'), scrtext_m: cell(row, 'SCRTEXT_M'), scrtext_l: cell(row, 'SCRTEXT_L'), reptext: cell(row, 'REPTEXT'),
+        fieldtext: cell(row, 'ELTEXT') !== '' ? cell(row, 'ELTEXT') : cell(row, 'FIELDTEXT'),
+      };
+      own.push({ name: lfieldname, level, raw });
+    }
+    fields.set(name, own);
+  }
+  return { fields, ...(read.incomplete === undefined ? {} : { incomplete: read.incomplete }) };
+}
+
+/**
+ * The fixed values of every domain of the objects' fields (DD07L, with its
+ * texts from DD07T in `textLanguage`; without it, values only), in one
+ * read: by domain, in their order.
+ */
+async function dictionaryValues(textLanguage) {
+  const text = textLanguage === undefined ? '' : ', d~ddtext';
+  const join = textLanguage === undefined ? '' : ` LEFT OUTER JOIN dd07t AS d ON d~domname = l~domname AND d~valpos = l~valpos AND d~as4local = 'A' AND d~as4vers = l~as4vers AND d~ddlanguage = ${literal(textLanguage)}`;
+  const statement = `SELECT DISTINCT l~domname, l~valpos, l~domvalue_l, l~domvalue_h${text} FROM dd03l AS f INNER JOIN dd07l AS l ON l~domname = f~domname AND l~as4local = 'A'${join} WHERE f~tabname IN ${objectList} AND f~as4local = 'A'`;
+  const read = await sqlRows(statement, 100, parallel > 1 ? 1 : 0, 'the fixed values (DD07L)');
+  if (read.refused !== undefined) return { refused: read.refused };
+  const byDomain = new Map();
+  for (const row of read.rows) {
+    const domain = cell(row, 'DOMNAME');
+    const values = byDomain.get(domain) ?? [];
+    const value = { low: cell(row, 'DOMVALUE_L') };
+    if (cell(row, 'DOMVALUE_H') !== '') value.high = cell(row, 'DOMVALUE_H');
+    if (textLanguage !== undefined) value.text = cell(row, 'DDTEXT');
+    values.push({ position: numberOf(cell(row, 'VALPOS')), value });
+    byDomain.set(domain, values);
+  }
+  const values = new Map();
+  for (const [domain, listed] of byDomain) values.set(domain, listed.sort((first, second) => first.position - second.position).map((each) => each.value));
+  return { values, ...(read.incomplete === undefined ? {} : { incomplete: read.incomplete }) };
+}
+
+// ---- route 3: DDIF_FIELDINFO_GET over RFC ------------------------------------------------
+
+/** The DFIES facts a catalog row carries, by their names in DFIES. */
+const DFIES = ['lfieldname', 'position', 'offset', 'domname', 'checktable', 'inttype', 'intlen', 'outputlen', 'datatype', 'leng', 'decimals', 'reftable', 'reffield', 'convexit', 'lowercase', 'keyflag', 'rollname', 'valexi', 'fieldtext', 'scrtext_s', 'scrtext_m', 'scrtext_l', 'reptext'];
+
+/** A DFIES row as RFC answers it, by the lower-case names the catalog uses. */
+function dfiesOf(row) {
+  const raw = {};
+  for (const name of DFIES) raw[name] = String(row?.[name.toUpperCase()] ?? '');
+  return raw;
+}
+
+/** Why an RFC call failed, in words. */
+function rfcWords(error) {
+  const key = error?.key === undefined ? '' : ` (${error.key})`;
+  return `${MODULE} over RFC failed${key}: ${wordsOf(error)}`;
+}
+
+/**
+ * One object's catalog over RFC: its DFIES rows, and, with `values`, each
+ * field's fixed values read by one call for that field; a field whose call
+ * failed keeps why.
+ */
+async function catalogByRfc(name, values) {
+  const base = { TABNAME: name, ALL_TYPES: 'X', DO_NOT_WRITE: 'X', ...(language === '' ? {} : { LANGU: language }) };
+  const outputs = await mcp.rfcCall(MODULE, base);
+  const rows = (outputs.DFIES_TAB ?? []).map(dfiesOf);
+  if (values) {
+    for (const row of rows) {
+      if (row.valexi.trim() !== 'X') continue;
+      try {
+        const field = await mcp.rfcCall(MODULE, { ...base, LFIELDNAME: row.lfieldname.trim() });
+        row.values = (field.FIXED_VALUES ?? []).map((value) => fixedValue(value.LOW, value.HIGH, value.DDTEXT));
+      } catch (error) {
+        row.values_unread = rfcWords(error);
+      }
+    }
+  }
+  return rows;
+}
+
+/** A fixed value as the answer names it. */
+function fixedValue(low, high, text) {
+  const value = { low: String(low ?? '').trimEnd() };
+  if (String(high ?? '').trim() !== '') value.high = String(high).trimEnd();
+  if (String(text ?? '').trimEnd() !== '') value.text = String(text).trimEnd();
+  return value;
+}
+
+// ---- route 4: the temporary helper class -----------------------------------------------
 
 /** A helper class name that says what it is, unlikely to meet another's: 8 hex digits. */
 function helperName(kind) {
@@ -223,129 +449,35 @@ function helperName(kind) {
   return `${temporary.prefix}${kind}_${suffix}`;
 }
 
-/**
- * Creates the class `className` with `source` (written under the lock it
- * takes and releases), activates and runs it, and hands its console output
- * to `read`; releases a lock still held and deletes the class at the end,
- * also when a step failed. It answers what `read` made of the output and
- * the facts of the class: its name and whether it was deleted, with the
- * words of a deletion that failed. A failed step is an error, which says
- * whether the class was deleted, and names it when it was not.
- */
-async function inHelperClass(className, source, description, read) {
-  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
-  let created = false;
-  let failure;
-  let result;
-  let lockHandle;
-  try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
-    created = true;
-    const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
-    lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
-    lockHandle = undefined;
-    await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
-    result = read(String(ran.output ?? ''));
-  } catch (error) {
-    failure = error;
-  }
-  // A lock still held is released before the class is deleted.
-  if (lockHandle !== undefined) {
-    try {
-      await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
-    } catch {
-      // The delete below says whether the class could go.
-    }
-  }
-  // The class goes, whatever happened above.
-  let deleteFailure;
-  if (created) {
-    try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
-    } catch (error) {
-      deleteFailure = error;
-    }
-  }
-  if (failure !== undefined) {
-    const left = deleteFailure === undefined ? (created ? `; the helper class ${className} was deleted` : '') : `; the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`;
-    throw new Error(`${failure?.message ?? failure}${left}`);
-  }
-  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
-}
-
-/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
-function deletion(failure) {
-  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
-}
-
-// ---- the field lists ---------------------------------------------------------
-
-/**
- * Each object's resolved field list, or undefined for one the server reads
- * none of: one read per object, over session keys 1 … (the helper class
- * keeps key 0).
- */
-async function fieldLists() {
-  const lanes = Math.max(1, parallel - 1);
-  const lists = new Array(names.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < names.length) {
-      const at = next;
-      next += 1;
-      try {
-        lists[at] = { list: await readFields(names[at], key) };
-      } catch (error) {
-        lists[at] = { failed: String(error?.message ?? error) };
-      }
-    }
-  };
-  const running = [];
-  for (let key = 0; key < Math.min(lanes, names.length); key += 1) running.push(lane(parallel > 1 ? key + 1 : 0));
-  await Promise.all(running);
-  return lists;
-}
-
-/** One object's resolved field list (HandlerGet, part fields). */
-async function readFields(name, key) {
-  return call('HandlerGet', { object_type: 'TABLE', table_name: name, part: 'fields' }, key);
-}
-
-// ---- the catalog ---------------------------------------------------------------
-
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RFD:';
 
-/** The DFIES facts a field line carries, in order, before its texts. */
-const FACTS = ['position', 'offset', 'domname', 'checktable', 'inttype', 'intlen', 'outputlen', 'datatype', 'leng', 'decimals', 'reftable', 'reffield', 'convexit', 'lowercase', 'keyflag', 'rollname'];
+/** The DFIES facts a field line carries after its name, in order; the texts follow on lines of their own. */
+const LINE_FACTS = DFIES.slice(1, DFIES.indexOf('fieldtext'));
 
-/** A field's labels, each on its own line after the field: S short, M medium, L long, H heading, T the field text. */
-const LABELS = { S: 'scrtext_s', M: 'scrtext_m', L: 'scrtext_l', H: 'reptext', T: 'fieldtext' };
-
-/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
-const literal = (text) => `'${String(text).split("'").join("''")}'`;
+/** A field's texts, each on its own line after the field. */
+const TEXT_LINES = { T: 'fieldtext', S: 'scrtext_s', M: 'scrtext_m', L: 'scrtext_l', H: 'reptext' };
 
 /**
- * The helper class: for each object (`O<index>`) DDIF_FIELDINFO_GET with
- * DO_NOT_WRITE (`C<subrc>`), then each field (`F<lfieldname>;<facts>`), its
- * labels (`S`, `M`, `L`, `H`, `T`) and, where the field has fixed values,
- * those read for the field alone (`V<low>;<high>;<option>;<text>`).
+ * The helper class: for each object `wanted[i]` (`O<i>`) DDIF_FIELDINFO_GET
+ * with ALL_TYPES and DO_NOT_WRITE (`C<subrc>`), then each field
+ * (`F<lfieldname>;<facts>`), its texts (`T`, `S`, `M`, `L`, `H`) and, for an
+ * object whose fixed values are wanted, each value of a field read for that
+ * field alone: `V<low>`, `W<high>`, `X<text>` (or `N<subrc>`).
  */
-function helperSource(className) {
+function helperSource(className, wanted) {
   const lower = className.toLowerCase();
-  const reads = names.flatMap((name, index) => [
+  const reads = wanted.flatMap((each, index) => [
     `    out->write( |${MARK}O${index}| ).`,
-    `    catalog_of( object = ${literal(name)} out = out ).`,
+    `    catalog_of( object = ${literal(each.name)} with_values = ${each.values ? 'abap_true' : 'abap_false'} out = out ).`,
   ]);
   return [
     `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
     '  PUBLIC SECTION.',
     '    INTERFACES if_oo_adt_classrun.',
     '  PRIVATE SECTION.',
-    '    METHODS catalog_of IMPORTING object TYPE ddobjname out TYPE REF TO if_oo_adt_classrun_out.',
+    '    METHODS catalog_of IMPORTING object TYPE ddobjname with_values TYPE abap_bool',
+    '      out TYPE REF TO if_oo_adt_classrun_out.',
     `    DATA language TYPE sy-langu VALUE ${literal(language)}.`,
     'ENDCLASS.',
     '',
@@ -362,10 +494,10 @@ function helperSource(className) {
     '    DATA fields TYPE STANDARD TABLE OF dfies WITH DEFAULT KEY.',
     '    DATA field TYPE dfies.',
     '    DATA single TYPE dfies.',
-    '    DATA values TYPE STANDARD TABLE OF ddfixvalue WITH DEFAULT KEY.',
+    '    DATA fixed TYPE STANDARD TABLE OF ddfixvalue WITH DEFAULT KEY.',
     '    DATA value TYPE ddfixvalue.',
     "    CALL FUNCTION 'DDIF_FIELDINFO_GET'",
-    "      EXPORTING tabname = object langu = language do_not_write = 'X'",
+    "      EXPORTING tabname = object langu = language all_types = 'X' do_not_write = 'X'",
     '      TABLES dfies_tab = fields',
     '      EXCEPTIONS not_found = 1 internal_error = 2 OTHERS = 3.',
     `    out->write( |${MARK}C{ sy-subrc }| ).`,
@@ -375,20 +507,23 @@ function helperSource(className) {
     '    LOOP AT fields INTO field.',
     // The facts in pieces joined with &&, so no source line grows long.
     `      out->write( |${MARK}F{ field-lfieldname }|`,
-    ...FACTS.map((fact, at) => `        && |;{ field-${fact} }|${at === FACTS.length - 1 ? ' ).' : ''}`),
-    ...Object.entries(LABELS).map(([mark, label]) => `      out->write( |${MARK}${mark}{ field-${label} }| ).`),
-    "      IF field-valexi = 'X'.",
-    '        CLEAR: values, single.',
+    ...LINE_FACTS.map((fact, at) => `        && |;{ field-${fact} }|${at === LINE_FACTS.length - 1 ? ' ).' : ''}`),
+    ...Object.entries(TEXT_LINES).map(([mark, text]) => `      out->write( |${MARK}${mark}{ field-${text} }| ).`),
+    "      IF with_values = abap_true AND field-valexi = 'X'.",
+    '        CLEAR: fixed, single.',
     "        CALL FUNCTION 'DDIF_FIELDINFO_GET'",
-    "          EXPORTING tabname = object lfieldname = field-lfieldname langu = language do_not_write = 'X'",
+    '          EXPORTING tabname = object lfieldname = field-lfieldname langu = language',
+    "            all_types = 'X' do_not_write = 'X'",
     '          IMPORTING dfies_wa = single',
-    '          TABLES fixed_values = values',
+    '          TABLES fixed_values = fixed',
     '          EXCEPTIONS not_found = 1 internal_error = 2 OTHERS = 3.',
     '        IF sy-subrc <> 0.',
     `          out->write( |${MARK}N{ sy-subrc }| ).`,
     '        ENDIF.',
-    '        LOOP AT values INTO value.',
-    `          out->write( |${MARK}V{ value-low };{ value-high };{ value-option };{ value-ddtext }| ).`,
+    '        LOOP AT fixed INTO value.',
+    `          out->write( |${MARK}V{ value-low }| ).`,
+    `          out->write( |${MARK}W{ value-high }| ).`,
+    `          out->write( |${MARK}X{ value-ddtext }| ).`,
     '        ENDLOOP.',
     '      ENDIF.',
     '    ENDLOOP.',
@@ -397,36 +532,21 @@ function helperSource(className) {
   ].join('\n');
 }
 
-/** A NUMC fact as a number. */
-function numberOf(text) {
-  return Number(String(text ?? '').trim() || '0');
+/** DDIF_FIELDINFO_GET's exceptions, by sy-subrc, in its own words. */
+const EXCEPTIONS = { 1: 'NOT_FOUND', 2: 'INTERNAL_ERROR', 3: 'OTHERS' };
+
+/** Why DDIF_FIELDINFO_GET refused inside the helper class, from its sy-subrc. */
+function classWords(subrc) {
+  const exception = EXCEPTIONS[Number(subrc)];
+  return `${MODULE} in the helper class raised ${exception ?? `sy-subrc ${subrc}`}`;
 }
 
-/** The catalog row of a field: its facts as the answer names them, an empty fact left out. */
-function catalogOf(facts) {
-  const fact = (name) => String(facts[FACTS.indexOf(name)] ?? '').trim();
-  const row = { position: numberOf(fact('position')), offset: numberOf(fact('offset')) };
-  if (fact('domname') !== '') row.domain = fact('domname');
-  if (fact('checktable') !== '') row.check_table = fact('checktable');
-  row.internal_type = fact('inttype');
-  row.internal_length = numberOf(fact('intlen'));
-  row.output_length = numberOf(fact('outputlen'));
-  if (fact('reftable') !== '') row.reference = `${fact('reftable')}-${fact('reffield')}`;
-  if (fact('convexit') !== '') row.conversion_exit = fact('convexit');
-  if (fact('lowercase') === 'X') row.lowercase = true;
-  // Kept for an object whose field list the server does not read.
-  row.dfies = { key: fact('keyflag') === 'X', data_element: fact('rollname'), type: fact('datatype'), length: numberOf(fact('leng')), decimals: numberOf(fact('decimals')) };
-  return row;
-}
-
-/** The label a label line names. */
-const LABEL_NAMES = { S: 'short', M: 'medium', L: 'long', H: 'heading' };
-
-/** Per object: the catalog rows in order, or the sy-subrc that refused it; no end mark is an error. */
-function readOutput(output) {
-  const catalogs = names.map(() => ({ fields: [] }));
+/** Per wanted object: its DFIES rows, or the sy-subrc that refused it; no end mark is an error. */
+function readOutput(output, count) {
+  const catalogs = Array.from({ length: count }, () => ({ rows: [] }));
   let catalog;
-  let field;
+  let row;
+  let value;
   let ended = false;
   for (const raw of output.split('\n')) {
     const at = raw.indexOf(MARK);
@@ -438,102 +558,275 @@ function readOutput(output) {
       ended = true;
     } else if (kind === 'O') {
       catalog = catalogs[Number(text)];
-      field = undefined;
+      row = undefined;
     } else if (kind === 'C' && catalog !== undefined) {
       if (text.trim() !== '0') catalog.subrc = text.trim();
     } else if (kind === 'F' && catalog !== undefined) {
-      const fields = text.split(';');
-      field = { name: fields[0].trim(), ...catalogOf(fields.slice(1)) };
-      catalog.fields.push(field);
-    } else if (LABEL_NAMES[kind] !== undefined && field !== undefined) {
-      const label = text.trimEnd();
-      if (label !== '') {
-        field.labels = field.labels ?? {};
-        field.labels[LABEL_NAMES[kind]] = label;
-      }
-    } else if (kind === 'T' && field !== undefined) {
-      field.dfies.text = text.trimEnd();
-    } else if (kind === 'N' && field !== undefined) {
-      field.fixed_values_unread = refusalOf(text.trim());
-    } else if (kind === 'V' && field !== undefined) {
-      const [low, high, , ...words] = text.split(';');
-      const value = { low: String(low ?? '').trimEnd() };
-      if (String(high ?? '').trim() !== '') value.high = String(high).trimEnd();
-      value.text = words.join(';').trimEnd();
-      field.fixed_values = field.fixed_values ?? [];
-      field.fixed_values.push(value);
+      const facts = text.split(';');
+      row = { lfieldname: facts[0] ?? '' };
+      for (const [index, fact] of LINE_FACTS.entries()) row[fact] = facts[index + 1] ?? '';
+      catalog.rows.push(row);
+    } else if (TEXT_LINES[kind] !== undefined && row !== undefined) {
+      row[TEXT_LINES[kind]] = text;
+    } else if (kind === 'N' && row !== undefined) {
+      row.values_unread = classWords(text.trim());
+    } else if (kind === 'V' && row !== undefined) {
+      value = { low: text };
+      row.values = row.values ?? [];
+      row.values.push(value);
+    } else if (kind === 'W' && value !== undefined) {
+      value.high = text;
+    } else if (kind === 'X' && value !== undefined) {
+      value.text = text;
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
+  for (const each of catalogs) {
+    for (const field of each.rows) {
+      if (field.values !== undefined) field.values = field.values.map((one) => fixedValue(one.low, one.high, one.text));
+    }
+  }
   return catalogs;
 }
 
-/** DDIF_FIELDINFO_GET's exceptions, by sy-subrc. */
-const REFUSALS = {
-  1: 'no such table, structure or view, or it is not active',
-  2: 'DDIF_FIELDINFO_GET failed (internal error)',
-  3: 'DDIF_FIELDINFO_GET failed',
+/**
+ * Creates the helper class for `wanted`, activates and runs it, and reads
+ * its output; deletes the class at the end, also when a step failed. It
+ * answers the catalogs, or `failed` with why (saying whether the class was
+ * deleted), and the facts of the class.
+ */
+async function catalogsInClass(wanted) {
+  const className = helperName('RFD');
+  let created = false;
+  let failure;
+  let catalogs;
+  try {
+    await call(TOOLS.create(className, temporary.package, 'Temporary: reads a field catalog'));
+    created = true;
+    await TOOLS.write(className, helperSource(className, wanted));
+    await call(TOOLS.activate(className));
+    const ran = await call(TOOLS.run(className));
+    catalogs = readOutput(String(ran.output ?? ''), wanted.length);
+  } catch (error) {
+    failure = error;
+  }
+  // The class goes, whatever happened above.
+  let deleteFailure;
+  if (created) {
+    try {
+      await call(TOOLS.remove(className));
+    } catch (error) {
+      deleteFailure = error;
+    }
+  }
+  const helper = created ? { class_name: className, ...(deleteFailure === undefined ? { deleted: true } : { deleted: false, delete_failed: wordsOf(deleteFailure) }) } : {};
+  if (failure !== undefined) {
+    const left = !created ? '' : deleteFailure === undefined ? `; the helper class ${className} was deleted` : `; the helper class ${className} could not be deleted: ${wordsOf(deleteFailure)}`;
+    return { failed: `the helper class failed: ${wordsOf(failure)}${left}`, helper };
+  }
+  return { catalogs, helper };
+}
+
+// ---- the run ---------------------------------------------------------------------
+
+/** How each later route is opened, as an unread fact says it. */
+const HOW = {
+  sql: `start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow DD03L, DD03T, DD04L, DD04T, DD07L and DD07T)`,
+  rfc: `an RFC destination (--connection-type=rfc) whose rfc.allow lists ${MODULE}`,
+  temporary: 'start the server with --allow-temporary-objects',
 };
 
-/** Why DDIF_FIELDINFO_GET refused, from its sy-subrc. */
-function refusalOf(subrc) {
-  return REFUSALS[Number(subrc)] ?? `DDIF_FIELDINFO_GET answered sy-subrc ${subrc}`;
+/** Why the RFC route is not there, in words. */
+const noRfc = !mcp.rfc.connected ? `${MODULE} over RFC: the run's connection is no RFC one` : `${MODULE} over RFC: rfc.allow does not list it`;
+
+/** Why the class route is not there, in words. */
+const noClass = 'a temporary helper class: the server allows no temporary objects';
+
+const lists = await fieldLists();
+const objects = names.map((name, at) => ({ name, ...lists[at], routes: lists[at].list === undefined ? [] : ['adt'], unread: [] }));
+
+// Route 2: the dictionary tables.
+let labelLanguage = language === '' ? undefined : language;
+let languageWhy;
+let sql = {};
+let values = {};
+if (labelLanguage === undefined) {
+  const found = await logonLanguage(lists);
+  if (found.refused !== undefined) sql = { refused: found.refused };
+  else if (found.language !== undefined) labelLanguage = found.language;
+  else languageWhy = found.why;
+}
+if (sql.refused === undefined) {
+  const expected = objects.reduce((sum, object) => sum + (object.list?.fields?.length ?? 0), 0) + 100;
+  [sql, values] = await Promise.all([dictionaryFields(labelLanguage, expected), dictionaryValues(labelLanguage)]);
+}
+const sqlWhy = sql.refused === undefined ? undefined : `${SQL_TOOL}: ${sql.refused}`;
+const valuesWhy = sqlWhy ?? (values.refused === undefined ? undefined : `${SQL_TOOL}: ${values.refused}`);
+
+for (const object of objects) {
+  const fields = sql.fields?.get(object.name) ?? [];
+  object.dictionary = fields;
+  if (fields.length > 0) object.routes.push('sql');
+  object.exists = object.list !== undefined || fields.length > 0;
+  // What still needs DDIF_FIELDINFO_GET: the offsets always; the catalog where the tables gave none; labels without a language; fixed values without DD07L.
+  object.needs = {
+    offsets: true,
+    catalog: fields.length === 0,
+    labels: fields.length > 0 && labelLanguage === undefined,
+    // DDIF_FIELDINFO_GET's fixed values, with their texts in the logon language, where the tables gave none or no texts.
+    values: fields.length === 0 || values.values === undefined || labelLanguage === undefined,
+  };
+  if (sql.incomplete !== undefined && fields.length > 0) object.unread.push({ what: 'part of the dictionary facts', why: sql.incomplete });
+  if (values.incomplete !== undefined) object.unread.push({ what: 'part of the fixed values', why: values.incomplete });
+}
+
+/** Whether `object` is worth asking DDIF_FIELDINFO_GET: SQL served and found nothing of it, nor did the list, so it is not there. */
+const gone = (object) => !object.exists && sql.fields !== undefined;
+
+// Route 3: DDIF_FIELDINFO_GET over RFC, one object after the other.
+const later = objects.filter((object) => !gone(object));
+for (const object of later) {
+  if (!overRfc) {
+    object.laterWhy = [noRfc];
+    continue;
+  }
+  try {
+    object.dfies = await catalogByRfc(object.name, object.needs.values);
+    object.routes.push('rfc');
+  } catch (error) {
+    object.laterWhy = [rfcWords(error)];
+  }
+}
+
+// Route 4: one helper class for every object still lacking.
+let helper = {};
+const lacking = later.filter((object) => object.dfies === undefined);
+if (lacking.length > 0 && temporary.allowed) {
+  const ran = await catalogsInClass(lacking.map((object) => ({ name: object.name, values: object.needs.values })));
+  helper = ran.helper;
+  for (const [at, object] of lacking.entries()) {
+    const catalog = ran.catalogs?.[at];
+    if (catalog === undefined) object.laterWhy.push(ran.failed);
+    else if (catalog.subrc !== undefined) object.laterWhy.push(classWords(catalog.subrc));
+    else {
+      object.dfies = catalog.rows;
+      object.routes.push('temporary-class');
+    }
+  }
+} else {
+  for (const object of lacking) object.laterWhy.push(noClass);
+}
+
+/** How the later routes are opened, for what only they give: those not there. */
+function laterHow() {
+  const ways = [];
+  if (!overRfc) ways.push(HOW.rfc);
+  if (!temporary.allowed) ways.push(HOW.temporary);
+  return ways.length === 0 ? undefined : ways.join(', or ');
+}
+
+/** One unread fact of an object. */
+function gap(what, why, how) {
+  return { what, why, ...(how === undefined ? {} : { how }) };
 }
 
 /**
- * One object's answer: the list's fields with the catalog's facts added, in
- * the list's order. A half that was not read is named in `unread`, and the
- * other kept; without both the object is missing.
+ * One object's field catalog: the list's fields in order, a field only a
+ * later route names (a component of a substructure) right after the field
+ * before it, each with the dictionary's facts, and DDIF_FIELDINFO_GET's for
+ * what the tables did not give.
  */
-function objectOf(name, { list, failed }, catalog) {
-  const unread = failed === undefined ? [] : [`the field list: ${failed}`];
-  if (catalog.subrc !== undefined) {
-    const refusal = refusalOf(catalog.subrc);
-    if (list === undefined) return { name, missing: refusal, unread };
-    unread.push(`the catalog: ${refusal}`);
-  }
-  const byName = new Map(catalog.fields.map((row) => [row.name, row]));
-  const merged = [];
-  const answer = { name };
-  if (list !== undefined) {
-    if (list.object_type !== undefined) answer.object_type = list.object_type;
-    if (list.description !== undefined) answer.description = list.description;
-    for (const listed of list.fields ?? []) {
-      const row = byName.get(String(listed.name ?? '').toUpperCase());
-      byName.delete(String(listed.name ?? '').toUpperCase());
-      if (row === undefined) {
-        merged.push(listed);
-        continue;
-      }
-      const { dfies, ...facts } = row;
-      merged.push({ ...listed, ...facts });
+function catalogOf(object) {
+  const byName = new Map();
+  const order = [];
+  /** The field `name`, made after `previous` where no route named it before. */
+  const take = (name, previous) => {
+    if (!byName.has(name)) {
+      byName.set(name, { name });
+      const at = previous === undefined ? -1 : order.indexOf(previous);
+      if (at === -1) order.push(name);
+      else order.splice(at + 1, 0, name);
     }
+    return byName.get(name);
+  };
+  for (const listed of object.list?.fields ?? []) Object.assign(take(String(listed.name ?? '').toUpperCase()), listed);
+  let previous;
+  for (const field of object.dictionary) {
+    const known = byName.has(field.name);
+    const row = take(field.name, previous);
+    const facts = factsOf(field.raw, !known);
+    if (field.level > 0) facts.level = field.level;
+    const listed = facts.domain === undefined ? undefined : values.values?.get(facts.domain);
+    if (listed !== undefined && listed.length > 0) facts.fixed_values = listed;
+    Object.assign(row, facts);
+    previous = field.name;
   }
-  // A field the list does not name (or every field, where no list was read): its own facts.
-  for (const row of byName.values()) {
-    const { dfies, ...facts } = row;
-    const own = { name: row.name };
-    if (dfies.key) own.key = true;
-    if (dfies.data_element !== '') own.data_element = dfies.data_element;
-    own.type = dfies.type;
-    own.length = dfies.length;
-    if (dfies.decimals > 0) own.decimals = dfies.decimals;
-    if (dfies.text !== undefined && dfies.text !== '') own.text = dfies.text;
-    merged.push({ ...own, ...facts });
+  // DDIF_FIELDINFO_GET's facts: what no earlier route gave, and its fixed values where it was asked for them.
+  previous = undefined;
+  for (const raw of object.dfies ?? []) {
+    const name = raw.lfieldname.trim();
+    const known = byName.has(name);
+    const row = take(name, previous);
+    for (const [key, value] of Object.entries(factsOf(raw, !known))) {
+      if (row[key] === undefined) row[key] = value;
+    }
+    if (!known && name.includes('-')) row.level = name.split('-').length - 1;
+    if (object.needs.values && raw.values !== undefined && raw.values.length > 0) row.fixed_values = raw.values;
+    if (object.needs.values && raw.values_unread !== undefined) object.unread.push(gap(`the fixed values of ${name}`, raw.values_unread));
+    previous = name;
   }
-  if (unread.length > 0) answer.unread = unread;
-  answer.fields = merged;
-  if (list !== undefined && Array.isArray(list.includes) && list.includes.length > 0) answer.includes = list.includes;
-  return answer;
+  return order.map((name) => byName.get(name));
 }
 
-if (!temporary.allowed) throw lacking('the field catalog (DDIF_FIELDINFO_GET)', [HELPER_WAY]);
-const className = helperName('RFD');
-const [lists, { result: catalogs, helper }] = await Promise.all([
-  fieldLists(),
-  inHelperClass(className, helperSource(className), 'Temporary: reads a field catalog', readOutput),
-]);
-return stored({
-  objects: names.map((name, at) => objectOf(name, lists[at], catalogs[at])),
-  ...helper,
-});
+const data = [];
+const summaryObjects = [];
+const unread = [];
+for (const object of objects) {
+  if (!object.exists && object.dfies === undefined) {
+    const why = [`the field list: ${object.failed}`];
+    if (sqlWhy !== undefined) why.push(`the dictionary tables: ${sqlWhy}`);
+    else why.push('DD03L holds no active field of it');
+    if (object.laterWhy !== undefined) why.push(...object.laterWhy);
+    const missing = sql.fields !== undefined ? `no active table, structure or view of this name: ${why.join('; ')}` : `not read: ${why.join('; ')}`;
+    summaryObjects.push({ name: object.name, missing });
+    const how = sql.fields !== undefined ? undefined : [sqlWhy === undefined ? undefined : HOW.sql, laterHow()].filter((each) => each !== undefined).join(', or ');
+    unread.push({ object: object.name, ...gap('the object', missing, how === '' ? undefined : how) });
+    continue;
+  }
+  const fields = catalogOf(object);
+  const ddif = object.dfies !== undefined;
+  const laterWhy = (object.laterWhy ?? []).join('; ');
+  if (object.list === undefined) object.unread.unshift(gap('the kind and the description', `the field list: ${object.failed}`));
+  if (!ddif) {
+    object.unread.push(gap('the offsets', `no table holds them; ${laterWhy}`, laterHow()));
+    if (object.needs.catalog) object.unread.push(gap('positions, domains, check tables, internal types and lengths, output lengths, conversion exits, lowercase flags, labels and fixed values', `${sqlWhy ?? 'DD03L holds no active field of it'}; ${laterWhy}`, sqlWhy === undefined ? laterHow() : [HOW.sql, laterHow()].filter((each) => each !== undefined).join(', or ')));
+    else {
+      if (object.needs.labels) object.unread.push(gap('the labels and the fixed value texts', `the SQL read cannot tell the logon language: ${languageWhy}; ${laterWhy}`, ['give language', laterHow()].filter((each) => each !== undefined).join(', or ')));
+      if (values.values === undefined) object.unread.push(gap('the fixed values', `${valuesWhy}; ${laterWhy}`, [HOW.sql, laterHow()].filter((each) => each !== undefined).join(', or ')));
+      const unsized = fields.filter((field) => field.output_length === undefined && field.data_element === undefined && field.internal_type !== undefined).map((field) => field.name);
+      if (unsized.length > 0) object.unread.push(gap(`the output length of the fields typed without a data element (${unsized.join(', ')})`, `no table holds it; ${laterWhy}`, laterHow()));
+    }
+  }
+  const catalog = { name: object.name };
+  if (object.list?.object_type !== undefined) catalog.object_type = object.list.object_type;
+  if (object.list?.description !== undefined) catalog.description = object.list.description;
+  catalog.fields = fields;
+  if (Array.isArray(object.list?.includes) && object.list.includes.length > 0) catalog.includes = object.list.includes;
+  data.push(catalog);
+  const said = { name: object.name };
+  if (catalog.object_type !== undefined) said.kind = catalog.object_type;
+  if (catalog.description !== undefined) said.description = catalog.description;
+  said.fields = fields.length;
+  said.routes = object.routes;
+  summaryObjects.push(said);
+  for (const each of object.unread) unread.push({ object: object.name, ...each });
+}
+
+return {
+  summary: {
+    ...(unread.length > 0 ? { unread } : {}),
+    objects: summaryObjects,
+    ...helper,
+  },
+  data,
+};

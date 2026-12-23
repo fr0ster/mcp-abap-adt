@@ -6526,7 +6526,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-field-catalog',
         description:
-          'Reads the field catalog ADT leaves out of a field list — offsets, domains, labels, fixed values — of tables, structures and views; stores each in a session resource, returns the index.',
+          "Reads the field catalog of tables, structures and views — each field's offset, domain, labels and fixed values beside its list facts —; returns { summary, data }, what was not read said first in the summary.",
         input: {
           types: ['object'],
           properties: [
@@ -6549,12 +6549,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['objects'],
           description:
-            "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RFD_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. A field's fixed values come from a second call for that field. An object whose field list is unread keeps the catalog's own facts, and one whose catalog SAP refuses keeps its list.",
+            "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of GetDdicFields. Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by GetDdicFields, read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RFD_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. A field's fixed values come from a second call for that field. An object whose field list is unread keeps the catalog's own facts, and one whose catalog SAP refuses keeps its list.",
+            "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of GetDdicFields. Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by GetDdicFields, read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
           properties: {
             objects: {
               type: 'array',
@@ -6572,89 +6572,94 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: [
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'class_name',
-            'deleted',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values?, fixed_values_unread? }], includes?, unread? } or { name, missing, unread? }], class_name, deleted, delete_failed? }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has neither; unread names the half of an object that was not read, the field list or the catalog, with why, its fields then holding the facts of the other; fixed_values_unread says why a field that has fixed values is without them; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "{ summary, data }. summary: unread first, only where something was not read — each { object, what, why, how? }: what was not read of that object, why, and how to get it (the option or configuration that opens a route); then objects, each { name, kind?, description?, fields, routes } (fields the number of fields in data, routes the routes that gave it something: adt, sql, rfc, temporary-class) or { name, missing } for an object none of the routes found; and class_name, deleted and delete_failed? where a helper class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: per object found, { name, object_type?, description?, fields, includes? }, each field { name, key?, data_element?, type?, length?, decimals?, text?, level?, position?, offset?, domain?, check_table?, internal_type?, internal_length?, output_length?, reference?, conversion_exit?, lowercase?, labels?, fixed_values? } in the list's order, a component of a substructure right after it, named PARENT-COMPONENT with its level; labels { short?, medium?, long?, heading? }; fixed values each { low, high?, text? }. A fact is absent where its object's unread names it, or where the dictionary holds none for the field.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values?, fixed_values_unread? }], includes?, unread? } or { name, missing, unread? }], class_name, deleted, delete_failed? }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has neither; unread names the half of an object that was not read, the field list or the catalog, with why, its fields then holding the facts of the other; fixed_values_unread says why a field that has fixed values is without them; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
-          properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-          },
-          required: [
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'class_name',
-            'deleted',
-          ],
+            "{ summary, data }. summary: unread first, only where something was not read — each { object, what, why, how? }: what was not read of that object, why, and how to get it (the option or configuration that opens a route); then objects, each { name, kind?, description?, fields, routes } (fields the number of fields in data, routes the routes that gave it something: adt, sql, rfc, temporary-class) or { name, missing } for an object none of the routes found; and class_name, deleted and delete_failed? where a helper class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: per object found, { name, object_type?, description?, fields, includes? }, each field { name, key?, data_element?, type?, length?, decimals?, text?, level?, position?, offset?, domain?, check_table?, internal_type?, internal_length?, output_length?, reference?, conversion_exit?, lowercase?, labels?, fixed_values? } in the list's order, a component of a substructure right after it, named PARENT-COMPONENT with its level; labels { short?, medium?, long?, heading? }; fixed values each { low, high?, text? }. A fact is absent where its object's unread names it, or where the dictionary holds none for the field.",
+          properties: { summary: { type: 'object' }, data: { type: 'array' } },
+          required: ['summary', 'data'],
         },
         tags: [
           {
             name: 'purpose',
             text: 'Reads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.',
           },
+          { name: 'calls', text: 'GetDdicFields' },
+          { name: 'calls', text: '[GetSqlQuery]' },
           { name: 'calls', text: '[CreateClass]' },
           { name: 'calls', text: '[UpdateClass]' },
           { name: 'calls', text: '[ActivateClass]' },
           { name: 'calls', text: '[RuntimeRunClass]' },
           { name: 'calls', text: '[DeleteClass]' },
-          { name: 'calls', text: '[GetDdicFields]' },
-          { name: 'calls', text: 'WriteResource' },
-          { name: 'route', text: 'helper-class: temporary-class' },
+          { name: 'rfc', text: '[DDIF_FIELDINFO_GET]' },
+          {
+            name: 'route',
+            text: 'sql: tool GetDdicFields, tool GetSqlQuery; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values',
+          },
+          {
+            name: 'route',
+            text: 'rfc: tool GetDdicFields, rfc DDIF_FIELDINFO_GET; when the offsets, and what the SQL read leaves open',
+          },
+          {
+            name: 'route',
+            text: 'temporary-class: tool GetDdicFields, temporary-class; when the offsets, and what the routes before it leave open',
+          },
+          { name: 'tables', text: 'DD03L, DD03T, DD04L, DD04T, DD07L, DD07T' },
           { name: 'kind', text: 'onprem' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [{ tool: 'GetDdicFields' }],
       callsWhenServed: [
+        'GetSqlQuery',
         'CreateClass',
         'UpdateClass',
         'ActivateClass',
         'RuntimeRunClass',
         'DeleteClass',
-        'GetDdicFields',
       ],
       runs: [],
       stores: [],
       rfc: [],
-      rfcWhenAllowed: [],
+      rfcWhenAllowed: ['DDIF_FIELDINFO_GET'],
       rfcWrites: [],
-      tables: [],
+      tables: ['DD03L', 'DD03T', 'DD04L', 'DD04T', 'DD07L', 'DD07T'],
       purpose:
         'Reads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.',
-      routes: [{ name: 'helper-class', needs: [{ kind: 'temporary-class' }] }],
+      routes: [
+        {
+          name: 'sql',
+          needs: [
+            { kind: 'tool', tool: 'GetDdicFields' },
+            { kind: 'tool', tool: 'GetSqlQuery' },
+          ],
+          when: 'the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values',
+        },
+        {
+          name: 'rfc',
+          needs: [
+            { kind: 'tool', tool: 'GetDdicFields' },
+            { kind: 'rfc', module: 'DDIF_FIELDINFO_GET', writes: false },
+          ],
+          when: 'the offsets, and what the SQL read leaves open',
+        },
+        {
+          name: 'temporary-class',
+          needs: [
+            { kind: 'tool', tool: 'GetDdicFields' },
+            { kind: 'temporary-class' },
+          ],
+          when: 'the offsets, and what the routes before it leave open',
+        },
+      ],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -6662,10 +6667,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-field-catalog.js',
       signature:
-        'read-field-catalog(objects: string[], language?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, class_name: string, deleted: boolean, delete_failed: string } — Reads the field catalog ADT leaves out of a field list — offsets, domains, labels, fixed values — of tables, structures and views; stores each in a session resource, returns the index.',
-      bytes: 25571,
+        "read-field-catalog(objects: string[], language?: string) → { summary, data } — Reads the field catalog of tables, structures and views — each field's offset, domain, labels and fixed values beside its list facts —; returns { summary, data }, what was not read said first in the summary.",
+      bytes: 41443,
       block:
-        "## read-field-catalog\n\nReads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.\n\nAnswers: what the resolved field list of a table, a structure or a database view leaves out — each\nfield's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed\nvalues — added to that list.\n\n- Args: objects: string[], language?: string",
+        "## read-field-catalog\n\nReads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.\n\nAnswers: what the resolved field list of a table, a structure or a database view leaves out — each\nfield's position, offset, domain, check table, internal type and lengths, conversion exit, labels\nand fixed values — added to that list, for several objects in one run; what this server leaves\nunread (the offsets, which only DDIF_FIELDINFO_GET gives) comes first in the answer, with how to get\nit.\n\n- Args: objects: string[], language?: string",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } })`",
@@ -9131,7 +9136,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-field-catalog',
         description:
-          'Reads the field catalog ADT leaves out of a field list — offsets, domains, labels, fixed values — of tables, structures and views; stores each in a session resource, returns the index.',
+          "Reads the field catalog of tables, structures and views — each field's offset, domain, labels and fixed values beside its list facts —; returns { summary, data }, what was not read said first in the summary.",
         input: {
           types: ['object'],
           properties: [
@@ -9154,12 +9159,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['objects'],
           description:
-            "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RFD_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. A field's fixed values come from a second call for that field. An object whose field list is unread keeps the catalog's own facts, and one whose catalog SAP refuses keeps its list.",
+            "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of HandlerGet (part fields). Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by HandlerGet (part fields), read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RFD_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. A field's fixed values come from a second call for that field. An object whose field list is unread keeps the catalog's own facts, and one whose catalog SAP refuses keeps its list.",
+            "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of HandlerGet (part fields). Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by HandlerGet (part fields), read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
           properties: {
             objects: {
               type: 'array',
@@ -9177,91 +9182,96 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: [
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'class_name',
-            'deleted',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values?, fixed_values_unread? }], includes?, unread? } or { name, missing, unread? }], class_name, deleted, delete_failed? }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has neither; unread names the half of an object that was not read, the field list or the catalog, with why, its fields then holding the facts of the other; fixed_values_unread says why a field that has fixed values is without them; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "{ summary, data }. summary: unread first, only where something was not read — each { object, what, why, how? }: what was not read of that object, why, and how to get it (the option or configuration that opens a route); then objects, each { name, kind?, description?, fields, routes } (fields the number of fields in data, routes the routes that gave it something: adt, sql, rfc, temporary-class) or { name, missing } for an object none of the routes found; and class_name, deleted and delete_failed? where a helper class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: per object found, { name, object_type?, description?, fields, includes? }, each field { name, key?, data_element?, type?, length?, decimals?, text?, level?, position?, offset?, domain?, check_table?, internal_type?, internal_length?, output_length?, reference?, conversion_exit?, lowercase?, labels?, fixed_values? } in the list's order, a component of a substructure right after it, named PARENT-COMPONENT with its level; labels { short?, medium?, long?, heading? }; fixed values each { low, high?, text? }. A fact is absent where its object's unread names it, or where the dictionary holds none for the field.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values?, fixed_values_unread? }], includes?, unread? } or { name, missing, unread? }], class_name, deleted, delete_failed? }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has neither; unread names the half of an object that was not read, the field list or the catalog, with why, its fields then holding the facts of the other; fixed_values_unread says why a field that has fixed values is without them; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
-          properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-          },
-          required: [
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'class_name',
-            'deleted',
-          ],
+            "{ summary, data }. summary: unread first, only where something was not read — each { object, what, why, how? }: what was not read of that object, why, and how to get it (the option or configuration that opens a route); then objects, each { name, kind?, description?, fields, routes } (fields the number of fields in data, routes the routes that gave it something: adt, sql, rfc, temporary-class) or { name, missing } for an object none of the routes found; and class_name, deleted and delete_failed? where a helper class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: per object found, { name, object_type?, description?, fields, includes? }, each field { name, key?, data_element?, type?, length?, decimals?, text?, level?, position?, offset?, domain?, check_table?, internal_type?, internal_length?, output_length?, reference?, conversion_exit?, lowercase?, labels?, fixed_values? } in the list's order, a component of a substructure right after it, named PARENT-COMPONENT with its level; labels { short?, medium?, long?, heading? }; fixed values each { low, high?, text? }. A fact is absent where its object's unread names it, or where the dictionary holds none for the field.",
+          properties: { summary: { type: 'object' }, data: { type: 'array' } },
+          required: ['summary', 'data'],
         },
         tags: [
           {
             name: 'purpose',
             text: 'Reads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.',
           },
+          { name: 'calls', text: 'HandlerGet' },
+          { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: '[HandlerCreate]' },
           { name: 'calls', text: '[HandlerLock]' },
           { name: 'calls', text: '[HandlerUpdate]' },
           { name: 'calls', text: '[HandlerActivate]' },
           { name: 'calls', text: '[HandlerProfileRun]' },
           { name: 'calls', text: '[HandlerDelete]' },
-          { name: 'calls', text: '[HandlerGet]' },
-          { name: 'calls', text: 'WriteResource' },
-          { name: 'route', text: 'helper-class: temporary-class' },
+          { name: 'rfc', text: '[DDIF_FIELDINFO_GET]' },
+          {
+            name: 'route',
+            text: 'sql: tool HandlerGet, tool HandlerGetData; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values',
+          },
+          {
+            name: 'route',
+            text: 'rfc: tool HandlerGet, rfc DDIF_FIELDINFO_GET; when the offsets, and what the SQL read leaves open',
+          },
+          {
+            name: 'route',
+            text: 'temporary-class: tool HandlerGet, temporary-class; when the offsets, and what the routes before it leave open',
+          },
+          { name: 'tables', text: 'DD03L, DD03T, DD04L, DD04T, DD07L, DD07T' },
           { name: 'kind', text: 'onprem' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [{ tool: 'HandlerGet' }],
       callsWhenServed: [
+        'HandlerGetData',
         'HandlerCreate',
         'HandlerLock',
         'HandlerUpdate',
         'HandlerActivate',
         'HandlerProfileRun',
         'HandlerDelete',
-        'HandlerGet',
       ],
       runs: [],
       stores: [],
       rfc: [],
-      rfcWhenAllowed: [],
+      rfcWhenAllowed: ['DDIF_FIELDINFO_GET'],
       rfcWrites: [],
-      tables: [],
+      tables: ['DD03L', 'DD03T', 'DD04L', 'DD04T', 'DD07L', 'DD07T'],
       purpose:
         'Reads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.',
-      routes: [{ name: 'helper-class', needs: [{ kind: 'temporary-class' }] }],
+      routes: [
+        {
+          name: 'sql',
+          needs: [
+            { kind: 'tool', tool: 'HandlerGet' },
+            { kind: 'tool', tool: 'HandlerGetData' },
+          ],
+          when: 'the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values',
+        },
+        {
+          name: 'rfc',
+          needs: [
+            { kind: 'tool', tool: 'HandlerGet' },
+            { kind: 'rfc', module: 'DDIF_FIELDINFO_GET', writes: false },
+          ],
+          when: 'the offsets, and what the SQL read leaves open',
+        },
+        {
+          name: 'temporary-class',
+          needs: [
+            { kind: 'tool', tool: 'HandlerGet' },
+            { kind: 'temporary-class' },
+          ],
+          when: 'the offsets, and what the routes before it leave open',
+        },
+      ],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -9269,10 +9279,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-field-catalog.js',
       signature:
-        'read-field-catalog(objects: string[], language?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, class_name: string, deleted: boolean, delete_failed: string } — Reads the field catalog ADT leaves out of a field list — offsets, domains, labels, fixed values — of tables, structures and views; stores each in a session resource, returns the index.',
-      bytes: 26521,
+        "read-field-catalog(objects: string[], language?: string) → { summary, data } — Reads the field catalog of tables, structures and views — each field's offset, domain, labels and fixed values beside its list facts —; returns { summary, data }, what was not read said first in the summary.",
+      bytes: 42303,
       block:
-        "## read-field-catalog\n\nReads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.\n\nAnswers: what the resolved field list of a table, a structure or a database view leaves out — each\nfield's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed\nvalues — added to that list.\n\n- Args: objects: string[], language?: string",
+        "## read-field-catalog\n\nReads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.\n\nAnswers: what the resolved field list of a table, a structure or a database view leaves out — each\nfield's position, offset, domain, check table, internal type and lengths, conversion exit, labels\nand fixed values — added to that list, for several objects in one run; what this server leaves\nunread (the offsets, which only DDIF_FIELDINFO_GET gives) comes first in the answer, with how to get\nit.\n\n- Args: objects: string[], language?: string",
       run: {
         model:
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } })`",

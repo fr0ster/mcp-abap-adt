@@ -45,8 +45,10 @@ Answers: application logs (SLG1) with their messages, which SAP stores compresse
 ## read-field-catalog
 
 Answers: what the resolved field list of a table, a structure or a database view leaves out — each
-field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed
-values — added to that list.
+field's position, offset, domain, check table, internal type and lengths, conversion exit, labels
+and fixed values — added to that list, for several objects in one run; what this server leaves
+unread (the offsets, which only DDIF_FIELDINFO_GET gives) comes first in the answer, with how to get
+it.
 
 ## read-transport-keys
 

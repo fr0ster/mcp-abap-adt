@@ -34,6 +34,7 @@ import {
   DELETE_CLASS,
   DUMPS,
   LOCK_CLASS,
+  LONG_TEXT,
   PACKAGE_CONTENTS,
   RUN_ANY,
   RUN_CLASS,
@@ -216,23 +217,28 @@ export const WORKAROUNDS: readonly Page[] = [
     name: 'texts',
     title: 'Read documentation, message long texts and SAPscript texts',
     summary:
-      'Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class.',
+      'Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class.',
     requires: [HELPER_CLASS],
     steps: [
+      {
+        text: "SAPscript texts (object, name, ID, language; TEXT and ST for a standard text, FORM with DEF and TXT for a form's definition and texts) are rows of STXH, their lines compressed in STXL. The long-text read selects them by object, name or pattern, ID and language and decodes the lines itself: each text's header and lines, a text it cannot decode named first with the reason.",
+        needs: [LONG_TEXT],
+      },
       {
         text: "Documentation (a data element's, a function module's, a class's) and message long texts are SE61 documents: a document class (DE, FU, CL; NA for a message, its object the message class and number) and an object name. A helper class reads one with DOCU_GET; with version_active_or_last other than L it gives the newest active version, and nothing for a document that has none. Its rows are DOKHL (versions and state) and DOKTL (lines).",
         needs: [HELPER_CLASS],
       },
       {
-        text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
+        text: 'Where the long-text read is not served, a helper class reads each SAPscript text with READ_TEXT, its header too; its headers are rows of STXH, which a name pattern is looked up in.',
         needs: [HELPER_CLASS],
+        unless: [LONG_TEXT],
       },
       {
         text: 'Each in one script, which reads the documents (DOKHL, DOKTL) line by line and deletes any helper class it creates at the end:',
         needs: [READ_DOCUMENTATION],
       },
       {
-        text: 'The same for SAPscript texts (STXH and READ_TEXT):',
+        text: 'The same for SAPscript texts (STXH and READ_TEXT), where the long-text read is not served:',
         needs: [READ_SAPSCRIPT_TEXTS],
       },
     ],

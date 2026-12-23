@@ -58,6 +58,7 @@ import { TOOL_DEFINITION as DescribeByList } from '../../handlers/system/readonl
 import { TOOL_DEFINITION as GetAbapKeywordDocumentation } from '../../handlers/system/readonly/handleGetAbapKeywordDocumentation.js';
 import { TOOL_DEFINITION as GetAdtTypes } from '../../handlers/system/readonly/handleGetAllTypes.js';
 import { TOOL_DEFINITION as GetInactiveObjects } from '../../handlers/system/readonly/handleGetInactiveObjects.js';
+import { TOOL_DEFINITION as GetLongText } from '../../handlers/system/readonly/handleGetLongText.js';
 import { TOOL_DEFINITION as GetObjectOutline } from '../../handlers/system/readonly/handleGetObjectOutline.js';
 import { TOOL_DEFINITION as GetObjectStructure } from '../../handlers/system/readonly/handleGetObjectStructure.js';
 import { TOOL_DEFINITION as GetServiceBindingPreviewUrl } from '../../handlers/system/readonly/handleGetServiceBindingPreviewUrl.js';
@@ -153,6 +154,7 @@ export const READ_DEFINITIONS = {
   GetWhereUsed,
   GetSqlQuery,
   GetTableContents,
+  GetLongText,
   SearchSource,
   GetPackageTree,
   ListTransports,

@@ -69,6 +69,18 @@ export const TABLE_ARGUMENTS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * The tools that read fixed tables whatever their arguments, and the tables
+ * each reads: while a table list is configured, each is checked like a
+ * named table, under the argument {@link FIXED_TABLES_ARGUMENT}.
+ */
+export const FIXED_TABLES: ReadonlyMap<string, readonly string[]> = new Map([
+  ['GetLongText', ['STXH', 'STXL']],
+]);
+
+/** The argument a fixed table is named under in a refusal. */
+export const FIXED_TABLES_ARGUMENT = 'tables read';
+
+/**
  * The tools that send a free SQL query, and the argument holding it (#443):
  * while a table list is configured, the tables the query reads are checked
  * like a named table.
@@ -140,6 +152,8 @@ export interface CheckedArguments {
   readonly table: string | undefined;
   /** The argument holding a free SQL query (`SQL_ARGUMENTS`). */
   readonly sql: string | undefined;
+  /** The tables the tool reads whatever its arguments (`FIXED_TABLES`). */
+  readonly fixedTables: readonly string[];
   readonly dispatch: string | undefined;
   /**
    * The argument naming the object of a call whose `object_type` is
@@ -244,7 +258,9 @@ export function checkedArgumentsOf(
     sqlArgument !== undefined && declared.has(sqlArgument)
       ? sqlArgument
       : undefined;
+  const fixedTables = FIXED_TABLES.get(definition.name) ?? [];
   if (
+    fixedTables.length === 0 &&
     packages.length === 0 &&
     packageTarget === undefined &&
     requests.length === 0 &&
@@ -262,6 +278,7 @@ export function checkedArgumentsOf(
     requests,
     table,
     sql,
+    fixedTables,
     // A transport entry's `object_type` names the object, not the operation.
     dispatch: (transportEntries === undefined
       ? DISPATCH_ARGUMENTS
@@ -452,10 +469,15 @@ export function accessCallOf(
   const queries = queryValues(args, checked.sql);
   // A stated query is what `HandlerGetData` reads, its `object_name` left
   // unread: the query's tables are checked, the unread name is not.
-  const tables =
-    checked.table === undefined || queries.length > 0
+  const tables = [
+    ...(checked.table === undefined || queries.length > 0
       ? []
-      : namedValues(args, [checked.table]);
+      : namedValues(args, [checked.table])),
+    ...checked.fixedTables.map((value) => ({
+      argument: FIXED_TABLES_ARGUMENT,
+      value,
+    })),
+  ];
   if (
     packages.length === 0 &&
     requests.length === 0 &&

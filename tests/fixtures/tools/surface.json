@@ -6,6 +6,12 @@
     "available_in": "cloud, onprem"
   },
   {
+    "group": "data",
+    "name": "GetLongText",
+    "inputs": "object*, name*, id, language",
+    "available_in": "cloud, onprem"
+  },
+  {
     "group": "readonly",
     "name": "GetPackageContents",
     "inputs": "package_name*, include_subpackages, max_depth, include_descriptions",

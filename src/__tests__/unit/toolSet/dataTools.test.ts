@@ -42,7 +42,7 @@ import {
   type ToolSet,
 } from '../../../lib/toolSet';
 
-const FULL_DATA = ['GetSqlQuery', 'GetTableContents'];
+const FULL_DATA = ['GetLongText', 'GetSqlQuery', 'GetTableContents'];
 const COMPACT_DATA = ['HandlerGetData'];
 const ALL_DATA = [...FULL_DATA, ...COMPACT_DATA];
 
@@ -125,7 +125,7 @@ describe('the data tools, by set and transport', () => {
 describe('the data groups', () => {
   const context = noConnectionContext();
 
-  it('DataHandlersGroup serves exactly GetSqlQuery and GetTableContents', () => {
+  it('DataHandlersGroup serves exactly GetLongText, GetSqlQuery and GetTableContents', () => {
     assert.deepEqual(
       namesOfGroups([new DataHandlersGroup(context)]).sort(),
       FULL_DATA,

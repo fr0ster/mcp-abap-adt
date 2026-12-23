@@ -123,6 +123,16 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
+        tool: 'GetLongText',
+        args: {
+          object: 'FORM',
+          name: 'ZDEMO',
+          id: 'DEF',
+        },
+        when: 'a SAPscript form or text, where table data may be read',
+        system: 'onprem',
+      },
+      {
         tool: 'GetSourcePart',
         args: {
           object_type: CLASS,

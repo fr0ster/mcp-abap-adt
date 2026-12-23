@@ -673,6 +673,15 @@
       "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
+  "GetLongText": {
+    "unit": "src/__tests__/unit/pins/longText.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/longTexts.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first"
+      }
+    }
+  },
   "GetMainPrograms": {
     "unit": "src/__tests__/unit/pins/mainPrograms.pins.test.ts",
     "live": {

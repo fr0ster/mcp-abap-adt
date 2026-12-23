@@ -61,6 +61,7 @@ export const SHIPPED_PROFILES: Readonly<
         'GetLocalMacros',
         'GetLocalTestClass',
         'GetLocalTypes',
+        'GetLongText',
         'GetMainPrograms',
         'GetMessageClass',
         'GetMetadataExtension',

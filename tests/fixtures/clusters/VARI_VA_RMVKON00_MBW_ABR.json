@@ -1,0 +1,144 @@
+{
+  "note": "VARI rows (RELID VA) of one variant as the data preview answered them (on premise, 2026-12-24): CLUSTD as hex of the whole 2886-byte field. expected: RS_VARIANT_CONTENTS_RFC VALUTABL (MOVE_OR_WRITE M), blanks stripped; an empty select-option is one S row of blanks. No system name, user or host.",
+  "table": "VARI",
+  "relid": "VA",
+  "report": "RMVKON00",
+  "variant": "MBW_ABR",
+  "rows": [
+    {
+      "SRTF2": "0",
+      "CLUSTR": "324",
+      "CLUSTD": "FF0602010202800034313033000000001B050000121F9D02A37432E8491808A2F06B258193E9C1341C39F5688018EF1A216928585BC4C60BFFAE0713FD056AFF9A6F76162466B3B47649DE34B4EF7DDD996D10802B1219C1B172DC618F2D2A3CF06A8B4FFE17CD31C51C3798B1CE708B2F1382B1882765472D905225653C81FB67D34291E169CA61695A45BD679E64855517D706AFEAEAC04AE9DAB95C9EFD5658E191BED2F58E5EDFE694D7C197D3976371F45D5CCADD6B11A7AFE4FBEDD9C50532F20ABCEBF36FE666A865A0E5CA960F7DE41B36B7514622E26564F6042923F9C3303B8C6C5146220C93DB9AF1DC9B118B9C61ACD8A9D2326257AF46B628231686E40632963865B79FF8E14CCDC7733CF44DBB59659CF0B2E7AC6A110F636D7AF8CBA85D8CDC1665D4C230B92DF7B13627A2DF3ECECDEA859D2E38ADFFCC0ACDE00700"
+    }
+  ],
+  "expected": [
+    {
+      "SELNAME": "PA_TXDAT",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "20241016",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PA_VARIA",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PA_XABR",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "X",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PA_XANZ",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PA_XINV",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PA_XKONS",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "X",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PA_XNINV",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "X",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PA_XPIPE",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "X",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SO_BELNR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SO_BLDAT",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SO_BUDAT",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SO_BUKRS",
+      "KIND": "S",
+      "SIGN": "I",
+      "OPTION": "EQ",
+      "LOW": "0001",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SO_LIFNR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SO_MATNR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SO_MBLNR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SO_WERKS",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    }
+  ]
+}

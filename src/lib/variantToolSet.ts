@@ -376,6 +376,7 @@ export const TOOLS_WITHOUT_NEED: ReadonlySet<string> = new Set([
   'GetAbapKeywordDocumentation',
   'RuntimeGetGatewayErrorLog',
   'GetSqlQuery',
+  'GetLongText',
   'GetWhereUsed',
   'GetObjectInfo',
   'GetInactiveObjects',

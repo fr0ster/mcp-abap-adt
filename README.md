@@ -49,7 +49,7 @@ compact tool set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. Wha
 **Govern and secure**
 - **Access restrictions**: allow or deny tools and actions (`--allow-actions`, `--deny-actions`, `--default-action`), hide tools from the model but not from scripts (`--script-only-actions`), and allow only listed packages, transport requests or tables (`--allowed-packages`, `--allowed-requests`, `--allowed-tables` / `--denied-tables`), set at start in every binary — [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md).
 - **Set and profile** (**new in 26.6.0**): `--set ro|rw` says whether the server may change development objects, `--profile` which tools the model sees; without them a start is `ro` and `tiny` — [Three layers](docs/user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions).
-- **Data tools off by default**: freestyle SQL and table preview (`GetSqlQuery`, `GetTableContents`, compact `HandlerGetData`) are not listed unless the server is started with `--enable-data-tools` — [The data tools](#the-data-tools-off-unless-enabled).
+- **Data tools off by default**: freestyle SQL, table preview and SAPscript texts (`GetSqlQuery`, `GetTableContents`, `GetLongText`, compact `HandlerGetData`) are not listed unless the server is started with `--enable-data-tools` — [The data tools](#the-data-tools-off-unless-enabled).
 - **SAP authorization stays the boundary**: every call runs as the connected SAP user, and the restrictions only take away — [Security](SECURITY.md).
 
 **Work with agents**
@@ -632,7 +632,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 - **🛡️ Access restrictions**: `--allow-actions`, `--deny-actions`, `--default-action`, `--script-only-actions`, package, request and table lists — see [Access restrictions](#access-restrictions)
 - **🚀 SAP BTP Support**: JWT/XSUAA authentication with browser-based token helper
 - **🔑 Destination-Based Authentication**: Service key-based authentication with automatic token management (see [Client Configuration](docs/user-guide/CLIENT_CONFIGURATION.md#destinations))
-- **💾 Data tools, off unless enabled**: `GetSqlQuery` (freestyle ABAP SQL), `GetTableContents` (the data preview), compact `HandlerGetData` — see [The data tools](#the-data-tools-off-unless-enabled)
+- **💾 Data tools, off unless enabled**: `GetSqlQuery` (freestyle ABAP SQL), `GetTableContents` (the data preview), `GetLongText` (SAPscript texts), compact `HandlerGetData` — see [The data tools](#the-data-tools-off-unless-enabled)
 
 - **🌿 abapGit**: `ListAbapGitRepos`, `CheckAbapGitExternalRepo`, `GetAbapGitBranchInfo`, `LinkAbapGitRepo`, `UnlinkAbapGitRepo`, `PullAbapGitRepo`, `GetAbapGitModifiedObjects`, `GetAbapGitStaging`, `PushAbapGitRepo`, `CheckAbapGitRepo`, `GetAbapGitFile`, `SwitchAbapGitBranch`, `GetAbapGitErrorLog`; compact `HandlerAbapGitGet` and `HandlerAbapGit` - The git loop on a package, see [abapGit](#abapgit-the-git-loop-on-a-package)
 
@@ -1001,6 +1001,9 @@ unactivated change, and whose.
 
 `GetSqlQuery` (a freestyle ABAP SQL `SELECT`) and `GetTableContents` (the rows of a table or CDS
 view), and their compact form `HandlerGetData`, read business data through ADT's data preview.
+`GetLongText` (core only) reads SAPscript texts the same way: the headers from `STXH` and the lines
+from `STXL`, whose compressed cluster it decodes itself; a text it cannot decode is named first,
+with its key and the reason. It is a data tool too, since it sends SQL.
 From 24.0.0 every binary, under either set, over stdio and Streamable HTTP,
 leaves them out unless it is started with the flag, in any of its three forms (the CLI
 wins over the environment, which wins over the configuration file):

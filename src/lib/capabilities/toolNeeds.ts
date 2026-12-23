@@ -14,7 +14,8 @@
  *   an update (a local section, a test class, a message) do not;
  * - the run tools go to the class run and the program run;
  * - the SQL read and the table read both go to the free-style data preview
- *   (the table read sends `SELECT * FROM <table>` through it);
+ *   (the table read sends `SELECT * FROM <table>` through it), and so does
+ *   the long-text read (`STXH`, `STXL`);
  * - the ABAP debugger's tools to the debugger, the AMDP debugger's to its
  *   own collection, the memory snapshots and the profiler to theirs;
  * - an ATC run and its status to the ATC runs;
@@ -379,6 +380,7 @@ export const SERVED_TOOLS = [
   'GetLocalMacros',
   'GetLocalTestClass',
   'GetLocalTypes',
+  'GetLongText',
   'GetMainPrograms',
   'GetMessageClass',
   'GetMessageClassMessage',
@@ -760,6 +762,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   GetLocalMacros: NOTHING,
   GetLocalTestClass: NOTHING,
   GetLocalTypes: NOTHING,
+  GetLongText: FREESTYLE,
   GetMainPrograms: NOTHING,
   GetMessageClass: NOTHING,
   GetMessageClassMessage: NOTHING,

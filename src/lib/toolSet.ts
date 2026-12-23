@@ -484,7 +484,9 @@ const install = (transport: ServedTransport, kind: BinaryFamily): string => {
  */
 const dataToolsLine = (tools: string): string =>
   `the data tools, ${tools}: off by default; served only with --enable-data-tools (see DATA TOOLS: SAP API Policy FAQ Q33)`;
-const DATA_LINE = dataToolsLine('GetSqlQuery and GetTableContents');
+const DATA_LINE = dataToolsLine(
+  'GetSqlQuery, GetTableContents and GetLongText',
+);
 const COMPACT_DATA_LINE = dataToolsLine('HandlerGetData');
 
 /**

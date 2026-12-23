@@ -53,6 +53,8 @@ export const SEARCH_OBJECT = tool(
   'search_object',
 );
 export const DUMPS = tool('RuntimeListFeeds', 'HandlerFeed', 'list');
+/** SAPscript texts read from their tables and decoded: core only for now. */
+export const LONG_TEXT = tool('GetLongText', undefined);
 export const UNIT_TEST = tool('RunUnitTest', 'HandlerUnitTestRun');
 /** The chosen parts of a program's source. */
 export const PROGRAM_PART = tool(

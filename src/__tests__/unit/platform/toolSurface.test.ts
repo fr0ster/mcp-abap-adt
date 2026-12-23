@@ -704,6 +704,9 @@ describe('the MCP tool surface', () => {
    * applied under the object's lock after its hash is compared. Every other
    * row was checked unchanged.
    */
+  // 26.6.0: GetLongText arrived in the data group (SAPscript texts read from
+  // their tables through the data preview, decoded here); its row was
+  // added to the fixture, nothing else moved.
   it('adds tools only deliberately', () => {
     const arrived = [...read(current).keys()].filter(
       (tool) => !read(frozen).has(tool),

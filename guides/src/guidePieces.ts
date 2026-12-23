@@ -320,6 +320,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetInactiveObjects' },
           { tool: 'GetTableContents' },
           { tool: 'GetSqlQuery' },
+          { tool: 'GetLongText' },
           { tool: 'GetTableVersions' },
           { tool: 'GetTableVersionSource' },
           { tool: 'GetTableVersionDiff' },
@@ -1043,7 +1044,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround/texts',
         description:
-          'Workaround: Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class.',
+          'Workaround: Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class.',
         title: 'Read documentation, message long texts and SAPscript texts',
         requires: [
           {
@@ -1053,6 +1054,14 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
         steps: [
+          {
+            text: "SAPscript texts (object, name, ID, language; TEXT and ST for a standard text, FORM with DEF and TXT for a form's definition and texts) are rows of STXH, their lines compressed in STXL. The long-text read selects them by object, name or pattern, ID and language and decodes the lines itself: each text's header and lines, a text it cannot decode named first with the reason.",
+            needs: [
+              { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+            ],
+            callable: true,
+            ownCall: true,
+          },
           {
             text: "Documentation (a data element's, a function module's, a class's) and message long texts are SE61 documents: a document class (DE, FU, CL; NA for a message, its object the message class and number) and an object name. A helper class reads one with DOCU_GET; with version_active_or_last other than L it gives the newest active version, and nothing for a document that has none. Its rows are DOKHL (versions and state) and DOKTL (lines).",
             needs: [
@@ -1065,13 +1074,16 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
+            text: 'Where the long-text read is not served, a helper class reads each SAPscript text with READ_TEXT, its header too; its headers are rows of STXH, which a name pattern is looked up in.',
             needs: [
               {
                 kind: 'workaround',
                 name: '`mcp-abap://guide/workaround/helper-class`',
                 page: 'helper-class',
               },
+            ],
+            unless: [
+              { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
             ],
             callable: true,
           },
@@ -1087,7 +1099,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
           {
-            text: 'The same for SAPscript texts (STXH and READ_TEXT):',
+            text: 'The same for SAPscript texts (STXH and READ_TEXT), where the long-text read is not served:',
             needs: [
               {
                 kind: 'script',
@@ -1361,6 +1373,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetTypeGroup' },
           { tool: 'GetAbapKeywordDocumentation', beside: true },
           { tool: 'GetTextElements' },
+          { tool: 'GetLongText' },
           { tool: 'GetSourcePart' },
           { tool: 'GetClass' },
           { tool: 'GetLocalDefinitions' },
@@ -4280,6 +4293,19 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         actions: ['activate'],
         objects: ['type-group'],
       },
+      GetLongText: {
+        groups: ['ddic'],
+        actions: ['read'],
+        objects: [
+          'table',
+          'structure',
+          'domain',
+          'data-element',
+          'table-type',
+          'type-group',
+          'message-class',
+        ],
+      },
       GetTableVersions: {
         groups: ['ddic'],
         actions: ['read'],
@@ -5546,7 +5572,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-texts',
         description:
-          "Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. Step by step, with this server's tools.",
+          "Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class. Step by step, with this server's tools.",
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
         group: 'workaround',
         subgroup: 'tools',
@@ -5562,6 +5588,14 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           ],
           steps: [
             {
+              text: "SAPscript texts (object, name, ID, language; TEXT and ST for a standard text, FORM with DEF and TXT for a form's definition and texts) are rows of STXH, their lines compressed in STXL. The long-text read selects them by object, name or pattern, ID and language and decodes the lines itself: each text's header and lines, a text it cannot decode named first with the reason.",
+              needs: [
+                { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
               text: "Documentation (a data element's, a function module's, a class's) and message long texts are SE61 documents: a document class (DE, FU, CL; NA for a message, its object the message class and number) and an object name. A helper class reads one with DOCU_GET; with version_active_or_last other than L it gives the newest active version, and nothing for a document that has none. Its rows are DOKHL (versions and state) and DOKTL (lines).",
               needs: [
                 {
@@ -5573,13 +5607,16 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
+              text: 'Where the long-text read is not served, a helper class reads each SAPscript text with READ_TEXT, its header too; its headers are rows of STXH, which a name pattern is looked up in.',
               needs: [
                 {
                   kind: 'workaround',
                   name: '`mcp-abap://guide/workaround/helper-class`',
                   page: 'helper-class',
                 },
+              ],
+              unless: [
+                { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
               ],
               callable: true,
             },
@@ -5595,7 +5632,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               ],
             },
             {
-              text: 'The same for SAPscript texts (STXH and READ_TEXT):',
+              text: 'The same for SAPscript texts (STXH and READ_TEXT), where the long-text read is not served:',
               needs: [
                 {
                   kind: 'script',
@@ -6300,7 +6337,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-texts-script',
         description:
-          'Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. One run of the library script read-documentation.js.',
+          'Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class. One run of the library script read-documentation.js.',
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
         group: 'workaround',
         subgroup: 'scripts',
@@ -6316,6 +6353,14 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           ],
           steps: [
             {
+              text: "SAPscript texts (object, name, ID, language; TEXT and ST for a standard text, FORM with DEF and TXT for a form's definition and texts) are rows of STXH, their lines compressed in STXL. The long-text read selects them by object, name or pattern, ID and language and decodes the lines itself: each text's header and lines, a text it cannot decode named first with the reason.",
+              needs: [
+                { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
               text: "Documentation (a data element's, a function module's, a class's) and message long texts are SE61 documents: a document class (DE, FU, CL; NA for a message, its object the message class and number) and an object name. A helper class reads one with DOCU_GET; with version_active_or_last other than L it gives the newest active version, and nothing for a document that has none. Its rows are DOKHL (versions and state) and DOKTL (lines).",
               needs: [
                 {
@@ -6327,13 +6372,16 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
+              text: 'Where the long-text read is not served, a helper class reads each SAPscript text with READ_TEXT, its header too; its headers are rows of STXH, which a name pattern is looked up in.',
               needs: [
                 {
                   kind: 'workaround',
                   name: '`mcp-abap://guide/workaround/helper-class`',
                   page: 'helper-class',
                 },
+              ],
+              unless: [
+                { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
               ],
               callable: true,
             },
@@ -6349,7 +6397,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               ],
             },
             {
-              text: 'The same for SAPscript texts (STXH and READ_TEXT):',
+              text: 'The same for SAPscript texts (STXH and READ_TEXT), where the long-text read is not served:',
               needs: [
                 {
                   kind: 'script',
@@ -8469,7 +8517,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround/texts',
         description:
-          'Workaround: Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class.',
+          'Workaround: Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class.',
         title: 'Read documentation, message long texts and SAPscript texts',
         requires: [
           {
@@ -8491,7 +8539,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
+            text: 'Where the long-text read is not served, a helper class reads each SAPscript text with READ_TEXT, its header too; its headers are rows of STXH, which a name pattern is looked up in.',
             needs: [
               {
                 kind: 'workaround',
@@ -8513,7 +8561,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
           {
-            text: 'The same for SAPscript texts (STXH and READ_TEXT):',
+            text: 'The same for SAPscript texts (STXH and READ_TEXT), where the long-text read is not served:',
             needs: [
               {
                 kind: 'script',
@@ -12919,7 +12967,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-texts',
         description:
-          "Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. Step by step, with this server's tools.",
+          "Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class. Step by step, with this server's tools.",
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
         group: 'workaround',
         subgroup: 'tools',
@@ -12946,7 +12994,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
+              text: 'Where the long-text read is not served, a helper class reads each SAPscript text with READ_TEXT, its header too; its headers are rows of STXH, which a name pattern is looked up in.',
               needs: [
                 {
                   kind: 'workaround',
@@ -12968,7 +13016,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               ],
             },
             {
-              text: 'The same for SAPscript texts (STXH and READ_TEXT):',
+              text: 'The same for SAPscript texts (STXH and READ_TEXT), where the long-text read is not served:',
               needs: [
                 {
                   kind: 'script',
@@ -13726,7 +13774,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-texts-script',
         description:
-          'Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. One run of the library script read-documentation.js.',
+          'Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents) with the long-text read, else through a helper class; object documentation and message long texts (SE61) through a helper class. One run of the library script read-documentation.js.',
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
         group: 'workaround',
         subgroup: 'scripts',
@@ -13753,7 +13801,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
+              text: 'Where the long-text read is not served, a helper class reads each SAPscript text with READ_TEXT, its header too; its headers are rows of STXH, which a name pattern is looked up in.',
               needs: [
                 {
                   kind: 'workaround',
@@ -13775,7 +13823,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               ],
             },
             {
-              text: 'The same for SAPscript texts (STXH and READ_TEXT):',
+              text: 'The same for SAPscript texts (STXH and READ_TEXT), where the long-text read is not served:',
               needs: [
                 {
                   kind: 'script',

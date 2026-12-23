@@ -46,6 +46,7 @@ export const PROFILE_PIECES: Readonly<
       'GetLocalMacros',
       'GetLocalTestClass',
       'GetLocalTypes',
+      'GetLongText',
       'GetMainPrograms',
       'GetMessageClass',
       'GetMetadataExtension',

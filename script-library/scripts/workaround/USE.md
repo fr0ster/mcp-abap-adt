@@ -62,7 +62,8 @@ its keys. A request is read with its tasks.
 ## read-sapscript-texts
 
 Answers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —
-whose lines SAP stores compressed.
+by key or by name pattern: each text's title, creation and last change, and its lines, which SAP
+stores compressed. What stayed unread comes first in the answer, with how to get it.
 
 ## screens
 

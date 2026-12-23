@@ -1498,21 +1498,45 @@ each key `{ task?, pgmid, object, name, master_type, master_name, view?, functio
 Answers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —
 which ADT does not serve: their lines are stored compressed.
 
-Each text's lines are read with `RFC_READ_TEXT` over RFC where allowed (route `rfc` or `sql+rfc`,
-no class; no title or change then), else with `READ_TEXT`, its header too, inside a temporary class
-(the server's prefix, `RST_` and 8 hex digits), deleted at the end, also when a step failed. A
-text named with a `*` pattern, or without its language, is first looked up in the text headers
-(`STXH`) with the SQL read where it is served (no class is created when none matches), else by the
-helper class itself.
+Each text goes by the routes in this order, each only for what the ones before it did not give; a
+route refused for one text leaves the others read:
+
+1. **The headers** — the texts a `*` pattern or a missing language names, and each text's title,
+   creation and last change — from the text header table `STXH`: by the SQL read where it is
+   served (`--enable-data-tools`; route `sql`), one read for every text; where the server serves
+   no SQL read at all (the SQL read tool is not among the run's tools, or the release has no data
+   preview, as on SAP 7.40), by `RFC_READ_TABLE` where the run's RFC destination allows it (route
+   `rfc-table`), with the module's limits kept as in [background-jobs](#background-jobs) (a row of
+   at most 512 characters, the fields in parts joined on the key where it refuses one; condition
+   lines of at most 72). A read the server serves and refuses does not fall to `RFC_READ_TABLE`.
+2. **The lines** by `RFC_READ_TEXT`, one call for every text, where the RFC destination allows it
+   (route `rfc`). The module answers lines only (`TEXT_LINES`: object, name, ID, language,
+   counter, paragraph format, line): the header comes from step 1.
+3. **The temporary class** (route `temporary-class`, only with `--allow-temporary-objects`): the
+   lines of each text `RFC_READ_TEXT` answered no line of, or of every text where it is not
+   allowed, by `READ_TEXT`, in one class (the server's prefix, `RST_` and 8 hex digits), deleted at
+   the end, also when a step failed. Where no table read gave the headers, the class selects
+   `STXH` for the patterns itself and reads each text's header with its lines.
+
+Where no table read gives the headers and no class may be created, a text named by its whole key is
+read by its lines alone, its title, creation and change named in `unread`; a pattern is named in
+`unread`. Where no route reads anything, the script says what it needs and reads nothing.
+`--init-conf` lists `RFC_READ_TABLE` and `RFC_READ_TEXT` (optional) under the script.
 
 - **`texts`**: each `{ object, name, id, language? }` — the text object (`TEXT` for a standard
   text), the text name (a `*` pattern finds every matching one; a `_` or a `%` in it is itself), the text ID (`ST` for a standard
   text) and a one-letter SAP language key (absent: every language).
 - Example: `{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }`.
 
-It returns `{ texts, route, class_name?, deleted?, delete_failed?, incomplete? }`: each text `{ object, name, id, language,
-title?, changed_by?, changed_on?, lines }`, each line its paragraph format (two characters) and its
-text; or, for a text asked for by its full key, `{ …, missing }`.
+It returns `{ summary, data }`. `summary`: `unread` first, only where something was not read —
+each `{ what, texts?, why, how? }` (`how` the option or the allow list entry that opens a route) —;
+then `texts` and `lines` (the counts in `data`), `absent` (each text asked for by its whole key that
+was not found, with why), `routes` (each `{ route, gave, texts }`) and, where a class was created,
+`class_name`, `deleted` and `delete_failed?`. `data`: each text found `{ object, name, id, language,
+title?, created_on?, created_by?, changed_on?, changed_by?, lines }`, sorted by its key, each line its
+paragraph format (two characters) and its text; a text whose lines were not read carries
+`lines_unread` instead. The script writes no resource of its own: the run's answer handler places
+`data` by size.
 
 #### screens
 

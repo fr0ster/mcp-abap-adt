@@ -1,196 +1,573 @@
 /**
- * `workaround/read-sapscript-texts.js`, live, on premise: the stdio
- * binaries of core and compact, started from the build with the flags of
- * each route the test system serves (`workaroundScripts.ts`), read standard
- * texts (`TEXT`, id `ST`, English) by their whole key (`FMCA_HEADER`) and
- * by a pattern (`FMCA_IN*`) in one run:
+ * `workaround/read-sapscript-texts.js`, live, on premise: the stdio binaries
+ * of core and compact, started from the build (`workaroundScripts.ts`), read
+ * standard texts (`TEXT`, id `ST`, English) by their whole key (the typical
+ * case: one text) and, in the large case, by that key and a pattern in one
+ * run. The texts are the first pair of `CANDIDATES` whose key `STXH` holds
+ * on the system. The answer is `{ summary, data }`; where the run's handler
+ * placed `data` in session resources it is read back from them.
  *
- * - route sql+helper-class (`--enable-data-tools
- *   --allow-temporary-objects`) and route helper-class
- *   (`--allow-temporary-objects` alone): the texts answered are STXH's
- *   headers of the key and of the pattern (`GetSqlQuery`), text for text,
- *   each with STXH's last change (date and user) and at least one line;
- * - route rfc (the whole key) and sql+rfc need the RFC allow list, which the
- *   test config does not name: the case skips saying so;
- * - the answer of this small read (texts of a few lines each) carries the
- *   texts inline;
- * - compact answers the same texts as core on each route, and the helper
- *   class is deleted by its run.
+ * The facts are read directly, right before the first run: `STXH`'s rows of
+ * the key and the pattern (by the SQL read on core where the release serves
+ * it, else with `RFC_READ_TABLE` on the RFC destination), and whether the
+ * system has `IF_OO_ADT_CLASSRUN` (`SEOCLASS`), which a temporary class
+ * needs to run.
  *
- * Read only, except the run's own helper class in `$TMP`, created and
- * deleted by the run; `$TMP`'s `ZCL_TMP_*` classes are listed before the
- * first run and after the last and must be the same. On premise only.
+ * - route sql+temporary-class (`--enable-data-tools
+ *   --allow-temporary-objects`) and route temporary-class
+ *   (`--allow-temporary-objects` alone): every text answered is one of
+ *   `STXH`'s rows of the key and the pattern, and every row is answered;
+ *   each text's title, creation and last change are `STXH`'s, its lines as
+ *   many as `STXH` counts (`TDTXTLINES`); nothing unread; the summary's
+ *   routes name the SQL read for the headers and the class for the lines
+ *   (the class for both on route temporary-class); the class is deleted.
+ *   Where the release serves no SQL read the route sql cases skip; where the
+ *   system has no `IF_OO_ADT_CLASSRUN` the class cases skip, saying so;
+ * - on an RFC destination, with the config file the binary's `--init-conf`
+ *   writes, the script's modules allowed (`rfcConfText`):
+ *   - route sql+rfc (`--enable-data-tools`, where the release serves the
+ *     SQL read): the headers by the SQL read, the lines by `RFC_READ_TEXT`;
+ *   - route rfc-table+rfc (no `--enable-data-tools`): the headers by
+ *     `RFC_READ_TABLE`, the lines by `RFC_READ_TEXT`;
+ *   - both with the same facts asserted as the class routes;
+ *   - route rfc (`RFC_READ_TABLE` left commented): the text of the key with
+ *     its lines as `STXH` counts them and no header; the summary names first
+ *     what stayed unread — the pattern's texts and the key's title, creation
+ *     and change —, each with why and how;
+ *   - the lines of the key are the same on every route that read them.
+ *   Elsewhere these cases skip, saying so;
+ * - compact answers the same data as core on each route; the small answer
+ *   carries its data inline.
+ *
+ * Each run logs the UTF-8 bytes of `summary` and `data`, whether `data` was
+ * placed, the run's calls and the SAP requests on the child's wire
+ * (`DEBUG_HTTP_WIRE=true` in the run's environment; none counted without
+ * it). `$TMP`'s `ZCL_TMP_*` classes are listed through TADIR before the
+ * first run and after the last and must be the same.
+ *
+ * Read only, except the run's own temporary class in `$TMP`, created and
+ * deleted by the run. On premise only.
  *
  * **What is covered.** No coverage key: every call goes to the launched
  * child directly.
  */
 
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 import { liveSuite } from '../helpers/live';
 import { skipRunningTest } from '../helpers/runningTest';
 import { member } from './ownObjects';
 import {
-  assertCarriedInline,
-  assertHelperDeleted,
+  answered,
   type Binary,
+  bytesOf,
+  call,
   closeScriptServer,
   col,
-  finished,
   masked,
   NO_RFC_DESTINATION,
   once,
+  type RfcChoice,
   ROUTE_FLAGS,
+  type Row,
+  resource,
   rfcDestination,
   type ScriptServer,
+  SMALL_ANSWER_BYTES,
   scriptRunsHere,
-  serverFor,
+  scriptUri,
   sorted,
   sqlRows,
+  sqlServed,
   startScriptServer,
+  startTableReader,
+  tableRows,
   temporaryClassesUnchanged,
-  unitsOf,
 } from './workaroundScripts';
 
 const SCRIPT = 'read-sapscript-texts';
-const TEXTS = [
-  { object: 'TEXT', name: 'FMCA_HEADER', id: 'ST', language: 'E' },
-  { object: 'TEXT', name: 'FMCA_IN*', id: 'ST', language: 'E' },
-];
 
-interface Expected {
-  /** STXH's headers as `object|name|id|language|changed_on|changed_by`. */
-  readonly headers: readonly string[];
+/** Standard texts SAP ships, a whole key and a pattern beside it: the first pair whose key the system holds is read. */
+const CANDIDATES = [
+  { name: 'FMCA_HEADER', pattern: 'FMCA_IN*' },
+  { name: 'SCM372_01', pattern: 'SCM372_*' },
+] as const;
+
+/** A standard text's key as the script takes it. */
+function textKey(name: string): Record<string, string> {
+  return { object: 'TEXT', name, id: 'ST', language: 'E' };
 }
 
-let expected: Promise<Expected> | undefined;
-
-function expectedOn(core: ScriptServer): Promise<Expected> {
-  expected ??= (async () => {
-    const rows = await sqlRows(
-      core,
-      "SELECT tdobject, tdname, tdid, tdspras, tdldate, tdluser FROM stxh WHERE tdobject = 'TEXT' AND tdid = 'ST' AND tdspras = 'E' AND ( tdname = 'FMCA_HEADER' OR tdname LIKE 'FMCA_IN%' )",
-    );
-    assert.ok(rows.length > 1, JSON.stringify(rows));
-    return {
-      headers: sorted(
-        rows.map((row) => {
-          const date = col(row, 'TDLDATE');
-          return `${col(row, 'TDOBJECT')}|${col(row, 'TDNAME')}|${col(row, 'TDID')}|${col(row, 'TDSPRAS')}|${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}|${col(row, 'TDLUSER')}`;
-        }),
-      ),
-    };
-  })();
-  return expected;
+/** What `STXH` says of one text: its header as the answer carries it, and how many lines it counts. */
+interface Header {
+  readonly head: string;
+  readonly lines: number;
 }
 
-function readFacts(): Promise<Expected> {
-  if (expected === undefined) {
-    throw new Error('the core group read no facts: it did not run');
-  }
-  return expected;
+/** The facts the cases are checked against, read once. */
+interface Facts {
+  /** The whole key read. */
+  readonly name: string;
+  /** The pattern read beside it in the large case. */
+  readonly pattern: string;
+  /** `STXH`'s rows of the key and the pattern, by text name. */
+  readonly headers: ReadonlyMap<string, Header>;
+  /** Whether the release serves the SQL read. */
+  readonly sql: boolean;
+  /** Whether a temporary class can run: the system has IF_OO_ADT_CLASSRUN. */
+  readonly classRuns: boolean;
 }
 
-/** An answered text as `object|name|id|language|changed_on|changed_by`. */
-function headerOf(unit: unknown): string {
-  return ['object', 'name', 'id', 'language', 'changed_on', 'changed_by']
-    .map((key) => String(member(unit, key)))
+/** YYYYMMDD as YYYY-MM-DD; '' for an initial date. */
+function dashed(date: string): string {
+  if (date === '' || date === '00000000') return '';
+  return `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`;
+}
+
+/** A row of `STXH` as the answer's header: title, creation and change, '' where empty. */
+function headOfRow(row: Row): string {
+  return [
+    col(row, 'TDTITLE'),
+    dashed(col(row, 'TDFDATE')),
+    col(row, 'TDFUSER'),
+    dashed(col(row, 'TDLDATE')),
+    col(row, 'TDLUSER'),
+  ].join('|');
+}
+
+/** An answered text's header, as `headOfRow` writes it. */
+function headOf(text: unknown): string {
+  return ['title', 'created_on', 'created_by', 'changed_on', 'changed_by']
+    .map((key) => String(member(text, key) ?? ''))
     .join('|');
 }
 
+const COLUMNS = [
+  'TDNAME',
+  'TDTITLE',
+  'TDFDATE',
+  'TDFUSER',
+  'TDLDATE',
+  'TDLUSER',
+  'TDTXTLINES',
+];
+
+/** `STXH`'s standard texts in English named `name` or starting with `prefix`, read on `reader`. */
+async function stxhRows(
+  reader: ScriptServer,
+  sql: boolean,
+  name: string,
+  prefix: string,
+): Promise<Row[]> {
+  if (sql) {
+    return sqlRows(
+      reader,
+      `SELECT ${COLUMNS.join(', ')} FROM stxh WHERE tdobject = 'TEXT' AND tdid = 'ST' AND tdspras = 'E' AND ( tdname = '${name}' OR tdname LIKE '${prefix}%' )`,
+    );
+  }
+  return tableRows(reader, 'STXH', COLUMNS, [
+    "TDOBJECT = 'TEXT' AND TDID = 'ST' AND TDSPRAS = 'E'",
+    `AND ( TDNAME = '${name}' OR TDNAME LIKE '${prefix}%' )`,
+  ]);
+}
+
+const facts = once(async (): Promise<Facts> => {
+  const core = await startScriptServer('core', ROUTE_FLAGS.sql);
+  let reader = core;
+  try {
+    const sql = await sqlServed(core);
+    if (!sql) {
+      assert.ok(
+        rfcDestination(),
+        'the release serves no SQL read, and the destination is no RFC one to read STXH with RFC_READ_TABLE',
+      );
+      reader = await startTableReader();
+    }
+    for (const candidate of CANDIDATES) {
+      const prefix = candidate.pattern.slice(0, -1);
+      const rows = await stxhRows(reader, sql, candidate.name, prefix);
+      if (!rows.some((row) => col(row, 'TDNAME') === candidate.name)) continue;
+      assert.ok(
+        rows.some((row) => col(row, 'TDNAME') !== candidate.name),
+        `STXH holds no text of ${candidate.pattern} beside ${candidate.name}`,
+      );
+      const classRuns = sql
+        ? (
+            await sqlRows(
+              reader,
+              "SELECT clsname FROM seoclass WHERE clsname = 'IF_OO_ADT_CLASSRUN'",
+            )
+          ).length > 0
+        : (
+            await tableRows(
+              reader,
+              'SEOCLASS',
+              ['CLSNAME'],
+              ["CLSNAME = 'IF_OO_ADT_CLASSRUN'"],
+            )
+          ).length > 0;
+      const headers = new Map(
+        rows.map((row) => [
+          col(row, 'TDNAME'),
+          { head: headOfRow(row), lines: Number(col(row, 'TDTXTLINES')) },
+        ]),
+      );
+      console.log(
+        `[${SCRIPT}] facts: ${candidate.name} and ${candidate.pattern}, ${headers.size} texts in STXH, SQL read ${sql ? 'served' : 'not served'}, a temporary class ${classRuns ? 'runs' : 'cannot run (no IF_OO_ADT_CLASSRUN)'}`,
+      );
+      return {
+        name: candidate.name,
+        pattern: candidate.pattern,
+        headers,
+        sql,
+        classRuns,
+      };
+    }
+    throw new Error(
+      `STXH holds none of the candidate texts: ${CANDIDATES.map((each) => each.name).join(', ')}`,
+    );
+  } finally {
+    if (reader !== core) await closeScriptServer(reader);
+    await closeScriptServer(core);
+  }
+});
+
+const NO_SQL =
+  'the release serves no SQL read (its data preview answers 404): the route sql cases are not run';
+const NO_CLASS =
+  'the system has no IF_OO_ADT_CLASSRUN: no temporary class can run, so the class cases are not run';
+
+/** The SAP requests the child logged on its wire so far. */
+function wireLines(started: ScriptServer): number {
+  const written = started.server.child?.stderr() ?? '';
+  return written.split('\n').filter((line) => line.startsWith('[WIRE ')).length;
+}
+
+/** What one run answered: its summary, its data read back where the run placed it, and how many resources held it. */
+interface Ran {
+  readonly summary: unknown;
+  readonly data: unknown[];
+  readonly placed: number | undefined;
+}
+
+/** The script run to its end with `args`, its sizes and requests logged under `label`; a failed run fails the case with its error. */
+async function ran(
+  started: ScriptServer,
+  label: string,
+  args: Record<string, unknown>,
+): Promise<Ran> {
+  const wireBefore = wireLines(started);
+  const tool = started.binary === 'compact' ? 'HandlerScriptRun' : 'RunScript';
+  const run = answered(
+    `${tool} ${SCRIPT}`,
+    await call(started, tool, { script_uri: scriptUri(SCRIPT), args }),
+  );
+  if (member(run, 'state') !== 'finished') {
+    throw new Error(
+      `${label}: the run did not finish: ${JSON.stringify(member(run, 'error') ?? run).slice(0, 2000)}`,
+    );
+  }
+  const result = member(run, 'result');
+  const summary = member(result, 'summary');
+  const stored = member(result, 'data_stored');
+  let data = member(result, 'data');
+  let placed: number | undefined;
+  if (stored !== undefined) {
+    const parts = member(stored, 'resources');
+    assert.ok(Array.isArray(parts), JSON.stringify(stored));
+    placed = parts.length;
+    const items: unknown[] = [];
+    for (const part of parts) {
+      const read = await resource(started, member(part, 'uri'));
+      if (Array.isArray(read)) items.push(...read);
+      else items.push(read);
+    }
+    data = items;
+  }
+  assert.ok(
+    Array.isArray(data),
+    `${label}: no data: ${JSON.stringify(result)}`,
+  );
+  console.log(
+    `[${SCRIPT}] ${started.binary} ${label}: summary ${bytesOf(summary)} bytes, data ${bytesOf(data)} bytes, placed ${placed === undefined ? 'no' : `yes, ${placed} ReadResource call(s) to read it back`}, calls ${String(member(run, 'calls'))}, SAP requests on the wire ${wireLines(started) - wireBefore}`,
+  );
+  console.log(
+    `[${SCRIPT}] ${started.binary} ${label} summary: ${JSON.stringify(summary).slice(0, 3000)}`,
+  );
+  return { summary, data, placed };
+}
+
+/** The routes a summary names, each `route: gave`. */
+function routesOf(summary: unknown): string[] {
+  const routes = member(summary, 'routes');
+  assert.ok(Array.isArray(routes), JSON.stringify(summary));
+  return routes.map(
+    (each) =>
+      `${String(member(each, 'route'))}: ${String(member(each, 'gave'))}`,
+  );
+}
+
+/** The args of the typical case (the key alone) and of the large one (the key and the pattern). */
+function argsOf(want: Facts, large: boolean): Record<string, unknown> {
+  const texts = [textKey(want.name)];
+  if (large) texts.push({ ...textKey(want.pattern) });
+  return { texts };
+}
+
+/** The names `STXH` holds for the typical or the large case. */
+function namesOf(want: Facts, large: boolean): string[] {
+  return large ? sorted(want.headers.keys()) : [want.name];
+}
+
+/**
+ * The answer holds exactly `STXH`'s texts of the case, each with `STXH`'s
+ * header (unless `headers` is false: then none) and as many lines as `STXH`
+ * counts; the summary counts them and says nothing absent.
+ */
+function assertTexts(
+  answer: Ran,
+  want: Facts,
+  large: boolean,
+  headers = true,
+): void {
+  const names = answer.data.map((text) => String(member(text, 'name')));
+  assert.deepEqual(sorted(names), namesOf(want, large));
+  let lines = 0;
+  for (const text of answer.data) {
+    const name = String(member(text, 'name'));
+    const header = want.headers.get(name);
+    assert.ok(header !== undefined, name);
+    assert.deepEqual(
+      [member(text, 'object'), member(text, 'id'), member(text, 'language')],
+      ['TEXT', 'ST', 'E'],
+    );
+    assert.equal(
+      headOf(text),
+      headers ? header.head : '||||',
+      `${name}: ${JSON.stringify(text)}`,
+    );
+    const got = member(text, 'lines');
+    assert.ok(Array.isArray(got), JSON.stringify(text));
+    assert.equal(got.length, header.lines, `${name}: ${JSON.stringify(text)}`);
+    lines += got.length;
+  }
+  assert.equal(member(answer.summary, 'texts'), answer.data.length);
+  assert.equal(member(answer.summary, 'lines'), lines);
+  assert.equal(member(answer.summary, 'absent'), undefined);
+}
+
+/** The lines of the key each route answered, by route: the same on every route. */
+const keyLines = new Map<string, unknown>();
+
+/** Records the key's lines `answer` gave on `route`, and asserts they are those every other route gave. */
+function sameKeyLines(answer: Ran, want: Facts, route: string): void {
+  const text = answer.data.find((each) => member(each, 'name') === want.name);
+  const lines = member(text, 'lines');
+  for (const [other, given] of keyLines) {
+    assert.deepEqual(
+      lines,
+      given,
+      `the lines of ${want.name}: ${route} and ${other}`,
+    );
+  }
+  keyLines.set(route, lines);
+}
+
+/** The data each binary answered on each route: compact's is core's. */
 const answers = new Map<string, unknown[]>();
 
-function routeCases(
+/** Records `answer`'s data for `binary` on `route`; for compact, asserts it is core's. */
+function sameAsCore(binary: Binary, route: string, answer: Ran): void {
+  answers.set(`${binary} ${route}`, answer.data);
+  if (binary !== 'compact') return;
+  const core = answers.get(`core ${route}`);
+  assert.ok(core !== undefined, `core answered nothing on route ${route}`);
+  assert.deepEqual(masked(answer.data), masked(core));
+}
+
+/**
+ * A server of `binary` with `flags` (and, with `rfc`, the script's RFC
+ * config as `rfc` narrows it), started on the first case that asks for it
+ * and closed after the describe's cases.
+ */
+function lazyServer(
   binary: Binary,
-  route: 'sql+helper-class' | 'helper-class',
-  facts: (started: ScriptServer) => Promise<Expected>,
-): void {
-  const server = serverFor(binary, ROUTE_FLAGS[route]);
-  const run = once(async () => {
-    const started = server();
-    if (started === undefined) return undefined;
-    const want = await facts(started);
-    const result = await finished(started, SCRIPT, { texts: TEXTS });
-    const units = await unitsOf(started, result, 'texts');
-    answers.set(`${binary} ${route}`, units);
-    return { result, units, want };
+  flags: readonly string[],
+  rfc?: RfcChoice,
+): () => Promise<ScriptServer> {
+  let started: Promise<ScriptServer> | undefined;
+  after(async () => {
+    const ending = started;
+    started = undefined;
+    if (ending !== undefined) await closeScriptServer(await ending);
   });
-
-  it(`${binary}, route ${route}: the texts are STXH's headers of the key and the pattern`, async () => {
-    const ran = await run();
-    if (ran === undefined) return;
-    assert.equal(
-      member(ran.result, 'route'),
-      route,
-      JSON.stringify(ran.result),
+  return () => {
+    started ??= startScriptServer(
+      binary,
+      flags,
+      rfc === undefined ? undefined : SCRIPT,
+      rfc,
     );
-    assertHelperDeleted(ran.result, 'ZCL_TMP_RST_');
-    assert.deepEqual(sorted(ran.units.map(headerOf)), ran.want.headers);
-    for (const unit of ran.units) {
-      const lines = member(unit, 'lines');
-      assert.ok(Array.isArray(lines) && lines.length > 0, JSON.stringify(unit));
+    return started;
+  };
+}
+
+function classCases(
+  binary: Binary,
+  route: 'sql+temporary-class' | 'temporary-class',
+): void {
+  const server = lazyServer(
+    binary,
+    ROUTE_FLAGS[
+      route === 'sql+temporary-class' ? 'sql+helper-class' : 'helper-class'
+    ],
+  );
+  /** The facts where this route runs here; undefined (the case skipped, saying why) elsewhere. */
+  const here = async (): Promise<Facts | undefined> => {
+    if (!scriptRunsHere()) return undefined;
+    const want = await facts();
+    if (!want.classRuns) {
+      skipRunningTest(NO_CLASS);
+      return undefined;
     }
-  });
+    if (route === 'sql+temporary-class' && !want.sql) {
+      skipRunningTest(NO_SQL);
+      return undefined;
+    }
+    return want;
+  };
+  const routes =
+    route === 'sql+temporary-class'
+      ? ['sql: the headers (STXH)', 'temporary-class: the lines (READ_TEXT)']
+      : ['temporary-class: the headers and lines (READ_TEXT)'];
 
-  it(`${binary}, route ${route}: the small answer carries the texts inline`, async () => {
-    const ran = await run();
-    if (ran === undefined) return;
-    assertCarriedInline(ran.result, 'texts', ran.units);
-  });
-
-  if (binary === 'compact') {
-    it(`compact, route ${route}: the same texts as core`, async () => {
-      const ran = await run();
-      if (ran === undefined) return;
-      const core = answers.get(`core ${route}`);
-      assert.ok(core !== undefined, `core answered nothing on route ${route}`);
-      assert.deepEqual(masked(ran.units), masked(core));
+  for (const large of [false, true]) {
+    const label = `route ${route}, ${large ? 'the key and the pattern (large)' : 'the key (typical)'}`;
+    it(`${binary}, ${label}: STXH's texts, each with STXH's header and as many lines as STXH counts; the class deleted`, async () => {
+      const want = await here();
+      if (want === undefined) return;
+      const answer = await ran(await server(), label, argsOf(want, large));
+      assertTexts(answer, want, large);
+      assert.equal(member(answer.summary, 'unread'), undefined);
+      assert.deepEqual(routesOf(answer.summary), routes);
+      const name = member(answer.summary, 'class_name');
+      assert.ok(
+        typeof name === 'string' && name.startsWith('ZCL_TMP_RST_'),
+        JSON.stringify(answer.summary),
+      );
+      assert.equal(member(answer.summary, 'deleted'), true);
+      if (!large) {
+        assert.ok(bytesOf(answer.data) < SMALL_ANSWER_BYTES);
+        assert.equal(answer.placed, undefined, 'the small answer is inline');
+      }
+      sameKeyLines(answer, want, route);
+      sameAsCore(binary, label, answer);
     });
   }
 }
 
+/** Whether the RFC route cases run here: on an RFC destination; elsewhere the case skips, saying so. */
+function rfcHere(): boolean {
+  if (!scriptRunsHere()) return false;
+  if (rfcDestination()) return true;
+  skipRunningTest(NO_RFC_DESTINATION);
+  return false;
+}
+
+function rfcCases(binary: Binary): void {
+  const bySql = lazyServer(binary, ROUTE_FLAGS.sql, {});
+  const byTable = lazyServer(binary, ROUTE_FLAGS.adt, {});
+  const alone = lazyServer(binary, ROUTE_FLAGS.adt, {
+    without: ['RFC_READ_TABLE'],
+  });
+
+  for (const large of [false, true]) {
+    const label = `route sql+rfc, ${large ? 'the key and the pattern (large)' : 'the key (typical)'}`;
+    it(`${binary}, ${label}: the headers by the SQL read, the lines by RFC_READ_TEXT, as STXH holds them`, async () => {
+      if (!rfcHere()) return;
+      const want = await facts();
+      if (!want.sql) {
+        skipRunningTest(NO_SQL);
+        return;
+      }
+      const answer = await ran(await bySql(), label, argsOf(want, large));
+      assertTexts(answer, want, large);
+      assert.equal(member(answer.summary, 'unread'), undefined);
+      assert.deepEqual(routesOf(answer.summary), [
+        'sql: the headers (STXH)',
+        'rfc: the lines (RFC_READ_TEXT)',
+      ]);
+      assert.equal(member(answer.summary, 'class_name'), undefined);
+      sameKeyLines(answer, want, 'sql+rfc');
+      sameAsCore(binary, label, answer);
+    });
+  }
+
+  for (const large of [false, true]) {
+    const label = `route rfc-table+rfc, ${large ? 'the key and the pattern (large)' : 'the key (typical)'}`;
+    it(`${binary}, ${label}: where no SQL read is served, the headers by RFC_READ_TABLE, the lines by RFC_READ_TEXT, as STXH holds them`, async () => {
+      if (!rfcHere()) return;
+      const want = await facts();
+      const answer = await ran(await byTable(), label, argsOf(want, large));
+      assertTexts(answer, want, large);
+      assert.equal(member(answer.summary, 'unread'), undefined);
+      assert.deepEqual(routesOf(answer.summary), [
+        'rfc-table: the headers (STXH)',
+        'rfc: the lines (RFC_READ_TEXT)',
+      ]);
+      if (!large) assert.equal(answer.placed, undefined);
+      sameKeyLines(answer, want, 'rfc-table+rfc');
+      sameAsCore(binary, label, answer);
+    });
+  }
+
+  const label = 'route rfc, the key and the pattern';
+  it(`${binary}, ${label}: no table read: the key by its lines alone, what stayed unread said first with why and how`, async () => {
+    if (!rfcHere()) return;
+    const want = await facts();
+    const answer = await ran(await alone(), label, argsOf(want, true));
+    assertTexts(answer, want, false, false);
+    assert.equal(Object.keys(answer.summary as object)[0], 'unread');
+    const unread = member(answer.summary, 'unread');
+    assert.ok(Array.isArray(unread), JSON.stringify(answer.summary));
+    assert.deepEqual(
+      unread.map((entry) => [member(entry, 'what'), member(entry, 'texts')]),
+      [
+        [
+          'the texts a pattern or a missing language names',
+          [`TEXT ${want.pattern} ST E`],
+        ],
+        ['the title, creation and last change', [`TEXT ${want.name} ST E`]],
+      ],
+    );
+    for (const entry of unread) {
+      assert.ok(
+        String(member(entry, 'why')).startsWith('the text headers (STXH): '),
+        JSON.stringify(entry),
+      );
+      assert.ok(
+        String(member(entry, 'how')).includes('--allow-temporary-objects'),
+        JSON.stringify(entry),
+      );
+    }
+    assert.deepEqual(routesOf(answer.summary), [
+      'rfc: the lines (RFC_READ_TEXT)',
+    ]);
+    sameKeyLines(answer, want, 'rfc');
+    sameAsCore(binary, label, answer);
+  });
+}
+
 liveSuite(['onprem'], 'read-sapscript-texts: SAPscript texts (SO10)', () => {
   temporaryClassesUnchanged(SCRIPT);
-  describe('core, route sql+helper-class', () =>
-    routeCases('core', 'sql+helper-class', expectedOn));
-  describe('compact, route sql+helper-class', () =>
-    routeCases('compact', 'sql+helper-class', readFacts));
-  describe('core, route helper-class', () =>
-    routeCases('core', 'helper-class', readFacts));
-  describe('compact, route helper-class', () =>
-    routeCases('compact', 'helper-class', readFacts));
-  describe('routes rfc and sql+rfc', () => {
-    for (const binary of ['core', 'compact'] as const) {
-      for (const route of ['rfc', 'sql+rfc'] as const) {
-        it(`${binary}, route ${route}: the texts over RFC_READ_TEXT`, async () => {
-          if (!scriptRunsHere()) return;
-          if (!rfcDestination()) {
-            skipRunningTest(NO_RFC_DESTINATION);
-            return;
-          }
-          const started = await startScriptServer(
-            binary,
-            route === 'rfc' ? ROUTE_FLAGS.adt : ROUTE_FLAGS.sql,
-            SCRIPT,
-          );
-          try {
-            const want = await readFacts();
-            const asked = route === 'rfc' ? [TEXTS[0]] : TEXTS;
-            const result = await finished(started, SCRIPT, { texts: asked });
-            assert.equal(
-              member(result, 'route'),
-              route,
-              JSON.stringify(result),
-            );
-            const units = await unitsOf(started, result, 'texts');
-            for (const unit of units) {
-              assert.ok(want.headers.includes(headerOf(unit)), headerOf(unit));
-            }
-          } finally {
-            await closeScriptServer(started);
-          }
-        });
-      }
-    }
-  });
+  describe('core, route sql+temporary-class', () =>
+    classCases('core', 'sql+temporary-class'));
+  describe('compact, route sql+temporary-class', () =>
+    classCases('compact', 'sql+temporary-class'));
+  describe('core, route temporary-class', () =>
+    classCases('core', 'temporary-class'));
+  describe('compact, route temporary-class', () =>
+    classCases('compact', 'temporary-class'));
+  describe('core, RFC routes', () => rfcCases('core'));
+  describe('compact, RFC routes', () => rfcCases('compact'));
 });

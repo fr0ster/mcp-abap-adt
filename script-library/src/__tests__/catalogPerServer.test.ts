@@ -377,12 +377,12 @@ describe('what a run of a script does on this server', () => {
 
   it('names, for a route of one case, that case first and the rest after', async () => {
     const view = withRfc(
-      await viewOf({ set: compactSet, dataTools: true, library }),
+      await viewOf({ set: compactSet, dataTools: false, library }),
       rfcOf(['RFC_READ_TEXT']),
     );
     assert.equal(
       hereOf(blockOf(textOf(WORKAROUND, view), 'read-sapscript-texts')),
-      '- Here for texts named by their whole key, language included, it reads only, over RFC with RFC_READ_TEXT; else it reads only, with HandlerGetData and over RFC with RFC_READ_TEXT.',
+      '- Here for texts named by their whole key, language included, their title, creation and change unread, it reads only, over RFC with RFC_READ_TEXT; other cases need one of these: HandlerGetData served to scripts and RFC_READ_TEXT allowed over the RFC destination; or HandlerGetData served to scripts and temporary objects (--allow-temporary-objects); or temporary objects (--allow-temporary-objects).',
     );
     const versions = await viewOf({
       set: fullToolSet,

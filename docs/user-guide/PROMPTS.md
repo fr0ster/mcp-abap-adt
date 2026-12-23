@@ -50,7 +50,7 @@ Beside the operation prompts, the guides provider offers a prompt per use case o
 - **Use cases** — `<profile>-<use case>` (`analysis-explain-development`, `support-analyze-dump`): the goal, the values you give, each passed on as you wrote it, and the profile whose tools reach the goal, in the sections `<goal>`, `<arguments>` and `<profile>`. What you want to know (`purpose`) or ask for (`request`) is stated with the goal. Where another profile is in use the text asks for the switch with `UseProfile` first; under `--profile full` it names no profile. Getting a prompt changes nothing on the server. A required argument that is blank, or none of those of which one is needed, is refused by name (`<prompt>: give a or b.`). Listed on every set, where a tool its goal needs is served: on `--set ro` none that creates, changes or deletes; and, where `UseProfile` is not served, only those of the profile in use. The text does not say which tools to call or in which order: it says what a good answer holds, and the profile and the guides give the means. Where the task reads many objects or much code, the section `<guides>` names the guide on [reading much](GUIDES_AND_LIBRARY.md#the-guides), where that guide is served.
 - **Your own work** — `tiny-write-script`, `tiny-write-prompt`, `tiny-write-guide`, `tiny-write-profile`: a document of your own written and stored, a new one or, with `uri`, a change of a stored one (`uri` only where `ReadResource` and `DiscardResource` are served too). The goal states the format, the call that writes it, the scopes this server keeps it in, how a stored one is changed (a copy in the scope of the old one, and nothing is discarded where the store does not take that kind there; a prompt or a profile written for the other family's tools is left alone, since this server could not write it again) and an example. The example names only calls that this server serves to scripts: who uses each of the objects given, in parallel, the lists stored and their counts and URIs answered, or, where that is not served (`legacy`, a denied call), the stored texts; where those are denied too there is none. Listed under every profile, where the writing call is served there or after a switch to `tiny` and the server keeps the kind; the text asks for `--profile tiny`'s tools with `UseProfile` only where the profile in use lacks one it needs.
 - **Workarounds, with tools** — `workaround-<name>` (`workaround-logs`): the steps of the guide `mcp-abap://guide/workaround/<name>` the model takes with the tools it calls itself, every tool named one the model is served (a tool only scripts may call is left out, and so is a step that needs one) and no script at all — a step the page words as work inside a script (`In one script: …`) is left out; listed only where one of its steps can be taken. Listed on core and compact, not on tiny (whose model calls no such tool), and there under `--profile full` alone. Its arguments are the subject the page starts from, in its own words.
-- **Scripts** — `<group>-<name>-script` (`analysis-examine-change-script`, `workaround-logs-script`): the script route alone: one run of a library script, by its URI (`RunScript`, compact `HandlerScriptRun`), what the run does, what follows it (the composing analysis scripts: the excerpt script on the corpus index the run answered) and the read notes — never the steps of the workaround, which the script takes. On tiny, whose model calls no ABAP tool, the workaround's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. `analysis-explain-development-script` and `analysis-examine-change-script` run a composing script and are listed only where a script may run a script; `analysis-write-specification-script` runs one that runs a composing script and is listed only where the nesting depth is at least 2; the workarounds with a script run it. Beside them, the eight per-script prompts `analysis-<script>`, one run of each analysis script. Listed on core, compact and tiny, under `tiny` and `full`, and under `analysis` its three composing ones and under `support` `support-script-generation-script`, under no other profile; and only where the model can run a script by its URI and code runs on the system (not on `legacy`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).
+- **Scripts** — `<group>-<name>-script` (`analysis-examine-change-script`, `workaround-logs-script`): the script route alone: one run of a library script, by its URI (`RunScript`, compact `HandlerScriptRun`), what the run does, what follows it (the composing analysis scripts: the excerpt script on the corpus index the run answered) and the read notes — never the steps of the workaround, which the script takes. On tiny, whose model calls no ABAP tool, the workaround's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. `analysis-explain-development-script` and `analysis-examine-change-script` run a composing script and are listed only where a script may run a script; `analysis-write-specification-script` runs one that runs a composing script and is listed only where the nesting depth is at least 2; the workarounds with a script run it, each listed only where one of its script's ways of reading is given ([What a run does here](GUIDES_AND_LIBRARY.md#the-script-library)). Beside them, the eight per-script prompts `analysis-<script>`, one run of each analysis script. Listed on core, compact and tiny, under `tiny` and `full`, and under `analysis` its three composing ones and under `support` `support-script-generation-script`, under no other profile; and only where the model can run a script by its URI and code runs on the system (not on `legacy`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).
 
 Nothing switched off is shown: a prompt is listed only where what it needs is served — its tools after the [tool policy](ACCESS_RESTRICTIONS.md), its script (`--script-library`), the system kind (the workarounds that call function modules checked on premise only are not listed on `cloud` or with no kind stated). A scripts prompt's arguments are `client` first (so a client passing arguments by position reaches it), then its script's `@input` members, the required ones before the optional ones (an argument whose type is not a string is written as JSON, e.g. `["ZCL_A","ZCL_B"]`; one that is not JSON is refused `<prompt>: <argument> is written as JSON.`). Every text asks the model to say why it takes each step. A long run is launched as the client runs one ([Long script runs](CLIENT_CONFIGURATION.md#long-script-runs)); `client` picks that paragraph, and the four texts of a prompt differ in it alone; after the run, whoever needs what it stored reads it from the run's index with `ListResources` and `ReadResource`, so a scripts prompt is listed only where the model calls both. A subagent calls from the main agent's session: on stdio through the same server connection; over Streamable HTTP it is handed the long session's `state_handle` (or the `x-mcp-state-handle` header), so the run and the resources it stores live in that session. The four `client` values:
 
@@ -378,6 +378,20 @@ Write and run a script of your own where no library script does the work: reuse 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `task` (required): What the script is to do: the objects it reads, what it works out, what it returns.
 
+#### `workaround-logs-script`
+
+Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC. One run of the library script read-application-logs.js.
+
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
+- `lognumbers`: The log numbers, as SLG1 shows them (leading zeros may be left out).
+- `object`: The log object.
+- `subobject`: The log subobject, or a pattern with *; _ and % in it are themselves.
+- `external_id`: The external number, or a pattern with *; _ and % in it are themselves.
+- `from`: The earliest log date, YYYY-MM-DD.
+- `to`: The latest log date, YYYY-MM-DD.
+- `user`: The user who wrote the log.
+- `language`: The one-letter SAP language key of the message texts (default the logon language).
+
 #### `workaround-texts-script`
 
 Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. One run of the library script read-documentation.js.
@@ -410,6 +424,14 @@ Read the versions of an object whose history ADT does not serve (a package, a vi
 - `name` (required): The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name.
 - `type` (required): The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.
 - `version`: A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD; any other type is refused.
+
+#### `workaround-class-enhancement-script`
+
+Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. One run of the library script read-class-enhancement.js.
+
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
+- `enhancement`: With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read.
+- `class`: With class: the enhanced class; each of its active class enhancements is found and all its includes read.
 
 #### `analysis-corpus`
 
@@ -748,9 +770,143 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
+### `mcp-abap-adt --set rw --profile full --allow-temporary-objects`
+
+- `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `unit_test`, `cds_unit_test`
+- `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
+- `update` - `object_type`: `package`, `domain`, `data_element`, `table_type`, `function_group`, `table`, `structure`, `ddl`, `service_definition`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `unit_test`, `cds_unit_test`, `program`, `include`, `type_group`, `interface`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `service_binding`
+- `delete` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `cds_unit_test`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `unit_test`
+- `activate` - `object_type`: `class`, `program`, `include`, `type_group`, `interface`, `function_group`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `function_module`
+- `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
+- `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
+- `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
+- `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-write-code`
+- `development-build-data-model`
+- `development-build-service`
+- `development-test-code`
+- `development-fix-findings`
+- `development-prepare-transport`
+- `development-restore-version`
+- `development-delete-objects`
+- `development-use-abapgit`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
+- `workaround-helper-class`
+- `workaround-run-sequence`
+- `workaround-customizing`
+- `workaround-logs`
+- `workaround-texts`
+- `workaround-field-catalog`
+- `workaround-transport-keys`
+- `workaround-version-history`
+- `workaround-class-enhancement`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+
+### `mcp-abap-adt-compact --set rw --profile full --allow-temporary-objects`
+
+- `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`
+- `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
+- `update` - `object_type`: `package`, `domain`, `data_element`, `table_type`, `function_group`, `table`, `structure`, `ddl`, `service_definition`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `unit_test`, `cds_unit_test`, `program`, `include`, `type_group`, `interface`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `service_binding`
+- `delete` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `cds_unit_test`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `unit_test`
+- `activate` - `object_type`: `class`, `program`, `include`, `type_group`, `interface`, `function_group`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `package`, `service_definition`, `service_binding`, `function_module`, `behavior_implementation`
+- `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
+- `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
+- `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
+- `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-write-code`
+- `development-build-data-model`
+- `development-build-service`
+- `development-test-code`
+- `development-fix-findings`
+- `development-prepare-transport`
+- `development-restore-version`
+- `development-delete-objects`
+- `development-use-abapgit`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
+- `workaround-helper-class`
+- `workaround-run-sequence`
+- `workaround-customizing`
+- `workaround-logs`
+- `workaround-texts`
+- `workaround-field-catalog`
+- `workaround-transport-keys`
+- `workaround-version-history`
+- `workaround-class-enhancement`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+
 ## Cloud system (`cloud`)
 
-### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`
+### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt --set rw --profile full --allow-temporary-objects`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `unit_test`, `cds_unit_test`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -844,7 +1000,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`
+### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt-compact --set rw --profile full --allow-temporary-objects`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -978,7 +1134,7 @@ Reads classes, each structured; stores them in session resources and returns the
 
 ## No system kind stated (stdio inspection mode, an embedder that states none)
 
-### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`
+### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt --set rw --profile full --allow-temporary-objects`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `unit_test`, `cds_unit_test`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -1072,7 +1228,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`
+### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt-compact --set rw --profile full --allow-temporary-objects`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -1206,7 +1362,7 @@ Reads classes, each structured; stores them in session resources and returns the
 
 ## Legacy system (`legacy`)
 
-### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
+### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`, `mcp-abap-adt --set rw --profile full --allow-temporary-objects`, `mcp-abap-adt-compact --set rw --profile full --allow-temporary-objects`
 
 - `development-use-abapgit`
 - `tiny-write-script`

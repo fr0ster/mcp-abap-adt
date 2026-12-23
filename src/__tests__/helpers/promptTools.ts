@@ -20,7 +20,12 @@ import { registryOf, type ToolSet } from '../../lib/toolSet';
 import { scriptRunsOf } from './listingScriptRuns';
 import { closedArgumentOf, promptArguments } from './promptArguments';
 import { promptSourceFor } from './promptSources';
-import { declare, type ListedPrompt, type PromptListing } from './servedTools';
+import {
+  declare,
+  type ListedPrompt,
+  type PromptListing,
+  temporaryObjectsOf,
+} from './servedTools';
 
 /** A stdio instance that hands out the prompts its providers offer. */
 class ProvidedPromptsServer extends StdioServer {
@@ -29,14 +34,20 @@ class ProvidedPromptsServer extends StdioServer {
   }
 }
 
-/** The catalog prompts a stdio instance of `toolSet` builds, as a launcher starts it. */
+/** The catalog prompts a stdio instance of `toolSet` builds, as a launcher starts it (`--allow-temporary-objects` with `temporaryObjects`). */
 async function providedOf(
   toolSet: ToolSet,
+  temporaryObjects: boolean,
 ): Promise<readonly ProvidedPrompt[]> {
+  const temporary = temporaryObjectsOf(temporaryObjects);
   const server = new ProvidedPromptsServer(
-    registryOf(toolSet, 'stdio', { dataTools: true }),
+    registryOf(toolSet, 'stdio', {
+      dataTools: true,
+      temporaryObjects: temporary,
+    }),
     undefined,
     {
+      allowTemporaryObjects: temporary,
       batch: new InstanceBatch({ keepRawParts: false }),
       ...(toolSet.backgroundRuns
         ? { backgroundRuns: new InMemoryBackgroundRuns() }
@@ -89,7 +100,7 @@ async function builtPrompts(
   declare(listing.systemType);
   const prompts: readonly ProvidedPrompt[] = [
     ...abapPrompts(source),
-    ...(await providedOf(set)),
+    ...(await providedOf(set, listing.temporaryObjects)),
   ];
   return new Map(prompts.map((each) => [each.name, each]));
 }

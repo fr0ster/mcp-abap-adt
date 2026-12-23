@@ -1,5 +1,5 @@
 /**
- * The JSON input schema every tool lists, read from each of the twelve
+ * The JSON input schema every tool lists, read from each of the fourteen
  * starts (a binary, a set, a profile) as a client reads it (`tools/list`): stdio over an
  * in-memory transport, Streamable HTTP over real
  * HTTP — per declared system type (`SAP_SYSTEM_TYPE`, which a launcher
@@ -13,7 +13,7 @@
  *
  * Each server gets the background-run store where its launcher hands one
  * over; none strips `background` from a schema (only `HandlerExporter`, an
- * embedder's path, does, and it is not one of the twelve starts).
+ * embedder's path, does, and it is not one of the fourteen starts).
  */
 
 import assert from 'node:assert/strict';
@@ -96,7 +96,7 @@ describe('the input schema every binary lists, per system type', () => {
     mock.restoreAll();
   });
 
-  it('lists all twelve starts on every system type, and many tools on onprem and cloud, so the checks are not vacuous', () => {
+  it('lists all fourteen starts on every system type, and many tools on onprem and cloud, so the checks are not vacuous', () => {
     for (const systemType of SYSTEM_TYPES) {
       const bins = listings
         .filter((listing) => listing.systemType === systemType)
@@ -105,7 +105,7 @@ describe('the input schema every binary lists, per system type', () => {
         { systemType, bins: new Set(bins).size },
         {
           systemType,
-          bins: 12,
+          bins: 14,
         },
       );
     }

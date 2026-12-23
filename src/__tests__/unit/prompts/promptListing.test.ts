@@ -30,6 +30,11 @@ import * as path from 'node:path';
 import { after, before, describe, it, mock } from 'node:test';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { getCompleter } from '@modelcontextprotocol/sdk/server/completable.js';
+import {
+  PROMPT_ROWS,
+  promptName,
+  SCRIPT_PROMPTS,
+} from '../../../../guides/src/promptRows';
 import { SHIPPED_USE_CASES } from '../../../../guides/src/useCases';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { EMPTIED_INCLUDE_TYPES } from '../../../lib/compact/compactSchemas';
@@ -68,6 +73,24 @@ const FIXTURES = path.join(
   'tools',
 );
 const LISTED_PROMPTS = path.join(FIXTURES, 'listed-prompts.json');
+/** The prompt catalog the tool docs render from `listed-prompts.json`. */
+const PROMPTS_DOC = path.join(
+  repositoryRoot(__dirname),
+  'docs',
+  'user-guide',
+  'PROMPTS.md',
+);
+
+/**
+ * Every prompt that launches a library script: each scripts row naming one,
+ * and the per-script prompts of the analysis scripts.
+ */
+const LIBRARY_PROMPTS = [
+  ...PROMPT_ROWS.filter(
+    (row) => row.subgroup === 'scripts' && row.script !== undefined,
+  ).map(promptName),
+  ...SCRIPT_PROMPTS.map((script) => `analysis-${script}`),
+];
 
 /** The prompts of the shipped use cases, and the one a legacy system can carry out. */
 const USE_CASES = SHIPPED_USE_CASES.map(
@@ -220,6 +243,26 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
     mock.restoreAll();
   });
 
+  it('every library prompt is listed on some recorded start, and documented in PROMPTS.md, so a hide rule cannot drop one silently', () => {
+    const listed = new Set(
+      listings.flatMap(({ prompts }) =>
+        prompts.map(({ prompt: { name } }) => name),
+      ),
+    );
+    const doc = fs.readFileSync(PROMPTS_DOC, 'utf8');
+    assert.ok(LIBRARY_PROMPTS.length > 0);
+    assert.deepEqual(
+      LIBRARY_PROMPTS.filter((name) => !listed.has(name)),
+      [],
+      'listed on no recorded start',
+    );
+    assert.deepEqual(
+      LIBRARY_PROMPTS.filter((name) => !doc.includes(`#### \`${name}\``)),
+      [],
+      'not documented in PROMPTS.md',
+    );
+  });
+
   it('test 1: the listing per kind equals listed-prompts.json', () => {
     assert.equal(
       renderListedPrompts(listings, toolsOf),
@@ -230,7 +273,7 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
   it('test 1: every binary is listed on every kind; legacy lists the abapGit use case and those of the user’s own work alone, the tiny binaries the use cases and the scripts prompts, the others some', () => {
     for (const systemType of LISTED_TYPES) {
       const of = listings.filter((each) => each.systemType === systemType);
-      assert.equal(new Set(of.map(({ bin }) => bin)).size, 12);
+      assert.equal(new Set(of.map(({ bin }) => bin)).size, 14);
       for (const { bin, prompts, toolSet } of of) {
         const label = `${systemType} ${bin}`;
         // Legacy: the store is no system's; no operation prompt, no other goal within reach (no other

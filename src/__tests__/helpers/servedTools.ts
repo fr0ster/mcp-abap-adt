@@ -1,7 +1,8 @@
 /**
  * The tools every start serves, read as a client reads them (`tools/list`):
  * the four binaries, each with `--set ro` and `rw` under `--profile full`,
- * and core's two under `tiny`, twelve servers — stdio over an in-memory transport,
+ * core's two under `tiny`, and the two `rw` sets over stdio with
+ * `--allow-temporary-objects`, fourteen servers — stdio over an in-memory transport,
  * Streamable HTTP over real HTTP — per declared
  * system type (`SAP_SYSTEM_TYPE`, which a launcher requires).
  *
@@ -27,6 +28,7 @@ import { launcherResourceProviders } from '../../../server-runtime/src/resourceP
 import { StdioServer } from '../../../server-runtime/src/stdio/StdioServer';
 import { resetProcessLatchForTests } from '../../lib/activeTools';
 import { InstanceBatch } from '../../lib/batch/InstanceBatch';
+import { temporaryObjectsServed } from '../../lib/scriptRuns/temporaryObjects';
 import {
   BINARIES,
   coreToolSets,
@@ -109,7 +111,9 @@ export interface ServedStart {
   readonly kind: ToolSetKind;
   readonly profile: 'full' | 'tiny';
   readonly toolSet: ToolSet;
-  /** The command with its set and profile: what a listing is named by. */
+  /** `--allow-temporary-objects`: a script run may create temporary objects (never on ABAP Cloud). */
+  readonly temporaryObjects: boolean;
+  /** The command with its set, profile and switches: what a listing is named by. */
   readonly bin: string;
 }
 
@@ -118,12 +122,26 @@ export function startOf(
   transport: ServedTransport,
   toolSet: ToolSet,
   profile: 'full' | 'tiny' = 'full',
+  temporaryObjects = false,
 ): string {
   const family = toolSet.kind.startsWith('compact') ? 'compact' : 'core';
-  return `${BINARIES[transport][family].bin} --set ${toolSetNameOf(toolSet)} --profile ${profile}`;
+  const start = `${BINARIES[transport][family].bin} --set ${toolSetNameOf(toolSet)} --profile ${profile}`;
+  return temporaryObjects ? `${start} --allow-temporary-objects` : start;
 }
 
-/** Every start the listings make: the four sets whole, then core's two under `tiny`, on both transports. */
+/**
+ * The families' `rw` sets over stdio with `--allow-temporary-objects`: the
+ * starts where every route a library script declares is given (the data
+ * tools are on in every listing), so every library prompt is listed — and
+ * documented — on some recorded start.
+ */
+const TEMPORARY_OBJECT_KINDS: readonly ToolSetKind[] = ['core', 'compact'];
+
+/**
+ * Every start the listings make: the four sets whole, then core's two under
+ * `tiny`, on both transports, then the two `rw` sets with temporary objects
+ * over stdio.
+ */
 export const SERVED_STARTS: readonly ServedStart[] = [
   ...KINDS.flatMap((kind) =>
     TRANSPORTS.map((transport) => ({
@@ -131,6 +149,7 @@ export const SERVED_STARTS: readonly ServedStart[] = [
       kind,
       profile: 'full' as const,
       toolSet: toolSets[transport][kind],
+      temporaryObjects: false,
       bin: startOf(transport, toolSets[transport][kind]),
     })),
   ),
@@ -145,12 +164,28 @@ export const SERVED_STARTS: readonly ServedStart[] = [
               kind: toolSet.kind,
               profile: 'tiny' as const,
               toolSet,
+              temporaryObjects: false,
               bin: startOf(transport, toolSet, 'tiny'),
             },
           ];
     }),
   ),
+  ...TEMPORARY_OBJECT_KINDS.map((kind) => ({
+    transport: 'stdio' as const,
+    kind,
+    profile: 'full' as const,
+    toolSet: toolSets.stdio[kind],
+    temporaryObjects: true,
+    bin: startOf('stdio', toolSets.stdio[kind], 'full', true),
+  })),
 ];
+
+/**
+ * What a start with `temporaryObjects` serves on the declared system type, as
+ * a launcher decides it (`temporaryObjectsServed`): never on ABAP Cloud.
+ */
+export const temporaryObjectsOf = (temporaryObjects: boolean): boolean =>
+  temporaryObjectsServed(temporaryObjects, process.env.SAP_SYSTEM_TYPE);
 
 const sapHeaders = (url: string): Record<string, string> => ({
   'x-sap-url': url,
@@ -200,11 +235,19 @@ const launcherProviders = () => ({
   toolPrompts: true,
 });
 
-async function stdioTools(toolSet: ToolSet): Promise<ListedTool[]> {
+async function stdioTools(
+  toolSet: ToolSet,
+  temporaryObjects: boolean,
+): Promise<ListedTool[]> {
+  const temporary = temporaryObjectsOf(temporaryObjects);
   const server = new StdioServer(
-    registryOf(toolSet, 'stdio', { dataTools: true }),
+    registryOf(toolSet, 'stdio', {
+      dataTools: true,
+      temporaryObjects: temporary,
+    }),
     undefined,
     {
+      allowTemporaryObjects: temporary,
       batch: new InstanceBatch({ keepRawParts: false }),
       ...backgroundRunsOf(toolSet),
       ...scriptRunsOf(toolSet),
@@ -219,10 +262,16 @@ async function stdioTools(toolSet: ToolSet): Promise<ListedTool[]> {
 async function httpTools(
   toolSet: ToolSet,
   standIn: AdtStandIn,
+  temporaryObjects: boolean,
 ): Promise<ListedTool[]> {
+  const temporary = temporaryObjectsOf(temporaryObjects);
   const mcp = new StreamableHttpServer(
-    registryOf(toolSet, 'http', { dataTools: true }),
+    registryOf(toolSet, 'http', {
+      dataTools: true,
+      temporaryObjects: temporary,
+    }),
     {
+      allowTemporaryObjects: temporary,
       host: '127.0.0.1',
       port: 0,
       batch: { keepRawParts: false },
@@ -265,18 +314,26 @@ export function binaryClient(
   return toolSetClient(transport, toolSets[transport][kind], standIn);
 }
 
-/** A client of a server of `toolSet` on `transport`, started as {@link binaryClient} starts one. */
+/**
+ * A client of a server of `toolSet` on `transport`, started as
+ * {@link binaryClient} starts one; with `temporaryObjects`, as
+ * `--allow-temporary-objects` starts it.
+ */
 export async function toolSetClient(
   transport: ServedTransport,
   toolSet: ToolSet,
   standIn: AdtStandIn,
+  temporaryObjects = false,
 ): Promise<BinaryClient> {
   const client = new Client({ name: 'binary-client', version: '1' });
+  const temporary = temporaryObjectsOf(temporaryObjects);
+  const served = { dataTools: true, temporaryObjects: temporary };
   if (transport === 'stdio') {
     const server = new StdioServer(
-      registryOf(toolSet, 'stdio', { dataTools: true }),
+      registryOf(toolSet, 'stdio', served),
       undefined,
       {
+        allowTemporaryObjects: temporary,
         batch: new InstanceBatch({ keepRawParts: false }),
         ...backgroundRunsOf(toolSet),
         ...scriptRunsOf(toolSet),
@@ -289,17 +346,15 @@ export async function toolSetClient(
     return { client, close: () => client.close() };
   }
   const headers = sapHeaders(standIn.url);
-  const mcp = new StreamableHttpServer(
-    registryOf(toolSet, 'http', { dataTools: true }),
-    {
-      host: '127.0.0.1',
-      port: 0,
-      batch: { keepRawParts: false },
-      ...backgroundRunsOf(toolSet),
-      ...scriptRunsOf(toolSet),
-      ...launcherProviders(),
-    },
-  );
+  const mcp = new StreamableHttpServer(registryOf(toolSet, 'http', served), {
+    allowTemporaryObjects: temporary,
+    host: '127.0.0.1',
+    port: 0,
+    batch: { keepRawParts: false },
+    ...backgroundRunsOf(toolSet),
+    ...scriptRunsOf(toolSet),
+    ...launcherProviders(),
+  });
   await mcp.start();
   const port = boundPort(mcp);
   await client.connect(
@@ -331,11 +386,11 @@ export async function listBinaries(
   const listings: Listing[] = [];
   for (const systemType of systemTypes) {
     process.env.SAP_SYSTEM_TYPE = systemType;
-    for (const { transport, toolSet, bin } of SERVED_STARTS) {
+    for (const { transport, toolSet, temporaryObjects, bin } of SERVED_STARTS) {
       const tools =
         transport === 'stdio'
-          ? await stdioTools(toolSet)
-          : await httpTools(toolSet, standIn);
+          ? await stdioTools(toolSet, temporaryObjects)
+          : await httpTools(toolSet, standIn, temporaryObjects);
       listings.push({ systemType, bin, tools });
     }
   }
@@ -367,6 +422,8 @@ export interface PromptListing {
   readonly profile: 'full' | 'tiny';
   /** The binary's own tool set, the one its server was started with. */
   readonly toolSet: ToolSet;
+  /** Whether it was started with `--allow-temporary-objects`. */
+  readonly temporaryObjects: boolean;
   readonly prompts: readonly ListedPrompt[];
 }
 
@@ -407,11 +464,13 @@ export async function listBinaryPrompts(
   const listings: PromptListing[] = [];
   for (const systemType of systemTypes) {
     declare(systemType);
-    for (const { transport, kind, profile, toolSet, bin } of SERVED_STARTS) {
+    for (const start of SERVED_STARTS) {
+      const { transport, kind, profile, toolSet, bin } = start;
       const { client, close } = await toolSetClient(
         transport,
         toolSet,
         standIn,
+        start.temporaryObjects,
       );
       try {
         listings.push({
@@ -421,6 +480,7 @@ export async function listBinaryPrompts(
           kind,
           profile,
           toolSet,
+          temporaryObjects: start.temporaryObjects,
           prompts: await promptsOf(client),
         });
       } finally {
@@ -434,7 +494,7 @@ export async function listBinaryPrompts(
 const SYSTEM_KINDS: readonly SystemKind[] = ['onprem', 'cloud'];
 
 /**
- * `tools/list` of all twelve starts on both variants, `onprem` and
+ * `tools/list` of all fourteen starts on both variants, `onprem` and
  * `cloud`: one entry per tool, binary and variant. Restores
  * `SAP_SYSTEM_TYPE` and the process latch as it found them. Each server
  * has its launcher's resource providers, so the guide tools they bring are

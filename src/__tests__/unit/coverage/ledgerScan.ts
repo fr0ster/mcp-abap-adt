@@ -912,7 +912,7 @@ export interface ReasonRow {
 
 /** What the checks read: the served tools and the files, given. */
 export interface CheckInput {
-  /** `servedTools()`: the onprem and cloud listings of all twelve binaries. */
+  /** `servedTools()`: the onprem and cloud listings of all fourteen starts. */
   readonly served: readonly ServedTool[];
   /**
    * Who lists each tool, tool → `[{ listedBy }]` (`<system type> <binary>`):

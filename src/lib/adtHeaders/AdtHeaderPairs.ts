@@ -4,8 +4,8 @@
  *
  * - **Discovered at logon.** What the system's discovery decides
  *   (`discoveredPairs.ts`), adopted when a connection to it logs on
- *   (`adopt`). The port also answers what the discovery said: the class type
- *   (`classType`) and whether a collection is listed (`lists`).
+ *   (`adopt`). The port also answers the class type it read (`classType`),
+ *   and the owner whether it lists a collection (`listed`, abapGit's).
  * - **Corrected.** What a system answered `406`/`415` to, corrected
  *   (`withAdtHeaders`), and kept for the next call of the same operation on
  *   the same system.
@@ -40,11 +40,6 @@ export interface AdtHeaderPort {
    * discovery was adopted or it decided none.
    */
   classType(): string | undefined;
-  /**
-   * Whether the system's discovery lists `collection`; `undefined` when no
-   * discovery was adopted.
-   */
-  lists(collection: string): boolean | undefined;
 }
 
 /** One system's state: its corrections and its adopted discovery. */
@@ -76,10 +71,6 @@ function portOver(state: SystemPairs): AdtHeaderPort {
       );
     },
     classType: () => state.discovered?.classType,
-    lists: (collection) =>
-      state.discovered === undefined
-        ? undefined
-        : state.discovered.discovery.accepts.has(collection),
   };
 }
 
@@ -104,6 +95,17 @@ export class AdtHeaderPairs {
   /** Whether a discovery was adopted for the system named `system`. */
   discovered(system: string): boolean {
     return this.bySystem.get(system)?.discovered !== undefined;
+  }
+
+  /**
+   * Whether the discovery adopted for the system named `system` lists
+   * `collection`; `undefined` when none was adopted. It reads; it makes no
+   * port.
+   */
+  listed(system: string, collection: string): boolean | undefined {
+    return this.bySystem
+      .get(system)
+      ?.discovered?.discovery.accepts.has(collection);
   }
 
   /**

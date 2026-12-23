@@ -282,7 +282,7 @@ describe('stdio: abapGit always listed, served by the system’s discovery read 
     }
   });
 
-  it('one read per instance’s logon, none at call time, across two instances (two state handles), until the reset hook drops it', async () => {
+  it('one read per instance’s logon, none at call time, across two instances (two state handles), a reset included', async () => {
     const standIn = await adtStandIn();
     standIn.body(isDiscovery, SERVED_DISCOVERY);
     const first = await stdio(standIn);
@@ -295,9 +295,10 @@ describe('stdio: abapGit always listed, served by the system’s discovery read 
       // Each instance owns its header pairs (no host shares one here), so
       // each logon reads the discovery once; no call reads it.
       assert.equal(discoveryReads(standIn), 2);
+      // The answer is the owner's, by system: a reset drops nothing of it.
       notifyConnectionResetListeners();
       await called(second.client, ABAPGIT_TOOL);
-      assert.equal(discoveryReads(standIn), 3);
+      assert.equal(discoveryReads(standIn), 2);
     } finally {
       await first.close();
       await second.close();

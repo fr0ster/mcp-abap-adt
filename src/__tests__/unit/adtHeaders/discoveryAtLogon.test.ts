@@ -196,13 +196,44 @@ describe('the discovery at logon', () => {
     assert.deepEqual(warnings, []);
   });
 
-  it('a 7.40 discovery (no classes collection): the unversioned class type', async () => {
+  it('a 7.40 discovery (no classes collection) decides nothing: today’s default', async () => {
     standIn.respond(
       (r) => r.url.startsWith(DISCOVERY),
       () => ({ status: 200, text: discoveryXml(undefined) }),
     );
     await start();
+    assert.equal(await call(), DEFAULT_ADT_HEADERS['class.create'].contentType);
+  });
+
+  it('the unversioned type named: the unversioned class type', async () => {
+    standIn.respond(
+      (r) => r.url.startsWith(DISCOVERY),
+      () => ({ status: 200, text: discoveryXml([UNVERSIONED_CLASS_TYPE]) }),
+    );
+    await start();
     assert.equal(await call(), UNVERSIONED_CLASS_TYPE);
+  });
+
+  it('a logger that throws on the warning does not fail the logon', async () => {
+    standIn.respond(
+      (r) => r.url.startsWith(DISCOVERY),
+      () => ({ status: 500, text: '' }),
+    );
+    warnings = [];
+    server = new StandServer(
+      destination(standIn, 'DISCOVERY_USER_A', '100'),
+      new AdtHeaderPairs(),
+      {
+        ...silent,
+        warn: () => {
+          throw new Error('the logger failed');
+        },
+      },
+    );
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    client = new Client({ name: 'discovery-at-logon', version: '1.0.0' });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+    assert.equal(await call(), DEFAULT_ADT_HEADERS['class.create'].contentType);
   });
 
   it('another logon to the same system reads it no more', async () => {

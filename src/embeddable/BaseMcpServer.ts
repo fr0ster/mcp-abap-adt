@@ -31,8 +31,8 @@ import {
 } from '../lib/abapGit/admission.js';
 import type { ApprovedEndpoint } from '../lib/abapGit/approvedEndpoints.js';
 import {
+  ABAPGIT_REPOS_COLLECTION,
   abapGitServed,
-  keepAbapGitServed,
 } from '../lib/abapGit/availability.js';
 import { deniedActionIn } from '../lib/abapGit/deniedAction.js';
 import {
@@ -2358,13 +2358,30 @@ export abstract class BaseMcpServer extends McpServer {
     return deniedActionIn(this.abapGitSchemas)(call);
   }
 
-  /** Whether the system `connection` reaches serves abapGit (`abapGitServed`), by its system key. */
+  /** Whether the system `connection` reaches serves abapGit, by its system key (`abapGitServedBy`). */
   private async abapGitServedOn(connection: IAbapConnection): Promise<boolean> {
-    return abapGitServed(
+    return this.abapGitServedBy(
       connection,
       await this.systemKeyOf(connection),
       this.logger,
     );
+  }
+
+  /**
+   * Whether the system named `system` serves abapGit: what the discovery its
+   * logon read says (the owner's, `AdtHeaderPairs.listed`), else the read at
+   * call time (`abapGitServed`) — a system whose logon read none.
+   */
+  private async abapGitServedBy(
+    connection: IAbapConnection,
+    system: string | undefined,
+    logger: Logger | undefined,
+  ): Promise<boolean> {
+    const listed =
+      system === undefined
+        ? undefined
+        : this.adtHeaderPairs.listed(system, ABAPGIT_REPOS_COLLECTION);
+    return listed ?? abapGitServed(connection, system, logger);
   }
 
   /**
@@ -2542,8 +2559,8 @@ export abstract class BaseMcpServer extends McpServer {
    * (`readSystemDiscovery`). What it decides (`discoveredPairs.ts`) is
    * adopted for the system, so every tool sends it and none reads the
    * discovery during a call. A discovery already adopted for the system is
-   * not read again. Whether it lists abapGit is kept for the system too
-   * (`keepAbapGitServed`), so an abapGit call reads no discovery of its own.
+   * not read again. Whether it lists abapGit is read from it too
+   * (`abapGitServedBy`), so an abapGit call reads no discovery of its own.
    * One that cannot be read, or answers no collection, keeps today's
    * defaults: a log line says so, and the next logon reads again. It never
    * fails the logon.
@@ -2555,13 +2572,16 @@ export abstract class BaseMcpServer extends McpServer {
     if (this.adtHeaderPairs.discovered(system)) return;
     const discovery = await readSystemDiscovery(connection, this.logger);
     if (discovery === undefined) {
-      this.logger?.warn?.(
-        'The system discovery could not be read at logon: the default ADT header pairs stay for this system.',
-      );
+      try {
+        this.logger?.warn?.(
+          'The system discovery could not be read at logon: the default ADT header pairs stay for this system.',
+        );
+      } catch {
+        // A logger that throws fails no logon.
+      }
       return;
     }
     this.adtHeaderPairs.adopt(system, discovery);
-    keepAbapGitServed(system, discovery.accepts);
   }
 
   /**
@@ -5283,7 +5303,7 @@ export abstract class BaseMcpServer extends McpServer {
             ),
           },
           endpoints,
-          servedOn: (own) => abapGitServed(own, systemKey, logger),
+          servedOn: (own) => this.abapGitServedBy(own, systemKey, logger),
         },
         searchStrategies: this.searchStrategies(),
         system,

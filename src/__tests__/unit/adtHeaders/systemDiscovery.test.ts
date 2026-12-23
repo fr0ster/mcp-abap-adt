@@ -34,7 +34,6 @@ import { DEFAULT_ADT_HEADERS } from '../../../lib/adtHeaders/defaultPairs';
 import {
   CLASSES_COLLECTION,
   classTypeOf,
-  DELETION_COLLECTION,
   discoveredPairs,
   type SystemDiscovery,
   UNVERSIONED_CLASS_TYPE,
@@ -42,7 +41,6 @@ import {
 } from '../../../lib/adtHeaders/discoveredPairs';
 import { stepTagged } from '../../../lib/readings/__tests__/corpus';
 import { utilDiscoveryAccepts } from '../../../lib/readings/results/utils';
-import { DELETION_NOT_SERVED } from '../../../lib/strategies/checkedDeletion';
 import { setSystemContext } from '../../helpers/processSystemContext';
 
 process.env.SAP_SYSTEM_TYPE = 'onprem';
@@ -52,6 +50,9 @@ const V2 = 'application/vnd.sap.adt.oo.classes.v2+xml';
 const V3 = 'application/vnd.sap.adt.oo.classes.v3+xml';
 const V4 = 'application/vnd.sap.adt.oo.classes.v4+xml';
 const V5 = 'application/vnd.sap.adt.oo.classes.v5+xml';
+
+/** The deletion framework's collection, as the recorded discoveries list it. */
+const DELETION_COLLECTION = '/sap/bc/adt/deletion/delete';
 
 /** A discovery listing the classes collection with `accepts` (absent: not listed), and `extra` collections. */
 function discoveryOf(
@@ -135,8 +136,8 @@ describe('classTypeOf: the class type by what the discovery names', () => {
       [UNVERSIONED_CLASS_TYPE],
       UNVERSIONED_CLASS_TYPE,
     ],
-    ['the collection with no type (7.40)', [], UNVERSIONED_CLASS_TYPE],
-    ['no classes collection (7.40)', undefined, UNVERSIONED_CLASS_TYPE],
+    ['the collection with no type (7.40): undecided', [], undefined],
+    ['no classes collection: undecided', undefined, undefined],
     ['only a version this server does not write: undecided', [V5], undefined],
     ['a newer and a written one: the written one', [V5, V2], V2],
   ];
@@ -200,26 +201,38 @@ describe('utilDiscoveryAccepts: the classes collection in the recorded discoveri
 });
 
 describe('the port: a kept correction, then the discovered pair, then the default', () => {
-  it('before a discovery: the default, no class type, lists unknown', () => {
+  it('before a discovery: the default, no class type', () => {
     const port = new AdtHeaderPairs().forSystem('S1');
     assert.deepEqual(
       port.pairFor('class.create'),
       DEFAULT_ADT_HEADERS['class.create'],
     );
     assert.equal(port.classType(), undefined);
-    assert.equal(port.lists(DELETION_COLLECTION), undefined);
+  });
+
+  it('a discovery naming no class type decides nothing: today’s default', () => {
+    const pairs = new AdtHeaderPairs();
+    pairs.adopt('S1', discoveryOf([]));
+    const port = pairs.forSystem('S1');
+    assert.deepEqual(
+      port.pairFor('class.create'),
+      DEFAULT_ADT_HEADERS['class.create'],
+    );
+    assert.equal(port.classType(), undefined);
   });
 
   it('after it: the discovered pair; a correction comes first', () => {
     const pairs = new AdtHeaderPairs();
-    pairs.adopt('S1', discoveryOf([]));
+    pairs.adopt('S1', discoveryOf([UNVERSIONED_CLASS_TYPE]));
     const port = pairs.forSystem('S1');
     assert.equal(
       port.pairFor('class.create').contentType,
       UNVERSIONED_CLASS_TYPE,
     );
     assert.equal(port.classType(), UNVERSIONED_CLASS_TYPE);
-    assert.equal(port.lists(DELETION_COLLECTION), false);
+    assert.equal(pairs.listed('S1', '/sap/bc/adt/packages'), true);
+    assert.equal(pairs.listed('S1', DELETION_COLLECTION), false);
+    assert.equal(pairs.listed('S2', DELETION_COLLECTION), undefined);
     assert.equal(pairs.discovered('S1'), true);
     assert.equal(pairs.discovered('S2'), false);
     port.remember('class.create', { accept: V2, contentType: V2 });
@@ -235,10 +248,11 @@ describe('the class creates send the discovered type, one POST and nothing else'
   const cases: Array<[string, readonly string[] | undefined, string]> = [
     ['v4 named: v4', [V4], V4],
     ['only v1 to v3 named: v3', [V1, V2, V3], V3],
-    ['no type named (7.40): the unversioned type', [], UNVERSIONED_CLASS_TYPE],
+    ['no type named (7.40): today’s v4', [], V4],
+    ['no classes collection: today’s v4', undefined, V4],
     [
-      'no classes collection: the unversioned type',
-      undefined,
+      'the unversioned type named: the unversioned type',
+      [UNVERSIONED_CLASS_TYPE],
       UNVERSIONED_CLASS_TYPE,
     ],
   ];
@@ -272,7 +286,7 @@ describe('the class creates send the discovered type, one POST and nothing else'
 
   it('the body is the same whatever the version', async () => {
     const bodies: unknown[] = [];
-    for (const accepts of [[V4], [V3], []]) {
+    for (const accepts of [[V4], [V3], [UNVERSIONED_CLASS_TYPE]]) {
       const connection = recording();
       await handleCreateClass(
         {
@@ -289,7 +303,7 @@ describe('the class creates send the discovered type, one POST and nothing else'
     assert.equal(bodies[2], bodies[0]);
   });
 
-  it('compact HandlerCreate CLASS and BEHAVIOR_IMPLEMENTATION: one POST of the unversioned type', async () => {
+  it('compact HandlerCreate CLASS and BEHAVIOR_IMPLEMENTATION: one POST of the unversioned type, where named', async () => {
     setSystemContext({ responsible: 'DEVELOPER', masterSystem: 'DEV' });
     for (const args of [
       {
@@ -306,7 +320,11 @@ describe('the class creates send the discovered type, one POST and nothing else'
     ]) {
       const connection = recording();
       await handleHandlerCreate(
-        { connection, logger: undefined, adtHeaders: portOf(discoveryOf([])) },
+        {
+          connection,
+          logger: undefined,
+          adtHeaders: portOf(discoveryOf([UNVERSIONED_CLASS_TYPE])),
+        },
         args as never,
       );
       assert.equal(connection.sent.length, 1, args.object_type);
@@ -318,11 +336,12 @@ describe('the class creates send the discovered type, one POST and nothing else'
     }
   });
 
-  it('CreateBehaviorImplementation: the unversioned type; v4 named: v4', async () => {
+  it('CreateBehaviorImplementation: the unversioned type named, it; v4 named or none, v4', async () => {
     setSystemContext({ responsible: 'DEVELOPER', masterSystem: 'DEV' });
     for (const [accepts, expected] of [
-      [[], UNVERSIONED_CLASS_TYPE],
+      [[UNVERSIONED_CLASS_TYPE], UNVERSIONED_CLASS_TYPE],
       [[V4], V4],
+      [[], V4],
     ] as const) {
       const connection = recording();
       await handleCreateBehaviorImplementation(
@@ -344,45 +363,39 @@ describe('the class creates send the discovered type, one POST and nothing else'
 });
 
 describe('the class metadata read sends the discovered class type as its Accept', () => {
-  it('discovered: the class type alone; not discovered: adt-clients’ own Accept', async () => {
+  it('discovered: the class type alone; none decided: adt-clients’ own Accept', async () => {
     const discovered = recording();
     await handleGetClass(
       {
         connection: discovered,
         logger: undefined,
-        adtHeaders: portOf(discoveryOf([])),
+        adtHeaders: portOf(discoveryOf([UNVERSIONED_CLASS_TYPE])),
       },
       { class_name: 'ZCL_PAIR_PROBE', part: 'metadata' } as never,
     );
     assert.equal(discovered.sent.length, 1);
     assert.equal(header(discovered.sent[0], 'Accept'), UNVERSIONED_CLASS_TYPE);
 
-    const plain = recording();
-    await handleGetClass({ connection: plain, logger: undefined }, {
-      class_name: 'ZCL_PAIR_PROBE',
-      part: 'metadata',
-    } as never);
-    assert.ok(header(plain.sent[0], 'Accept')?.startsWith(V4));
+    for (const adtHeaders of [portOf(discoveryOf([])), undefined]) {
+      const plain = recording();
+      await handleGetClass(
+        {
+          connection: plain,
+          logger: undefined,
+          ...(adtHeaders === undefined ? {} : { adtHeaders }),
+        },
+        { class_name: 'ZCL_PAIR_PROBE', part: 'metadata' } as never,
+      );
+      assert.ok(header(plain.sent[0], 'Accept')?.startsWith(V4));
+    }
   });
 });
 
-describe('a delete where the discovery lists no deletion framework', () => {
-  it('is refused, nothing sent', async () => {
-    const connection = recording();
-    const answer = await handleDeleteClass(
-      { connection, logger: undefined, adtHeaders: portOf(discoveryOf([])) },
-      { class_name: 'ZCL_PAIR_PROBE' },
-    );
-    assert.equal(connection.sent.length, 0);
-    assert.equal(answer.isError, true);
-    assert.ok(
-      JSON.stringify(answer.content).includes('/sap/bc/adt/deletion/delete'),
-    );
-  });
-
-  it('listed, or no discovery adopted: the deletion check and the delete go as before', async () => {
+describe('a delete is not decided by the discovery', () => {
+  it('listed or not, or no discovery adopted: the deletion check and the delete go as before', async () => {
     for (const adtHeaders of [
       portOf(discoveryOf([V4], [DELETION_COLLECTION])),
+      portOf(discoveryOf([])),
       undefined,
     ]) {
       const connection = recording();
@@ -399,9 +412,5 @@ describe('a delete where the discovery lists no deletion framework', () => {
         connection.sent.every((r) => r.url.startsWith('/sap/bc/adt/deletion/')),
       );
     }
-  });
-
-  it('the refusal words say nothing was sent', () => {
-    assert.ok(DELETION_NOT_SERVED.includes('nothing was sent'));
   });
 });

@@ -24,7 +24,6 @@ const keptPort: AdtHeaderPort = {
   pairFor: () => KEPT,
   remember: () => undefined,
   classType: () => undefined,
-  lists: () => undefined,
 };
 
 /** The `headers` of every setBreakpoints the fake debugger was sent. */

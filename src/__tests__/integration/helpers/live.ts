@@ -172,13 +172,18 @@ const DELETION_FRAMEWORK = '/sap/bc/adt/deletion/';
 /**
  * Whether a delete's answer says the object is gone: "not found"
  * (`isNotFound`) of the object itself. A `404` of the deletion framework's
- * own endpoint (`/sap/bc/adt/deletion/…`: a 7.40 system serves none) says
- * nothing about the object, and is not gone.
+ * own endpoint (`/sap/bc/adt/deletion/…`, as a path or a full URL; a 7.40
+ * system serves none) says nothing about the object, and is not gone.
  */
 export function isNotFoundOnDelete(answer: LiveAnswer): boolean {
   if (!isNotFound(answer)) return false;
   const url = member(member(jsonOf(answer), 'request'), 'url');
-  return !(typeof url === 'string' && url.startsWith(DELETION_FRAMEWORK));
+  if (typeof url !== 'string') return true;
+  // A path or a full URL alike: its path, read by the URL parser.
+  const path = URL.canParse(url, 'http://path.invalid')
+    ? new URL(url, 'http://path.invalid').pathname
+    : url;
+  return !path.startsWith(DELETION_FRAMEWORK);
 }
 
 /**

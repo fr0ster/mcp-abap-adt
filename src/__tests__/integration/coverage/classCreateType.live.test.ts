@@ -1,10 +1,9 @@
 /**
  * Live: a class create sends the class type the system's discovery names
- * for `/sap/bc/adt/oo/classes` (`classCreatePair`). A current on-premise
- * discovery names `application/vnd.sap.adt.oo.classes.v4+xml`; a 7.40
- * discovery names none, and its classes resource takes only the unversioned
- * `application/vnd.sap.adt.oo.classes+xml` — `v4` was refused there
- * `ExceptionContentHandlerNotFound`.
+ * for `/sap/bc/adt/oo/classes`, read once at logon (`discoveredPairs`,
+ * `BaseMcpServer.discoverAtLogon`). A current on-premise discovery names
+ * `application/vnd.sap.adt.oo.classes.v4+xml`; where it names none, today's
+ * default (`v4`) is sent.
  *
  * On premise, in `$TMP`: a class named free first, recorded for cleanup
  * before its create, created, its metadata read back (the class it is),

@@ -34,14 +34,12 @@ import type {
   IAnalyse,
 } from '@mcp-abap-adt/interfaces-adt';
 import { type AdtObjectWith, adtOperation } from '../adtHeaders/defaultPairs';
-import { DELETION_COLLECTION } from '../adtHeaders/discoveredPairs';
 import {
   type AdtHeadersContext,
   withAdtHeaders,
 } from '../adtHeaders/withAdtHeaders';
 import { analyseDeletion } from './deletionRefusal';
-import { failedWith } from './sequence';
-import { atStep, withStep } from './step';
+import { atStep } from './step';
 import type { StepResponse } from './stepResponse';
 
 export interface CheckedDeletable<C, V> {
@@ -60,19 +58,8 @@ export type CheckedDeletableType = AdtObjectWith<'checkDeletion'> &
   AdtObjectWith<'delete'>;
 
 /**
- * The words of a delete refused on a system whose discovery does not list the
- * deletion framework.
- */
-export const DELETION_NOT_SERVED =
-  "This system's discovery does not list /sap/bc/adt/deletion/delete, the deletion framework the delete uses (a 7.40 system answers it 404), and the delete this release serves is not available here. Nothing was deleted, and nothing was sent.";
-
-/**
  * `object`'s deletion check, then its delete when the check permits it —
  * each with the header pair of `objectType`'s member (`withAdtHeaders`).
- * Where the system's discovery, read at logon, does not list the deletion
- * framework (`AdtHeaderPort.lists`), nothing is sent: the call fails at step
- * `delete check` with {@link DELETION_NOT_SERVED}. When no discovery was
- * adopted, the delete goes as before.
  */
 export async function deleteIfDeletable<C, V>(
   context: AdtHeadersContext,
@@ -81,14 +68,6 @@ export async function deleteIfDeletable<C, V>(
   config: C,
   deleteAnalyse: IAnalyse = analyseDeletion,
 ): Promise<StepResponse<V>> {
-  if (context.adtHeaders?.lists(DELETION_COLLECTION) === false) {
-    return failedWith<V>(
-      withStep(
-        { origin: 'refusal', message: DELETION_NOT_SERVED },
-        'delete check',
-      ),
-    );
-  }
   const check = await atStep('delete check', () =>
     withAdtHeaders(
       context,

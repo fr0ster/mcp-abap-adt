@@ -166,6 +166,20 @@ describe('the config file --init-conf writes', () => {
         assert.ok(!text.includes('## ---- other'), 'no key is left unplaced');
       });
 
+      it('writes the answer threshold under script-runs, in the scripts section', () => {
+        const heading = text.indexOf('## ---- scripts');
+        assert.ok(heading >= 0, 'a scripts section');
+        const next = text.indexOf('## ----', heading + 1);
+        const section = text.slice(heading, next < 0 ? undefined : next);
+        assert.equal(confSectionOf('script-runs'), 'scripts');
+        assert.ok(section.includes('# script-runs:'), 'script-runs is there');
+        assert.ok(
+          section.includes('answer-max-kb:'),
+          'answer-max-kb is under it',
+        );
+        assert.ok(!text.includes('\n# scripts:'), 'no top-level scripts key');
+      });
+
       it('lists every tool, value and action of the family, (w) where it writes', () => {
         const entries = new Map(
           settingLines(text)

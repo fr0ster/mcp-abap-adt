@@ -1534,7 +1534,7 @@ export const SCRIPT_NESTING_DEPTH_ROW: Parameter = {
 
 export const SCRIPT_ANSWER_MAX_KB_CLI = '--script-answer-max-kb';
 export const SCRIPT_ANSWER_MAX_KB_ENV = 'MCP_SCRIPT_ANSWER_MAX_KB';
-export const SCRIPT_ANSWER_MAX_KB_YAML = 'scripts.answer-max-kb';
+export const SCRIPT_ANSWER_MAX_KB_YAML = 'script-runs.answer-max-kb';
 
 /**
  * `--script-answer-max-kb`'s value: a whole number of KiB, at least 1, read
@@ -1557,7 +1557,7 @@ export function parseScriptAnswerMaxKb(raw: JsonValue, name: string): number {
 
 /**
  * `--script-answer-max-kb` / `MCP_SCRIPT_ANSWER_MAX_KB` / YAML
- * `scripts.answer-max-kb`: the threshold of a script's answer, in KiB. In
+ * `script-runs.answer-max-kb`: the threshold of a script's answer, in KiB. In
  * the table of every binary that serves script runs.
  */
 export const SCRIPT_ANSWER_MAX_KB_ROW: Parameter = {

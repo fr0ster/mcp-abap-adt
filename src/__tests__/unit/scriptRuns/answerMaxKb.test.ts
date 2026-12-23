@@ -1,6 +1,6 @@
 /**
  * The threshold of a script's answer: `--script-answer-max-kb` /
- * `MCP_SCRIPT_ANSWER_MAX_KB` / YAML `scripts.answer-max-kb`, a whole number
+ * `MCP_SCRIPT_ANSWER_MAX_KB` / YAML `script-runs.answer-max-kb`, a whole number
  * of KiB from 1.
  *
  * - The row parses digits and refuses anything else in fixed words naming
@@ -46,7 +46,7 @@ describe('the answer threshold rule', () => {
   it('names, default and row', () => {
     assert.equal(SCRIPT_ANSWER_MAX_KB_CLI, '--script-answer-max-kb');
     assert.equal(SCRIPT_ANSWER_MAX_KB_ENV, 'MCP_SCRIPT_ANSWER_MAX_KB');
-    assert.equal(SCRIPT_ANSWER_MAX_KB_YAML, 'scripts.answer-max-kb');
+    assert.equal(SCRIPT_ANSWER_MAX_KB_YAML, 'script-runs.answer-max-kb');
     assert.equal(DEFAULT_SCRIPT_ANSWER_MAX_KB, 64);
     assert.equal(SCRIPT_ANSWER_MAX_KB_ROW.key, 'scriptAnswerMaxKb');
   });
@@ -116,7 +116,8 @@ for (const [name, read] of READERS) {
         64,
       );
       assert.equal(
-        read([], {}, { scripts: { 'answer-max-kb': null } }).scriptAnswerMaxKb,
+        read([], {}, { 'script-runs': { 'answer-max-kb': null } })
+          .scriptAnswerMaxKb,
         64,
       );
     });
@@ -131,7 +132,8 @@ for (const [name, read] of READERS) {
         512,
       );
       assert.equal(
-        read([], {}, { scripts: { 'answer-max-kb': 10 } }).scriptAnswerMaxKb,
+        read([], {}, { 'script-runs': { 'answer-max-kb': 10 } })
+          .scriptAnswerMaxKb,
         10,
       );
     });

@@ -233,7 +233,7 @@ Refused, with nothing kept:
 
 | Code | When |
 |---|---|
-| `script_owner_unknown` | the SAP user your connection authenticates as cannot be read, so the run's own connection cannot be checked against it |
+| `script_owner_unknown` | SAP names no user for your connection (an HTTP `systeminformation` without one, an RFC logon without a password), so the run's own connection cannot be checked against it; a read that fails — the credential refusing — fails the start with that error instead, and the next start asks again |
 | `script_runs_unavailable` | the server cannot name the system (an embedding application's connection with no URL and no stated system; on an exporter's own paths, no stated system is read at all), or it has no script runs at all |
 | `fresh_connection_unavailable` | on an exporter's own paths: `the run cannot open a connection of its own: the connection is not one the library built and no freshConnection was given; nothing was started` |
 | `script_tool_name_conflict` | an embedding application's own tools name a tool this channel serves: `the embedder's tools name a tool this channel serves; the run did not start` |
@@ -1167,7 +1167,8 @@ ended they are refused `state_unavailable` (`the session this run belonged to ha
     there. It is the connection object's: an application that logs another user on under the same
     object keeps the first user — give a new user a new connection object.
 
-  When it cannot be read, `RunScript` is refused (`script_owner_unknown`); the run's own
+  When SAP names no user, `RunScript` is refused (`script_owner_unknown`); a read that fails
+  (the credential refusing) fails the start with that error, and the next start asks again. The run's own
   connection must authenticate as the same user (`script_owner_mismatch`). A run connection the
   server builds for a destination logs on with the same credential, so over RFC it always matches;
   the check matters for a connection an application's `freshConnection` returns, which is read as

@@ -1197,7 +1197,7 @@ await server.start(); // standalone, or registers its routes on `app` (registerR
 - **A dropped request** closes nothing and ends no call: each instance is built with
   `transportCloseEndsSession: false`, so the request transport's close aborts no call signal — an
   admitted call waiting for its connection, its system lookup or its turn in the order, or
-  running, runs to its end, its tool once — and its instance leaves the pool as above (after its
+  running, runs to its end, its tool once — except a waiting script run's call (`RunScript`, `RunScripts` and their compact forms) inside a long session, which the close of its own response or the client's `notifications/cancelled` carrying the session's `x-mcp-state-handle` stops, that call alone — and its instance leaves the pool as above (after its
   work when it holds nothing; a pooled instance at its state's end).
 - **The 2026-07-28 era** (`protocol`, absent `'auto'`; `'legacy'` serves every POST as before).
   The era is decided per POST from its body (`postEraOf`, `server-runtime/src/http/modernRoute.ts`):

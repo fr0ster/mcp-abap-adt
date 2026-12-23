@@ -315,7 +315,7 @@ connection the instance owns is logged off at once (`closeInstance`, `logOffAtOn
 nothing waits for a running tool or a request in flight — the logoff releases the locks,
 and a tool's later requests fail against the ended session. Over Streamable HTTP a
 dropped request closes nothing and ends no call: an admitted call — waiting for its
-connection, its system lookup or its turn, or running — runs to its end, and the pool ends its
+connection, its system lookup or its turn, or running — runs to its end — except a waiting script run's call (`RunScript`, `RunScripts` and their compact forms) inside a long session, which the close of its own response or the client's `notifications/cancelled` carrying the session's `x-mcp-state-handle` stops, that call alone, and the pool ends its
 instance as before. An embedder's own registry that is not a `CompositeHandlersRegistry` gets no
 main-flow queue.
 Every send on the instance's connection is inside the order: the identity lookups

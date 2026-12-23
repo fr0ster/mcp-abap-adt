@@ -11,6 +11,18 @@
  * document (`finished`), never a task; `server/discover` names no
  * extension, and `tasks/get` is a method the server does not know.
  *
+ * Two more cases stop a waiting run, each in a long session of its own,
+ * after one short run there logged its SAP connection on: an inline script
+ * of 300 reads of the shared class (`GetClass`, read only; bounded if it is
+ * never stopped), stopped once about three seconds of `server/discover`
+ * round trips have passed (the server marks no start the test could see;
+ * no timer). A `notifications/cancelled` POST carrying the session's
+ * `x-mcp-state-handle` (sent again, each after the previous one answered,
+ * until the call answers) makes the call answer the run `stopped`; the
+ * close of the call's own POST leaves the run listed `stopped` by
+ * `GetScriptRun` (a run not stopped would end `finished`). After each, a
+ * run in the same session finishes: the session survives.
+ *
  * Read only: the script reads one shared class (`shared_dependencies.classes`)
  * and stores what it read in session resources, which end with the session;
  * nothing in SAP is created, changed or deleted. On premise only.
@@ -136,6 +148,201 @@ liveSuite(
         },
       );
     }
+
+    /** SessionOpen: the long session's handle. */
+    async function openSession(): Promise<string> {
+      const opened = resultOfPosted(
+        await modern(
+          'tools/call',
+          { name: 'SessionOpen', arguments: {} },
+          { name: 'SessionOpen' },
+        ),
+      );
+      return String(documentOf(opened).state_handle);
+    }
+
+    async function closeSession(handle: string): Promise<void> {
+      const closed = resultOfPosted(
+        await modern(
+          'tools/call',
+          { name: 'SessionClose', arguments: {} },
+          { name: 'SessionClose', handle },
+        ),
+      );
+      assert.notEqual(closed.isError, true, JSON.stringify(closed));
+    }
+
+    /** A waiting RunScript of `script` in `handle`: its request id, its answer, and a way to drop its POST. */
+    function waitingRun(
+      handle: string,
+      script: string,
+    ): {
+      requestId: number;
+      posted: Promise<Posted | 'dropped'>;
+      drop: () => void;
+    } {
+      const requestId = id++;
+      const controller = new AbortController();
+      const posted = fetch(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          ...headers,
+          ...modernHeaders('tools/call', 'RunScript'),
+          'x-mcp-state-handle': handle,
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: requestId,
+          method: 'tools/call',
+          params: {
+            name: 'RunScript',
+            arguments: { script },
+            _meta: modernMeta(true),
+          },
+        }),
+        signal: controller.signal,
+      }).then(
+        async (response): Promise<Posted> => ({
+          status: response.status,
+          text: await response.text(),
+        }),
+        (): 'dropped' => 'dropped',
+      );
+      return { requestId, posted, drop: () => controller.abort() };
+    }
+
+    /** A notification of `method` with `params`, carrying `handle`. */
+    function notify(
+      method: string,
+      params: Record<string, unknown>,
+      handle: string,
+    ): Promise<Posted> {
+      return post(
+        url,
+        {
+          jsonrpc: '2.0',
+          method,
+          params: { ...params, _meta: modernMeta(true) },
+        },
+        {
+          ...headers,
+          ...modernHeaders(method),
+          'x-mcp-state-handle': handle,
+        },
+      );
+    }
+
+    /** A run in `handle` that returns 9 answers finished: the session lives on. */
+    async function sessionLivesOn(handle: string): Promise<void> {
+      const next = await waitingRun(handle, 'return 9').posted;
+      assert.notEqual(next, 'dropped');
+      if (next === 'dropped') return;
+      const document = documentOf(resultOfPosted(next));
+      assert.equal(document.state, 'finished', next.text);
+      assert.equal(document.result, 9);
+    }
+
+    /** A run of `reads` reads of the shared class `name` (read only): long enough to be stopped, bounded if it is not. */
+    const readLoop = (name: string, reads: number) =>
+      `for (let i = 0; i < ${reads}; i += 1) await mcp.call('GetClass', { class_name: ${JSON.stringify(name)} }); return ${reads};`;
+
+    /** Round trips of server/discover until `ms` passed (a run starts meanwhile; no timer). */
+    async function paced(ms: number): Promise<void> {
+      const until = Date.now() + ms;
+      while (Date.now() < until) await modern('server/discover', {});
+    }
+
+    /** One short run first, so the session's SAP connection is logged on before the run under test. */
+    async function warm(handle: string, name: string): Promise<void> {
+      const first = await waitingRun(handle, readLoop(name, 1)).posted;
+      assert.notEqual(first, 'dropped');
+      if (first === 'dropped') return;
+      assert.equal(
+        documentOf(resultOfPosted(first)).state,
+        'finished',
+        first.text,
+      );
+    }
+
+    it('notifications/cancelled with the session handle stops the waiting run: the call answers it stopped; the session survives', async (t) => {
+      if (!scriptRunsSupported()) return t.skip(SCRIPT_RUNS_UNSUPPORTED);
+      const name = sharedClass();
+      if (name === undefined) {
+        return t.skip('shared_dependencies.classes names no class');
+      }
+      const handle = await openSession();
+      try {
+        await warm(handle, name);
+        const run = waitingRun(handle, readLoop(name, 300));
+        let answered = false;
+        void run.posted.then(() => {
+          answered = true;
+        });
+        await paced(3000);
+        let sent = 0;
+        while (!answered && sent < 5000) {
+          const cancelled = await notify(
+            'notifications/cancelled',
+            { requestId: run.requestId, reason: 'live cancel case' },
+            handle,
+          );
+          assert.equal(cancelled.status, 202, cancelled.text);
+          sent += 1;
+        }
+        const posted = await run.posted;
+        assert.notEqual(posted, 'dropped');
+        if (posted === 'dropped') return;
+        const document = documentOf(resultOfPosted(posted));
+        assert.equal(document.state, 'stopped', posted.text);
+        console.log(
+          `[scriptRunInCall] cancel: stopped after ${sent} cancel POST(s)`,
+        );
+        await sessionLivesOn(handle);
+      } finally {
+        await closeSession(handle);
+      }
+    });
+
+    it("the close of the call's own POST stops its run: listed stopped; the session survives", async (t) => {
+      if (!scriptRunsSupported()) return t.skip(SCRIPT_RUNS_UNSUPPORTED);
+      const name = sharedClass();
+      if (name === undefined) {
+        return t.skip('shared_dependencies.classes names no class');
+      }
+      const handle = await openSession();
+      try {
+        await warm(handle, name);
+        const run = waitingRun(handle, readLoop(name, 300));
+        await paced(3000);
+        run.drop();
+        assert.equal(await run.posted, 'dropped');
+        // The listed states, read from the answer (a network document).
+        let states: unknown[] = [];
+        let reads = 0;
+        do {
+          const listed = await modern(
+            'tools/call',
+            { name: 'GetScriptRun', arguments: {} },
+            { name: 'GetScriptRun', handle },
+          );
+          const runs: unknown = documentOf(resultOfPosted(listed)).runs;
+          states = Array.isArray(runs)
+            ? runs.map((each: unknown) => Reflect.get(Object(each), 'state'))
+            : [];
+          reads += 1;
+        } while (states.includes('running') && reads < 5000);
+        // The warm-up run finished; the dropped one stopped (one left to run would end finished).
+        assert.deepEqual([...states].sort(), ['finished', 'stopped']);
+        console.log(
+          `[scriptRunInCall] drop: listed stopped after ${reads} read(s)`,
+        );
+        await sessionLivesOn(handle);
+      } finally {
+        await closeSession(handle);
+      }
+    });
 
     it('RunScript of a library script, wait absent: resultType complete with the finished run, no task', async (t) => {
       if (!scriptRunsSupported()) return t.skip(SCRIPT_RUNS_UNSUPPORTED);

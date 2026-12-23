@@ -107,8 +107,8 @@ export interface PromptKit {
   readonly launchParagraph: (client: PromptClient) => string;
   /**
    * How the runs of a script the model writes itself fit `client`
-   * (`scriptRunParagraph(client)`): one long run as a task, or stages that
-   * each fit the client's per-tool time limit.
+   * (`scriptRunParagraph(client)`): stages that each fit the client's
+   * per-tool time limit.
    */
   readonly scriptRun: (client: PromptClient) => string;
   /** What is asked after the run: the stored resources read. */

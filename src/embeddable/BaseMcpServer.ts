@@ -18,6 +18,7 @@ import type {
   GetPromptResult,
   Implementation,
   Prompt,
+  RequestId,
   ServerCapabilities,
 } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
@@ -946,12 +947,21 @@ export abstract class BaseMcpServer extends McpServer {
    * several scripts (`RunScripts`, `HandlerScriptRuns`): where the
    * transport's close ends the session (stdio, an embedder's
    * connected transport), the SDK aborts a request's signal only for the
-   * client's `notifications/cancelled`. Not where the host connects a
+   * client's `notifications/cancelled`. Where the host connects a
    * transport per request (`transportCloseEndsSession: false`, Streamable
-   * HTTP): there the SDK aborts it also at the client's disconnect, which
-   * ends no call.
+   * HTTP) only inside a long session (`cancelInLongSession`): there the
+   * instance and its SAP connections outlive the request, and the
+   * transport's close is the close of the call's own response.
    */
   private readonly clientCancelReachesCall: boolean;
+
+  /**
+   * The waiting script-run calls of a long session on a host that connects a
+   * transport per request, by their request id: the cancel route
+   * (`cancelRequest`) aborts the one it names. An entry lives while its call
+   * runs.
+   */
+  private readonly longSessionCancels = new Map<RequestId, AbortController>();
 
   /** Whether the prompts are registered (`prompts` option). */
   private readonly promptsServed: boolean;
@@ -1324,9 +1334,11 @@ export abstract class BaseMcpServer extends McpServer {
      * for a host that connects a transport per request (Streamable HTTP):
      * the client's disconnect closes that request's transport and ends no
      * call — an admitted call (waiting for its connection, its system
-     * lookup, its turn in the main flow, or running) goes on to its end.
-     * Its calls are interrupted only by the instance's close
-     * (`closeInstance`) or the process shutdown.
+     * lookup, its turn in the main flow, or running) goes on to its end,
+     * but a waiting script run's call inside a long session, which the
+     * close of its response or `cancelRequest` stops. Its other calls are
+     * interrupted only by the instance's close (`closeInstance`) or the
+     * process shutdown.
      */
     transportCloseEndsSession?: boolean | undefined;
     /**
@@ -2094,6 +2106,47 @@ export abstract class BaseMcpServer extends McpServer {
    */
   private admitsByLongSession(): boolean {
     return this.stateHandleArgument && this.longSession !== undefined;
+  }
+
+  /**
+   * Whether a call's own cancellation (`cancelRequest`, the close of its
+   * response) reaches it on a host that connects a transport per request:
+   * only inside a long session, where the instance outlives the request.
+   */
+  private cancelInLongSession(): boolean {
+    return this.admitsByLongSession() && this.callInLongSession();
+  }
+
+  /**
+   * `run` given a signal that aborts with the request's (`extra.signal`: the
+   * SDK aborts it when the transport of the call's own POST closes — the
+   * response closed while the call runs) and with the cancel route's
+   * (`cancelRequest` of this request id). Filed only while it runs.
+   */
+  private async withLongSessionCancel<T>(
+    extra: { readonly signal: AbortSignal; readonly requestId: RequestId },
+    run: (cancel: AbortSignal) => Promise<T>,
+  ): Promise<T> {
+    const controller = new AbortController();
+    this.longSessionCancels.set(extra.requestId, controller);
+    try {
+      return await run(AbortSignal.any([extra.signal, controller.signal]));
+    } finally {
+      if (this.longSessionCancels.get(extra.requestId) === controller) {
+        this.longSessionCancels.delete(extra.requestId);
+      }
+    }
+  }
+
+  /**
+   * A client's `notifications/cancelled` for this instance's long session,
+   * delivered by the host outside the call's turn: aborts the waiting
+   * script-run call of `requestId`, and nothing else. An id no call of this
+   * instance waits under changes nothing. The call answers as its stopped
+   * run ended; the session goes on.
+   */
+  cancelRequest(requestId: RequestId): void {
+    this.longSessionCancels.get(requestId)?.abort();
   }
 
   /**
@@ -4315,20 +4368,36 @@ export abstract class BaseMcpServer extends McpServer {
         // (`clientCancelReachesCall`): every other call runs to its end.
         const joinsCancel =
           this.clientCancelReachesCall && startsScriptRun(toolName);
+        const joinsLongSessionCancel = startsScriptRun(toolName);
         const wrappedHandler = (
           args: ToolArgs,
-          extra: { readonly signal: AbortSignal },
-        ) =>
-          executeValidated(
-            this.callSite(),
-            toolName,
-            args,
-            // A `wait: false` start waits for no run: nothing of its
-            // call's cancellation reaches the start.
-            joinsCancel && (startsScriptRuns(toolName) || args.wait !== false)
-              ? extra.signal
-              : undefined,
+          extra: {
+            readonly signal: AbortSignal;
+            readonly requestId: RequestId;
+          },
+        ) => {
+          // A `wait: false` start waits for no run: nothing of its
+          // call's cancellation reaches the start.
+          const waits = startsScriptRuns(toolName) || args.wait !== false;
+          if (joinsCancel && waits) {
+            return executeValidated(
+              this.callSite(),
+              toolName,
+              args,
+              extra.signal,
+            );
+          }
+          if (
+            !joinsLongSessionCancel ||
+            !waits ||
+            !this.cancelInLongSession()
+          ) {
+            return executeValidated(this.callSite(), toolName, args, undefined);
+          }
+          return this.withLongSessionCancel(extra, (cancel) =>
+            executeValidated(this.callSite(), toolName, args, cancel),
           );
+        };
         if (isAbapGitTool(entry.toolDefinition.name)) {
           const schema = abapGitSchemaOf(definition, environment);
           this.abapGitSchemas.set(entry.toolDefinition.name, schema);
@@ -5569,7 +5638,10 @@ export abstract class BaseMcpServer extends McpServer {
    * SDK then sends no answer to a cancelled request). The one exception is
    * `cancel`, given only for the tools that start script runs (`RunScript`,
    * `RunScripts` and their compact forms) on a transport whose cancellation
-   * is the client's (`clientCancelReachesCall`): the call's signal then
+   * is the client's (`clientCancelReachesCall`), or inside a long session
+   * on a host with a transport per request (`cancelInLongSession`: the
+   * request's signal, which the SDK aborts when the call's own response
+   * closes, joined with `cancelRequest`'s): the call's signal then
    * aborts also when `cancel` aborts, and the scripts the call waits for
    * stop — a start with `wait: false` is given no `cancel`: neither its
    * start nor its run is touched. The registry of live

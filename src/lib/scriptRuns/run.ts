@@ -1221,8 +1221,8 @@ export class ScriptRun {
 
   /**
    * The script's `result` as the model gets it, placed once, here, before
-   * the record — so the waiting answer, `GetScriptRun` and a task's result
-   * are the one placed document. Only a top run's (depth 0, a `RunScripts`
+   * the record — so the waiting answer and `GetScriptRun` are the one
+   * placed document. Only a top run's (depth 0, a `RunScripts`
    * item's included): a sub-run's result reaches its caller script whole.
    * No `result`: nothing is placed.
    */

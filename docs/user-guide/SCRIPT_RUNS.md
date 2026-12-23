@@ -225,8 +225,9 @@ by that alone: the run goes on, and `GetScriptRun` reads it by the handle `GetSc
 handle lists. What matters is whether the client sends a **cancellation** of the waiting call
 (`notifications/cancelled`): then, on stdio, the run and its sub-runs stop; the protocol
 sends no answer to a cancelled request. Some clients send it when their own request timeout
-expires (the MCP SDK's does), others do not. On Streamable HTTP the cancellation queues behind the call, as
-[for `RunScripts`](#cancelling). A start that fails or is stopped while starting
+expires (the MCP SDK's does), others do not. On Streamable HTTP, inside the long session, the
+close of the call's own request stops the run, and so does a cancellation that carries the session's
+`x-mcp-state-handle`, as [for `RunScripts`](#cancelling). A start that fails or is stopped while starting
 answers its ended document at once.
 
 Refused, with nothing kept:
@@ -310,10 +311,15 @@ readable afterwards. The session's end and the host's shutdown stop its scripts 
 - A cancellation prevents any program from being sent after the stop, but the call settles only once a
   pending startup step returns: a connection source that stalls keeps it waiting (the server sets no timer
   of its own).
-- **On Streamable HTTP** a cancellation does not reach the call: the pool serves one request of a session at
-  a time, so the cancellation, and even `SessionClose`, queue behind the call, and the session's idle bound
-  pauses during it. There only the host's shutdown stops a call whose script never ends, as for `RunScript`
-  with `wait`.
+- **On Streamable HTTP**, where a script runs only inside a long session, two events reach a waiting call
+  (`RunScript` without `wait: false`, `RunScripts` and their compact forms), each that call alone: the close
+  of the response of the POST that carries the call, while the call runs; and a `notifications/cancelled`
+  POST carrying the session's `x-mcp-state-handle` header, which is handed to the session's instance at
+  once — not queued behind the call — and stops the call of its `requestId`. Unlike stdio, where the protocol sends no answer to a cancelled
+  request, the call then answers with its stopped runs on its own POST, where that is still open. A `requestId` no call of the session waits under,
+  or another session's handle, stops nothing, with the same `202`. The long session goes on either way;
+  every other request of it, `SessionClose` included, still queues behind the call, and the session's idle
+  bound pauses during it.
 - **On the exporter's path** (`registerOnServer`, an embedder's own transport) the SDK's signal of the
   request is joined, on any transport, for the tools that registration adds with `scriptRuns`: the four
   script-run tools (`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`) and, with a resource store, the

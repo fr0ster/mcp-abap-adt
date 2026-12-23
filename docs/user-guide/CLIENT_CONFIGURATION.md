@@ -589,7 +589,7 @@ Guide page: `mcp-abap://guide/clients/antigravity`.
 
 ## Long script runs
 
-Every client makes one synchronous call that waits and answers when the run ended, also one that lists the MCP tasks extension (2026-07-28) in its capabilities — the server serves no task: the client's per-tool time limit bounds that wait, and a call cut by it is cancelled and stops its run. For such a client, raise the limit when a run needs longer, and split work larger than any limit into runs (by root, package or objects) that each fit.
+Every client makes one synchronous call that waits and answers when the run ended, also one that lists the MCP tasks extension (2026-07-28) in its capabilities — the server serves no task: the client's per-tool time limit bounds that wait, and a call cut by it is cancelled and stops its run. On stdio the client's `notifications/cancelled` or the end of the connection stops it; over Streamable HTTP, where a run waits inside a long session, the close of the call's own request stops it, and so does a `notifications/cancelled` naming the call's request id that carries the session's `x-mcp-state-handle` header — any other cancel stops nothing, and the long session goes on either way. For such a client, raise the limit when a run needs longer, and split work larger than any limit into runs (by root, package or objects) that each fit.
 
 | Client | Per-tool time limit | Example |
 | --- | --- | --- |

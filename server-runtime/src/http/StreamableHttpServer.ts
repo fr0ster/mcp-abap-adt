@@ -348,6 +348,8 @@ interface PerRequestServerApi extends Poolable, ShimTarget, ListenSource {
   useConnectionContext(context: ConnectionContext): void;
   /** Whether the request carried a `state_handle`, set on every request (spec §1.2). */
   useRequestHandle(carried: boolean): void;
+  /** A client's `notifications/cancelled` of its long session: the waiting call of that id aborted. */
+  cancelRequest: BaseMcpServer['cancelRequest'];
 }
 
 /** Whether a request body is, or holds, a `tools/call`: a JSON-RPC batch counts by its elements. */
@@ -690,6 +692,10 @@ export class StreamableHttpServer extends BaseMcpServer {
         }
         // A request to a long session releases its held switch answer.
         this.releaseHeldFor(handle);
+        if (this.cancelledInLongSession(body, handle)) {
+          res.status(202).end();
+          return;
+        }
 
         await this.pool.serve(
           { handle, refuseUnknown: carriesToolCall(body) },
@@ -841,6 +847,10 @@ export class StreamableHttpServer extends BaseMcpServer {
     // re-list does so after its own answer (`exchange`).
     if (!(era.isRequest && era.method === 'tools/list')) {
       this.releaseHeldFor(handle);
+    }
+    if (this.cancelledInLongSession(body, handle)) {
+      res.status(202).end();
+      return;
     }
     // It takes no pool instance's turn, but is admitted as every POST is:
     // once the shutdown stops admission, `503` (PoolClosedError).
@@ -1007,6 +1017,33 @@ export class StreamableHttpServer extends BaseMcpServer {
       instance,
       instance === undefined ? this.discovery() : instance.discovery(),
     );
+  }
+
+  /**
+   * A `notifications/cancelled` to the long session `handle` names: handed
+   * to its instance at once, outside any turn — the call it cancels holds
+   * the turn —, and answered `202` here. The instance aborts the waiting
+   * call of that `requestId` alone; an id it does not know changes nothing,
+   * with the same answer. Any other message, or a handle that names no open
+   * long session: `false`, served as before.
+   */
+  private cancelledInLongSession(
+    body: JsonValue | undefined,
+    handle: string | undefined,
+  ): boolean {
+    if (
+      jsonAt(body, 'method') !== 'notifications/cancelled' ||
+      jsonAt(body, 'id') !== undefined
+    ) {
+      return false;
+    }
+    const instance = this.pool.longSessionInstance(handle);
+    if (instance === undefined) return false;
+    const requestId = jsonAt(body, 'params', 'requestId');
+    if (typeof requestId === 'string' || typeof requestId === 'number') {
+      instance.cancelRequest(requestId);
+    }
+    return true;
   }
 
   /** A request to the long session `handle` names: its held switch answers released first. */
@@ -1219,8 +1256,11 @@ export class StreamableHttpServer extends BaseMcpServer {
         },
       ) {
         // A transport per request: the client's disconnect closes that
-        // transport and ends no call — an admitted call goes on to its end.
-        // The instance's calls end with its close or the process shutdown.
+        // transport and ends no call — an admitted call goes on to its end —
+        // but inside a long session, where a waiting script run's call is
+        // stopped by the close of its own response or by the client's
+        // `notifications/cancelled` (`cancelRequest`). The instance's calls
+        // end with its close or the process shutdown.
         super({
           name: 'mcp-abap-adt',
           version,

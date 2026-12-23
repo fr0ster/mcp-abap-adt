@@ -468,6 +468,46 @@ describe("a run's answer placed by its size on the exporter's own paths", () => 
   }
 });
 
+describe("a sub-run's large answer on the exporter's own paths", () => {
+  for (const path of ['getHandlerEntries()', 'registerOnServer()'] as const) {
+    it(`${path}: reaches its caller script whole, nothing stored`, async () => {
+      const s = standOf({ answerMaxKb: 1 });
+      const store = new MemoryResourceStore();
+      Object.assign(s.owner, { resources: store });
+      const on = await channel(path, s, recording().tools);
+      try {
+        const call = on.tool('RunScript', { script: 'top' });
+        const top = await running(s, 0);
+        top.call(1, 'RunScript', { script: 'sub' });
+        const sub = await running(s, 1);
+        const inner = {
+          summary: { rows: 300 },
+          data: Array.from({ length: 300 }, (_, index) => ({ index })),
+        };
+        sub.done(inner);
+        let text: string | undefined;
+        await until(() => {
+          for (const message of top.sent) {
+            if (message.type === 'answer' && message.id === 1) {
+              text = message.result.content[0]?.text;
+              return true;
+            }
+          }
+          return false;
+        });
+        const document = JSON.parse(text ?? 'null') as Record<string, unknown>;
+        assert.deepEqual(document.result, inner, path);
+        assert.equal('warning' in document, false, path);
+        assert.deepEqual(await store.list(on.key()), [], path);
+        top.done();
+        assert.equal((await call).isError, false, path);
+      } finally {
+        await on.close();
+      }
+    });
+  }
+});
+
 describe("a sub-run's saved script on the exporter's own paths", () => {
   /** A stand whose owner holds an in-memory resource store. */
   function withStore(): Stand {

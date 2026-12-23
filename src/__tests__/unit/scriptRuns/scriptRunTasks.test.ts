@@ -16,6 +16,7 @@ import {
   type ScriptRunToolAnswer,
 } from '../../../lib/scriptRuns/answers';
 import type { ScriptRunState } from '../../../lib/scriptRuns/contract';
+import { ANSWER_NOT_PLACED_WORDS } from '../../../lib/scriptRuns/run';
 import type { SessionScriptRuns } from '../../../lib/scriptRuns/sessionRuns';
 import {
   DISCARDED_TASK_WORDS,
@@ -26,7 +27,9 @@ import {
   type FakeChild,
   memoryResources,
   type Stand,
+  settledWithin,
   stand,
+  turns,
   until,
 } from './runHarness';
 
@@ -114,6 +117,39 @@ describe('scriptRunTasks.get', () => {
     assert.deepEqual((await s.runs.get(handle))?.result, placed);
     assert.equal(resources.written.length, 1);
     assert.deepEqual(JSON.parse(resources.written[0]?.text ?? 'null'), data);
+  });
+
+  it('a placement that throws still ends the run: the answer whole, with the fixed warning', async () => {
+    const unhandled: unknown[] = [];
+    const record = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', record);
+    try {
+      const s = stand({ answerMaxKb: 1 });
+      const snapshot = {
+        ...s.snapshot,
+        resources: (): never => {
+          throw new Error('the port could not be built');
+        },
+      };
+      const pending = s.owner.start({ ...s.input(), snapshot });
+      await until(() => s.runner.children.length === 1);
+      const child = s.runner.children[0];
+      assert.ok(child !== undefined);
+      child.ready();
+      const answer = await pending;
+      assert.ok('handle' in answer && answer.state === 'running');
+      const data = Array.from({ length: 300 }, (_, index) => ({ index }));
+      child.done({ summary: { rows: 300 }, data });
+      const ended = await settledWithin(answer.ended());
+      assert.equal(ended.state, 'finished');
+      assert.deepEqual(ended.result, { summary: { rows: 300 }, data });
+      assert.equal(ended.warning, ANSWER_NOT_PLACED_WORDS);
+      await until(() => s.store.finished.length === 1);
+      await turns();
+      assert.deepEqual(unhandled, []);
+    } finally {
+      process.off('unhandledRejection', record);
+    }
   });
 
   it('a failed script: completed, with its run document', async () => {

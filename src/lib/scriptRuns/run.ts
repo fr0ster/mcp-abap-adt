@@ -409,6 +409,10 @@ const TEMPORARY_NOT_DELETED_WORDS = 'its deletion failed without an answer';
 export const STATE_NOT_DISPOSED_WORDS =
   "the run's state and held locks could not be let go";
 
+/** The answer's placement failed without an answer: the result is given whole. */
+export const ANSWER_NOT_PLACED_WORDS =
+  "the server could not place the script's answer by its size, so it is given whole";
+
 /** The store refused the run's terminal record. */
 export const STORE_FAILURE_WORDS =
   "the store refused the run's terminal record: the server keeps it until it is discarded";
@@ -1228,16 +1232,22 @@ export class ScriptRun {
     const end = this.end();
     if (end?.kind !== 'done' || end.result === undefined) return undefined;
     if (this.depth > 0) return { result: end.result };
-    const resources = this.context?.answerResources?.(this.releases.signal);
-    const placed = await placeAnswer(end.result, {
-      maxBytes: this.port.answerMaxBytes,
-      write: answerWriteOn(resources),
-      script: this.scriptName,
-    });
-    return {
-      result: placed.result,
-      ...(placed.warning !== undefined ? { warning: placed.warning } : {}),
-    };
+    // A placement that throws (its port's factory, a fault of its own) ends
+    // nothing: the answer goes whole, with fixed words, and the run ends.
+    try {
+      const resources = this.context?.answerResources?.(this.releases.signal);
+      const placed = await placeAnswer(end.result, {
+        maxBytes: this.port.answerMaxBytes,
+        write: answerWriteOn(resources),
+        script: this.scriptName,
+      });
+      return {
+        result: placed.result,
+        ...(placed.warning !== undefined ? { warning: placed.warning } : {}),
+      };
+    } catch {
+      return { result: end.result, warning: ANSWER_NOT_PLACED_WORDS };
+    }
   }
 
   /** The terminal record (spec §4). */

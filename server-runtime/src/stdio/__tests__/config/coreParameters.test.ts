@@ -610,6 +610,7 @@ describe('the YAML template and validation come from the table', () => {
       Object.keys(parsed['script-runs'] as object).sort(),
       [
         'allow-temporary-objects',
+        'answer-max-kb',
         'nesting-depth',
         'parallel',
         'parallel-calls',

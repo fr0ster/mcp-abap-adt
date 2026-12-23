@@ -13,23 +13,30 @@
  * answer whole, with a warning that says why: nothing is lost.
  */
 
+import type { ServerRefusalCode } from '../auth/serverRefusal';
 import { isJsonObject, type JsonValue } from '../json';
 
 /**
  * The store's refusal of a write larger than one resource: the one refusal
  * that splits the data instead of stopping the storing.
  */
-export const RESOURCE_TOO_LARGE = 'resource_too_large';
+export const RESOURCE_TOO_LARGE: ServerRefusalCode = 'resource_too_large';
+
+/** The store's refusal of a write: its code, and its words as the store gives them. */
+export type StoreRefusal = {
+  readonly code: ServerRefusalCode;
+  readonly words: string;
+};
 
 /**
  * The write the run hands the placement: one part's JSON text and its
  * description, stored as a session resource of kind `transfer` (mime
- * `application/json`), answered with its URI or the store's refusal code.
+ * `application/json`), answered with its URI or the store's refusal.
  */
 export type AnswerWrite = (part: {
   text: string;
   description: string;
-}) => Promise<{ uri: string } | { refusal: string }>;
+}) => Promise<{ uri: string } | { refusal: StoreRefusal }>;
 
 /** A part of the answer that went to a resource: its URI and what it holds. */
 export type StoredPart = { readonly uri: string; readonly holds: string };
@@ -78,12 +85,19 @@ export async function placeAnswer(
   const data = split === undefined ? result : split.data;
   const label = `${options.script} / ${split === undefined ? 'result' : 'data'}`;
   const outcome = await storeData(data, label, options.write);
+  const stopped =
+    'stopped' in outcome
+      ? outcome.stopped
+      : outcome.stored.length === 0
+        ? outcome.refused[0]?.refusal
+        : undefined;
   if ('stopped' in outcome || outcome.stored.length === 0) {
-    const refusal = 'stopped' in outcome ? outcome.stopped : RESOURCE_TOO_LARGE;
+    const why =
+      stopped === undefined ? 'the store answered nothing' : stopped.words;
     return {
       result,
       stored: outcome.stored,
-      warning: `the answer is ${bytes} bytes, larger than the threshold of ${options.maxBytes} bytes; storing it was refused (${refusal}), so it is given whole`,
+      warning: `the answer is ${bytes} bytes, larger than the threshold of ${options.maxBytes} bytes; storing it was refused (${why}), so it is given whole`,
     };
   }
   const dataStored: { [key: string]: JsonValue } = {
@@ -96,8 +110,9 @@ export async function placeAnswer(
   if (split === undefined) dataStored.shape = shapeOf(result);
   if (outcome.refused.length > 0) {
     dataStored.refused = outcome.refused.map((entry) => ({
-      item: entry.item,
-      refusal: entry.refusal,
+      ...('key' in entry ? { key: entry.key } : { item: entry.item }),
+      code: entry.refusal.code,
+      refusal: entry.refusal.words,
     }));
   }
   if (split === undefined) {
@@ -115,12 +130,17 @@ export async function placeAnswer(
   };
 }
 
-/** An item the store refused alone: its place (from 1) and the store's code. */
-type RefusedItem = { readonly item: number; readonly refusal: string };
+/**
+ * An item the store refused alone: an array element by its place (from 1),
+ * an object member by its key, and the store's refusal.
+ */
+type RefusedItem =
+  | { readonly item: number; readonly refusal: StoreRefusal }
+  | { readonly key: string; readonly refusal: StoreRefusal };
 
 /** What storing the data came to: stopped by a refusal, or done. */
 type StoreOutcome =
-  | { readonly stored: StoredPart[]; readonly stopped: string }
+  | { readonly stored: StoredPart[]; readonly stopped: StoreRefusal }
   | { readonly stored: StoredPart[]; readonly refused: RefusedItem[] };
 
 /** The data's top-level items, each as the JSON a group of them is built from. */
@@ -195,19 +215,33 @@ async function storeData(
       stored.push({ uri: answer.uri, holds });
       continue;
     }
-    if (answer.refusal !== RESOURCE_TOO_LARGE) {
+    if (answer.refusal.code !== RESOURCE_TOO_LARGE) {
       return { stored, stopped: answer.refusal };
     }
     if (range.end - range.start <= 1) {
-      if (range.end > range.start) {
-        refused.push({ item: range.start + 1, refusal: answer.refusal });
-      }
+      const refusedItem = refusedAt(items, range.start, answer.refusal);
+      if (refusedItem !== undefined) refused.push(refusedItem);
       continue;
     }
     const middle = range.start + Math.ceil((range.end - range.start) / 2);
     pending.push({ start: middle, end: range.end });
     pending.push({ start: range.start, end: middle });
   }
+}
+
+/** The item at `index` as refused: its place for an array, its key for an object. */
+function refusedAt(
+  items: Items,
+  index: number,
+  refusal: StoreRefusal,
+): RefusedItem | undefined {
+  if (items.kind === 'array') {
+    return index < items.items.length
+      ? { item: index + 1, refusal }
+      : undefined;
+  }
+  const member = items.items[index];
+  return member === undefined ? undefined : { key: member[0], refusal };
 }
 
 /** The JSON type of `value`, with an object's top-level keys or an array's length. */

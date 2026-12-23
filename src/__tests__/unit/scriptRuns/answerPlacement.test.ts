@@ -14,13 +14,33 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import {
+  RESOURCE_SCOPE_REFUSED_WORDS,
+  RESOURCE_STORE_UNAVAILABLE_WORDS,
+  resourceTooLargeWords,
+} from '../../../lib/auth/serverRefusal';
 import type { JsonValue } from '../../../lib/json';
 import {
   type AnswerWrite,
   answerBytes,
   placeAnswer,
+  type StoreRefusal,
   splitOf,
 } from '../../../lib/scriptRuns/answerPlacement';
+
+/** The store's refusals, in the words the resource port gives them. */
+const TOO_LARGE: StoreRefusal = {
+  code: 'resource_too_large',
+  words: resourceTooLargeWords(1),
+};
+const UNAVAILABLE: StoreRefusal = {
+  code: 'resource_store_unavailable',
+  words: RESOURCE_STORE_UNAVAILABLE_WORDS,
+};
+const SCOPE_REFUSED: StoreRefusal = {
+  code: 'resource_scope_refused',
+  words: RESOURCE_SCOPE_REFUSED_WORDS,
+};
 
 type Part = { readonly text: string; readonly description: string };
 
@@ -32,7 +52,7 @@ function recordingStore(bound = Number.POSITIVE_INFINITY): {
   const parts: Part[] = [];
   const write: AnswerWrite = async (part) => {
     if (Buffer.byteLength(part.text, 'utf8') > bound) {
-      return { refusal: 'resource_too_large' };
+      return { refusal: TOO_LARGE };
     }
     parts.push(part);
     return { uri: `mcp-abap-adt://resource/transfer/${parts.length}` };
@@ -41,7 +61,7 @@ function recordingStore(bound = Number.POSITIVE_INFINITY): {
 }
 
 /** A write that refuses every part with `refusal`, counting its calls. */
-function refusingStore(refusal: string): {
+function refusingStore(refusal: StoreRefusal): {
   readonly write: AnswerWrite;
   readonly calls: () => number;
 } {
@@ -87,7 +107,7 @@ describe('splitOf', () => {
 
 describe('placeAnswer', () => {
   it('a small split answer goes whole, nothing written', async () => {
-    const store = refusingStore('resource_store_unavailable');
+    const store = refusingStore(UNAVAILABLE);
     const result = { summary: { n: 1 }, data: [1, 2] };
     const placed = await placeAnswer(result, {
       maxBytes: 1024,
@@ -99,7 +119,7 @@ describe('placeAnswer', () => {
   });
 
   it('a small unsplit answer goes whole', async () => {
-    const store = refusingStore('resource_store_unavailable');
+    const store = refusingStore(UNAVAILABLE);
     const placed = await placeAnswer([1, 2, 3], {
       maxBytes: 1024,
       write: store.write,
@@ -110,7 +130,7 @@ describe('placeAnswer', () => {
   });
 
   it('an answer of exactly the threshold goes whole', async () => {
-    const store = refusingStore('resource_store_unavailable');
+    const store = refusingStore(UNAVAILABLE);
     const result = 'x'.repeat(1022);
     assert.equal(answerBytes(result), 1024);
     const placed = await placeAnswer(result, {
@@ -277,15 +297,61 @@ describe('placeAnswer', () => {
         data_stored: {
           resources,
           bytes: answerBytes(data),
-          refused: [{ item: 2, refusal: 'resource_too_large' }],
+          refused: [
+            { item: 2, code: 'resource_too_large', refusal: TOO_LARGE.words },
+          ],
         },
       },
       stored: resources,
     });
   });
 
+  it('an object member the store refuses alone is named by its key', async () => {
+    const store = recordingStore(1500);
+    const data = {
+      first: 'a'.repeat(600),
+      huge: 'b'.repeat(2000),
+      last: 'c'.repeat(600),
+    };
+    const placed = await placeAnswer(
+      { summary: 'members', data },
+      { maxBytes: 1024, write: store.write, script: 'demo' },
+    );
+    const resources = [
+      {
+        uri: 'mcp-abap-adt://resource/transfer/1',
+        holds: 'demo / data, items 1 to 1 of 3',
+      },
+      {
+        uri: 'mcp-abap-adt://resource/transfer/2',
+        holds: 'demo / data, items 3 to 3 of 3',
+      },
+    ];
+    assert.deepEqual(placed, {
+      result: {
+        summary: 'members',
+        data_stored: {
+          resources,
+          bytes: answerBytes(data),
+          refused: [
+            {
+              key: 'huge',
+              code: 'resource_too_large',
+              refusal: TOO_LARGE.words,
+            },
+          ],
+        },
+      },
+      stored: resources,
+    });
+    assert.deepEqual(
+      store.parts.map((part) => JSON.parse(part.text)),
+      [{ first: data.first }, { last: data.last }],
+    );
+  });
+
   it('a store that is unavailable leaves the whole answer, with a warning', async () => {
-    const store = refusingStore('resource_store_unavailable');
+    const store = refusingStore(UNAVAILABLE);
     const result = { summary: 1, data: rows(300) };
     const placed = await placeAnswer(result, {
       maxBytes: 1024,
@@ -295,13 +361,13 @@ describe('placeAnswer', () => {
     assert.deepEqual(placed, {
       result,
       stored: [],
-      warning: `the answer is ${answerBytes(result)} bytes, larger than the threshold of 1024 bytes; storing it was refused (resource_store_unavailable), so it is given whole`,
+      warning: `the answer is ${answerBytes(result)} bytes, larger than the threshold of 1024 bytes; storing it was refused (${UNAVAILABLE.words}), so it is given whole`,
     });
     assert.equal(store.calls(), 1);
   });
 
   it('every item refused as too large leaves the whole answer, with a warning', async () => {
-    const store = refusingStore('resource_too_large');
+    const store = refusingStore(TOO_LARGE);
     const result = { summary: 1, data: rows(4) };
     const placed = await placeAnswer(result, {
       maxBytes: 64,
@@ -311,12 +377,12 @@ describe('placeAnswer', () => {
     assert.deepEqual(placed, {
       result,
       stored: [],
-      warning: `the answer is ${answerBytes(result)} bytes, larger than the threshold of 64 bytes; storing it was refused (resource_too_large), so it is given whole`,
+      warning: `the answer is ${answerBytes(result)} bytes, larger than the threshold of 64 bytes; storing it was refused (${TOO_LARGE.words}), so it is given whole`,
     });
   });
 
   it('a large string the store refuses as too large is given whole', async () => {
-    const store = refusingStore('resource_too_large');
+    const store = refusingStore(TOO_LARGE);
     const result = 'x'.repeat(2000);
     const placed = await placeAnswer(result, {
       maxBytes: 1024,
@@ -325,7 +391,7 @@ describe('placeAnswer', () => {
     });
     assert.deepEqual(placed.result, result);
     assert.deepEqual(placed.stored, []);
-    assert.ok(placed.warning?.includes('resource_too_large'));
+    assert.ok(placed.warning?.includes(TOO_LARGE.words));
     assert.equal(store.calls(), 1);
   });
 
@@ -356,9 +422,9 @@ describe('placeAnswer', () => {
     let calls = 0;
     const write: AnswerWrite = async (part) => {
       calls += 1;
-      if (calls === 1) return { refusal: 'resource_too_large' };
+      if (calls === 1) return { refusal: TOO_LARGE };
       if (calls === 2) return { uri: `u${calls}:${part.text.length}` };
-      return { refusal: 'resource_scope_refused' };
+      return { refusal: SCOPE_REFUSED };
     };
     const result = { summary: 1, data: rows(10) };
     const placed = await placeAnswer(result, {
@@ -370,7 +436,7 @@ describe('placeAnswer', () => {
     assert.deepEqual(placed.stored, [
       { uri: 'u2:156', holds: 'demo / data, items 1 to 5 of 10' },
     ]);
-    assert.ok(placed.warning?.includes('resource_scope_refused'));
+    assert.ok(placed.warning?.includes(SCOPE_REFUSED.words));
     assert.equal(calls, 3);
   });
 
@@ -444,7 +510,7 @@ describe('placeAnswer', () => {
   });
 
   it('{ summary } alone, small, goes whole', async () => {
-    const store = refusingStore('resource_store_unavailable');
+    const store = refusingStore(UNAVAILABLE);
     const placed = await placeAnswer(
       { summary: 1 },
       { maxBytes: 1024, write: store.write, script: 'demo' },

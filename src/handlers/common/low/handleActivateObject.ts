@@ -79,7 +79,6 @@ import {
 import { buildObjectUri, TEXT_ELEMENTS } from '@mcp-abap-adt/adt-clients/core';
 import type {
   AdtUtilityCode,
-  IAdtError,
   IAdtGroupActivationReference,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
@@ -116,7 +115,7 @@ import {
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseException } from '../../../lib/readings';
-import { activationRunsOffered } from '../../../lib/strategies/activationEndpoint';
+import { activationRouteOf } from '../../../lib/strategies/activationEndpoint';
 import {
   activationUri,
   functionGroupNamed,
@@ -429,8 +428,9 @@ function startGroupActivation(
 }
 
 /**
- * A group activation on a system whose discovery lists no
- * `/activation/runs` (SAP_BASIS 751 and 7.40): the one synchronous
+ * A group activation on a system whose capability map does not read
+ * `activation/runs` served (SAP_BASIS 751 and 7.40, or a system it knows
+ * nothing of): the one synchronous
  * `POST /sap/bc/adt/activation` of the same references (`activateObjects`),
  * judged by `analyseActivation` — the answer is in its body, as a single
  * object's is.
@@ -763,8 +763,8 @@ export async function handleActivateObject(
 
   logger?.info(`Starting activation of ${activationObjects.length} object(s)`);
 
-  // An activation assembles its reads (a group's discovery, its run and
-  // results; one object's activation): at `raw` the documents, as SAP sent
+  // An activation assembles its reads (a group's run and results; one
+  // object's activation): at `raw` the documents, as SAP sent
   // them, in read order — the tool's shape, whichever path the call takes.
   if (detail === 'raw') {
     return wireAnswer({ connection, tool, shape: 'assembled' }, () =>
@@ -777,9 +777,9 @@ export async function handleActivateObject(
 
   // Group activation: multiple objects, or a single object of a type this
   // dispatcher does not map to a family client. The endpoint is the system's
-  // to offer: its discovery, read first, lists `/activation/runs` or not. A
-  // system without runs (SAP_BASIS 751 and 7.40) is answered by the one
-  // synchronous `POST /activation`, whose document says what happened.
+  // capability map's (its logon's discovery): `activation/runs` served, the
+  // run; else (SAP_BASIS 751 and 7.40, or a system it knows nothing of) the
+  // one synchronous `POST /activation`, whose document says what happened.
   // Where runs are offered — **three requests, because only the third says
   // what happened.** The POST
   // answers `202` with the run id in `Location` and a body that carries
@@ -801,11 +801,9 @@ export async function handleActivateObject(
         plan.group.references,
       );
       if (refused !== undefined) return refused;
-      // Which endpoint the system offers is in its discovery, read on every
-      // group activation; a failed read sends nothing more.
-      const offered = await activationRunsOffered(context);
-      if (!offered.ok) return failedWith<GroupAnswer>(offered.getError());
-      if (!offered.getResult().value) {
+      // Which endpoint: the system's capability map (its logon's
+      // discovery); no discovery is read here.
+      if (activationRouteOf(context) === 'classic') {
         const done = await activateSynchronously(context, plan.group, preaudit);
         if (!done.ok) return failedWith<GroupAnswer>(done.getError());
         return succeededWith<GroupAnswer>({

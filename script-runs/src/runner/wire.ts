@@ -80,6 +80,11 @@ export type ParentToChild =
       readonly temporaryObjects?: TemporaryObjectsStatus;
       /** What `mcp.writes` tells the script: whether the server's set writes; absent, `false`. */
       readonly writes?: boolean;
+      /**
+       * What `mcp.capabilities()` answers: the capability map of the system
+       * the run's calls reach, each capability's reading; absent, `{}`.
+       */
+      readonly capabilities?: JsonObject;
     }
   | {
       readonly type: 'answer';
@@ -342,14 +347,23 @@ function isBound(value: unknown): value is number {
 export function readParentMessage(raw: unknown): ParentToChild | undefined {
   if (!isRecord(raw)) return undefined;
   if (raw.type === 'start') {
-    const { script, args, parallelCalls, rfc, temporaryObjects, writes } = raw;
+    const {
+      script,
+      args,
+      parallelCalls,
+      rfc,
+      temporaryObjects,
+      writes,
+      capabilities,
+    } = raw;
     if (
       typeof script !== 'string' ||
       !isBound(parallelCalls) ||
       (rfc !== undefined && !isRfcStatus(rfc)) ||
       (temporaryObjects !== undefined &&
         !isTemporaryObjectsStatus(temporaryObjects)) ||
-      (writes !== undefined && typeof writes !== 'boolean')
+      (writes !== undefined && typeof writes !== 'boolean') ||
+      (capabilities !== undefined && !isJsonObject(capabilities))
     ) {
       return undefined;
     }
@@ -361,6 +375,7 @@ export function readParentMessage(raw: unknown): ParentToChild | undefined {
       ...(rfc === undefined ? [] : ['rfc']),
       ...(temporaryObjects === undefined ? [] : ['temporaryObjects']),
       ...(writes === undefined ? [] : ['writes']),
+      ...(capabilities === undefined ? [] : ['capabilities']),
     ];
     if (!hasExactKeys(raw, keys)) return undefined;
     if (args !== undefined && !isJsonObject(args)) return undefined;
@@ -372,6 +387,7 @@ export function readParentMessage(raw: unknown): ParentToChild | undefined {
       ...(rfc === undefined ? {} : { rfc }),
       ...(temporaryObjects === undefined ? {} : { temporaryObjects }),
       ...(writes === undefined ? {} : { writes }),
+      ...(capabilities === undefined ? {} : { capabilities }),
     };
   }
   if (raw.type === 'rfc-answer') {

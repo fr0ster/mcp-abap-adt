@@ -34,6 +34,7 @@
  * @calls WriteResource
  * @route sql: tool GetSqlQuery
  * @kind onprem
+ * @needs datapreview/freestyle
  * @tables E070, SMODILOG, TADIR
  * @set core
  * @group workaround

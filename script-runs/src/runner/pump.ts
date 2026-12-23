@@ -71,6 +71,9 @@ type EndMessage = Extract<ChildToParent, { type: 'done' | 'failed' }>;
 /** `mcp.rfc` where the start states none: no RFC connection, no module allowed. */
 const NO_RFC_TEXT = '{"connected":false,"modules":[]}';
 
+/** What `mcp.capabilities()` answers where the start sent no map: nothing read. */
+const NO_CAPABILITIES_TEXT = '{}';
+
 /** `mcp.temporaryObjects` where the start states none: none allowed. */
 const NO_TEMPORARY_TEXT = '{"allowed":false,"package":"","prefix":""}';
 
@@ -142,6 +145,7 @@ export class ScriptPump {
     rfcText = NO_RFC_TEXT,
     temporaryText = NO_TEMPORARY_TEXT,
     writes = false,
+    capabilitiesText = NO_CAPABILITIES_TEXT,
   ): void {
     // `mcp.writes`: whether the server's set writes, read-only.
     const mcp = this.vm.global.getProp('mcp');
@@ -149,6 +153,22 @@ export class ScriptPump {
       enumerable: true,
     });
     mcp.dispose();
+    // `mcp.capabilities()`: the start's capability map, a fresh object of
+    // the realm's own `JSON.parse` at each call, so a script changing one
+    // changes nothing for the next.
+    const capabilitiesSource = this.vm.newString(capabilitiesText);
+    const capabilities = this.realm.call('capabilitiesOf', capabilitiesSource);
+    capabilitiesSource.dispose();
+    if ('thrown' in capabilities) {
+      this.fail(capabilities.thrown);
+      return;
+    }
+    const withCapabilities = this.vm.global.getProp('mcp');
+    this.vm.defineProp(withCapabilities, 'capabilities', capabilities.value, {
+      enumerable: true,
+    });
+    withCapabilities.dispose();
+    capabilities.value.dispose();
     // `mcp.rfc` and `mcp.temporaryObjects`: the start's statuses, each
     // parsed and frozen by the realm's own intrinsic before any script code
     // runs.

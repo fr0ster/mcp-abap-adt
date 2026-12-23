@@ -8,8 +8,10 @@
  * - `CheckAbapGitExternalRepo` to an approved remote (`abapGitEndpoints`)
  *   sends the endpoint's credential in the body SAP gets; without endpoints,
  *   no credential element;
- * - a system whose discovery does not list `/sap/bc/adt/abapgit/repos`
- *   refuses `abapgit_not_served`, no abapGit request sent;
+ * - a system whose capability map (the host's owner, `adtHeaderPairs`,
+ *   adopted from the discovery a logon read) reads `abapgit/repos` not
+ *   served refuses `abapgit_not_served`, no abapGit request sent and no
+ *   discovery read by the call;
  * - restrictions (`abapGitRestrictions`) refuse link and pull
  *   `abapgit_import_not_allowed`, nothing sent;
  * - an admission the caller's context carries is not taken;
@@ -34,6 +36,8 @@ import type {
   AccessCall,
   IAccessChecks,
 } from '../../../lib/access/accessChecks';
+import { AdtHeaderPairs } from '../../../lib/adtHeaders/AdtHeaderPairs';
+import { readSystemDiscovery } from '../../../lib/adtHeaders/systemDiscovery';
 import { notifyConnectionResetListeners } from '../../../lib/connectionEvents';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
@@ -43,6 +47,7 @@ import {
   type HandlerExporterOptions,
 } from '../../../lib/handlers/HandlerExporter';
 import type { HandlerEntry } from '../../../lib/handlers/interfaces';
+import { exporterSystemKey } from '../../../lib/scriptRuns/exporterContext';
 import type { IScriptTools } from '../../../lib/scriptRuns/scriptTools';
 import {
   type AdtStandIn,
@@ -55,7 +60,8 @@ import { type FakeChild, stand, until } from '../scriptRuns/runHarness';
 const REPO = 'https://git.example/org/repo';
 
 const DISCOVERY = (collections: readonly string[]) =>
-  '<?xml version="1.0" encoding="utf-8"?><app:service xmlns:app="http://www.w3.org/2007/app"><app:workspace>' +
+  '<?xml version="1.0" encoding="utf-8"?><app:service xmlns:app="http://www.w3.org/2007/app" xmlns:atom="http://www.w3.org/2005/Atom"><app:workspace>' +
+  '<atom:title>abapGit Repositories</atom:title>' +
   collections.map((href) => `<app:collection href="${href}"/>`).join('') +
   '</app:workspace></app:service>';
 
@@ -110,11 +116,33 @@ async function connectionTo(stand: AdtStandIn): Promise<Connection> {
   return connection;
 }
 
+/** The host's owner of the capability maps, fresh per case. */
+let pairs = new AdtHeaderPairs();
+
+/**
+ * `stand` answers its discovery with `discovery`, and the host's owner
+ * adopts it for the system, as a server's logon does — before the case's
+ * call, which reads none.
+ */
+async function loggedOn(stand: AdtStandIn, discovery: string): Promise<void> {
+  stand.body(isDiscovery, discovery);
+  const connection = await connectionTo(stand);
+  const read = await readSystemDiscovery(connection);
+  assert.ok(read !== undefined, 'the logon read the discovery');
+  const system = await exporterSystemKey(connection);
+  assert.ok(system !== undefined);
+  pairs.adopt(system, read);
+}
+
+const discoveryReads = (stand: AdtStandIn): number =>
+  stand.requests.filter(isDiscovery).length;
+
 const exporterWith = (options: Partial<HandlerExporterOptions> = {}) =>
   new HandlerExporter({
     systemType: 'onprem',
     includeAbapGit: true,
     logger: noopLogger,
+    adtHeaderPairs: pairs,
     ...options,
   });
 
@@ -182,9 +210,8 @@ describe('HandlerExporter: an abapGit call is admitted', () => {
   let connection: Connection;
 
   beforeEach(async () => {
-    // A system's kept availability goes with the reset: each case reads
-    // its own stand-in's discovery.
     notifyConnectionResetListeners();
+    pairs = new AdtHeaderPairs();
     standIn = await adtStandIn();
     connection = await connectionTo(standIn);
   });
@@ -197,7 +224,7 @@ describe('HandlerExporter: an abapGit call is admitted', () => {
     const call = callOn(path);
 
     it(`${path}: an approved remote goes with its credential`, async () => {
-      standIn.body(isDiscovery, SERVED_DISCOVERY);
+      await loggedOn(standIn, SERVED_DISCOVERY);
       await call(
         exporterWith({ abapGitEndpoints: APPROVED }),
         'CheckAbapGitExternalRepo',
@@ -210,7 +237,7 @@ describe('HandlerExporter: an abapGit call is admitted', () => {
     });
 
     it(`${path}: without endpoints no credential element`, async () => {
-      standIn.body(isDiscovery, SERVED_DISCOVERY);
+      await loggedOn(standIn, SERVED_DISCOVERY);
       await call(
         exporterWith(),
         'CheckAbapGitExternalRepo',
@@ -223,7 +250,8 @@ describe('HandlerExporter: an abapGit call is admitted', () => {
     });
 
     it(`${path}: a system not serving abapGit refuses abapgit_not_served, nothing sent`, async () => {
-      standIn.body(isDiscovery, UNSERVED_DISCOVERY);
+      await loggedOn(standIn, UNSERVED_DISCOVERY);
+      const before = discoveryReads(standIn);
       const answer = await call(
         exporterWith({ abapGitEndpoints: APPROVED }),
         'CheckAbapGitExternalRepo',
@@ -232,7 +260,23 @@ describe('HandlerExporter: an abapGit call is admitted', () => {
       );
       assert.ok(answer.includes('abapgit_not_served'), answer);
       assert.deepEqual(standIn.requests.filter(isAbapGit), []);
-      assert.ok(standIn.requests.some(isDiscovery), 'the discovery was read');
+      assert.equal(
+        discoveryReads(standIn),
+        before,
+        'the call read no discovery',
+      );
+    });
+
+    it(`${path}: no map for the system (no owner adopted one): the call goes on, no discovery read`, async () => {
+      standIn.body(isDiscovery, UNSERVED_DISCOVERY);
+      await call(
+        exporterWith({ abapGitEndpoints: APPROVED }),
+        'CheckAbapGitExternalRepo',
+        { url: REPO },
+        connection,
+      );
+      assert.equal(discoveryReads(standIn), 0, 'the call read no discovery');
+      assert.ok(externalRepoBody(standIn).includes(CREDENTIAL));
     });
 
     for (const [tool, args] of [
@@ -243,7 +287,7 @@ describe('HandlerExporter: an abapGit call is admitted', () => {
       ['PullAbapGitRepo', { repository_key: '000000000001' }],
     ] as const) {
       it(`${path}: restrictions refuse ${tool} abapgit_import_not_allowed, nothing sent`, async () => {
-        standIn.body(isDiscovery, SERVED_DISCOVERY);
+        await loggedOn(standIn, SERVED_DISCOVERY);
         const answer = await call(
           exporterWith({ abapGitRestrictions: RESTRICTED }),
           tool,
@@ -258,7 +302,7 @@ describe('HandlerExporter: an abapGit call is admitted', () => {
 
   for (const path of PATHS) {
     it(`${path}: the package check runs once, as the admission's step, and refuses before anything is sent`, async () => {
-      standIn.body(isDiscovery, SERVED_DISCOVERY);
+      await loggedOn(standIn, SERVED_DISCOVERY);
       const checked: AccessCall[] = [];
       const accessChecks: IAccessChecks = {
         check: async (call) => {
@@ -282,14 +326,14 @@ describe('HandlerExporter: an abapGit call is admitted', () => {
       assert.deepEqual(checked[0]?.packages, [
         { argument: 'package_name', value: 'ZPKG' },
       ]);
-      // The admission's step: after its availability read, never before.
-      assert.ok(standIn.requests.some(isDiscovery), 'the discovery was read');
+      // The admission's step; availability read no discovery.
+      assert.equal(discoveryReads(standIn), 1, "the logon's read alone");
       assert.deepEqual(standIn.requests.filter(isAbapGit), []);
     });
   }
 
   it("entry: an admission the caller's context carries is not taken", async () => {
-    standIn.body(isDiscovery, UNSERVED_DISCOVERY);
+    await loggedOn(standIn, UNSERVED_DISCOVERY);
     const answer = await callEntry(
       exporterWith(),
       'CheckAbapGitExternalRepo',
@@ -307,7 +351,7 @@ describe('HandlerExporter: an abapGit call is admitted', () => {
   });
 
   it("createRegistry() on a server: the server's admission alone, with its endpoints", async () => {
-    standIn.body(isDiscovery, SERVED_DISCOVERY);
+    await loggedOn(standIn, SERVED_DISCOVERY);
     // The exporter states no endpoints: a second admission of its own
     // would send the call without the server's credential.
     const server = new TestMcpServer({
@@ -337,8 +381,9 @@ describe('HandlerExporter: a script run calls an abapGit tool', () => {
 
   beforeEach(async () => {
     notifyConnectionResetListeners();
+    pairs = new AdtHeaderPairs();
     standIn = await adtStandIn();
-    standIn.body(isDiscovery, SERVED_DISCOVERY);
+    await loggedOn(standIn, SERVED_DISCOVERY);
   });
 
   afterEach(async () => {

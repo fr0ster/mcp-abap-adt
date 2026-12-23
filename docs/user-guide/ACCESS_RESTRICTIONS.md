@@ -664,7 +664,7 @@ Each of these refuses the call in fixed words; nothing is sent but the reads its
 | a pull's `overwrite` naming a name the modified-objects list holds under two types, in one of its two lists or across both: SAP selects by name within each list (the repository list and the modified-objects list read, no pull) | `abapgit_overwrite_ambiguous` |
 | a `url` that is no URL written as the URL parser writes it, or carries a user, a password, a query, a fragment or a dot segment | `abapgit_url_refused` |
 | `x-abapgit-*` headers that state no approved endpoint | `abapgit_endpoint_refused` |
-| a system whose discovery does not list abapGit, or cannot be read | `abapgit_not_served` |
+| a system whose discovery (read at logon) lists the `abapGit Repositories` workspace without `/sap/bc/adt/abapgit/repos`; where the discovery was not read or lists no such workspace, the call goes on and SAP answers | `abapgit_not_served` |
 | `background` on a call that does not take it (cloud, or another action) | `abapgit_background_not_declared` |
 
 ### Denied actions

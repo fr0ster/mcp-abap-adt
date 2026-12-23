@@ -21,6 +21,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
 import { parseDeniedEntry } from '../../lib/access/deniedActions';
 import { ServerRefusal } from '../../lib/auth/serverRefusal';
+import {
+  capabilitiesJson,
+  UNKNOWN_CAPABILITIES,
+} from '../../lib/capabilities/capabilityMap';
 import { noopLogger } from '../../lib/handlerLogger';
 import {
   HandlerExporter,
@@ -41,6 +45,9 @@ import {
   stand,
   until,
 } from './scriptRuns/runHarness';
+
+/** The map of a system no discovery was adopted for, as a run's start carries it. */
+const NO_CAPABILITIES = capabilitiesJson(UNKNOWN_CAPABILITIES);
 
 const RESOURCE_TOOLS = [
   'DiscardResource',
@@ -296,6 +303,7 @@ describe('getHandlerEntries with a resource store', () => {
       rfc: { connected: false, modules: [] },
       temporaryObjects: { allowed: false, package: '', prefix: '' },
       writes: false,
+      capabilities: NO_CAPABILITIES,
     });
     child.done(42);
   });
@@ -325,6 +333,7 @@ describe('getHandlerEntries with a resource store', () => {
       rfc: { connected: false, modules: [] },
       temporaryObjects: { allowed: false, package: '', prefix: '' },
       writes: false,
+      capabilities: NO_CAPABILITIES,
     });
     child.done(42);
   });
@@ -490,6 +499,7 @@ describe('registerOnServer with a resource store', () => {
         rfc: { connected: false, modules: [] },
         temporaryObjects: { allowed: false, package: '', prefix: '' },
         writes: false,
+        capabilities: NO_CAPABILITIES,
       });
       child.call(1, 'ReadResource', { uri: transfer.uri });
       const read = await answerTo(child, 1);
@@ -888,6 +898,7 @@ describe('createRegistry with a resource store: served by the hosting server', (
         rfc: { connected: false, modules: [] },
         temporaryObjects: { allowed: false, package: '', prefix: '' },
         writes: false,
+        capabilities: NO_CAPABILITIES,
       });
       child.done(5);
     } finally {

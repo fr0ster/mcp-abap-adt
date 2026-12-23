@@ -2,9 +2,9 @@
  * The ABAP keyword documentation, pinned on each variant on
  * `recordingConnection` with real adt-clients code: `GetAbapKeywordDocumentation`
  * (the query form) and compact `HandlerSystem` `keyword_documentation` (the
- * topic form, with the version a link carries). Each reads the discovery
- * first (the collection with its templates, `supportReads/served.ts`), then
- * sends its one `GET`. SAP's answer is the page recorded on ABAP cloud.
+ * topic form, with the version a link carries). Each sends its one `GET`
+ * and reads no discovery: availability comes from the system's capability
+ * map (`supportReads/served.ts`), unknown on this stand. SAP's answer is the page recorded on ABAP cloud.
  */
 import { corpusBody } from '../../helpers/adtCorpus';
 import { pinCases } from '../../helpers/pinCases';
@@ -27,15 +27,6 @@ pinCases([
     expected: [
       {
         method: 'GET',
-        url: '/sap/bc/adt/discovery',
-        headers: {
-          Accept: 'application/atomsvc+xml',
-          'sap-adt-request-id': REQUEST_ID,
-        },
-        body: undefined,
-      },
-      {
-        method: 'GET',
         url: '/sap/bc/adt/docu/abap/langu?query=SELECT',
         headers: { Accept: 'application/vnd.sap.adt.docu.v1+html' },
         body: undefined,
@@ -56,15 +47,6 @@ pinCases([
     expected: [
       {
         method: 'GET',
-        url: '/sap/bc/adt/discovery',
-        headers: {
-          Accept: 'application/atomsvc+xml',
-          'sap-adt-request-id': REQUEST_ID,
-        },
-        body: undefined,
-      },
-      {
-        method: 'GET',
         url: '/sap/bc/adt/docu/abap/langu?object=ABAPSELECT&version=5',
         headers: { Accept: 'application/vnd.sap.adt.docu.v1+html' },
         body: undefined,
@@ -78,15 +60,6 @@ pinCases([
     args: { query: 'SELECT', background: false },
     answers: PAGE,
     expected: [
-      {
-        method: 'GET',
-        url: '/sap/bc/adt/discovery',
-        headers: {
-          Accept: 'application/atomsvc+xml',
-          'sap-adt-request-id': REQUEST_ID,
-        },
-        body: undefined,
-      },
       {
         method: 'GET',
         url: '/sap/bc/adt/docu/abap/langu?query=SELECT',
@@ -107,15 +80,6 @@ pinCases([
     },
     answers: PAGE,
     expected: [
-      {
-        method: 'GET',
-        url: '/sap/bc/adt/discovery',
-        headers: {
-          Accept: 'application/atomsvc+xml',
-          'sap-adt-request-id': REQUEST_ID,
-        },
-        body: undefined,
-      },
       {
         method: 'GET',
         url: '/sap/bc/adt/docu/abap/langu?object=ABAPSELECT&version=5',

@@ -125,6 +125,7 @@ const INTRINSICS = `(() => {
     setAdd: (s, v) => { apply(setAdd, s, [v]); },
     setDelete: (s, v) => { apply(setDelete, s, [v]); },
     is: (a, b) => (objectIs(a, b) ? 1 : 0),
+    capabilitiesOf: (s) => () => parse(s),
     rfcStatus: (s) => {
       const status = parse(s);
       freeze(status.modules);
@@ -160,6 +161,7 @@ const NAMES = [
   'setAdd',
   'setDelete',
   'is',
+  'capabilitiesOf',
   'rfcStatus',
   'rfcAnswer',
 ] as const;
@@ -212,6 +214,7 @@ export class GuestRealm {
       setAdd: read('setAdd'),
       setDelete: read('setDelete'),
       is: read('is'),
+      capabilitiesOf: read('capabilitiesOf'),
       rfcStatus: read('rfcStatus'),
       rfcAnswer: read('rfcAnswer'),
     };

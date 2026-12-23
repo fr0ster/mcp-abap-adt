@@ -75,6 +75,10 @@ import { ServerRefusal } from '../auth/serverRefusal';
 import type { BatchAvailability } from '../batch/availability';
 import { InstanceBatch } from '../batch/InstanceBatch';
 import { InstanceEnvelopes } from '../batch/InstanceEnvelopes';
+import {
+  type CapabilityMap,
+  UNKNOWN_CAPABILITIES,
+} from '../capabilities/capabilityMap';
 import { admitOnKind } from '../connectionFactory';
 import type { BreakpointConflict } from '../debugger/ids';
 import type { HandlerContext, SapEnvironment } from '../handlers/interfaces';
@@ -182,6 +186,13 @@ export interface ScriptRunSnapshot {
   /** The starting call's request context (its headers: responsible, language). */
   readonly requestContext: ReturnType<typeof getRequestContext>;
   readonly adtHeaders: AdtHeaderPort;
+  /**
+   * The capability map of the system the starting call's connection
+   * reaches (`AdtHeaderPairs.capabilities`): what the run's calls are
+   * checked against, and what `mcp.capabilities()` answers. Absent: every
+   * capability `unknown`.
+   */
+  readonly capabilities?: CapabilityMap | undefined;
   readonly batchAvailability: BatchAvailability | undefined;
   /** The instance's batch settings, for the run's own batches; absent where it has no owner. */
   readonly batch?: ConstructorParameters<typeof InstanceBatch>[0] | undefined;
@@ -992,6 +1003,9 @@ export function detachedContext(
           Promise.resolve({ connection, system: snapshot.system }),
         batchAvailabilityOf: () => snapshot.batchAvailability,
         adtHeadersOf: () => snapshot.adtHeaders,
+        // The run's connections reach the starting call's system: its map.
+        capabilitiesOf: () =>
+          Promise.resolve(snapshot.capabilities ?? UNKNOWN_CAPABILITIES),
         onMainConnection: async <T>(
           signal: AbortSignal,
           send: (connection: IAbapConnection) => Promise<T>,
@@ -1127,6 +1141,7 @@ export function detachedContext(
     dispose: () => locks.dispose(),
     logger: snapshot.logger,
     writes: snapshot.writes === true,
+    capabilities: snapshot.capabilities ?? UNKNOWN_CAPABILITIES,
     // The run's answer is placed in the store its resource tools reach,
     // under the key of the session that started it.
     ...(snapshot.resources !== undefined

@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type * as z from 'zod';
 import type { HandlerContext } from '../../../handlers/interfaces.js';
+import { isAbapGitTool } from '../../abapGit/tools.js';
 import type { IAccessChecks } from '../../access/accessChecks.js';
 import {
   accessCallOf,
@@ -21,6 +22,7 @@ import {
   readBackground,
   withoutBackground,
 } from '../../backgroundRuns/tools.js';
+import { capabilityRefusal } from '../../capabilities/capabilityCheck.js';
 import { readOnlyHintAnnotations } from '../../config/readOnlyHint.js';
 import {
   listedTool,
@@ -272,6 +274,17 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
           // for this call (its provider's connection). Its rejection is
           // this call's answer (the catch below); the handler does not run.
           const context = await contextOnce();
+          // What the call needs of the system, read against the map the
+          // context carries (`HandlerExporter.registerOnServer` gives the
+          // system's): a need it reads not served is refused before the
+          // handler, nothing sent — as the server's `runCall` and the
+          // exporter's entries refuse it. An abapGit call's need is its
+          // admission's availability step, on the same map.
+          const notServed =
+            context.capabilities === undefined || isAbapGitTool(toolName)
+              ? undefined
+              : capabilityRefusal(toolName, args, context.capabilities);
+          if (notServed !== undefined) return return_error(notServed);
           // The kind the context states on its connection (none stated,
           // none: SAP_SYSTEM_TYPE is not read), the call-transport scope,
           // and the connection's parameters when the context carries a

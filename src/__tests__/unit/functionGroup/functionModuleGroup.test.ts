@@ -375,7 +375,8 @@ const CASES: readonly GroupCase[] = [
   },
   {
     label: 'ActivateObjects with two FUGR/FF entries',
-    // A group activation reads the discovery before it starts the run (#351).
+    // A group activation takes its route from the system's map (#351):
+    // no discovery read, the run started at once.
     tool: 'ActivateObjects',
     args: {
       objects: [
@@ -394,15 +395,6 @@ const CASES: readonly GroupCase[] = [
       ]),
     ],
     after: [
-      {
-        method: 'GET',
-        url: '/sap/bc/adt/discovery',
-        headers: {
-          Accept: 'application/atomsvc+xml',
-          'sap-adt-request-id': REQUEST_ID,
-        },
-        body: undefined,
-      },
       {
         method: 'POST',
         url: '/sap/bc/adt/activation/runs?method=activate&preauditRequested=true',

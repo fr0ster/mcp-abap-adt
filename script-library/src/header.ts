@@ -43,6 +43,12 @@
  *                                       temporary class it creates and
  *                                       deletes at the end; `when` the
  *                                       case the route alone serves)
+ *  * @needs <capability>[, <capability>…]
+ *                                      (the discovery collections it cannot
+ *                                       do without, as `mcp.capabilities()`
+ *                                       names them: `datapreview/freestyle`,
+ *                                       `oo/classrun`, …; a route it can take
+ *                                       without one reads the map itself)
  *  * @kind onprem|cloud                 (listed on that system kind only)
  *  * @set core|compact
  *  * @group <group>
@@ -51,7 +57,9 @@
  */
 import {
   type AbapSystemKind,
+  type Capability,
   declaredRfcModules,
+  isCapability,
   isRfcModuleName,
   parseScriptHeader,
   type ScriptHeader,
@@ -136,6 +144,13 @@ export interface LibraryHeader {
    * one way alone and that way only reads.
    */
   readonly routes: readonly LibraryRoute[];
+  /**
+   * The capabilities it cannot do without (`@needs`), in the order
+   * declared: words for the reader and the model. Nothing refuses or hides
+   * the script by them; where the system's map reads one `not-served`, the
+   * script's calls that need it are refused (`capability_not_served`).
+   */
+  readonly needs: readonly Capability[];
   /** The one system kind the script is listed on; absent, any. */
   readonly kind?: AbapSystemKind;
   readonly set: 'core' | 'compact';
@@ -308,6 +323,25 @@ function meansOf(
   return undefined;
 }
 
+/**
+ * The capabilities every `@needs` names, in order, each once; `undefined`
+ * where one names no capability (`isCapability`) or is empty.
+ */
+function needsOf(
+  tags: readonly { readonly name: string; readonly text: string }[],
+): Capability[] | undefined {
+  const needs: Capability[] = [];
+  for (const tag of tags) {
+    if (tag.name !== 'needs') continue;
+    for (const part of tag.text.split(',')) {
+      const name = part.trim();
+      if (!isCapability(name)) return undefined;
+      if (!needs.includes(name)) needs.push(name);
+    }
+  }
+  return needs;
+}
+
 /** A `@route`'s text read: `<name>: <means>, …[; when <words>]`; `undefined` where it is not that. */
 function routeOf(
   text: string,
@@ -467,6 +501,12 @@ export function parseHeader(
     }
     routes.push(route);
   }
+  const needs = needsOf(script.tags);
+  if (needs === undefined) {
+    problems.push(
+      '@needs names capabilities as mcp.capabilities() names them, separated by ","',
+    );
+  }
   if (problems.length > 0 || set === undefined) return { problems };
   return {
     script,
@@ -480,6 +520,7 @@ export function parseHeader(
     tables: tables ?? [],
     ...(purposeText === '' ? {} : { purpose: purposeText }),
     routes,
+    needs: needs ?? [],
     ...(kind === undefined ? {} : { kind }),
     set,
     group,

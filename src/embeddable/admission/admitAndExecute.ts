@@ -65,6 +65,8 @@ import type { InstanceBatch } from '../../lib/batch/InstanceBatch.js';
 import type { Envelope } from '../../lib/batch/InstanceEnvelopes.js';
 import { envelopeSentence } from '../../lib/batch/sentence.js';
 import { runWithCallTransport } from '../../lib/callTransport.js';
+import { capabilityRefusal } from '../../lib/capabilities/capabilityCheck.js';
+import type { CapabilityMap } from '../../lib/capabilities/capabilityMap.js';
 import type { DebuggerInstance } from '../../lib/debugger/DebuggerInstance.js';
 import { isDebuggerOwnConnectionTool } from '../../lib/debugger/ownConnectionTools.js';
 import type {
@@ -252,6 +254,12 @@ export interface CallSite {
     }>;
     batchAvailabilityOf(connection: object): BatchAvailability | undefined;
     adtHeadersOf(connection: object): AdtHeaderPort;
+    /**
+     * The capability map of the system `connection` reaches, as its logon's
+     * discovery built it (`AdtHeaderPairs.capabilities`); every capability
+     * `unknown` where none was read. It sends nothing.
+     */
+    capabilitiesOf(connection: IAbapConnection): Promise<CapabilityMap>;
     onMainConnection<T>(
       signal: AbortSignal,
       send: (connection: IAbapConnection) => Promise<T>,
@@ -730,11 +738,23 @@ async function runCall(
       }
     }
     const { connection, system, batchAvailability } = await take();
+    // What the call needs of the system (spec, part 5): read against the
+    // capability map its logon's discovery built — no request — and
+    // refused here when a need is not served, before any handler, batch,
+    // envelope or background run: nothing is sent. An unknown need goes on.
+    const capabilities = await site.connections.capabilitiesOf(connection);
+    const notServed = capabilityRefusal(
+      entry.toolDefinition.name,
+      args,
+      capabilities,
+    );
+    if (notServed !== undefined) throw notServed;
     const parts = site.handlerParts;
     const context: HandlerContext = {
       connection,
       logger: site.logger,
       adtHeaders: site.connections.adtHeadersOf(connection),
+      capabilities,
       state: site.state,
       debugger: () => parts.debugger(),
       onMainConnection: (send) =>

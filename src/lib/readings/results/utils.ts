@@ -653,8 +653,23 @@ export const utilDiscoveryCollections: IResultStrategy<ReadonlySet<string>> = (
 };
 
 /**
+ * Whether a discovery collection's `href` is kept: a path (`/…`), or an
+ * absolute `http:` / `https:` URL, which the logon read keeps by its path
+ * under `/sap/bc/adt/`, whatever its origin (`readSystemDiscovery`). Plain
+ * code.
+ */
+function isCollectionHref(href: string): boolean {
+  return (
+    href.startsWith('/') ||
+    href.startsWith('https://') ||
+    href.startsWith('http://')
+  );
+}
+
+/**
  * What `GET /sap/bc/adt/discovery` answers, read into each collection's path
- * (as `utilDiscoveryCollections` reads them) and the media types it names in
+ * (a path as listed; an absolute URL kept as listed, for the logon read to
+ * place under the system's origin) and the media types it names in
  * its `app:accept` elements, in document order; a collection listed with no
  * `app:accept` maps to the empty list. An answer that is no `app:service`
  * document reads as `undefined`: a consumer answers that as "discovery could
@@ -676,7 +691,7 @@ export const utilDiscoveryAccepts: IResultStrategy<
   for (const workspace of listOf(field(service, 'workspace'))) {
     for (const collection of listOf(field(workspace, 'collection'))) {
       const href = leafText(at(collection, '@href'));
-      if (!href?.startsWith('/')) continue;
+      if (href === undefined || !isCollectionHref(href)) continue;
       const accepts = collections.get(href) ?? [];
       for (const accept of listOf(field(collection, 'accept'))) {
         const type = leafText(accept)?.trim();
@@ -686,6 +701,39 @@ export const utilDiscoveryAccepts: IResultStrategy<
     }
   }
   return collections;
+};
+
+/**
+ * What `GET /sap/bc/adt/discovery` answers, read as `utilDiscoveryAccepts`
+ * reads it (`accepts`), and beside it the titles of its workspaces
+ * (`workspaces`: every `app:workspace/atom:title`, trimmed, an empty one
+ * skipped). An answer that is no `app:service` document reads as
+ * `undefined`. Beside them each collection's template parameters, as
+ * `utilDiscoveryTemplates` reads them (`templates`). Measured: the S/4HANA
+ * 2025 and the ABAP cloud discoveries title each workspace (`Deletion`, `Data Preview`, `Debugger`, …); a 7.40
+ * discovery titles its 36.
+ */
+export const utilDiscoveryReading: IResultStrategy<
+  | {
+      readonly accepts: ReadonlyMap<string, readonly string[]>;
+      readonly workspaces: ReadonlySet<string>;
+      readonly templates: ReadonlyMap<string, ReadonlySet<string>>;
+    }
+  | undefined
+> = (answer) => {
+  const accepts = utilDiscoveryAccepts(answer);
+  if (accepts === undefined) return undefined;
+  const templates = utilDiscoveryTemplates(answer) ?? new Map();
+  const service = field(
+    parsedOrNothing(discoveryParser, rawOf(answer)),
+    'service',
+  );
+  const workspaces = new Set<string>();
+  for (const workspace of listOf(field(service, 'workspace'))) {
+    const title = leafText(field(workspace, 'title'))?.trim();
+    if (title !== undefined && title !== '') workspaces.add(title);
+  }
+  return { accepts, workspaces, templates };
 };
 
 /**
@@ -728,7 +776,7 @@ export const utilDiscoveryTemplates: IResultStrategy<
   for (const workspace of listOf(field(service, 'workspace'))) {
     for (const collection of listOf(field(workspace, 'collection'))) {
       const href = leafText(at(collection, '@href'));
-      if (!href?.startsWith('/')) continue;
+      if (href === undefined || !isCollectionHref(href)) continue;
       const parameters = collections.get(href) ?? new Set<string>();
       for (const link of listOf(
         at(collection, 'templateLinks', 'templateLink'),

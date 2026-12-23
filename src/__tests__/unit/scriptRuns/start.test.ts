@@ -16,6 +16,10 @@ import {
   latch,
   resetProcessLatchForTests,
 } from '../../../lib/activeTools';
+import {
+  capabilitiesJson,
+  UNKNOWN_CAPABILITIES,
+} from '../../../lib/capabilities/capabilityMap';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { closeInstance } from '../../../lib/instanceClose';
 import { runDocument, startDocument } from '../../../lib/scriptRuns/answers';
@@ -40,6 +44,9 @@ import {
   turns,
   until,
 } from './runHarness';
+
+/** What a start tells `mcp.capabilities()` where no discovery was adopted. */
+const NO_CAPABILITIES = capabilitiesJson(UNKNOWN_CAPABILITIES);
 
 /** An instance as a host builds one. */
 class ScriptServer extends BaseMcpServer {}
@@ -70,6 +77,7 @@ describe('a script run starts', () => {
         rfc: { connected: false, modules: [] },
         temporaryObjects: { allowed: false, package: '', prefix: '' },
         writes: false,
+        capabilities: NO_CAPABILITIES,
       },
     ]);
   });
@@ -662,6 +670,7 @@ describe('a run built from a context, and its start failures', () => {
         rfc: { connected: false, modules: [] },
         temporaryObjects: { allowed: false, package: '', prefix: '' },
         writes: false,
+        capabilities: NO_CAPABILITIES,
       },
     ]);
   });

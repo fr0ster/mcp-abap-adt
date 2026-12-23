@@ -54,6 +54,7 @@
 
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { adtSystemKey, withoutTrailingSlashes } from '../adtHeaders/systemKey';
+import type { CapabilityMap } from '../capabilities/capabilityMap';
 import { siblingRecordOf } from '../connectionFactory';
 import {
   type HandlerContext,
@@ -134,7 +135,7 @@ export async function exporterCaller(
  * connection the library built by its destination key (`adtSystemKey`); any
  * other by its URL, `["http", <URL>, ""]`; `undefined` when it answers no
  * URL (none, empty, or a throw). The caller's system (`exporterCaller`) and
- * the key abapGit's availability is kept by (`abapGitServed`).
+ * the key the capability map is read by (`AdtHeaderPairs.capabilities`).
  */
 export async function exporterSystemKey(
   connection: IAbapConnection,
@@ -209,6 +210,12 @@ export interface ExporterRunInput {
   readonly temporaryObjects?: boolean | undefined;
   /** What `mcp.writes` tells the run: whether the served set writes. Absent: `false`. */
   readonly writes?: boolean | undefined;
+  /**
+   * What `mcp.capabilities()` tells the run: the capability map of the
+   * caller's system (`AdtHeaderPairs.capabilities`). Absent: every
+   * capability `unknown`.
+   */
+  readonly capabilities?: CapabilityMap | undefined;
   /**
    * The resource tools the run's answer is placed in, under the session the
    * run is started in (`RunContext.answerResources`); absent where the
@@ -439,6 +446,9 @@ export function exporterRunContext(input: ExporterRunInput): RunContextBuilder {
       },
       logger: exporter.logger,
       writes: input.writes === true,
+      ...(input.capabilities !== undefined
+        ? { capabilities: input.capabilities }
+        : {}),
       ...(input.answerResources !== undefined
         ? { answerResources: input.answerResources }
         : {}),

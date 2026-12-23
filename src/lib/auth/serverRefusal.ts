@@ -9,6 +9,7 @@
  * with the same fields is not one.
  */
 
+import type { Capability } from '../capabilities/capabilityMap';
 import type { ConnectionCauseCode } from './connectionCause';
 
 /** The codes of the server's own refusals, as the answer's `error` names them. */
@@ -85,6 +86,7 @@ export type ServerRefusalCode =
   | 'abapgit_endpoint_refused'
   | 'abapgit_not_admitted'
   | 'support_read_not_served'
+  | 'capability_not_served'
   | AccessRefusalCode;
 
 /**
@@ -645,6 +647,14 @@ type WordedCode =
   | AccessRefusalCode;
 
 /**
+ * The words of `capability_not_served`, as `capabilityNotServedWords`
+ * (`capabilities/capabilityCheck.ts`) makes them: a template the compiler
+ * holds a refusal to, naming a capability's collection.
+ */
+export type CapabilityNotServedWords =
+  `this system does not serve /sap/bc/adt/${Capability}: its discovery lists the ${string} workspace without it, so this call was not sent`;
+
+/**
  * An access refusal's words: the argument the call named and its value, as
  * given (a package, a request or a table name — no secret).
  */
@@ -666,7 +676,10 @@ export function accessRefusalWords(
 }
 
 /** The refusals whose words are fixed. */
-type FixedCode = Exclude<ServerRefusalCode, WordedCode | 'no_connection'>;
+type FixedCode = Exclude<
+  ServerRefusalCode,
+  WordedCode | 'no_connection' | 'capability_not_served'
+>;
 
 /** `no_connection`'s words, built from `cause` alone. */
 function noConnectionText(cause: string): string {
@@ -784,6 +797,8 @@ export class ServerRefusal extends Error {
    * refusal in `accessRefusalWords`.
    */
   constructor(code: WordedCode, words: string);
+  /** `capability_not_served` in `capabilityNotServedWords`, by type. */
+  constructor(code: 'capability_not_served', words: CapabilityNotServedWords);
   /** `fresh_connection_unavailable` on the exporter paths, in their own words. */
   constructor(
     code: 'fresh_connection_unavailable',
@@ -826,6 +841,7 @@ export class ServerRefusal extends Error {
               code === 'envelope_limit' ||
               code === 'envelope_not_recordable' ||
               code === 'envelope_node_structure' ||
+              code === 'capability_not_served' ||
               code === 'package_not_allowed' ||
               code === 'package_tree_unreadable' ||
               code === 'request_not_allowed' ||

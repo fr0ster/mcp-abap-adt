@@ -34,6 +34,7 @@
  * @calls WriteResource
  * @route sql: tool HandlerGetData
  * @kind onprem
+ * @needs datapreview/freestyle
  * @tables E070, SMODILOG, TADIR
  * @set compact
  * @group workaround

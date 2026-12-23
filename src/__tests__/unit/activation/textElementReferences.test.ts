@@ -27,6 +27,7 @@ import { handleActivateObjects } from '../../../handlers/common/high/handleActiv
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { corpusBody } from '../../helpers/adtCorpus';
+import { RUNS_SERVED } from '../../helpers/capabilities';
 import { setSystemContext } from '../../helpers/processSystemContext';
 
 const RUN_ID = 'RUN0001';
@@ -94,7 +95,11 @@ async function activate(
 ) {
   declareSystemKind(stand.connection, variant);
   const result = await handleActivateObjects(
-    { connection: stand.connection, logger: undefined },
+    {
+      connection: stand.connection,
+      logger: undefined,
+      capabilities: RUNS_SERVED,
+    },
     { objects },
   );
   return { result, requests: stand.requests };

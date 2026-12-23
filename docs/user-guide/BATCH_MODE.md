@@ -294,7 +294,9 @@ SAP holds that one request until the run ends and answers its final status (`fin
 `failed`). Without it the read answers at once, `running` while the run goes on; asking again is
 yours: the server sets no timer. On a system whose discovery offers no activation runs
 (SAP_BASIS 751, 7.40), the run's `POST` answers SAP's refusal; a group activation there is
-`ActivateObjects` (the full set) or `ActivateObjectLow` (the low handlers group).
+`ActivateObjects` (the full set) or `ActivateObjectLow` (the low handlers group), which take the
+classic `POST /sap/bc/adt/activation` where the system's capability map (read at logon) reads
+`activation/runs` not served or knows nothing.
 
 Compact `HandlerFeed` with `action: "list"` reads one page per call: the one `GET /sap/bc/adt/runtime/dumps` (or the
 system-messages or gateway-errors feed) with `$top` from 1 to 100 (SAP answers at most 100; `top`

@@ -8,6 +8,7 @@ import type { BackgroundRunTools } from '../lib/backgroundRuns/port';
 import type { BatchAvailability } from '../lib/batch/availability';
 import type { InstanceBatch } from '../lib/batch/InstanceBatch';
 import type { InstanceEnvelopes } from '../lib/batch/InstanceEnvelopes';
+import type { CapabilityMap } from '../lib/capabilities/capabilityMap';
 import type { DebuggerInstance } from '../lib/debugger/DebuggerInstance';
 import type { LeftoverSessions } from '../lib/leftoverSessions/LeftoverSessions';
 import type { LeftoverSessionTools } from '../lib/leftoverSessions/port';
@@ -148,6 +149,14 @@ export interface HandlerContext {
    * one. Absent: the default pairs, nothing kept.
    */
   adtHeaders?: AdtHeaderPort;
+  /**
+   * The capability map of the call's system (`capabilities/capabilityMap.ts`):
+   * built from the discovery its logon read, kept for the system with its
+   * header pairs (`AdtHeaderPairs`) — a tool reads it, never the discovery.
+   * Kept in every context derived from this one. Absent: every capability
+   * `unknown`.
+   */
+  capabilities?: CapabilityMap;
   /**
    * The locks this instance holds between requests (`HeldLocks`): every
    * server instance's own. Absent (a group registered on a plain McpServer):

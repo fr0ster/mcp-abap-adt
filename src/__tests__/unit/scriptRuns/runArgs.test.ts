@@ -15,6 +15,10 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { MemoryResourceStore } from '../../../../server-runtime/src/resourceStore';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import {
+  capabilitiesJson,
+  UNKNOWN_CAPABILITIES,
+} from '../../../lib/capabilities/capabilityMap';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { HandlerEntry } from '../../../lib/handlers/interfaces';
@@ -31,6 +35,9 @@ import {
   stand,
   until,
 } from './runHarness';
+
+/** What a start tells `mcp.capabilities()` where no discovery was adopted. */
+const NO_CAPABILITIES = capabilitiesJson(UNKNOWN_CAPABILITIES);
 
 afterEach(() => {
   resetProcessLatchForTests();
@@ -120,6 +127,7 @@ describe('args on the exporter path', () => {
       rfc: { connected: false, modules: [] },
       temporaryObjects: { allowed: false, package: '', prefix: '' },
       writes: false,
+      capabilities: NO_CAPABILITIES,
     });
     // The script gives back something else: what the store holds of the
     // run is its answer, never the start's args.
@@ -145,6 +153,7 @@ describe('args on the exporter path', () => {
       rfc: { connected: false, modules: [] },
       temporaryObjects: { allowed: false, package: '', prefix: '' },
       writes: false,
+      capabilities: NO_CAPABILITIES,
     });
     child.done({});
   });
@@ -171,6 +180,7 @@ describe('args on the exporter path', () => {
       rfc: { connected: false, modules: [] },
       temporaryObjects: { allowed: false, package: '', prefix: '' },
       writes: false,
+      capabilities: NO_CAPABILITIES,
     });
     child.done({ a: 1 });
   });
@@ -237,6 +247,7 @@ describe('args on the server path', () => {
           rfc: { connected: false, modules: [] },
           temporaryObjects: { allowed: false, package: '', prefix: '' },
           writes: false,
+          capabilities: NO_CAPABILITIES,
         });
         withArgs.child.done(1);
         const without = await started(stand.runner.children, () =>
@@ -249,6 +260,7 @@ describe('args on the server path', () => {
           rfc: { connected: false, modules: [] },
           temporaryObjects: { allowed: false, package: '', prefix: '' },
           writes: false,
+          capabilities: NO_CAPABILITIES,
         });
         without.child.done({});
         await until(() => stand.store.finished.length === 2);

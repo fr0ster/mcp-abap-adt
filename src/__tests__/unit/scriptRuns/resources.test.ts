@@ -3,10 +3,17 @@ import { afterEach, it } from 'node:test';
 import { MemoryResourceStore } from '../../../../server-runtime/src/resourceStore';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import {
+  capabilitiesJson,
+  UNKNOWN_CAPABILITIES,
+} from '../../../lib/capabilities/capabilityMap';
 import { fullToolSet, registryOf } from '../../../lib/toolSet';
 import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf } from '../backgroundRuns/harness';
 import { sapConnection, stand, until } from './runHarness';
+
+/** What a start tells `mcp.capabilities()` where no discovery was adopted. */
+const NO_CAPABILITIES = capabilitiesJson(UNKNOWN_CAPABILITIES);
 
 afterEach(resetProcessLatchForTests);
 
@@ -78,6 +85,7 @@ it('shares resource tools with the script and runs a saved script by URI', async
       rfc: { connected: false, modules: [] },
       temporaryObjects: { allowed: false, package: '', prefix: '' },
       writes: false,
+      capabilities: NO_CAPABILITIES,
     });
     child.call(1, 'ReadResource', { uri });
     await until(() =>

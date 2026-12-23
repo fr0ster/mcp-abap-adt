@@ -63,7 +63,7 @@ function discoveryOf(
   map.set('/sap/bc/adt/packages', []);
   for (const href of extra) map.set(href, []);
   if (accepts !== undefined) map.set(CLASSES_COLLECTION, accepts);
-  return { accepts: map };
+  return { accepts: map, workspaces: new Set(), templates: new Map() };
 }
 
 /** The port of a system that adopted `discovery`. */

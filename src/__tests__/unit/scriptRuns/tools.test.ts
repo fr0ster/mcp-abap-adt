@@ -38,6 +38,10 @@ import {
   scriptRunLimitWords,
   serverRefusalOf,
 } from '../../../lib/auth/serverRefusal';
+import {
+  capabilitiesJson,
+  UNKNOWN_CAPABILITIES,
+} from '../../../lib/capabilities/capabilityMap';
 import { partsOfDescription } from '../../../lib/description';
 import { noopLogger } from '../../../lib/handlerLogger';
 import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
@@ -71,6 +75,9 @@ import {
   sapConnection,
   until,
 } from './runHarness';
+
+/** What a start tells `mcp.capabilities()` where no discovery was adopted. */
+const NO_CAPABILITIES = capabilitiesJson(UNKNOWN_CAPABILITIES);
 
 afterEach(() => {
   resetProcessLatchForTests();
@@ -372,6 +379,7 @@ describe('RunScript (spec §2.1)', () => {
           rfc: { connected: false, modules: [] },
           temporaryObjects: { allowed: false, package: '', prefix: '' },
           writes: false,
+          capabilities: NO_CAPABILITIES,
         },
       ]);
     } finally {

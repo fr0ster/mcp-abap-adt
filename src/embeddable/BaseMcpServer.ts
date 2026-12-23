@@ -30,10 +30,7 @@ import {
   type RawAdmissionContext,
 } from '../lib/abapGit/admission.js';
 import type { ApprovedEndpoint } from '../lib/abapGit/approvedEndpoints.js';
-import {
-  ABAPGIT_REPOS_COLLECTION,
-  abapGitServed,
-} from '../lib/abapGit/availability.js';
+import { abapGitServedIn } from '../lib/abapGit/availability.js';
 import { deniedActionIn } from '../lib/abapGit/deniedAction.js';
 import {
   type CallEndpoints,
@@ -137,6 +134,10 @@ import {
   OUTSIDE_BATCH_SENTENCE,
   withBatchSentence,
 } from '../lib/batch/sentence.js';
+import {
+  type CapabilityMap,
+  UNKNOWN_CAPABILITIES,
+} from '../lib/capabilities/capabilityMap.js';
 import { CompactBackgroundRunHandlersGroup } from '../lib/compact/backgroundRuns/group.js';
 import { CompactScriptRunHandlersGroup } from '../lib/compact/scriptRuns/group.js';
 import {
@@ -2408,30 +2409,25 @@ export abstract class BaseMcpServer extends McpServer {
     return deniedActionIn(this.abapGitSchemas)(call);
   }
 
-  /** Whether the system `connection` reaches serves abapGit, by its system key (`abapGitServedBy`). */
+  /** Whether the system `connection` reaches may be sent an abapGit call, by its system key (`abapGitServedBy`). */
   private async abapGitServedOn(connection: IAbapConnection): Promise<boolean> {
-    return this.abapGitServedBy(
-      connection,
-      await this.systemKeyOf(connection),
-      this.logger,
-    );
+    return this.abapGitServedBy(await this.systemKeyOf(connection));
   }
 
   /**
-   * Whether the system named `system` serves abapGit: what the discovery its
-   * logon read says (the owner's, `AdtHeaderPairs.listed`), else the read at
-   * call time (`abapGitServed`) — a system whose logon read none.
+   * Whether the system named `system` may be sent an abapGit call: its
+   * capability map's answer (the owner's, built from the discovery its
+   * logon read; `abapGitServedIn`) — refused only where the map reads
+   * `abapgit/repos` not served. No discovery is read for it.
    */
-  private async abapGitServedBy(
-    connection: IAbapConnection,
-    system: string | undefined,
-    logger: Logger | undefined,
-  ): Promise<boolean> {
-    const listed =
-      system === undefined
-        ? undefined
-        : this.adtHeaderPairs.listed(system, ABAPGIT_REPOS_COLLECTION);
-    return listed ?? abapGitServed(connection, system, logger);
+  private abapGitServedBy(system: string | undefined): Promise<boolean> {
+    return Promise.resolve(
+      abapGitServedIn(
+        system === undefined
+          ? UNKNOWN_CAPABILITIES
+          : this.adtHeaderPairs.capabilities(system),
+      ),
+    );
   }
 
   /**
@@ -2609,8 +2605,8 @@ export abstract class BaseMcpServer extends McpServer {
    * (`readSystemDiscovery`). What it decides (`discoveredPairs.ts`) is
    * adopted for the system, so every tool sends it and none reads the
    * discovery during a call. A discovery already adopted for the system is
-   * not read again. Whether it lists abapGit is read from it too
-   * (`abapGitServedBy`), so an abapGit call reads no discovery of its own.
+   * not read again. Whether it serves abapGit is read from its capability
+   * map (`abapGitServedBy`), so an abapGit call reads no discovery of its own.
    * One that cannot be read, or answers no collection, keeps today's
    * defaults: a log line says so, and the next logon reads again. It never
    * fails the logon.
@@ -2644,6 +2640,22 @@ export abstract class BaseMcpServer extends McpServer {
     return destination === undefined
       ? this.adtHeaderPairs.forConnection(connection)
       : this.adtHeaderPairs.forSystem(destination.target);
+  }
+
+  /**
+   * The capability map of the system `connection` reaches, by its system
+   * key (`systemKeyOf`): built once per system with the header pairs, from
+   * the one discovery its logon read (`discoverAtLogon`), and shared by
+   * every destination to that system. Every capability `unknown` where no
+   * key or no discovery is known. It sends nothing.
+   */
+  private async capabilitiesOf(
+    connection: IAbapConnection,
+  ): Promise<CapabilityMap> {
+    const system = await this.systemKeyOf(connection);
+    return system === undefined
+      ? UNKNOWN_CAPABILITIES
+      : this.adtHeaderPairs.capabilities(system);
   }
 
   /**
@@ -5357,7 +5369,7 @@ export abstract class BaseMcpServer extends McpServer {
             ),
           },
           endpoints,
-          servedOn: (own) => this.abapGitServedBy(own, systemKey, logger),
+          servedOn: () => this.abapGitServedBy(systemKey),
         },
         searchStrategies: this.searchStrategies(),
         system,
@@ -5365,6 +5377,10 @@ export abstract class BaseMcpServer extends McpServer {
         statedContext: this.statedContextOf(connection),
         requestContext,
         adtHeaders: this.adtHeadersOf(connection),
+        capabilities:
+          systemKey === undefined
+            ? UNKNOWN_CAPABILITIES
+            : this.adtHeaderPairs.capabilities(systemKey),
         batchAvailability: this.batchAvailabilityOf(connection),
         ...(this.batch === undefined
           ? {}
@@ -5658,6 +5674,7 @@ export abstract class BaseMcpServer extends McpServer {
         batchAvailabilityOf: (connection) =>
           this.batchAvailabilityOf(connection),
         adtHeadersOf: (connection) => this.adtHeadersOf(connection),
+        capabilitiesOf: (connection) => this.capabilitiesOf(connection),
         onMainConnection: <T>(
           signal: AbortSignal,
           send: (connection: IAbapConnection) => Promise<T>,

@@ -3,7 +3,8 @@
  * connection, against the pages recorded on premise and on ABAP cloud
  * (`tests/fixtures/adt/read-keyword-documentation-*`, taken from
  * adt-clients-v49.0.0's corpus): the schema's refusals, the requests each
- * form sends, the discovery gate, the answer at every `detail`, and SAP's
+ * form sends, the gate on the system's capability map (no discovery read
+ * during the call), the answer at every `detail`, and SAP's
  * failure as it is.
  */
 
@@ -15,9 +16,15 @@ import {
   handleGetAbapKeywordDocumentation,
   TOOL_DEFINITION,
 } from '../../../handlers/system/readonly/handleGetAbapKeywordDocumentation';
+import {
+  type CapabilityMap,
+  capabilityMap,
+  UNKNOWN_CAPABILITIES,
+} from '../../../lib/capabilities/capabilityMap';
 import { defineTool } from '../../../lib/handlers/interfaces';
+import { stepTagged } from '../../../lib/readings/__tests__/corpus';
+import { utilDiscoveryReading } from '../../../lib/readings/results/utils';
 import { DOCU_ELIGIBILITY } from '../../../lib/supportReads/eligibility';
-import { KEYWORD_DOCUMENTATION_COLLECTION } from '../../../lib/supportReads/served';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { corpusBody } from '../../helpers/adtCorpus';
 import { assertRejects } from '../../helpers/assertions';
@@ -26,6 +33,9 @@ import {
   recordingConnection,
 } from '../../helpers/recordingConnection';
 import { repositoryRoot } from '../../helpers/repoRoot';
+
+/** The collection of the ABAP keyword documentation. */
+const KEYWORD_DOCUMENTATION_COLLECTION = '/sap/bc/adt/docu/abap/langu';
 
 const previous = process.env.SAP_SYSTEM_TYPE;
 beforeEach(() => {
@@ -117,7 +127,7 @@ describe('the schema', () => {
 });
 
 describe('the requests', () => {
-  it('the query form: the discovery, then one GET with query and nothing else', async () => {
+  it('the query form: one GET with query and nothing else, no discovery read', async () => {
     const connection = recordingConnection(page(QUERY));
     declareSystemKind(connection, 'cloud');
     const result = await handleGetAbapKeywordDocumentation(ctx(connection), {
@@ -126,13 +136,10 @@ describe('the requests', () => {
     assert.equal(result.isError, false, textOf(result));
     assert.deepStrictEqual(
       connection.requests.map((r) => [r.method, r.url, r.params]),
-      [
-        ['GET', '/sap/bc/adt/discovery', undefined],
-        ['GET', KEYWORD_DOCUMENTATION_COLLECTION, { query: 'SELECT' }],
-      ],
+      [['GET', KEYWORD_DOCUMENTATION_COLLECTION, { query: 'SELECT' }]],
     );
     assert.equal(
-      connection.requests[1]?.headers?.Accept,
+      connection.requests[0]?.headers?.Accept,
       'application/vnd.sap.adt.docu.v1+html',
     );
   });
@@ -146,100 +153,94 @@ describe('the requests', () => {
       language: '',
     });
     assert.equal(result.isError, false, textOf(result));
-    assert.deepStrictEqual(connection.requests[1]?.params, {
+    assert.deepStrictEqual(connection.requests[0]?.params, {
       object: 'ABAPSELECT',
       language: '',
       version: '',
     });
   });
-
-  it('a second read on the connection reads no discovery again', async () => {
-    const connection = recordingConnection([...page(QUERY), ...page(QUERY)]);
-    declareSystemKind(connection, 'cloud');
-    await handleGetAbapKeywordDocumentation(ctx(connection), {
-      query: 'SELECT',
-    });
-    await handleGetAbapKeywordDocumentation(ctx(connection), {
-      query: 'SELECT',
-    });
-    assert.deepStrictEqual(
-      connection.requests.map((r) => r.url),
-      [
-        '/sap/bc/adt/discovery',
-        KEYWORD_DOCUMENTATION_COLLECTION,
-        KEYWORD_DOCUMENTATION_COLLECTION,
-      ],
-    );
-  });
 });
 
-describe('the discovery gate', () => {
-  /** A connection whose discovery answers `discovery`, the rest as `answers`. */
-  function discovering(discovery: string): RecordingConnection {
-    const inner = recordingConnection();
-    return {
-      ...inner,
-      async makeAdtRequest(options) {
-        if (options.url === '/sap/bc/adt/discovery') {
-          inner.requests.push({ method: options.method, url: options.url });
-          return {
-            status: 200,
-            statusText: 'OK',
-            headers: {},
-            data: discovery,
-          } as never;
-        }
-        return inner.makeAdtRequest(options);
-      },
-    };
+describe("the gate: the system's capability map, no discovery read", () => {
+  /** The map of the recorded discovery of `caseName`. */
+  function mapOf(caseName: string): CapabilityMap {
+    const reading = utilDiscoveryReading(stepTagged(caseName, 'discovery'));
+    assert.ok(reading !== undefined, caseName);
+    return capabilityMap(reading);
   }
 
-  it('refuses support_read_not_served when the discovery lists no documentation, the read not sent', async () => {
-    const connection = discovering(
-      '<?xml version="1.0" encoding="utf-8"?><app:service xmlns:app="http://www.w3.org/2007/app"><app:workspace><app:collection href="/sap/bc/adt/activation"/></app:workspace></app:service>',
-    );
+  const withMap = (connection: RecordingConnection, map: CapabilityMap) => ({
+    ...ctx(connection),
+    capabilities: map,
+  });
+
+  it('refuses support_read_not_served where the map reads the documentation not served, nothing sent', async () => {
+    const connection = recordingConnection(page(TOPIC));
     declareSystemKind(connection, 'cloud');
-    const result = await handleGetAbapKeywordDocumentation(ctx(connection), {
-      topic: 'ABAPSELECT',
+    const map = capabilityMap({
+      accepts: new Map([['/sap/bc/adt/activation', []]]),
+      workspaces: new Set(['ABAP Language Help']),
+      templates: new Map(),
     });
+    const result = await handleGetAbapKeywordDocumentation(
+      withMap(connection, map),
+      { topic: 'ABAPSELECT' },
+    );
     assert.equal(result.isError, true);
     assert.ok(
       textOf(result).includes('support_read_not_served'),
       textOf(result),
     );
-    assert.deepStrictEqual(
-      connection.requests.map((r) => r.url),
-      ['/sap/bc/adt/discovery'],
-    );
+    assert.deepStrictEqual(connection.requests, []);
   });
 
-  it('refuses the query form where the collection has no query template (as 7.40 lists it)', async () => {
-    const connection = discovering(
-      corpusBody('system-description-basis-740--03-discovery'),
-    );
+  it('refuses the query form where the collection has no query template (as 7.40 lists it), nothing sent', async () => {
+    const connection = recordingConnection(page(QUERY));
     declareSystemKind(connection, 'cloud');
-    const result = await handleGetAbapKeywordDocumentation(ctx(connection), {
-      query: 'SELECT',
-    });
+    const result = await handleGetAbapKeywordDocumentation(
+      withMap(connection, mapOf('system-description-basis-740')),
+      { query: 'SELECT' },
+    );
     assert.equal(result.isError, true);
     assert.ok(
       textOf(result).includes('support_read_not_served'),
       textOf(result),
     );
+    assert.deepStrictEqual(connection.requests, []);
   });
 
-  it('fails closed on a discovery that cannot be read, and keeps nothing', async () => {
-    const connection = discovering('not a discovery');
+  it('sends the topic form there, and the query form where the map lists query', async () => {
+    const topic = recordingConnection(page(TOPIC));
+    declareSystemKind(topic, 'cloud');
+    const onLegacy = await handleGetAbapKeywordDocumentation(
+      withMap(topic, mapOf('system-description-basis-740')),
+      { topic: 'ABAPSELECT' },
+    );
+    assert.equal(onLegacy.isError, false, textOf(onLegacy));
+    const query = recordingConnection(page(QUERY));
+    declareSystemKind(query, 'cloud');
+    const onCloud = await handleGetAbapKeywordDocumentation(
+      withMap(query, mapOf('system-description-abap-cloud')),
+      { query: 'SELECT' },
+    );
+    assert.equal(onCloud.isError, false, textOf(onCloud));
+    assert.deepStrictEqual(
+      [...topic.requests, ...query.requests].map((r) => r.url),
+      [KEYWORD_DOCUMENTATION_COLLECTION, KEYWORD_DOCUMENTATION_COLLECTION],
+    );
+  });
+
+  it('an unknown map (no discovery adopted): the read goes on, SAP decides', async () => {
+    const connection = recordingConnection(page(QUERY));
     declareSystemKind(connection, 'cloud');
-    for (const _ of [1, 2]) {
-      const result = await handleGetAbapKeywordDocumentation(ctx(connection), {
-        query: 'SELECT',
-      });
-      assert.equal(result.isError, true);
-    }
+    const result = await handleGetAbapKeywordDocumentation(
+      withMap(connection, UNKNOWN_CAPABILITIES),
+      { query: 'SELECT' },
+    );
+    assert.equal(result.isError, false, textOf(result));
     assert.deepStrictEqual(
       connection.requests.map((r) => r.url),
-      ['/sap/bc/adt/discovery', '/sap/bc/adt/discovery'],
+      [KEYWORD_DOCUMENTATION_COLLECTION],
     );
   });
 });
@@ -323,7 +324,7 @@ describe('the answer at each detail', () => {
       const payload = JSON.parse(textOf(result));
       assert.equal(payload.status, 500, detail);
       assert.equal(payload.raw_body, corpusBody(VERSION_1), detail);
-      assert.equal(connection.requests.length, 2, detail);
+      assert.equal(connection.requests.length, 1, detail);
     }
   });
 });

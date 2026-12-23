@@ -54,19 +54,21 @@ import { handleUpdateStructure } from '../../../handlers/structure/high/handleUp
 import { handleUpdateTable } from '../../../handlers/table/high/handleUpdateTable';
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
 import { DEFAULT_ADT_HEADERS } from '../../../lib/adtHeaders/defaultPairs';
+import { readSystemDiscovery } from '../../../lib/adtHeaders/systemDiscovery';
 import { ACTIVATION_CODES } from '../../../lib/adtProjections';
 import {
   acceptedOf,
   type GroupObject,
   namesItsParent,
 } from '../../../lib/adtTypeCode';
+import { capabilityMap } from '../../../lib/capabilities/capabilityMap';
 import {
   createAdtClient,
   createOnPremAdtClient,
   variantOf,
 } from '../../../lib/clients';
 import { analyseActivation, analyseException } from '../../../lib/readings';
-import { activationRunsOffered } from '../../../lib/strategies/activationEndpoint';
+import { activationRoute } from '../../../lib/strategies/activationEndpoint';
 import {
   type ActivationMessage,
   type ActivationRunSource,
@@ -265,19 +267,20 @@ function activateGroupSynchronously(
 }
 
 /**
- * One group activation of `objects`, on the endpoint the system's discovery
- * offers (fr0ster/mcp-abap-adt#351), as `ActivateObjectLow` chooses it: the
- * run — started, waited for, its results read — where the discovery lists
- * `/sap/bc/adt/activation/runs`, else the synchronous `POST /activation`.
+ * One group activation of `objects`, on the endpoint the system's capability
+ * map picks (fr0ster/mcp-abap-adt#351), as `ActivateObjectLow` chooses it:
+ * the run — started, waited for, its results read — where the map reads
+ * `activation/runs` served, else the synchronous `POST /activation`.
  * Answers what SAP said and its messages; throws what failed.
  */
 async function activateGroupOnce(
   connection: IAbapConnection,
   objects: GroupObject<AdtGroupActivationCode<'onprem'>>[],
 ): Promise<{ said: string; messages: ActivationMessage[] }> {
-  const offered = await activationRunsOffered({ connection });
-  if (!offered.ok) throw new Error(offered.getError().message);
-  if (!offered.getResult().value) {
+  // The route from the system's capability map, as a server's logon builds
+  // it: this setup's own logon read of the discovery, once per group.
+  const discovery = await readSystemDiscovery(connection);
+  if (activationRoute(capabilityMap(discovery)) === 'classic') {
     const answered = await activateGroupSynchronously(connection, objects);
     if (!answered.ok) {
       const error = answered.getError();

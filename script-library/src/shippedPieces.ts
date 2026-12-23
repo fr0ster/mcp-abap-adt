@@ -140,6 +140,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Builds the call graph of a corpus: which method, event block, FORM and function module calls which.',
       routes: [],
+      needs: [],
       set: 'core',
       group: 'analysis',
     },
@@ -275,6 +276,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Reads a few classes by name into session resources, each structured: overview, definition, methods and local classes.',
       routes: [],
+      needs: [],
       set: 'core',
       group: 'analysis',
     },
@@ -434,6 +436,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         "Extracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.",
       routes: [],
+      needs: [],
       set: 'core',
       group: 'analysis',
     },
@@ -799,6 +802,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Reads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.',
       routes: [],
+      needs: [],
       set: 'core',
       group: 'analysis',
     },
@@ -949,6 +953,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Builds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.',
       routes: [],
+      needs: [],
       set: 'core',
       group: 'analysis',
     },
@@ -1174,6 +1179,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Computes a development from a root or packages: its packages, namespace, transports and members, modifications included.',
       routes: [],
+      needs: [],
       set: 'core',
       group: 'analysis',
     },
@@ -1412,6 +1418,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.',
       routes: [],
+      needs: [],
       set: 'core',
       group: 'analysis',
     },
@@ -1585,6 +1592,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         "Takes excerpts of a corpus's stored code by unit, include, range or text, each with its include and number there.",
       routes: [],
+      needs: [],
       set: 'core',
       group: 'analysis',
     },
@@ -1870,6 +1878,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.',
       routes: [],
+      needs: [],
       set: 'core',
       group: 'analysis',
     },
@@ -2211,6 +2220,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Finds every user of an object, each use with its place in the code, and inside a development who uses the users.',
       routes: [],
+      needs: [],
       set: 'core',
       group: 'analysis',
     },
@@ -2495,6 +2505,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Collects in one run the facts a specification of an object, packages or a transport is written from.',
       routes: [],
+      needs: [],
       set: 'core',
       group: 'analysis',
     },
@@ -2649,6 +2660,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Builds the call graph of a corpus: which method, event block, FORM and function module calls which.',
       routes: [],
+      needs: [],
       set: 'compact',
       group: 'analysis',
     },
@@ -2786,6 +2798,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Reads a few classes by name into session resources, each structured: overview, definition, methods and local classes.',
       routes: [],
+      needs: [],
       set: 'compact',
       group: 'analysis',
     },
@@ -2936,6 +2949,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         "Extracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.",
       routes: [],
+      needs: [],
       set: 'compact',
       group: 'analysis',
     },
@@ -3294,6 +3308,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Reads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.',
       routes: [],
+      needs: [],
       set: 'compact',
       group: 'analysis',
     },
@@ -3444,6 +3459,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Builds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.',
       routes: [],
+      needs: [],
       set: 'compact',
       group: 'analysis',
     },
@@ -3664,6 +3680,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Computes a development from a root or packages: its packages, namespace, transports and members, modifications included.',
       routes: [],
+      needs: [],
       set: 'compact',
       group: 'analysis',
     },
@@ -3902,6 +3919,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.',
       routes: [],
+      needs: [],
       set: 'compact',
       group: 'analysis',
     },
@@ -4075,6 +4093,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         "Takes excerpts of a corpus's stored code by unit, include, range or text, each with its include and number there.",
       routes: [],
+      needs: [],
       set: 'compact',
       group: 'analysis',
     },
@@ -4360,6 +4379,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.',
       routes: [],
+      needs: [],
       set: 'compact',
       group: 'analysis',
     },
@@ -4666,6 +4686,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Finds every user of an object, each use with its place in the code, and inside a development who uses the users.',
       routes: [],
+      needs: [],
       set: 'compact',
       group: 'analysis',
     },
@@ -4950,6 +4971,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Collects in one run the facts a specification of an object, packages or a transport is written from.',
       routes: [],
+      needs: [],
       set: 'compact',
       group: 'analysis',
     },
@@ -5434,6 +5456,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           when: 'list and log, read from the job tables',
         },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -5681,6 +5704,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -5818,6 +5842,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'WriteResource' },
           { name: 'route', text: 'sql: tool GetSqlQuery' },
           { name: 'kind', text: 'onprem' },
+          { name: 'needs', text: 'datapreview/freestyle' },
           { name: 'tables', text: 'CROSS, D010INC' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
@@ -5834,6 +5859,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         "Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.",
       routes: [{ name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] }],
+      needs: ['datapreview/freestyle'],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -5842,7 +5868,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-callers.js',
       signature:
         "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (GetWhereUsed MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
-      bytes: 19793,
+      bytes: 19825,
       block:
         "## read-callers\n\nReads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.\n\nAnswers: who calls function modules and where messages are sent — each calling include and the\nprograms that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a\ncustomer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,\nbeside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent\nas the index records it.\n\n- Args: modules?: string[] (with modules), messages?: { class: string, number: integer|string }[] (with messages); give modules, or messages",
       run: {
@@ -6020,6 +6046,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -6230,6 +6257,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -6494,6 +6522,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
         },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -6660,6 +6689,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           when: 'the offsets, and what the routes before it leave open',
         },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -6823,6 +6853,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'WriteResource' },
           { name: 'route', text: 'sql: tool GetSqlQuery' },
           { name: 'kind', text: 'onprem' },
+          { name: 'needs', text: 'datapreview/freestyle' },
           { name: 'tables', text: 'E070, SMODILOG, TADIR' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
@@ -6839,6 +6870,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         "Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.",
       routes: [{ name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] }],
+      needs: ['datapreview/freestyle'],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -6847,7 +6879,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-modifications.js',
       signature:
         "read-modifications(objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, note_corrections: integer, without_request: integer, incomplete } — Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.",
-      bytes: 21243,
+      bytes: 21275,
       block:
         "## read-modifications\n\nReads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.\n\nAnswers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by\nwhom and by which request. The analysis scripts find a modification by the marks in its source and by\nthe requests of a development; this log also holds a change made outside the Modification\nAssistant, which leaves the source unmarked, a change outside the code (a screen, a table, a\nmessage), and one whose request is unknown.\n\n- Args: objects?: string[] (with objects), packages?: string[] (with packages), requests?: string[] (with requests); give objects, or packages, or requests",
       run: {
@@ -7030,6 +7062,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -7203,6 +7236,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -7344,6 +7378,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -7553,6 +7588,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -8038,6 +8074,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           when: 'list and log, read from the job tables',
         },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -8287,6 +8324,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -8424,6 +8462,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'WriteResource' },
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'kind', text: 'onprem' },
+          { name: 'needs', text: 'datapreview/freestyle' },
           { name: 'tables', text: 'CROSS, D010INC' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
@@ -8442,6 +8481,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
       ],
+      needs: ['datapreview/freestyle'],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -8450,7 +8490,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-callers.js',
       signature:
         "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (GetWhereUsed MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
-      bytes: 19806,
+      bytes: 19838,
       block:
         "## read-callers\n\nReads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.\n\nAnswers: who calls function modules and where messages are sent — each calling include and the\nprograms that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a\ncustomer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,\nbeside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent\nas the index records it.\n\n- Args: modules?: string[] (with modules), messages?: { class: string, number: integer|string }[] (with messages); give modules, or messages",
       run: {
@@ -8633,6 +8673,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -8845,6 +8886,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -9104,6 +9146,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
         },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -9272,6 +9315,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           when: 'the offsets, and what the routes before it leave open',
         },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -9435,6 +9479,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'WriteResource' },
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'kind', text: 'onprem' },
+          { name: 'needs', text: 'datapreview/freestyle' },
           { name: 'tables', text: 'E070, SMODILOG, TADIR' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
@@ -9453,6 +9498,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
       ],
+      needs: ['datapreview/freestyle'],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -9461,7 +9507,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-modifications.js',
       signature:
         "read-modifications(objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, note_corrections: integer, without_request: integer, incomplete } — Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.",
-      bytes: 21256,
+      bytes: 21288,
       block:
         "## read-modifications\n\nReads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.\n\nAnswers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by\nwhom and by which request. The analysis scripts find a modification by the marks in its source and by\nthe requests of a development; this log also holds a change made outside the Modification\nAssistant, which leaves the source unmarked, a change outside the code (a screen, a table, a\nmessage), and one whose request is unknown.\n\n- Args: objects?: string[] (with objects), packages?: string[] (with packages), requests?: string[] (with requests); give objects, or packages, or requests",
       run: {
@@ -9646,6 +9692,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -9821,6 +9868,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -9964,6 +10012,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -10175,6 +10224,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
+      needs: [],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',

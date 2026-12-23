@@ -49,6 +49,7 @@ import {
   type StandInRequest,
   type StandInResponse,
 } from './adtStandIn';
+import { RUNS_SERVED } from './capabilities';
 import { useFakeTimers, useRealTimers } from './fakeTime';
 import { holdingLockOf } from './heldLocks';
 import type { PinnedRequest } from './pinnedRequest';
@@ -633,10 +634,16 @@ export async function recordCase(
       }
       const connection = recordingConnection([...(c.answers ?? [])]);
       declareSystemKind(connection, c.variant);
+      // The map of the discovery `recordingConnection` answers, as a
+      // server's logon builds it: the activation runs served.
       const call = async (tool: string, args: ToolArgs) =>
         resultOf(
           await entryOf(tool, c.variant, options).call(
-            { connection, heldLocks: holdingLockOf(args) },
+            {
+              connection,
+              heldLocks: holdingLockOf(args),
+              capabilities: RUNS_SERVED,
+            },
             args,
           ),
         );

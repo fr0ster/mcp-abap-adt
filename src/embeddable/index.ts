@@ -76,6 +76,13 @@ export {
   type RecordedCall,
 } from '../lib/batch/InstanceBatch.js';
 export { InstanceEnvelopes } from '../lib/batch/InstanceEnvelopes.js';
+export {
+  CAPABILITY_NAMES,
+  type Capability,
+  type CapabilityMap,
+  type CapabilityReading,
+  isCapability,
+} from '../lib/capabilities/capabilityMap.js';
 /**
  * The credential a `ConnectionSource` answers (`ResolvedConnection`'s
  * `credential`): only the sources make one — a destination's provider as

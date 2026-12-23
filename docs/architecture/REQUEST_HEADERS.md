@@ -65,13 +65,45 @@ one module, `src/lib/adtHeaders/defaultPairs.ts` (`DEFAULT_ADT_HEADERS`).
     … `v4+xml` named for `/sap/bc/adt/oo/classes`, else the unversioned
     `application/vnd.sap.adt.oo.classes+xml` when that is named; otherwise nothing is decided and the
     default (`v4`) stays. The class creates (`class.create`, `behaviorImplementation.create`) send it
-    as both headers; the class metadata read sends it as its Accept. A 7.40 system's classes resource
-    takes only the unversioned type, but none of its documents names it (its discovery lists only the
-    Enterprise Services workspace, its core discovery is empty, its compatibility graph names no media
-    type — measured): there a class create answers SAP's refusal as it is.
-  - Deletes: nothing of the discovery decides them.
-  - abapGit: whether the discovery lists `/sap/bc/adt/abapgit/repos` is the owner's answer for the
-    system (`AdtHeaderPairs.listed`), so an abapGit call reads no discovery of its own.
+    as both headers; the class metadata read sends it as its Accept. On the live 7.40 system measured
+    here, the classes resource takes only the unversioned type, but none of its documents names it
+    (its discovery lists only the Enterprise Services workspace, its core discovery is empty, its
+    compatibility graph names no media type — measured): there a class create answers SAP's refusal
+    as it is. The recorded 7.40 discovery of the corpus (`tests/fixtures/adt/`, another system)
+    lists more workspaces (below); neither names a class type.
+  - Deletes: nothing of the discovery decides their headers; whether the deletion framework is served
+    is the capability map's (below).
+  - The capability map (`src/lib/capabilities/`): from the same read, once per system and shared by
+    every destination to it — this assumes a system's discovery does not differ by user, which is not
+    measured —, each capability the server reads — a collection under `/sap/bc/adt/`
+    and the workspace the discoveries list it in — is `served` (listed, with its `app:accept` types),
+    `not-served` (its workspace listed without it) or `unknown` (no reading: nothing read, or its
+    workspace not listed). A collection listed by an absolute URL counts by its path under
+    `/sap/bc/adt/`, whatever its origin (a proxy, an approuter or a host alias answers for the same
+    system); no origin is matched. A tool's needs are one static table (`toolNeeds.ts`, keyed by every served
+    tool, compact ones by object type, mode or kind); a call whose need is `not-served` is refused
+    `capability_not_served` before its handler, naming the collection, and sends nothing — on every
+    path: a call, inside a batch, named for a read envelope, with `background: true`, a script's
+    `mcp.call`, and `HandlerExporter`'s entries, registered tools and script runs; `unknown` goes on
+    and SAP's answer reaches the model. A script reads it with `mcp.capabilities()`. Measured on the
+    recorded discoveries (the corpus): S/4HANA 2025 and ABAP cloud serve every capability; the
+    recorded 7.40 discovery lists the `Programs`, `Classes and Interfaces` and `Activation` workspaces without
+    `programs/programrun`, `oo/classrun` and `activation/runs`. A served capability also carries the
+    parameters its templates declare: `GetAbapKeywordDocumentation` (compact `HandlerSystem`
+    `keyword_documentation`) decides its form there — the query form needs `query` on
+    `docu/abap/langu` (7.40 lists none), refused `support_read_not_served` with nothing sent — and
+    reads no discovery during the call; where the map knows nothing, SAP's answer decides. Every
+    handler gets the map in its context (`HandlerContext.capabilities`).
+  - Group activation (`src/lib/strategies/activationEndpoint.ts`): the route is the map's —
+    `activation/runs` served, the activation run; not served or unknown, the classic
+    `POST /sap/bc/adt/activation`. No activation reads the discovery, and one route is taken per call.
+  - `HandlerExporter` logs on to nothing and reads no discovery: given the host's owner
+    (`adtHeaderPairs`, the one its servers share), its handed-out calls and its script runs
+    (`mcp.capabilities()`) read the map of their system there (by `exporterSystemKey`); without
+    it, or for a system no server logged on to, every capability is `unknown`.
+  - abapGit: availability is the capability map's `abapgit/repos` — refused `abapgit_not_served`
+    only where it reads not served; `unknown` goes on and SAP's answer decides. No abapGit call reads
+    the discovery, on the server or through `HandlerExporter`.
   - A kept `406`/`415` correction comes before the discovered pair. A discovery that cannot be read,
     or answers no collection, keeps the defaults, logs one line, and is read again at the next logon.
     A host's own connection (no logon by the server) keeps the defaults.

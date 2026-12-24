@@ -514,6 +514,14 @@ Reads classes, each structured; stores them in session resources and returns the
 - `classes` (required): The class names to read, as an array of names.
 - `name`: The name of the set, which starts the description of its index (default CLAS <first class> and N more).
 
+#### `analysis-read-sapscript-form`
+
+Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.
+
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
+- `form` (required): The form's name.
+- `language`: A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition.
+
 `prompts: false` on `BaseMcpServer` lists none; `registerAbapPrompts(server, registry)` adds the operation prompts to a plain registration ([HANDLER_EXPORTER.md](../architecture/HANDLER_EXPORTER.md)).
 
 ## On-premise system (`onprem`)
@@ -582,6 +590,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-read-sapscript-form` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt --set ro --profile full`, `mcp-abap-adt-http --set ro --profile full`, `mcp-abap-adt-compact --set ro --profile full`, `mcp-abap-adt-compact-http --set ro --profile full`
 
@@ -622,6 +631,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-read-sapscript-form` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`
 
@@ -687,6 +697,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-read-sapscript-form` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
@@ -734,6 +745,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-read-sapscript-form` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
@@ -769,6 +781,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-read-sapscript-form` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt --set rw --profile full --allow-temporary-objects`
 
@@ -836,6 +849,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-read-sapscript-form` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt-compact --set rw --profile full --allow-temporary-objects`
 
@@ -903,6 +917,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-read-sapscript-form` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ## Cloud system (`cloud`)
 

@@ -95,6 +95,7 @@ const PER_SCRIPT = [
   'analysis-code-facts',
   'analysis-excerpt',
   'analysis-classes',
+  'analysis-read-sapscript-form',
 ];
 
 /** The scripts prompt whose scripts are the model's own (support/script-generation): no library script. */

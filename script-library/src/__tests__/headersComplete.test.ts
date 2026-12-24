@@ -37,6 +37,7 @@ describe('the shipped scripts’ headers', () => {
           'excerpt',
           'explain-development',
           'impact',
+          'read-sapscript-form',
           'write-specification',
         ],
         set,

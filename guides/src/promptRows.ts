@@ -288,6 +288,7 @@ export const SCRIPT_PROMPTS: readonly string[] = [
   'code-facts',
   'excerpt',
   'classes',
+  'read-sapscript-form',
 ];
 
 /** The name of `row`'s prompt. */

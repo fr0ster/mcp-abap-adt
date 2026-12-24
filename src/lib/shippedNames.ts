@@ -62,6 +62,7 @@ export const SHIPPED_PROMPT_NAMES: readonly string[] = [
   'analysis-code-facts',
   'analysis-excerpt',
   'analysis-classes',
+  'analysis-read-sapscript-form',
 ];
 
 export const SHIPPED_PROFILE_NAMES: readonly string[] = [

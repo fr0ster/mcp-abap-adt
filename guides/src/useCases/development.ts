@@ -68,7 +68,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'write-code',
     title: 'Write or change code',
     group: 'development',
-    task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation; and, where new development begins, the package it goes into, or a change of that package. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment.',
+    task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages, and the SAPscript form and texts it prints read; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation; and, where new development begins, the package it goes into, or a change of that package. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment.',
     also: {
       core: 'Of an existing package only the description is changed.',
       compact:
@@ -210,6 +210,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'GetTextElements',
         args: { object_kind: 'class', object_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'GetLongText',
+        args: { kind: 'FORM', name: 'ZDEMO', id: 'DEF' },
+        when: 'a SAPscript form or text the code prints, on premise where the free-style data preview is served',
+        system: 'onprem',
       },
       {
         tool: 'UpdateTextElements',
@@ -545,6 +551,34 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'HandlerGet',
         args: { object_type: 'PROGRAM_TEXT_ELEMENTS', program_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'FORM', text_name: 'ZDEMO', text_id: 'DEF' },
+        when: 'a SAPscript form or text the code prints, on premise where the free-style data preview is served',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'STYLE', text_name: 'ZDEMO' },
+        when: 'a SAPscript form or text the code prints, on premise where the free-style data preview is served',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'STANDARD_TEXT', text_name: 'ZDEMO' },
+        when: 'a SAPscript form or text the code prints, on premise where the free-style data preview is served',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'LONG_TEXT',
+          text_object: 'VBBK',
+          text_name: '0000000001',
+        },
+        when: 'a SAPscript form or text the code prints, on premise where the free-style data preview is served',
+        system: 'onprem',
       },
       {
         tool: 'HandlerUpdate',

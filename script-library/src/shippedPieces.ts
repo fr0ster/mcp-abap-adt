@@ -2247,6 +2247,116 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'analysis',
     set: 'core',
+    name: 'read-sapscript-form',
+    header: {
+      script: {
+        name: 'read-sapscript-form',
+        description:
+          "Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'form',
+              schema: { types: ['string'], description: "The form's name." },
+            },
+            {
+              name: 'language',
+              schema: {
+                types: ['string'],
+                description:
+                  'A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition.',
+              },
+            },
+          ],
+          required: ['form'],
+          description:
+            "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with GetLongText, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs, each window's elements with their lines, and every INCLUDE — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with GetLongText, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs, each window's elements with their lines, and every INCLUDE — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
+          properties: {
+            form: { type: 'string', description: "The form's name." },
+            language: {
+              type: 'string',
+              description:
+                'A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition.',
+            },
+          },
+          required: ['form'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['object'] } },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. summary: reads (what was read and what was not looked for), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description }), windows ({ name, type, paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, elements: [names] }), paragraphs (names), includes ({ window, element, name, object, id, language, state: read | not-in-system | name-at-run-time | unread, languages?, why? }). data: elements ({ window, element, lines: [[format, text]] }, element '' the window's text before its first element), paragraphs ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }).",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. summary: reads (what was read and what was not looked for), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description }), windows ({ name, type, paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, elements: [names] }), paragraphs (names), includes ({ window, element, name, object, id, language, state: read | not-in-system | name-at-run-time | unread, languages?, why? }). data: elements ({ window, element, lines: [[format, text]] }, element '' the window's text before its first element), paragraphs ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }).",
+          properties: { summary: { type: 'object' }, data: { type: 'object' } },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: "Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.",
+          },
+          { name: 'calls', text: 'GetLongText' },
+          { name: 'calls', text: '[GetSqlQuery]' },
+          { name: 'needs', text: 'datapreview/freestyle' },
+          { name: 'tables', text: 'TADIR' },
+          { name: 'kind', text: 'onprem' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [{ tool: 'GetLongText' }],
+      callsWhenServed: ['GetSqlQuery'],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['TADIR'],
+      purpose:
+        "Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.",
+      routes: [],
+      needs: ['datapreview/freestyle'],
+      kind: 'onprem',
+      set: 'core',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/read-sapscript-form.js',
+      signature:
+        "read-sapscript-form(form: string, language?: string) → { summary, data } — Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.",
+      bytes: 20334,
+      block:
+        "## read-sapscript-form\n\nReads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.\n\nAnswers: a SAPscript form whole — its header and package, pages, windows with type, default\nparagraph and placement, paragraphs, each window's elements with their lines and INCLUDEs — and the\ntexts it includes, each read or named absent; in one run, `{ summary, data }`. Where the form is\nused is left to the development's analysis.\n\n- Args: form: string, language?: string",
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'read-sapscript-form' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/read-sapscript-form.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'analysis',
+    set: 'core',
     name: 'write-specification',
     header: {
       script: {
@@ -4707,6 +4817,124 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         model: "- In full: `FindScript({ query: 'impact' })`",
         script:
           "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/impact.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'analysis',
+    set: 'compact',
+    name: 'read-sapscript-form',
+    header: {
+      script: {
+        name: 'read-sapscript-form',
+        description:
+          "Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'form',
+              schema: { types: ['string'], description: "The form's name." },
+            },
+            {
+              name: 'language',
+              schema: {
+                types: ['string'],
+                description:
+                  'A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition.',
+              },
+            },
+          ],
+          required: ['form'],
+          description:
+            "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with HandlerGet, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs, each window's elements with their lines, and every INCLUDE — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with HandlerGet, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs, each window's elements with their lines, and every INCLUDE — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
+          properties: {
+            form: { type: 'string', description: "The form's name." },
+            language: {
+              type: 'string',
+              description:
+                'A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition.',
+            },
+          },
+          required: ['form'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['object'] } },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. summary: reads (what was read and what was not looked for), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description }), windows ({ name, type, paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, elements: [names] }), paragraphs (names), includes ({ window, element, name, object, id, language, state: read | not-in-system | name-at-run-time | unread, languages?, why? }). data: elements ({ window, element, lines: [[format, text]] }, element '' the window's text before its first element), paragraphs ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }).",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. summary: reads (what was read and what was not looked for), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description }), windows ({ name, type, paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, elements: [names] }), paragraphs (names), includes ({ window, element, name, object, id, language, state: read | not-in-system | name-at-run-time | unread, languages?, why? }). data: elements ({ window, element, lines: [[format, text]] }, element '' the window's text before its first element), paragraphs ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }).",
+          properties: { summary: { type: 'object' }, data: { type: 'object' } },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: "Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.",
+          },
+          { name: 'calls', text: 'HandlerGet FORM' },
+          { name: 'calls', text: 'HandlerGet STYLE' },
+          { name: 'calls', text: 'HandlerGet STANDARD_TEXT' },
+          { name: 'calls', text: 'HandlerGet LONG_TEXT' },
+          { name: 'calls', text: '[HandlerGetData]' },
+          { name: 'needs', text: 'datapreview/freestyle' },
+          { name: 'tables', text: 'TADIR' },
+          { name: 'kind', text: 'onprem' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [
+        { tool: 'HandlerGet', value: 'FORM' },
+        { tool: 'HandlerGet', value: 'STYLE' },
+        { tool: 'HandlerGet', value: 'STANDARD_TEXT' },
+        { tool: 'HandlerGet', value: 'LONG_TEXT' },
+      ],
+      callsWhenServed: ['HandlerGetData'],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['TADIR'],
+      purpose:
+        "Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.",
+      routes: [],
+      needs: ['datapreview/freestyle'],
+      kind: 'onprem',
+      set: 'compact',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/read-sapscript-form.js',
+      signature:
+        "read-sapscript-form(form: string, language?: string) → { summary, data } — Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.",
+      bytes: 20548,
+      block:
+        "## read-sapscript-form\n\nReads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.\n\nAnswers: a SAPscript form whole — its header and package, pages, windows with type, default\nparagraph and placement, paragraphs, each window's elements with their lines and INCLUDEs — and the\ntexts it includes, each read or named absent; in one run, `{ summary, data }`. Where the form is\nused is left to the development's analysis.\n\n- Args: form: string, language?: string",
+      run: {
+        model:
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'read-sapscript-form' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/read-sapscript-form.js' })`, its header at the top of its code",
       },
     },
   },

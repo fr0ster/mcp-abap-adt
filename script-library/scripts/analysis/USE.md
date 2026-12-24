@@ -115,6 +115,13 @@ takes it: `root` for a report, class, function group or function module, `packag
 `transports` optionally) for a development, or `transport` for the objects of one request. The script
 runs `explain-development`, then `code-facts` on the corpus index it answered, and answers both.
 
+## read-sapscript-form
+
+Answers: a SAPscript form whole — its header and package, pages, windows with type, default
+paragraph and placement, paragraphs, each window's elements with their lines and INCLUDEs — and the
+texts it includes, each read or named absent; in one run, `{ summary, data }`. Where the form is
+used is left to the development's analysis.
+
 ## composition: write-specification, explain-development, code-facts
 
 `write-specification` passes its scope to `explain-development` as given, with `root` its `depth`

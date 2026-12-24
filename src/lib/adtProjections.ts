@@ -328,7 +328,8 @@ export type TypeNameFor<P> = ServedCodeName<typeof TYPE_NAMES, P>;
  * this server serves yet: type groups (`TYPE/DG`), whose tools are
  * fr0ster/mcp-abap-adt#305's, and the application log objects and the
  * application job catalogs and templates (`APLO/TYP`, `SAJC`, `SAJT`),
- * fr0ster/mcp-abap-adt#404's. Left out of every projection that lists codes
+ * fr0ster/mcp-abap-adt#404's, and Adobe forms (`SFPF/5F`, on premise, interfaces-adt
+ * 34.9.0), whose tools are the next change. Left out of every projection that lists codes
  * from the tables (where-used, activation, every code of a table), so no
  * schema names them before their tools exist; each of those changes takes
  * its codes out of this list.
@@ -337,6 +338,7 @@ export const NOT_YET_SERVED = [
   'APLO/TYP',
   'SAJC',
   'SAJT',
+  'SFPF/5F',
 ] as const satisfies readonly AdtTypeCode[];
 
 /** A code of {@link NOT_YET_SERVED}. */

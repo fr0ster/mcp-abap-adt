@@ -341,6 +341,16 @@ export const READING_BY_SLOT = {
   // reads, each the document as it came.
   topic: verbatim,
   position: verbatim,
+
+  // Arrived with adt-clients 49.5.0 on the Adobe form set
+  // (`adobeFormDocuments`, `SFPF/5F`): `readLayout` and `updateLayout` run
+  // the form's server-driven `download` / `upload` action, and each answers
+  // that action's `actions:actionResult` whole — for a read, the XDP inside
+  // it, encoded, which reading out is the caller's. The document is the
+  // answer for both, like `created`'s: `verbatim` keeps `raw` and `status`,
+  // so an update still has its status. No tool serves the type yet.
+  layout: verbatim,
+  layoutUpdated: verbatim,
 } satisfies Record<string, IResultStrategy<TableReading>>;
 
 /**

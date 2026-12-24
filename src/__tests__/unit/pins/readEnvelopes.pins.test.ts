@@ -112,7 +112,7 @@ describe('onprem', () => {
             'sap-client': '100',
             cookie:
               'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.20.0',
+            'user-agent': 'axios/1.23.0',
             'content-length': '260',
             'accept-encoding': 'gzip, compress, deflate, br',
             host: '127.0.0.1:<stand-in>',
@@ -184,7 +184,7 @@ describe('cloud', () => {
             'sap-client': '100',
             cookie:
               'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.20.0',
+            'user-agent': 'axios/1.23.0',
             'content-length': '260',
             'accept-encoding': 'gzip, compress, deflate, br',
             host: '127.0.0.1:<stand-in>',

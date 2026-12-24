@@ -91,7 +91,7 @@ describe('onprem', () => {
             'sap-cancel-on-close': 'true',
             cookie:
               'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.20.0',
+            'user-agent': 'axios/1.23.0',
             'accept-encoding': 'gzip, compress, deflate, br',
             host: PIN_STAND_HOST,
             connection: 'close',
@@ -119,7 +119,7 @@ describe('onprem', () => {
             'sap-cancel-on-close': 'true',
             cookie:
               'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.20.0',
+            'user-agent': 'axios/1.23.0',
             'accept-encoding': 'gzip, compress, deflate, br',
             host: PIN_STAND_HOST,
             connection: 'close',
@@ -171,7 +171,7 @@ describe('cloud', () => {
             'sap-cancel-on-close': 'true',
             cookie:
               'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.20.0',
+            'user-agent': 'axios/1.23.0',
             'accept-encoding': 'gzip, compress, deflate, br',
             host: PIN_STAND_HOST,
             connection: 'close',
@@ -199,7 +199,7 @@ describe('cloud', () => {
             'sap-cancel-on-close': 'true',
             cookie:
               'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.20.0',
+            'user-agent': 'axios/1.23.0',
             'accept-encoding': 'gzip, compress, deflate, br',
             host: PIN_STAND_HOST,
             connection: 'close',

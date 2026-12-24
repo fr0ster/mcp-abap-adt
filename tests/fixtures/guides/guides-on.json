@@ -30,7 +30,7 @@
       },
       {
         "name": "GetLongText",
-        "description": "[read-only] Reads SAPscript and long texts by kind or object, name or pattern, ID and language, each with its header; an undecodable text comes first, with key and reason.",
+        "description": "[read-only] Reads SAPscript texts — forms, styles, standard texts, business object texts — each with its header; an undecodable text comes first, with key and reason.",
         "schema": "1d759d6bd75d2ebe338b6b18bdd4a535032342f47c2857ea4dddac6bebef586d"
       },
       {

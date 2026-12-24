@@ -112,7 +112,7 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      'Reads SAPscript and long texts by kind or object, name or pattern, ID and language, each with its header; an undecodable text comes first, with key and reason.',
+      'Reads SAPscript texts — forms, styles, standard texts, business object texts — each with its header; an undecodable text comes first, with key and reason.',
     ),
   }),
   inputSchema: z

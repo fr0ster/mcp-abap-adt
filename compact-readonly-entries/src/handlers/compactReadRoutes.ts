@@ -24,6 +24,7 @@ import {
   type ToolArgs,
 } from '@mcp-abap-adt/lib/handlers';
 import {
+  handleGetApplicationLog,
   handleGetBehaviorDefinition,
   handleGetBehaviorImplementation,
   handleGetCdsUnitTestResultOnce,
@@ -49,6 +50,7 @@ import {
   handleGetMetadataExtension,
   handleGetPackage,
   handleGetProgram,
+  handleGetProgramVariant,
   handleGetServiceBinding,
   handleGetServiceDefinition,
   handleGetStructure,
@@ -146,6 +148,51 @@ const longTextRoute = (type: LongTextKind): CompactRoute => ({
     longText.call(context, longTextArgsOf(type, args)),
 });
 
+const applicationLog = defineTool(D.GetApplicationLog, handleGetApplicationLog);
+
+/** `HandlerGet`'s `log_` arguments and the core tool's each one names. */
+const LOG_ARGUMENTS = [
+  ['log_number', 'log_number'],
+  ['log_object', 'object'],
+  ['log_subobject', 'subobject'],
+  ['log_external_id', 'external_id'],
+  ['log_program', 'program'],
+  ['log_transaction', 'transaction'],
+  ['log_user', 'user'],
+  ['log_date_from', 'date_from'],
+  ['log_date_to', 'date_to'],
+  ['log_language', 'language'],
+  ['log_messages', 'messages'],
+] as const;
+
+/** GetApplicationLog's arguments of an `APPLICATION_LOG` read: each `log_` argument under the core tool's name. */
+export function applicationLogArgsOf(args: ToolArgs): ToolArgs {
+  return Object.fromEntries(
+    LOG_ARGUMENTS.flatMap(([compact, core]) =>
+      args[compact] === undefined ? [] : [[core, args[compact]]],
+    ),
+  );
+}
+
+const programVariant = defineTool(D.GetProgramVariant, handleGetProgramVariant);
+
+/** `HandlerGet`'s program-variant arguments and the core tool's each one names. */
+const VARIANT_ARGUMENTS = [
+  ['program_name', 'program'],
+  ['variant_name', 'variant'],
+  ['variant_language', 'language'],
+  ['variant_values', 'values'],
+] as const;
+
+/** GetProgramVariant's arguments of a `PROGRAM_VARIANT` read: each argument under the core tool's name. */
+export function programVariantArgsOf(args: ToolArgs): ToolArgs {
+  return Object.fromEntries(
+    VARIANT_ARGUMENTS.flatMap(([compact, core]) =>
+      args[compact] === undefined ? [] : [[core, args[compact]]],
+    ),
+  );
+}
+
 /** The metadata read of an enhancement implementation, by its name alone. */
 export const implementationMetadataRoute: CompactRoute = {
   toolDefinition: implementationMetadata.toolDefinition,
@@ -205,6 +252,16 @@ const route = {
   STYLE: longTextRoute('STYLE'),
   STANDARD_TEXT: longTextRoute('STANDARD_TEXT'),
   LONG_TEXT: longTextRoute('LONG_TEXT'),
+  APPLICATION_LOG: {
+    toolDefinition: applicationLog.toolDefinition,
+    call: (context: HandlerContext, args: ToolArgs) =>
+      applicationLog.call(context, applicationLogArgsOf(args)),
+  },
+  PROGRAM_VARIANT: {
+    toolDefinition: programVariant.toolDefinition,
+    call: (context: HandlerContext, args: ToolArgs) =>
+      programVariant.call(context, programVariantArgsOf(args)),
+  },
   FUNCTION_MODULE: defineTool(D.GetFunctionModule, handleGetFunctionModule),
   BEHAVIOR_DEFINITION: defineTool(
     D.GetBehaviorDefinition,
@@ -338,6 +395,8 @@ export const compactSourceEntries = {
   STYLE: route.STYLE,
   STANDARD_TEXT: route.STANDARD_TEXT,
   LONG_TEXT: route.LONG_TEXT,
+  APPLICATION_LOG: route.APPLICATION_LOG,
+  PROGRAM_VARIANT: route.PROGRAM_VARIANT,
   FUNCTION_MODULE: route.FUNCTION_MODULE,
   BEHAVIOR_DEFINITION: route.BEHAVIOR_DEFINITION,
   BEHAVIOR_IMPLEMENTATION: route.BEHAVIOR_IMPLEMENTATION,
@@ -380,6 +439,8 @@ export const compactSourceRoutes = {
   STYLE: route.STYLE.call,
   STANDARD_TEXT: route.STANDARD_TEXT.call,
   LONG_TEXT: route.LONG_TEXT.call,
+  APPLICATION_LOG: route.APPLICATION_LOG.call,
+  PROGRAM_VARIANT: route.PROGRAM_VARIANT.call,
   FUNCTION_MODULE: route.FUNCTION_MODULE.call,
   BEHAVIOR_DEFINITION: route.BEHAVIOR_DEFINITION.call,
   BEHAVIOR_IMPLEMENTATION: route.BEHAVIOR_IMPLEMENTATION.call,
@@ -442,6 +503,8 @@ export const compactReadRouterMap: ReadonlyRouterMap = frozenRouterMap({
   STYLE: { get: route.STYLE.call },
   STANDARD_TEXT: { get: route.STANDARD_TEXT.call },
   LONG_TEXT: { get: route.LONG_TEXT.call },
+  APPLICATION_LOG: { get: route.APPLICATION_LOG.call },
+  PROGRAM_VARIANT: { get: route.PROGRAM_VARIANT.call },
   FUNCTION_MODULE: { get: compactSourceEntries.FUNCTION_MODULE.call },
   BEHAVIOR_DEFINITION: { get: compactSourceEntries.BEHAVIOR_DEFINITION.call },
   BEHAVIOR_IMPLEMENTATION: {

@@ -1289,13 +1289,27 @@ export const LONG_TEXT_READS =
 /** One of {@link LONG_TEXT_READS}. */
 export type LongTextRead = (typeof LONG_TEXT_READS)[number];
 
+/**
+ * HandlerGet's other reads no ADT API serves: application logs, read from
+ * `BALHDR` / `BALDAT` / `T100` as `GetApplicationLog` reads them, and
+ * program variants, from `VARID` / `VARIT` / `VARI` as `GetProgramVariant`
+ * reads them.
+ */
+export const TABLE_READS = [
+  'APPLICATION_LOG',
+  'PROGRAM_VARIANT',
+] as const satisfies readonly CompactObjectType[];
+
+/** One of {@link TABLE_READS}. */
+export type TableRead = (typeof TABLE_READS)[number];
+
 /** HandlerGet's `object_type`: a program and an include are read on both variants. */
 export const COMPACT_READ = projected<
-  ServedName<'onprem', typeof COMPACT_READ_ROUTES> | LongTextRead,
-  ServedName<'cloud', typeof COMPACT_READ_ROUTES> | LongTextRead
+  ServedName<'onprem', typeof COMPACT_READ_ROUTES> | LongTextRead | TableRead,
+  ServedName<'cloud', typeof COMPACT_READ_ROUTES> | LongTextRead | TableRead
 >()({
-  onprem: [...READ_ONPREM, ...LONG_TEXT_READS],
-  cloud: [...READ_ONPREM, ...LONG_TEXT_READS],
+  onprem: [...READ_ONPREM, ...LONG_TEXT_READS, ...TABLE_READS],
+  cloud: [...READ_ONPREM, ...LONG_TEXT_READS, ...TABLE_READS],
 });
 
 /** What `HandlerUpdate` writes, each with its API. */

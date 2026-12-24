@@ -4,8 +4,8 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 392
-- Read-only tools: 151
+- Total tools: 394
+- Read-only tools: 153
 - High-level tools: 206
 - Debug tools: 33
 - Session tools: 2
@@ -188,12 +188,14 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [DescribeByList](#describebylist-read-only-system)
     - [GetAbapKeywordDocumentation](#getabapkeyworddocumentation-read-only-system)
     - [GetAdtTypes](#getadttypes-read-only-system)
+    - [GetApplicationLog](#getapplicationlog-read-only-system)
     - [GetInactiveObjects](#getinactiveobjects-read-only-system)
     - [GetLongText](#getlongtext-read-only-system)
     - [GetObjectInfo](#getobjectinfo-read-only-system)
     - [GetObjectNodeFromCache](#getobjectnodefromcache-read-only-system)
     - [GetObjectOutline](#getobjectoutline-read-only-system)
     - [GetObjectStructure](#getobjectstructure-read-only-system)
+    - [GetProgramVariant](#getprogramvariant-read-only-system)
     - [GetServiceBindingPreviewUrl](#getservicebindingpreviewurl-read-only-system)
     - [GetSqlQuery](#getsqlquery-read-only-system)
     - [GetTransaction](#gettransaction-read-only-system)
@@ -2294,6 +2296,27 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="getapplicationlog-read-only-system"></a>
+#### GetApplicationLog (Read-Only / System)
+**Description:** [read-only] Reads application logs (SLG1) — each header and its messages, texts in a language asked for; an undecodable log comes first, with its number and reason.
+
+**Source:** `src/handlers/system/readonly/handleGetApplicationLog.ts`
+
+**Parameters:**
+- `date_from` (string, optional) - Logs written on or after this date (ALDATE), YYYYMMDD.
+- `date_to` (string, optional) - Logs written on or before this date (ALDATE), YYYYMMDD.
+- `external_id` (string, optional) - External ID (EXTNUMBER), or a pattern with *.
+- `language` (string, optional) - SAP's one-character language key of the message texts (T100-SPRSL, CHAR 1), as stored: E, D, 1, …; not an ISO code such as EN. Not given: no texts, T100 not read.
+- `log_number` (string, optional) - Log number (LOGNUMBER), 20 digits.
+- `messages` (boolean, optional) - Default true: each log with its messages. false: the headers alone, BALDAT not read.
+- `object` (string, optional) - Log object (SLG0), or a pattern with * for any characters.
+- `program` (string, optional) - Program that wrote the log (ALPROG), or a pattern with *.
+- `subobject` (string, optional) - Subobject, or a pattern with *.
+- `transaction` (string, optional) - Transaction code (ALTCODE), or a pattern with *.
+- `user` (string, optional) - User who wrote the log (ALUSER), or a pattern with *.
+
+---
+
 <a id="getinactiveobjects-read-only-system"></a>
 #### GetInactiveObjects (Read-Only / System)
 **Description:** [read-only] Reads the inactive ABAP objects of the system: classes (CLAS), tables (TABL), CDS views (DDLS) and other objects changed and awaiting activation. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
@@ -2385,6 +2408,20 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `objectname` (string, required) - ADT object name (e.g. /CBY/ACQ_DDL)
 - `objecttype` (string, required) - ADT object type (e.g. DDLS/DF)
+
+---
+
+<a id="getprogramvariant-read-only-system"></a>
+#### GetProgramVariant (Read-Only / System)
+**Description:** [read-only] Reads a program's selection-screen variants — each header and its parameter and select-option values; what it cannot decode comes first, with the reason.
+
+**Source:** `src/handlers/system/readonly/handleGetProgramVariant.ts`
+
+**Parameters:**
+- `language` (string, optional) - SAP's one-character language key of the variant texts (VARIT), as stored: E, D, 1, …. Not given: no texts, VARIT not read.
+- `program` (string, required) - Program (REPORT) whose variants are read.
+- `values` (boolean, optional) - Default true: each variant with its values. false: the headers alone, VARI not read.
+- `variant` (string, optional) - Variant name, or a pattern with *. Not given: every variant.
 
 ---
 

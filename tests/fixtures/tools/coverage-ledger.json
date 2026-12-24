@@ -330,6 +330,15 @@
       "cloud": "src/__tests__/integration/coverage/keywordDocumentation.live.test.ts"
     }
   },
+  "GetApplicationLog": {
+    "unit": "src/__tests__/unit/pins/applicationLog.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/applicationLogs.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves BALHDR, BALDAT and T100 is measured there first"
+      }
+    }
+  },
   "GetBackgroundRun": {
     "unit": "src/__tests__/unit/pins/backgroundRuns.pins.test.ts",
     "live": {
@@ -1134,6 +1143,15 @@
       "cloud": "src/__tests__/integration/coverage/granularReads.live.test.ts"
     }
   },
+  "GetProgramVariant": {
+    "unit": "src/__tests__/unit/pins/programVariant.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/programVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves VARID, VARIT and VARI is measured there first"
+      }
+    }
+  },
   "GetProgramVersionDiff": {
     "unit": "src/__tests__/unit/pins/versions.pins.test.ts",
     "live": {
@@ -1632,6 +1650,15 @@
       "cloud": "src/__tests__/integration/coverage/activate.live.test.ts"
     }
   },
+  "HandlerGet#APPLICATION_LOG#source": {
+    "unit": "src/__tests__/unit/pins/applicationLog.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/applicationLogs.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves BALHDR, BALDAT and T100 is measured there first"
+      }
+    }
+  },
   "HandlerGet#BEHAVIOR_DEFINITION#draft": {
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
@@ -1933,6 +1960,15 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerGet#PROGRAM_VARIANT#source": {
+    "unit": "src/__tests__/unit/pins/programVariant.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/programVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves VARID, VARIT and VARI is measured there first"
+      }
     }
   },
   "HandlerGet#SERVICE_DEFINITION#draft": {

@@ -95,7 +95,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Programs and includes (PROG): read, change, check, activate, text elements.',
         group: 'program-include',
-        head: "# Programs and includes\n\nA program is often split into includes, and an include can belong to several programs. Know a\nprogram's structure before you read it. The lists and outline show its includes and the names and\nlines of its events, forms and dialog modules. Read a single unit by name when that answers the\nquestion. Read the whole program or include when you need all of it. If you do not know which\nunit holds the text, search the program and its includes, then read around the matching lines.\nEach include is an object of its own.\n\nTo change: write the program or the include, check, then activate the related objects together, in\none activation. An include is checked and activated in the context of a main program: the same\ninclude can be fine in one report and show errors in another, so check it in the context of the\nreport that matters. Text elements (text symbols, selection texts, headings) are read and written\non their own, in the program's original language.\n\nOn a cloud system classic ABAP is not released: programs and includes can be read there, but not\ncreated.\n\nPitfalls: an include can be included in several reports; a change to it affects all of them.\n",
+        head: "# Programs and includes\n\nA program is often split into includes, and an include can belong to several programs. Know a\nprogram's structure before you read it. The lists and outline show its includes and the names and\nlines of its events, forms and dialog modules. Read a single unit by name when that answers the\nquestion. Read the whole program or include when you need all of it. If you do not know which\nunit holds the text, search the program and its includes, then read around the matching lines.\nEach include is an object of its own.\n\nTo change: write the program or the include, check, then activate the related objects together, in\none activation. An include is checked and activated in the context of a main program: the same\ninclude can be fine in one report and show errors in another, so check it in the context of the\nreport that matters. Text elements (text symbols, selection texts, headings) are read and written\non their own, in the program's original language. `GetProgramVariant` reads a program's variants\n(the selection-screen values a run or a job starts with): each header and its parameter and\nselect-option values; a variant it cannot decode is named first.\n\nOn a cloud system classic ABAP is not released: programs and includes can be read there, but not\ncreated.\n\nPitfalls: an include can be included in several reports; a change to it affects all of them.\n",
         extras: [],
         entries: [
           { tool: 'GetProgram' },
@@ -105,6 +105,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'ListProgramEvents' },
           { tool: 'ListProgramForms' },
           { tool: 'GetProgramMain' },
+          { tool: 'GetProgramVariant' },
           { tool: 'GetEventBody' },
           { tool: 'GetFormBody' },
           { tool: 'GetObjectOutline' },
@@ -521,7 +522,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Run a class or report, profiler traces and short dumps.',
         group: 'runtime-trace',
-        head: '# Runs, profiler traces and dumps\n\nRun a class (its console output) or a program. A run with `profile: true` schedules its trace\nitself; trace parameters of your own are created apart. A trace is read in ranked views (hit list,\nstatements, database accesses), small next to its raw data, which grows with the run.\n\nWhen something failed: the feeds list the short dumps, the system messages and the SAP Gateway error\nlog for OData calls; a short dump is read by its id.\n\nPitfalls: a run executes code on the system.\n',
+        head: '# Runs, profiler traces and dumps\n\nRun a class (its console output) or a program. A run with `profile: true` schedules its trace\nitself; trace parameters of your own are created apart. A trace is read in ranked views (hit list,\nstatements, database accesses), small next to its raw data, which grows with the run.\n\nWhen something failed: the feeds list the short dumps, the system messages and the SAP Gateway error\nlog for OData calls; a short dump is read by its id. `GetApplicationLog` reads the application logs (SLG1)\na run wrote: each header and its messages, with their texts in a language asked for; a log it cannot decode\nis named first. Where a selection may hold many logs, list the headers first.\n\nPitfalls: a run executes code on the system.\n',
         extras: [],
         entries: [
           { tool: 'RuntimeCreateProfilerTraceParameters' },
@@ -534,6 +535,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'RuntimeGetDumpById' },
           { tool: 'RuntimeListSystemMessages' },
           { tool: 'RuntimeGetGatewayErrorLog' },
+          { tool: 'GetApplicationLog' },
         ],
       },
       {
@@ -982,7 +984,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround/logs',
         description:
-          'Workaround: Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC.',
+          'Workaround: Read application log messages (SLG1) and background job logs (SM37): each step names the tool, the tables or the helper class that reads it.',
         title: 'Read application logs and job logs',
         requires: [
           {
@@ -993,12 +995,31 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
         steps: [
           {
-            text: 'Application log messages (SLG1) are stored compressed in a cluster, which the application log function modules read. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
+            text: 'Application logs (SLG1): the headers are rows of BALHDR (by object, subobject, external number, program, user and date), the messages a cluster in BALDAT. The application-log read selects the logs and decodes the messages itself, their texts from T100 in a language asked for; a log it cannot decode is named first with the reason. List the headers first (messages false) when a selection may hold many logs.',
+            needs: [
+              {
+                kind: 'tool',
+                name: '`GetApplicationLog`',
+                tool: 'GetApplicationLog',
+              },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: 'Where the application-log read is not served, a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
             needs: [
               {
                 kind: 'workaround',
                 name: '`mcp-abap://guide/workaround/helper-class`',
                 page: 'helper-class',
+              },
+            ],
+            unless: [
+              {
+                kind: 'tool',
+                name: '`GetApplicationLog`',
+                tool: 'GetApplicationLog',
               },
             ],
             callable: true,
@@ -1008,7 +1029,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end:',
+            text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end, where the application-log read is not served:',
             needs: [
               {
                 kind: 'script',
@@ -1399,6 +1420,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetAbapKeywordDocumentation', beside: true },
           { tool: 'GetTextElements' },
           { tool: 'GetLongText' },
+          { tool: 'GetApplicationLog' },
+          { tool: 'GetProgramVariant' },
           { tool: 'GetSourcePart' },
           { tool: 'GetClass' },
           { tool: 'GetLocalDefinitions' },
@@ -2774,6 +2797,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         calls: [
           { tool: 'RuntimeListFeeds' },
           { tool: 'RuntimeGetDumpById' },
+          { tool: 'GetApplicationLog' },
+          { tool: 'GetProgramVariant' },
           { tool: 'SearchObject' },
           { tool: 'GetObjectOutline' },
           { tool: 'GetSourcePart' },
@@ -3946,6 +3971,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             property: 'start_line',
           },
         ],
+      },
+      GetProgramVariant: {
+        groups: ['program-include'],
+        actions: ['read'],
+        objects: ['program'],
+        call: "mcp.call('GetProgramVariant', { program: 'ZDEMO', variant: 'SAP*' })",
       },
       GetEventBody: {
         groups: ['program-include'],
@@ -5246,22 +5277,22 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       RuntimeCreateProfilerTraceParameters: {
         groups: ['runtime-trace'],
         actions: ['trace'],
-        objects: ['class', 'program'],
+        objects: ['class', 'program', 'log'],
       },
       RuntimeListProfilerTraceFiles: {
         groups: ['runtime-trace'],
         actions: ['trace'],
-        objects: ['class', 'program'],
+        objects: ['class', 'program', 'log'],
       },
       RuntimeGetProfilerTraceData: {
         groups: ['runtime-trace'],
         actions: ['trace'],
-        objects: ['class', 'program'],
+        objects: ['class', 'program', 'log'],
       },
       RuntimeAnalyzeProfilerTrace: {
         groups: ['runtime-trace'],
         actions: ['trace'],
-        objects: ['class', 'program'],
+        objects: ['class', 'program', 'log'],
         advice: [
           {
             text: 'Answers a ranked view of a trace: small next to the raw trace data (`RuntimeGetProfilerTraceData`), which grows with the run.',
@@ -5272,7 +5303,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       RuntimeListFeeds: {
         groups: ['runtime-trace'],
         actions: ['read', 'log'],
-        objects: ['class', 'program'],
+        objects: ['class', 'program', 'log'],
         advice: [
           {
             text: 'Serves short dumps, system messages and SAP Gateway errors: filter by user and time to keep the page small.',
@@ -5282,17 +5313,23 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       RuntimeGetDumpById: {
         groups: ['runtime-trace'],
         actions: ['read', 'log'],
-        objects: ['class', 'program'],
+        objects: ['class', 'program', 'log'],
       },
       RuntimeListSystemMessages: {
         groups: ['runtime-trace'],
         actions: ['read', 'log'],
-        objects: ['class', 'program'],
+        objects: ['class', 'program', 'log'],
       },
       RuntimeGetGatewayErrorLog: {
         groups: ['runtime-trace'],
         actions: ['read', 'log'],
-        objects: ['class', 'program'],
+        objects: ['class', 'program', 'log'],
+      },
+      GetApplicationLog: {
+        groups: ['runtime-trace'],
+        actions: ['read'],
+        objects: ['log'],
+        call: "mcp.call('GetApplicationLog', { object: 'ZDEMO', date_from: '20260101' })",
       },
       RunScript: {
         groups: ['scripts-resources'],
@@ -5769,7 +5806,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-logs',
         description:
-          "Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC. Step by step, with this server's tools.",
+          "Read application log messages (SLG1) and background job logs (SM37): each step names the tool, the tables or the helper class that reads it. Step by step, with this server's tools.",
         lead: 'The use case "Read application logs and job logs", for ',
         group: 'workaround',
         subgroup: 'tools',
@@ -5785,12 +5822,31 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           ],
           steps: [
             {
-              text: 'Application log messages (SLG1) are stored compressed in a cluster, which the application log function modules read. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
+              text: 'Application logs (SLG1): the headers are rows of BALHDR (by object, subobject, external number, program, user and date), the messages a cluster in BALDAT. The application-log read selects the logs and decodes the messages itself, their texts from T100 in a language asked for; a log it cannot decode is named first with the reason. List the headers first (messages false) when a selection may hold many logs.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`GetApplicationLog`',
+                  tool: 'GetApplicationLog',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'Where the application-log read is not served, a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
               needs: [
                 {
                   kind: 'workaround',
                   name: '`mcp-abap://guide/workaround/helper-class`',
                   page: 'helper-class',
+                },
+              ],
+              unless: [
+                {
+                  kind: 'tool',
+                  name: '`GetApplicationLog`',
+                  tool: 'GetApplicationLog',
                 },
               ],
               callable: true,
@@ -5800,7 +5856,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end:',
+              text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end, where the application-log read is not served:',
               needs: [
                 {
                   kind: 'script',
@@ -6572,7 +6628,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-logs-script',
         description:
-          'Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC. One run of the library script read-application-logs.js.',
+          'Read application log messages (SLG1) and background job logs (SM37): each step names the tool, the tables or the helper class that reads it. One run of the library script read-application-logs.js.',
         lead: 'The use case "Read application logs and job logs", for ',
         group: 'workaround',
         subgroup: 'scripts',
@@ -6588,12 +6644,31 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           ],
           steps: [
             {
-              text: 'Application log messages (SLG1) are stored compressed in a cluster, which the application log function modules read. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
+              text: 'Application logs (SLG1): the headers are rows of BALHDR (by object, subobject, external number, program, user and date), the messages a cluster in BALDAT. The application-log read selects the logs and decodes the messages itself, their texts from T100 in a language asked for; a log it cannot decode is named first with the reason. List the headers first (messages false) when a selection may hold many logs.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`GetApplicationLog`',
+                  tool: 'GetApplicationLog',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'Where the application-log read is not served, a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
               needs: [
                 {
                   kind: 'workaround',
                   name: '`mcp-abap://guide/workaround/helper-class`',
                   page: 'helper-class',
+                },
+              ],
+              unless: [
+                {
+                  kind: 'tool',
+                  name: '`GetApplicationLog`',
+                  tool: 'GetApplicationLog',
                 },
               ],
               callable: true,
@@ -6603,7 +6678,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end:',
+              text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end, where the application-log read is not served:',
               needs: [
                 {
                   kind: 'script',
@@ -7561,7 +7636,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Programs and includes (PROG): read, change, check, activate, text elements.',
         group: 'program-include',
-        head: "# Programs and includes\n\nObject types: `PROGRAM`, `INCLUDE`, and a program's text elements `PROGRAM_TEXT_ELEMENTS` (text\nsymbols, selection texts, headings), kept in the program's original language.\n\nA program is often split into includes, and an include can belong to several programs. Know a\nprogram's structure before you read it. The lists and outline show its includes and the names and\nlines of its events, forms and dialog modules. Read a single unit by name when that answers the\nquestion. Read the whole program or include when you need all of it. If you do not know which\nunit holds the text, search the program and its includes, then read around the matching lines.\nEach include is an object of its own.\n\nAn include is locked, written and activated as `INCLUDE`; activate it together with its program, in one\nactivation. An include is checked in the context of a main program: the same include can be fine in\none report and show errors in another, so check it in the context of the report that matters.\n\nOn a cloud system classic ABAP is not released: programs and includes can be read there, but not\ncreated.\n\nPitfalls: an include can be included in several reports; a change to it affects all of them.\n",
+        head: "# Programs and includes\n\nObject types: `PROGRAM`, `INCLUDE`, and a program's text elements `PROGRAM_TEXT_ELEMENTS` (text\nsymbols, selection texts, headings), kept in the program's original language. `PROGRAM_VARIANT` reads a\nprogram's variants (the selection-screen values a run or a job starts with): each header and its\nparameter and select-option values; a variant it cannot decode is named first.\n\nA program is often split into includes, and an include can belong to several programs. Know a\nprogram's structure before you read it. The lists and outline show its includes and the names and\nlines of its events, forms and dialog modules. Read a single unit by name when that answers the\nquestion. Read the whole program or include when you need all of it. If you do not know which\nunit holds the text, search the program and its includes, then read around the matching lines.\nEach include is an object of its own.\n\nAn include is locked, written and activated as `INCLUDE`; activate it together with its program, in one\nactivation. An include is checked in the context of a main program: the same include can be fine in\none report and show errors in another, so check it in the context of the report that matters.\n\nOn a cloud system classic ABAP is not released: programs and includes can be read there, but not\ncreated.\n\nPitfalls: an include can be included in several reports; a change to it affects all of them.\n",
         extras: [],
         entries: [
           {
@@ -7618,6 +7693,11 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             tool: 'HandlerDelete',
             field: 'object_type',
             values: ['PROGRAM', 'INCLUDE', 'PROGRAM_TEXT_ELEMENTS'],
+          },
+          {
+            tool: 'HandlerGet',
+            field: 'object_type',
+            values: ['PROGRAM_VARIANT'],
           },
           {
             tool: 'HandlerRepository',
@@ -8268,7 +8348,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Run a class or report, profiler traces and short dumps.',
         group: 'runtime-trace',
-        head: '# Runs, profiler traces and dumps\n\nRun a class that implements `if_oo_adt_classrun` (its console output comes back) or a report: the\nrun without a profiler id runs it plainly, a run with the profiler id a schedule answered is traced.\nA trace is read in views (hit list, statements, database accesses), each ranked.\n\nWhen something failed: the short dumps are listed, and one is read by its id.\n\nPitfalls: a run executes code on the system.\n',
+        head: '# Runs, profiler traces and dumps\n\nRun a class that implements `if_oo_adt_classrun` (its console output comes back) or a report: the\nrun without a profiler id runs it plainly, a run with the profiler id a schedule answered is traced.\nA trace is read in views (hit list, statements, database accesses), each ranked.\n\nWhen something failed: the short dumps are listed, and one is read by its id. `HandlerGet` with object_type\nAPPLICATION_LOG reads the application logs (SLG1) a run wrote: each header and its messages, with their texts\nin a language asked for; a log it cannot decode is named first. Where a selection may hold many logs, list\nthe headers first.\n\nPitfalls: a run executes code on the system.\n',
         extras: [],
         entries: [
           { tool: 'HandlerProfileRun' },
@@ -8276,6 +8356,11 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerProfileList' },
           { tool: 'HandlerProfileView' },
           { tool: 'HandlerFeed' },
+          {
+            tool: 'HandlerGet',
+            field: 'object_type',
+            values: ['APPLICATION_LOG'],
+          },
         ],
       },
       {
@@ -8864,7 +8949,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround/logs',
         description:
-          'Workaround: Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC.',
+          'Workaround: Read application log messages (SLG1) and background job logs (SM37): each step names the tool, the tables or the helper class that reads it.',
         title: 'Read application logs and job logs',
         requires: [
           {
@@ -8875,12 +8960,33 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
         steps: [
           {
-            text: 'Application log messages (SLG1) are stored compressed in a cluster, which the application log function modules read. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
+            text: 'Application logs (SLG1): the headers are rows of BALHDR (by object, subobject, external number, program, user and date), the messages a cluster in BALDAT. The application-log read selects the logs and decodes the messages itself, their texts from T100 in a language asked for; a log it cannot decode is named first with the reason. List the headers first (messages false) when a selection may hold many logs.',
+            needs: [
+              {
+                kind: 'tool',
+                name: '`HandlerGet` `APPLICATION_LOG`',
+                tool: 'HandlerGet',
+                value: 'APPLICATION_LOG',
+              },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: 'Where the application-log read is not served, a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
             needs: [
               {
                 kind: 'workaround',
                 name: '`mcp-abap://guide/workaround/helper-class`',
                 page: 'helper-class',
+              },
+            ],
+            unless: [
+              {
+                kind: 'tool',
+                name: '`HandlerGet` `APPLICATION_LOG`',
+                tool: 'HandlerGet',
+                value: 'APPLICATION_LOG',
               },
             ],
             callable: true,
@@ -8890,7 +8996,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end:',
+            text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end, where the application-log read is not served:',
             needs: [
               {
                 kind: 'script',
@@ -9348,6 +9454,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerGet', value: 'STYLE' },
           { tool: 'HandlerGet', value: 'STANDARD_TEXT' },
           { tool: 'HandlerGet', value: 'LONG_TEXT' },
+          { tool: 'HandlerGet', value: 'APPLICATION_LOG' },
+          { tool: 'HandlerGet', value: 'PROGRAM_VARIANT' },
           { tool: 'HandlerGet', value: 'FUNCTION_GROUP_TEXT_ELEMENTS' },
           { tool: 'HandlerGetPartial', value: 'CLASS' },
           { tool: 'HandlerGet', value: 'CLASS' },
@@ -10791,6 +10899,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         calls: [
           { tool: 'HandlerFeed', value: 'list' },
           { tool: 'HandlerFeed', value: 'view' },
+          { tool: 'HandlerGet', value: 'APPLICATION_LOG' },
+          { tool: 'HandlerGet', value: 'PROGRAM_VARIANT' },
           { tool: 'HandlerSystem', value: 'search_object' },
           { tool: 'HandlerGetPartial', value: 'CLASS' },
           { tool: 'HandlerGet', value: 'CLASS' },
@@ -11725,6 +11835,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           'rap',
           'package',
           'transport',
+          'runtime-trace',
         ],
         actions: ['read'],
         objects: [
@@ -11745,6 +11856,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           'rap',
           'package',
           'transport',
+          'log',
         ],
         objectsByType: {
           CLASS: 'class',
@@ -11760,6 +11872,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           PROGRAM: 'program',
           INCLUDE: 'include',
           PROGRAM_TEXT_ELEMENTS: 'program',
+          PROGRAM_VARIANT: 'program',
           FUNCTION_GROUP: 'function',
           FUNCTION_MODULE: 'function',
           FUNCTION_INCLUDE: 'function',
@@ -11786,6 +11899,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           SERVICE_BINDING: 'rap',
           PACKAGE: 'package',
           TRANSPORT: 'transport',
+          APPLICATION_LOG: 'log',
         },
         groupAdvice: {
           'class-interface': [
@@ -13005,7 +13119,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       HandlerProfileRun: {
         groups: ['runtime-trace'],
         actions: ['run', 'trace'],
-        objects: ['class', 'program'],
+        objects: ['class', 'program', 'log'],
         advice: [
           {
             text: 'Runs plainly without `profiler_id`; a class must implement `if_oo_adt_classrun`.',
@@ -13032,19 +13146,19 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       HandlerProfileSchedule: {
         groups: ['runtime-trace'],
         actions: ['trace'],
-        objects: ['class', 'program'],
+        objects: ['class', 'program', 'log'],
       },
       HandlerProfileList: {
         groups: ['runtime-trace'],
         actions: ['trace'],
-        objects: ['class', 'program'],
+        objects: ['class', 'program', 'log'],
         call: "mcp.call('HandlerProfileList', {})",
         examples: [{ text: '{}', arguments: [] }],
       },
       HandlerProfileView: {
         groups: ['runtime-trace'],
         actions: ['trace'],
-        objects: ['class', 'program'],
+        objects: ['class', 'program', 'log'],
         call: "mcp.call('HandlerProfileView', { trace_id_or_uri: '<trace id>', view: 'hitlist' })",
         examples: [
           {
@@ -13059,7 +13173,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       HandlerFeed: {
         groups: ['runtime-trace'],
         actions: ['read', 'log'],
-        objects: ['class', 'program'],
+        objects: ['class', 'program', 'log'],
         advice: [
           {
             text: 'Serves short dumps, system messages and SAP Gateway errors: filter by user, object and time to keep the page small. `view` reads one dump or Gateway error by the link of its list entry.',
@@ -13666,7 +13780,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-logs',
         description:
-          "Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC. Step by step, with this server's tools.",
+          "Read application log messages (SLG1) and background job logs (SM37): each step names the tool, the tables or the helper class that reads it. Step by step, with this server's tools.",
         lead: 'The use case "Read application logs and job logs", for ',
         group: 'workaround',
         subgroup: 'tools',
@@ -13682,12 +13796,33 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           ],
           steps: [
             {
-              text: 'Application log messages (SLG1) are stored compressed in a cluster, which the application log function modules read. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
+              text: 'Application logs (SLG1): the headers are rows of BALHDR (by object, subobject, external number, program, user and date), the messages a cluster in BALDAT. The application-log read selects the logs and decodes the messages itself, their texts from T100 in a language asked for; a log it cannot decode is named first with the reason. List the headers first (messages false) when a selection may hold many logs.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerGet` `APPLICATION_LOG`',
+                  tool: 'HandlerGet',
+                  value: 'APPLICATION_LOG',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'Where the application-log read is not served, a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
               needs: [
                 {
                   kind: 'workaround',
                   name: '`mcp-abap://guide/workaround/helper-class`',
                   page: 'helper-class',
+                },
+              ],
+              unless: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerGet` `APPLICATION_LOG`',
+                  tool: 'HandlerGet',
+                  value: 'APPLICATION_LOG',
                 },
               ],
               callable: true,
@@ -13697,7 +13832,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end:',
+              text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end, where the application-log read is not served:',
               needs: [
                 {
                   kind: 'script',
@@ -14530,7 +14665,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-logs-script',
         description:
-          'Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC. One run of the library script read-application-logs.js.',
+          'Read application log messages (SLG1) and background job logs (SM37): each step names the tool, the tables or the helper class that reads it. One run of the library script read-application-logs.js.',
         lead: 'The use case "Read application logs and job logs", for ',
         group: 'workaround',
         subgroup: 'scripts',
@@ -14546,12 +14681,33 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           ],
           steps: [
             {
-              text: 'Application log messages (SLG1) are stored compressed in a cluster, which the application log function modules read. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
+              text: 'Application logs (SLG1): the headers are rows of BALHDR (by object, subobject, external number, program, user and date), the messages a cluster in BALDAT. The application-log read selects the logs and decodes the messages itself, their texts from T100 in a language asked for; a log it cannot decode is named first with the reason. List the headers first (messages false) when a selection may hold many logs.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerGet` `APPLICATION_LOG`',
+                  tool: 'HandlerGet',
+                  value: 'APPLICATION_LOG',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'Where the application-log read is not served, a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
               needs: [
                 {
                   kind: 'workaround',
                   name: '`mcp-abap://guide/workaround/helper-class`',
                   page: 'helper-class',
+                },
+              ],
+              unless: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerGet` `APPLICATION_LOG`',
+                  tool: 'HandlerGet',
+                  value: 'APPLICATION_LOG',
                 },
               ],
               callable: true,
@@ -14561,7 +14717,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end:',
+              text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end, where the application-log read is not served:',
               needs: [
                 {
                   kind: 'script',

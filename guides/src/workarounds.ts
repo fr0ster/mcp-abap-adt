@@ -30,6 +30,7 @@
 import type { Page } from './pages.js';
 import {
   ACTIVATE_CLASS,
+  APPLICATION_LOG,
   CREATE_CLASS,
   DELETE_CLASS,
   DUMPS,
@@ -187,19 +188,24 @@ export const WORKAROUNDS: readonly Page[] = [
     name: 'logs',
     title: 'Read application logs and job logs',
     summary:
-      'Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC.',
+      'Read application log messages (SLG1) and background job logs (SM37): each step names the tool, the tables or the helper class that reads it.',
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: 'Application log messages (SLG1) are stored compressed in a cluster, which the application log function modules read. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
+        text: 'Application logs (SLG1): the headers are rows of BALHDR (by object, subobject, external number, program, user and date), the messages a cluster in BALDAT. The application-log read selects the logs and decodes the messages itself, their texts from T100 in a language asked for; a log it cannot decode is named first with the reason. List the headers first (messages false) when a selection may hold many logs.',
+        needs: [APPLICATION_LOG],
+      },
+      {
+        text: 'Where the application-log read is not served, a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
         needs: [HELPER_CLASS],
+        unless: [APPLICATION_LOG],
       },
       {
         text: "Background jobs (SM37): the jobs are rows of TBTCO; a job's log, where SAP keeps it in its tables, is rows of the job log table TBTCO-JOBLOG names (DB<n>: TBTCJOBLOG<n>), each text built from T100. A log in TemSe, and the rest of job management (status, spool, start, cancel, deschedule, delete, copy), go through the XBP interface over RFC (BAPI_XBP_JOB_*, a logon with BAPI_XMI_LOGON where the system answers XM/028).",
         facts: true,
       },
       {
-        text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end:',
+        text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end, where the application-log read is not served:',
         needs: [READ_APPLICATION_LOGS],
       },
       {

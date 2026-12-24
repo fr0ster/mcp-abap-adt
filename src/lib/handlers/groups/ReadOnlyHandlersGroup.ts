@@ -216,9 +216,17 @@ import {
   handleGetStructuresList,
 } from '../../../handlers/structure/readonly/handleGetStructuresList';
 import {
+  TOOL_DEFINITION as GetApplicationLog_Tool,
+  handleGetApplicationLog,
+} from '../../../handlers/system/readonly/handleGetApplicationLog';
+import {
   TOOL_DEFINITION as GetLongText_Tool,
   handleGetLongText,
 } from '../../../handlers/system/readonly/handleGetLongText';
+import {
+  TOOL_DEFINITION as GetProgramVariant_Tool,
+  handleGetProgramVariant,
+} from '../../../handlers/system/readonly/handleGetProgramVariant';
 import {
   TOOL_DEFINITION as CheckTable_Tool,
   handleCheckTable,
@@ -329,6 +337,9 @@ export class ReadOnlyHandlersGroup extends BaseHandlerGroup {
       defineTool(GetTypeGroup_Tool, handleGetTypeGroup),
       // SAPscript texts: no data tool, every text object (owner, 2026-12-24).
       defineTool(GetLongText_Tool, handleGetLongText),
+      // Application logs: no data tool, support data (owner's rule for long texts, 2026-12-24).
+      defineTool(GetApplicationLog_Tool, handleGetApplicationLog),
+      defineTool(GetProgramVariant_Tool, handleGetProgramVariant),
       defineTool(GetEnhancements_Tool, handleGetEnhancements),
       defineTool(GetEnhancementSpot_Tool, handleGetEnhancementSpot),
       defineTool(GetEnhancementImpl_Tool, handleGetEnhancementImpl),

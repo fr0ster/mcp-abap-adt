@@ -133,6 +133,18 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
+        tool: 'GetApplicationLog',
+        args: { object: 'ZDEMO', date_from: '20260101', language: 'E' },
+        when: 'the application logs it writes (SLG1), on premise where the free-style data preview is served',
+        system: 'onprem',
+      },
+      {
+        tool: 'GetProgramVariant',
+        args: { program: 'ZDEMO', language: 'E' },
+        when: "a program's variants, the values it is run with, on premise where the free-style data preview is served",
+        system: 'onprem',
+      },
+      {
         tool: 'GetSourcePart',
         args: {
           object_type: CLASS,
@@ -417,6 +429,27 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           text_name: '0000000001',
         },
         when: 'a SAPscript form or text, on premise where the free-style data preview is served',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'APPLICATION_LOG',
+          log_object: 'ZDEMO',
+          log_date_from: '20260101',
+          log_language: 'E',
+        },
+        when: 'the application logs it writes (SLG1), on premise where the free-style data preview is served',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'PROGRAM_VARIANT',
+          program_name: 'ZDEMO',
+          variant_language: 'E',
+        },
+        when: "a program's variants, the values it is run with, on premise where the free-style data preview is served",
         system: 'onprem',
       },
       {

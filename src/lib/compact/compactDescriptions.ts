@@ -82,6 +82,8 @@ const TYPE_WORDS: { readonly [K in CompactObjectType]: string } = {
   STYLE: 'SAPscript style',
   STANDARD_TEXT: 'standard text',
   LONG_TEXT: 'long text',
+  APPLICATION_LOG: 'application log',
+  PROGRAM_VARIANT: 'program variant',
 };
 
 /** One pair per object type: `verb` and the type in words, with its article. */
@@ -213,6 +215,9 @@ const READ_TOKENS: Tokens<ReadMember> = {
   STYLE: 'STYLE(text_name*)',
   STANDARD_TEXT: 'STANDARD_TEXT(text_name*)',
   LONG_TEXT: 'LONG_TEXT(text_object*, text_name*)',
+  APPLICATION_LOG:
+    'APPLICATION_LOG(log_object* or log_number*; or log_subobject, log_external_id, log_program, log_transaction, log_user, log_date_from, log_date_to; one at least)',
+  PROGRAM_VARIANT: 'PROGRAM_VARIANT(program_name*, variant_name)',
 };
 
 /** A HandlerGet member with the arguments it takes, as the description names it. */
@@ -274,6 +279,12 @@ function readPairs(member: ReadMember): string[] {
       return [of('texts')];
     case 'LONG_TEXT':
       return ['reads the long texts of any other text object'];
+    case 'APPLICATION_LOG':
+      // Its header and messages, as GetApplicationLog answers them.
+      return ['reads application logs with their messages'];
+    case 'PROGRAM_VARIANT':
+      // Its header and values, as GetProgramVariant answers them.
+      return ["reads a program's variants with their values"];
     case 'PROGRAM_TEXT_ELEMENTS':
       return ['reads the text elements of a program in its original language'];
     default:

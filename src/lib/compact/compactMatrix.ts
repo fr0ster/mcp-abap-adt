@@ -51,4 +51,8 @@ export const COMPACT_CRUD_MATRIX: Record<
   STYLE: ['get'],
   STANDARD_TEXT: ['get'],
   LONG_TEXT: ['get'],
+  // Application logs (SLG1): headers and messages, as GetApplicationLog reads them.
+  APPLICATION_LOG: ['get'],
+  // Program variants (VARID/VARIT/VARI): headers and values, as GetProgramVariant reads them.
+  PROGRAM_VARIANT: ['get'],
 };

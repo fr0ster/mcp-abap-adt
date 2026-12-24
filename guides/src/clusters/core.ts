@@ -305,6 +305,10 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'GetSqlQuery',
     // SAPscript texts: decoded lines, nothing else reads them.
     'GetLongText',
+    // Application logs: decoded messages, nothing else reads them.
+    'GetApplicationLog',
+    // Program variants: decoded values, nothing else reads them.
+    'GetProgramVariant',
     // Creating.
     'CreateClass',
     'CreateInterface',

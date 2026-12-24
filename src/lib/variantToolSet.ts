@@ -377,6 +377,8 @@ export const TOOLS_WITHOUT_NEED: ReadonlySet<string> = new Set([
   'RuntimeGetGatewayErrorLog',
   'GetSqlQuery',
   'GetLongText',
+  'GetApplicationLog',
+  'GetProgramVariant',
   'GetWhereUsed',
   'GetObjectInfo',
   'GetInactiveObjects',

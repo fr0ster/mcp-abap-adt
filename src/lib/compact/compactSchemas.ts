@@ -615,6 +615,8 @@ const BACKGROUND_READS = [
   'MESSAGE_CLASS_MESSAGE',
   // The SAPscript text kinds, from the one mapping.
   ...LONG_TEXT_KIND_NAMES,
+  'APPLICATION_LOG',
+  'PROGRAM_VARIANT',
 ] as const;
 
 /** HandlerGet's `background`, listing the read types left. */
@@ -716,6 +718,72 @@ const GET_PROPERTIES = {
     .optional()
     .describe(
       "SAP's one-character language key (TDSPRAS) as stored. Not given: every language.",
+    ),
+  // Application logs (APPLICATION_LOG): GetApplicationLog's selection, the same read.
+  log_number: z
+    .string()
+    .optional()
+    .describe('Log number of an application log (LOGNUMBER).'),
+  log_object: z
+    .string()
+    .optional()
+    .describe('Log object (SLG0), or a pattern with * for any characters.'),
+  log_subobject: z
+    .string()
+    .optional()
+    .describe('Log subobject, or a pattern with *.'),
+  log_external_id: z
+    .string()
+    .optional()
+    .describe("A log's external ID (EXTNUMBER), or a pattern with *."),
+  log_program: z
+    .string()
+    .optional()
+    .describe('Program that wrote the log (ALPROG), or a pattern with *.'),
+  log_transaction: z
+    .string()
+    .optional()
+    .describe('Transaction code of the log (ALTCODE), or a pattern with *.'),
+  log_user: z
+    .string()
+    .optional()
+    .describe('User who wrote the log (ALUSER), or a pattern with *.'),
+  log_date_from: z
+    .string()
+    .optional()
+    .describe('Logs written on or after this date (ALDATE), YYYYMMDD.'),
+  log_date_to: z
+    .string()
+    .optional()
+    .describe('Logs written on or before this date (ALDATE), YYYYMMDD.'),
+  log_language: z
+    .string()
+    .optional()
+    .describe(
+      "SAP's one-character language key of the message texts (T100). Not given: no texts.",
+    ),
+  log_messages: z
+    .boolean()
+    .optional()
+    .describe(
+      'Default true: each log with its messages. false: the headers alone.',
+    ),
+  // Program variants (PROGRAM_VARIANT): GetProgramVariant's selection, the same read; the program is program_name.
+  variant_name: z
+    .string()
+    .optional()
+    .describe('Variant name, or a pattern with *. Not given: every variant.'),
+  variant_language: z
+    .string()
+    .optional()
+    .describe(
+      "SAP's one-character language key of the variant texts (VARIT). Not given: no texts.",
+    ),
+  variant_values: z
+    .boolean()
+    .optional()
+    .describe(
+      'Default true: each variant with its values. false: the headers alone.',
     ),
   type_group_name: z
     .string()
@@ -1022,6 +1090,25 @@ export const COMPACT_READ_TAKES = takesOf<
     STYLE: ['text_name', 'text_id', 'text_language'],
     STANDARD_TEXT: ['text_name', 'text_id', 'text_language'],
     LONG_TEXT: ['text_object', 'text_name', 'text_id', 'text_language'],
+    APPLICATION_LOG: [
+      'log_number',
+      'log_object',
+      'log_subobject',
+      'log_external_id',
+      'log_program',
+      'log_transaction',
+      'log_user',
+      'log_date_from',
+      'log_date_to',
+      'log_language',
+      'log_messages',
+    ],
+    PROGRAM_VARIANT: [
+      'program_name',
+      'variant_name',
+      'variant_language',
+      'variant_values',
+    ],
   },
 });
 

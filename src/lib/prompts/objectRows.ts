@@ -184,7 +184,11 @@ export type ONE_FAMILY_TYPES =
   | 'FORM'
   | 'STYLE'
   | 'STANDARD_TEXT'
-  | 'LONG_TEXT';
+  | 'LONG_TEXT'
+  // Application logs: one core tool (GetApplicationLog).
+  | 'APPLICATION_LOG'
+  // Program variants: one core tool (GetProgramVariant).
+  | 'PROGRAM_VARIANT';
 
 /** A type of the prompts' vocabulary. */
 export type PromptObjectType = Exclude<CompactObjectType, ONE_FAMILY_TYPES>;
@@ -530,7 +534,9 @@ function inVocabulary<T extends CompactObjectType>(
     type !== 'FORM' &&
     type !== 'STYLE' &&
     type !== 'STANDARD_TEXT' &&
-    type !== 'LONG_TEXT'
+    type !== 'LONG_TEXT' &&
+    type !== 'APPLICATION_LOG' &&
+    type !== 'PROGRAM_VARIANT'
   );
 }
 

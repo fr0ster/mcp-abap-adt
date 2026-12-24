@@ -77,32 +77,140 @@ export const TABLE_ARGUMENTS: ReadonlyMap<string, string> = new Map([
  */
 export const FIXED_TABLES: ReadonlyMap<string, readonly string[]> = new Map([
   ['GetLongText', ['STXH', 'STXL']],
+  ['GetApplicationLog', ['BALHDR', 'BALDAT', 'T100']],
+  ['GetProgramVariant', ['VARID', 'VARIT', 'VARI']],
 ]);
+
+/** The tables one argument's values read: each value with its tables. */
+export interface TypeTables {
+  readonly argument: string;
+  readonly tables: ReadonlyMap<string, readonly string[]>;
+}
 
 /**
  * The tools that read fixed tables for some values of one argument, and the
- * tables they read: `HandlerGet`'s SAPscript text types read `STXH` and
- * `STXL`, as `GetLongText` does.
+ * tables each value reads: `HandlerGet`'s SAPscript text types read `STXH`
+ * and `STXL`, as `GetLongText` does; its application logs `BALHDR`,
+ * `BALDAT` and `T100`, as `GetApplicationLog` does; its program variants
+ * `VARID`, `VARIT` and `VARI`, as `GetProgramVariant` does.
  */
-export const TYPE_TABLES: ReadonlyMap<
-  string,
-  {
-    readonly argument: string;
-    readonly values: ReadonlySet<string>;
-    readonly tables: readonly string[];
-  }
-> = new Map([
+export const TYPE_TABLES: ReadonlyMap<string, TypeTables> = new Map([
   [
     'HandlerGet',
     {
       argument: 'object_type',
-      // Every kind of SAPscript text, from the one mapping: a kind added
-      // there is checked against STXH and STXL here.
-      values: new Set<string>(LONG_TEXT_KIND_NAMES),
-      tables: ['STXH', 'STXL'],
+      tables: new Map<string, readonly string[]>([
+        // Every kind of SAPscript text, from the one mapping: a kind added
+        // there is checked against STXH and STXL here.
+        ...LONG_TEXT_KIND_NAMES.map(
+          (kind) => [kind, ['STXH', 'STXL']] as const,
+        ),
+        // The core tool's own list, so the two never differ.
+        ['APPLICATION_LOG', FIXED_TABLES.get('GetApplicationLog') ?? []],
+        ['PROGRAM_VARIANT', FIXED_TABLES.get('GetProgramVariant') ?? []],
+      ]),
     },
   ],
 ]);
+
+/**
+ * A table of a tool's fixed or type tables that the call reads only when one
+ * of its arguments says so: checked then, and only then (owner, 2026-12-24:
+ * the table lists check what the call reads).
+ */
+interface ConditionalTable {
+  readonly table: string;
+  /** Where one tool reads the table for several values of an argument: the value the condition holds for; any other value reads it whatever the call says. */
+  readonly of?: { readonly argument: string; readonly value: string };
+  readonly argument: string;
+  /** `given`: read when the argument holds a value; `unless-false`: read unless it is `false`. */
+  readonly read: 'given' | 'unless-false';
+}
+
+/** `HandlerGet`'s application logs: the type its log conditions hold for. */
+const APPLICATION_LOG_TYPE = {
+  argument: 'object_type',
+  value: 'APPLICATION_LOG',
+} as const;
+
+/** `HandlerGet`'s program variants: the type its variant conditions hold for. */
+const PROGRAM_VARIANT_TYPE = {
+  argument: 'object_type',
+  value: 'PROGRAM_VARIANT',
+} as const;
+
+/**
+ * The application-log read reads `T100` only with a language and `BALDAT`
+ * unless its messages are declined; the variant read `VARIT` only with a
+ * language and `VARI` unless its values are declined; compact `HandlerGet`
+ * the same under its own argument names.
+ */
+export const CONDITIONAL_TABLES: ReadonlyMap<
+  string,
+  readonly ConditionalTable[]
+> = new Map([
+  [
+    'GetApplicationLog',
+    [
+      { table: 'T100', argument: 'language', read: 'given' },
+      { table: 'BALDAT', argument: 'messages', read: 'unless-false' },
+    ],
+  ],
+  [
+    'GetProgramVariant',
+    [
+      { table: 'VARIT', argument: 'language', read: 'given' },
+      { table: 'VARI', argument: 'values', read: 'unless-false' },
+    ],
+  ],
+  [
+    'HandlerGet',
+    [
+      {
+        table: 'T100',
+        of: APPLICATION_LOG_TYPE,
+        argument: 'log_language',
+        read: 'given',
+      },
+      {
+        table: 'BALDAT',
+        of: APPLICATION_LOG_TYPE,
+        argument: 'log_messages',
+        read: 'unless-false',
+      },
+      {
+        table: 'VARIT',
+        of: PROGRAM_VARIANT_TYPE,
+        argument: 'variant_language',
+        read: 'given',
+      },
+      {
+        table: 'VARI',
+        of: PROGRAM_VARIANT_TYPE,
+        argument: 'variant_values',
+        read: 'unless-false',
+      },
+    ],
+  ],
+]);
+
+/** Whether the call of `tool` with `args` reads `table`: unless a condition of it says otherwise. */
+export function callReadsTable(
+  tool: string,
+  args: ToolArgs,
+  table: string,
+): boolean {
+  const condition = CONDITIONAL_TABLES.get(tool)?.find(
+    (entry) =>
+      entry.table === table &&
+      (entry.of === undefined ||
+        named(args, entry.of.argument) === entry.of.value),
+  );
+  if (condition === undefined) return true;
+  return condition.read === 'given'
+    ? named(args, condition.argument) !== undefined
+    : args[condition.argument] !== false;
+}
 
 /** The argument a fixed table is named under in a refusal. */
 export const FIXED_TABLES_ARGUMENT = 'tables read';
@@ -182,13 +290,7 @@ export interface CheckedArguments {
   /** The tables the tool reads whatever its arguments (`FIXED_TABLES`). */
   readonly fixedTables: readonly string[];
   /** The tables the tool reads for some values of one argument (`TYPE_TABLES`). */
-  readonly typeTables:
-    | {
-        readonly argument: string;
-        readonly values: ReadonlySet<string>;
-        readonly tables: readonly string[];
-      }
-    | undefined;
+  readonly typeTables: TypeTables | undefined;
   readonly dispatch: string | undefined;
   /**
    * The argument naming the object of a call whose `object_type` is
@@ -515,19 +617,19 @@ export function accessCallOf(
   const typeValue =
     typed === undefined ? undefined : named(args, typed.argument);
   const typeTables =
-    typed !== undefined &&
-    typeValue !== undefined &&
-    typed.values.has(typeValue)
-      ? typed.tables
-      : [];
+    typed === undefined || typeValue === undefined
+      ? []
+      : (typed.tables.get(typeValue) ?? []);
   const tables = [
     ...(checked.table === undefined || queries.length > 0
       ? []
       : namedValues(args, [checked.table])),
-    ...[...checked.fixedTables, ...typeTables].map((value) => ({
-      argument: FIXED_TABLES_ARGUMENT,
-      value,
-    })),
+    ...[...checked.fixedTables, ...typeTables]
+      .filter((value) => callReadsTable(tool, args, value))
+      .map((value) => ({
+        argument: FIXED_TABLES_ARGUMENT,
+        value,
+      })),
   ];
   if (
     packages.length === 0 &&

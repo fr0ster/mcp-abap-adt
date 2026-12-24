@@ -1,5 +1,5 @@
 {
-  "note": "BALDAT rows of one application log (one BLOCK) as the data preview answered them (on premise, 2026-12-24): CLUSTD as hex of the whole 512-byte field. expected: the messages BAPI_APPLICATIONLOG_GETDETAIL gave (LOGDATA: MSGNUMBER, TYPE, ID, NUMBER, V1..V4). No system name, user or host.",
+  "note": "BALDAT rows of one application log (one BLOCK) as the data preview answered them (on premise, 2026-12-24): CLUSTD as hex of the whole 512-byte field. expected: the messages BAPI_APPLICATIONLOG_GETDETAIL gave (LOGDATA: MSGNUMBER, TYPE, ID, NUMBER, V1..V4). No system name, user or host. texts_E: the MESSAGE the BAPI gave for each message in language E (T100 texts filled with the variables).",
   "table": "BALDAT",
   "relid": "AL",
   "log_handle": "3CHw7cZ17{6v}B}1swJrom",
@@ -55,5 +55,10 @@
       "V3": "WIM_ACTION",
       "V4": ""
     }
-  ]
+  ],
+  "texts_E": {
+    "000001": "Start footprint calculation for final workflows ( '1' workflows )",
+    "000002": "Footprint calculation completed",
+    "000003": "'1' entries processed (Application log '/WF/JOBS' with sub object 'WIM_ACTION')"
+  }
 }

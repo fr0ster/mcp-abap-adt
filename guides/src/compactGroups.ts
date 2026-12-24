@@ -98,6 +98,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   ],
   'program-include': [
     ...objectTools(['PROGRAM', 'INCLUDE', 'PROGRAM_TEXT_ELEMENTS']),
+    ...objectTools(['PROGRAM_VARIANT'], ['HandlerGet']),
     repository(['transaction', 'include_tree']),
     ...ENHANCEMENTS,
     ...UNIT_TESTS,
@@ -194,6 +195,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     { tool: 'HandlerProfileList' },
     { tool: 'HandlerProfileView' },
     { tool: 'HandlerFeed' },
+    ...objectTools(['APPLICATION_LOG'], ['HandlerGet']),
   ],
   'scripts-resources': [
     { tool: 'HandlerScriptRun' },

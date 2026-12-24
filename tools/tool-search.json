@@ -2070,6 +2070,40 @@
     ],
     "semantic": "Read the lines of SAPscript texts — forms, styles, standard texts and document long texts — with their headers, by kind of text or object, name or pattern."
   },
+  "GetApplicationLog": {
+    "keywords": [
+      "application log",
+      "SLG1",
+      "SLG0",
+      "BAL",
+      "log messages",
+      "BALHDR",
+      "BALDAT",
+      "log object",
+      "subobject",
+      "external number",
+      "BAPI_APPLICATIONLOG_GETDETAIL",
+      "error log"
+    ],
+    "semantic": "Read application logs (SLG1) with their messages and texts, by log object, subobject, external ID, program, user or date."
+  },
+  "GetProgramVariant": {
+    "keywords": [
+      "variant",
+      "program variant",
+      "report variant",
+      "selection variant",
+      "selection screen",
+      "VARI",
+      "VARID",
+      "VARIT",
+      "parameters",
+      "select-options",
+      "job variant",
+      "RS_VARIANT_CONTENTS"
+    ],
+    "semantic": "Read a program's selection-screen variants — each header, text and its parameter and select-option values — by program and variant name or pattern."
+  },
   "GetMainPrograms": {
     "keywords": [
       "main program",
@@ -3644,6 +3678,13 @@
   },
   "HandlerGet": {
     "keywords": [
+      "program variant",
+      "selection variant",
+      "VARI",
+      "application log",
+      "SLG1",
+      "log messages",
+      "BALHDR",
       "SAPscript form",
       "SE71",
       "form texts",
@@ -3772,7 +3813,9 @@
       "FORM": ["SAPscript form", "SE71", "form texts"],
       "STYLE": ["SAPscript style", "SE72"],
       "STANDARD_TEXT": ["standard text", "SO10", "READ_TEXT"],
-      "LONG_TEXT": ["long text", "document text", "STXH", "STXL"]
+      "LONG_TEXT": ["long text", "document text", "STXH", "STXL"],
+      "APPLICATION_LOG": ["application log", "SLG1", "BALHDR", "log messages"],
+      "PROGRAM_VARIANT": ["program variant", "selection variant", "VARI"]
     }
   },
   "HandlerGetData": {

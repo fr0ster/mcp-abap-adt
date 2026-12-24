@@ -4247,6 +4247,106 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=LONG_TEXT. It offers: source. at part"
   },
+  "onprem HandlerGet APPLICATION_LOG part=source": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646",
+        "data": "SELECT LOGNUMBER, LOG_HANDLE, OBJECT, SUBOBJECT, EXTNUMBER, ALDATE, ALTIME, ALUSER, ALTCODE, ALPROG, MSG_CNT_AL, MSG_CNT_A, MSG_CNT_E, MSG_CNT_W, MSG_CNT_I, MSG_CNT_S\r\nFROM BALHDR\r\nWHERE OBJECT = 'LOG_A'",
+        "headers": {
+          "Accept": "application/xml, application/vnd.sap.adt.datapreview.table.v1+xml",
+          "Content-Type": "text/plain; charset=utf-8"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "onprem HandlerGet APPLICATION_LOG part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "onprem HandlerGet APPLICATION_LOG part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "onprem HandlerGet APPLICATION_LOG part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "onprem HandlerGet APPLICATION_LOG part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "onprem HandlerGet APPLICATION_LOG part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "onprem HandlerGet APPLICATION_LOG part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "onprem HandlerGet APPLICATION_LOG part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "onprem HandlerGet APPLICATION_LOG part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "onprem HandlerGet APPLICATION_LOG part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "onprem HandlerGet PROGRAM_VARIANT part=source": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646",
+        "data": "SELECT VARIANT, ENAME, EDAT, ETIME, AENAME, AEDAT, AETIME, PROTECTED, ENVIRONMNT, TRANSPORT\r\nFROM VARID\r\nWHERE REPORT = 'PROG_A'",
+        "headers": {
+          "Accept": "application/xml, application/vnd.sap.adt.datapreview.table.v1+xml",
+          "Content-Type": "text/plain; charset=utf-8"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "onprem HandlerGet PROGRAM_VARIANT part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "onprem HandlerGet PROGRAM_VARIANT part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "onprem HandlerGet PROGRAM_VARIANT part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "onprem HandlerGet PROGRAM_VARIANT part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "onprem HandlerGet PROGRAM_VARIANT part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "onprem HandlerGet PROGRAM_VARIANT part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "onprem HandlerGet PROGRAM_VARIANT part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "onprem HandlerGet PROGRAM_VARIANT part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "onprem HandlerGet PROGRAM_VARIANT part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
   "onprem HandlerLock CLASS": {
     "requests": [
       {
@@ -9470,6 +9570,106 @@
   "cloud HandlerGet LONG_TEXT part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet APPLICATION_LOG part=source": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646",
+        "data": "SELECT LOGNUMBER, LOG_HANDLE, OBJECT, SUBOBJECT, EXTNUMBER, ALDATE, ALTIME, ALUSER, ALTCODE, ALPROG, MSG_CNT_AL, MSG_CNT_A, MSG_CNT_E, MSG_CNT_W, MSG_CNT_I, MSG_CNT_S\r\nFROM BALHDR\r\nWHERE OBJECT = 'LOG_A'",
+        "headers": {
+          "Accept": "application/xml, application/vnd.sap.adt.datapreview.table.v1+xml",
+          "Content-Type": "text/plain; charset=utf-8"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "cloud HandlerGet APPLICATION_LOG part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "cloud HandlerGet APPLICATION_LOG part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "cloud HandlerGet APPLICATION_LOG part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "cloud HandlerGet APPLICATION_LOG part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "cloud HandlerGet APPLICATION_LOG part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "cloud HandlerGet APPLICATION_LOG part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "cloud HandlerGet APPLICATION_LOG part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "cloud HandlerGet APPLICATION_LOG part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "cloud HandlerGet APPLICATION_LOG part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "cloud HandlerGet PROGRAM_VARIANT part=source": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646",
+        "data": "SELECT VARIANT, ENAME, EDAT, ETIME, AENAME, AEDAT, AETIME, PROTECTED, ENVIRONMNT, TRANSPORT\r\nFROM VARID\r\nWHERE REPORT = 'PROG_A'",
+        "headers": {
+          "Accept": "application/xml, application/vnd.sap.adt.datapreview.table.v1+xml",
+          "Content-Type": "text/plain; charset=utf-8"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "cloud HandlerGet PROGRAM_VARIANT part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "cloud HandlerGet PROGRAM_VARIANT part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "cloud HandlerGet PROGRAM_VARIANT part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "cloud HandlerGet PROGRAM_VARIANT part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "cloud HandlerGet PROGRAM_VARIANT part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "cloud HandlerGet PROGRAM_VARIANT part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "cloud HandlerGet PROGRAM_VARIANT part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "cloud HandlerGet PROGRAM_VARIANT part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "cloud HandlerGet PROGRAM_VARIANT part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
   },
   "cloud HandlerLock CLASS": {
     "requests": [

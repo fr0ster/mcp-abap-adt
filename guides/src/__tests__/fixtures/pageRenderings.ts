@@ -172,6 +172,8 @@
  * through HandlerGet's FORM, STYLE, STANDARD_TEXT and LONG_TEXT (owner,
  * 2026-12-24): the texts hints and workaround, GetLongText's page, the
  * tool search (HandlerGet's keywords) and every index (the hint's summary).
+ * Again when the compact texts workaround named the long-text read only
+ * where one of HandlerGet's four text types is served (review, 2026-12-24).
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -221,7 +223,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/workaround/logs':
     '40d1e51e575ae424a5c7162b45ea87fbf0addb6c657c4085900e42b81d69d5ef',
   'core library mcp-abap://guide/workaround/texts':
-    '25c2fc79a807a95010058309a1bf2df44aff3acc8b2bdf560fe84948af67b3c3',
+    'a2fdbefa58e17d429d448169187018413e17c021b8eb8d8303edbf06c6428517',
   'core library mcp-abap://guide/workaround/field-catalog':
     '9db24d8b2de45eaa2432a1ef98b7313a904cdb23b0ebc8f99c26795b09eae226',
   'core library mcp-abap://guide/workaround/transport-keys':
@@ -277,7 +279,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core alone mcp-abap://guide/workaround/logs':
     'd29415243d00ce453f7b47a03c289ae7a01071d3de794860c92d48e4936ae419',
   'core alone mcp-abap://guide/workaround/texts':
-    '73fd76bfb8fe8947a58a3be78ed2bbbbf96aa55632090baaaca750164291012b',
+    '11b08899870ca0cad432988ad2c22ccd10f2fb7476281b44c0111cc220fbe84a',
   'core alone mcp-abap://guide/workaround/field-catalog':
     '0cd2742eb226b17e4882800d88119a8ff6e352140ab3dfbf151004c636f7ee4a',
   'core alone mcp-abap://guide/workaround/transport-keys':
@@ -413,7 +415,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact library mcp-abap://guide/workaround/logs':
     'da0a243b941d899796ea1718fc9a3d22c363872fa88c5873870a0e5a018eb9ee',
   'compact library mcp-abap://guide/workaround/texts':
-    '9e9b450c96b753365d9338f9caa97d5f8721208903138c9669c183cc2f0d820d',
+    'a2fdbefa58e17d429d448169187018413e17c021b8eb8d8303edbf06c6428517',
   'compact library mcp-abap://guide/workaround/field-catalog':
     '4988347f73d4d4532ffc9344e0c3c96b1fff4b105a5cce2abcd58e65b24959dc',
   'compact library mcp-abap://guide/workaround/transport-keys':
@@ -469,7 +471,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact alone mcp-abap://guide/workaround/logs':
     '2ddfafdc691d02d449d37b5b3fb3af25274cc0642582df8de8bc725e7268b511',
   'compact alone mcp-abap://guide/workaround/texts':
-    'bdc1902dcd6a6cc97ce0f2dc60489be5d1be9988306f9292d5b0bb4d96639bcd',
+    '11b08899870ca0cad432988ad2c22ccd10f2fb7476281b44c0111cc220fbe84a',
   'compact alone mcp-abap://guide/workaround/field-catalog':
     'b2ea1c2be36fbaff98f6a1911c990499199cc3c33f025aadb01676995fd27a20',
   'compact alone mcp-abap://guide/workaround/transport-keys':
@@ -605,7 +607,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/workaround/logs':
     'e54a8a95ad6913627b505b7cc874540a65dfbda671dfec5cfdaa8014dbf784a5',
   'tiny library mcp-abap://guide/workaround/texts':
-    '56eb41139096417ac5600349a10a2631274cc2f74a6ed63020b87bf34a7a950e',
+    '9d4d3bf280a5052e89746fb7e6e203a24607ccdbeac2120c7b74ad4521b10fe4',
   'tiny library mcp-abap://guide/workaround/field-catalog':
     '67ce8328e08ec7a50e7b715cd0f6bd8356a54ce4e87bab600e11385986df28b3',
   'tiny library mcp-abap://guide/workaround/transport-keys':
@@ -1259,7 +1261,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/workaround/logs':
     'cd7a03be25ebfe1468917af98e0de054c8fa8a7317b978d63433d3e5f5cf2abe',
   'tiny alone mcp-abap://guide/workaround/texts':
-    '0abbcd320cdfbc9f4182f386d6717bf10be1f3c59e9a7854107a2bce82b6b626',
+    'a3245243ab93580d27018a6010dc96757aae1034e99919e58f4ddb7a91443e78',
   'tiny alone mcp-abap://guide/workaround/field-catalog':
     'a3bb6cd9a84520261c23462b4180b8e41455477df140ce42528edd3aea50cb37',
   'tiny alone mcp-abap://guide/workaround/transport-keys':
@@ -2721,7 +2723,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/workaround/logs':
     'e54a8a95ad6913627b505b7cc874540a65dfbda671dfec5cfdaa8014dbf784a5',
   'tiny-http library mcp-abap://guide/workaround/texts':
-    '56eb41139096417ac5600349a10a2631274cc2f74a6ed63020b87bf34a7a950e',
+    '9d4d3bf280a5052e89746fb7e6e203a24607ccdbeac2120c7b74ad4521b10fe4',
   'tiny-http library mcp-abap://guide/workaround/field-catalog':
     '67ce8328e08ec7a50e7b715cd0f6bd8356a54ce4e87bab600e11385986df28b3',
   'tiny-http library mcp-abap://guide/workaround/transport-keys':
@@ -3375,7 +3377,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/workaround/logs':
     'cd7a03be25ebfe1468917af98e0de054c8fa8a7317b978d63433d3e5f5cf2abe',
   'tiny-http alone mcp-abap://guide/workaround/texts':
-    '0abbcd320cdfbc9f4182f386d6717bf10be1f3c59e9a7854107a2bce82b6b626',
+    'a3245243ab93580d27018a6010dc96757aae1034e99919e58f4ddb7a91443e78',
   'tiny-http alone mcp-abap://guide/workaround/field-catalog':
     'a3bb6cd9a84520261c23462b4180b8e41455477df140ce42528edd3aea50cb37',
   'tiny-http alone mcp-abap://guide/workaround/transport-keys':

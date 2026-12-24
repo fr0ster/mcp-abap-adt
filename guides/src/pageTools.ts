@@ -56,9 +56,14 @@ export const DUMPS = tool('RuntimeListFeeds', 'HandlerFeed', 'list');
 /**
  * SAPscript texts read from their tables and decoded: no data tool (owner,
  * 2026-12-24). Compact reads them with `HandlerGet`, `object_type` `FORM`,
- * `STYLE`, `STANDARD_TEXT` or `LONG_TEXT`.
+ * `STYLE`, `STANDARD_TEXT` or `LONG_TEXT`: served where one of them is, so
+ * the READ_TEXT fallback stays where all four are denied or left out.
  */
-export const LONG_TEXT = tool('GetLongText', 'HandlerGet');
+export const LONG_TEXT: Link = {
+  anyOf: (['FORM', 'STYLE', 'STANDARD_TEXT', 'LONG_TEXT'] as const).map(
+    (type) => tool('GetLongText', 'HandlerGet', type),
+  ),
+};
 export const UNIT_TEST = tool('RunUnitTest', 'HandlerUnitTestRun');
 /** The chosen parts of a program's source. */
 export const PROGRAM_PART = tool(

@@ -26,6 +26,7 @@ import {
   implementationSourceDefinition,
   type LongTextType,
   longTextArgsOf,
+  ownTextType,
   spotArgsOf,
   textElementsArgsOf,
 } from './compactReadRoutes';
@@ -74,14 +75,7 @@ const longTextRead =
     }
     if (type === 'LONG_TEXT' && typeof object === 'string') {
       const upper = object.trim().toUpperCase();
-      const own =
-        upper === 'FORM'
-          ? 'FORM'
-          : upper === 'STYLE'
-            ? 'STYLE'
-            : upper === 'TEXT'
-              ? 'STANDARD_TEXT'
-              : undefined;
+      const own = ownTextType(upper);
       if (own !== undefined) {
         ctx.addIssue({
           code: 'custom',

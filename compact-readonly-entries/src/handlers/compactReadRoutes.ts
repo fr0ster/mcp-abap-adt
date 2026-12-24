@@ -130,6 +130,17 @@ export const LONG_TEXT_OBJECTS = {
 /** A SAPscript text type HandlerGet reads. */
 export type LongTextType = keyof typeof LONG_TEXT_OBJECTS;
 
+/** The type that reads `object` as its own text object, if one does (`TEXT` → `STANDARD_TEXT`). */
+export function ownTextType(object: string): LongTextType | undefined {
+  const types: readonly LongTextType[] = [
+    'FORM',
+    'STYLE',
+    'STANDARD_TEXT',
+    'LONG_TEXT',
+  ];
+  return types.find((type) => LONG_TEXT_OBJECTS[type] === object);
+}
+
 /** GetLongText's arguments of a `type` read: the text object fixed by the type, LONG_TEXT's from `text_object`. */
 export function longTextArgsOf(type: LongTextType, args: ToolArgs): ToolArgs {
   return {

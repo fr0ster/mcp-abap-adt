@@ -384,6 +384,44 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       {
         tool: 'HandlerGet',
         args: {
+          object_type: 'FORM',
+          text_name: 'ZDEMO',
+          text_id: 'DEF',
+        },
+        when: 'a SAPscript form or text, where table data may be read',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'STYLE',
+          text_name: 'ZDEMO',
+        },
+        when: 'a SAPscript form or text, where table data may be read',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'STANDARD_TEXT',
+          text_name: 'ZDEMO',
+        },
+        when: 'a SAPscript form or text, where table data may be read',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'LONG_TEXT',
+          text_object: 'VBBK',
+          text_name: '0000000001',
+        },
+        when: 'a SAPscript form or text, where table data may be read',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
           object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
           function_group_name: 'ZDEMO',
         },

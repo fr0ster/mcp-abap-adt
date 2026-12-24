@@ -1066,7 +1066,15 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           {
             text: "SAPscript texts (object, name, ID, language; TEXT and ST for a standard text, FORM with DEF and TXT for a form's definition and texts) are rows of STXH, their lines compressed in STXL. The long-text read selects them by object, name or pattern, ID and language and decodes the lines itself: each text's header and lines, a text it cannot decode named first with the reason.",
             needs: [
-              { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+              {
+                kind: 'anyOf',
+                of: [
+                  { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+                  { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+                  { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+                  { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+                ],
+              },
             ],
             callable: true,
             ownCall: true,
@@ -1092,7 +1100,15 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               },
             ],
             unless: [
-              { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+              {
+                kind: 'anyOf',
+                of: [
+                  { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+                  { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+                  { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+                  { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+                ],
+              },
             ],
             callable: true,
           },
@@ -5587,7 +5603,31 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             {
               text: "SAPscript texts (object, name, ID, language; TEXT and ST for a standard text, FORM with DEF and TXT for a form's definition and texts) are rows of STXH, their lines compressed in STXL. The long-text read selects them by object, name or pattern, ID and language and decodes the lines itself: each text's header and lines, a text it cannot decode named first with the reason.",
               needs: [
-                { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+                {
+                  kind: 'anyOf',
+                  of: [
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                  ],
+                },
               ],
               callable: true,
               ownCall: true,
@@ -5613,7 +5653,31 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 },
               ],
               unless: [
-                { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+                {
+                  kind: 'anyOf',
+                  of: [
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                  ],
+                },
               ],
               callable: true,
             },
@@ -6352,7 +6416,31 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             {
               text: "SAPscript texts (object, name, ID, language; TEXT and ST for a standard text, FORM with DEF and TXT for a form's definition and texts) are rows of STXH, their lines compressed in STXL. The long-text read selects them by object, name or pattern, ID and language and decodes the lines itself: each text's header and lines, a text it cannot decode named first with the reason.",
               needs: [
-                { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+                {
+                  kind: 'anyOf',
+                  of: [
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                  ],
+                },
               ],
               callable: true,
               ownCall: true,
@@ -6378,7 +6466,31 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 },
               ],
               unless: [
-                { kind: 'tool', name: '`GetLongText`', tool: 'GetLongText' },
+                {
+                  kind: 'anyOf',
+                  of: [
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`GetLongText`',
+                      tool: 'GetLongText',
+                    },
+                  ],
+                },
               ],
               callable: true,
             },
@@ -8542,7 +8654,37 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         steps: [
           {
             text: "SAPscript texts (object, name, ID, language; TEXT and ST for a standard text, FORM with DEF and TXT for a form's definition and texts) are rows of STXH, their lines compressed in STXL. The long-text read selects them by object, name or pattern, ID and language and decodes the lines itself: each text's header and lines, a text it cannot decode named first with the reason.",
-            needs: [{ kind: 'tool', name: '`HandlerGet`', tool: 'HandlerGet' }],
+            needs: [
+              {
+                kind: 'anyOf',
+                of: [
+                  {
+                    kind: 'tool',
+                    name: '`HandlerGet` `FORM`',
+                    tool: 'HandlerGet',
+                    value: 'FORM',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`HandlerGet` `STYLE`',
+                    tool: 'HandlerGet',
+                    value: 'STYLE',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`HandlerGet` `STANDARD_TEXT`',
+                    tool: 'HandlerGet',
+                    value: 'STANDARD_TEXT',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`HandlerGet` `LONG_TEXT`',
+                    tool: 'HandlerGet',
+                    value: 'LONG_TEXT',
+                  },
+                ],
+              },
+            ],
             callable: true,
             ownCall: true,
           },
@@ -8567,7 +8709,35 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               },
             ],
             unless: [
-              { kind: 'tool', name: '`HandlerGet`', tool: 'HandlerGet' },
+              {
+                kind: 'anyOf',
+                of: [
+                  {
+                    kind: 'tool',
+                    name: '`HandlerGet` `FORM`',
+                    tool: 'HandlerGet',
+                    value: 'FORM',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`HandlerGet` `STYLE`',
+                    tool: 'HandlerGet',
+                    value: 'STYLE',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`HandlerGet` `STANDARD_TEXT`',
+                    tool: 'HandlerGet',
+                    value: 'STANDARD_TEXT',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`HandlerGet` `LONG_TEXT`',
+                    tool: 'HandlerGet',
+                    value: 'LONG_TEXT',
+                  },
+                ],
+              },
             ],
             callable: true,
           },
@@ -8880,6 +9050,10 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { tool: 'HandlerGet', value: 'PROGRAM_TEXT_ELEMENTS' },
           { tool: 'HandlerGet', value: 'CLASS_TEXT_ELEMENTS' },
+          { tool: 'HandlerGet', value: 'FORM' },
+          { tool: 'HandlerGet', value: 'STYLE' },
+          { tool: 'HandlerGet', value: 'STANDARD_TEXT' },
+          { tool: 'HandlerGet', value: 'LONG_TEXT' },
           { tool: 'HandlerGet', value: 'FUNCTION_GROUP_TEXT_ELEMENTS' },
           { tool: 'HandlerGetPartial', value: 'CLASS' },
           { tool: 'HandlerGet', value: 'CLASS' },
@@ -13013,7 +13187,35 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             {
               text: "SAPscript texts (object, name, ID, language; TEXT and ST for a standard text, FORM with DEF and TXT for a form's definition and texts) are rows of STXH, their lines compressed in STXL. The long-text read selects them by object, name or pattern, ID and language and decodes the lines itself: each text's header and lines, a text it cannot decode named first with the reason.",
               needs: [
-                { kind: 'tool', name: '`HandlerGet`', tool: 'HandlerGet' },
+                {
+                  kind: 'anyOf',
+                  of: [
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `FORM`',
+                      tool: 'HandlerGet',
+                      value: 'FORM',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `STYLE`',
+                      tool: 'HandlerGet',
+                      value: 'STYLE',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `STANDARD_TEXT`',
+                      tool: 'HandlerGet',
+                      value: 'STANDARD_TEXT',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `LONG_TEXT`',
+                      tool: 'HandlerGet',
+                      value: 'LONG_TEXT',
+                    },
+                  ],
+                },
               ],
               callable: true,
               ownCall: true,
@@ -13039,7 +13241,35 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 },
               ],
               unless: [
-                { kind: 'tool', name: '`HandlerGet`', tool: 'HandlerGet' },
+                {
+                  kind: 'anyOf',
+                  of: [
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `FORM`',
+                      tool: 'HandlerGet',
+                      value: 'FORM',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `STYLE`',
+                      tool: 'HandlerGet',
+                      value: 'STYLE',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `STANDARD_TEXT`',
+                      tool: 'HandlerGet',
+                      value: 'STANDARD_TEXT',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `LONG_TEXT`',
+                      tool: 'HandlerGet',
+                      value: 'LONG_TEXT',
+                    },
+                  ],
+                },
               ],
               callable: true,
             },
@@ -13831,7 +14061,35 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             {
               text: "SAPscript texts (object, name, ID, language; TEXT and ST for a standard text, FORM with DEF and TXT for a form's definition and texts) are rows of STXH, their lines compressed in STXL. The long-text read selects them by object, name or pattern, ID and language and decodes the lines itself: each text's header and lines, a text it cannot decode named first with the reason.",
               needs: [
-                { kind: 'tool', name: '`HandlerGet`', tool: 'HandlerGet' },
+                {
+                  kind: 'anyOf',
+                  of: [
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `FORM`',
+                      tool: 'HandlerGet',
+                      value: 'FORM',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `STYLE`',
+                      tool: 'HandlerGet',
+                      value: 'STYLE',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `STANDARD_TEXT`',
+                      tool: 'HandlerGet',
+                      value: 'STANDARD_TEXT',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `LONG_TEXT`',
+                      tool: 'HandlerGet',
+                      value: 'LONG_TEXT',
+                    },
+                  ],
+                },
               ],
               callable: true,
               ownCall: true,
@@ -13857,7 +14115,35 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 },
               ],
               unless: [
-                { kind: 'tool', name: '`HandlerGet`', tool: 'HandlerGet' },
+                {
+                  kind: 'anyOf',
+                  of: [
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `FORM`',
+                      tool: 'HandlerGet',
+                      value: 'FORM',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `STYLE`',
+                      tool: 'HandlerGet',
+                      value: 'STYLE',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `STANDARD_TEXT`',
+                      tool: 'HandlerGet',
+                      value: 'STANDARD_TEXT',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`HandlerGet` `LONG_TEXT`',
+                      tool: 'HandlerGet',
+                      value: 'LONG_TEXT',
+                    },
+                  ],
+                },
               ],
               callable: true,
             },

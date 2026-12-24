@@ -852,7 +852,8 @@ for (const transportName of [
         // FindGuide, ReadGuide, FindTool and FindScript (26.6.0): four more.
         // GetDdicFields (26.6.0): one more.
         // The eleven granular reads (26.6.0): eleven more.
-        assert.equal(full.tools.length, onStdio || onHttp ? 321 : 319);
+        // GetLongText, no data tool (owner, 2026-12-24): one more.
+        assert.equal(full.tools.length, onStdio || onHttp ? 322 : 320);
         {
           const actual = full.tools;
           for (const expected of [
@@ -889,7 +890,8 @@ for (const transportName of [
         // FindGuide, ReadGuide, FindTool and FindScript (26.6.0): four more.
         // GetDdicFields (26.6.0): one more.
         // The eleven granular reads (26.6.0): eleven more.
-        assert.equal(fullRo.tools.length, 204);
+        // GetLongText, no data tool (owner, 2026-12-24): one more.
+        assert.equal(fullRo.tools.length, 205);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',

@@ -28,7 +28,10 @@ import {
   accessCallOf,
   checkedArgumentsOf,
 } from '../../lib/access/checkedArguments';
-import { requestsAndTables } from '../../lib/access/listedAccessChecks';
+import {
+  listedAccessChecks,
+  requestsAndTables,
+} from '../../lib/access/listedAccessChecks';
 import { resetProcessLatchForTests } from '../../lib/activeTools';
 import { capabilityNotServedWords } from '../../lib/capabilities/capabilityCheck';
 import { schemaOn } from '../../lib/handlers';
@@ -407,4 +410,87 @@ describe('compact HandlerGet reads SAPscript texts as GetLongText does', () => {
     });
     assert.deepEqual(program?.tables.map((t) => t.value) ?? [], []);
   });
+});
+
+describe('on the server, compact HandlerGet sends no text read the table lists or the system refuse', () => {
+  afterEach(() => {
+    mock.restoreAll();
+    resetProcessLatchForTests();
+  });
+
+  const NO_FREESTYLE =
+    '<?xml version="1.0" encoding="utf-8"?><app:service xmlns:app="http://www.w3.org/2007/app" xmlns:atom="http://www.w3.org/2005/Atom"><app:workspace><atom:title>Data Preview</atom:title><app:collection href="/sap/bc/adt/datapreview/ddic"/></app:workspace></app:service>';
+  const CALLS = [
+    { object_type: 'FORM', text_name: 'ANY' },
+    { object_type: 'STYLE', text_name: 'ANY' },
+    { object_type: 'STANDARD_TEXT', text_name: 'ANY' },
+    { object_type: 'LONG_TEXT', text_object: 'VBBK', text_name: 'ANY' },
+  ] as const;
+  const textOf = (answer: { content?: Array<{ text?: string }> }) =>
+    (answer.content ?? []).map((p) => p.text ?? '').join('\n');
+
+  for (const call of CALLS) {
+    it(`${call.object_type}: a denied STXL refuses it, nothing sent to the preview`, async () => {
+      process.env.SAP_SYSTEM_TYPE = 'onprem';
+      const sent: InnerRequest[] = [];
+      const s = await batchStand({
+        tools: ['HandlerGet'],
+        accessChecks: listedAccessChecks({
+          deniedTables: [parseTableEntry('STXL', 'denied-tables')],
+        }),
+        part: (inner) => {
+          sent.push(inner);
+          return { status: 200, body: '' };
+        },
+      });
+      const answer = await s.call('HandlerGet', { part: 'source', ...call });
+      assert.equal(answer.isError, true, textOf(answer));
+      assert.ok(textOf(answer).includes('STXL'), textOf(answer));
+      assert.equal(
+        sent.some((r) => r.url.startsWith(FREESTYLE)) ||
+          s.built
+            .flatMap((fake) => fake.envelopes)
+            .some((e) => e.parts.some((p) => p.url.startsWith(FREESTYLE))),
+        false,
+      );
+      await s.close();
+    });
+
+    it(`${call.object_type}: refused in the capability's words where the free-style read is not served, nothing sent`, async () => {
+      process.env.SAP_SYSTEM_TYPE = 'onprem';
+      const sent: InnerRequest[] = [];
+      const s = await batchStand({
+        tools: ['HandlerGet'],
+        part: (inner) => {
+          if (inner.url.startsWith('/sap/bc/adt/discovery')) {
+            return { status: 200, body: NO_FREESTYLE };
+          }
+          sent.push(inner);
+          return { status: 200, body: '' };
+        },
+      });
+      const args = { part: 'source', ...call };
+      // The first call logs on and reads the discovery; the second sees the map.
+      await s.call('HandlerGet', args);
+      sent.length = 0;
+      const before = s.built.flatMap((fake) => fake.envelopes).length;
+      const answer = await s.call('HandlerGet', args);
+      assert.equal(answer.isError, true);
+      assert.ok(
+        textOf(answer).includes(
+          capabilityNotServedWords('datapreview/freestyle'),
+        ),
+        textOf(answer),
+      );
+      assert.equal(
+        sent.some((r) => r.url.startsWith(FREESTYLE)) ||
+          s.built
+            .flatMap((fake) => fake.envelopes)
+            .slice(before)
+            .some((e) => e.parts.some((p) => p.url.startsWith(FREESTYLE))),
+        false,
+      );
+      await s.close();
+    });
+  }
 });

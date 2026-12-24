@@ -612,6 +612,10 @@ const BACKGROUND_READS = [
   'ENHANCEMENT_SPOT',
   'MESSAGE_CLASS',
   'MESSAGE_CLASS_MESSAGE',
+  'FORM',
+  'STYLE',
+  'STANDARD_TEXT',
+  'LONG_TEXT',
 ] as const;
 
 /** HandlerGet's `background`, listing the read types left. */

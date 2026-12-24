@@ -155,8 +155,8 @@ describe("lib's read and write handler barrels", () => {
     // The message class's and one message's, for `HandlerGet` (111).
     // An enhancement implementation's metadata, for `HandlerGet` (112).
     // The Gateway error log's read, for `HandlerFeed` `view` of a Gateway
-    // error (113). 26.6.0: the long-text read, for `HandlerGetData` with
-    // `text_object` (114).
+    // error (113). 26.6.0: the long-text read, for `HandlerGet` `FORM`,
+    // `STYLE`, `STANDARD_TEXT` and `LONG_TEXT` (114).
     assert.equal(read.length, 114);
     // 78 handlers plus TYPE_TO_FAMILY, the activation family map. 15.0.0
     // added the eight unit-test tools per carrier (report, function group,

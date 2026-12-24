@@ -1007,7 +1007,7 @@ lines from `STXL`, whose compressed cluster it decodes itself; a text it cannot 
 first, with its key and the reason — but it is no data tool: it is listed without the flag, every
 text object included; `STXH` and `STXL` stay under `--denied-tables` / `--allowed-tables`.
 From 24.0.0 every binary, under either set, over stdio and Streamable HTTP,
-leaves them out unless it is started with the flag, in any of its three forms (the CLI
+leaves the data tools out unless it is started with the flag, in any of its three forms (the CLI
 wins over the environment, which wins over the configuration file):
 
 - `--enable-data-tools` (or `--enable-data-tools=false`),

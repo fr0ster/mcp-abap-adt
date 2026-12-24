@@ -227,6 +227,7 @@ const READING_USE_CASES = [
 ];
 const CHANGING_USE_CASES = [
   'development-write-code',
+  'development-implement-badi',
   'development-build-data-model',
   'development-build-service',
   'development-fix-findings',
@@ -234,6 +235,17 @@ const CHANGING_USE_CASES = [
   'development-restore-version',
   'development-delete-objects',
   'development-use-abapgit',
+];
+/**
+ * The development use cases split from write-code (owner, 2026-12-24) whose
+ * changes are programs and includes: listed on premise alone.
+ */
+const ON_PREMISE_CHANGING_USE_CASES = [
+  'development-build-alv-report',
+  'development-modify-standard',
+  'development-build-pdf-form',
+  'development-change-sapscript-form',
+  'development-user-exit',
 ];
 /** Those of the user's own work, which need no tool of the system. */
 const OWN_WORK = [
@@ -250,6 +262,7 @@ function useCasePrompts(kind: string, system: System): readonly string[] {
   return [
     ...READING_USE_CASES,
     ...(changes ? CHANGING_USE_CASES : []),
+    ...(changes && system === 'onprem' ? ON_PREMISE_CHANGING_USE_CASES : []),
     ...OWN_WORK,
   ];
 }
@@ -305,6 +318,9 @@ const TINY_LINE =
 
 /** The per-script prompts of the library scripts added since the record. */
 const ADDED_SCRIPT_PROMPTS = ['analysis-code-facts'];
+
+/** The per-script prompts added since the record whose script runs on premise alone (2026-12-24). */
+const ADDED_ON_PREMISE_SCRIPT_PROMPTS = ['analysis-read-sapscript-form'];
 
 /**
  * The composing scripts' prompts added since the record (2026-12-21): listed
@@ -370,6 +386,9 @@ function former(kind: string, transport: Transport, system: System): Names {
     prompts: joined(
       prompts,
       prompts.includes('analysis-corpus') ? ADDED_SCRIPT_PROMPTS : [],
+      prompts.includes('analysis-corpus') && system === 'onprem'
+        ? ADDED_ON_PREMISE_SCRIPT_PROMPTS
+        : [],
       prompts.includes('analysis-explain-development-script')
         ? ADDED_COMPOSING_PROMPTS
         : [],

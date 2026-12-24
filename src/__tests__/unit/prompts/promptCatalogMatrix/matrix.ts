@@ -173,6 +173,7 @@ const PER_SCRIPT = [
   'analysis-code-facts',
   'analysis-excerpt',
   'analysis-classes',
+  'analysis-read-sapscript-form',
 ];
 
 const SCRIPTS_NAMES = [

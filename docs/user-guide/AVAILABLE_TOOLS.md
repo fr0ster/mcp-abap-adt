@@ -2413,7 +2413,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getprogramvariant-read-only-system"></a>
 #### GetProgramVariant (Read-Only / System)
-**Description:** [read-only] Reads a program's selection-screen variants — each header and its parameter and select-option values; what it cannot decode comes first, with the reason.
+**Description:** [read-only] Reads a program's selection-screen variants — each header and its parameter and select-option values; undecodable values come first, with the reason.
 
 **Source:** `src/handlers/system/readonly/handleGetProgramVariant.ts`
 

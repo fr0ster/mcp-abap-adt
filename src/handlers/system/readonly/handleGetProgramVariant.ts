@@ -77,7 +77,7 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      "Reads a program's selection-screen variants — each header and its parameter and select-option values; what it cannot decode comes first, with the reason.",
+      "Reads a program's selection-screen variants — each header and its parameter and select-option values; undecodable values come first, with the reason.",
     ),
   }),
   inputSchema: z.object({

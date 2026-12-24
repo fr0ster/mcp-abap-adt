@@ -14,6 +14,10 @@
  *   paragraph the definition names is answered, as many elements and
  *   INCLUDEs as the texts hold, each INCLUDE with a state; the package is
  *   TADIR's; nothing unread; compact answers the same as core;
+ * - the recorded long-text fixture's form, where STXH holds it: by value,
+ *   as the bench case states it — its windows with type and default
+ *   paragraph, its page, the main window's elements and its one INCLUDE,
+ *   whose state follows from STXH read here; nothing unparsed;
  * - without it: the same form, the package named unread first with how to
  *   get it.
  *
@@ -25,7 +29,8 @@
  */
 
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
+import { longTextFixture } from '../../helpers/longTextPreview';
 import { liveSuite } from '../helpers/live';
 import { skipRunningTest } from '../helpers/runningTest';
 import { member } from './ownObjects';
@@ -152,6 +157,13 @@ const facts = once(async (): Promise<Facts | undefined> => {
   }
 });
 
+/** A core server with the SQL read, for the direct reads beside a compact run; closed at the end of the file. */
+let reader: ScriptServer | undefined;
+async function coreReader(): Promise<ScriptServer> {
+  reader ??= await startScriptServer('core', ROUTE_FLAGS.sql);
+  return reader;
+}
+
 /** What one run answered: its summary and its data, read back where the run placed it. */
 interface Ran {
   readonly summary: unknown;
@@ -202,6 +214,40 @@ function names(summary: unknown, list: string): string[] {
   return items.map((each) => String(member(each, 'name') ?? each));
 }
 
+/**
+ * The form of the recorded long-text fixture, as the bench case states it
+ * (by value, not counted by this file; read once on the system with
+ * GetLongText, 2026-12-24): its description, its windows with type and default
+ * paragraph, its page, the main window's elements and its one INCLUDE.
+ */
+const RECORDED_FORM = longTextFixture('FORM_ZSK_INVOICE_SS_DEF_E.json').key
+  .TDNAME;
+const EXPECTED = {
+  description: 'Invoice Form',
+  language: 'E',
+  pages: [{ name: 'PAGE1', next: 'PAGE1', description: 'New Page' }],
+  windows: [
+    ['ADDRESS', 'VAR', 'AD'],
+    ['CL_INFO', 'VAR', 'CN'],
+    ['DATE', 'VAR', 'AD'],
+    ['D_ADDR', 'VAR', 'DA'],
+    ['FOOTER', 'VAR', 'FT'],
+    ['INVOICE', 'VAR', 'IN'],
+    ['ITEMS', 'VAR', undefined],
+    ['LOGO', 'VAR', undefined],
+    ['MAIN', 'MAIN', 'HD'],
+    ['ON_BEH', 'VAR', 'DA'],
+  ],
+  main: ['HD', 'IB', 'TH', 'TD', 'TL'],
+  include: {
+    window: 'LOGO',
+    element: '',
+    name: 'ZHEX-MACRO-BCOL',
+    object: 'TEXT',
+    id: 'ST',
+  },
+};
+
 const answers = new Map<Binary, Ran>();
 
 function cases(binary: Binary): void {
@@ -243,12 +289,83 @@ function cases(binary: Binary): void {
       assert.equal(includes.length, want.includes);
       for (const include of includes) {
         assert.ok(
-          ['read', 'not-in-system', 'name-at-run-time', 'unread'].includes(
-            String(member(include, 'state')),
-          ),
+          [
+            'read',
+            'not-in-language',
+            'not-in-system',
+            'filled-at-run-time',
+            'unread',
+          ].includes(String(member(include, 'state'))),
           JSON.stringify(include),
         );
       }
+    } finally {
+      await closeScriptServer(started);
+    }
+  });
+
+  it('the recorded form, by value: windows, page, main elements and its INCLUDE as the bench states them', async () => {
+    if (!scriptRunsHere()) return;
+    const want = await facts();
+    if (want === undefined) {
+      skipRunningTest(NO_SQL);
+      return;
+    }
+    const started = await startScriptServer(binary, ROUTE_FLAGS.sql);
+    try {
+      const held = await sqlRows(
+        started.binary === 'core' ? started : await coreReader(),
+        `SELECT tdname FROM stxh WHERE tdobject = 'FORM' AND tdname = '${RECORDED_FORM}' AND tdid = 'DEF'`,
+      );
+      if (held.length === 0) {
+        skipRunningTest(
+          `STXH holds no form ${RECORDED_FORM} here: the by-value case is not run`,
+        );
+        return;
+      }
+      const included = await sqlRows(
+        started.binary === 'core' ? started : await coreReader(),
+        `SELECT tdspras FROM stxh WHERE tdobject = '${EXPECTED.include.object}' AND tdname = '${EXPECTED.include.name}' AND tdid = '${EXPECTED.include.id}'`,
+      );
+      const { summary, data } = await ran(
+        started,
+        'recorded form',
+        RECORDED_FORM,
+      );
+      const form = member(summary, 'form');
+      assert.equal(member(form, 'description'), EXPECTED.description);
+      assert.equal(member(form, 'language'), EXPECTED.language);
+      assert.deepEqual(member(summary, 'pages'), EXPECTED.pages);
+      const windows = member(summary, 'windows');
+      assert.ok(Array.isArray(windows));
+      assert.deepEqual(
+        windows.map((each) => [
+          member(each, 'name'),
+          member(each, 'type'),
+          member(each, 'paragraph'),
+        ]),
+        EXPECTED.windows,
+      );
+      const main = windows.find((each) => member(each, 'name') === 'MAIN');
+      assert.deepEqual(member(main, 'elements'), EXPECTED.main);
+      const includes = member(summary, 'includes');
+      assert.ok(Array.isArray(includes));
+      assert.equal(includes.length, 1);
+      const [include] = includes;
+      for (const [key, value] of Object.entries(EXPECTED.include)) {
+        assert.equal(member(include, key), value, key);
+      }
+      // Its state from STXH, read here: absent there, it is not in the system.
+      assert.equal(
+        member(include, 'state'),
+        included.length === 0
+          ? 'not-in-system'
+          : included.some((row) => col(row, 'TDSPRAS') === EXPECTED.language)
+            ? 'read'
+            : 'not-in-language',
+      );
+      assert.equal(member(data, 'unparsed'), undefined);
+      assert.equal(member(summary, 'unparsed'), undefined);
     } finally {
       await closeScriptServer(started);
     }
@@ -281,6 +398,9 @@ function cases(binary: Binary): void {
 }
 
 liveSuite(['onprem'], 'read-sapscript-form: a SAPscript form (SE71)', () => {
+  after(async () => {
+    await closeScriptServer(reader);
+  });
   describe('core', () => cases('core'));
   describe('compact', () => cases('compact'));
   it('compact answers the same as core', () => {

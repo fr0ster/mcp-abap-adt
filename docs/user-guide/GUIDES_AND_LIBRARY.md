@@ -286,19 +286,22 @@ which holds the scripts of the workaround guides. Today `analysis` and `workarou
 ### What a script answers
 
 Each script answers what its header declares, said in its description and in its catalog block: a
-script may store resources, return a plain value, or return nothing. The analysis and workaround
-scripts shipped today store what they read in session resources and answer `stored_in` (one
-sentence: "Stored in N resources of this session; read <URI> first."), `resources` (each resource it
-wrote, `{ uri, holds }`, its URI always in the answer's text), `next` (the steps that read on:
-`{ read: <uri>, for }`, or `{ run: <script URI>, args, for }` with the arguments ready) and the data
-the next step needs — counts, the URIs a chain passes on, a workaround's route and helper class. A
-result of any size goes to a resource; no limit of ours applies. The library's unit tests check
-every run of a shipped script against its header
+script may store resources, return a plain value, or return nothing. A script returns `{ summary,
+data }`: `summary` what the task needs, `data` the rest. The run measures the answer against the
+server's threshold (`--script-answer-max-kb`): at or below it the model gets it whole; above it the
+model gets the `summary` and `data_stored`, the session resources that hold the `data`, read with
+`ReadResource`. A script stores a resource itself only for what another script reads next. The
+analysis and workaround scripts not yet reworked to that answer still store what they read in session
+resources and answer `stored_in` (one sentence: "Stored in N resources of this session; read <URI>
+first."), `resources` (each resource it wrote, `{ uri, holds }`, its URI always in the answer's
+text), `next` (the steps that read on: `{ read: <uri>, for }`, or `{ run: <script URI>, args, for }`
+with the arguments ready) and the data the next step needs — counts, the URIs a chain passes on, a
+workaround's route and helper class. The library's unit tests check every run of a shipped script against its header
 ([the library README](../../script-library/README.md#what-a-script-answers)).
 
 ### analysis
 
-Seven scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `code-facts`, `excerpt` and `impact`, each in a core and a compact version
+Nine scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `code-facts`, `excerpt`, `impact`, `classes` and `read-sapscript-form` (a SAPscript form whole and the texts it includes, answered `{ summary, data }`), each in a core and a compact version
 (the compact `corpus` reads through `HandlerGet` and `HandlerGetPartial`), and one composing script per use
 case that runs them in one run — `explain-development` and `examine-change` —, listed only where a
 script may run a script (a nesting depth of at least 1), and `write-specification`, which runs

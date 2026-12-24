@@ -117,9 +117,10 @@ runs `explain-development`, then `code-facts` on the corpus index it answered, a
 
 ## read-sapscript-form
 
-Answers: a SAPscript form whole — its header and package, pages, windows with type, default
-paragraph and placement, paragraphs, each window's elements with their lines and INCLUDEs — and the
-texts it includes, each read or named absent; in one run, `{ summary, data }`. Where the form is
+Answers: a SAPscript form whole — its header and package, settings, pages, windows with type,
+default paragraph and placement, paragraphs and character formats, each window's elements with their
+lines and INCLUDEs — and the texts it includes, each read, named absent or named as filled at print
+time; every line outside its rules is named; in one run, `{ summary, data }`. Where the form is
 used is left to the development's analysis.
 
 ## composition: write-specification, explain-development, code-facts

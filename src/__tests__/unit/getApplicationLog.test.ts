@@ -25,6 +25,7 @@ import {
 import { parseTableEntry } from '../../lib/access/accessLists';
 import {
   accessCallOf,
+  callReadsTable,
   checkedArgumentsOf,
 } from '../../lib/access/checkedArguments';
 import {
@@ -342,7 +343,7 @@ describe('GetApplicationLog reads BALHDR, BALDAT joined on the handle, then T100
     assert.deepEqual(payload.logs, []);
   });
 
-  it('a log whose decoded messages are not as many as MSG_CNT_AL: named with both counts', async () => {
+  it('a log whose messages read are not as many as MSG_CNT_AL: answered, the mismatch named first with both numbers', async () => {
     const { context } = logConnection(
       [headerRow(SMALL, { MSG_CNT_AL: '000004' })],
       dataRows(SMALL),
@@ -350,9 +351,13 @@ describe('GetApplicationLog reads BALHDR, BALDAT joined on the handle, then T100
     const payload = payloadOf(
       await handleGetApplicationLog(context, parse({ object: 'ZOBJ' })),
     );
-    assert.equal(payload.unread[0].reason, 'message-count-differs');
-    assert.deepEqual(payload.unread[0].counted, { header: 4, decoded: 3 });
-    assert.deepEqual(payload.logs, []);
+    assert.deepEqual(Object.keys(payload)[0], 'count_differs');
+    assert.equal(payload.unread, undefined);
+    const [differs] = payload.count_differs;
+    assert.equal(differs.log_number, SMALL.lognumber);
+    assert.equal(differs.header, 4);
+    assert.equal(differs.read, 3);
+    assert.equal(payload.logs[0].messages.length, 3);
   });
 
   it('a failed BALDAT read: the headers answered, the failure named first', async () => {
@@ -517,6 +522,39 @@ describe('the table lists speak for the tables GetApplicationLog reads', () => {
       ),
     });
     assert.equal(all.allowed, true);
+  });
+});
+
+describe("HandlerGet's log conditions hold for APPLICATION_LOG alone", () => {
+  it('another object type reading T100 or BALDAT is checked whatever the log arguments say', () => {
+    // Not APPLICATION_LOG: no log condition applies, the table is read.
+    for (const table of ['T100', 'BALDAT']) {
+      assert.equal(
+        callReadsTable(
+          'HandlerGet',
+          { object_type: 'FORM', log_messages: false },
+          table,
+        ),
+        true,
+        table,
+      );
+    }
+    assert.equal(
+      callReadsTable('HandlerGet', { object_type: 'FORM' }, 'T100'),
+      true,
+    );
+    // APPLICATION_LOG: T100 with a language, BALDAT unless declined.
+    const log = { object_type: 'APPLICATION_LOG', log_object: 'X' };
+    assert.equal(callReadsTable('HandlerGet', log, 'T100'), false);
+    assert.equal(
+      callReadsTable('HandlerGet', { ...log, log_language: 'E' }, 'T100'),
+      true,
+    );
+    assert.equal(
+      callReadsTable('HandlerGet', { ...log, log_messages: false }, 'BALDAT'),
+      false,
+    );
+    assert.equal(callReadsTable('HandlerGet', log, 'BALDAT'), true);
   });
 });
 

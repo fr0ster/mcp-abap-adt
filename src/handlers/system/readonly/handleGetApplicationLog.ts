@@ -347,30 +347,36 @@ export interface ApplicationLog {
 export type UnreadReason = LogMessageRefusal | HeaderRefusal;
 
 /** The refusals the header decides: its count against what is stored. */
-type HeaderRefusal = 'messages-not-stored' | 'message-count-differs';
+type HeaderRefusal = 'messages-not-stored';
 
 const HEADER_REFUSAL_WORDS: Readonly<Record<HeaderRefusal, string>> = {
   'messages-not-stored':
     'the header counts messages, but BALDAT holds no rows for this log: they were not stored or are no longer (the tables do not say which)',
-  'message-count-differs':
-    'the messages decoded are not as many as the header counts (MSG_CNT_AL): a block of the log is missing, or one more is stored',
 };
 
+const COUNT_DIFFERS_WORDS =
+  'the messages read are not as many as the header counts (MSG_CNT_AL): a block of the log is missing, or one more is stored; the messages read are answered';
+
 function wordsOf(reason: UnreadReason): string {
-  return reason === 'messages-not-stored' || reason === 'message-count-differs'
+  return reason === 'messages-not-stored'
     ? HEADER_REFUSAL_WORDS[reason]
     : LOG_REFUSAL_WORDS[reason];
 }
 
-/** A log not read: its number, the reason, its words, the table it is about and, for a count that differs, both counts. */
+/** A log not read: its number, the reason, its words and the table it is about. */
 export interface UnreadLog {
   readonly log_number: string;
   readonly reason: UnreadReason;
   readonly words: string;
   readonly table?: string | undefined;
-  readonly counted?:
-    | { readonly header: number; readonly decoded: number }
-    | undefined;
+}
+
+/** A log answered with fewer or more messages than its header counts: both numbers. */
+export interface CountDiffers {
+  readonly log_number: string;
+  readonly words: string;
+  readonly header: number;
+  readonly read: number;
 }
 
 /** A read that failed after the headers: its table, what the answer lacks for it, and SAP's answer as a failure reads it. */
@@ -391,6 +397,7 @@ const FAILED_WORDS: Readonly<Record<FailedRead['table'], string>> = {
 export interface ApplicationLogAnswer {
   readonly unread?: readonly UnreadLog[] | undefined;
   readonly failed?: readonly FailedRead[] | undefined;
+  readonly count_differs?: readonly CountDiffers[] | undefined;
   /** When SAP answered fewer rows than a selection holds: which read, of how many. */
   readonly incomplete?: string | undefined;
   readonly logs: readonly ApplicationLog[];
@@ -438,14 +445,16 @@ function rowsByHandle(
 
 /** A log's decoded messages, or why they are not answered. */
 type DecodedLog =
-  | { readonly ok: true; readonly messages: readonly LogMessage[] }
+  | {
+      readonly ok: true;
+      readonly messages: readonly LogMessage[];
+      /** The header's count, where the messages read are not as many. */
+      readonly header?: number | undefined;
+    }
   | {
       readonly ok: false;
       readonly reason: UnreadReason;
       readonly table?: string | undefined;
-      readonly counted?:
-        | { readonly header: number; readonly decoded: number }
-        | undefined;
     };
 
 /** The messages of every selected log, by log number. */
@@ -455,8 +464,8 @@ type Decoded = ReadonlyMap<string, DecodedLog>;
  * One log's messages from its blocks, held to its header's count
  * (`MSG_CNT_AL`; measured 2026-12-24 equal to the messages stored, for logs
  * of 3 and 405 messages): no rows where the header counts none is a log
- * without messages; no rows where it counts some, or a count that differs,
- * is named with its reason.
+ * without messages; no rows where it counts some is named with its reason; a
+ * count that differs keeps the messages read and carries the header's.
  */
 function decodedLog(
   header: PreviewRow,
@@ -476,14 +485,9 @@ function decodedLog(
       ...(read.object === undefined ? {} : { table: read.object }),
     };
   }
-  if (typeof counted === 'number' && counted !== read.value.length) {
-    return {
-      ok: false,
-      reason: 'message-count-differs',
-      counted: { header: counted, decoded: read.value.length },
-    };
-  }
-  return { ok: true, messages: read.value };
+  return typeof counted === 'number' && counted !== read.value.length
+    ? { ok: true, messages: read.value, header: counted }
+    : { ok: true, messages: read.value };
 }
 
 /** The messages of every selected log, decoded once. */
@@ -604,6 +608,7 @@ export function applicationLogAnswer(
   const baldatFailed = (reads.failed ?? []).some((f) => f.table === 'BALDAT');
   const logs: ApplicationLog[] = [];
   const unread: UnreadLog[] = [];
+  const differs: CountDiffers[] = [];
   for (const header of chosen) {
     const number = cell(header, 'LOGNUMBER');
     const read = decoded.get(number);
@@ -613,9 +618,16 @@ export function applicationLogAnswer(
         reason: read.reason,
         words: wordsOf(read.reason),
         ...(read.table === undefined ? {} : { table: read.table }),
-        ...(read.counted === undefined ? {} : { counted: read.counted }),
       });
       continue;
+    }
+    if (read?.header !== undefined) {
+      differs.push({
+        log_number: number,
+        words: COUNT_DIFFERS_WORDS,
+        header: read.header,
+        read: read.messages.length,
+      });
     }
     logs.push({
       log_number: number,
@@ -655,6 +667,7 @@ export function applicationLogAnswer(
   return {
     ...(unread.length === 0 ? {} : { unread }),
     ...(failed.length === 0 ? {} : { failed }),
+    ...(differs.length === 0 ? {} : { count_differs: differs }),
     ...(cuts.length === 0 ? {} : { incomplete: cuts.join('; ') }),
     logs,
   };

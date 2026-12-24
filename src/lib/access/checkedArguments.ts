@@ -117,10 +117,18 @@ export const TYPE_TABLES: ReadonlyMap<string, TypeTables> = new Map([
  */
 interface ConditionalTable {
   readonly table: string;
+  /** Where one tool reads the table for several values of an argument: the value the condition holds for; any other value reads it whatever the call says. */
+  readonly of?: { readonly argument: string; readonly value: string };
   readonly argument: string;
   /** `given`: read when the argument holds a value; `unless-false`: read unless it is `false`. */
   readonly read: 'given' | 'unless-false';
 }
+
+/** `HandlerGet`'s application logs: the type its log conditions hold for. */
+const APPLICATION_LOG_TYPE = {
+  argument: 'object_type',
+  value: 'APPLICATION_LOG',
+} as const;
 
 /**
  * The application-log read reads `T100` only with a language and `BALDAT`
@@ -141,16 +149,33 @@ export const CONDITIONAL_TABLES: ReadonlyMap<
   [
     'HandlerGet',
     [
-      { table: 'T100', argument: 'log_language', read: 'given' },
-      { table: 'BALDAT', argument: 'log_messages', read: 'unless-false' },
+      {
+        table: 'T100',
+        of: APPLICATION_LOG_TYPE,
+        argument: 'log_language',
+        read: 'given',
+      },
+      {
+        table: 'BALDAT',
+        of: APPLICATION_LOG_TYPE,
+        argument: 'log_messages',
+        read: 'unless-false',
+      },
     ],
   ],
 ]);
 
 /** Whether the call of `tool` with `args` reads `table`: unless a condition of it says otherwise. */
-function reads(tool: string, args: ToolArgs, table: string): boolean {
+export function callReadsTable(
+  tool: string,
+  args: ToolArgs,
+  table: string,
+): boolean {
   const condition = CONDITIONAL_TABLES.get(tool)?.find(
-    (entry) => entry.table === table,
+    (entry) =>
+      entry.table === table &&
+      (entry.of === undefined ||
+        named(args, entry.of.argument) === entry.of.value),
   );
   if (condition === undefined) return true;
   return condition.read === 'given'
@@ -571,7 +596,7 @@ export function accessCallOf(
       ? []
       : namedValues(args, [checked.table])),
     ...[...checked.fixedTables, ...typeTables]
-      .filter((value) => reads(tool, args, value))
+      .filter((value) => callReadsTable(tool, args, value))
       .map((value) => ({
         argument: FIXED_TABLES_ARGUMENT,
         value,

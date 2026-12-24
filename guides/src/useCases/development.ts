@@ -68,7 +68,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'write-code',
     title: 'Write or change code',
     group: 'development',
-    task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages, and the SAPscript form and texts it prints read; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation; and, where new development begins, the package it goes into, or a change of that package. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment.',
+    task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; and, where new development begins, the package it goes into, or a change of that package. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status.',
     also: {
       core: 'Of an existing package only the description is changed.',
       compact:
@@ -77,7 +77,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     guides: [READING_MUCH],
     arguments: wanted(
       'What the code has to do, or what has to change in it, in your own words.',
-      'The report, class, interface, function module or BAdI class to change, or the name of the new one, by its type and name.',
+      'The report, class, interface or function module to change, or the name of the new one, by its type and name.',
       'The package new objects go into: an existing one, or the name of a new one to create.',
     ),
     onlyWith: {
@@ -121,14 +121,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'SearchSource',
-        args: { query: 'cl_salv_table', packages: ['ZDEMO'] },
+        args: { query: 'zcl_demo=>', packages: ['ZDEMO'] },
       },
       CORE_KEYWORD,
       {
         tool: 'GetWhereUsed',
         args: { object_name: 'ZCL_DEMO', object_type: 'class' },
       },
-      { tool: 'GetEnhancementSpot', args: { enhancement_spot: 'ZDEMO_SPOT' } },
       {
         tool: 'GetObjectOutline',
         args: { object_type: ADT_CODES.CLASS, object_name: 'ZCL_DEMO' },
@@ -210,12 +209,6 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'GetTextElements',
         args: { object_kind: 'class', object_name: 'ZCL_DEMO' },
-      },
-      {
-        tool: 'GetLongText',
-        args: { kind: 'FORM', name: 'ZDEMO', id: 'DEF' },
-        when: 'a SAPscript form or text the code prints, on premise where the free-style data preview is served',
-        system: 'onprem',
       },
       {
         tool: 'UpdateTextElements',
@@ -447,7 +440,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         tool: 'HandlerSystem',
         args: {
           action: 'search_source',
-          query: 'cl_salv_table',
+          query: 'zcl_demo=>',
           packages: ['ZDEMO'],
         },
       },
@@ -458,13 +451,6 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           action: 'where_used',
           object_name: 'ZCL_DEMO',
           object_type: 'class',
-        },
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'ENHANCEMENT_SPOT',
-          enhancement_spot: 'ZDEMO_SPOT',
         },
       },
       {
@@ -551,34 +537,6 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'HandlerGet',
         args: { object_type: 'PROGRAM_TEXT_ELEMENTS', program_name: 'ZDEMO' },
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'FORM', text_name: 'ZDEMO', text_id: 'DEF' },
-        when: 'a SAPscript form or text the code prints, on premise where the free-style data preview is served',
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'STYLE', text_name: 'ZDEMO' },
-        when: 'a SAPscript form or text the code prints, on premise where the free-style data preview is served',
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'STANDARD_TEXT', text_name: 'ZDEMO' },
-        when: 'a SAPscript form or text the code prints, on premise where the free-style data preview is served',
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'LONG_TEXT',
-          text_object: 'VBBK',
-          text_name: '0000000001',
-        },
-        when: 'a SAPscript form or text the code prints, on premise where the free-style data preview is served',
-        system: 'onprem',
       },
       {
         tool: 'HandlerUpdate',
@@ -886,6 +844,1068 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       ...COMPACT_TRANSPORT,
       COMPACT_DESCRIBE,
       ...COMPACT_BATCH_READ,
+    ],
+  },
+  {
+    name: 'build-alv-report',
+    title: 'Build or change an ALV report',
+    group: 'development',
+    task: 'Build a report that shows a list in the ALV grid, or change one, until it is active and shows what is asked: its selection screen and texts, the data it selects, the list (CL_SALV_TABLE, or the older CL_GUI_ALV_GRID and REUSE_ALV function modules where the report uses them) with its columns as the dictionary describes the fields, its includes and its messages. Programs and includes are created and changed on premise only. No tool creates a screen or a GUI status; a grid in a container of its own needs one, a full-screen CL_SALV_TABLE list none. A report runs without selection values; where it misbehaves, the short dump and the debugger show why.',
+    guides: [READING_MUCH],
+    arguments: wanted(
+      'What the report has to show, or what has to change in it, in your own words.',
+      'The report to change, or the name of the new one.',
+    ),
+    onlyWith: {
+      core: ['UpdateProgram', 'UpdateInclude'],
+      compact: ['HandlerUpdate.PROGRAM', 'HandlerUpdate.INCLUDE'],
+    },
+    core: [
+      { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
+      {
+        tool: 'SearchSource',
+        args: { query: 'cl_salv_table', packages: ['ZDEMO'] },
+      },
+      { tool: 'GetClass', args: { class_name: 'CL_SALV_TABLE' } },
+      { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
+      {
+        tool: 'GetSqlQuery',
+        args: {
+          sql_query:
+            'SELECT status, COUNT( * ) AS cnt FROM zdemo_tab GROUP BY status',
+          row_number: 100,
+        },
+        when: 'the list is compared with the stored data, where table data may be read',
+      },
+      { tool: 'GetProgram', args: { program_name: 'ZDEMO' } },
+      {
+        tool: 'CreateProgram',
+        args: {
+          program_name: 'ZDEMO',
+          description: 'Demo report',
+          package_name: 'ZDEMO',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'UpdateProgram',
+        args: {
+          program_name: 'ZDEMO',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'GetIncludesList',
+        args: { object_type: ADT_CODES.PROGRAM, object_name: 'ZDEMO' },
+      },
+      { tool: 'GetInclude', args: { include_name: 'ZDEMO_F01' } },
+      {
+        tool: 'CreateInclude',
+        args: {
+          include_name: 'ZDEMO_F01',
+          description: 'Demo routines',
+          package_name: 'ZDEMO',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'UpdateInclude',
+        args: {
+          include_name: 'ZDEMO_F01',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'GetTextElements',
+        args: { object_kind: 'program', object_name: 'ZDEMO' },
+      },
+      {
+        tool: 'UpdateTextElements',
+        args: {
+          object_kind: 'program',
+          object_name: 'ZDEMO',
+          selections: [{ name: 'P_DATE', text: 'Date' }],
+          activate: true,
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'GetMessageClassMessage',
+        args: { message_class_name: 'ZDEMO', msgno: '001' },
+      },
+      {
+        tool: 'CheckProgram',
+        args: { program_name: 'ZDEMO', version: 'inactive' },
+        system: 'onprem',
+      },
+      {
+        tool: 'ActivateObjects',
+        args: {
+          objects: [
+            { name: 'ZDEMO', type: ADT_CODES.PROGRAM },
+            { name: 'ZDEMO_F01', type: ADT_CODES.INCLUDE },
+          ],
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'RuntimeRunProgram',
+        args: { program_name: 'ZDEMO' },
+        system: 'onprem',
+      },
+      ...CORE_DUMPS,
+      ...CORE_DEBUG,
+      ...CORE_TRANSPORT,
+    ],
+    compact: [
+      {
+        tool: 'HandlerSystem',
+        args: { action: 'search_object', object_name: 'ZDEMO*' },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'search_source',
+          query: 'cl_salv_table',
+          packages: ['ZDEMO'],
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'CLASS', class_name: 'CL_SALV_TABLE' },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+          part: 'fields',
+        },
+      },
+      {
+        tool: 'HandlerGetData',
+        args: {
+          sql_query:
+            'SELECT status, COUNT( * ) AS cnt FROM zdemo_tab GROUP BY status',
+          max_rows: 100,
+        },
+        when: 'the list is compared with the stored data, where table data may be read',
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'PROGRAM',
+          program_name: 'ZDEMO',
+          description: 'Demo report',
+          package_name: 'ZDEMO',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerLock',
+        args: { object_type: 'PROGRAM', object_name: 'ZDEMO' },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'PROGRAM',
+          program_name: 'ZDEMO',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerRepository',
+        args: {
+          action: 'include_tree',
+          object_type: ADT_CODES.PROGRAM,
+          object_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'INCLUDE', include_name: 'ZDEMO_F01' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_F01',
+          description: 'Demo routines',
+          package_name: 'ZDEMO',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_F01',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'PROGRAM_TEXT_ELEMENTS', program_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'PROGRAM_TEXT_ELEMENTS',
+          program_name: 'ZDEMO',
+          selections: [{ name: 'P_DATE', text: 'Date' }],
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'MESSAGE_CLASS_MESSAGE',
+          message_class_name: 'ZDEMO',
+          msgno: '001',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'PROGRAM',
+          object_name: 'ZDEMO',
+          version: 'inactive',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerActivate',
+        args: {
+          objects: [
+            { name: 'ZDEMO', type: ADT_CODES.PROGRAM },
+            { name: 'ZDEMO_F01', type: ADT_CODES.INCLUDE },
+          ],
+        },
+        system: 'onprem',
+      },
+      ACTIVATION_RESULT,
+      ...COMPACT_DUMPS,
+      ...COMPACT_DEBUG,
+      ...COMPACT_TRANSPORT,
+    ],
+  },
+  {
+    name: 'implement-badi',
+    title: 'Implement a BAdI',
+    group: 'development',
+    task: 'Implement a BAdI, or change an implementation, until its class is active and does what is asked: the enhancement spot and its BAdI definition, the interface of the BAdI and the classes that already implement it, the class that implements it written and activated. Of a BAdI, the classes that implement its interface are found; which of them an enhancement implementation registers for it stands in its metadata, read on premise, and in the table BADI_IMPL, read on premise where table data may be read. No tool creates or changes an enhancement implementation or its registration of a class: a new implementation is created in the ABAP Development Tools or SE19, and its class is written here.',
+    guides: [READING_MUCH],
+    arguments: wanted(
+      'The BAdI, or its enhancement spot, and what the implementation has to do, in your own words.',
+      'The implementing class to change, or the name of the new one.',
+    ),
+    onlyWith: {
+      core: ['UpdateClass', 'UpdateSourcePart'],
+      compact: ['HandlerUpdate.CLASS', 'HandlerUpdatePartial.CLASS'],
+    },
+    core: [
+      { tool: 'GetEnhancementSpot', args: { enhancement_spot: 'ZDEMO_SPOT' } },
+      { tool: 'GetInterface', args: { interface_name: 'ZIF_EX_DEMO' } },
+      {
+        tool: 'GetWhereUsed',
+        args: { object_name: 'ZIF_EX_DEMO', object_type: 'interface' },
+      },
+      {
+        tool: 'GetEnhancementImpl',
+        args: {
+          enhancement_spot: 'enhoxhb',
+          enhancement_name: 'ZDEMO_BADI_IMPL',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'GetSqlQuery',
+        args: {
+          sql_query:
+            "SELECT badi_name, enhname, class_name FROM badi_impl WHERE badi_name = 'ZDEMO_BADI'",
+          row_number: 100,
+        },
+        when: 'which class an implementation registers, where table data may be read',
+        system: 'onprem',
+      },
+      {
+        tool: 'SearchSource',
+        args: { query: 'GET BADI', packages: ['ZDEMO'] },
+      },
+      { tool: 'GetClass', args: { class_name: 'ZCL_IM_DEMO' } },
+      {
+        tool: 'CreateClass',
+        args: {
+          class_name: 'ZCL_IM_DEMO',
+          description: 'Demo BAdI implementation',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'UpdateClass',
+        args: {
+          class_name: 'ZCL_IM_DEMO',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'GetObjectOutline',
+        args: { object_type: ADT_CODES.CLASS, object_name: 'ZCL_IM_DEMO' },
+      },
+      {
+        tool: 'GetSourcePart',
+        args: {
+          object_type: ADT_CODES.CLASS,
+          object_name: 'ZCL_IM_DEMO',
+          targets: [{ ref: '<ref from the outline>' }],
+        },
+      },
+      {
+        tool: 'UpdateSourcePart',
+        args: {
+          object_type: ADT_CODES.CLASS,
+          object_name: 'ZCL_IM_DEMO',
+          include: '<include of the part read>',
+          source_hash: '<source_hash of the part read>',
+          edits: [
+            {
+              relative_to: 'part',
+              first_line: 10,
+              last_line: 20,
+              diff: '<unified diff of the part>',
+            },
+          ],
+          activate: false,
+        },
+      },
+      {
+        tool: 'CheckClass',
+        args: { class_name: 'ZCL_IM_DEMO', version: 'inactive' },
+      },
+      {
+        tool: 'ActivateObjects',
+        args: { objects: [{ name: 'ZCL_IM_DEMO', type: ADT_CODES.CLASS }] },
+      },
+      ...CORE_TRANSPORT,
+    ],
+    compact: [
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'ENHANCEMENT_SPOT',
+          enhancement_spot: 'ZDEMO_SPOT',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'INTERFACE', interface_name: 'ZIF_EX_DEMO' },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'where_used',
+          object_name: 'ZIF_EX_DEMO',
+          object_type: 'interface',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'ENHANCEMENT_IMPLEMENTATION',
+          enhancement_name: 'ZDEMO_BADI_IMPL',
+          part: 'metadata',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGetData',
+        args: {
+          sql_query:
+            "SELECT badi_name, enhname, class_name FROM badi_impl WHERE badi_name = 'ZDEMO_BADI'",
+          max_rows: 100,
+        },
+        when: 'which class an implementation registers, where table data may be read',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'search_source',
+          query: 'GET BADI',
+          packages: ['ZDEMO'],
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'CLASS', class_name: 'ZCL_IM_DEMO' },
+      },
+      {
+        tool: 'HandlerGetPartial',
+        args: { object_type: 'CLASS', object_name: 'ZCL_IM_DEMO' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'CLASS',
+          class_name: 'ZCL_IM_DEMO',
+          description: 'Demo BAdI implementation',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerLock',
+        args: { object_type: 'CLASS', object_name: 'ZCL_IM_DEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'CLASS',
+          class_name: 'ZCL_IM_DEMO',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerUpdatePartial',
+        args: {
+          object_type: 'CLASS',
+          object_name: 'ZCL_IM_DEMO',
+          include: '<include of the part read>',
+          source_hash: '<source_hash of the part read>',
+          edits: [
+            {
+              relative_to: 'part',
+              first_line: 10,
+              last_line: 20,
+              diff: '<unified diff of the part>',
+            },
+          ],
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'CLASS',
+          object_name: 'ZCL_IM_DEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'HandlerActivate',
+        args: { objects: [{ name: 'ZCL_IM_DEMO', type: ADT_CODES.CLASS }] },
+      },
+      ACTIVATION_RESULT,
+      ...COMPACT_TRANSPORT,
+    ],
+  },
+  {
+    name: 'modify-standard',
+    title: 'Enhance or modify SAP code',
+    group: 'development',
+    task: 'Change what SAP code does at a place it offers, or in its own source, on premise: find the enhancement points and sections and the implicit enhancement options of a program, an include, a function group or a class, the source code plug-ins already there with their option, mode and position, the class enhancements and their versions; and the changes made to SAP objects, which SAP logs in SMODILOG — the library script read-modifications reads that log where the free-style data preview is served. The code of an existing plug-in is read; no tool creates or changes an enhancement implementation (a plug-in or a class enhancement): that is done in the ABAP Development Tools. A change to SAP’s own source goes through the include tools, and SAP decides whether it is allowed (the object’s registration key, the Modification Assistant): its answer reaches you as it is.',
+    guides: [READING_MUCH],
+    arguments: wanted(
+      'What the SAP code has to do differently, and where, in your own words.',
+      'The SAP program, include, function group or class to enhance or modify.',
+    ),
+    onlyWith: {
+      core: ['UpdateInclude'],
+      compact: ['HandlerUpdate.INCLUDE'],
+    },
+    core: [
+      {
+        tool: 'GetEnhancements',
+        args: {
+          object_name: 'SAPMDEMO',
+          object_type: 'program',
+          include_nested: true,
+        },
+      },
+      {
+        tool: 'GetEnhancementImpl',
+        args: {
+          enhancement_spot: 'enhoxhh',
+          enhancement_name: 'ZDEMO_ENH',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'GetObjectVersions',
+        args: { object_type: 'enhancement', object_name: 'ZDEMO_CLASS_ENH' },
+        when: 'a class enhancement',
+        system: 'onprem',
+      },
+      {
+        tool: 'SearchSource',
+        args: { query: 'ENHANCEMENT-POINT', packages: ['ZDEMO'] },
+      },
+      { tool: 'GetProgram', args: { program_name: 'SAPMDEMO' } },
+      {
+        tool: 'GetIncludesList',
+        args: { object_type: ADT_CODES.PROGRAM, object_name: 'SAPMDEMO' },
+      },
+      { tool: 'GetInclude', args: { include_name: 'MDEMOF01' } },
+      {
+        tool: 'UpdateInclude',
+        args: {
+          include_name: 'MDEMOF01',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'GetWhereUsed',
+        args: { object_name: 'ZCL_DEMO', object_type: 'class' },
+      },
+      {
+        tool: 'CheckProgram',
+        args: { program_name: 'SAPMDEMO', version: 'inactive' },
+        system: 'onprem',
+      },
+      {
+        tool: 'ActivateObjects',
+        args: { objects: [{ name: 'MDEMOF01', type: ADT_CODES.INCLUDE }] },
+        system: 'onprem',
+      },
+      ...CORE_TRANSPORT,
+    ],
+    compact: [
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'PROGRAM',
+          program_name: 'SAPMDEMO',
+          part: 'enhancements',
+          include_nested: true,
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'ENHANCEMENT_IMPLEMENTATION',
+          enhancement_name: 'ZDEMO_ENH',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'enhancement',
+          object_name: 'ZDEMO_CLASS_ENH',
+        },
+        when: 'a class enhancement',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'search_source',
+          query: 'ENHANCEMENT-POINT',
+          packages: ['ZDEMO'],
+        },
+      },
+      {
+        tool: 'HandlerRepository',
+        args: {
+          action: 'include_tree',
+          object_type: ADT_CODES.PROGRAM,
+          object_name: 'SAPMDEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'INCLUDE', include_name: 'MDEMOF01' },
+      },
+      {
+        tool: 'HandlerLock',
+        args: { object_type: 'INCLUDE', object_name: 'MDEMOF01' },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'MDEMOF01',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'where_used',
+          object_name: 'ZCL_DEMO',
+          object_type: 'class',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'PROGRAM',
+          object_name: 'SAPMDEMO',
+          version: 'inactive',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerActivate',
+        args: { objects: [{ name: 'MDEMOF01', type: ADT_CODES.INCLUDE }] },
+        system: 'onprem',
+      },
+      ACTIVATION_RESULT,
+      ...COMPACT_TRANSPORT,
+    ],
+  },
+  {
+    name: 'build-pdf-form',
+    title: 'Build or change a PDF form and its print program',
+    group: 'development',
+    task: 'Build or change the program that prints a PDF form (Adobe form, SFP), on premise: the program that selects the data, gets the name of the form’s generated function module (FP_FUNCTION_MODULE_NAME), opens the print job (FP_JOB_OPEN), calls the form and closes the job (FP_JOB_CLOSE), with its includes and texts. No tool reads or writes the form itself, its interface or its layout yet: those are changed in SFP.',
+    guides: [READING_MUCH],
+    arguments: wanted(
+      'What the form has to print, or what has to change in it or in its print program, in your own words.',
+      'The form and the print program to change, or the names of the new ones.',
+    ),
+    onlyWith: {
+      core: ['UpdateProgram', 'UpdateInclude'],
+      compact: ['HandlerUpdate.PROGRAM', 'HandlerUpdate.INCLUDE'],
+    },
+    core: [
+      {
+        tool: 'SearchSource',
+        args: { query: 'FP_FUNCTION_MODULE_NAME', packages: ['ZDEMO'] },
+      },
+      { tool: 'GetProgram', args: { program_name: 'ZDEMO_PRINT' } },
+      {
+        tool: 'CreateProgram',
+        args: {
+          program_name: 'ZDEMO_PRINT',
+          description: 'Demo print program',
+          package_name: 'ZDEMO',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'UpdateProgram',
+        args: {
+          program_name: 'ZDEMO_PRINT',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'GetIncludesList',
+        args: { object_type: ADT_CODES.PROGRAM, object_name: 'ZDEMO_PRINT' },
+      },
+      { tool: 'GetInclude', args: { include_name: 'ZDEMO_PRINT_F01' } },
+      {
+        tool: 'UpdateInclude',
+        args: {
+          include_name: 'ZDEMO_PRINT_F01',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+        system: 'onprem',
+      },
+      { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
+      {
+        tool: 'GetTextElements',
+        args: { object_kind: 'program', object_name: 'ZDEMO_PRINT' },
+      },
+      {
+        tool: 'CheckProgram',
+        args: { program_name: 'ZDEMO_PRINT', version: 'inactive' },
+        system: 'onprem',
+      },
+      {
+        tool: 'ActivateObjects',
+        args: {
+          objects: [{ name: 'ZDEMO_PRINT', type: ADT_CODES.PROGRAM }],
+        },
+        system: 'onprem',
+      },
+      ...CORE_TRANSPORT,
+    ],
+    compact: [
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'search_source',
+          query: 'FP_FUNCTION_MODULE_NAME',
+          packages: ['ZDEMO'],
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'PROGRAM', program_name: 'ZDEMO_PRINT' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'PROGRAM',
+          program_name: 'ZDEMO_PRINT',
+          description: 'Demo print program',
+          package_name: 'ZDEMO',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerLock',
+        args: { object_type: 'PROGRAM', object_name: 'ZDEMO_PRINT' },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'PROGRAM',
+          program_name: 'ZDEMO_PRINT',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerRepository',
+        args: {
+          action: 'include_tree',
+          object_type: ADT_CODES.PROGRAM,
+          object_name: 'ZDEMO_PRINT',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'INCLUDE', include_name: 'ZDEMO_PRINT_F01' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_PRINT_F01',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+          part: 'fields',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'PROGRAM_TEXT_ELEMENTS',
+          program_name: 'ZDEMO_PRINT',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'PROGRAM',
+          object_name: 'ZDEMO_PRINT',
+          version: 'inactive',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerActivate',
+        args: {
+          objects: [{ name: 'ZDEMO_PRINT', type: ADT_CODES.PROGRAM }],
+        },
+        system: 'onprem',
+      },
+      ACTIVATION_RESULT,
+      ...COMPACT_TRANSPORT,
+    ],
+  },
+  {
+    name: 'change-sapscript-form',
+    title: 'Change a SAPscript form and its print program',
+    group: 'development',
+    task: 'Change what a SAPscript form prints, on premise: read the form (SE71) — its pages, windows, paragraphs, elements and the texts it includes —, its style (SE72), the standard texts (SO10) and the long texts of business documents it prints, where the free-style data preview is served; the library script read-sapscript-form reads a form whole in one run. Then change the program that prints it (OPEN_FORM, WRITE_FORM with the form’s elements, CLOSE_FORM), with its includes. No tool writes a form, a style or a text yet: those are changed in SE71, SE72 and SO10.',
+    guides: [READING_MUCH],
+    arguments: wanted(
+      'What the form has to print, or what has to change in it or in its print program, in your own words.',
+      'The form and the print program to change.',
+    ),
+    onlyWith: {
+      core: ['UpdateProgram', 'UpdateInclude'],
+      compact: ['HandlerUpdate.PROGRAM', 'HandlerUpdate.INCLUDE'],
+    },
+    core: [
+      {
+        tool: 'GetLongText',
+        args: { kind: 'FORM', name: 'ZDEMO', id: 'DEF' },
+        system: 'onprem',
+      },
+      {
+        tool: 'SearchSource',
+        args: { query: 'OPEN_FORM', packages: ['ZDEMO'] },
+      },
+      { tool: 'GetProgram', args: { program_name: 'ZDEMO_PRINT' } },
+      {
+        tool: 'UpdateProgram',
+        args: {
+          program_name: 'ZDEMO_PRINT',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'GetIncludesList',
+        args: { object_type: ADT_CODES.PROGRAM, object_name: 'ZDEMO_PRINT' },
+      },
+      { tool: 'GetInclude', args: { include_name: 'ZDEMO_PRINT_F01' } },
+      {
+        tool: 'UpdateInclude',
+        args: {
+          include_name: 'ZDEMO_PRINT_F01',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'CheckProgram',
+        args: { program_name: 'ZDEMO_PRINT', version: 'inactive' },
+        system: 'onprem',
+      },
+      {
+        tool: 'ActivateObjects',
+        args: {
+          objects: [{ name: 'ZDEMO_PRINT', type: ADT_CODES.PROGRAM }],
+        },
+        system: 'onprem',
+      },
+      ...CORE_TRANSPORT,
+    ],
+    compact: [
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'FORM', text_name: 'ZDEMO', text_id: 'DEF' },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'STYLE', text_name: 'ZDEMO' },
+        when: 'the style the form uses',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'STANDARD_TEXT', text_name: 'ZDEMO' },
+        when: 'a standard text the form includes',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'LONG_TEXT',
+          text_object: 'VBBK',
+          text_name: '0000000001',
+        },
+        when: 'a long text of a business document the form includes',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'search_source',
+          query: 'OPEN_FORM',
+          packages: ['ZDEMO'],
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'PROGRAM', program_name: 'ZDEMO_PRINT' },
+      },
+      {
+        tool: 'HandlerLock',
+        args: { object_type: 'PROGRAM', object_name: 'ZDEMO_PRINT' },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'PROGRAM',
+          program_name: 'ZDEMO_PRINT',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerRepository',
+        args: {
+          action: 'include_tree',
+          object_type: ADT_CODES.PROGRAM,
+          object_name: 'ZDEMO_PRINT',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'INCLUDE', include_name: 'ZDEMO_PRINT_F01' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_PRINT_F01',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'PROGRAM',
+          object_name: 'ZDEMO_PRINT',
+          version: 'inactive',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerActivate',
+        args: {
+          objects: [{ name: 'ZDEMO_PRINT', type: ADT_CODES.PROGRAM }],
+        },
+        system: 'onprem',
+      },
+      ACTIVATION_RESULT,
+      ...COMPACT_TRANSPORT,
+    ],
+  },
+  {
+    name: 'user-exit',
+    title: 'Implement a customer exit',
+    group: 'development',
+    task: 'Implement a customer exit (SMOD, CMOD), or change one, on premise: find where a program calls it (CALL CUSTOMER-FUNCTION), read its function module EXIT_… and its parameters, write the code into the customer include (ZX…) its function module names, and activate it. The SAP enhancement that holds the exit and the projects that use it, with their status, stand in the tables MODSAP, MODACT and MODATTR, read on premise where table data may be read; the library script read-enhancements reads them. No tool creates a project, assigns an enhancement to it or activates it: that is done in CMOD.',
+    guides: [READING_MUCH],
+    arguments: wanted(
+      'What the exit has to do, and in which program or transaction, in your own words.',
+      'The exit’s function module or SAP enhancement, or the customer include.',
+    ),
+    onlyWith: {
+      core: ['UpdateInclude'],
+      compact: ['HandlerUpdate.INCLUDE'],
+    },
+    core: [
+      {
+        tool: 'SearchSource',
+        args: { query: 'CALL CUSTOMER-FUNCTION', packages: ['ZDEMO'] },
+      },
+      {
+        tool: 'GetSqlQuery',
+        args: {
+          sql_query:
+            "SELECT name, member FROM modsap WHERE typ = 'E' AND member = 'EXIT_SAPMDEMO_001'",
+          row_number: 10,
+        },
+        when: 'the SAP enhancement and its projects, where table data may be read',
+        system: 'onprem',
+      },
+      {
+        tool: 'GetFunctionModule',
+        args: {
+          function_module_name: 'EXIT_SAPMDEMO_001',
+          function_group_name: 'XDEMO',
+        },
+      },
+      { tool: 'GetInclude', args: { include_name: 'ZXDEMOU01' } },
+      {
+        tool: 'UpdateInclude',
+        args: {
+          include_name: 'ZXDEMOU01',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'ActivateObjects',
+        args: { objects: [{ name: 'ZXDEMOU01', type: ADT_CODES.INCLUDE }] },
+        system: 'onprem',
+      },
+      ...CORE_TRANSPORT,
+    ],
+    compact: [
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'search_source',
+          query: 'CALL CUSTOMER-FUNCTION',
+          packages: ['ZDEMO'],
+        },
+      },
+      {
+        tool: 'HandlerGetData',
+        args: {
+          sql_query:
+            "SELECT name, member FROM modsap WHERE typ = 'E' AND member = 'EXIT_SAPMDEMO_001'",
+          max_rows: 10,
+        },
+        when: 'the SAP enhancement and its projects, where table data may be read',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'FUNCTION_MODULE',
+          function_module_name: 'EXIT_SAPMDEMO_001',
+          function_group_name: 'XDEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'INCLUDE', include_name: 'ZXDEMOU01' },
+      },
+      {
+        tool: 'HandlerLock',
+        args: { object_type: 'INCLUDE', object_name: 'ZXDEMOU01' },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZXDEMOU01',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerActivate',
+        args: { objects: [{ name: 'ZXDEMOU01', type: ADT_CODES.INCLUDE }] },
+        system: 'onprem',
+      },
+      ACTIVATION_RESULT,
+      ...COMPACT_TRANSPORT,
     ],
   },
   {

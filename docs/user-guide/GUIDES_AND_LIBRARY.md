@@ -1768,8 +1768,10 @@ core | compact
 │  ├─ analysis     explain-development, examine-change, write-specification, find-business-rule,
 │  │               find-enhancements, trace-field, find-reusable-api, package-overview,
 │  │               find-authorization-checks, check-data
-│  ├─ development  write-code, build-data-model, build-service, test-code, fix-findings,
-│  │               prepare-transport, restore-version, delete-objects, use-abapgit
+│  ├─ development  write-code, build-alv-report, implement-badi, modify-standard,
+│  │               build-pdf-form, change-sapscript-form, user-exit, build-data-model,
+│  │               build-service, test-code, fix-findings, prepare-transport,
+│  │               restore-version, delete-objects, use-abapgit
 │  ├─ support      analyze-dump, analyze-execution, analyze-failing-request,
 │  │               find-message-origin, find-missing-authorization
 │  └─ tiny         write-script, write-prompt, write-guide, write-profile (your own work)

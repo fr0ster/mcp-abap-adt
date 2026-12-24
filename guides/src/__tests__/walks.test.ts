@@ -516,9 +516,9 @@ const of = (group: string): readonly UseCase[] =>
   SHIPPED_USE_CASES.filter((useCase) => useCase.group === group);
 
 describe('every use case, walked on a server of the profile it names', () => {
-  it('28 of them, in four groups', () => {
-    assert.equal(SHIPPED_USE_CASES.length, 28);
-    assert.equal(GROUPS.flatMap(of).length, 28);
+  it('34 of them, in four groups', () => {
+    assert.equal(SHIPPED_USE_CASES.length, 34);
+    assert.equal(GROUPS.flatMap(of).length, 34);
   });
 
   it('every placeholder of a call has a value, and no value is left over', () => {

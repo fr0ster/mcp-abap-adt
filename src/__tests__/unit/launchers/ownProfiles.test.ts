@@ -1666,7 +1666,7 @@ for (const transport of TRANSPORTS) {
         const ofUseCases = SHIPPED_USE_CASES.map(
           ({ group, name }) => `${group}-${name}`,
         );
-        assert.equal(ofUseCases.length, 28);
+        assert.equal(ofUseCases.length, 34);
         for (const name of [...ofUseCases, ...SHIPPED_PROMPT_NAMES, ...names]) {
           const answer = await notStored(own, ownPrompt([`name: ${name}`]));
           assert.ok(

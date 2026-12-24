@@ -169,7 +169,7 @@ describe('the committed profiles', () => {
 });
 
 describe('the shipped use cases', () => {
-  it('are the 10 of analysis, the 9 of development and the 5 of support, each with a name of its own and calls on both families', () => {
+  it('are the 10 of analysis, the 15 of development and the 5 of support, each with a name of its own and calls on both families', () => {
     assert.equal(
       SHIPPED_USE_CASES.filter(({ group }) => group === 'analysis').length,
       10,
@@ -178,6 +178,12 @@ describe('the shipped use cases', () => {
       DEVELOPMENT.map(({ name }) => name),
       [
         'write-code',
+        'build-alv-report',
+        'implement-badi',
+        'modify-standard',
+        'build-pdf-form',
+        'change-sapscript-form',
+        'user-exit',
         'build-data-model',
         'build-service',
         'test-code',
@@ -764,7 +770,9 @@ describe('the use cases of development', () => {
   };
 
   it('writing code, building a data model and a service are asked for in words, the object and the package as wished', () => {
-    for (const { name, arguments: taken } of DEVELOPMENT.slice(0, 3)) {
+    for (const { name, arguments: taken } of DEVELOPMENT.filter(({ name }) =>
+      ['write-code', 'build-data-model', 'build-service'].includes(name),
+    )) {
       assert.deepEqual(
         taken.map((argument) => [argument.name, argument.required]),
         [

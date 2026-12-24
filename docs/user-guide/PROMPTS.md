@@ -148,8 +148,56 @@ Check data against an assumption.
 Write or change code.
 
 - `request` (required): What the code has to do, or what has to change in it, in your own words.
-- `object`: The report, class, interface, function module or BAdI class to change, or the name of the new one, by its type and name.
+- `object`: The report, class, interface or function module to change, or the name of the new one, by its type and name.
 - `package`: The package new objects go into: an existing one, or the name of a new one to create.
+
+#### `development-build-alv-report`
+
+Build or change an ALV report.
+
+- `request` (required): What the report has to show, or what has to change in it, in your own words.
+- `object`: The report to change, or the name of the new one.
+- `package`: The existing package new objects go into.
+
+#### `development-implement-badi`
+
+Implement a BAdI.
+
+- `request` (required): The BAdI, or its enhancement spot, and what the implementation has to do, in your own words.
+- `object`: The implementing class to change, or the name of the new one.
+- `package`: The existing package new objects go into.
+
+#### `development-modify-standard`
+
+Enhance or modify SAP code.
+
+- `request` (required): What the SAP code has to do differently, and where, in your own words.
+- `object`: The SAP program, include, function group or class to enhance or modify.
+- `package`: The existing package new objects go into.
+
+#### `development-build-pdf-form`
+
+Build or change a PDF form and its print program.
+
+- `request` (required): What the form has to print, or what has to change in it or in its print program, in your own words.
+- `object`: The form and the print program to change, or the names of the new ones.
+- `package`: The existing package new objects go into.
+
+#### `development-change-sapscript-form`
+
+Change a SAPscript form and its print program.
+
+- `request` (required): What the form has to print, or what has to change in it or in its print program, in your own words.
+- `object`: The form and the print program to change.
+- `package`: The existing package new objects go into.
+
+#### `development-user-exit`
+
+Implement a customer exit.
+
+- `request` (required): What the exit has to do, and in which program or transaction, in your own words.
+- `object`: The exit’s function module or SAP enhancement, or the customer include.
+- `package`: The existing package new objects go into.
 
 #### `development-build-data-model`
 
@@ -548,6 +596,12 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-find-authorization-checks`
 - `analysis-check-data`
 - `development-write-code`
+- `development-build-alv-report`
+- `development-implement-badi`
+- `development-modify-standard`
+- `development-build-pdf-form`
+- `development-change-sapscript-form`
+- `development-user-exit`
 - `development-build-data-model`
 - `development-build-service`
 - `development-test-code`
@@ -655,6 +709,12 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-find-authorization-checks`
 - `analysis-check-data`
 - `development-write-code`
+- `development-build-alv-report`
+- `development-implement-badi`
+- `development-modify-standard`
+- `development-build-pdf-form`
+- `development-change-sapscript-form`
+- `development-user-exit`
 - `development-build-data-model`
 - `development-build-service`
 - `development-test-code`
@@ -712,6 +772,12 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-find-authorization-checks`
 - `analysis-check-data`
 - `development-write-code`
+- `development-build-alv-report`
+- `development-implement-badi`
+- `development-modify-standard`
+- `development-build-pdf-form`
+- `development-change-sapscript-form`
+- `development-user-exit`
 - `development-build-data-model`
 - `development-build-service`
 - `development-test-code`
@@ -805,6 +871,12 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-find-authorization-checks`
 - `analysis-check-data`
 - `development-write-code`
+- `development-build-alv-report`
+- `development-implement-badi`
+- `development-modify-standard`
+- `development-build-pdf-form`
+- `development-change-sapscript-form`
+- `development-user-exit`
 - `development-build-data-model`
 - `development-build-service`
 - `development-test-code`
@@ -873,6 +945,12 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-find-authorization-checks`
 - `analysis-check-data`
 - `development-write-code`
+- `development-build-alv-report`
+- `development-implement-badi`
+- `development-modify-standard`
+- `development-build-pdf-form`
+- `development-change-sapscript-form`
+- `development-user-exit`
 - `development-build-data-model`
 - `development-build-service`
 - `development-test-code`
@@ -943,6 +1021,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-find-authorization-checks`
 - `analysis-check-data`
 - `development-write-code`
+- `development-implement-badi`
 - `development-build-data-model`
 - `development-build-service`
 - `development-test-code`
@@ -1037,6 +1116,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-find-authorization-checks`
 - `analysis-check-data`
 - `development-write-code`
+- `development-implement-badi`
 - `development-build-data-model`
 - `development-build-service`
 - `development-test-code`
@@ -1082,6 +1162,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-find-authorization-checks`
 - `analysis-check-data`
 - `development-write-code`
+- `development-implement-badi`
 - `development-build-data-model`
 - `development-build-service`
 - `development-test-code`
@@ -1171,6 +1252,12 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-find-authorization-checks`
 - `analysis-check-data`
 - `development-write-code`
+- `development-build-alv-report`
+- `development-implement-badi`
+- `development-modify-standard`
+- `development-build-pdf-form`
+- `development-change-sapscript-form`
+- `development-user-exit`
 - `development-build-data-model`
 - `development-build-service`
 - `development-test-code`
@@ -1265,6 +1352,12 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-find-authorization-checks`
 - `analysis-check-data`
 - `development-write-code`
+- `development-build-alv-report`
+- `development-implement-badi`
+- `development-modify-standard`
+- `development-build-pdf-form`
+- `development-change-sapscript-form`
+- `development-user-exit`
 - `development-build-data-model`
 - `development-build-service`
 - `development-test-code`
@@ -1310,6 +1403,12 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-find-authorization-checks`
 - `analysis-check-data`
 - `development-write-code`
+- `development-build-alv-report`
+- `development-implement-badi`
+- `development-modify-standard`
+- `development-build-pdf-form`
+- `development-change-sapscript-form`
+- `development-user-exit`
 - `development-build-data-model`
 - `development-build-service`
 - `development-test-code`

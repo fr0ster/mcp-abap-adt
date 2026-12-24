@@ -129,7 +129,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           name: 'ZDEMO',
           id: 'DEF',
         },
-        when: 'a SAPscript form or text, where table data may be read',
+        when: 'a SAPscript form or text, on premise where the free-style data preview is served',
         system: 'onprem',
       },
       {
@@ -388,7 +388,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           text_name: 'ZDEMO',
           text_id: 'DEF',
         },
-        when: 'a SAPscript form or text, where table data may be read',
+        when: 'a SAPscript form or text, on premise where the free-style data preview is served',
         system: 'onprem',
       },
       {
@@ -397,7 +397,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'STYLE',
           text_name: 'ZDEMO',
         },
-        when: 'a SAPscript form or text, where table data may be read',
+        when: 'a SAPscript form or text, on premise where the free-style data preview is served',
         system: 'onprem',
       },
       {
@@ -406,7 +406,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'STANDARD_TEXT',
           text_name: 'ZDEMO',
         },
-        when: 'a SAPscript form or text, where table data may be read',
+        when: 'a SAPscript form or text, on premise where the free-style data preview is served',
         system: 'onprem',
       },
       {
@@ -416,7 +416,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           text_object: 'VBBK',
           text_name: '0000000001',
         },
-        when: 'a SAPscript form or text, where table data may be read',
+        when: 'a SAPscript form or text, on premise where the free-style data preview is served',
         system: 'onprem',
       },
       {

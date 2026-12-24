@@ -103,14 +103,18 @@ describe('variantValues over VARI fixtures', () => {
       const f = fixture(name);
       const read = variantValues(rowsOf(f));
       assert.ok(read.ok, JSON.stringify(read));
-      assert.deepEqual(asValutab(read.value), f.expected);
+      assert.deepEqual(asValutab(read.value.values), f.expected);
+      assert.deepEqual(read.value.refused, []);
+      assert.deepEqual(read.value.unmeasured, []);
     });
   }
 
   it('reads a BT range and a packed parameter as stored', () => {
     const read = variantValues(rowsOf(fixture('VARI_VA_RFKQSF10_1.json')));
     assert.ok(read.ok);
-    const byName = new Map(read.value.map((value) => [value.name, value]));
+    const byName = new Map(
+      read.value.values.map((value) => [value.name, value]),
+    );
     assert.deepEqual(byName.get('S_AUGDT'), {
       kind: 'select-option',
       name: 'S_AUGDT',
@@ -128,7 +132,7 @@ describe('variantValues over VARI fixtures', () => {
       rowsOf(fixture('VARI_VA_SCWM_SAPLUI_DLV_PRD_24111804453270.json')),
     );
     assert.ok(read.ok);
-    const tutfr = read.value.find((value) => value.name === 'PI_TUTFR');
+    const tutfr = read.value.values.find((value) => value.name === 'PI_TUTFR');
     assert.deepEqual(tutfr, { kind: 'parameter', name: 'PI_TUTFR', value: '' });
   });
 
@@ -168,7 +172,32 @@ function withObject(
   };
 }
 
-describe('variantValues refuses the shapes not measured', () => {
+/** The elements `read` refused, after checking the variant's other fifteen elements are read. */
+function refusedOf(read: ReturnType<typeof variantValues>) {
+  assert.ok(read.ok, JSON.stringify(read));
+  assert.equal(read.value.values.length, 15);
+  return read.value.refused;
+}
+
+/** A select-option's field at `index` (padding left out) changed by `change`. */
+function withField(
+  index: number,
+  change: (
+    field: ClusterObject['fields'][number],
+  ) => ClusterObject['fields'][number],
+) {
+  return withObject((object) => {
+    let seen = -1;
+    const fields = object.fields.map((field) => {
+      if (field.padding) return field;
+      seen += 1;
+      return seen === index ? change(field) : field;
+    });
+    return { ...object, fields, rows: [] };
+  });
+}
+
+describe('variantValues refuses the shapes not measured, each element alone', () => {
   it('a deep table: element-kind-not-measured, the element named', (t) => {
     const { rows, objects } = withObject((object) => ({
       ...object,
@@ -179,9 +208,9 @@ describe('variantValues refuses the shapes not measured', () => {
       value: objects,
     }));
     const read = variantValues(rows);
-    assert.ok(!read.ok);
-    assert.equal(read.reason, 'element-kind-not-measured');
-    assert.equal(read.object, 'SO_BUKRS');
+    assert.deepEqual(refusedOf(read), [
+      { element: 'SO_BUKRS', reason: 'element-kind-not-measured' },
+    ]);
   });
 
   it('a table of three fields: select-option-layout-not-measured', (t) => {
@@ -195,9 +224,9 @@ describe('variantValues refuses the shapes not measured', () => {
       value: objects,
     }));
     const read = variantValues(rows);
-    assert.ok(!read.ok);
-    assert.equal(read.reason, 'select-option-layout-not-measured');
-    assert.equal(read.object, 'SO_BUKRS');
+    assert.deepEqual(refusedOf(read), [
+      { element: 'SO_BUKRS', reason: 'select-option-layout-not-measured' },
+    ]);
   });
 
   it('a table whose low and high differ in type: select-option-layout-not-measured', (t) => {
@@ -214,8 +243,9 @@ describe('variantValues refuses the shapes not measured', () => {
       value: objects,
     }));
     const read = variantValues(rows);
-    assert.ok(!read.ok);
-    assert.equal(read.reason, 'select-option-layout-not-measured');
+    assert.deepEqual(refusedOf(read), [
+      { element: 'SO_BUKRS', reason: 'select-option-layout-not-measured' },
+    ]);
   });
 
   it('a single field of two values: field-rows-not-one', (t) => {
@@ -231,9 +261,9 @@ describe('variantValues refuses the shapes not measured', () => {
       value: objects,
     }));
     const read = variantValues(rows);
-    assert.ok(!read.ok);
-    assert.equal(read.reason, 'field-rows-not-one');
-    assert.equal(read.object, 'PA_XABR');
+    assert.deepEqual(refusedOf(read), [
+      { element: 'PA_XABR', reason: 'field-rows-not-one' },
+    ]);
   });
 
   it('a single field of two fields: element-kind-not-measured', (t) => {
@@ -249,8 +279,51 @@ describe('variantValues refuses the shapes not measured', () => {
       value: objects,
     }));
     const read = variantValues(rows);
-    assert.ok(!read.ok);
-    assert.equal(read.reason, 'element-kind-not-measured');
+    assert.deepEqual(refusedOf(read), [
+      { element: 'PA_XABR', reason: 'element-kind-not-measured' },
+    ]);
+  });
+
+  it('a sign of another length: select-option-layout-not-measured', (t) => {
+    const { rows, objects } = withField(0, (field) => ({
+      ...field,
+      length: 4,
+    }));
+    t.mock.method(exportCluster, 'decodedCluster', () => ({
+      ok: true,
+      value: objects,
+    }));
+    assert.deepEqual(refusedOf(variantValues(rows)), [
+      { element: 'SO_BUKRS', reason: 'select-option-layout-not-measured' },
+    ]);
+  });
+
+  it('an option of another length: select-option-layout-not-measured', (t) => {
+    const { rows, objects } = withField(1, (field) => ({
+      ...field,
+      length: 2,
+    }));
+    t.mock.method(exportCluster, 'decodedCluster', () => ({
+      ok: true,
+      value: objects,
+    }));
+    assert.deepEqual(refusedOf(variantValues(rows)), [
+      { element: 'SO_BUKRS', reason: 'select-option-layout-not-measured' },
+    ]);
+  });
+
+  it('a sign of another type: select-option-layout-not-measured', (t) => {
+    const { rows, objects } = withField(0, (field) => ({
+      ...field,
+      type: 'N',
+    }));
+    t.mock.method(exportCluster, 'decodedCluster', () => ({
+      ok: true,
+      value: objects,
+    }));
+    assert.deepEqual(refusedOf(variantValues(rows)), [
+      { element: 'SO_BUKRS', reason: 'select-option-layout-not-measured' },
+    ]);
   });
 
   it('every reason of its own has words', () => {
@@ -260,5 +333,55 @@ describe('variantValues refuses the shapes not measured', () => {
     ] as const) {
       assert.ok(VARIANT_VALUE_REFUSAL_WORDS[reason].length > 0);
     }
+  });
+});
+
+describe('variantValues names the types read but not measured', () => {
+  it('a parameter of type X is answered and named; the measured ones are not', (t) => {
+    const { rows, objects } = withObject(
+      (object) => ({
+        ...object,
+        fields: object.fields.map((field) =>
+          field.padding ? field : { ...field, type: 'X', length: 1 },
+        ),
+        rows: object.rows.map(() => Buffer.from([0xab])),
+      }),
+      'PA_XABR',
+    );
+    t.mock.method(exportCluster, 'decodedCluster', () => ({
+      ok: true,
+      value: objects,
+    }));
+    const read = variantValues(rows);
+    assert.ok(read.ok, JSON.stringify(read));
+    assert.deepEqual(read.value.unmeasured, [
+      { element: 'PA_XABR', type: 'X' },
+    ]);
+    assert.deepEqual(
+      read.value.values.find((value) => value.name === 'PA_XABR'),
+      { kind: 'parameter', name: 'PA_XABR', value: 'AB' },
+    );
+    assert.equal(read.value.values.length, 16);
+  });
+
+  it("a select-option of type I is named by its low's type", (t) => {
+    const { rows, objects } = withObject((object) => {
+      let seen = -1;
+      const fields = object.fields.map((field) => {
+        if (field.padding) return field;
+        seen += 1;
+        return seen >= 2 ? { ...field, type: 'I' as const, length: 4 } : field;
+      });
+      return { ...object, fields, rows: [] };
+    });
+    t.mock.method(exportCluster, 'decodedCluster', () => ({
+      ok: true,
+      value: objects,
+    }));
+    const read = variantValues(rows);
+    assert.ok(read.ok, JSON.stringify(read));
+    assert.deepEqual(read.value.unmeasured, [
+      { element: 'SO_BUKRS', type: 'I' },
+    ]);
   });
 });

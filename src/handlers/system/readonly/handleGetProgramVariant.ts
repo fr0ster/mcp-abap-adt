@@ -27,7 +27,9 @@ import { answer, answerFailure, answerPayload } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import type { ClusterRow } from '../../../lib/clusters/exportCluster';
 import {
+  type UnmeasuredType,
   VARIANT_VALUE_REFUSAL_WORDS,
+  type VariantRead,
   type VariantRefusal,
   type VariantValue,
   variantValues,
@@ -75,7 +77,7 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      "Reads a program's selection-screen variants — each header and its parameter and select-option values; an undecodable variant comes first, with the reason.",
+      "Reads a program's selection-screen variants — each header and its parameter and select-option values; what it cannot decode comes first, with the reason.",
     ),
   }),
   inputSchema: z.object({
@@ -220,6 +222,27 @@ export interface UnreadVariant {
   readonly element?: string | undefined;
 }
 
+/** An element of an answered variant whose value is not read: the variant, the element, the reason and its words. */
+export interface UnreadElement {
+  readonly variant: string;
+  readonly element: string;
+  readonly reason: VariantRefusal;
+  readonly words: string;
+}
+
+/** An element answered whose type was not measured against `RS_VARIANT_CONTENTS_RFC`: the variant, the element, the type and what that means. */
+export interface UnmeasuredValue {
+  readonly variant: string;
+  readonly element: string;
+  readonly type: UnmeasuredType;
+  readonly words: string;
+}
+
+const UNMEASURED_WORDS: Readonly<Record<UnmeasuredType, string>> = {
+  X: 'type X, answered as upper-case hex: not compared with RS_VARIANT_CONTENTS_RFC, which may render it otherwise',
+  I: 'type I, answered as a number in text: not compared with RS_VARIANT_CONTENTS_RFC, which may render it otherwise',
+};
+
 /** A read that failed after the headers: its table, what the answer lacks for it, and SAP's answer as a failure reads it. */
 export interface FailedRead {
   readonly table: 'VARIT' | 'VARI';
@@ -232,7 +255,7 @@ const FAILED_WORDS: Readonly<Record<FailedRead['table'], string>> = {
   VARI: "the VARI read failed: the variants' headers are answered, their values are not",
 };
 
-/** A variant read: its name, its header and, when asked, its text and values. */
+/** A variant read: its name, its header and, when asked, its text (absent where VARIT holds no row in the language) and values. */
 export interface ProgramVariant {
   readonly variant: string;
   readonly text?: string | undefined;
@@ -253,6 +276,10 @@ export interface ProgramVariant {
 /** The answer: what is not read first, then the variants. */
 export interface ProgramVariantAnswer {
   readonly unread?: readonly UnreadVariant[] | undefined;
+  /** Elements of answered variants that are not read: the variant answers the others. */
+  readonly elements_unread?: readonly UnreadElement[] | undefined;
+  /** Elements answered whose type is not measured. */
+  readonly unmeasured?: readonly UnmeasuredValue[] | undefined;
   readonly failed?: readonly FailedRead[] | undefined;
   /** When SAP answered fewer rows than a selection holds: which read, of how many. */
   readonly incomplete?: string | undefined;
@@ -270,7 +297,7 @@ function cutOf(table: string, preview: SqlPreview): string | undefined {
 
 /** A variant's decoded values, or why they are not answered. */
 type DecodedVariant =
-  | { readonly ok: true; readonly values: readonly VariantValue[] }
+  | { readonly ok: true; readonly read: VariantRead }
   | {
       readonly ok: false;
       readonly reason: UnreadReason;
@@ -305,7 +332,7 @@ function decodedVariants(
     decoded.set(
       name,
       read.ok
-        ? { ok: true, values: read.value }
+        ? { ok: true, read: read.value }
         : {
             ok: false,
             reason: read.reason,
@@ -340,6 +367,8 @@ function programVariantAnswer(
     texts.set(cell(row, 'VARIANT'), cell(row, 'VTEXT'));
   }
   const unread: UnreadVariant[] = [];
+  const elementsUnread: UnreadElement[] = [];
+  const unmeasured: UnmeasuredValue[] = [];
   const variants: ProgramVariant[] = [];
   for (const header of chosen) {
     const name = cell(header, 'VARIANT');
@@ -353,10 +382,26 @@ function programVariantAnswer(
       });
       continue;
     }
+    for (const refused of read?.read.refused ?? []) {
+      elementsUnread.push({
+        variant: name,
+        element: refused.element,
+        reason: refused.reason,
+        words: VARIANT_VALUE_REFUSAL_WORDS[refused.reason],
+      });
+    }
+    for (const each of read?.read.unmeasured ?? []) {
+      unmeasured.push({
+        variant: name,
+        element: each.element,
+        type: each.type,
+        words: UNMEASURED_WORDS[each.type],
+      });
+    }
     const text = texts.get(name);
     variants.push({
       variant: name,
-      ...(reads.texts === undefined ? {} : { text: text ?? '' }),
+      ...(text === undefined ? {} : { text }),
       created_by: cell(header, 'ENAME'),
       created_on: cell(header, 'EDAT'),
       created_at: cell(header, 'ETIME'),
@@ -366,7 +411,7 @@ function programVariantAnswer(
       protected: cell(header, 'PROTECTED') !== '',
       environment: cell(header, 'ENVIRONMNT'),
       transport: cell(header, 'TRANSPORT'),
-      ...(read === undefined ? {} : { values: read.values }),
+      ...(read === undefined ? {} : { values: read.read.values }),
     });
   }
   const cuts = [
@@ -378,6 +423,8 @@ function programVariantAnswer(
   ].filter((cut): cut is string => cut !== undefined);
   return {
     ...(unread.length === 0 ? {} : { unread }),
+    ...(elementsUnread.length === 0 ? {} : { elements_unread: elementsUnread }),
+    ...(unmeasured.length === 0 ? {} : { unmeasured }),
     ...(reads.failed.length === 0 ? {} : { failed: reads.failed }),
     ...(cuts.length === 0 ? {} : { incomplete: cuts.join('; ') }),
     program: selection.program,

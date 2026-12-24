@@ -34,6 +34,7 @@ import {
 } from '../../lib/access/listedAccessChecks';
 import { resetProcessLatchForTests } from '../../lib/activeTools';
 import { capabilityNotServedWords } from '../../lib/capabilities/capabilityCheck';
+import * as variantValuesModule from '../../lib/clusters/variantValues';
 import type { HandlerContext } from '../../lib/handlers/interfaces';
 import { declareSystemKind } from '../../lib/systemKind';
 import type { InnerRequest } from '../helpers/batchEnvelope';
@@ -261,6 +262,63 @@ describe('GetProgramVariant reads VARID, then VARIT and VARI', () => {
     );
     assert.equal('text' in payload.variants[0], false);
     assert.equal(payload.variants[0].protected, true);
+  });
+
+  it('no VARIT row in the language: no text key; an empty VARIT text: an empty text', async () => {
+    const { context } = variantConnection(
+      [headerRow('MBW_ABR'), headerRow('Z_EMPTY')],
+      [...valueRows(SMALL), ...valueRows(SMALL, 'Z_EMPTY')],
+      [{ VARIANT: 'Z_EMPTY', VTEXT: '' }],
+    );
+    const payload = payloadOf(
+      await handleGetProgramVariant(
+        context,
+        parse({ program: 'RMVKON00', language: 'E' }),
+      ),
+    );
+    const [noRow, empty] = payload.variants;
+    assert.equal(noRow.variant, 'MBW_ABR');
+    assert.equal('text' in noRow, false);
+    assert.equal(empty.variant, 'Z_EMPTY');
+    assert.equal(empty.text, '');
+  });
+
+  it('a refused element does not withhold the variant: named first, the others answered; an unmeasured type named', async (t) => {
+    t.mock.method(variantValuesModule, 'variantValues', () => ({
+      ok: true,
+      value: {
+        values: [{ kind: 'parameter', name: 'P_RAW', value: 'AB' }],
+        refused: [{ element: 'S_FREE', reason: 'element-kind-not-measured' }],
+        unmeasured: [{ element: 'P_RAW', type: 'X' }],
+      },
+    }));
+    const { context } = variantConnection(
+      [headerRow('MBW_ABR')],
+      valueRows(SMALL),
+    );
+    const payload = payloadOf(
+      await handleGetProgramVariant(context, parse({ program: 'RMVKON00' })),
+    );
+    assert.deepEqual(Object.keys(payload).slice(0, 2), [
+      'elements_unread',
+      'unmeasured',
+    ]);
+    assert.equal(payload.unread, undefined);
+    assert.deepEqual(payload.elements_unread, [
+      {
+        variant: 'MBW_ABR',
+        element: 'S_FREE',
+        reason: 'element-kind-not-measured',
+        words: payload.elements_unread[0].words,
+      },
+    ]);
+    assert.ok(payload.elements_unread[0].words.includes('deep table'));
+    assert.equal(payload.unmeasured[0].element, 'P_RAW');
+    assert.equal(payload.unmeasured[0].type, 'X');
+    assert.ok(payload.unmeasured[0].words.includes('not compared'));
+    assert.deepEqual(payload.variants[0].values, [
+      { kind: 'parameter', name: 'P_RAW', value: 'AB' },
+    ]);
   });
 
   it('values false: the headers alone, VARI not read', async () => {

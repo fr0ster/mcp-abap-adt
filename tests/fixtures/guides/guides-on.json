@@ -40,7 +40,7 @@
       },
       {
         "name": "GetProgramVariant",
-        "description": "[read-only] Reads a program's selection-screen variants — each header and its parameter and select-option values; an undecodable variant comes first, with the reason.",
+        "description": "[read-only] Reads a program's selection-screen variants — each header and its parameter and select-option values; what it cannot decode comes first, with the reason.",
         "schema": "70ee7f75a6e212935236fe499b375eeeee781b4f95fe4fc2bb180b2eed806eb0"
       },
       {

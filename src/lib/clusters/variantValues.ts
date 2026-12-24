@@ -5,15 +5,16 @@
  * (measured on premise 2026-12-24 against `RS_VARIANT_CONTENTS_RFC`,
  * `MOVE_OR_WRITE` `M`):
  *
- * - a parameter is a single field holding its value, of any measured type
- *   (C, D, T, N, P);
+ * - a parameter is a single field holding its value, of a measured type
+ *   (C, D, T, N, P); X (upper-case hex) and I (a number in text) are read
+ *   as the decoder renders them, not measured, and named so;
  * - a select-option is a table of four fields — sign (C 1), option (C 2),
  *   low and high of one type —, a row per range; no row is a select-option
  *   left empty.
  *
  * An object of another shape (a deep table, a table of another layout, a
  * field of more than one value) was not seen: it is refused, named, never
- * guessed. `VB`, the screen's own descriptor, is not read: the values name
+ * guessed — that element alone; the others are read. `VB`, the screen's own descriptor, is not read: the values name
  * their elements. Plain code, no regular expression.
  */
 import {
@@ -168,20 +169,59 @@ function elementValue(
   };
 }
 
+/** An element whose value is not read: its name and why. */
+export interface RefusedElement {
+  readonly element: string;
+  readonly reason: VariantRefusal;
+}
+
+/** The types read but not measured against `RS_VARIANT_CONTENTS_RFC`: X as upper-case hex, I as a number in text. */
+export type UnmeasuredType = 'X' | 'I';
+
+/** An element read whose value has a type not measured: its name and the type. */
+export interface UnmeasuredElement {
+  readonly element: string;
+  readonly type: UnmeasuredType;
+}
+
+/** What one variant's cluster gives: the values read, the elements refused, and the elements of a type not measured. */
+export interface VariantRead {
+  readonly values: readonly VariantValue[];
+  readonly refused: readonly RefusedElement[];
+  readonly unmeasured: readonly UnmeasuredElement[];
+}
+
+/** The type of `object`'s value not measured, if it has one: a parameter's field, or a select-option's low. */
+function unmeasuredTypeOf(object: ClusterObject): UnmeasuredType | undefined {
+  const fields = object.fields.filter((field) => !field.padding);
+  const valueField = object.kind === 'field' ? fields[0] : fields[2];
+  const type = valueField?.type;
+  return type === 'X' || type === 'I' ? type : undefined;
+}
+
 /**
  * The values the `VARI` `VA` rows of one variant hold, in the order the
- * cluster stores its elements; or why they are not read.
+ * cluster stores its elements. A cluster that cannot be read refuses the
+ * variant; an element that cannot be read is refused alone, named, and the
+ * others are read.
  */
 export function variantValues(
   rows: readonly ClusterRow[],
-): Decoded<readonly VariantValue[], VariantRefusal> {
+): Decoded<VariantRead, VariantRefusal> {
   const cluster = decodedCluster(rows);
   if (!cluster.ok) return cluster;
   const values: VariantValue[] = [];
+  const refused: RefusedElement[] = [];
+  const unmeasured: UnmeasuredElement[] = [];
   for (const object of cluster.value.objects) {
     const read = elementValue(object, cluster.value.version);
-    if (!read.ok) return read;
+    if (!read.ok) {
+      refused.push({ element: object.name, reason: read.reason });
+      continue;
+    }
     values.push(read.value);
+    const type = unmeasuredTypeOf(object);
+    if (type !== undefined) unmeasured.push({ element: object.name, type });
   }
-  return { ok: true, value: values };
+  return { ok: true, value: { values, refused, unmeasured } };
 }

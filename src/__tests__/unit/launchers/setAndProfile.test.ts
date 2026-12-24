@@ -150,12 +150,12 @@ const scriptNameNow = (text: string): string =>
 const ADDED_READS = ['HandlerRepository', 'HandlerVersionHistory'];
 
 /**
- * The core read added on purpose since the record: `GetLongText`, the
- * SAPscript texts, no data tool (owner, 2026-12-24), so every set serves it
- * beside core's reads. The comparison expects it wherever the record lists
+ * The core reads added on purpose since the record: `GetLongText`, the
+ * SAPscript texts, and `GetApplicationLog`, the application logs — no data
+ * tools (owner, 2026-12-24), so every set serves them beside core's reads. The comparison expects it wherever the record lists
  * them (`GetInclude` among them).
  */
-const ADDED_CORE_READS = ['GetLongText'];
+const ADDED_CORE_READS = ['GetLongText', 'GetApplicationLog'];
 
 /**
  * The tools opened to scripts on purpose since the record (owner,

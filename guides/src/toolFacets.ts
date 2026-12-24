@@ -30,7 +30,7 @@ export const GROUP_OBJECTS: Readonly<Record<ToolGroup, readonly string[]>> = {
   transport: ['transport'],
   search: ['any'],
   debugger: ['code'],
-  'runtime-trace': ['class', 'program'],
+  'runtime-trace': ['class', 'program', 'log'],
   'scripts-resources': ['script', 'resource'],
 };
 
@@ -39,6 +39,7 @@ const NAME_OBJECTS: readonly (readonly [string, string])[] = [
   ['MetadataExtension', 'cds'],
   ['ServiceDefinition', 'rap'],
   ['ServiceBinding', 'rap'],
+  ['ApplicationLog', 'log'],
   ['MessageClass', 'message-class'],
   ['DataElement', 'data-element'],
   ['TableType', 'table-type'],
@@ -93,6 +94,7 @@ export const OBJECT_TYPES: Readonly<Record<string, string>> = {
   STYLE: 'text',
   STANDARD_TEXT: 'text',
   LONG_TEXT: 'text',
+  APPLICATION_LOG: 'log',
   BEHAVIOR_DEFINITION: 'rap',
   BEHAVIOR_IMPLEMENTATION: 'rap',
   SERVICE_DEFINITION: 'rap',

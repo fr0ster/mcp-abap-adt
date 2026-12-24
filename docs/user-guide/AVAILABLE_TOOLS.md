@@ -4,8 +4,8 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 392
-- Read-only tools: 151
+- Total tools: 393
+- Read-only tools: 152
 - High-level tools: 206
 - Debug tools: 33
 - Session tools: 2
@@ -188,6 +188,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [DescribeByList](#describebylist-read-only-system)
     - [GetAbapKeywordDocumentation](#getabapkeyworddocumentation-read-only-system)
     - [GetAdtTypes](#getadttypes-read-only-system)
+    - [GetApplicationLog](#getapplicationlog-read-only-system)
     - [GetInactiveObjects](#getinactiveobjects-read-only-system)
     - [GetLongText](#getlongtext-read-only-system)
     - [GetObjectInfo](#getobjectinfo-read-only-system)
@@ -2291,6 +2292,27 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `max_item_count` (integer, optional) - Most object types to read. Absent: SAP gives at most 100; the largest count it accepts is 2147483647.
 - `validate_type` (string, optional) - Type name to validate (optional)
+
+---
+
+<a id="getapplicationlog-read-only-system"></a>
+#### GetApplicationLog (Read-Only / System)
+**Description:** [read-only] Reads application logs (SLG1) — each header and its messages, texts in a language asked for; an undecodable log comes first, with its number and reason.
+
+**Source:** `src/handlers/system/readonly/handleGetApplicationLog.ts`
+
+**Parameters:**
+- `date_from` (string, optional) - Logs written on or after this date (ALDATE), YYYYMMDD.
+- `date_to` (string, optional) - Logs written on or before this date (ALDATE), YYYYMMDD.
+- `external_id` (string, optional) - External ID (EXTNUMBER), or a pattern with *.
+- `language` (string, optional) - SAP's one-character language key of the message texts (T100), as stored. Not given: no texts, T100 not read.
+- `log_number` (string, optional) - Log number (LOGNUMBER), 20 digits.
+- `messages` (boolean, optional) - Default true: each log with its messages. false: the headers alone, BALDAT not read.
+- `object` (string, optional) - Log object (SLG0), or a pattern with * for any characters.
+- `program` (string, optional) - Program that wrote the log (ALPROG), or a pattern with *.
+- `subobject` (string, optional) - Subobject, or a pattern with *.
+- `transaction` (string, optional) - Transaction code (ALTCODE), or a pattern with *.
+- `user` (string, optional) - User who wrote the log (ALUSER), or a pattern with *.
 
 ---
 

@@ -95,6 +95,7 @@ import {
   type ProjectionVariant,
   SINGLE_ACTIVATION,
   SINGLE_ACTIVATION_ROUTES,
+  TABLE_READS,
   TYPE_NAMES,
   type VariantValues,
   VERSION_LIST_KINDS,
@@ -247,6 +248,8 @@ function argumentsNamed(
 const VALUES: Readonly<Record<string, string>> = {
   text_name: 'ZTEXT_A',
   text_object: 'VBBK',
+  log_object: 'ZLOG_A',
+  log_number: '00000000000000000001',
   package_name: 'ZPKG_A',
   super_package: 'ZPKG_SUPER',
   description: 'A description',
@@ -446,6 +449,8 @@ const WALKS: Readonly<Record<string, Walk>> = {
     routes: new Map([
       ...routesOf(COMPACT_READ_ROUTES),
       ...LONG_TEXT_READS.map((type): [string, Route] => [type, PREVIEW_ROUTE]),
+      // The application logs too (BALHDR, BALDAT, T100; `pins/applicationLog.pins.test.ts`).
+      ...TABLE_READS.map((type): [string, Route] => [type, PREVIEW_ROUTE]),
     ]),
   }),
   'HandlerUpdate.object_type': walk({

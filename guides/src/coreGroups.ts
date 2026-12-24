@@ -373,6 +373,7 @@ export const CORE_GROUP_TOOLS: Readonly<Record<ToolGroup, readonly string[]>> =
       'RuntimeGetDumpById',
       'RuntimeListSystemMessages',
       'RuntimeGetGatewayErrorLog',
+      'GetApplicationLog',
     ],
     'scripts-resources': [
       'RunScript',

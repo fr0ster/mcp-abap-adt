@@ -194,6 +194,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     { tool: 'HandlerProfileList' },
     { tool: 'HandlerProfileView' },
     { tool: 'HandlerFeed' },
+    ...objectTools(['APPLICATION_LOG'], ['HandlerGet']),
   ],
   'scripts-resources': [
     { tool: 'HandlerScriptRun' },

@@ -64,6 +64,16 @@ export const LONG_TEXT: Link = {
     (type) => tool('GetLongText', 'HandlerGet', type),
   ),
 };
+/**
+ * Application logs read from their tables and decoded: no data tool, as
+ * the long texts. Compact reads them with `HandlerGet`, `object_type`
+ * `APPLICATION_LOG`.
+ */
+export const APPLICATION_LOG = tool(
+  'GetApplicationLog',
+  'HandlerGet',
+  'APPLICATION_LOG',
+);
 export const UNIT_TEST = tool('RunUnitTest', 'HandlerUnitTestRun');
 /** The chosen parts of a program's source. */
 export const PROGRAM_PART = tool(

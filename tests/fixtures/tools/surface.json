@@ -13,6 +13,12 @@
   },
   {
     "group": "readonly",
+    "name": "GetApplicationLog",
+    "inputs": "log_number, object, subobject, external_id, program, transaction, user, date_from, date_to, language, messages",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "readonly",
     "name": "GetPackageContents",
     "inputs": "package_name*, include_subpackages, max_depth, include_descriptions",
     "available_in": "cloud, onprem"

@@ -57,6 +57,7 @@ import { TOOL_DEFINITION as GetVirtualFoldersLow } from '../../handlers/system/l
 import { TOOL_DEFINITION as DescribeByList } from '../../handlers/system/readonly/handleDescribeByList.js';
 import { TOOL_DEFINITION as GetAbapKeywordDocumentation } from '../../handlers/system/readonly/handleGetAbapKeywordDocumentation.js';
 import { TOOL_DEFINITION as GetAdtTypes } from '../../handlers/system/readonly/handleGetAllTypes.js';
+import { TOOL_DEFINITION as GetApplicationLog } from '../../handlers/system/readonly/handleGetApplicationLog.js';
 import { TOOL_DEFINITION as GetInactiveObjects } from '../../handlers/system/readonly/handleGetInactiveObjects.js';
 import { TOOL_DEFINITION as GetLongText } from '../../handlers/system/readonly/handleGetLongText.js';
 import { TOOL_DEFINITION as GetObjectOutline } from '../../handlers/system/readonly/handleGetObjectOutline.js';
@@ -155,6 +156,7 @@ export const READ_DEFINITIONS = {
   GetSqlQuery,
   GetTableContents,
   GetLongText,
+  GetApplicationLog,
   SearchSource,
   GetPackageTree,
   ListTransports,

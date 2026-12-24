@@ -15,7 +15,7 @@
  * - the run tools go to the class run and the program run;
  * - the SQL read and the table read both go to the free-style data preview
  *   (the table read sends `SELECT * FROM <table>` through it), and so does
- *   the long-text read (`STXH`, `STXL`);
+ *   the long-text read (`STXH`, `STXL`) and the application-log read (`BALHDR`, `BALDAT`, `T100`);
  * - the ABAP debugger's tools to the debugger, the AMDP debugger's to its
  *   own collection, the memory snapshots and the profiler to theirs;
  * - an ATC run and its status to the ATC runs;
@@ -109,6 +109,8 @@ const OBJECT_TYPE_NEEDS: { readonly [T in CompactObjectType]: Needs } = {
   STYLE: FREESTYLE,
   STANDARD_TEXT: FREESTYLE,
   LONG_TEXT: FREESTYLE,
+  // Read from BALHDR/BALDAT/T100 through the data preview, as GetApplicationLog does.
+  APPLICATION_LOG: FREESTYLE,
 };
 
 /**
@@ -386,6 +388,7 @@ export const SERVED_TOOLS = [
   'GetLocalTestClass',
   'GetLocalTypes',
   'GetLongText',
+  'GetApplicationLog',
   'GetMainPrograms',
   'GetMessageClass',
   'GetMessageClassMessage',
@@ -768,6 +771,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   GetLocalTestClass: NOTHING,
   GetLocalTypes: NOTHING,
   GetLongText: FREESTYLE,
+  GetApplicationLog: FREESTYLE,
   GetMainPrograms: NOTHING,
   GetMessageClass: NOTHING,
   GetMessageClassMessage: NOTHING,

@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt --set ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set itself; the profile `full` shows the model all of them, `tiny` its scripts. `mcp-abap-adt-http --set ro` serves them without `ListLeftoverSessions` and `LogoffLeftoverSession`, which are stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here creates, changes, activates, deletes or transports a development object; the class, program and unit-test runs, profiling and the debugger are here, and what a program writes when it runs is the program's, under the SAP user's authorizations. The leftover-session logoff only tells SAP to end a session, and SAP frees its locks. No resume tool; the background-run tools serve the long tools called with `background: true`; without it a long tool answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt --set rw` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 200
+- Total tools: 201
 
 ## Structured answers
 
@@ -212,6 +212,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [CheckStructure](#checkstructure-read-only-structure)
   - [System](#read-only-system)
     - [GetLongText](#getlongtext-read-only-system)
+    - [GetApplicationLog](#getapplicationlog-read-only-system)
     - [GetServiceBindingPreviewUrl](#getservicebindingpreviewurl-read-only-system)
     - [GetTypeInfo](#gettypeinfo-read-only-system)
     - [GetTransaction](#gettransaction-read-only-system)
@@ -2543,6 +2544,27 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `language` (string, optional) - SAP's one-character language key (TDSPRAS) as stored. Not given: every language.
 - `name` (string, required) - Text name (TDNAME), or a pattern with * for any characters.
 - `object` (string, optional) - Text object (TDOBJECT), such as VBBK. Required with LONG_TEXT or without kind; refused beside FORM, STYLE and STANDARD_TEXT.
+
+---
+
+<a id="getapplicationlog-read-only-system"></a>
+#### GetApplicationLog (Read-Only / System)
+**Description:** [read-only] Reads application logs (SLG1) — each header and its messages, texts in a language asked for; an undecodable log comes first, with its number and reason.
+
+**Source:** `src/handlers/system/readonly/handleGetApplicationLog.ts`
+
+**Parameters:**
+- `date_from` (string, optional) - Logs written on or after this date (ALDATE), YYYYMMDD.
+- `date_to` (string, optional) - Logs written on or before this date (ALDATE), YYYYMMDD.
+- `external_id` (string, optional) - External ID (EXTNUMBER), or a pattern with *.
+- `language` (string, optional) - SAP's one-character language key of the message texts (T100), as stored. Not given: no texts, T100 not read.
+- `log_number` (string, optional) - Log number (LOGNUMBER), 20 digits.
+- `messages` (boolean, optional) - Default true: each log with its messages. false: the headers alone, BALDAT not read.
+- `object` (string, optional) - Log object (SLG0), or a pattern with * for any characters.
+- `program` (string, optional) - Program that wrote the log (ALPROG), or a pattern with *.
+- `subobject` (string, optional) - Subobject, or a pattern with *.
+- `transaction` (string, optional) - Transaction code (ALTCODE), or a pattern with *.
+- `user` (string, optional) - User who wrote the log (ALUSER), or a pattern with *.
 
 ---
 

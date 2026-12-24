@@ -1006,6 +1006,10 @@ view), and their compact form `HandlerGetData`, read business data through ADT's
 lines from `STXL`, whose compressed cluster it decodes itself; a text it cannot decode is named
 first, with its key and the reason — but it is no data tool: it is listed without the flag, every
 text object included; `STXH` and `STXL` stay under `--denied-tables` / `--allowed-tables`.
+`GetApplicationLog` (compact: `HandlerGet` with `object_type` `APPLICATION_LOG`) reads application
+logs (SLG1) the same way — the headers from `BALHDR`, the messages from the `BALDAT` cluster it
+decodes itself, their texts from `T100`; a log it cannot decode is named first, with its number and
+the reason — and is no data tool either: `BALHDR`, `BALDAT` and `T100` stay under the table lists.
 From 24.0.0 every binary, under either set, over stdio and Streamable HTTP,
 leaves the data tools out unless it is started with the flag, in any of its three forms (the CLI
 wins over the environment, which wins over the configuration file):

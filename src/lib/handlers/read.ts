@@ -110,6 +110,7 @@ export { handleGetVirtualFolders } from '../../handlers/system/low/handleGetVirt
 export { handleDescribeByList } from '../../handlers/system/readonly/handleDescribeByList.js';
 export { handleGetAbapKeywordDocumentation } from '../../handlers/system/readonly/handleGetAbapKeywordDocumentation.js';
 export { handleGetAdtTypes } from '../../handlers/system/readonly/handleGetAllTypes.js';
+export { handleGetApplicationLog } from '../../handlers/system/readonly/handleGetApplicationLog.js';
 export { handleGetInactiveObjects } from '../../handlers/system/readonly/handleGetInactiveObjects.js';
 export { handleGetLongText } from '../../handlers/system/readonly/handleGetLongText.js';
 export { handleGetObjectOutline } from '../../handlers/system/readonly/handleGetObjectOutline.js';

@@ -64,6 +64,7 @@ const VALUES: Readonly<Record<string, unknown>> = {
   object_name: 'OBJ_A',
   text_name: 'TEXT_A',
   text_object: 'VBBK',
+  log_object: 'LOG_A',
   package_name: 'PKG_A',
   super_package: 'SUP_A',
   domain_name: 'DOMA_A',

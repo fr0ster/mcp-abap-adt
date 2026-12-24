@@ -39,6 +39,8 @@ export const SCRIPT_EXAMPLES: Readonly<Record<string, Example>> = {
   // A kind of SAPscript text, or its text object: the object is required
   // only without a kind of its own.
   GetLongText: { kind: 'FORM', name: 'ZDEMO', id: 'DEF' },
+  // At least one selection criterion.
+  GetApplicationLog: { object: 'ZDEMO', date_from: '20260101' },
   // A word or a topic: exactly one.
   GetAbapKeywordDocumentation: { query: 'SELECT' },
   // A script by its URI or as text: exactly one.

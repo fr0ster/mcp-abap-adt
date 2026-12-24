@@ -695,6 +695,8 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerGet.STYLE',
     'HandlerGet.STANDARD_TEXT',
     'HandlerGet.LONG_TEXT',
+    // Application logs: decoded messages, nothing else reads them.
+    'HandlerGet.APPLICATION_LOG',
     // Creating.
     'HandlerCreate.CLASS',
     'HandlerCreate.INTERFACE',

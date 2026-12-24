@@ -129,7 +129,8 @@ describe('the coverage ledger guard', () => {
     // HandlerFeed in place of HandlerDumpList and HandlerDumpView (26.6.0):
     // one fewer.
     // GetLongText (26.6.0): one more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 375);
+    // GetApplicationLog (26.6.0): one more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 376);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 
@@ -195,6 +196,12 @@ describe('the coverage ledger guard', () => {
           'on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer — the ledger cannot name a system, so this row stands for every onprem run',
       },
       {
+        key: 'GetApplicationLog',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves BALHDR, BALDAT and T100 is measured there first',
+      },
+      {
         key: 'GetLongText',
         kind: 'cloud',
         reason:
@@ -205,6 +212,12 @@ describe('the coverage ledger guard', () => {
         kind: 'onprem',
         reason:
           'on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer — the ledger cannot name a system, so this row stands for every onprem run',
+      },
+      {
+        key: 'HandlerGet#APPLICATION_LOG#source',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves BALHDR, BALDAT and T100 is measured there first',
       },
       {
         key: 'HandlerGet#FORM#source',

@@ -340,6 +340,12 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     onlyWith: { core: ['RuntimeGetDumpById'], compact: ['HandlerFeed.view'] },
     core: [
       ...CORE_DUMPS,
+      {
+        tool: 'GetApplicationLog',
+        args: { object: 'ZDEMO', date_from: '20260101', language: 'E' },
+        when: 'an application log the run wrote (SLG1), on premise where the free-style data preview is served',
+        system: 'onprem',
+      },
       ...CORE_CODE,
       ...CORE_PROGRAM_CODE,
       ...CORE_ENHANCEMENTS,
@@ -355,6 +361,17 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       ...COMPACT_DUMPS,
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'APPLICATION_LOG',
+          log_object: 'ZDEMO',
+          log_date_from: '20260101',
+          log_language: 'E',
+        },
+        when: 'an application log the run wrote (SLG1), on premise where the free-style data preview is served',
+        system: 'onprem',
+      },
       ...COMPACT_CODE,
       ...COMPACT_PROGRAM_CODE,
       COMPACT_ENHANCEMENT,

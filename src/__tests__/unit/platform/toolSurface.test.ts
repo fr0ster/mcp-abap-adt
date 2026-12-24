@@ -716,6 +716,10 @@ describe('the MCP tool surface', () => {
   // through the data preview, decoded here), first in the data group, then
   // in the readonly group (owner, 2026-12-24: no data tool); its row was
   // added to the fixture, nothing else moved.
+  // 26.6.0: GetApplicationLog arrived (application logs read from BALHDR,
+  // BALDAT and T100 through the data preview, the messages decoded here),
+  // in the readonly group (no data tool, as GetLongText); its row was added
+  // to the fixture, nothing else moved.
   it('adds tools only deliberately', () => {
     const arrived = [...read(current).keys()].filter(
       (tool) => !read(frozen).has(tool),

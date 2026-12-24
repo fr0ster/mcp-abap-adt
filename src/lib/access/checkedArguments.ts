@@ -77,29 +77,35 @@ export const TABLE_ARGUMENTS: ReadonlyMap<string, string> = new Map([
  */
 export const FIXED_TABLES: ReadonlyMap<string, readonly string[]> = new Map([
   ['GetLongText', ['STXH', 'STXL']],
+  ['GetApplicationLog', ['BALHDR', 'BALDAT', 'T100']],
 ]);
+
+/** The tables one argument's values read: each value with its tables. */
+export interface TypeTables {
+  readonly argument: string;
+  readonly tables: ReadonlyMap<string, readonly string[]>;
+}
 
 /**
  * The tools that read fixed tables for some values of one argument, and the
- * tables they read: `HandlerGet`'s SAPscript text types read `STXH` and
- * `STXL`, as `GetLongText` does.
+ * tables each value reads: `HandlerGet`'s SAPscript text types read `STXH`
+ * and `STXL`, as `GetLongText` does; its application logs `BALHDR`,
+ * `BALDAT` and `T100`, as `GetApplicationLog` does.
  */
-export const TYPE_TABLES: ReadonlyMap<
-  string,
-  {
-    readonly argument: string;
-    readonly values: ReadonlySet<string>;
-    readonly tables: readonly string[];
-  }
-> = new Map([
+export const TYPE_TABLES: ReadonlyMap<string, TypeTables> = new Map([
   [
     'HandlerGet',
     {
       argument: 'object_type',
-      // Every kind of SAPscript text, from the one mapping: a kind added
-      // there is checked against STXH and STXL here.
-      values: new Set<string>(LONG_TEXT_KIND_NAMES),
-      tables: ['STXH', 'STXL'],
+      tables: new Map<string, readonly string[]>([
+        // Every kind of SAPscript text, from the one mapping: a kind added
+        // there is checked against STXH and STXL here.
+        ...LONG_TEXT_KIND_NAMES.map(
+          (kind) => [kind, ['STXH', 'STXL']] as const,
+        ),
+        // The core tool's own list, so the two never differ.
+        ['APPLICATION_LOG', FIXED_TABLES.get('GetApplicationLog') ?? []],
+      ]),
     },
   ],
 ]);
@@ -182,13 +188,7 @@ export interface CheckedArguments {
   /** The tables the tool reads whatever its arguments (`FIXED_TABLES`). */
   readonly fixedTables: readonly string[];
   /** The tables the tool reads for some values of one argument (`TYPE_TABLES`). */
-  readonly typeTables:
-    | {
-        readonly argument: string;
-        readonly values: ReadonlySet<string>;
-        readonly tables: readonly string[];
-      }
-    | undefined;
+  readonly typeTables: TypeTables | undefined;
   readonly dispatch: string | undefined;
   /**
    * The argument naming the object of a call whose `object_type` is
@@ -515,11 +515,9 @@ export function accessCallOf(
   const typeValue =
     typed === undefined ? undefined : named(args, typed.argument);
   const typeTables =
-    typed !== undefined &&
-    typeValue !== undefined &&
-    typed.values.has(typeValue)
-      ? typed.tables
-      : [];
+    typed === undefined || typeValue === undefined
+      ? []
+      : (typed.tables.get(typeValue) ?? []);
   const tables = [
     ...(checked.table === undefined || queries.length > 0
       ? []

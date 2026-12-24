@@ -572,7 +572,10 @@ Apply to the data tools (`GetTableContents`, `GetSqlQuery`, compact `HandlerGetD
 read and `sql_query`), served only with `--enable-data-tools`, and to the SAPscript text reads
 (`GetLongText`, compact `HandlerGet` with `object_type` `FORM`, `STYLE`, `STANDARD_TEXT` or
 `LONG_TEXT`), served without the flag: they read `STXH` and `STXL`, and a list that refuses
-either refuses the read before anything is sent. Either a list of tables whose data
+either refuses the read before anything is sent; and to the application-log read (`GetApplicationLog`,
+compact `HandlerGet` with `object_type` `APPLICATION_LOG`), served without the flag: it reads
+`BALHDR`, `BALDAT` and `T100`, and a list that refuses any of them refuses the read before anything
+is sent. Either a list of tables whose data
 cannot be read, or a list of the only tables whose data can be: never both. Entries are exact
 names or prefixes, matched in any case. While either list is configured, a table argument must be
 one table name (ASCII letters, digits, `_`, `/` and `$`): an alias, a join or a list of tables is

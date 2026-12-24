@@ -338,6 +338,126 @@ describe('onprem', () => {
 describe('cloud', () => {
   pinCases([
     {
+      tool: 'GetLongText',
+      variant: 'cloud',
+      stand: 'recording',
+      args: { kind: 'FORM', name: 'HG-E', language: 'E' },
+      answers,
+      expected: [
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646',
+          headers: {
+            Accept:
+              'application/xml, application/vnd.sap.adt.datapreview.table.v1+xml',
+            'Content-Type': 'text/plain; charset=utf-8',
+          },
+          body: "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'FORM'\r\nAND TDNAME = 'HG-E'\r\nAND TDSPRAS = 'E'",
+        },
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646',
+          headers: {
+            Accept:
+              'application/xml, application/vnd.sap.adt.datapreview.table.v1+xml',
+            'Content-Type': 'text/plain; charset=utf-8',
+          },
+          body: "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, SRTF2, CLUSTR, CLUSTD\r\nFROM STXL\r\nWHERE RELID = 'TX'\r\nAND TDOBJECT = 'FORM'\r\nAND TDNAME = 'HG-E'\r\nAND TDSPRAS = 'E'",
+        },
+      ],
+      ran: readsTheLine,
+    },
+    {
+      tool: 'GetLongText',
+      variant: 'cloud',
+      stand: 'recording',
+      args: { kind: 'STYLE', name: 'HG-E', language: 'E' },
+      answers,
+      expected: [
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646',
+          headers: {
+            Accept:
+              'application/xml, application/vnd.sap.adt.datapreview.table.v1+xml',
+            'Content-Type': 'text/plain; charset=utf-8',
+          },
+          body: "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'STYLE'\r\nAND TDNAME = 'HG-E'\r\nAND TDSPRAS = 'E'",
+        },
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646',
+          headers: {
+            Accept:
+              'application/xml, application/vnd.sap.adt.datapreview.table.v1+xml',
+            'Content-Type': 'text/plain; charset=utf-8',
+          },
+          body: "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, SRTF2, CLUSTR, CLUSTD\r\nFROM STXL\r\nWHERE RELID = 'TX'\r\nAND TDOBJECT = 'STYLE'\r\nAND TDNAME = 'HG-E'\r\nAND TDSPRAS = 'E'",
+        },
+      ],
+      ran: readsTheLine,
+    },
+    {
+      tool: 'GetLongText',
+      variant: 'cloud',
+      stand: 'recording',
+      args: { kind: 'STANDARD_TEXT', name: 'HG-E', language: 'E' },
+      answers,
+      expected: [
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646',
+          headers: {
+            Accept:
+              'application/xml, application/vnd.sap.adt.datapreview.table.v1+xml',
+            'Content-Type': 'text/plain; charset=utf-8',
+          },
+          body: "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'TEXT'\r\nAND TDNAME = 'HG-E'\r\nAND TDSPRAS = 'E'",
+        },
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646',
+          headers: {
+            Accept:
+              'application/xml, application/vnd.sap.adt.datapreview.table.v1+xml',
+            'Content-Type': 'text/plain; charset=utf-8',
+          },
+          body: "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, SRTF2, CLUSTR, CLUSTD\r\nFROM STXL\r\nWHERE RELID = 'TX'\r\nAND TDOBJECT = 'TEXT'\r\nAND TDNAME = 'HG-E'\r\nAND TDSPRAS = 'E'",
+        },
+      ],
+      ran: readsTheLine,
+    },
+    {
+      tool: 'GetLongText',
+      variant: 'cloud',
+      stand: 'recording',
+      args: { kind: 'LONG_TEXT', object: 'VBBK', name: 'HG-E', language: 'E' },
+      answers,
+      expected: [
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646',
+          headers: {
+            Accept:
+              'application/xml, application/vnd.sap.adt.datapreview.table.v1+xml',
+            'Content-Type': 'text/plain; charset=utf-8',
+          },
+          body: "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'VBBK'\r\nAND TDNAME = 'HG-E'\r\nAND TDSPRAS = 'E'",
+        },
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646',
+          headers: {
+            Accept:
+              'application/xml, application/vnd.sap.adt.datapreview.table.v1+xml',
+            'Content-Type': 'text/plain; charset=utf-8',
+          },
+          body: "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, SRTF2, CLUSTR, CLUSTD\r\nFROM STXL\r\nWHERE RELID = 'TX'\r\nAND TDOBJECT = 'VBBK'\r\nAND TDNAME = 'HG-E'\r\nAND TDSPRAS = 'E'",
+        },
+      ],
+      ran: readsTheLine,
+    },
+    {
       tool: 'HandlerGet',
       variant: 'cloud',
       stand: 'recording',

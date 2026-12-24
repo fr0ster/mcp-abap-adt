@@ -19,6 +19,7 @@
  * name the table does not list for the operation is in no list, whatever
  * the handler routes.
  */
+
 import type {
   AdtActivationCode,
   AdtWhereUsedCode,
@@ -36,6 +37,7 @@ import type {
   AtcObjectType,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { CompactObjectType } from './compact/compactObjectTypes';
+import { LONG_TEXT_KIND_NAMES } from './longTexts/kinds';
 import type { AbapSystemKind } from './systemKind';
 
 /**
@@ -1281,12 +1283,8 @@ const READ_ONPREM = [
  * `STXH` / `STXL` through the data preview as `GetLongText` reads them
  * (its need is the free-style read, `toolNeeds.ts`).
  */
-export const LONG_TEXT_READS = [
-  'FORM',
-  'STYLE',
-  'STANDARD_TEXT',
-  'LONG_TEXT',
-] as const satisfies readonly CompactObjectType[];
+export const LONG_TEXT_READS =
+  LONG_TEXT_KIND_NAMES satisfies readonly CompactObjectType[];
 
 /** One of {@link LONG_TEXT_READS}. */
 export type LongTextRead = (typeof LONG_TEXT_READS)[number];

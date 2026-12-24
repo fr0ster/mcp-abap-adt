@@ -40,6 +40,18 @@ export { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes.js';
 export type { ReadVersion } from '../handlers/readVersion.js';
 export { isJsonObject, type JsonValue, jsonAt } from '../json.js';
 export { jsonOf } from '../jsonText.js';
+// The SAPscript text kinds, core's and compact's one mapping and rule.
+export {
+  type KindObjectNames,
+  type KindObjectProblem,
+  kindObjectProblem,
+  kindObjectWords,
+  kindReading,
+  LONG_TEXT_KIND_NAMES,
+  LONG_TEXT_KINDS,
+  type LongTextKind,
+  presetObject,
+} from '../longTexts/kinds.js';
 export { LONG_TOOL_ADVICE, withLongToolAdvice } from '../longTools.js';
 export { spentBy } from '../sessionLoss.js';
 export { refusalAnswer as sourcePartRefusalAnswer } from '../sourceParts/answers.js';
@@ -145,12 +157,6 @@ export { handlerDebugSessionDefinition } from './debug/handleHandlerDebugSession
 export { handlerDebugStepDefinition } from './debug/handleHandlerDebugStep.js';
 export type { HeldLockAnswer, NotUnlockedAnswer } from './lockAnswers.js';
 export { handlerSessionDefinition } from './longSession/handleHandlerSession.js';
-export {
-  LONG_TEXT_KIND_NAMES,
-  LONG_TEXT_KINDS,
-  type LongTextKind,
-  presetObject,
-} from './longTextKinds.js';
 export {
   either,
   exampleCodes,

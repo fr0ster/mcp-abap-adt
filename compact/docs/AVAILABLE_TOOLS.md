@@ -49,9 +49,9 @@ per request.
 - `include_name` — Include name.
 - `enhancement_name` — Name of the enhancement implementation: a source code plug-in (source, metadata) or a BAdI implementation (metadata).
 - `enhancement_spot` — Name of the enhancement spot. The classes that implement its BAdI are among the users of the interface of the BAdI.
-- `text_object` — Text object (TDOBJECT) of the long text of a document (LONG_TEXT), e.g. VBBK.
+- `text_object` — Text object (TDOBJECT) of a long text, such as VBBK; the other text types set their own.
 - `text_name` — Text name (TDNAME) of a SAPscript text, or a pattern with * for any characters.
-- `text_id` — Text ID (TDID): for a form DEF its definition and TXT its texts, ST for a standard text. Not given: every ID.
+- `text_id` — Text ID (TDID): DEF a form's definition, TXT its texts, ST a standard text. Not given: every ID.
 - `text_language` — SAP's one-character language key (TDSPRAS) as stored. Not given: every language.
 - `type_group_name` — Type group name, up to 5 characters.
 - `domain_name` — Domain name.
@@ -111,9 +111,9 @@ per request.
 - `include_name` — Include name.
 - `enhancement_name` — Name of the enhancement implementation: a source code plug-in (source, metadata) or a BAdI implementation (metadata).
 - `enhancement_spot` — Name of the enhancement spot. The classes that implement its BAdI are among the users of the interface of the BAdI.
-- `text_object` — Text object (TDOBJECT) of the long text of a document (LONG_TEXT), e.g. VBBK.
+- `text_object` — Text object (TDOBJECT) of a long text, such as VBBK; the other text types set their own.
 - `text_name` — Text name (TDNAME) of a SAPscript text, or a pattern with * for any characters.
-- `text_id` — Text ID (TDID): for a form DEF its definition and TXT its texts, ST for a standard text. Not given: every ID.
+- `text_id` — Text ID (TDID): DEF a form's definition, TXT its texts, ST a standard text. Not given: every ID.
 - `text_language` — SAP's one-character language key (TDSPRAS) as stored. Not given: every language.
 - `type_group_name` — Type group name, up to 5 characters.
 - `domain_name` — Domain name.

@@ -175,7 +175,8 @@
  * Again when the compact texts workaround named the long-text read only
  * where one of HandlerGet's four text types is served (review, 2026-12-24).
  * Again when GetLongText took the kind of text (owner, 2026-12-24): the
- * core texts hint, GetLongText's page and the tool search.
+ * core texts hint, GetLongText's page and the tool search. Again when its
+ * words were tightened (review, 2026-12-24): GetLongText's page.
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -945,7 +946,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/GetLocalTypes':
     '29f60e93b51125c3fad01bb1960798a4c7d5286136a4849345544ea5f29ef195',
   'tiny library mcp-abap://guide/tool/GetLongText':
-    '810c7da37cbf1ef51916d0f59bb7611309478a739f71e73cb5a027e5739367a7',
+    '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny library mcp-abap://guide/tool/UpdateLocalTypes':
     '73644dc0ac9f3293b0bd83cbe08bfcc916d13f57ab610470bf549886542de406',
   'tiny library mcp-abap://guide/tool/DeleteLocalTypes':
@@ -1599,7 +1600,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/GetLocalTypes':
     '29f60e93b51125c3fad01bb1960798a4c7d5286136a4849345544ea5f29ef195',
   'tiny alone mcp-abap://guide/tool/GetLongText':
-    '810c7da37cbf1ef51916d0f59bb7611309478a739f71e73cb5a027e5739367a7',
+    '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny alone mcp-abap://guide/tool/UpdateLocalTypes':
     '73644dc0ac9f3293b0bd83cbe08bfcc916d13f57ab610470bf549886542de406',
   'tiny alone mcp-abap://guide/tool/DeleteLocalTypes':
@@ -1959,7 +1960,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tool/GetLocalTypes':
     '29f60e93b51125c3fad01bb1960798a4c7d5286136a4849345544ea5f29ef195',
   'tiny-ro library mcp-abap://guide/tool/GetLongText':
-    '810c7da37cbf1ef51916d0f59bb7611309478a739f71e73cb5a027e5739367a7',
+    '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-ro library mcp-abap://guide/tool/GetLocalMacros':
     'f183c6b78a88d96fd6cdec476ce14f249ea1720831156bb711acfa2a6ec3bc7d',
   'tiny-ro library mcp-abap://guide/tool/GetLocalTestClass':
@@ -2363,7 +2364,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tool/GetLocalTypes':
     '29f60e93b51125c3fad01bb1960798a4c7d5286136a4849345544ea5f29ef195',
   'tiny-ro alone mcp-abap://guide/tool/GetLongText':
-    '810c7da37cbf1ef51916d0f59bb7611309478a739f71e73cb5a027e5739367a7',
+    '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-ro alone mcp-abap://guide/tool/GetLocalMacros':
     'f183c6b78a88d96fd6cdec476ce14f249ea1720831156bb711acfa2a6ec3bc7d',
   'tiny-ro alone mcp-abap://guide/tool/GetLocalTestClass':
@@ -3061,7 +3062,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/GetLocalTypes':
     '29f60e93b51125c3fad01bb1960798a4c7d5286136a4849345544ea5f29ef195',
   'tiny-http library mcp-abap://guide/tool/GetLongText':
-    '810c7da37cbf1ef51916d0f59bb7611309478a739f71e73cb5a027e5739367a7',
+    '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-http library mcp-abap://guide/tool/UpdateLocalTypes':
     '73644dc0ac9f3293b0bd83cbe08bfcc916d13f57ab610470bf549886542de406',
   'tiny-http library mcp-abap://guide/tool/DeleteLocalTypes':
@@ -3715,7 +3716,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/GetLocalTypes':
     '29f60e93b51125c3fad01bb1960798a4c7d5286136a4849345544ea5f29ef195',
   'tiny-http alone mcp-abap://guide/tool/GetLongText':
-    '810c7da37cbf1ef51916d0f59bb7611309478a739f71e73cb5a027e5739367a7',
+    '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-http alone mcp-abap://guide/tool/UpdateLocalTypes':
     '73644dc0ac9f3293b0bd83cbe08bfcc916d13f57ab610470bf549886542de406',
   'tiny-http alone mcp-abap://guide/tool/DeleteLocalTypes':
@@ -4075,7 +4076,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tool/GetLocalTypes':
     '29f60e93b51125c3fad01bb1960798a4c7d5286136a4849345544ea5f29ef195',
   'tiny-http-ro library mcp-abap://guide/tool/GetLongText':
-    '810c7da37cbf1ef51916d0f59bb7611309478a739f71e73cb5a027e5739367a7',
+    '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-http-ro library mcp-abap://guide/tool/GetLocalMacros':
     'f183c6b78a88d96fd6cdec476ce14f249ea1720831156bb711acfa2a6ec3bc7d',
   'tiny-http-ro library mcp-abap://guide/tool/GetLocalTestClass':
@@ -4479,7 +4480,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tool/GetLocalTypes':
     '29f60e93b51125c3fad01bb1960798a4c7d5286136a4849345544ea5f29ef195',
   'tiny-http-ro alone mcp-abap://guide/tool/GetLongText':
-    '810c7da37cbf1ef51916d0f59bb7611309478a739f71e73cb5a027e5739367a7',
+    '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-http-ro alone mcp-abap://guide/tool/GetLocalMacros':
     'f183c6b78a88d96fd6cdec476ce14f249ea1720831156bb711acfa2a6ec3bc7d',
   'tiny-http-ro alone mcp-abap://guide/tool/GetLocalTestClass':

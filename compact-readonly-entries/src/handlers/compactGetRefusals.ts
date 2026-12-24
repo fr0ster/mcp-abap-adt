@@ -11,6 +11,9 @@ import {
   COMPACT_MAIN_PROGRAMS,
   type CompactObjectType,
   HANDLER_GET_DRAFT_TYPES,
+  kindObjectProblem,
+  kindObjectWords,
+  type LongTextKind,
 } from '@mcp-abap-adt/lib/compact-shared';
 import {
   schemaOn,
@@ -24,11 +27,10 @@ import {
   implementationArgsOf,
   implementationMetadataDefinition,
   implementationSourceDefinition,
-  type LongTextType,
   longTextArgsOf,
-  ownTextType,
   spotArgsOf,
   textElementsArgsOf,
+  textObjectOf,
 } from './compactReadRoutes';
 
 type Variant = keyof typeof COMPACT_MAIN_PROGRAMS;
@@ -57,32 +59,28 @@ function of(definition: ToolDefinition): RouteRefusal {
   };
 }
 
+/** Compact's names of the kind and the object, in the shared rule's words. */
+const COMPACT_TEXT_NAMES = {
+  kind: 'object_type',
+  object: 'text_object',
+} as const;
+
 /**
- * A SAPscript text type's read: GetLongText's schema on the arguments it is
- * handed; LONG_TEXT refuses the objects with a type of their own (one route
- * each).
+ * A SAPscript text type's read: the shared rule of the type and its
+ * `text_object` (`kindObjectProblem`, core's too) in compact's names, then
+ * GetLongText's schema on the arguments it is handed.
  */
 const longTextRead =
-  (type: LongTextType): RouteRefusal =>
+  (type: LongTextKind): RouteRefusal =>
   (args, variant, ctx) => {
-    const object = args.text_object;
-    if (type !== 'LONG_TEXT' && object !== undefined) {
+    const found = kindObjectProblem(type, textObjectOf(args));
+    if (found !== undefined) {
       ctx.addIssue({
         code: 'custom',
-        message: `text_object goes with object_type LONG_TEXT; ${type} names its own`,
+        message: kindObjectWords(found, COMPACT_TEXT_NAMES),
         path: ['text_object'],
       });
-    }
-    if (type === 'LONG_TEXT' && typeof object === 'string') {
-      const upper = object.trim().toUpperCase();
-      const own = ownTextType(upper);
-      if (own !== undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `text_object ${upper} is read as object_type ${own}`,
-          path: ['text_object'],
-        });
-      }
+      return;
     }
     of(D.GetLongText)(longTextArgsOf(type, args), variant, ctx);
   };

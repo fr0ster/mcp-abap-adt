@@ -15,10 +15,7 @@ import {
   type CompactRoute,
   type CompactRouterMap,
   dispatchCompact,
-  LONG_TEXT_KIND_NAMES,
-  LONG_TEXT_KINDS,
   type LongTextKind,
-  presetObject,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { ToolResultLike } from '@mcp-abap-adt/lib/handlers';
 import {
@@ -121,29 +118,21 @@ export function spotArgsOf(args: ToolArgs): ToolArgs {
 
 const longText = defineTool(D.GetLongText, handleGetLongText);
 
-/** The SAPscript text types HandlerGet reads: GetLongText's kinds, each with its text object (`LONG_TEXT_KINDS`). */
-export const LONG_TEXT_OBJECTS = LONG_TEXT_KINDS satisfies Readonly<
-  Partial<Record<CompactObjectType, string | undefined>>
->;
-
-/** A SAPscript text type HandlerGet reads. */
-export type LongTextType = LongTextKind;
-
-/** The type that reads `object` as its own text object, if one does (`TEXT` → `STANDARD_TEXT`). */
-export function ownTextType(object: string): LongTextType | undefined {
-  return LONG_TEXT_KIND_NAMES.find((type) => presetObject(type) === object);
+/** A SAPscript text given to `HandlerGet`: its `text_object`, when it is a text. */
+export function textObjectOf(args: ToolArgs): string | undefined {
+  return typeof args.text_object === 'string' ? args.text_object : undefined;
 }
 
 /**
- * GetLongText's arguments of a `type` read: the type as its kind, and only
- * LONG_TEXT's object from `text_object` (beside another type it is refused
- * in compact's words, `compactGetRefusals.ts`).
+ * GetLongText's arguments of a `type` read: the type as its kind, the
+ * object from `text_object` (the rule of the two, `kindObjectProblem`, is
+ * applied in compact's names first, `compactGetRefusals.ts`).
  */
-export function longTextArgsOf(type: LongTextType, args: ToolArgs): ToolArgs {
+export function longTextArgsOf(type: LongTextKind, args: ToolArgs): ToolArgs {
+  const object = textObjectOf(args);
   return {
     kind: type,
-    ...(presetObject(type) === undefined &&
-      args.text_object !== undefined && { object: args.text_object }),
+    ...(object !== undefined && { object }),
     name: args.text_name ?? args.object_name,
     ...(args.text_id !== undefined && { id: args.text_id }),
     ...(args.text_language !== undefined && { language: args.text_language }),
@@ -151,7 +140,7 @@ export function longTextArgsOf(type: LongTextType, args: ToolArgs): ToolArgs {
 }
 
 /** The read of a SAPscript text `type`: GetLongText's, the same answer. */
-const longTextRoute = (type: LongTextType): CompactRoute => ({
+const longTextRoute = (type: LongTextKind): CompactRoute => ({
   toolDefinition: longText.toolDefinition,
   call: (context: HandlerContext, args: ToolArgs) =>
     longText.call(context, longTextArgsOf(type, args)),

@@ -345,25 +345,57 @@ describe('GetLongText takes the kind of text, the text object a preset kind fixe
     assert.ok(withKind.every((b) => b.includes("TDOBJECT = 'VBBK'")));
   });
 
-  it('refused by its schema: an object beside a preset kind, no object beside LONG_TEXT or without a kind, an unknown kind', () => {
-    for (const args of [
-      { kind: 'FORM', object: 'VBBK', name: 'X' },
-      { kind: 'STYLE', object: 'STYLE', name: 'X' },
-      { kind: 'STANDARD_TEXT', object: 'TEXT', name: 'X' },
-      { kind: 'LONG_TEXT', name: 'X' },
-      { name: 'X' },
-      { kind: 'TEXT', name: 'X' },
-    ]) {
-      assert.equal(
-        TOOL_DEFINITION.inputSchema.safeParse(args).success,
-        false,
-        JSON.stringify(args),
-      );
+  /** The words the schema refuses `args` in, `undefined` when it takes them. */
+  const refusalOf = (args: Record<string, unknown>) => {
+    const parsed = TOOL_DEFINITION.inputSchema.safeParse(args);
+    return parsed.success
+      ? undefined
+      : parsed.error.issues.map((issue) => issue.message).join('; ');
+  };
+
+  it('refused by its schema, each in its words: an object beside a preset kind (blank too), LONG_TEXT given an object a kind reads, no object, an unknown kind', () => {
+    for (const [args, words] of [
+      [
+        { kind: 'FORM', object: 'VBBK', name: 'X' },
+        'object is not given with kind FORM, which reads FORM',
+      ],
+      [
+        { kind: 'STYLE', object: 'STYLE', name: 'X' },
+        'object is not given with kind STYLE, which reads STYLE',
+      ],
+      [
+        { kind: 'STANDARD_TEXT', object: '', name: 'X' },
+        'object is not given with kind STANDARD_TEXT, which reads TEXT',
+      ],
+      [
+        { kind: 'LONG_TEXT', object: 'text', name: 'X' },
+        'object TEXT is read as kind STANDARD_TEXT',
+      ],
+      [
+        { kind: 'LONG_TEXT', object: 'FORM', name: 'X' },
+        'object FORM is read as kind FORM',
+      ],
+      [
+        { kind: 'LONG_TEXT', object: 'STYLE', name: 'X' },
+        'object STYLE is read as kind STYLE',
+      ],
+      [{ kind: 'LONG_TEXT', name: 'X' }, 'object is required'],
+      [{ kind: 'LONG_TEXT', object: ' ', name: 'X' }, 'object is required'],
+      [{ name: 'X' }, 'object is required'],
+    ] as const) {
+      assert.equal(refusalOf(args), words, JSON.stringify(args));
+    }
+    assert.notEqual(refusalOf({ kind: 'TEXT', name: 'X' }), undefined);
+  });
+
+  it('without a kind, any object is read as before, a form or a standard text too', () => {
+    for (const object of ['FORM', 'STYLE', 'TEXT', 'VBBK']) {
+      assert.equal(refusalOf({ object, name: 'X' }), undefined, object);
     }
   });
 });
 
-describe('on the server, GetLongText sends nothing for an object beside a preset kind', () => {
+describe('on the server, GetLongText and compact HandlerGet send nothing for an object the kind rule refuses', () => {
   afterEach(() => {
     mock.restoreAll();
     resetProcessLatchForTests();
@@ -387,7 +419,7 @@ describe('on the server, GetLongText sends nothing for an object beside a preset
       });
       assert.equal(answer.isError, true);
       const text = (answer.content ?? []).map((p) => p.text ?? '').join('\n');
-      assert.ok(text.includes('object goes with kind LONG_TEXT'), text);
+      assert.ok(text.includes(`object is not given with kind ${kind}`), text);
       assert.equal(
         sent.some((r) => r.url.startsWith(FREESTYLE)) ||
           s.built
@@ -395,6 +427,67 @@ describe('on the server, GetLongText sends nothing for an object beside a preset
             .some((e) => e.parts.some((p) => p.url.startsWith(FREESTYLE))),
         false,
       );
+      await s.close();
+    });
+  }
+
+  /** Whether any request reached the data preview. */
+  const previewed = (
+    sent: readonly InnerRequest[],
+    s: Awaited<ReturnType<typeof batchStand>>,
+  ) =>
+    sent.some((r) => r.url.startsWith(FREESTYLE)) ||
+    s.built
+      .flatMap((fake) => fake.envelopes)
+      .some((e) => e.parts.some((p) => p.url.startsWith(FREESTYLE)));
+
+  for (const [tool, args, words] of [
+    [
+      'GetLongText',
+      { kind: 'LONG_TEXT', object: 'TEXT', name: 'ANY' },
+      'object TEXT is read as kind STANDARD_TEXT',
+    ],
+    [
+      'HandlerGet',
+      {
+        part: 'source',
+        object_type: 'LONG_TEXT',
+        text_object: 'TEXT',
+        text_name: 'ANY',
+      },
+      'text_object TEXT is read as object_type STANDARD_TEXT',
+    ],
+    [
+      'HandlerGet',
+      {
+        part: 'source',
+        object_type: 'FORM',
+        text_object: 'VBBK',
+        text_name: 'ANY',
+      },
+      'text_object is not given with object_type FORM, which reads FORM',
+    ],
+    [
+      'HandlerGet',
+      { part: 'source', object_type: 'LONG_TEXT', text_name: 'ANY' },
+      'text_object is required',
+    ],
+  ] as const) {
+    it(`${tool} ${JSON.stringify(args)}: refused in its set's words, no request sent`, async () => {
+      process.env.SAP_SYSTEM_TYPE = 'onprem';
+      const sent: InnerRequest[] = [];
+      const s = await batchStand({
+        tools: [tool],
+        part: (inner) => {
+          sent.push(inner);
+          return { status: 200, body: '' };
+        },
+      });
+      const answer = await s.call(tool, args);
+      assert.equal(answer.isError, true);
+      const text = (answer.content ?? []).map((p) => p.text ?? '').join('\n');
+      assert.ok(text.includes(words), text);
+      assert.equal(previewed(sent, s), false);
       await s.close();
     });
   }

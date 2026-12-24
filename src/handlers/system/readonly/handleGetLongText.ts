@@ -37,17 +37,16 @@ import {
   longTextLines,
   NOT_A_TEXT_TABLE_WORDS,
 } from '../../../lib/clusters/longTextLines';
+import { purpose, toolDescription } from '../../../lib/description';
+import { requiredText } from '../../../lib/handlers/argumentRules';
+import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import {
+  kindObjectProblem,
+  kindObjectWords,
   LONG_TEXT_KIND_NAMES,
   type LongTextKind,
   presetObject,
-} from '../../../lib/compact/longTextKinds';
-import { purpose, toolDescription } from '../../../lib/description';
-import {
-  nonBlankText,
-  requiredText,
-} from '../../../lib/handlers/argumentRules';
-import type { HandlerContext } from '../../../lib/handlers/interfaces';
+} from '../../../lib/longTexts/kinds';
 import { analyseException } from '../../../lib/readings';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { ourUtils } from '../../../lib/strategies/resultSets';
@@ -90,25 +89,21 @@ const LINE_COLUMNS = [
   'CLUSTD',
 ] as const;
 
-/** A kind's text object fixed, or the caller's object required. */
+/** Core's names of the kind and the object, in the rule's words. */
+const CORE_NAMES = { kind: 'kind', object: 'object' } as const;
+
+/** The shared rule of a kind and an object (`kindObjectProblem`), in core's words. */
 function kindAndObject(
   args: { kind?: LongTextKind | undefined; object?: string | undefined },
   ctx: z.RefinementCtx,
 ): void {
-  const preset = args.kind === undefined ? undefined : presetObject(args.kind);
-  if (preset !== undefined && args.object !== undefined) {
-    ctx.addIssue({
-      code: 'custom',
-      message: `object goes with kind LONG_TEXT or no kind; ${args.kind} reads ${preset}`,
-      path: ['object'],
-    });
-  } else if (preset === undefined && args.object === undefined) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'object is required',
-      path: ['object'],
-    });
-  }
+  const found = kindObjectProblem(args.kind, args.object);
+  if (found === undefined) return;
+  ctx.addIssue({
+    code: 'custom',
+    message: kindObjectWords(found, CORE_NAMES),
+    path: ['object'],
+  });
 }
 
 export const TOOL_DEFINITION = {
@@ -117,7 +112,7 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      'Reads SAPscript texts by kind or object, name or pattern, ID and language, each with its header; a text it cannot decode comes first, with its key and reason.',
+      'Reads SAPscript and long texts by kind or object, name or pattern, ID and language, each with its header; an undecodable text comes first, with key and reason.',
     ),
   }),
   inputSchema: z
@@ -126,11 +121,14 @@ export const TOOL_DEFINITION = {
         .enum(LONG_TEXT_KIND_NAMES)
         .optional()
         .describe(
-          'Kind of text: FORM a form (SE71), STYLE a style (SE72), STANDARD_TEXT a standard text (SO10), each reading its own text object, with no object given; LONG_TEXT any other text object, given as object. Not given: object names the text object.',
+          'FORM (SE71), STYLE (SE72), STANDARD_TEXT (SO10) set their own text object; LONG_TEXT reads the one given as object. Not given: object names it.',
         ),
-      object: nonBlankText('object is required').describe(
-        'Text object (TDOBJECT), whole: FORM for a form, STYLE for a style, TEXT for a standard text, or the object of a document text. Required without kind and with kind LONG_TEXT; not given with FORM, STYLE or STANDARD_TEXT.',
-      ),
+      object: z
+        .string()
+        .optional()
+        .describe(
+          'Text object (TDOBJECT), such as VBBK. Required with LONG_TEXT or without kind; refused beside FORM, STYLE and STANDARD_TEXT.',
+        ),
       name: requiredText('name is required').describe(
         'Text name (TDNAME), or a pattern with * for any characters.',
       ),
@@ -138,7 +136,7 @@ export const TOOL_DEFINITION = {
         .string()
         .optional()
         .describe(
-          'Text ID (TDID): for a form DEF its definition and TXT its texts, ST for a standard text. Not given: every ID.',
+          "Text ID (TDID): DEF a form's definition, TXT its texts, ST a standard text. Not given: every ID.",
         ),
       language: z
         .string()
@@ -356,17 +354,17 @@ export function longTextAnswer(
  * stored, trimmed only — SAP's internal keys (T002-SPRAS) are of either
  * case (`i` Indonesian, `I` Italian); a blank ID or language not given.
  */
-function selectionOf(args: GetLongTextArgs): Selection {
+function selectionOf(args: GetLongTextArgs): Selection | undefined {
   const id = args.id?.trim().toUpperCase();
   const language = args.language?.trim();
+  const object =
+    (args.kind === undefined ? undefined : presetObject(args.kind)) ??
+    args.object;
+  // The schema's rule leaves none without an object; a caller past it gets
+  // the rule's words, never a read of an empty object.
+  if (object === undefined || object.trim() === '') return undefined;
   return {
-    object: (
-      (args.kind === undefined ? undefined : presetObject(args.kind)) ??
-      args.object ??
-      ''
-    )
-      .trim()
-      .toUpperCase(),
+    object: object.trim().toUpperCase(),
     name: args.name.trim(),
     ...(id === undefined || id === '' ? {} : { id }),
     ...(language === undefined || language === '' ? {} : { language }),
@@ -379,6 +377,17 @@ export async function handleGetLongText(
 ) {
   const { connection, logger } = context;
   const selection = selectionOf(args);
+  if (selection === undefined) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: 'text' as const,
+          text: kindObjectWords({ problem: 'required' }, CORE_NAMES),
+        },
+      ],
+    };
+  }
   const read = (sqlQuery: string) =>
     withAdtHeaders(context, 'utils.getSqlQuery', (headers) =>
       createAdtClient(connection, logger)

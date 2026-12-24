@@ -55,6 +55,7 @@ import { listedValues } from '../handlers/listedValues';
 import { READ_DEFINITIONS } from '../handlers/readDefinitions';
 import { READ_VERSION_FIELD } from '../handlers/readVersion';
 import { END_LINE_FIELD, START_LINE_FIELD } from '../handlers/sourceRange';
+import { LONG_TEXT_KIND_NAMES } from '../longTexts/kinds';
 import {
   COMPACT_LONG_BACKGROUND_DESCRIPTION,
   COMPACT_LONG_BACKGROUND_FIELD,
@@ -612,10 +613,8 @@ const BACKGROUND_READS = [
   'ENHANCEMENT_SPOT',
   'MESSAGE_CLASS',
   'MESSAGE_CLASS_MESSAGE',
-  'FORM',
-  'STYLE',
-  'STANDARD_TEXT',
-  'LONG_TEXT',
+  // The SAPscript text kinds, from the one mapping.
+  ...LONG_TEXT_KIND_NAMES,
 ] as const;
 
 /** HandlerGet's `background`, listing the read types left. */
@@ -698,7 +697,7 @@ const GET_PROPERTIES = {
     .string()
     .optional()
     .describe(
-      'Text object (TDOBJECT) of the long text of a document (LONG_TEXT), e.g. VBBK.',
+      'Text object (TDOBJECT) of a long text, such as VBBK; the other text types set their own.',
     ),
   text_name: z
     .string()
@@ -710,7 +709,7 @@ const GET_PROPERTIES = {
     .string()
     .optional()
     .describe(
-      'Text ID (TDID): for a form DEF its definition and TXT its texts, ST for a standard text. Not given: every ID.',
+      "Text ID (TDID): DEF a form's definition, TXT its texts, ST a standard text. Not given: every ID.",
     ),
   text_language: z
     .string()

@@ -5,6 +5,7 @@
  * one the `-ro` twin does not serve; tables on the tools that read a table's
  * rows by its name.
  */
+
 import { isAbapGitTool } from '../abapGit/tools';
 import {
   ACTIVATION_CODES,
@@ -18,6 +19,7 @@ import type {
   ToolArgValue,
   ToolDefinition,
 } from '../handlers/interfaces.js';
+import { LONG_TEXT_KIND_NAMES } from '../longTexts/kinds';
 import { isArgList, isArgObject } from '../toolArgValue.js';
 import type { AccessCall, NamedValue } from './accessChecks.js';
 
@@ -94,7 +96,9 @@ export const TYPE_TABLES: ReadonlyMap<
     'HandlerGet',
     {
       argument: 'object_type',
-      values: new Set(['FORM', 'STYLE', 'STANDARD_TEXT', 'LONG_TEXT']),
+      // Every kind of SAPscript text, from the one mapping: a kind added
+      // there is checked against STXH and STXL here.
+      values: new Set<string>(LONG_TEXT_KIND_NAMES),
       tables: ['STXH', 'STXL'],
     },
   ],

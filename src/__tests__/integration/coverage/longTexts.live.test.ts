@@ -10,8 +10,10 @@
  * this suite runs on, so a text not returned fails its case. The fixture cut into several rows by us (`…_SPLIT.json`) is the
  * same text as `TEXT_EDI_RECHNUNG_ST_D`, so it has no live case of its own.
  *
- * Compact `HandlerGetData` with `text_object` reads one of them through the
- * same handler.
+ * Compact `HandlerGet` reads the form as `FORM` and a standard text as
+ * `STANDARD_TEXT` through the same handler, the system's styles as
+ * `STYLE`, and proves the `LONG_TEXT` route on a document object with a
+ * name that selects nothing.
  *
  * On premise only: the SQL read of these tables is served there; on ABAP
  * Cloud the ledger names the reason.
@@ -77,14 +79,60 @@ liveSuite(['onprem'], 'SAPscript texts read from their tables', () => {
     readsAsRfc('TEXT_EDI_RECHNUNG_ST_D.json', raw);
   });
 
-  it('compact HandlerGetData with text_object reads the standard text as RFC_READ_TEXT gave it', async () => {
-    const raw = await liveCall('HandlerGetData', {
-      text_object: 'TEXT',
+  it('compact HandlerGet STANDARD_TEXT reads the standard text as RFC_READ_TEXT gave it', async () => {
+    const raw = await liveCall('HandlerGet', {
+      part: 'source',
+      object_type: 'STANDARD_TEXT',
       text_name: 'HG-E',
       text_id: 'ST',
       text_language: 'E',
     });
     readsAsRfc('TEXT_HG-E_ST_E.json', raw);
+  });
+
+  it('compact HandlerGet FORM reads the form definition as RFC_READ_TEXT gave it', async () => {
+    const raw = await liveCall('HandlerGet', {
+      part: 'source',
+      object_type: 'FORM',
+      text_name: 'ZSK_INVOICE_SS',
+      text_id: 'DEF',
+      text_language: 'E',
+    });
+    readsAsRfc('FORM_ZSK_INVOICE_SS_DEF_E.json', raw);
+  });
+
+  it('compact HandlerGet STYLE reads the styles of the system, each a style', async () => {
+    const raw = await liveCall('HandlerGet', {
+      part: 'source',
+      object_type: 'STYLE',
+      text_name: '*',
+    });
+    const answer = succeeded('HandlerGet STYLE', raw);
+    const texts = member(payloadOf(answer), 'texts');
+    assert.ok(Array.isArray(texts), answer.text.slice(0, 500));
+    // SAP ships styles (SE72) on every system.
+    assert.ok(texts.length > 0, answer.text.slice(0, 500));
+    for (const text of texts) {
+      assert.equal(member(text, 'object'), 'STYLE', answer.text.slice(0, 500));
+    }
+  });
+
+  it('compact HandlerGet LONG_TEXT reads a document object through the same route, nothing but that object answered', async () => {
+    // A name no document text is given: the case proves the route (the
+    // STXH read sent and answered), not a document's content, which no
+    // committed fixture holds.
+    const raw = await liveCall('HandlerGet', {
+      part: 'source',
+      object_type: 'LONG_TEXT',
+      text_object: 'VBBK',
+      text_name: 'ZMCP_NO_SUCH_TEXT_*',
+    });
+    const answer = succeeded('HandlerGet LONG_TEXT', raw);
+    const texts = member(payloadOf(answer), 'texts');
+    assert.ok(Array.isArray(texts), answer.text.slice(0, 500));
+    for (const text of texts) {
+      assert.equal(member(text, 'object'), 'VBBK', answer.text.slice(0, 500));
+    }
   });
 
   it('a name pattern selects the texts it matches and no other', async () => {

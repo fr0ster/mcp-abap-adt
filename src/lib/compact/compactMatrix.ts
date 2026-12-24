@@ -45,4 +45,10 @@ export const COMPACT_CRUD_MATRIX: Record<
   TABLE_SETTINGS: ['get', 'update'],
   ENHANCEMENT_IMPLEMENTATION: ['get'],
   ENHANCEMENT_SPOT: ['get'],
+  // SAPscript texts: forms (SE71), styles (SE72), standard texts (SO10)
+  // and the long texts of any other text object.
+  FORM: ['get'],
+  STYLE: ['get'],
+  STANDARD_TEXT: ['get'],
+  LONG_TEXT: ['get'],
 };

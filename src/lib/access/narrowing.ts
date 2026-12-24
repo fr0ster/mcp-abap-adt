@@ -434,15 +434,15 @@ const NARROWING_LIST: readonly Narrowing[] = [
   {
     tool: 'HandlerGetData',
     values: () => ['sql'],
-    // Its members are its modes: `sql`, and `table` and `text` (the unnamed
-    // table read and long-text read), names only its search texts use.
+    // Its members are its modes: `sql`, and `table` (the unnamed table
+    // read), a name only its search texts use.
     definition: (_variant, values, _codes, _actions, allowUnnamed) => {
       const sql = values.includes('sql');
       return allowUnnamed === false
         ? { ...handlerGetDataSqlOnlyDefinition(), members: ['sql'] }
         : {
             ...handlerGetDataDefinition(sql),
-            members: sql ? ['sql', 'table', 'text'] : ['table', 'text'],
+            members: sql ? ['sql', 'table'] : ['table'],
           };
     },
   },

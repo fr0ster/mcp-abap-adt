@@ -1276,11 +1276,29 @@ const READ_ONPREM = [
   'MESSAGE_CLASS_MESSAGE',
 ] as const;
 
+/**
+ * HandlerGet's reads no ADT object API serves: SAPscript texts, read from
+ * `STXH` / `STXL` through the data preview as `GetLongText` reads them
+ * (its need is the free-style read, `toolNeeds.ts`).
+ */
+export const LONG_TEXT_READS = [
+  'FORM',
+  'STYLE',
+  'STANDARD_TEXT',
+  'LONG_TEXT',
+] as const satisfies readonly CompactObjectType[];
+
+/** One of {@link LONG_TEXT_READS}. */
+export type LongTextRead = (typeof LONG_TEXT_READS)[number];
+
 /** HandlerGet's `object_type`: a program and an include are read on both variants. */
 export const COMPACT_READ = projected<
-  ServedName<'onprem', typeof COMPACT_READ_ROUTES>,
-  ServedName<'cloud', typeof COMPACT_READ_ROUTES>
->()({ onprem: READ_ONPREM, cloud: READ_ONPREM });
+  ServedName<'onprem', typeof COMPACT_READ_ROUTES> | LongTextRead,
+  ServedName<'cloud', typeof COMPACT_READ_ROUTES> | LongTextRead
+>()({
+  onprem: [...READ_ONPREM, ...LONG_TEXT_READS],
+  cloud: [...READ_ONPREM, ...LONG_TEXT_READS],
+});
 
 /** What `HandlerUpdate` writes, each with its API. */
 export const COMPACT_UPDATE_ROUTES = {

@@ -6,7 +6,7 @@
     "available_in": "cloud, onprem"
   },
   {
-    "group": "data",
+    "group": "readonly",
     "name": "GetLongText",
     "inputs": "object*, name*, id, language",
     "available_in": "cloud, onprem"

@@ -4047,6 +4047,206 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
   },
+  "onprem HandlerGet FORM part=source": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646",
+        "data": "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'FORM'\r\nAND TDNAME = 'TEXT_A'",
+        "headers": {
+          "Accept": "application/xml, application/vnd.sap.adt.datapreview.table.v1+xml",
+          "Content-Type": "text/plain; charset=utf-8"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "onprem HandlerGet FORM part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=FORM. It offers: source. at part"
+  },
+  "onprem HandlerGet FORM part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=FORM. It offers: source. at part"
+  },
+  "onprem HandlerGet FORM part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FORM. It offers: source. at part"
+  },
+  "onprem HandlerGet FORM part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FORM. It offers: source. at part"
+  },
+  "onprem HandlerGet FORM part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FORM. It offers: source. at part"
+  },
+  "onprem HandlerGet FORM part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "onprem HandlerGet FORM part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=FORM. It offers: source. at part"
+  },
+  "onprem HandlerGet FORM part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FORM. It offers: source. at part"
+  },
+  "onprem HandlerGet FORM part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=FORM. It offers: source. at part"
+  },
+  "onprem HandlerGet STYLE part=source": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646",
+        "data": "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'STYLE'\r\nAND TDNAME = 'TEXT_A'",
+        "headers": {
+          "Accept": "application/xml, application/vnd.sap.adt.datapreview.table.v1+xml",
+          "Content-Type": "text/plain; charset=utf-8"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "onprem HandlerGet STYLE part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "onprem HandlerGet STYLE part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "onprem HandlerGet STYLE part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "onprem HandlerGet STYLE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "onprem HandlerGet STYLE part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "onprem HandlerGet STYLE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "onprem HandlerGet STYLE part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "onprem HandlerGet STYLE part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "onprem HandlerGet STYLE part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "onprem HandlerGet STANDARD_TEXT part=source": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646",
+        "data": "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'TEXT'\r\nAND TDNAME = 'TEXT_A'",
+        "headers": {
+          "Accept": "application/xml, application/vnd.sap.adt.datapreview.table.v1+xml",
+          "Content-Type": "text/plain; charset=utf-8"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "onprem HandlerGet STANDARD_TEXT part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet STANDARD_TEXT part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet STANDARD_TEXT part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet STANDARD_TEXT part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet STANDARD_TEXT part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet STANDARD_TEXT part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "onprem HandlerGet STANDARD_TEXT part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet STANDARD_TEXT part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet STANDARD_TEXT part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet LONG_TEXT part=source": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646",
+        "data": "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'VBBK'\r\nAND TDNAME = 'TEXT_A'",
+        "headers": {
+          "Accept": "application/xml, application/vnd.sap.adt.datapreview.table.v1+xml",
+          "Content-Type": "text/plain; charset=utf-8"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "onprem HandlerGet LONG_TEXT part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet LONG_TEXT part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet LONG_TEXT part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet LONG_TEXT part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet LONG_TEXT part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet LONG_TEXT part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "onprem HandlerGet LONG_TEXT part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet LONG_TEXT part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet LONG_TEXT part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
   "onprem HandlerLock CLASS": {
     "requests": [
       {
@@ -9070,6 +9270,206 @@
   "cloud HandlerGet MESSAGE_CLASS_MESSAGE part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "cloud HandlerGet FORM part=source": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646",
+        "data": "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'FORM'\r\nAND TDNAME = 'TEXT_A'",
+        "headers": {
+          "Accept": "application/xml, application/vnd.sap.adt.datapreview.table.v1+xml",
+          "Content-Type": "text/plain; charset=utf-8"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "cloud HandlerGet FORM part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=FORM. It offers: source. at part"
+  },
+  "cloud HandlerGet FORM part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=FORM. It offers: source. at part"
+  },
+  "cloud HandlerGet FORM part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FORM. It offers: source. at part"
+  },
+  "cloud HandlerGet FORM part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FORM. It offers: source. at part"
+  },
+  "cloud HandlerGet FORM part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FORM. It offers: source. at part"
+  },
+  "cloud HandlerGet FORM part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "cloud HandlerGet FORM part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=FORM. It offers: source. at part"
+  },
+  "cloud HandlerGet FORM part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FORM. It offers: source. at part"
+  },
+  "cloud HandlerGet FORM part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=FORM. It offers: source. at part"
+  },
+  "cloud HandlerGet STYLE part=source": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646",
+        "data": "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'STYLE'\r\nAND TDNAME = 'TEXT_A'",
+        "headers": {
+          "Accept": "application/xml, application/vnd.sap.adt.datapreview.table.v1+xml",
+          "Content-Type": "text/plain; charset=utf-8"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "cloud HandlerGet STYLE part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "cloud HandlerGet STYLE part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "cloud HandlerGet STYLE part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "cloud HandlerGet STYLE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "cloud HandlerGet STYLE part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "cloud HandlerGet STYLE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "cloud HandlerGet STYLE part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "cloud HandlerGet STYLE part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "cloud HandlerGet STYLE part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "cloud HandlerGet STANDARD_TEXT part=source": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646",
+        "data": "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'TEXT'\r\nAND TDNAME = 'TEXT_A'",
+        "headers": {
+          "Accept": "application/xml, application/vnd.sap.adt.datapreview.table.v1+xml",
+          "Content-Type": "text/plain; charset=utf-8"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "cloud HandlerGet STANDARD_TEXT part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet STANDARD_TEXT part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet STANDARD_TEXT part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet STANDARD_TEXT part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet STANDARD_TEXT part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet STANDARD_TEXT part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "cloud HandlerGet STANDARD_TEXT part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet STANDARD_TEXT part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet STANDARD_TEXT part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet LONG_TEXT part=source": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/datapreview/freestyle?rowNumber=2147483646",
+        "data": "SELECT TDOBJECT, TDNAME, TDID, TDSPRAS, TDTITLE, TDSTYLE, TDFORM, TDFUSER, TDFDATE, TDLUSER, TDLDATE\r\nFROM STXH\r\nWHERE TDOBJECT = 'VBBK'\r\nAND TDNAME = 'TEXT_A'",
+        "headers": {
+          "Accept": "application/xml, application/vnd.sap.adt.datapreview.table.v1+xml",
+          "Content-Type": "text/plain; charset=utf-8"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "cloud HandlerGet LONG_TEXT part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet LONG_TEXT part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet LONG_TEXT part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet LONG_TEXT part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet LONG_TEXT part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet LONG_TEXT part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "cloud HandlerGet LONG_TEXT part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet LONG_TEXT part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "cloud HandlerGet LONG_TEXT part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=LONG_TEXT. It offers: source. at part"
   },
   "cloud HandlerLock CLASS": {
     "requests": [

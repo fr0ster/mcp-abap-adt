@@ -123,6 +123,10 @@ function ofMessages<S extends z.ZodObject, R extends ToolResultLike>(
 export const compactWriteRouterMap: CompactRouterMap = {
   ENHANCEMENT_IMPLEMENTATION: {},
   ENHANCEMENT_SPOT: {},
+  FORM: {},
+  STYLE: {},
+  STANDARD_TEXT: {},
+  LONG_TEXT: {},
   PACKAGE: {
     create,
     update,

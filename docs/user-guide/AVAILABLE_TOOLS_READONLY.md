@@ -211,6 +211,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetStructure](#getstructure-read-only-structure)
     - [CheckStructure](#checkstructure-read-only-structure)
   - [System](#read-only-system)
+    - [GetLongText](#getlongtext-read-only-system)
     - [GetServiceBindingPreviewUrl](#getservicebindingpreviewurl-read-only-system)
     - [GetTypeInfo](#gettypeinfo-read-only-system)
     - [GetTransaction](#gettransaction-read-only-system)
@@ -232,7 +233,6 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [DescribeByList](#describebylist-read-only-system)
     - [GetPackageTree](#getpackagetree-read-only-system)
     - [GetSqlQuery](#getsqlquery-read-only-system)
-    - [GetLongText](#getlongtext-read-only-system)
     - [SearchSource](#searchsource-read-only-system)
     - [RuntimeCreateProfilerTraceParameters](#runtimecreateprofilertraceparameters-read-only-system)
     - [RuntimeRunClass](#runtimerunclass-read-only-system)
@@ -2531,6 +2531,20 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 <a id="read-only-system"></a>
 ### Read-Only / System
 
+<a id="getlongtext-read-only-system"></a>
+#### GetLongText (Read-Only / System)
+**Description:** [read-only] Reads SAPscript texts by object, name or pattern, ID and language, each with its header; a text the decoder refuses comes first, with its key and reason.
+
+**Source:** `src/handlers/system/readonly/handleGetLongText.ts`
+
+**Parameters:**
+- `id` (string, optional) - Text ID (TDID): for a form DEF its definition and TXT its texts, ST for a standard text. Not given: every ID.
+- `language` (string, optional) - SAP's one-character language key (TDSPRAS) as stored. Not given: every language.
+- `name` (string, required) - Text name (TDNAME), or a pattern with * for any characters.
+- `object` (string, required) - Text object (TDOBJECT), whole: FORM for a form, STYLE for a style, TEXT for a standard text, or the object of a document text.
+
+---
+
 <a id="getservicebindingpreviewurl-read-only-system"></a>
 #### GetServiceBindingPreviewUrl (Read-Only / System)
 **Description:** [read-only] Reads the Fiori preview URL of a published OData service binding (SRVB), with its service and $metadata URLs.
@@ -2880,20 +2894,6 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `row_number` (number, required) - [read-only] Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.
 - `sql_query` (string, required) - SQL query to execute
-
----
-
-<a id="getlongtext-read-only-system"></a>
-#### GetLongText (Read-Only / System)
-**Description:** [read-only] Reads SAPscript texts by object, name or pattern, ID and language, each with its header; a text the decoder refuses comes first, with its key and reason.
-
-**Source:** `src/handlers/system/readonly/handleGetLongText.ts`
-
-**Parameters:**
-- `id` (string, optional) - Text ID (TDID): for a form DEF its definition and TXT its texts, ST for a standard text. Not given: every ID.
-- `language` (string, optional) - SAP's one-character language key (TDSPRAS) as stored. Not given: every language.
-- `name` (string, required) - Text name (TDNAME), or a pattern with * for any characters.
-- `object` (string, required) - Text object (TDOBJECT): FORM for a form, TEXT for a standard text, or the object of a document text.
 
 ---
 
@@ -3352,4 +3352,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-24*

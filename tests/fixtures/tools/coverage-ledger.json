@@ -1737,6 +1737,15 @@
       "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
     }
   },
+  "HandlerGet#FORM#source": {
+    "unit": "src/__tests__/unit/pins/longText.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/longTexts.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first"
+      }
+    }
+  },
   "HandlerGet#FUNCTION_GROUP#draft": {
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
@@ -1862,6 +1871,15 @@
       "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
+  "HandlerGet#LONG_TEXT#source": {
+    "unit": "src/__tests__/unit/pins/longText.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/longTexts.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first"
+      }
+    }
+  },
   "HandlerGet#MESSAGE_CLASS#metadata": {
     "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
     "live": {
@@ -1931,6 +1949,15 @@
       "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
+  "HandlerGet#STANDARD_TEXT#source": {
+    "unit": "src/__tests__/unit/pins/longText.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/longTexts.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first"
+      }
+    }
+  },
   "HandlerGet#STRUCTURE#draft": {
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
@@ -1950,6 +1977,15 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerGet#STYLE#source": {
+    "unit": "src/__tests__/unit/pins/longText.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/longTexts.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first"
+      }
     }
   },
   "HandlerGet#TABLE#draft": {

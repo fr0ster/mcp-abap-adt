@@ -179,7 +179,12 @@ export type ONE_FAMILY_TYPES =
   | 'TABLE_SETTINGS'
   | 'PROGRAM_TEXT_ELEMENTS'
   | 'FUNCTION_GROUP_TEXT_ELEMENTS'
-  | 'CLASS_TEXT_ELEMENTS';
+  | 'CLASS_TEXT_ELEMENTS'
+  // SAPscript texts: one core tool (GetLongText) reads every kind.
+  | 'FORM'
+  | 'STYLE'
+  | 'STANDARD_TEXT'
+  | 'LONG_TEXT';
 
 /** A type of the prompts' vocabulary. */
 export type PromptObjectType = Exclude<CompactObjectType, ONE_FAMILY_TYPES>;
@@ -521,7 +526,11 @@ function inVocabulary<T extends CompactObjectType>(
     type !== 'TABLE_SETTINGS' &&
     type !== 'PROGRAM_TEXT_ELEMENTS' &&
     type !== 'FUNCTION_GROUP_TEXT_ELEMENTS' &&
-    type !== 'CLASS_TEXT_ELEMENTS'
+    type !== 'CLASS_TEXT_ELEMENTS' &&
+    type !== 'FORM' &&
+    type !== 'STYLE' &&
+    type !== 'STANDARD_TEXT' &&
+    type !== 'LONG_TEXT'
   );
 }
 

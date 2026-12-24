@@ -15,9 +15,9 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
-  TOOL_DEFINITION as HANDLER_GET_DATA,
-  handleHandlerGetData,
-} from '../../../compact-readonly-entries/src/handlers/handleHandlerGetData';
+  TOOL_DEFINITION as HANDLER_GET,
+  handleHandlerGet,
+} from '../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import {
   handleGetLongText,
   matchesPattern,
@@ -31,6 +31,7 @@ import {
 import { requestsAndTables } from '../../lib/access/listedAccessChecks';
 import { resetProcessLatchForTests } from '../../lib/activeTools';
 import { capabilityNotServedWords } from '../../lib/capabilities/capabilityCheck';
+import { schemaOn } from '../../lib/handlers';
 import type { HandlerContext } from '../../lib/handlers/interfaces';
 import { declareSystemKind } from '../../lib/systemKind';
 import type { InnerRequest } from '../helpers/batchEnvelope';
@@ -305,77 +306,105 @@ describe('on the server, GetLongText is refused first where the free-style read 
   });
 });
 
-describe('compact HandlerGetData with text_object reads as GetLongText does', () => {
-  it('the same reads sent and the same answer', async () => {
-    const f = fixture('TEXT_HG-E_ST_E.json');
-    const core = textConnection([headerRow('HG-E')], lineRows(f, 'HG-E'));
-    const compact = textConnection([headerRow('HG-E')], lineRows(f, 'HG-E'));
-    const viaCore = await handleGetLongText(core.context, {
-      object: 'TEXT',
-      name: 'HG-E',
-      id: 'ST',
-      language: 'E',
+describe('compact HandlerGet reads SAPscript texts as GetLongText does', () => {
+  const schema = schemaOn(HANDLER_GET, 'onprem');
+  const f = fixture('TEXT_HG-E_ST_E.json');
+
+  /** The bodies and answer of GetLongText on `core`, and of HandlerGet with `args` on a fresh connection. */
+  async function both(
+    core: Record<string, unknown>,
+    compactArgs: Record<string, unknown>,
+  ) {
+    const viaCore = textConnection([headerRow('HG-E')], lineRows(f, 'HG-E'));
+    const viaCompact = textConnection([headerRow('HG-E')], lineRows(f, 'HG-E'));
+    const coreAnswer = await handleGetLongText(
+      viaCore.context,
+      TOOL_DEFINITION.inputSchema.parse(core),
+    );
+    const compactAnswer = await handleHandlerGet(
+      viaCompact.context,
+      schema.parse(compactArgs),
+    );
+    return { viaCore, viaCompact, coreAnswer, compactAnswer };
+  }
+
+  for (const [type, object] of [
+    ['FORM', 'FORM'],
+    ['STYLE', 'STYLE'],
+    ['STANDARD_TEXT', 'TEXT'],
+  ] as const) {
+    it(`${type}: the object ${object}, the same reads sent and the same answer`, async () => {
+      const { viaCore, viaCompact, coreAnswer, compactAnswer } = await both(
+        { object, name: 'HG-E', id: 'ST', language: 'E' },
+        {
+          object_type: type,
+          text_name: 'HG-E',
+          text_id: 'ST',
+          text_language: 'E',
+        },
+      );
+      assert.notEqual(
+        compactAnswer.isError,
+        true,
+        JSON.stringify(compactAnswer),
+      );
+      assert.deepEqual(viaCompact.bodies, viaCore.bodies);
+      assert.ok(
+        viaCompact.bodies.some((b) => b.includes(`TDOBJECT = '${object}'`)),
+      );
+      assert.deepEqual(payloadOf(compactAnswer), payloadOf(coreAnswer));
     });
-    const viaCompact = await handleHandlerGetData(
-      compact.context,
-      HANDLER_GET_DATA.inputSchema.parse({
-        text_object: 'TEXT',
-        text_name: 'HG-E',
-        text_id: 'ST',
-        text_language: 'E',
-      }),
+  }
+
+  it('LONG_TEXT: the object given as text_object; no ID given reads every ID', async () => {
+    const { viaCore, viaCompact, compactAnswer } = await both(
+      { object: 'VBBK', name: 'HG-E' },
+      { object_type: 'LONG_TEXT', text_object: 'vbbk', text_name: 'HG-E' },
     );
-    assert.notEqual(viaCompact.isError, true, JSON.stringify(viaCompact));
-    assert.deepEqual(compact.bodies, core.bodies);
-    assert.deepEqual(payloadOf(viaCompact), payloadOf(viaCore));
+    assert.notEqual(compactAnswer.isError, true, JSON.stringify(compactAnswer));
+    assert.deepEqual(viaCompact.bodies, viaCore.bodies);
+    assert.ok(viaCompact.bodies.every((b) => !b.includes('TDID = ')));
   });
 
-  it('the schema: text_name with text_object, no table or query beside it, max_rows only for the others', () => {
-    const parsed = (args: Record<string, unknown>) =>
-      HANDLER_GET_DATA.inputSchema.safeParse(args);
-    assert.equal(parsed({ text_object: 'TEXT', text_name: 'X' }).success, true);
-    assert.equal(parsed({ text_object: 'TEXT' }).success, false);
-    assert.equal(
-      parsed({ text_object: 'TEXT', text_name: 'X', object_name: 'T000' })
-        .success,
-      false,
+  it('object_name names the text where text_name is not given', async () => {
+    const { viaCore, viaCompact } = await both(
+      { object: 'TEXT', name: 'HG-E' },
+      { object_type: 'STANDARD_TEXT', object_name: 'HG-E' },
     );
-    assert.equal(
-      parsed({ text_object: 'TEXT', text_name: 'X', sql_query: 'SELECT' })
-        .success,
-      false,
-    );
-    assert.equal(
-      parsed({ text_name: 'X', object_name: 'T000', max_rows: 1 }).success,
-      false,
-    );
-    assert.equal(parsed({ object_name: 'T000' }).success, false);
-    assert.equal(
-      parsed({ text_object: 'TEXT', text_name: 'X', max_rows: 5 }).success,
-      false,
-    );
-
-    assert.equal(parsed({ object_name: 'T000', max_rows: 1 }).success, true);
+    assert.deepEqual(viaCompact.bodies, viaCore.bodies);
   });
 
-  it('the table lists: STXH and STXL with text_object, the table named without', () => {
-    const checked = checkedArgumentsOf(HANDLER_GET_DATA, new Set());
+  it('refused before anything is sent: text_object beside a type of its own, a form, style or standard text as LONG_TEXT, no name, no object', async () => {
+    for (const args of [
+      { object_type: 'FORM', text_object: 'VBBK', text_name: 'X' },
+      { object_type: 'LONG_TEXT', text_object: 'text', text_name: 'X' },
+      { object_type: 'LONG_TEXT', text_object: 'FORM', text_name: 'X' },
+      { object_type: 'LONG_TEXT', text_object: 'STYLE', text_name: 'X' },
+      { object_type: 'STANDARD_TEXT' },
+      { object_type: 'LONG_TEXT', text_name: 'X' },
+    ]) {
+      assert.equal(schema.safeParse(args).success, false, JSON.stringify(args));
+    }
+  });
+
+  it('the table lists: STXH and STXL for each text type, nothing for another type', () => {
+    const checked = checkedArgumentsOf(HANDLER_GET, new Set());
     assert.ok(checked !== undefined);
-    const text = accessCallOf('HandlerGetData', checked, {
-      text_object: 'TEXT',
-      text_name: 'ANY',
+    for (const type of ['FORM', 'STYLE', 'STANDARD_TEXT', 'LONG_TEXT']) {
+      const call = accessCallOf('HandlerGet', checked, {
+        object_type: type,
+        text_name: 'ANY',
+      });
+      assert.deepEqual(
+        call?.tables.map((t) => t.value),
+        ['STXH', 'STXL'],
+        type,
+      );
+    }
+    const program = accessCallOf('HandlerGet', checked, {
+      object_type: 'PROGRAM',
+      program_name: 'ZX',
     });
-    assert.deepEqual(
-      text?.tables.map((t) => t.value),
-      ['STXH', 'STXL'],
-    );
-    const table = accessCallOf('HandlerGetData', checked, {
-      object_name: 't000',
-      max_rows: 1,
-    });
-    assert.deepEqual(
-      table?.tables.map((t) => t.value),
-      ['T000'],
-    );
+    assert.deepEqual(program?.tables.map((t) => t.value) ?? [], []);
   });
 });

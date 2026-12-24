@@ -104,6 +104,11 @@ const OBJECT_TYPE_NEEDS: { readonly [T in CompactObjectType]: Needs } = {
   TABLE_SETTINGS: NOTHING,
   ENHANCEMENT_IMPLEMENTATION: NOTHING,
   ENHANCEMENT_SPOT: NOTHING,
+  // Read from STXH/STXL through the data preview, as GetLongText does.
+  FORM: FREESTYLE,
+  STYLE: FREESTYLE,
+  STANDARD_TEXT: FREESTYLE,
+  LONG_TEXT: FREESTYLE,
 };
 
 /**

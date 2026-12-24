@@ -24,6 +24,8 @@ import {
   implementationArgsOf,
   implementationMetadataDefinition,
   implementationSourceDefinition,
+  type LongTextType,
+  longTextArgsOf,
   spotArgsOf,
   textElementsArgsOf,
 } from './compactReadRoutes';
@@ -53,6 +55,43 @@ function of(definition: ToolDefinition): RouteRefusal {
     }
   };
 }
+
+/**
+ * A SAPscript text type's read: GetLongText's schema on the arguments it is
+ * handed; LONG_TEXT refuses the objects with a type of their own (one route
+ * each).
+ */
+const longTextRead =
+  (type: LongTextType): RouteRefusal =>
+  (args, variant, ctx) => {
+    const object = args.text_object;
+    if (type !== 'LONG_TEXT' && object !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `text_object goes with object_type LONG_TEXT; ${type} names its own`,
+        path: ['text_object'],
+      });
+    }
+    if (type === 'LONG_TEXT' && typeof object === 'string') {
+      const upper = object.trim().toUpperCase();
+      const own =
+        upper === 'FORM'
+          ? 'FORM'
+          : upper === 'STYLE'
+            ? 'STYLE'
+            : upper === 'TEXT'
+              ? 'STANDARD_TEXT'
+              : undefined;
+      if (own !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `text_object ${upper} is read as object_type ${own}`,
+          path: ['text_object'],
+        });
+      }
+    }
+    of(D.GetLongText)(longTextArgsOf(type, args), variant, ctx);
+  };
 
 /** An include's read of `part`: GetInclude's, with the part fixed. */
 const includePart =
@@ -102,6 +141,10 @@ export const SOURCE_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
       ),
     ENHANCEMENT_SPOT: (args, variant, ctx) =>
       of(D.GetEnhancementSpot)(spotArgsOf(args), variant, ctx),
+    FORM: longTextRead('FORM'),
+    STYLE: longTextRead('STYLE'),
+    STANDARD_TEXT: longTextRead('STANDARD_TEXT'),
+    LONG_TEXT: longTextRead('LONG_TEXT'),
     FUNCTION_MODULE: of(D.GetFunctionModule),
     BEHAVIOR_DEFINITION: of(D.GetBehaviorDefinition),
     BEHAVIOR_IMPLEMENTATION: of(D.GetBehaviorImplementation),

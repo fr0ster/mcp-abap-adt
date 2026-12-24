@@ -8,11 +8,12 @@
  * takes (spec, part 4); `READ_TEXT` through a helper class stays the
  * library script's fallback.
  *
- * Both reads go through the free-style data preview, the SQL read the
- * data tools use (`getSqlQuery`), so the tool is one of them: served only
- * with the data tools, its tables checked by the table lists, refused first
- * where the system's discovery lists the data preview without
- * `datapreview/freestyle` (`toolNeeds.ts`).
+ * Both reads go through the free-style data preview (`getSqlQuery`). The
+ * tool is no data tool: every text object is read without
+ * `--enable-data-tools` (owner, 2026-12-24); its tables (`STXH`, `STXL`)
+ * are checked by the table lists, and it is refused first where the
+ * system's discovery lists the data preview without `datapreview/freestyle`
+ * (`toolNeeds.ts`).
  *
  * The preview refuses `ORDER BY` (`sqlOrderBy.ts`), so the rows are sorted
  * here: each text's `STXL` rows joined in `SRTF2` order. A name pattern's
@@ -92,7 +93,7 @@ export const TOOL_DEFINITION = {
   }),
   inputSchema: z.object({
     object: requiredText('object is required').describe(
-      'Text object (TDOBJECT): FORM for a form, TEXT for a standard text, or the object of a document text.',
+      'Text object (TDOBJECT), whole: FORM for a form, STYLE for a style, TEXT for a standard text, or the object of a document text.',
     ),
     name: requiredText('name is required').describe(
       'Text name (TDNAME), or a pattern with * for any characters.',

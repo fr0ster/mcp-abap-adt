@@ -172,11 +172,11 @@ for (const [tool, narrowing] of NARROWINGS) {
         assert.ok(registered !== undefined, `${tool} is registered`);
         const own = registered.variants?.[variant] ?? registered;
         // A tool that states no members of its own is narrowed to every
-        // value as its members (HandlerGetData: its three modes), so its
+        // value as its members (HandlerGetData: its two modes), so its
         // search texts keep every word.
         const members =
           own.members ??
-          (tool === 'HandlerGetData' ? ['sql', 'table', 'text'] : [...all]);
+          (tool === 'HandlerGetData' ? ['sql', 'table'] : [...all]);
         assert.deepEqual(
           stated(narrowing.definition(variant, all, undefined)),
           {

@@ -1,8 +1,4 @@
 import {
-  TOOL_DEFINITION as GetLongText_Tool,
-  handleGetLongText,
-} from '../../../handlers/system/readonly/handleGetLongText';
-import {
   TOOL_DEFINITION as GetSqlQuery_Tool,
   handleGetSqlQuery,
 } from '../../../handlers/system/readonly/handleGetSqlQuery';
@@ -15,9 +11,9 @@ import { defineTool, type HandlerEntry } from '../interfaces.js';
 
 /**
  * The data tools: the reads of business data through ADT's data preview —
- * `GetSqlQuery` (a freestyle `SELECT`), `GetTableContents` (a table's or
- * CDS view's rows) and `GetLongText` (SAPscript texts, read from their
- * tables through the same preview and decoded here).
+ * `GetSqlQuery` (a freestyle `SELECT`) and `GetTableContents` (a table's or
+ * CDS view's rows). `GetLongText` reads through the same preview but is no
+ * data tool: the readonly group serves it (owner, 2026-12-24).
  *
  * **Opt-in.** No set serves this group unless it is asked to: a binary only
  * with `--enable-data-tools` (`MCP_ENABLE_DATA_TOOLS`, `enable-data-tools`),
@@ -36,7 +32,6 @@ export class DataHandlersGroup extends BaseHandlerGroup {
     return [
       defineTool(GetTableContents_Tool, handleGetTableContents),
       defineTool(GetSqlQuery_Tool, handleGetSqlQuery),
-      defineTool(GetLongText_Tool, handleGetLongText),
     ];
   }
 }

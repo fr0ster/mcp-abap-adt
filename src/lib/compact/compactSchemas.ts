@@ -688,6 +688,32 @@ const GET_PROPERTIES = {
     .describe(
       'Name of the enhancement spot. The classes that implement its BAdI are among the users of the interface of the BAdI.',
     ),
+  // SAPscript texts (FORM, STYLE, STANDARD_TEXT, LONG_TEXT): GetLongText's
+  // selection, the same read.
+  text_object: z
+    .string()
+    .optional()
+    .describe(
+      'Text object (TDOBJECT) of the long text of a document (LONG_TEXT), e.g. VBBK.',
+    ),
+  text_name: z
+    .string()
+    .optional()
+    .describe(
+      'Text name (TDNAME) of a SAPscript text, or a pattern with * for any characters.',
+    ),
+  text_id: z
+    .string()
+    .optional()
+    .describe(
+      'Text ID (TDID): for a form DEF its definition and TXT its texts, ST for a standard text. Not given: every ID.',
+    ),
+  text_language: z
+    .string()
+    .optional()
+    .describe(
+      "SAP's one-character language key (TDSPRAS) as stored. Not given: every language.",
+    ),
   type_group_name: z
     .string()
     .optional()
@@ -989,6 +1015,10 @@ export const COMPACT_READ_TAKES = takesOf<
     CLASS_TEXT_ELEMENTS: ['class_name', 'version', 'parts'],
     ENHANCEMENT_IMPLEMENTATION: ['enhancement_name', 'version'],
     ENHANCEMENT_SPOT: ['enhancement_spot', 'version'],
+    FORM: ['text_name', 'text_id', 'text_language'],
+    STYLE: ['text_name', 'text_id', 'text_language'],
+    STANDARD_TEXT: ['text_name', 'text_id', 'text_language'],
+    LONG_TEXT: ['text_object', 'text_name', 'text_id', 'text_language'],
   },
 });
 
@@ -3980,121 +4010,20 @@ const MAX_ROWS = {
     ),
 };
 
-/**
- * The row count beside the long-text read: required for a table or SQL
- * read (`oneDataRead`), and not read by the long-text read, which reads
- * every row as `GetLongText` does.
- */
-const MAX_ROWS_UNLESS_TEXT = {
-  max_rows: z
-    .number()
-    .optional()
-    .describe(
-      'Most records to read, required for a table or SQL read, refused beside text_object. SAP refuses 0, and the largest count it accepts is 2147483646.',
-    ),
-};
-
-/** `GetLongText`'s own fields, as `text_*`: the same descriptions. */
-const LONG_TEXT_SHAPE = READ_DEFINITIONS.GetLongText.inputSchema.shape;
-
-/** The long-text read: `text_object` chooses it, `text_name` names the texts. */
-const TEXT_FIELDS = {
-  text_object: z
-    .string()
-    .optional()
-    .describe(
-      `Reads SAPscript texts as GetLongText does, in place of a table or SQL read: every text whole, max_rows refused beside it and detail read by the table and SQL reads only. ${LONG_TEXT_SHAPE.object.description ?? ''}`,
-    ),
-  text_name: z
-    .string()
-    .optional()
-    .describe(
-      `With text_object, required. ${LONG_TEXT_SHAPE.name.description ?? ''}`,
-    ),
-  text_id: z
-    .string()
-    .optional()
-    .describe(LONG_TEXT_SHAPE.id.description ?? ''),
-  text_language: z
-    .string()
-    .optional()
-    .describe(LONG_TEXT_SHAPE.language.description ?? ''),
-};
-
 /** `detail`, the data tools' own: how much of the rows' answer to return. */
 const DATA_DETAIL = { detail: DETAIL_SHAPE.detail };
 
 /** Rows of a table or CDS view, or of an SQL SELECT. */
-/**
- * What `HandlerGetData` reads: the long texts when `text_object` is stated
- * (with `text_name`, and neither `object_name` nor `sql_query`); else
- * `sql_query` when stated, else `object_name`, one of them, with `max_rows`.
- */
+/** What `HandlerGetData` reads: `sql_query` when stated, else `object_name`; one of them. */
 function oneDataRead(
-  args: {
-    object_name?: string | undefined;
-    sql_query?: string | undefined;
-    max_rows?: number | undefined;
-    text_object?: string | undefined;
-    text_name?: string | undefined;
-    text_id?: string | undefined;
-    text_language?: string | undefined;
-  },
+  args: { object_name?: string | undefined; sql_query?: string | undefined },
   ctx: z.RefinementCtx,
 ): void {
-  if (stated(args.text_object)) {
-    if (stated(args.sql_query) || stated(args.object_name)) {
-      ctx.addIssue({
-        code: 'custom',
-        message:
-          'text_object reads long texts: give object_name and sql_query in another call',
-        path: ['text_object'],
-      });
-    }
-    if (!stated(args.text_name)) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'text_name is required with text_object',
-        path: ['text_name'],
-      });
-    }
-    // The long-text read answers every row, as GetLongText does: a count
-    // beside it would be dropped. (`detail` has a default, so a level cannot
-    // be told from none here; `text_object`'s description says it.)
-    if (args.max_rows !== undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message:
-          'text_object reads every text whole: give max_rows only to a table or SQL read',
-        path: ['max_rows'],
-      });
-    }
-    return;
-  }
-  if (
-    stated(args.text_name) ||
-    args.text_id !== undefined ||
-    args.text_language !== undefined
-  ) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'text_name, text_id and text_language go with text_object',
-      path: ['text_object'],
-    });
-  }
   if (!stated(args.sql_query) && !stated(args.object_name)) {
     ctx.addIssue({
       code: 'custom',
-      message:
-        'object_name or sql_query is required (or text_object for SAPscript texts)',
+      message: 'object_name or sql_query is required',
       path: ['object_name'],
-    });
-  }
-  if (args.max_rows === undefined) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'max_rows is required for a table or SQL read',
-      path: ['max_rows'],
     });
   }
 }
@@ -4108,8 +4037,7 @@ const GET_DATA_FIELDS = {
     .describe(
       'ABAP SQL SELECT naming the columns, conditions and order to read.',
     ),
-  ...TEXT_FIELDS,
-  ...MAX_ROWS_UNLESS_TEXT,
+  ...MAX_ROWS,
   ...DATA_DETAIL,
 };
 
@@ -4123,8 +4051,7 @@ export const compactGetDataSchema = withInCallSchema(
 /** The table read alone: the fields but `background`. */
 const GET_TABLE_DATA_FIELDS = {
   ...getDataProperties(false),
-  ...TEXT_FIELDS,
-  ...MAX_ROWS_UNLESS_TEXT,
+  ...MAX_ROWS,
   ...DATA_DETAIL,
 };
 
@@ -4144,7 +4071,7 @@ export function handlerGetDataWithSqlDefinition() {
     description: toolDescription({
       tag: 'read-only',
       purpose: purpose(
-        'Reads the data of an ABAP database table or CDS view, or what an ABAP SQL SELECT selects, up to the records asked; or SAPscript texts, as GetLongText does.',
+        'Reads the data of an ABAP database table or CDS view, or the data an ABAP SQL SELECT selects, up to the number of records asked.',
       ),
       notes: [longRunning],
     }),
@@ -4180,7 +4107,7 @@ export function handlerGetDataWithoutSqlDefinition() {
     description: toolDescription({
       tag: 'read-only',
       purpose: purpose(
-        'Reads the data of an ABAP database table or CDS view, up to the number of records asked; or SAPscript texts, as GetLongText does.',
+        'Reads the data of an ABAP database table or CDS view, up to the number of records asked.',
       ),
       notes: [longRunning],
     }),

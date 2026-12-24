@@ -54,12 +54,11 @@ export const SEARCH_OBJECT = tool(
 );
 export const DUMPS = tool('RuntimeListFeeds', 'HandlerFeed', 'list');
 /**
- * SAPscript texts read from their tables and decoded: named on core only.
- * Compact reads them with `HandlerGetData` (`text_object`), a data tool a
- * workaround names nowhere (`inventory.test.ts`: no workaround prescribes
- * the data tools), so its page leaves the step out.
+ * SAPscript texts read from their tables and decoded: no data tool (owner,
+ * 2026-12-24). Compact reads them with `HandlerGet`, `object_type` `FORM`,
+ * `STYLE`, `STANDARD_TEXT` or `LONG_TEXT`.
  */
-export const LONG_TEXT = tool('GetLongText', undefined);
+export const LONG_TEXT = tool('GetLongText', 'HandlerGet');
 export const UNIT_TEST = tool('RunUnitTest', 'HandlerUnitTestRun');
 /** The chosen parts of a program's source. */
 export const PROGRAM_PART = tool(

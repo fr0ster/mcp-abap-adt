@@ -90,6 +90,7 @@ import {
   COMPACT_VALIDATE_ROUTES,
   INCLUDES_PARENT_ROUTES,
   INCLUDES_PARENTS,
+  LONG_TEXT_READS,
   PROJECTION_VARIANTS,
   type ProjectionVariant,
   SINGLE_ACTIVATION,
@@ -244,6 +245,8 @@ function argumentsNamed(
 
 /** A value for each argument a compact member may be given. */
 const VALUES: Readonly<Record<string, string>> = {
+  text_name: 'ZTEXT_A',
+  text_object: 'VBBK',
   package_name: 'ZPKG_A',
   super_package: 'ZPKG_SUPER',
   description: 'A description',
@@ -409,6 +412,12 @@ const versionContent = (kind: string, variant: ProjectionVariant) => {
   return `${collection}${parent}/zobj_a${suffix}/versions/20260101000000/00001/content`;
 };
 
+/** A read through the free-style data preview: no object collection to name. */
+const PREVIEW_ROUTE: Route = {
+  collection: () => '/sap/bc/adt/datapreview/freestyle',
+  addressed: false,
+};
+
 const codeRoutes = (codes: readonly string[]) =>
   new Map(codes.map((code): [string, Route] => [code, codeRoute(code)]));
 
@@ -432,7 +441,12 @@ const WALKS: Readonly<Record<string, Walk>> = {
         ...(METADATA_ONLY.has(value) ? { part: 'metadata' } : {}),
         object_type: value,
       }),
-    routes: routesOf(COMPACT_READ_ROUTES),
+    // The SAPscript text reads send no object request: they read STXH and
+    // STXL through the data preview (pinned in `pins/longText.pins.test.ts`).
+    routes: new Map([
+      ...routesOf(COMPACT_READ_ROUTES),
+      ...LONG_TEXT_READS.map((type): [string, Route] => [type, PREVIEW_ROUTE]),
+    ]),
   }),
   'HandlerUpdate.object_type': walk({
     values: COMPACT_UPDATE,

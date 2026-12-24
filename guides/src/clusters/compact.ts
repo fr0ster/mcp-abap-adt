@@ -690,6 +690,11 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerRepository.type_info',
     // Data.
     'HandlerGetData',
+    // SAPscript texts: decoded lines, nothing else reads them.
+    'HandlerGet.FORM',
+    'HandlerGet.STYLE',
+    'HandlerGet.STANDARD_TEXT',
+    'HandlerGet.LONG_TEXT',
     // Creating.
     'HandlerCreate.CLASS',
     'HandlerCreate.INTERFACE',

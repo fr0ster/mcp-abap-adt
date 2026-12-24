@@ -62,6 +62,8 @@ const LOCK_HANDLE = 'LOCK_HANDLE_PLACEHOLDER';
 /** The value each argument takes in every case that declares it. */
 const VALUES: Readonly<Record<string, unknown>> = {
   object_name: 'OBJ_A',
+  text_name: 'TEXT_A',
+  text_object: 'VBBK',
   package_name: 'PKG_A',
   super_package: 'SUP_A',
   domain_name: 'DOMA_A',

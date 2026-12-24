@@ -41,6 +41,7 @@ import {
   handleGetLocalMacros,
   handleGetLocalTestClass,
   handleGetLocalTypes,
+  handleGetLongText,
   handleGetMainPrograms,
   handleGetMessageClass,
   handleGetMessageClassMessage,
@@ -114,6 +115,38 @@ export function spotArgsOf(args: ToolArgs): ToolArgs {
   return { enhancement_spot: args.enhancement_spot ?? args.object_name };
 }
 
+const longText = defineTool(D.GetLongText, handleGetLongText);
+
+/** The SAPscript text types HandlerGet reads, each with its text object, LONG_TEXT the caller's. */
+export const LONG_TEXT_OBJECTS = {
+  FORM: 'FORM',
+  STYLE: 'STYLE',
+  STANDARD_TEXT: 'TEXT',
+  LONG_TEXT: undefined,
+} as const satisfies Readonly<
+  Partial<Record<CompactObjectType, string | undefined>>
+>;
+
+/** A SAPscript text type HandlerGet reads. */
+export type LongTextType = keyof typeof LONG_TEXT_OBJECTS;
+
+/** GetLongText's arguments of a `type` read: the text object fixed by the type, LONG_TEXT's from `text_object`. */
+export function longTextArgsOf(type: LongTextType, args: ToolArgs): ToolArgs {
+  return {
+    object: LONG_TEXT_OBJECTS[type] ?? args.text_object,
+    name: args.text_name ?? args.object_name,
+    ...(args.text_id !== undefined && { id: args.text_id }),
+    ...(args.text_language !== undefined && { language: args.text_language }),
+  };
+}
+
+/** The read of a SAPscript text `type`: GetLongText's, the same answer. */
+const longTextRoute = (type: LongTextType): CompactRoute => ({
+  toolDefinition: longText.toolDefinition,
+  call: (context: HandlerContext, args: ToolArgs) =>
+    longText.call(context, longTextArgsOf(type, args)),
+});
+
 /** The metadata read of an enhancement implementation, by its name alone. */
 export const implementationMetadataRoute: CompactRoute = {
   toolDefinition: implementationMetadata.toolDefinition,
@@ -169,6 +202,10 @@ const route = {
     call: (context: HandlerContext, args: ToolArgs) =>
       spot.call(context, spotArgsOf(args)),
   },
+  FORM: longTextRoute('FORM'),
+  STYLE: longTextRoute('STYLE'),
+  STANDARD_TEXT: longTextRoute('STANDARD_TEXT'),
+  LONG_TEXT: longTextRoute('LONG_TEXT'),
   FUNCTION_MODULE: defineTool(D.GetFunctionModule, handleGetFunctionModule),
   BEHAVIOR_DEFINITION: defineTool(
     D.GetBehaviorDefinition,
@@ -298,6 +335,10 @@ export const compactSourceEntries = {
   FUNCTION_GROUP: route.FUNCTION_GROUP,
   ENHANCEMENT_IMPLEMENTATION: route.ENHANCEMENT_IMPLEMENTATION,
   ENHANCEMENT_SPOT: route.ENHANCEMENT_SPOT,
+  FORM: route.FORM,
+  STYLE: route.STYLE,
+  STANDARD_TEXT: route.STANDARD_TEXT,
+  LONG_TEXT: route.LONG_TEXT,
   FUNCTION_MODULE: route.FUNCTION_MODULE,
   BEHAVIOR_DEFINITION: route.BEHAVIOR_DEFINITION,
   BEHAVIOR_IMPLEMENTATION: route.BEHAVIOR_IMPLEMENTATION,
@@ -336,6 +377,10 @@ export const compactSourceRoutes = {
   FUNCTION_GROUP: route.FUNCTION_GROUP.call,
   ENHANCEMENT_IMPLEMENTATION: route.ENHANCEMENT_IMPLEMENTATION.call,
   ENHANCEMENT_SPOT: route.ENHANCEMENT_SPOT.call,
+  FORM: route.FORM.call,
+  STYLE: route.STYLE.call,
+  STANDARD_TEXT: route.STANDARD_TEXT.call,
+  LONG_TEXT: route.LONG_TEXT.call,
   FUNCTION_MODULE: route.FUNCTION_MODULE.call,
   BEHAVIOR_DEFINITION: route.BEHAVIOR_DEFINITION.call,
   BEHAVIOR_IMPLEMENTATION: route.BEHAVIOR_IMPLEMENTATION.call,
@@ -394,6 +439,10 @@ export const compactReadRouterMap: ReadonlyRouterMap = frozenRouterMap({
   FUNCTION_GROUP: { get: compactSourceEntries.FUNCTION_GROUP.call },
   ENHANCEMENT_IMPLEMENTATION: { get: route.ENHANCEMENT_IMPLEMENTATION.call },
   ENHANCEMENT_SPOT: { get: route.ENHANCEMENT_SPOT.call },
+  FORM: { get: route.FORM.call },
+  STYLE: { get: route.STYLE.call },
+  STANDARD_TEXT: { get: route.STANDARD_TEXT.call },
+  LONG_TEXT: { get: route.LONG_TEXT.call },
   FUNCTION_MODULE: { get: compactSourceEntries.FUNCTION_MODULE.call },
   BEHAVIOR_DEFINITION: { get: compactSourceEntries.BEHAVIOR_DEFINITION.call },
   BEHAVIOR_IMPLEMENTATION: {

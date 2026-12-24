@@ -78,6 +78,10 @@ const TYPE_WORDS: { readonly [K in CompactObjectType]: string } = {
   TABLE_SETTINGS: 'the technical settings of a table',
   ENHANCEMENT_IMPLEMENTATION: 'enhancement implementation',
   ENHANCEMENT_SPOT: 'enhancement spot',
+  FORM: 'SAPscript form',
+  STYLE: 'SAPscript style',
+  STANDARD_TEXT: 'standard text',
+  LONG_TEXT: 'long text',
 };
 
 /** One pair per object type: `verb` and the type in words, with its article. */
@@ -205,6 +209,10 @@ const READ_TOKENS: Tokens<ReadMember> = {
   CLASS_TEXT_ELEMENTS: 'CLASS_TEXT_ELEMENTS(class_name*)',
   ENHANCEMENT_IMPLEMENTATION: 'ENHANCEMENT_IMPLEMENTATION(enhancement_name*)',
   ENHANCEMENT_SPOT: 'ENHANCEMENT_SPOT(enhancement_spot*)',
+  FORM: 'FORM(text_name*)',
+  STYLE: 'STYLE(text_name*)',
+  STANDARD_TEXT: 'STANDARD_TEXT(text_name*)',
+  LONG_TEXT: 'LONG_TEXT(text_object*, text_name*)',
 };
 
 /** A HandlerGet member with the arguments it takes, as the description names it. */
@@ -259,6 +267,13 @@ function readPairs(member: ReadMember): string[] {
       return [of('source code'), of('metadata')];
     case 'ENHANCEMENT_SPOT':
       return [of('metadata')];
+    case 'FORM':
+    case 'STYLE':
+    case 'STANDARD_TEXT':
+      // Its header and lines, as GetLongText answers them.
+      return [of('texts')];
+    case 'LONG_TEXT':
+      return ['reads the long texts of any other text object'];
     case 'PROGRAM_TEXT_ELEMENTS':
       return ['reads the text elements of a program in its original language'];
     default:

@@ -35,7 +35,11 @@ export type CompactObjectType =
   | 'CLASS_TEXT_ELEMENTS'
   | 'TABLE_SETTINGS'
   | 'ENHANCEMENT_IMPLEMENTATION'
-  | 'ENHANCEMENT_SPOT';
+  | 'ENHANCEMENT_SPOT'
+  | 'FORM'
+  | 'STYLE'
+  | 'STANDARD_TEXT'
+  | 'LONG_TEXT';
 
 export const COMPACT_OBJECT_TYPES: CompactObjectType[] = [
   'PACKAGE',
@@ -75,6 +79,10 @@ export const COMPACT_OBJECT_TYPES: CompactObjectType[] = [
   'TABLE_SETTINGS',
   'ENHANCEMENT_IMPLEMENTATION',
   'ENHANCEMENT_SPOT',
+  'FORM',
+  'STYLE',
+  'STANDARD_TEXT',
+  'LONG_TEXT',
 ];
 
 /** The class and its numbered messages are edited by the server's own workflow. */

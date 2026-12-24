@@ -2056,13 +2056,16 @@
       "SO10",
       "standard text",
       "form",
+      "SE71",
+      "SE72",
+      "style",
       "READ_TEXT",
       "STXH",
       "STXL",
       "text lines",
       "TDNAME"
     ],
-    "semantic": "Read the lines of SAPscript texts — standard texts, forms and document long texts — with their headers, by name or pattern."
+    "semantic": "Read the lines of SAPscript texts — forms, styles, standard texts and document long texts — with their headers, by name or pattern."
   },
   "GetMainPrograms": {
     "keywords": [
@@ -3638,6 +3641,18 @@
   },
   "HandlerGet": {
     "keywords": [
+      "SAPscript form",
+      "SE71",
+      "form texts",
+      "SAPscript style",
+      "SE72",
+      "standard text",
+      "SO10",
+      "READ_TEXT",
+      "long text",
+      "document text",
+      "STXH",
+      "STXL",
       "read",
       "show",
       "get",
@@ -3750,7 +3765,11 @@
       "ENHANCEMENT_IMPLEMENTATION": ["enhancement source", "ENHO", "source-code plug-in"],
       "ENHANCEMENT_SPOT": ["enhancement spot", "ENHS", "BAdI definition"],
       "MESSAGE_CLASS": ["message class", "MSAG", "T100"],
-      "MESSAGE_CLASS_MESSAGE": ["message text", "message number"]
+      "MESSAGE_CLASS_MESSAGE": ["message text", "message number"],
+      "FORM": ["SAPscript form", "SE71", "form texts"],
+      "STYLE": ["SAPscript style", "SE72"],
+      "STANDARD_TEXT": ["standard text", "SO10", "READ_TEXT"],
+      "LONG_TEXT": ["long text", "document text", "STXH", "STXL"]
     }
   },
   "HandlerGetData": {
@@ -3763,24 +3782,17 @@
       "SELECT",
       "query",
       "SE16",
-      "CDS view data",
-      "long text",
-      "SAPscript",
-      "SO10",
-      "standard text",
-      "READ_TEXT"
+      "CDS view data"
     ],
     "members": {
       "sql": ["SQL", "SELECT", "query"],
-      "table": ["table contents", "data preview", "SE16", "CDS view data"],
-      "text": ["long text", "SAPscript", "SO10", "standard text", "READ_TEXT"]
+      "table": ["table contents", "data preview", "SE16", "CDS view data"]
     },
     "semantic": {
       "before": "Read data: ",
       "items": [
         { "member": "table", "text": "show the rows of a table or CDS view" },
-        { "member": "sql", "text": "run an ABAP SQL SELECT" },
-        { "member": "text", "text": "read the lines of SAPscript texts" }
+        { "member": "sql", "text": "run an ABAP SQL SELECT" }
       ],
       "join": "or",
       "after": "."

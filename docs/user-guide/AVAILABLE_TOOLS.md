@@ -2316,7 +2316,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `id` (string, optional) - Text ID (TDID): for a form DEF its definition and TXT its texts, ST for a standard text. Not given: every ID.
 - `language` (string, optional) - SAP's one-character language key (TDSPRAS) as stored. Not given: every language.
 - `name` (string, required) - Text name (TDNAME), or a pattern with * for any characters.
-- `object` (string, required) - Text object (TDOBJECT): FORM for a form, TEXT for a standard text, or the object of a document text.
+- `object` (string, required) - Text object (TDOBJECT), whole: FORM for a form, STYLE for a style, TEXT for a standard text, or the object of a document text.
 
 ---
 
@@ -6773,4 +6773,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-24*

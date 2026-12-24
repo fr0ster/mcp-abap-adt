@@ -108,21 +108,15 @@ const CASES: readonly HiddenCase[] = [
         'query',
         'SE16',
         'CDS view data',
-        'long text',
-        'SAPscript',
-        'SO10',
-        'standard text',
-        'READ_TEXT',
       ],
       semantic:
-        'Read data: show the rows of a table or CDS view, run an ABAP SQL SELECT or read the lines of SAPscript texts.',
+        'Read data: show the rows of a table or CDS view or run an ABAP SQL SELECT.',
     },
     entries: ['HandlerGetData.sql'],
     label: 'HandlerGetData.sql denied',
     absent: ['SQL', 'SELECT', 'query'],
     phrases: ['run an ABAP SQL SELECT'],
-    semantic:
-      'Read data: show the rows of a table or CDS view or read the lines of SAPscript texts.',
+    semantic: 'Read data: show the rows of a table or CDS view.',
   },
   {
     tool: 'HandlerGetData',
@@ -138,33 +132,15 @@ const CASES: readonly HiddenCase[] = [
         'query',
         'SE16',
         'CDS view data',
-        'long text',
-        'SAPscript',
-        'SO10',
-        'standard text',
-        'READ_TEXT',
       ],
       semantic:
-        'Read data: show the rows of a table or CDS view, run an ABAP SQL SELECT or read the lines of SAPscript texts.',
+        'Read data: show the rows of a table or CDS view or run an ABAP SQL SELECT.',
     },
     entries: [],
     groups: () => allowing('HandlerGetData.sql'),
     label: 'only HandlerGetData.sql granted',
-    absent: [
-      'table contents',
-      'data preview',
-      'SE16',
-      'CDS view data',
-      'long text',
-      'SAPscript',
-      'SO10',
-      'standard text',
-      'READ_TEXT',
-    ],
-    phrases: [
-      'show the rows of a table or CDS view',
-      'read the lines of SAPscript texts',
-    ],
+    absent: ['table contents', 'data preview', 'SE16', 'CDS view data'],
+    phrases: ['show the rows of a table or CDS view'],
     semantic: 'Read data: run an ABAP SQL SELECT.',
   },
   {
@@ -493,10 +469,10 @@ describe('the members a narrowing names', () => {
     assert.equal(definitionOf(compact(), 'HandlerBatch').members, undefined);
   });
 
-  it('HandlerGetData names its modes left: table and text without sql, sql alone when only sql is granted', () => {
+  it('HandlerGetData names its modes left: table without sql, sql alone when only sql is granted', () => {
     assert.deepEqual(
       definitionOf(compact('HandlerGetData.sql'), 'HandlerGetData').members,
-      ['table', 'text'],
+      ['table'],
     );
     assert.deepEqual(
       definitionOf(allowing('HandlerGetData.sql'), 'HandlerGetData').members,

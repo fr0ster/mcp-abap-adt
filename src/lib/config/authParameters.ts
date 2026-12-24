@@ -1736,7 +1736,7 @@ export const ENABLE_DATA_TOOLS_ROW: Parameter = {
   kind: 'flag',
   default: false,
   section: 'DATA TOOLS',
-  help: "Serves the tools that read business data: GetSqlQuery, GetTableContents and GetLongText (compact: HandlerGetData). true or false; off by default (an empty value counts as not given). SAP API Policy FAQ v1.3 (June 2026), Q33, says ADT APIs are not intended for reading application tables, exporting business data or running SQL against SAP systems. Whether to turn this on is the customer's decision.",
+  help: "Serves the tools that read business data: GetSqlQuery and GetTableContents (compact: HandlerGetData). true or false; off by default (an empty value counts as not given). SAP API Policy FAQ v1.3 (June 2026), Q33, says ADT APIs are not intended for reading application tables, exporting business data or running SQL against SAP systems. Whether to turn this on is the customer's decision.",
 };
 
 export const STRUCTURED_CONTENT_ROW: Parameter = {

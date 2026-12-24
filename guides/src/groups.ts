@@ -143,7 +143,7 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
   texts: {
     title: 'SAPscript texts',
     summary:
-      'SAPscript texts (standard texts, forms, document long texts): read headers and lines.',
+      'SAPscript texts (forms, styles, standard texts, document long texts): read headers and lines.',
     core: coreTexts,
     compact: compactTexts,
   },

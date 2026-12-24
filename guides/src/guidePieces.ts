@@ -344,7 +344,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         name: 'tools/texts',
         title: 'SAPscript texts',
         description:
-          'Tool hint: SAPscript texts (standard texts, forms, document long texts): read headers and lines.',
+          'Tool hint: SAPscript texts (forms, styles, standard texts, document long texts): read headers and lines.',
         group: 'texts',
         head: "# SAPscript texts\n\nSAPscript texts — standard texts (SO10, object TEXT, ID ST), forms (object FORM, ID DEF for the\ndefinition and TXT for the texts) and the long texts of documents — are rows of STXH, their lines\ncompressed in STXL. `GetLongText` selects them by object, name or a pattern with *, ID and language, and\nanswers each text's header and lines; a text it cannot decode is named first, with its key and the reason.\n\nThe language is SAP's one-character key as stored: the keys are of either case.\n\nPitfalls: a text with no rows is named unread; an empty answer means nothing matched the selection.\n",
         extras: [],
@@ -7636,11 +7636,17 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         name: 'tools/texts',
         title: 'SAPscript texts',
         description:
-          'Tool hint: SAPscript texts (standard texts, forms, document long texts): read headers and lines.',
+          'Tool hint: SAPscript texts (forms, styles, standard texts, document long texts): read headers and lines.',
         group: 'texts',
-        head: "# SAPscript texts\n\nSAPscript texts — standard texts (SO10, object TEXT, ID ST), forms (object FORM, ID DEF for the\ndefinition and TXT for the texts) and the long texts of documents — are rows of STXH, their lines\ncompressed in STXL. `HandlerGetData` with `text_object` and `text_name` (a pattern with *), and\n`text_id` and `text_language` where known, answers each text's header and lines; a text it cannot\ndecode is named first, with its key and the reason.\n\nThe language is SAP's one-character key as stored: the keys are of either case.\n\nPitfalls: a text with no rows is named unread; an empty answer means nothing matched the selection.\n",
+        head: "# SAPscript texts\n\nSAPscript texts are rows of STXH, their lines compressed in STXL. `HandlerGet` reads them by\nobject type: `FORM` a form (SE71; text_id DEF its definition, TXT its texts), `STYLE` a style (SE72),\n`STANDARD_TEXT` a standard text (SO10, text object TEXT; text_id ST, or every ID when not given), and\n`LONG_TEXT` the long text of any other text object, given as text_object. Each takes text_name (a\npattern with *), text_id and text_language, and answers each text's header and lines; a text it cannot\ndecode is named first, with its key and the reason.\n\nThe language is SAP's one-character key as stored: the keys are of either case.\n\nPitfalls: a text with no rows is named unread; an empty answer means nothing matched the selection.\n",
         extras: [],
-        entries: [{ tool: 'HandlerGetData' }],
+        entries: [
+          {
+            tool: 'HandlerGet',
+            field: 'object_type',
+            values: ['FORM', 'STYLE', 'STANDARD_TEXT', 'LONG_TEXT'],
+          },
+        ],
       },
       {
         name: 'tools/rap',
@@ -8535,6 +8541,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
         steps: [
           {
+            text: "SAPscript texts (object, name, ID, language; TEXT and ST for a standard text, FORM with DEF and TXT for a form's definition and texts) are rows of STXH, their lines compressed in STXL. The long-text read selects them by object, name or pattern, ID and language and decodes the lines itself: each text's header and lines, a text it cannot decode named first with the reason.",
+            needs: [{ kind: 'tool', name: '`HandlerGet`', tool: 'HandlerGet' }],
+            callable: true,
+            ownCall: true,
+          },
+          {
             text: "Documentation (a data element's, a function module's, a class's) and message long texts are SE61 documents: a document class (DE, FU, CL; NA for a message, its object the message class and number) and an object name. A helper class reads one with DOCU_GET; with version_active_or_last other than L it gives the newest active version, and nothing for a document that has none. Its rows are DOKHL (versions and state) and DOKTL (lines).",
             needs: [
               {
@@ -8553,6 +8565,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 name: '`mcp-abap://guide/workaround/helper-class`',
                 page: 'helper-class',
               },
+            ],
+            unless: [
+              { kind: 'tool', name: '`HandlerGet`', tool: 'HandlerGet' },
             ],
             callable: true,
           },
@@ -10947,6 +10962,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           'function',
           'cds',
           'ddic',
+          'texts',
           'rap',
           'package',
           'transport',
@@ -10966,6 +10982,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           'table-type',
           'type-group',
           'message-class',
+          'text',
           'rap',
           'package',
           'transport',
@@ -11000,6 +11017,10 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           TYPE_GROUP: 'type-group',
           MESSAGE_CLASS: 'message-class',
           MESSAGE_CLASS_MESSAGE: 'message-class',
+          FORM: 'text',
+          STYLE: 'text',
+          STANDARD_TEXT: 'text',
+          LONG_TEXT: 'text',
           BEHAVIOR_DEFINITION: 'rap',
           BEHAVIOR_IMPLEMENTATION: 'rap',
           SERVICE_DEFINITION: 'rap',
@@ -12026,7 +12047,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       HandlerGetData: {
-        groups: ['cds', 'ddic', 'texts'],
+        groups: ['cds', 'ddic'],
         actions: ['read'],
         objects: [
           'cds',
@@ -12037,7 +12058,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           'table-type',
           'type-group',
           'message-class',
-          'text',
         ],
         advice: [
           {
@@ -12991,6 +13011,14 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           ],
           steps: [
             {
+              text: "SAPscript texts (object, name, ID, language; TEXT and ST for a standard text, FORM with DEF and TXT for a form's definition and texts) are rows of STXH, their lines compressed in STXL. The long-text read selects them by object, name or pattern, ID and language and decodes the lines itself: each text's header and lines, a text it cannot decode named first with the reason.",
+              needs: [
+                { kind: 'tool', name: '`HandlerGet`', tool: 'HandlerGet' },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
               text: "Documentation (a data element's, a function module's, a class's) and message long texts are SE61 documents: a document class (DE, FU, CL; NA for a message, its object the message class and number) and an object name. A helper class reads one with DOCU_GET; with version_active_or_last other than L it gives the newest active version, and nothing for a document that has none. Its rows are DOKHL (versions and state) and DOKTL (lines).",
               needs: [
                 {
@@ -13009,6 +13037,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                   name: '`mcp-abap://guide/workaround/helper-class`',
                   page: 'helper-class',
                 },
+              ],
+              unless: [
+                { kind: 'tool', name: '`HandlerGet`', tool: 'HandlerGet' },
               ],
               callable: true,
             },
@@ -13798,6 +13829,14 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           ],
           steps: [
             {
+              text: "SAPscript texts (object, name, ID, language; TEXT and ST for a standard text, FORM with DEF and TXT for a form's definition and texts) are rows of STXH, their lines compressed in STXL. The long-text read selects them by object, name or pattern, ID and language and decodes the lines itself: each text's header and lines, a text it cannot decode named first with the reason.",
+              needs: [
+                { kind: 'tool', name: '`HandlerGet`', tool: 'HandlerGet' },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
               text: "Documentation (a data element's, a function module's, a class's) and message long texts are SE61 documents: a document class (DE, FU, CL; NA for a message, its object the message class and number) and an object name. A helper class reads one with DOCU_GET; with version_active_or_last other than L it gives the newest active version, and nothing for a document that has none. Its rows are DOKHL (versions and state) and DOKTL (lines).",
               needs: [
                 {
@@ -13816,6 +13855,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                   name: '`mcp-abap://guide/workaround/helper-class`',
                   page: 'helper-class',
                 },
+              ],
+              unless: [
+                { kind: 'tool', name: '`HandlerGet`', tool: 'HandlerGet' },
               ],
               callable: true,
             },

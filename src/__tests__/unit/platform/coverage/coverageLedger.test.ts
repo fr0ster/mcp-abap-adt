@@ -128,7 +128,7 @@ describe('the coverage ledger guard', () => {
     // HandlerRepository and HandlerVersionHistory (26.6.0): two more.
     // HandlerFeed in place of HandlerDumpList and HandlerDumpView (26.6.0):
     // one fewer.
-    // GetLongText (26.6.0), a data tool: one more.
+    // GetLongText (26.6.0): one more.
     assert.equal(new Set(served.map((tool) => tool.name)).size, 375);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
@@ -205,6 +205,30 @@ describe('the coverage ledger guard', () => {
         kind: 'onprem',
         reason:
           'on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer — the ledger cannot name a system, so this row stands for every onprem run',
+      },
+      {
+        key: 'HandlerGet#FORM#source',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first',
+      },
+      {
+        key: 'HandlerGet#LONG_TEXT#source',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first',
+      },
+      {
+        key: 'HandlerGet#STANDARD_TEXT#source',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first',
+      },
+      {
+        key: 'HandlerGet#STYLE#source',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first',
       },
       {
         key: 'HandlerScriptRuns',

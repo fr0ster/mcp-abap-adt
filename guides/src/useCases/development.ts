@@ -1107,7 +1107,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'implement-badi',
     title: 'Implement a BAdI',
     group: 'development',
-    task: 'Implement a BAdI, or change an implementation, until its class is active and does what is asked: the enhancement spot and its BAdI definition, the interface of the BAdI and the classes that already implement it, the class that implements it written and activated. Of a BAdI, the classes that implement its interface are found; which of them an enhancement implementation registers for it stands in its metadata, read on premise, and in the table BADI_IMPL, read on premise where table data may be read. No tool creates or changes an enhancement implementation or its registration of a class: a new implementation is created in the ABAP Development Tools or SE19, and its class is written here.',
+    task: 'Implement a BAdI, or change an implementation, until its class is active and does what is asked: the enhancement spot and its BAdI definition, the interface of the BAdI and the classes that already implement it, the class that implements it written and activated. Of a BAdI, the classes that implement its interface are found; which of them an enhancement implementation registers for it stands in its metadata, read on premise (on ABAP Cloud the server serves no read of it), and in the table BADI_IMPL, read on premise where table data may be read. No tool creates or changes an enhancement implementation or its registration of a class: a new implementation is created in the ABAP Development Tools or SE19, and its class is written here.',
     guides: [READING_MUCH],
     arguments: wanted(
       'The BAdI, or its enhancement spot, and what the implementation has to do, in your own words.',
@@ -1318,7 +1318,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'modify-standard',
     title: 'Enhance or modify SAP code',
     group: 'development',
-    task: 'Change what SAP code does at a place it offers, or in its own source, on premise: find the enhancement points and sections and the implicit enhancement options of a program, an include, a function group or a class, the source code plug-ins already there with their option, mode and position, the class enhancements and their versions; and the changes made to SAP objects, which SAP logs in SMODILOG — the library script read-modifications reads that log where the free-style data preview is served. The code of an existing plug-in is read; no tool creates or changes an enhancement implementation (a plug-in or a class enhancement): that is done in the ABAP Development Tools. A change to SAP’s own source goes through the include tools, and SAP decides whether it is allowed (the object’s registration key, the Modification Assistant): its answer reaches you as it is.',
+    task: 'Change what SAP code does at a place it offers, or in its own source, on premise: find the enhancement points and sections and the implicit enhancement options of a program, an include, a function group or a class, the source code plug-ins already there with their option, mode and position, the class enhancements and their versions; and the changes made to SAP objects, which SAP logs in SMODILOG — the library script read-modifications reads that log where the free-style data preview is served. The code of an existing plug-in is read; no tool creates or changes an enhancement implementation (a plug-in or a class enhancement): that is done in the ABAP Development Tools. A change to SAP’s own source goes through the include tools, which no run has measured on a SAP object: SAP decides whether it is allowed (the object’s registration key, the Modification Assistant), and its answer reaches you as it is.',
     guides: [READING_MUCH],
     arguments: wanted(
       'What the SAP code has to do differently, and where, in your own words.',
@@ -1369,10 +1369,6 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           activate: false,
         },
         system: 'onprem',
-      },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZCL_DEMO', object_type: 'class' },
       },
       {
         tool: 'CheckProgram',
@@ -1448,14 +1444,6 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           lock_handle: '<lock_handle>',
         },
         system: 'onprem',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'where_used',
-          object_name: 'ZCL_DEMO',
-          object_type: 'class',
-        },
       },
       {
         tool: 'HandlerCheckRun',
@@ -1826,7 +1814,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
             "SELECT name, member FROM modsap WHERE typ = 'E' AND member = 'EXIT_SAPMDEMO_001'",
           row_number: 10,
         },
-        when: 'the SAP enhancement and its projects, where table data may be read',
+        when: 'the SAP enhancement that holds the exit, where table data may be read',
         system: 'onprem',
       },
       {
@@ -1869,7 +1857,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
             "SELECT name, member FROM modsap WHERE typ = 'E' AND member = 'EXIT_SAPMDEMO_001'",
           max_rows: 10,
         },
-        when: 'the SAP enhancement and its projects, where table data may be read',
+        when: 'the SAP enhancement that holds the exit, where table data may be read',
         system: 'onprem',
       },
       {

@@ -418,7 +418,8 @@ function writesOver(means: RouteMeans): boolean {
 /**
  * What one route does under `view`, which gives all it needs: a read alone,
  * a change over RFC (w) where a module it calls writes, or the temporary
- * class it creates.
+ * class it creates — a change through it (w) where the route declares
+ * `temporary-class writes`.
  */
 function routeEffect(route: LibraryRoute, view: ProviderView): string {
   const writes = route.needs.filter(writesOver).map(readWords);
@@ -436,7 +437,13 @@ function routeEffect(route: LibraryRoute, view: ProviderView): string {
       : `${changes}; it also reads ${reads.join(' and ')}`;
   }
   const { package: inPackage, prefix } = view.temporaryObjects;
-  const created = `creates a temporary class in ${inPackage} under the prefix ${prefix}, runs it to read, and deletes it at the end`;
+  // `temporary-class writes`: the class changes the system, it does not only read.
+  const writing = route.needs.some(
+    (means) => means.kind === 'temporary-class' && means.writes,
+  );
+  const created = writing
+    ? `changes the system through a temporary class (w): creates it in ${inPackage} under the prefix ${prefix}, runs it, and deletes it at the end`
+    : `creates a temporary class in ${inPackage} under the prefix ${prefix}, runs it to read, and deletes it at the end`;
   const also = [
     ...(changes === undefined ? [] : [changes]),
     ...(reads.length === 0 ? [] : [`it also reads ${reads.join(' and ')}`]),

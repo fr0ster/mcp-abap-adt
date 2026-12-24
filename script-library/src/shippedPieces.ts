@@ -5003,7 +5003,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'background-jobs',
         description:
-          "Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP's tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.",
+          "Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP's tables first and over RFC with the XBP interface for what the tables leave open, and over RFC also reads, starts, stops, copies and deletes them; returns { summary, data }, what was not read said first in the summary.",
         input: {
           types: ['object'],
           properties: [
@@ -5131,7 +5131,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               schema: {
                 types: ['string'],
                 description:
-                  "create: the step's language, one letter (default: the logon language).",
+                  "log: the language of the texts built from T100 for a log read from its table, one letter (default E: a script cannot know the logon language; a log read over RFC has SAP's texts in the logon language). create: the step's language, one letter (default: the logon language).",
               },
             },
             {
@@ -5169,12 +5169,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['action'],
           description:
-            "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+            "Works with background jobs (SM37), which ADT does not serve. action names what is done. list, log and status go by the routes in this order, each only for what the ones before it did not give: the job table TBTCO by the SQL read where the server serves it (--enable-data-tools) — where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, one table per call, the rows joined here, its limits kept (a row it refuses as wider than 512 characters, DATA_BUFFER_EXCEEDED: the fields in parts, each the row's key and one field, joined on the key, a row a part lacks left out and named; a condition line of 72: the condition in lines) — the jobs by name (a * pattern), start date, user and status, or as named; each log from the job log table TBTCO names (JOBLOG DB<n>: TBTCJOBLOG<n>), its texts built from T100 as BP_JOBLOG_READ builds them, in language (default E); a log marked trivial (TRIV) has no stored line; status the STATUS of each job named. Then, over RFC through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT) where the run's RFC destination allows the module: the jobs by BAPI_XBP_JOB_SELECT where the SQL read is refused, and each log the tables do not give — a log in TemSe, a log whose table the SQL read refused, every log where the jobs came over RFC — by BAPI_XBP_JOB_JOBLOG_READ, its texts as SAP built them; the status where TBTCO is refused, by BAPI_XBP_JOB_STATUS_GET. A route refused for one job leaves the others read. The other actions go over RFC alone: read (BAPI_XBP_JOB_READ: header and steps), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON and BAPI_XMI_LOGOFF both allowed the run logs on to XBP 3.0 once (BAPI_XMI_LOGON: EXTCOMPANY, EXTPRODUCT, INTERFACE XBP, VERSION 3.0), repeats that call and logs off at its end, also after a failure (BAPI_XMI_LOGOFF: INTERFACE XBP); else list, log and status name first, in unread, that reading jobs over XBP needs that logon and the two modules to allow, and read, spool and the writing actions fail with SAP's message and those words. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+            "Works with background jobs (SM37), which ADT does not serve. action names what is done. list, log and status go by the routes in this order, each only for what the ones before it did not give: the job table TBTCO by the SQL read where the server serves it (--enable-data-tools) — where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, one table per call, the rows joined here, its limits kept (a row it refuses as wider than 512 characters, DATA_BUFFER_EXCEEDED: the fields in parts, each the row's key and one field, joined on the key, a row a part lacks left out and named; a condition line of 72: the condition in lines) — the jobs by name (a * pattern), start date, user and status, or as named; each log from the job log table TBTCO names (JOBLOG DB<n>: TBTCJOBLOG<n>), its texts built from T100 as BP_JOBLOG_READ builds them, in language (default E); a log marked trivial (TRIV) has no stored line; status the STATUS of each job named. Then, over RFC through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT) where the run's RFC destination allows the module: the jobs by BAPI_XBP_JOB_SELECT where the SQL read is refused, and each log the tables do not give — a log in TemSe, a log whose table the SQL read refused, every log where the jobs came over RFC — by BAPI_XBP_JOB_JOBLOG_READ, its texts as SAP built them; the status where TBTCO is refused, by BAPI_XBP_JOB_STATUS_GET. A route refused for one job leaves the others read. The other actions go over RFC alone: read (BAPI_XBP_JOB_READ: header and steps), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON and BAPI_XMI_LOGOFF both allowed the run logs on to XBP 3.0 once (BAPI_XMI_LOGON: EXTCOMPANY, EXTPRODUCT, INTERFACE XBP, VERSION 3.0), repeats that call and logs off at its end, also after a failure (BAPI_XMI_LOGOFF: INTERFACE XBP); else list, log and status name first, in unread, that reading jobs over XBP needs that logon and the two modules to allow, and read, spool and the writing actions fail with SAP's message and those words. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module.",
           properties: {
             action: {
               type: 'string',
@@ -5259,7 +5259,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             language: {
               type: 'string',
               description:
-                "create: the step's language, one letter (default: the logon language).",
+                "log: the language of the texts built from T100 for a log read from its table, one letter (default E: a script cannot know the logon language; a log read over RFC has SAP's texts in the logon language). create: the step's language, one letter (default: the logon language).",
             },
             job_class: {
               type: 'string',
@@ -5287,48 +5287,19 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'action', schema: { types: ['string'] } },
-            { name: 'route', schema: { types: ['string'] } },
-            { name: 'logon', schema: { types: ['string'] } },
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'language', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
-            { name: 'job', schema: { types: ['object'] } },
-            { name: 'done', schema: { types: ['string'] } },
-            { name: 'step', schema: { types: ['integer'] } },
-            { name: 'copy', schema: { types: ['object'] } },
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: ['action', 'route'],
+          required: ['summary', 'data'],
           description:
-            "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
+            "{ summary, data }. summary: unread first, only where something was not read — each { what, jobs?, why, how? }: what was not read, the jobs it concerns (NAME COUNT), why, and how to get it (the option or the allow list entry that opens a route); then action; for list, log and status jobs (the number of jobs in data), statuses (how many of them in each status), absent (each job asked for by name and count that was not found, { name, count, why }), lines (log: the log lines in all) and language (log: the language of the texts built from T100); for read, spool and the writing actions job ({ name, count }), and steps (read), step and lines (spool), done, step (create) or copy (copy: the new job's { name, count }); routes, each { route, gave, jobs? }: the route (sql; rfc-table where the server serves no SQL read; rfc for list and log; rfc-read for read, spool and status; rfc-write for the writing actions), what it gave and for how many jobs; logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. data: list and log — each job { name, count, status?, started?, ended?, user?, client?, log?, empty?, log_unread? }: status, started, ended, user (who scheduled it) and client from TBTCO (by the SQL read or RFC_READ_TABLE) or BAPI_XBP_JOB_SELECT, absent only where unread names them; log (log) its lines, each { time, type, message, text, variables?, unread?, blank? } (time YYYY-MM-DD HH:MM:SS, message ID/number; a line naming no message is blank as SAP answers it; one whose text could not be built carries its variables and unread), empty where it has no stored line, log_unread why its log was not read; status — each job { name, count, status }; read — one { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out; spool — one { name, count, step, lines }; a writing action — none. Where SAP refuses read, spool or a writing action the run fails with SAP's message.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
-          properties: {
-            action: { type: 'string' },
-            route: { type: 'string' },
-            logon: { type: 'string' },
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            language: { type: 'string' },
-            incomplete: { type: 'array' },
-            job: { type: 'object' },
-            done: { type: 'string' },
-            step: { type: 'integer' },
-            copy: { type: 'object' },
-          },
-          required: ['action', 'route'],
+            "{ summary, data }. summary: unread first, only where something was not read — each { what, jobs?, why, how? }: what was not read, the jobs it concerns (NAME COUNT), why, and how to get it (the option or the allow list entry that opens a route); then action; for list, log and status jobs (the number of jobs in data), statuses (how many of them in each status), absent (each job asked for by name and count that was not found, { name, count, why }), lines (log: the log lines in all) and language (log: the language of the texts built from T100); for read, spool and the writing actions job ({ name, count }), and steps (read), step and lines (spool), done, step (create) or copy (copy: the new job's { name, count }); routes, each { route, gave, jobs? }: the route (sql; rfc-table where the server serves no SQL read; rfc for list and log; rfc-read for read, spool and status; rfc-write for the writing actions), what it gave and for how many jobs; logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. data: list and log — each job { name, count, status?, started?, ended?, user?, client?, log?, empty?, log_unread? }: status, started, ended, user (who scheduled it) and client from TBTCO (by the SQL read or RFC_READ_TABLE) or BAPI_XBP_JOB_SELECT, absent only where unread names them; log (log) its lines, each { time, type, message, text, variables?, unread?, blank? } (time YYYY-MM-DD HH:MM:SS, message ID/number; a line naming no message is blank as SAP answers it; one whose text could not be built carries its variables and unread), empty where it has no stored line, log_unread why its log was not read; status — each job { name, count, status }; read — one { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out; spool — one { name, count, step, lines }; a writing action — none. Where SAP refuses read, spool or a writing action the run fails with SAP's message.",
+          properties: { summary: { type: 'object' }, data: { type: 'array' } },
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -5336,7 +5307,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             text: 'Lists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.',
           },
           { name: 'calls', text: '[GetSqlQuery]' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[RFC_READ_TABLE]' },
           { name: 'rfc', text: '[BAPI_XBP_JOB_SELECT]' },
           { name: 'rfc', text: '[BAPI_XBP_JOB_JOBLOG_READ]' },
           { name: 'rfc', text: '[BAPI_XBP_JOB_READ]' },
@@ -5355,11 +5326,23 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'rfc', text: '[BAPI_XMI_LOGOFF] writes' },
           {
             name: 'route',
-            text: 'rfc: rfc BAPI_XBP_JOB_SELECT, rfc BAPI_XBP_JOB_JOBLOG_READ, rfc BAPI_XBP_JOB_READ, rfc BAPI_XBP_JOB_STATUS_GET, rfc BAPI_XBP_JOB_SPOOLLIST_READ_20, rfc BAPI_XBP_JOB_OPEN, rfc BAPI_XBP_JOB_ADD_ABAP_STEP, rfc BAPI_XBP_JOB_CLOSE, rfc BAPI_XBP_JOB_START_IMMEDIATELY, rfc BAPI_XBP_JOB_START_ASAP, rfc BAPI_XBP_JOB_ABORT, rfc BAPI_XBP_DESCHEDULE_JOB, rfc BAPI_XBP_JOB_DELETE, rfc BAPI_XBP_JOB_COPY',
+            text: 'sql: tool GetSqlQuery; when list, log and status: the jobs and their status from TBTCO and the logs from the job log tables',
           },
           {
             name: 'route',
-            text: 'sql: tool GetSqlQuery; when list and log, read from the job tables',
+            text: 'rfc-table: rfc RFC_READ_TABLE; when list, log and status where the server serves the SQL read nowhere (a release without the data preview): the same tables, one per call',
+          },
+          {
+            name: 'route',
+            text: 'rfc: rfc BAPI_XBP_JOB_SELECT, rfc BAPI_XBP_JOB_JOBLOG_READ; when list and log what the tables leave open: the jobs where the table read is refused, a log in TemSe or in a refused table',
+          },
+          {
+            name: 'route',
+            text: 'rfc-read: rfc BAPI_XBP_JOB_READ, rfc BAPI_XBP_JOB_STATUS_GET, rfc BAPI_XBP_JOB_SPOOLLIST_READ_20; when read and spool, and status where TBTCO leaves it open',
+          },
+          {
+            name: 'route',
+            text: 'rfc-write: rfc BAPI_XBP_JOB_OPEN, rfc BAPI_XBP_JOB_ADD_ABAP_STEP, rfc BAPI_XBP_JOB_CLOSE, rfc BAPI_XBP_JOB_START_IMMEDIATELY, rfc BAPI_XBP_JOB_START_ASAP, rfc BAPI_XBP_JOB_ABORT, rfc BAPI_XBP_DESCHEDULE_JOB, rfc BAPI_XBP_JOB_DELETE, rfc BAPI_XBP_JOB_COPY; when create, start, abort, deschedule, delete and copy',
           },
           { name: 'kind', text: 'onprem' },
           {
@@ -5370,12 +5353,13 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [],
       callsWhenServed: ['GetSqlQuery'],
       runs: [],
       stores: [],
       rfc: [],
       rfcWhenAllowed: [
+        'RFC_READ_TABLE',
         'BAPI_XBP_JOB_SELECT',
         'BAPI_XBP_JOB_JOBLOG_READ',
         'BAPI_XBP_JOB_READ',
@@ -5424,10 +5408,26 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Lists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.',
       routes: [
         {
+          name: 'sql',
+          needs: [{ kind: 'tool', tool: 'GetSqlQuery' }],
+          when: 'list, log and status: the jobs and their status from TBTCO and the logs from the job log tables',
+        },
+        {
+          name: 'rfc-table',
+          needs: [{ kind: 'rfc', module: 'RFC_READ_TABLE', writes: false }],
+          when: 'list, log and status where the server serves the SQL read nowhere (a release without the data preview): the same tables, one per call',
+        },
+        {
           name: 'rfc',
           needs: [
             { kind: 'rfc', module: 'BAPI_XBP_JOB_SELECT', writes: false },
             { kind: 'rfc', module: 'BAPI_XBP_JOB_JOBLOG_READ', writes: false },
+          ],
+          when: 'list and log what the tables leave open: the jobs where the table read is refused, a log in TemSe or in a refused table',
+        },
+        {
+          name: 'rfc-read',
+          needs: [
             { kind: 'rfc', module: 'BAPI_XBP_JOB_READ', writes: false },
             { kind: 'rfc', module: 'BAPI_XBP_JOB_STATUS_GET', writes: false },
             {
@@ -5435,6 +5435,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               module: 'BAPI_XBP_JOB_SPOOLLIST_READ_20',
               writes: false,
             },
+          ],
+          when: 'read and spool, and status where TBTCO leaves it open',
+        },
+        {
+          name: 'rfc-write',
+          needs: [
             { kind: 'rfc', module: 'BAPI_XBP_JOB_OPEN', writes: true },
             { kind: 'rfc', module: 'BAPI_XBP_JOB_ADD_ABAP_STEP', writes: true },
             { kind: 'rfc', module: 'BAPI_XBP_JOB_CLOSE', writes: true },
@@ -5449,11 +5455,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { kind: 'rfc', module: 'BAPI_XBP_JOB_DELETE', writes: true },
             { kind: 'rfc', module: 'BAPI_XBP_JOB_COPY', writes: true },
           ],
-        },
-        {
-          name: 'sql',
-          needs: [{ kind: 'tool', tool: 'GetSqlQuery' }],
-          when: 'list and log, read from the job tables',
+          when: 'create, start, abort, deschedule, delete and copy',
         },
       ],
       needs: [],
@@ -5464,10 +5466,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/background-jobs.js',
       signature:
-        'background-jobs(action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: {…}[], name?, count?, from?, to?, user?, status?, step?: integer, first_page?: integer, last_page?: integer, program?, variant?, language?, job_class?: "A"|"B"|"C", target_server?, when?: "immediately"|"asap", target_name?) → { action: string, route: string, logon: string, stored_in: string, resources, next, counts, stored: integer, refused, language: string, incomplete, job, done: string, step: integer, copy } — Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP\'s tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.',
-      bytes: 50902,
+        'background-jobs(action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: {…}[], name?, count?, from?, to?, user?, status?, step?: integer, first_page?: integer, last_page?: integer, program?, variant?, language?, job_class?: "A"|"B"|"C", target_server?, when?: "immediately"|"asap", target_name?) → { summary, data } — Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP\'s tables first and over RFC with the XBP interface for what the tables leave open, and over RFC also reads, starts, stops, copies and deletes them; returns { summary, data }, what was not read said first in the summary.',
+      bytes: 62126,
       block:
-        '## background-jobs\n\nLists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.\n\nAnswers: background jobs (SM37) — lists them and reads their logs, and over RFC, through the XBP\ninterface, also reads, starts, stops, copies and deletes them. Job control is bound by the RFC\nallow list, module by module, whatever the server\'s set.\n\n- Args: action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: { name: string, count: string }[], name?: string, count?: string, from?: string, to?: string, user?: string, status?: string, step?: integer, first_page?: integer, last_page?: integer, program?: string, variant?: string, language?: string, job_class?: "A"|"B"|"C", target_server?: string, when?: "immediately"|"asap", target_name?: string',
+        '## background-jobs\n\nLists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.\n\nAnswers: background jobs (SM37) — lists them, reads their status and their logs, from SAP\'s\ntables first (by the SQL read, or by RFC_READ_TABLE where the release lacks the data preview) and over\nRFC for what they leave open, and over RFC, through the XBP interface, also reads, starts, stops,\ncopies and deletes them, taking the XMI logon where the allow list holds it; its summary names\nfirst what is left unread. Job control is bound by the RFC allow list, module by module, whatever\nthe server\'s set.\n\n- Args: action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: { name: string, count: string }[], name?: string, count?: string, from?: string, to?: string, user?: string, status?: string, step?: integer, first_page?: integer, last_page?: integer, program?: string, variant?: string, language?: string, job_class?: "A"|"B"|"C", target_server?: string, when?: "immediately"|"asap", target_name?: string',
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } })`",
@@ -5699,10 +5701,13 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'sql+helper-class',
           needs: [
             { kind: 'tool', tool: 'GetSqlQuery' },
-            { kind: 'temporary-class' },
+            { kind: 'temporary-class', writes: false },
           ],
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       needs: [],
       kind: 'onprem',
@@ -6044,7 +6049,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'rfc',
           needs: [{ kind: 'rfc', module: 'RPY_PROGRAM_READ', writes: false }],
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       needs: [],
       kind: 'onprem',
@@ -6255,7 +6263,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Reads object documentation and message long texts (SE61), the newest active version of each.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       needs: [],
       kind: 'onprem',
@@ -6509,7 +6520,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
         {
           name: 'adt',
           needs: [
@@ -6684,7 +6698,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'temporary-class',
           needs: [
             { kind: 'tool', tool: 'GetDdicFields' },
-            { kind: 'temporary-class' },
+            { kind: 'temporary-class', writes: false },
           ],
           when: 'the offsets, and what the routes before it leave open',
         },
@@ -6903,7 +6917,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-sapscript-texts',
         description:
-          'Reads SAPscript texts, which ADT does not serve, with headers and lines; stores each in a session resource, returns the index and counts.',
+          'Reads SAPscript texts, which ADT does not serve: their headers from STXH and their lines over RFC or inside a temporary class, by key or by name pattern; returns { summary, data }, what was not read said first in the summary.',
         input: {
           types: ['object'],
           properties: [
@@ -6922,18 +6936,18 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   required: ['object', 'name', 'id'],
                 },
                 description:
-                  'The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).',
+                  'The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one; a _ or a % in it is itself), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).',
               },
             },
           ],
           required: ['texts'],
           description:
-            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RST_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
+            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RST_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
+            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
           properties: {
             texts: {
               type: 'array',
@@ -6948,7 +6962,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 required: ['object', 'name', 'id'],
               },
               description:
-                'The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).',
+                'The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one; a _ or a % in it is itself), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).',
             },
           },
           required: ['texts'],
@@ -6956,96 +6970,78 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'route', schema: { types: ['string'] } },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            '{ summary, data }. summary: unread first, only where something was not read — each { what, texts?, why, how? }: what was not read, the texts it concerns (OBJECT NAME ID LANGUAGE, * for every language), why, and how to get it (the option or the allow list entry that opens a route); then texts (the number of texts in data), lines (their lines in all), absent (each text asked for by its whole key that was not found, { object, name, id, language, why }), routes, each { route, gave, texts }: the route (sql; rfc-table where the server serves no SQL read; rfc; temporary-class), what it gave and for how many texts; and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: each text found { object, name, id, language, title?, style?, form?, created_on?, created_by?, changed_on?, changed_by?, pages?, windows?, lines, lines_unread? } in the order of object, name, id and language: title, style, form, creation and last change (YYYY-MM-DD and the user) from STXH, absent where the text has none or where unread names them; for a form (object FORM), pages (each { name, next?, description?, windows: [{ window, index?, left, top, width, height }] }) and windows (each { name, type?, paragraph?, description? }) read from its control commands (/: PAGE, /: WINDOW), the lines kept as they are; lines each the paragraph format (two characters) and the text; lines_unread, where its lines were not read, says why (lines is then absent).',
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
-          properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            route: { type: 'string' },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
-          },
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
+            '{ summary, data }. summary: unread first, only where something was not read — each { what, texts?, why, how? }: what was not read, the texts it concerns (OBJECT NAME ID LANGUAGE, * for every language), why, and how to get it (the option or the allow list entry that opens a route); then texts (the number of texts in data), lines (their lines in all), absent (each text asked for by its whole key that was not found, { object, name, id, language, why }), routes, each { route, gave, texts }: the route (sql; rfc-table where the server serves no SQL read; rfc; temporary-class), what it gave and for how many texts; and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: each text found { object, name, id, language, title?, style?, form?, created_on?, created_by?, changed_on?, changed_by?, pages?, windows?, lines, lines_unread? } in the order of object, name, id and language: title, style, form, creation and last change (YYYY-MM-DD and the user) from STXH, absent where the text has none or where unread names them; for a form (object FORM), pages (each { name, next?, description?, windows: [{ window, index?, left, top, width, height }] }) and windows (each { name, type?, paragraph?, description? }) read from its control commands (/: PAGE, /: WINDOW), the lines kept as they are; lines each the paragraph format (two characters) and the text; lines_unread, where its lines were not read, says why (lines is then absent).',
+          properties: { summary: { type: 'object' }, data: { type: 'array' } },
+          required: ['summary', 'data'],
         },
         tags: [
           {
             name: 'purpose',
             text: 'Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.',
           },
+          { name: 'calls', text: '[GetSqlQuery]' },
           { name: 'calls', text: '[CreateClass]' },
           { name: 'calls', text: '[UpdateClass]' },
           { name: 'calls', text: '[ActivateClass]' },
           { name: 'calls', text: '[RuntimeRunClass]' },
           { name: 'calls', text: '[DeleteClass]' },
-          { name: 'calls', text: '[GetSqlQuery]' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[RFC_READ_TABLE]' },
           { name: 'rfc', text: '[RFC_READ_TEXT]' },
-          {
-            name: 'route',
-            text: 'rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included',
-          },
           {
             name: 'route',
             text: 'sql+rfc: tool GetSqlQuery, rfc RFC_READ_TEXT',
           },
           {
             name: 'route',
-            text: 'sql+helper-class: tool GetSqlQuery, temporary-class',
+            text: 'rfc-table+rfc: rfc RFC_READ_TABLE, rfc RFC_READ_TEXT; when the server serves the SQL read nowhere (a release without the data preview): the headers by RFC_READ_TABLE',
           },
-          { name: 'route', text: 'helper-class: temporary-class' },
+          {
+            name: 'route',
+            text: 'rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included, their title, creation and change unread',
+          },
+          {
+            name: 'route',
+            text: 'sql+temporary-class: tool GetSqlQuery, temporary-class',
+          },
+          {
+            name: 'route',
+            text: 'rfc-table+temporary-class: rfc RFC_READ_TABLE, temporary-class; when the server serves the SQL read nowhere: the headers by RFC_READ_TABLE',
+          },
+          { name: 'route', text: 'temporary-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
-          { name: 'tables', text: 'STXH' },
+          { name: 'tables', text: 'STXH, SEOCLASS' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [],
       callsWhenServed: [
+        'GetSqlQuery',
         'CreateClass',
         'UpdateClass',
         'ActivateClass',
         'RuntimeRunClass',
         'DeleteClass',
-        'GetSqlQuery',
       ],
       runs: [],
       stores: [],
       rfc: [],
-      rfcWhenAllowed: ['RFC_READ_TEXT'],
+      rfcWhenAllowed: ['RFC_READ_TABLE', 'RFC_READ_TEXT'],
       rfcWrites: [],
-      tables: ['STXH'],
+      tables: ['STXH', 'SEOCLASS'],
       purpose:
         'Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.',
       routes: [
-        {
-          name: 'rfc',
-          needs: [{ kind: 'rfc', module: 'RFC_READ_TEXT', writes: false }],
-          when: 'texts named by their whole key, language included',
-        },
         {
           name: 'sql+rfc',
           needs: [
@@ -7054,13 +7050,37 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
         },
         {
-          name: 'sql+helper-class',
+          name: 'rfc-table+rfc',
+          needs: [
+            { kind: 'rfc', module: 'RFC_READ_TABLE', writes: false },
+            { kind: 'rfc', module: 'RFC_READ_TEXT', writes: false },
+          ],
+          when: 'the server serves the SQL read nowhere (a release without the data preview): the headers by RFC_READ_TABLE',
+        },
+        {
+          name: 'rfc',
+          needs: [{ kind: 'rfc', module: 'RFC_READ_TEXT', writes: false }],
+          when: 'texts named by their whole key, language included, their title, creation and change unread',
+        },
+        {
+          name: 'sql+temporary-class',
           needs: [
             { kind: 'tool', tool: 'GetSqlQuery' },
-            { kind: 'temporary-class' },
+            { kind: 'temporary-class', writes: false },
           ],
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'rfc-table+temporary-class',
+          needs: [
+            { kind: 'rfc', module: 'RFC_READ_TABLE', writes: false },
+            { kind: 'temporary-class', writes: false },
+          ],
+          when: 'the server serves the SQL read nowhere: the headers by RFC_READ_TABLE',
+        },
+        {
+          name: 'temporary-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       needs: [],
       kind: 'onprem',
@@ -7070,10 +7090,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
       signature:
-        'read-sapscript-texts(texts: { object, name, id, language? }[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads SAPscript texts, which ADT does not serve, with headers and lines; stores each in a session resource, returns the index and counts.',
-      bytes: 29384,
+        'read-sapscript-texts(texts: { object, name, id, language? }[]) → { summary, data } — Reads SAPscript texts, which ADT does not serve: their headers from STXH and their lines over RFC or inside a temporary class, by key or by name pattern; returns { summary, data }, what was not read said first in the summary.',
+      bytes: 55628,
       block:
-        '## read-sapscript-texts\n\nReads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nwhose lines SAP stores compressed.\n\n- Args: texts: { object: string, name: string, id: string, language?: string }[]',
+        "## read-sapscript-texts\n\nReads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nby key or by name pattern: each text's title, style, form, creation and last change, and its lines,\nwhich SAP stores compressed; for a form, its pages and windows read from its definition. What stayed unread comes first in the answer, with how to get it.\n\n- Args: texts: { object: string, name: string, id: string, language?: string }[]",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-sapscript-texts.js', args: { texts } })`",
@@ -7084,180 +7104,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         model: "- In full: `FindScript({ query: 'read-sapscript-texts' })`",
         script:
           "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-sapscript-texts.js' })`, its header at the top of its code",
-      },
-    },
-  },
-  {
-    group: 'workaround',
-    set: 'core',
-    name: 'read-screens',
-    header: {
-      script: {
-        name: 'read-screens',
-        description:
-          'Reads the screens of programs, which ADT does not serve: their list, titles and field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'programs',
-              schema: {
-                types: ['array'],
-                items: { types: ['string'] },
-                description:
-                  "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
-              },
-            },
-            {
-              name: 'screens',
-              schema: {
-                types: ['array'],
-                items: { types: ['string'] },
-                description:
-                  'The screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
-              },
-            },
-          ],
-          required: ['programs'],
-          description:
-            "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
-          properties: {
-            programs: {
-              type: 'array',
-              items: { type: 'string' },
-              description:
-                "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
-            },
-            screens: {
-              type: 'array',
-              items: { type: 'string' },
-              description:
-                'The screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
-            },
-          },
-          required: ['programs'],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'absent', schema: { types: ['array'] } },
-            { name: 'gaps', schema: { types: ['array'] } },
-            { name: 'route', schema: { types: ['string'] } },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
-          ],
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-          description:
-            "The result, JSON { screens: [{ program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }], absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }: each screen with its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the helper class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, as the module gives them; their texts in the logon language) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read; absent names each program, or program and screen, asked for with no screen found; gaps names what was not read for every screen and what it needs; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each screen a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class, absent, gaps) are answered beside.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "The result, JSON { screens: [{ program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }], absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }: each screen with its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the helper class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, as the module gives them; their texts in the logon language) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read; absent names each program, or program and screen, asked for with no screen found; gaps names what was not read for every screen and what it needs; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each screen a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class, absent, gaps) are answered beside.",
-          properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            absent: { type: 'array' },
-            gaps: { type: 'array' },
-            route: { type: 'string' },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
-          },
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-        },
-        tags: [
-          {
-            name: 'purpose',
-            text: 'Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.',
-          },
-          { name: 'calls', text: '[CreateClass]' },
-          { name: 'calls', text: '[UpdateClass]' },
-          { name: 'calls', text: '[ActivateClass]' },
-          { name: 'calls', text: '[RuntimeRunClass]' },
-          { name: 'calls', text: '[DeleteClass]' },
-          { name: 'calls', text: '[GetSqlQuery]' },
-          { name: 'calls', text: 'WriteResource' },
-          {
-            name: 'route',
-            text: 'sql+helper-class: tool GetSqlQuery, temporary-class',
-          },
-          { name: 'route', text: 'sql: tool GetSqlQuery' },
-          { name: 'route', text: 'helper-class: temporary-class' },
-          { name: 'kind', text: 'onprem' },
-          { name: 'tables', text: 'D020S, D020T, D021T' },
-          { name: 'set', text: 'core' },
-          { name: 'group', text: 'workaround' },
-        ],
-      },
-      calls: [{ tool: 'WriteResource' }],
-      callsWhenServed: [
-        'CreateClass',
-        'UpdateClass',
-        'ActivateClass',
-        'RuntimeRunClass',
-        'DeleteClass',
-        'GetSqlQuery',
-      ],
-      runs: [],
-      stores: [],
-      rfc: [],
-      rfcWhenAllowed: [],
-      rfcWrites: [],
-      tables: ['D020S', 'D020T', 'D021T'],
-      purpose:
-        'Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.',
-      routes: [
-        {
-          name: 'sql+helper-class',
-          needs: [
-            { kind: 'tool', tool: 'GetSqlQuery' },
-            { kind: 'temporary-class' },
-          ],
-        },
-        { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
-      ],
-      needs: [],
-      kind: 'onprem',
-      set: 'core',
-      group: 'workaround',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/workaround/read-screens.js',
-      signature:
-        'read-screens(programs: string[], screens?: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, gaps, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the screens of programs, which ADT does not serve: their list, titles and field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.',
-      bytes: 31955,
-      block:
-        '## read-screens\n\nReads the screens of programs: their titles, element texts, header, containers, elements and flow logic.\n\nAnswers: the screens (dynpros) of programs — their list, titles and field texts, their header,\ncontainers, fields and flow logic.\n\n- Args: programs: string[], screens?: string[]',
-      run: {
-        model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-screens.js', args: { programs } })`",
-        script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-screens.js', args: { programs } })`",
-      },
-      full: {
-        model: "- In full: `FindScript({ query: 'read-screens' })`",
-        script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-screens.js' })`, its header at the top of its code",
       },
     },
   },
@@ -7376,7 +7222,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Reads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       needs: [],
       kind: 'onprem',
@@ -7586,7 +7435,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           when: 'a version of a program include (REPS)',
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       needs: [],
       kind: 'onprem',
@@ -7615,13 +7467,258 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   },
   {
     group: 'workaround',
+    set: 'core',
+    name: 'screens',
+    header: {
+      script: {
+        name: 'screens',
+        description:
+          'Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'action',
+              schema: {
+                types: ['string'],
+                enum: ['read', 'write'],
+                description: 'read: read screens; write: write one screen.',
+              },
+            },
+            {
+              name: 'programs',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
+              },
+            },
+            {
+              name: 'screens',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
+              },
+            },
+            {
+              name: 'screen',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'program', schema: { types: ['string'] } },
+                  { name: 'screen', schema: { types: ['string'] } },
+                  { name: 'header', schema: { types: ['object'] } },
+                  {
+                    name: 'containers',
+                    schema: { types: ['array'], items: { types: ['object'] } },
+                  },
+                  {
+                    name: 'fields',
+                    schema: { types: ['array'], items: { types: ['object'] } },
+                  },
+                  {
+                    name: 'flow_logic',
+                    schema: { types: ['array'], items: { types: ['string'] } },
+                  },
+                  {
+                    name: 'params',
+                    schema: { types: ['array'], items: { types: ['object'] } },
+                  },
+                ],
+                required: [
+                  'program',
+                  'screen',
+                  'header',
+                  'containers',
+                  'fields',
+                  'flow_logic',
+                ],
+                description:
+                  "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
+              },
+            },
+            {
+              name: 'transport',
+              schema: {
+                types: ['string'],
+                description:
+                  "write: the transport request the change is recorded in, where the program's package needs one.",
+              },
+            },
+          ],
+          required: ['action'],
+          description:
+            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+          properties: {
+            action: {
+              type: 'string',
+              enum: ['read', 'write'],
+              description: 'read: read screens; write: write one screen.',
+            },
+            programs: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
+            },
+            screens: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
+            },
+            screen: {
+              type: 'object',
+              description:
+                "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
+              properties: {
+                program: { type: 'string' },
+                screen: { type: 'string' },
+                header: { type: 'object' },
+                containers: { type: 'array', items: { type: 'object' } },
+                fields: { type: 'array', items: { type: 'object' } },
+                flow_logic: { type: 'array', items: { type: 'string' } },
+                params: { type: 'array', items: { type: 'object' } },
+              },
+              required: [
+                'program',
+                'screen',
+                'header',
+                'containers',
+                'fields',
+                'flow_logic',
+              ],
+            },
+            transport: {
+              type: 'string',
+              description:
+                "write: the transport request the change is recorded in, where the program's package needs one.",
+            },
+          },
+          required: ['action'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['array'] } },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+          properties: { summary: { type: 'object' }, data: { type: 'array' } },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: 'Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.',
+          },
+          { name: 'calls', text: '[GetSqlQuery]' },
+          { name: 'calls', text: '[CreateClass]' },
+          { name: 'calls', text: '[UpdateClass]' },
+          { name: 'calls', text: '[ActivateClass]' },
+          { name: 'calls', text: '[RuntimeRunClass]' },
+          { name: 'calls', text: '[DeleteClass]' },
+          {
+            name: 'route',
+            text: 'sql: tool GetSqlQuery; when read: the screens, their types, titles and element texts',
+          },
+          {
+            name: 'route',
+            text: 'temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
+          },
+          {
+            name: 'route',
+            text: 'write: temporary-class writes; when write: one screen written, generated and read back',
+          },
+          { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'D020S, D020T, D021T' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [],
+      callsWhenServed: [
+        'GetSqlQuery',
+        'CreateClass',
+        'UpdateClass',
+        'ActivateClass',
+        'RuntimeRunClass',
+        'DeleteClass',
+      ],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['D020S', 'D020T', 'D021T'],
+      purpose:
+        'Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.',
+      routes: [
+        {
+          name: 'sql',
+          needs: [{ kind: 'tool', tool: 'GetSqlQuery' }],
+          when: 'read: the screens, their types, titles and element texts',
+        },
+        {
+          name: 'temporary-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+          when: 'read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
+        },
+        {
+          name: 'write',
+          needs: [{ kind: 'temporary-class', writes: true }],
+          when: 'write: one screen written, generated and read back',
+        },
+      ],
+      needs: [],
+      kind: 'onprem',
+      set: 'core',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/screens.js',
+      signature:
+        'screens(action: "read"|"write", programs?: string[], screens?: string[], screen?: {…}, transport?) → { summary, data } — Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
+      bytes: 40009,
+      block:
+        '## screens\n\nReads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.\n\nAnswers: the screens (dynpros) of programs, which only this script serves — `read`: their list,\ntitles and element texts, their header, containers, elements and flow logic; `write`: one screen\nwritten in the shape `read` answers it (a new number creates it), generated, and read back. What\nstayed unread comes first in the answer, with how to get it. A write changes the program: give the\ntransport request where its package needs one.\n\n- Args: action: "read"|"write", programs?: string[], screens?: string[], screen?: { program: string, screen: string, header: object, containers: object[], fields: object[], flow_logic: string[], params?: object[] }, transport?: string',
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'screens' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/screens.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
     set: 'compact',
     name: 'background-jobs',
     header: {
       script: {
         name: 'background-jobs',
         description:
-          "Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP's tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.",
+          "Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP's tables first and over RFC with the XBP interface for what the tables leave open, and over RFC also reads, starts, stops, copies and deletes them; returns { summary, data }, what was not read said first in the summary.",
         input: {
           types: ['object'],
           properties: [
@@ -7749,7 +7846,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               schema: {
                 types: ['string'],
                 description:
-                  "create: the step's language, one letter (default: the logon language).",
+                  "log: the language of the texts built from T100 for a log read from its table, one letter (default E: a script cannot know the logon language; a log read over RFC has SAP's texts in the logon language). create: the step's language, one letter (default: the logon language).",
               },
             },
             {
@@ -7787,12 +7884,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['action'],
           description:
-            "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+            "Works with background jobs (SM37), which ADT does not serve. action names what is done. list, log and status go by the routes in this order, each only for what the ones before it did not give: the job table TBTCO by the SQL read where the server serves it (--enable-data-tools) — where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, one table per call, the rows joined here, its limits kept (a row it refuses as wider than 512 characters, DATA_BUFFER_EXCEEDED: the fields in parts, each the row's key and one field, joined on the key, a row a part lacks left out and named; a condition line of 72: the condition in lines) — the jobs by name (a * pattern), start date, user and status, or as named; each log from the job log table TBTCO names (JOBLOG DB<n>: TBTCJOBLOG<n>), its texts built from T100 as BP_JOBLOG_READ builds them, in language (default E); a log marked trivial (TRIV) has no stored line; status the STATUS of each job named. Then, over RFC through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT) where the run's RFC destination allows the module: the jobs by BAPI_XBP_JOB_SELECT where the SQL read is refused, and each log the tables do not give — a log in TemSe, a log whose table the SQL read refused, every log where the jobs came over RFC — by BAPI_XBP_JOB_JOBLOG_READ, its texts as SAP built them; the status where TBTCO is refused, by BAPI_XBP_JOB_STATUS_GET. A route refused for one job leaves the others read. The other actions go over RFC alone: read (BAPI_XBP_JOB_READ: header and steps), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON and BAPI_XMI_LOGOFF both allowed the run logs on to XBP 3.0 once (BAPI_XMI_LOGON: EXTCOMPANY, EXTPRODUCT, INTERFACE XBP, VERSION 3.0), repeats that call and logs off at its end, also after a failure (BAPI_XMI_LOGOFF: INTERFACE XBP); else list, log and status name first, in unread, that reading jobs over XBP needs that logon and the two modules to allow, and read, spool and the writing actions fail with SAP's message and those words. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+            "Works with background jobs (SM37), which ADT does not serve. action names what is done. list, log and status go by the routes in this order, each only for what the ones before it did not give: the job table TBTCO by the SQL read where the server serves it (--enable-data-tools) — where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, one table per call, the rows joined here, its limits kept (a row it refuses as wider than 512 characters, DATA_BUFFER_EXCEEDED: the fields in parts, each the row's key and one field, joined on the key, a row a part lacks left out and named; a condition line of 72: the condition in lines) — the jobs by name (a * pattern), start date, user and status, or as named; each log from the job log table TBTCO names (JOBLOG DB<n>: TBTCJOBLOG<n>), its texts built from T100 as BP_JOBLOG_READ builds them, in language (default E); a log marked trivial (TRIV) has no stored line; status the STATUS of each job named. Then, over RFC through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT) where the run's RFC destination allows the module: the jobs by BAPI_XBP_JOB_SELECT where the SQL read is refused, and each log the tables do not give — a log in TemSe, a log whose table the SQL read refused, every log where the jobs came over RFC — by BAPI_XBP_JOB_JOBLOG_READ, its texts as SAP built them; the status where TBTCO is refused, by BAPI_XBP_JOB_STATUS_GET. A route refused for one job leaves the others read. The other actions go over RFC alone: read (BAPI_XBP_JOB_READ: header and steps), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON and BAPI_XMI_LOGOFF both allowed the run logs on to XBP 3.0 once (BAPI_XMI_LOGON: EXTCOMPANY, EXTPRODUCT, INTERFACE XBP, VERSION 3.0), repeats that call and logs off at its end, also after a failure (BAPI_XMI_LOGOFF: INTERFACE XBP); else list, log and status name first, in unread, that reading jobs over XBP needs that logon and the two modules to allow, and read, spool and the writing actions fail with SAP's message and those words. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module.",
           properties: {
             action: {
               type: 'string',
@@ -7877,7 +7974,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             language: {
               type: 'string',
               description:
-                "create: the step's language, one letter (default: the logon language).",
+                "log: the language of the texts built from T100 for a log read from its table, one letter (default E: a script cannot know the logon language; a log read over RFC has SAP's texts in the logon language). create: the step's language, one letter (default: the logon language).",
             },
             job_class: {
               type: 'string',
@@ -7905,48 +8002,19 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'action', schema: { types: ['string'] } },
-            { name: 'route', schema: { types: ['string'] } },
-            { name: 'logon', schema: { types: ['string'] } },
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'language', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
-            { name: 'job', schema: { types: ['object'] } },
-            { name: 'done', schema: { types: ['string'] } },
-            { name: 'step', schema: { types: ['integer'] } },
-            { name: 'copy', schema: { types: ['object'] } },
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: ['action', 'route'],
+          required: ['summary', 'data'],
           description:
-            "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
+            "{ summary, data }. summary: unread first, only where something was not read — each { what, jobs?, why, how? }: what was not read, the jobs it concerns (NAME COUNT), why, and how to get it (the option or the allow list entry that opens a route); then action; for list, log and status jobs (the number of jobs in data), statuses (how many of them in each status), absent (each job asked for by name and count that was not found, { name, count, why }), lines (log: the log lines in all) and language (log: the language of the texts built from T100); for read, spool and the writing actions job ({ name, count }), and steps (read), step and lines (spool), done, step (create) or copy (copy: the new job's { name, count }); routes, each { route, gave, jobs? }: the route (sql; rfc-table where the server serves no SQL read; rfc for list and log; rfc-read for read, spool and status; rfc-write for the writing actions), what it gave and for how many jobs; logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. data: list and log — each job { name, count, status?, started?, ended?, user?, client?, log?, empty?, log_unread? }: status, started, ended, user (who scheduled it) and client from TBTCO (by the SQL read or RFC_READ_TABLE) or BAPI_XBP_JOB_SELECT, absent only where unread names them; log (log) its lines, each { time, type, message, text, variables?, unread?, blank? } (time YYYY-MM-DD HH:MM:SS, message ID/number; a line naming no message is blank as SAP answers it; one whose text could not be built carries its variables and unread), empty where it has no stored line, log_unread why its log was not read; status — each job { name, count, status }; read — one { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out; spool — one { name, count, step, lines }; a writing action — none. Where SAP refuses read, spool or a writing action the run fails with SAP's message.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
-          properties: {
-            action: { type: 'string' },
-            route: { type: 'string' },
-            logon: { type: 'string' },
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            language: { type: 'string' },
-            incomplete: { type: 'array' },
-            job: { type: 'object' },
-            done: { type: 'string' },
-            step: { type: 'integer' },
-            copy: { type: 'object' },
-          },
-          required: ['action', 'route'],
+            "{ summary, data }. summary: unread first, only where something was not read — each { what, jobs?, why, how? }: what was not read, the jobs it concerns (NAME COUNT), why, and how to get it (the option or the allow list entry that opens a route); then action; for list, log and status jobs (the number of jobs in data), statuses (how many of them in each status), absent (each job asked for by name and count that was not found, { name, count, why }), lines (log: the log lines in all) and language (log: the language of the texts built from T100); for read, spool and the writing actions job ({ name, count }), and steps (read), step and lines (spool), done, step (create) or copy (copy: the new job's { name, count }); routes, each { route, gave, jobs? }: the route (sql; rfc-table where the server serves no SQL read; rfc for list and log; rfc-read for read, spool and status; rfc-write for the writing actions), what it gave and for how many jobs; logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. data: list and log — each job { name, count, status?, started?, ended?, user?, client?, log?, empty?, log_unread? }: status, started, ended, user (who scheduled it) and client from TBTCO (by the SQL read or RFC_READ_TABLE) or BAPI_XBP_JOB_SELECT, absent only where unread names them; log (log) its lines, each { time, type, message, text, variables?, unread?, blank? } (time YYYY-MM-DD HH:MM:SS, message ID/number; a line naming no message is blank as SAP answers it; one whose text could not be built carries its variables and unread), empty where it has no stored line, log_unread why its log was not read; status — each job { name, count, status }; read — one { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out; spool — one { name, count, step, lines }; a writing action — none. Where SAP refuses read, spool or a writing action the run fails with SAP's message.",
+          properties: { summary: { type: 'object' }, data: { type: 'array' } },
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -7954,7 +8022,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             text: 'Lists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.',
           },
           { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[RFC_READ_TABLE]' },
           { name: 'rfc', text: '[BAPI_XBP_JOB_SELECT]' },
           { name: 'rfc', text: '[BAPI_XBP_JOB_JOBLOG_READ]' },
           { name: 'rfc', text: '[BAPI_XBP_JOB_READ]' },
@@ -7973,11 +8041,23 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'rfc', text: '[BAPI_XMI_LOGOFF] writes' },
           {
             name: 'route',
-            text: 'rfc: rfc BAPI_XBP_JOB_SELECT, rfc BAPI_XBP_JOB_JOBLOG_READ, rfc BAPI_XBP_JOB_READ, rfc BAPI_XBP_JOB_STATUS_GET, rfc BAPI_XBP_JOB_SPOOLLIST_READ_20, rfc BAPI_XBP_JOB_OPEN, rfc BAPI_XBP_JOB_ADD_ABAP_STEP, rfc BAPI_XBP_JOB_CLOSE, rfc BAPI_XBP_JOB_START_IMMEDIATELY, rfc BAPI_XBP_JOB_START_ASAP, rfc BAPI_XBP_JOB_ABORT, rfc BAPI_XBP_DESCHEDULE_JOB, rfc BAPI_XBP_JOB_DELETE, rfc BAPI_XBP_JOB_COPY',
+            text: 'sql: tool HandlerGetData; when list, log and status: the jobs and their status from TBTCO and the logs from the job log tables',
           },
           {
             name: 'route',
-            text: 'sql: tool HandlerGetData; when list and log, read from the job tables',
+            text: 'rfc-table: rfc RFC_READ_TABLE; when list, log and status where the server serves the SQL read nowhere (a release without the data preview): the same tables, one per call',
+          },
+          {
+            name: 'route',
+            text: 'rfc: rfc BAPI_XBP_JOB_SELECT, rfc BAPI_XBP_JOB_JOBLOG_READ; when list and log what the tables leave open: the jobs where the table read is refused, a log in TemSe or in a refused table',
+          },
+          {
+            name: 'route',
+            text: 'rfc-read: rfc BAPI_XBP_JOB_READ, rfc BAPI_XBP_JOB_STATUS_GET, rfc BAPI_XBP_JOB_SPOOLLIST_READ_20; when read and spool, and status where TBTCO leaves it open',
+          },
+          {
+            name: 'route',
+            text: 'rfc-write: rfc BAPI_XBP_JOB_OPEN, rfc BAPI_XBP_JOB_ADD_ABAP_STEP, rfc BAPI_XBP_JOB_CLOSE, rfc BAPI_XBP_JOB_START_IMMEDIATELY, rfc BAPI_XBP_JOB_START_ASAP, rfc BAPI_XBP_JOB_ABORT, rfc BAPI_XBP_DESCHEDULE_JOB, rfc BAPI_XBP_JOB_DELETE, rfc BAPI_XBP_JOB_COPY; when create, start, abort, deschedule, delete and copy',
           },
           { name: 'kind', text: 'onprem' },
           {
@@ -7988,12 +8068,13 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [],
       callsWhenServed: ['HandlerGetData'],
       runs: [],
       stores: [],
       rfc: [],
       rfcWhenAllowed: [
+        'RFC_READ_TABLE',
         'BAPI_XBP_JOB_SELECT',
         'BAPI_XBP_JOB_JOBLOG_READ',
         'BAPI_XBP_JOB_READ',
@@ -8042,10 +8123,26 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Lists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.',
       routes: [
         {
+          name: 'sql',
+          needs: [{ kind: 'tool', tool: 'HandlerGetData' }],
+          when: 'list, log and status: the jobs and their status from TBTCO and the logs from the job log tables',
+        },
+        {
+          name: 'rfc-table',
+          needs: [{ kind: 'rfc', module: 'RFC_READ_TABLE', writes: false }],
+          when: 'list, log and status where the server serves the SQL read nowhere (a release without the data preview): the same tables, one per call',
+        },
+        {
           name: 'rfc',
           needs: [
             { kind: 'rfc', module: 'BAPI_XBP_JOB_SELECT', writes: false },
             { kind: 'rfc', module: 'BAPI_XBP_JOB_JOBLOG_READ', writes: false },
+          ],
+          when: 'list and log what the tables leave open: the jobs where the table read is refused, a log in TemSe or in a refused table',
+        },
+        {
+          name: 'rfc-read',
+          needs: [
             { kind: 'rfc', module: 'BAPI_XBP_JOB_READ', writes: false },
             { kind: 'rfc', module: 'BAPI_XBP_JOB_STATUS_GET', writes: false },
             {
@@ -8053,6 +8150,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               module: 'BAPI_XBP_JOB_SPOOLLIST_READ_20',
               writes: false,
             },
+          ],
+          when: 'read and spool, and status where TBTCO leaves it open',
+        },
+        {
+          name: 'rfc-write',
+          needs: [
             { kind: 'rfc', module: 'BAPI_XBP_JOB_OPEN', writes: true },
             { kind: 'rfc', module: 'BAPI_XBP_JOB_ADD_ABAP_STEP', writes: true },
             { kind: 'rfc', module: 'BAPI_XBP_JOB_CLOSE', writes: true },
@@ -8067,11 +8170,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { kind: 'rfc', module: 'BAPI_XBP_JOB_DELETE', writes: true },
             { kind: 'rfc', module: 'BAPI_XBP_JOB_COPY', writes: true },
           ],
-        },
-        {
-          name: 'sql',
-          needs: [{ kind: 'tool', tool: 'HandlerGetData' }],
-          when: 'list and log, read from the job tables',
+          when: 'create, start, abort, deschedule, delete and copy',
         },
       ],
       needs: [],
@@ -8082,10 +8181,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/background-jobs.js',
       signature:
-        'background-jobs(action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: {…}[], name?, count?, from?, to?, user?, status?, step?: integer, first_page?: integer, last_page?: integer, program?, variant?, language?, job_class?: "A"|"B"|"C", target_server?, when?: "immediately"|"asap", target_name?) → { action: string, route: string, logon: string, stored_in: string, resources, next, counts, stored: integer, refused, language: string, incomplete, job, done: string, step: integer, copy } — Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP\'s tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.',
-      bytes: 50915,
+        'background-jobs(action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: {…}[], name?, count?, from?, to?, user?, status?, step?: integer, first_page?: integer, last_page?: integer, program?, variant?, language?, job_class?: "A"|"B"|"C", target_server?, when?: "immediately"|"asap", target_name?) → { summary, data } — Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP\'s tables first and over RFC with the XBP interface for what the tables leave open, and over RFC also reads, starts, stops, copies and deletes them; returns { summary, data }, what was not read said first in the summary.',
+      bytes: 62139,
       block:
-        '## background-jobs\n\nLists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.\n\nAnswers: background jobs (SM37) — lists them and reads their logs, and over RFC, through the XBP\ninterface, also reads, starts, stops, copies and deletes them. Job control is bound by the RFC\nallow list, module by module, whatever the server\'s set.\n\n- Args: action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: { name: string, count: string }[], name?: string, count?: string, from?: string, to?: string, user?: string, status?: string, step?: integer, first_page?: integer, last_page?: integer, program?: string, variant?: string, language?: string, job_class?: "A"|"B"|"C", target_server?: string, when?: "immediately"|"asap", target_name?: string',
+        '## background-jobs\n\nLists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.\n\nAnswers: background jobs (SM37) — lists them, reads their status and their logs, from SAP\'s\ntables first (by the SQL read, or by RFC_READ_TABLE where the release lacks the data preview) and over\nRFC for what they leave open, and over RFC, through the XBP interface, also reads, starts, stops,\ncopies and deletes them, taking the XMI logon where the allow list holds it; its summary names\nfirst what is left unread. Job control is bound by the RFC allow list, module by module, whatever\nthe server\'s set.\n\n- Args: action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: { name: string, count: string }[], name?: string, count?: string, from?: string, to?: string, user?: string, status?: string, step?: integer, first_page?: integer, last_page?: integer, program?: string, variant?: string, language?: string, job_class?: "A"|"B"|"C", target_server?: string, when?: "immediately"|"asap", target_name?: string',
       run: {
         model:
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } })`",
@@ -8319,10 +8418,13 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'sql+helper-class',
           needs: [
             { kind: 'tool', tool: 'HandlerGetData' },
-            { kind: 'temporary-class' },
+            { kind: 'temporary-class', writes: false },
           ],
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       needs: [],
       kind: 'onprem',
@@ -8671,7 +8773,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'rfc',
           needs: [{ kind: 'rfc', module: 'RPY_PROGRAM_READ', writes: false }],
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       needs: [],
       kind: 'onprem',
@@ -8884,7 +8989,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Reads object documentation and message long texts (SE61), the newest active version of each.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       needs: [],
       kind: 'onprem',
@@ -9137,7 +9245,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
         {
           name: 'adt',
           needs: [
@@ -9310,7 +9421,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'temporary-class',
           needs: [
             { kind: 'tool', tool: 'HandlerGet' },
-            { kind: 'temporary-class' },
+            { kind: 'temporary-class', writes: false },
           ],
           when: 'the offsets, and what the routes before it leave open',
         },
@@ -9531,7 +9642,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-sapscript-texts',
         description:
-          'Reads SAPscript texts, which ADT does not serve, with headers and lines; stores each in a session resource, returns the index and counts.',
+          'Reads SAPscript texts, which ADT does not serve: their headers from STXH and their lines over RFC or inside a temporary class, by key or by name pattern; returns { summary, data }, what was not read said first in the summary.',
         input: {
           types: ['object'],
           properties: [
@@ -9550,18 +9661,18 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   required: ['object', 'name', 'id'],
                 },
                 description:
-                  'The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).',
+                  'The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one; a _ or a % in it is itself), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).',
               },
             },
           ],
           required: ['texts'],
           description:
-            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RST_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
+            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RST_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
+            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
           properties: {
             texts: {
               type: 'array',
@@ -9576,7 +9687,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 required: ['object', 'name', 'id'],
               },
               description:
-                'The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).',
+                'The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one; a _ or a % in it is itself), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).',
             },
           },
           required: ['texts'],
@@ -9584,98 +9695,80 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'route', schema: { types: ['string'] } },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            '{ summary, data }. summary: unread first, only where something was not read — each { what, texts?, why, how? }: what was not read, the texts it concerns (OBJECT NAME ID LANGUAGE, * for every language), why, and how to get it (the option or the allow list entry that opens a route); then texts (the number of texts in data), lines (their lines in all), absent (each text asked for by its whole key that was not found, { object, name, id, language, why }), routes, each { route, gave, texts }: the route (sql; rfc-table where the server serves no SQL read; rfc; temporary-class), what it gave and for how many texts; and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: each text found { object, name, id, language, title?, style?, form?, created_on?, created_by?, changed_on?, changed_by?, pages?, windows?, lines, lines_unread? } in the order of object, name, id and language: title, style, form, creation and last change (YYYY-MM-DD and the user) from STXH, absent where the text has none or where unread names them; for a form (object FORM), pages (each { name, next?, description?, windows: [{ window, index?, left, top, width, height }] }) and windows (each { name, type?, paragraph?, description? }) read from its control commands (/: PAGE, /: WINDOW), the lines kept as they are; lines each the paragraph format (two characters) and the text; lines_unread, where its lines were not read, says why (lines is then absent).',
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
-          properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            route: { type: 'string' },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
-          },
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
+            '{ summary, data }. summary: unread first, only where something was not read — each { what, texts?, why, how? }: what was not read, the texts it concerns (OBJECT NAME ID LANGUAGE, * for every language), why, and how to get it (the option or the allow list entry that opens a route); then texts (the number of texts in data), lines (their lines in all), absent (each text asked for by its whole key that was not found, { object, name, id, language, why }), routes, each { route, gave, texts }: the route (sql; rfc-table where the server serves no SQL read; rfc; temporary-class), what it gave and for how many texts; and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: each text found { object, name, id, language, title?, style?, form?, created_on?, created_by?, changed_on?, changed_by?, pages?, windows?, lines, lines_unread? } in the order of object, name, id and language: title, style, form, creation and last change (YYYY-MM-DD and the user) from STXH, absent where the text has none or where unread names them; for a form (object FORM), pages (each { name, next?, description?, windows: [{ window, index?, left, top, width, height }] }) and windows (each { name, type?, paragraph?, description? }) read from its control commands (/: PAGE, /: WINDOW), the lines kept as they are; lines each the paragraph format (two characters) and the text; lines_unread, where its lines were not read, says why (lines is then absent).',
+          properties: { summary: { type: 'object' }, data: { type: 'array' } },
+          required: ['summary', 'data'],
         },
         tags: [
           {
             name: 'purpose',
             text: 'Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.',
           },
+          { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: '[HandlerCreate]' },
           { name: 'calls', text: '[HandlerLock]' },
           { name: 'calls', text: '[HandlerUpdate]' },
           { name: 'calls', text: '[HandlerActivate]' },
           { name: 'calls', text: '[HandlerProfileRun]' },
           { name: 'calls', text: '[HandlerDelete]' },
-          { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[RFC_READ_TABLE]' },
           { name: 'rfc', text: '[RFC_READ_TEXT]' },
-          {
-            name: 'route',
-            text: 'rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included',
-          },
           {
             name: 'route',
             text: 'sql+rfc: tool HandlerGetData, rfc RFC_READ_TEXT',
           },
           {
             name: 'route',
-            text: 'sql+helper-class: tool HandlerGetData, temporary-class',
+            text: 'rfc-table+rfc: rfc RFC_READ_TABLE, rfc RFC_READ_TEXT; when the server serves the SQL read nowhere (a release without the data preview): the headers by RFC_READ_TABLE',
           },
-          { name: 'route', text: 'helper-class: temporary-class' },
+          {
+            name: 'route',
+            text: 'rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included, their title, creation and change unread',
+          },
+          {
+            name: 'route',
+            text: 'sql+temporary-class: tool HandlerGetData, temporary-class',
+          },
+          {
+            name: 'route',
+            text: 'rfc-table+temporary-class: rfc RFC_READ_TABLE, temporary-class; when the server serves the SQL read nowhere: the headers by RFC_READ_TABLE',
+          },
+          { name: 'route', text: 'temporary-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
-          { name: 'tables', text: 'STXH' },
+          { name: 'tables', text: 'STXH, SEOCLASS' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [],
       callsWhenServed: [
+        'HandlerGetData',
         'HandlerCreate',
         'HandlerLock',
         'HandlerUpdate',
         'HandlerActivate',
         'HandlerProfileRun',
         'HandlerDelete',
-        'HandlerGetData',
       ],
       runs: [],
       stores: [],
       rfc: [],
-      rfcWhenAllowed: ['RFC_READ_TEXT'],
+      rfcWhenAllowed: ['RFC_READ_TABLE', 'RFC_READ_TEXT'],
       rfcWrites: [],
-      tables: ['STXH'],
+      tables: ['STXH', 'SEOCLASS'],
       purpose:
         'Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.',
       routes: [
-        {
-          name: 'rfc',
-          needs: [{ kind: 'rfc', module: 'RFC_READ_TEXT', writes: false }],
-          when: 'texts named by their whole key, language included',
-        },
         {
           name: 'sql+rfc',
           needs: [
@@ -9684,13 +9777,37 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
         },
         {
-          name: 'sql+helper-class',
+          name: 'rfc-table+rfc',
+          needs: [
+            { kind: 'rfc', module: 'RFC_READ_TABLE', writes: false },
+            { kind: 'rfc', module: 'RFC_READ_TEXT', writes: false },
+          ],
+          when: 'the server serves the SQL read nowhere (a release without the data preview): the headers by RFC_READ_TABLE',
+        },
+        {
+          name: 'rfc',
+          needs: [{ kind: 'rfc', module: 'RFC_READ_TEXT', writes: false }],
+          when: 'texts named by their whole key, language included, their title, creation and change unread',
+        },
+        {
+          name: 'sql+temporary-class',
           needs: [
             { kind: 'tool', tool: 'HandlerGetData' },
-            { kind: 'temporary-class' },
+            { kind: 'temporary-class', writes: false },
           ],
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'rfc-table+temporary-class',
+          needs: [
+            { kind: 'rfc', module: 'RFC_READ_TABLE', writes: false },
+            { kind: 'temporary-class', writes: false },
+          ],
+          when: 'the server serves the SQL read nowhere: the headers by RFC_READ_TABLE',
+        },
+        {
+          name: 'temporary-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       needs: [],
       kind: 'onprem',
@@ -9700,10 +9817,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
       signature:
-        'read-sapscript-texts(texts: { object, name, id, language? }[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads SAPscript texts, which ADT does not serve, with headers and lines; stores each in a session resource, returns the index and counts.',
-      bytes: 30284,
+        'read-sapscript-texts(texts: { object, name, id, language? }[]) → { summary, data } — Reads SAPscript texts, which ADT does not serve: their headers from STXH and their lines over RFC or inside a temporary class, by key or by name pattern; returns { summary, data }, what was not read said first in the summary.',
+      bytes: 56447,
       block:
-        '## read-sapscript-texts\n\nReads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nwhose lines SAP stores compressed.\n\n- Args: texts: { object: string, name: string, id: string, language?: string }[]',
+        "## read-sapscript-texts\n\nReads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nby key or by name pattern: each text's title, style, form, creation and last change, and its lines,\nwhich SAP stores compressed; for a form, its pages and windows read from its definition. What stayed unread comes first in the answer, with how to get it.\n\n- Args: texts: { object: string, name: string, id: string, language?: string }[]",
       run: {
         model:
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-sapscript-texts.js', args: { texts } })`",
@@ -9714,182 +9831,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         model: "- In full: `FindScript({ query: 'read-sapscript-texts' })`",
         script:
           "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-sapscript-texts.js' })`, its header at the top of its code",
-      },
-    },
-  },
-  {
-    group: 'workaround',
-    set: 'compact',
-    name: 'read-screens',
-    header: {
-      script: {
-        name: 'read-screens',
-        description:
-          'Reads the screens of programs, which ADT does not serve: their list, titles and field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'programs',
-              schema: {
-                types: ['array'],
-                items: { types: ['string'] },
-                description:
-                  "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
-              },
-            },
-            {
-              name: 'screens',
-              schema: {
-                types: ['array'],
-                items: { types: ['string'] },
-                description:
-                  'The screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
-              },
-            },
-          ],
-          required: ['programs'],
-          description:
-            "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
-          properties: {
-            programs: {
-              type: 'array',
-              items: { type: 'string' },
-              description:
-                "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
-            },
-            screens: {
-              type: 'array',
-              items: { type: 'string' },
-              description:
-                'The screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
-            },
-          },
-          required: ['programs'],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'absent', schema: { types: ['array'] } },
-            { name: 'gaps', schema: { types: ['array'] } },
-            { name: 'route', schema: { types: ['string'] } },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
-          ],
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-          description:
-            "The result, JSON { screens: [{ program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }], absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }: each screen with its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the helper class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, as the module gives them; their texts in the logon language) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read; absent names each program, or program and screen, asked for with no screen found; gaps names what was not read for every screen and what it needs; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each screen a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class, absent, gaps) are answered beside.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "The result, JSON { screens: [{ program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }], absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }: each screen with its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the helper class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, as the module gives them; their texts in the logon language) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read; absent names each program, or program and screen, asked for with no screen found; gaps names what was not read for every screen and what it needs; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each screen a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class, absent, gaps) are answered beside.",
-          properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            absent: { type: 'array' },
-            gaps: { type: 'array' },
-            route: { type: 'string' },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
-          },
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-        },
-        tags: [
-          {
-            name: 'purpose',
-            text: 'Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.',
-          },
-          { name: 'calls', text: '[HandlerCreate]' },
-          { name: 'calls', text: '[HandlerLock]' },
-          { name: 'calls', text: '[HandlerUpdate]' },
-          { name: 'calls', text: '[HandlerActivate]' },
-          { name: 'calls', text: '[HandlerProfileRun]' },
-          { name: 'calls', text: '[HandlerDelete]' },
-          { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'WriteResource' },
-          {
-            name: 'route',
-            text: 'sql+helper-class: tool HandlerGetData, temporary-class',
-          },
-          { name: 'route', text: 'sql: tool HandlerGetData' },
-          { name: 'route', text: 'helper-class: temporary-class' },
-          { name: 'kind', text: 'onprem' },
-          { name: 'tables', text: 'D020S, D020T, D021T' },
-          { name: 'set', text: 'compact' },
-          { name: 'group', text: 'workaround' },
-        ],
-      },
-      calls: [{ tool: 'WriteResource' }],
-      callsWhenServed: [
-        'HandlerCreate',
-        'HandlerLock',
-        'HandlerUpdate',
-        'HandlerActivate',
-        'HandlerProfileRun',
-        'HandlerDelete',
-        'HandlerGetData',
-      ],
-      runs: [],
-      stores: [],
-      rfc: [],
-      rfcWhenAllowed: [],
-      rfcWrites: [],
-      tables: ['D020S', 'D020T', 'D021T'],
-      purpose:
-        'Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.',
-      routes: [
-        {
-          name: 'sql+helper-class',
-          needs: [
-            { kind: 'tool', tool: 'HandlerGetData' },
-            { kind: 'temporary-class' },
-          ],
-        },
-        { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
-      ],
-      needs: [],
-      kind: 'onprem',
-      set: 'compact',
-      group: 'workaround',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/workaround/read-screens.js',
-      signature:
-        'read-screens(programs: string[], screens?: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, gaps, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the screens of programs, which ADT does not serve: their list, titles and field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.',
-      bytes: 32855,
-      block:
-        '## read-screens\n\nReads the screens of programs: their titles, element texts, header, containers, elements and flow logic.\n\nAnswers: the screens (dynpros) of programs — their list, titles and field texts, their header,\ncontainers, fields and flow logic.\n\n- Args: programs: string[], screens?: string[]',
-      run: {
-        model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-screens.js', args: { programs } })`",
-        script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-screens.js', args: { programs } })`",
-      },
-      full: {
-        model: "- In full: `FindScript({ query: 'read-screens' })`",
-        script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-screens.js' })`, its header at the top of its code",
       },
     },
   },
@@ -10010,7 +9951,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'Reads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.',
       routes: [
         { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       needs: [],
       kind: 'onprem',
@@ -10222,7 +10166,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           when: 'a version of a program include (REPS)',
         },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'helper-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+        },
       ],
       needs: [],
       kind: 'onprem',
@@ -10246,6 +10193,253 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         model: "- In full: `FindScript({ query: 'read-version-history' })`",
         script:
           "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-version-history.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'compact',
+    name: 'screens',
+    header: {
+      script: {
+        name: 'screens',
+        description:
+          'Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'action',
+              schema: {
+                types: ['string'],
+                enum: ['read', 'write'],
+                description: 'read: read screens; write: write one screen.',
+              },
+            },
+            {
+              name: 'programs',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
+              },
+            },
+            {
+              name: 'screens',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
+              },
+            },
+            {
+              name: 'screen',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'program', schema: { types: ['string'] } },
+                  { name: 'screen', schema: { types: ['string'] } },
+                  { name: 'header', schema: { types: ['object'] } },
+                  {
+                    name: 'containers',
+                    schema: { types: ['array'], items: { types: ['object'] } },
+                  },
+                  {
+                    name: 'fields',
+                    schema: { types: ['array'], items: { types: ['object'] } },
+                  },
+                  {
+                    name: 'flow_logic',
+                    schema: { types: ['array'], items: { types: ['string'] } },
+                  },
+                  {
+                    name: 'params',
+                    schema: { types: ['array'], items: { types: ['object'] } },
+                  },
+                ],
+                required: [
+                  'program',
+                  'screen',
+                  'header',
+                  'containers',
+                  'fields',
+                  'flow_logic',
+                ],
+                description:
+                  "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
+              },
+            },
+            {
+              name: 'transport',
+              schema: {
+                types: ['string'],
+                description:
+                  "write: the transport request the change is recorded in, where the program's package needs one.",
+              },
+            },
+          ],
+          required: ['action'],
+          description:
+            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+          properties: {
+            action: {
+              type: 'string',
+              enum: ['read', 'write'],
+              description: 'read: read screens; write: write one screen.',
+            },
+            programs: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name).",
+            },
+            screens: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
+            },
+            screen: {
+              type: 'object',
+              description:
+                "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
+              properties: {
+                program: { type: 'string' },
+                screen: { type: 'string' },
+                header: { type: 'object' },
+                containers: { type: 'array', items: { type: 'object' } },
+                fields: { type: 'array', items: { type: 'object' } },
+                flow_logic: { type: 'array', items: { type: 'string' } },
+                params: { type: 'array', items: { type: 'object' } },
+              },
+              required: [
+                'program',
+                'screen',
+                'header',
+                'containers',
+                'fields',
+                'flow_logic',
+              ],
+            },
+            transport: {
+              type: 'string',
+              description:
+                "write: the transport request the change is recorded in, where the program's package needs one.",
+            },
+          },
+          required: ['action'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['array'] } },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+          properties: { summary: { type: 'object' }, data: { type: 'array' } },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: 'Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.',
+          },
+          { name: 'calls', text: '[HandlerGetData]' },
+          { name: 'calls', text: '[HandlerCreate]' },
+          { name: 'calls', text: '[HandlerLock]' },
+          { name: 'calls', text: '[HandlerUpdate]' },
+          { name: 'calls', text: '[HandlerActivate]' },
+          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerDelete]' },
+          {
+            name: 'route',
+            text: 'sql: tool HandlerGetData; when read: the screens, their types, titles and element texts',
+          },
+          {
+            name: 'route',
+            text: 'temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
+          },
+          {
+            name: 'route',
+            text: 'write: temporary-class writes; when write: one screen written, generated and read back',
+          },
+          { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'D020S, D020T, D021T' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [],
+      callsWhenServed: [
+        'HandlerGetData',
+        'HandlerCreate',
+        'HandlerLock',
+        'HandlerUpdate',
+        'HandlerActivate',
+        'HandlerProfileRun',
+        'HandlerDelete',
+      ],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['D020S', 'D020T', 'D021T'],
+      purpose:
+        'Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.',
+      routes: [
+        {
+          name: 'sql',
+          needs: [{ kind: 'tool', tool: 'HandlerGetData' }],
+          when: 'read: the screens, their types, titles and element texts',
+        },
+        {
+          name: 'temporary-class',
+          needs: [{ kind: 'temporary-class', writes: false }],
+          when: 'read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
+        },
+        {
+          name: 'write',
+          needs: [{ kind: 'temporary-class', writes: true }],
+          when: 'write: one screen written, generated and read back',
+        },
+      ],
+      needs: [],
+      kind: 'onprem',
+      set: 'compact',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/screens.js',
+      signature:
+        'screens(action: "read"|"write", programs?: string[], screens?: string[], screen?: {…}, transport?) → { summary, data } — Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
+      bytes: 40825,
+      block:
+        '## screens\n\nReads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.\n\nAnswers: the screens (dynpros) of programs, which only this script serves — `read`: their list,\ntitles and element texts, their header, containers, elements and flow logic; `write`: one screen\nwritten in the shape `read` answers it (a new number creates it), generated, and read back. What\nstayed unread comes first in the answer, with how to get it. A write changes the program: give the\ntransport request where its package needs one.\n\n- Args: action: "read"|"write", programs?: string[], screens?: string[], screen?: { program: string, screen: string, header: object, containers: object[], fields: object[], flow_logic: string[], params?: object[] }, transport?: string',
+      run: {
+        model:
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'screens' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/screens.js' })`, its header at the top of its code",
       },
     },
   },

@@ -13,7 +13,13 @@
  * - `GetWhereUsed` of the exit answers no usage and names read-callers.js in
  *   `next`; of message `FE` `752` (`MSAG/NN`, `FE|752`) it answers SAP's
  *   where-used list of that message: its three uses, `RFBILA00_F01`,
- *   `RFSBWA00` and `/CCEE/RSFI_RFBILA00`.
+ *   `RFSBWA00` and `/CCEE/RSFI_RFBILA00`;
+ * - the customer exit `EXIT_SAPMV45A_002`, which SAP's cross-reference index
+ *   does not record under its name (its call is `CALL CUSTOMER-FUNCTION
+ *   '002'` in an include of `SAPMV45A`): the includes `SearchSource` finds
+ *   with that call in the program's package are callers read-callers.js
+ *   and read-enhancements.js answer — the exit is never answered `absent`
+ *   while a call of it is in the source.
  *
  * Read only: SAP standard objects, nothing is created. On premise only: the
  * workaround scripts are listed on premise, and these are objects of an
@@ -46,6 +52,13 @@ const EXIT_CALLERS = ['LMEOUTD32', 'MM06EF0C_CUSTOMER_DATA_CHECK'];
 /** What SAP's where-used list answers for message FE 752 (measured on premise, 2026-12-22). */
 const MESSAGE_USES = ['RFBILA00_F01', 'RFSBWA00', '/CCEE/RSFI_RFBILA00'];
 const CALLERS_URI = 'mcp-abap://library/workaround/read-callers.js';
+/** A customer exit SAP's cross-reference index records no call of, and how its program calls it. */
+const UNRECORDED_EXIT = {
+  module: 'EXIT_SAPMV45A_002',
+  call: "CUSTOMER-FUNCTION '002'",
+  package: 'VA',
+  includes: 'MV45A*',
+};
 const ENHANCEMENTS_URI = 'mcp-abap://library/workaround/read-enhancements.js';
 
 /** What the child answered `tool` with `args`, as a live answer. */
@@ -233,6 +246,63 @@ liveSuite(
         JSON.stringify(message),
       );
       assert.equal(member(message, 'next'), undefined, JSON.stringify(message));
+    });
+
+    /** The includes of the exit's program that call it, by a source search. */
+    async function sourceCallers(started: HardModeClient): Promise<string[]> {
+      const found = answered(
+        `SearchSource ${UNRECORDED_EXIT.call}`,
+        await call(started, 'SearchSource', {
+          query: UNRECORDED_EXIT.call,
+          packages: [UNRECORDED_EXIT.package],
+          include_subpackages: false,
+          object_filter: UNRECORDED_EXIT.includes,
+          object_types: ['PROG'],
+          detail: 'medium',
+        }),
+      );
+      const results = member(found, 'results');
+      assert.ok(Array.isArray(results), JSON.stringify(found));
+      const includes = [
+        ...new Set(results.map((hit) => String(member(hit, 'include')))),
+      ];
+      assert.ok(includes.length > 0, JSON.stringify(found));
+      return includes;
+    }
+
+    it("read-callers: the customer exit's callers are the includes whose source calls it", async () => {
+      const started = child();
+      if (started === undefined) return;
+      const includes = await sourceCallers(started);
+      const result = await ran(started, CALLERS_URI, {
+        modules: [UNRECORDED_EXIT.module],
+      });
+      assert.equal(member(result, 'absent'), undefined, JSON.stringify(result));
+      const [module] = (await units(started, result)).modules ?? [];
+      assert.equal(member(module, 'module'), UNRECORDED_EXIT.module);
+      for (const include of includes) {
+        assert.ok(
+          includesOf(module).includes(include),
+          `${include} calls ${UNRECORDED_EXIT.module} (${UNRECORDED_EXIT.call}), the answer: ${JSON.stringify(module)}`,
+        );
+      }
+    });
+
+    it("read-enhancements: the customer exit's callers are the includes whose source calls it", async () => {
+      const started = child();
+      if (started === undefined) return;
+      const includes = await sourceCallers(started);
+      const result = await ran(started, ENHANCEMENTS_URI, {
+        functions: [UNRECORDED_EXIT.module],
+      });
+      const [exit] = (await units(started, result)).functions ?? [];
+      assert.equal(member(exit, 'function'), UNRECORDED_EXIT.module);
+      for (const include of includes) {
+        assert.ok(
+          includesOf(exit).includes(include),
+          `${include} calls ${UNRECORDED_EXIT.module} (${UNRECORDED_EXIT.call}), the answer: ${JSON.stringify(exit)}`,
+        );
+      }
     });
   },
 );

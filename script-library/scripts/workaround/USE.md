@@ -34,9 +34,12 @@ active version, in SAP's ITF.
 
 ## background-jobs
 
-Answers: background jobs (SM37) — lists them and reads their logs, and over RFC, through the XBP
-interface, also reads, starts, stops, copies and deletes them. Job control is bound by the RFC
-allow list, module by module, whatever the server's set.
+Answers: background jobs (SM37) — lists them, reads their status and their logs, from SAP's
+tables first (by the SQL read, or by RFC_READ_TABLE where the release lacks the data preview) and over
+RFC for what they leave open, and over RFC, through the XBP interface, also reads, starts, stops,
+copies and deletes them, taking the XMI logon where the allow list holds it; its summary names
+first what is left unread. Job control is bound by the RFC allow list, module by module, whatever
+the server's set.
 
 ## read-application-logs
 
@@ -59,12 +62,16 @@ its keys. A request is read with its tasks.
 ## read-sapscript-texts
 
 Answers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —
-whose lines SAP stores compressed.
+by key or by name pattern: each text's title, style, form, creation and last change, and its lines,
+which SAP stores compressed; for a form, its pages and windows read from its definition. What stayed unread comes first in the answer, with how to get it.
 
-## read-screens
+## screens
 
-Answers: the screens (dynpros) of programs — their list, titles and field texts, their header,
-containers, fields and flow logic.
+Answers: the screens (dynpros) of programs, which only this script serves — `read`: their list,
+titles and element texts, their header, containers, elements and flow logic; `write`: one screen
+written in the shape `read` answers it (a new number creates it), generated, and read back. What
+stayed unread comes first in the answer, with how to get it. A write changes the program: give the
+transport request where its package needs one.
 
 ## read-modifications
 

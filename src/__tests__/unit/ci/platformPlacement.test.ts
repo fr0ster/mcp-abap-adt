@@ -114,6 +114,7 @@ const PROCESS_HELPERS: Readonly<Record<string, ProcessHelper>> = {
       'launchStdioScript',
       'launchHttpScript',
       'createHardModeClient',
+      'initConfText',
     ],
     startsNone: [
       'getHardModeConfig',

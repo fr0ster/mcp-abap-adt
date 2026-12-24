@@ -129,6 +129,36 @@ async function runStored(
   return result;
 }
 
+/**
+ * A run as the cases over every SQL-reading script read it: background-jobs
+ * and read-sapscript-texts answer `{ summary, data }` (its jobs or texts the
+ * data, what it did not read in the summary's `unread` and `absent`), the others their stored units (`runStored`, what
+ * they did not read in `incomplete`): the result, and the words of what was
+ * not read as one JSON text.
+ */
+async function sqlScriptRun(
+  name: string,
+  script: string,
+  args: JsonObject,
+  server: FixtureServer,
+): Promise<{ answer: JsonObject; said: string }> {
+  const answers: Readonly<Record<string, string>> = {
+    'background-jobs': 'jobs',
+    'read-sapscript-texts': 'texts',
+  };
+  const listed = answers[name];
+  if (listed !== undefined) {
+    const answer = objectOf(await runScript(script, args, server));
+    const summary = objectOf(answer.summary);
+    return {
+      answer: { ...summary, [listed]: answer.data ?? [] },
+      said: JSON.stringify([summary.unread, summary.absent]) ?? '',
+    };
+  }
+  const answer = objectOf(await runStored(script, args, server));
+  return { answer, said: JSON.stringify(answer.incomplete) ?? '' };
+}
+
 const SETS = ['core', 'compact'] as const;
 type SetName = (typeof SETS)[number];
 
@@ -1697,7 +1727,7 @@ for (const set of SETS) {
       log: [],
       empty: 'TBTCO marks its job log trivial (TRIV): no line of it is stored',
     };
-    /** A job whose log SAP keeps in TBTCJOBLOG9, its four lines as E19 stored them for BTCTEST, out of order. */
+    /** A job whose log SAP keeps in TBTCJOBLOG9, its four lines as a current release stored them for BTCTEST, out of order. */
     const IN_TABLE = {
       ...JOB,
       JOBNAME: 'ZBENCH_BTCTEST',
@@ -1782,7 +1812,30 @@ for (const set of SETS) {
       log: LINES,
     };
     const TEMSE_WORDS =
-      'its log lies in TemSe, outside the job log tables (TBTCJOBLOG0 to 9) read here; the way to it is this action over RFC, with BAPI_XBP_JOB_JOBLOG_READ on the allow list (the XBP interface; on a system without the default XBP logon, BAPI_XMI_LOGON too)';
+      'its log lies in TemSe, outside the job log tables (TBTCJOBLOG0 to 9)';
+    const NO_RFC = (module: string) =>
+      `the run's connection is no RFC one, so ${module} cannot be called`;
+    const NOT_ALLOWED = (module: string) =>
+      `${module} is not on the RFC destination's allow list`;
+    const HOW_NO_RFC = (module: string) =>
+      `an RFC destination with ${module} on its allow list (on a system without the default XBP logon, BAPI_XMI_LOGON and BAPI_XMI_LOGOFF too)`;
+    const HOW_ALLOW = (module: string) =>
+      `${module} on the RFC destination's allow list (on a system without the default XBP logon, BAPI_XMI_LOGON and BAPI_XMI_LOGOFF too)`;
+    const JOBS_BY_SQL = (jobs: number) => ({
+      route: 'sql',
+      gave: 'the jobs (TBTCO)',
+      jobs,
+    });
+    const LOGS_BY_SQL = (jobs: number) => ({
+      route: 'sql',
+      gave: 'the logs (TBTCJOBLOG<n>, texts from T100)',
+      jobs,
+    });
+    const LOGS_BY_RFC = (jobs: number) => ({
+      route: 'rfc',
+      gave: 'the logs (BAPI_XBP_JOB_JOBLOG_READ, texts as SAP built them)',
+      jobs,
+    });
 
     /** The rows of each table the SQL read is asked for, by the table the statement names. */
     function tables(
@@ -1794,18 +1847,29 @@ for (const set of SETS) {
       };
     }
 
-    /** Every tool the run called but the store: the SQL read alone. */
+    /** Every tool the run called: the SQL read alone, where it reads. */
     function calledTools(server: WorkaroundServer): string[] {
-      return [
-        ...new Set(
-          server.calls
-            .map((call) => call.name)
-            .filter((name) => name !== 'WriteResource'),
-        ),
-      ];
+      return [...new Set(server.calls.map((call) => call.name))];
     }
 
-    it('route sql: a log in a job log table is read from it, in line order, each text built from T100 in E as MESSAGE INTO builds it; the SQL read alone, no RFC', async () => {
+    /** The run's answer, exactly { summary, data }: the summary and the data, asserted. */
+    async function jobsRun(
+      args: JsonObject,
+      server: WorkaroundServer,
+      environment?: RunEnvironment,
+    ): Promise<{ summary: JsonObject; data: JsonObject[] }> {
+      const answer = objectOf(
+        await runScript(code(), args, server, undefined, environment),
+      );
+      assert.deepEqual(Object.keys(answer), ['summary', 'data']);
+      const summary = objectOf(answer.summary);
+      if (summary.unread !== undefined) {
+        assert.equal(Object.keys(summary)[0], 'unread', 'unread comes first');
+      }
+      return { summary, data: objectsOf(answer.data) };
+    }
+
+    it('route sql: a log in a job log table is read from it, in line order, each text built from T100 in E as MESSAGE INTO builds it; the SQL read alone, no RFC, no resource', async () => {
       const server = new WorkaroundServer(
         set,
         undefined,
@@ -1815,20 +1879,20 @@ for (const set of SETS) {
       const rfc = fakeRfc(['BAPI_XBP_JOB_JOBLOG_READ'], () => ({
         outputs: {},
       }));
-      const answer = objectOf(
-        await runStored(
-          code(),
-          { action: 'log', name: 'ZBENCH_BTCTEST' },
-          server,
-          undefined,
-          {
-            rfc,
-          },
-        ),
+      const { summary, data } = await jobsRun(
+        { action: 'log', name: 'ZBENCH_BTCTEST' },
+        server,
+        { rfc },
       );
-      assert.deepEqual(answer.jobs, [IN_TABLE_ANSWERED]);
-      assert.equal(answer.route, 'sql');
-      assert.equal(answer.language, 'E');
+      assert.deepEqual(data, [IN_TABLE_ANSWERED]);
+      assert.deepEqual(summary, {
+        action: 'log',
+        jobs: 1,
+        statuses: { finished: 1 },
+        lines: 4,
+        language: 'E',
+        routes: [JOBS_BY_SQL(1), LOGS_BY_SQL(1)],
+      });
       const read = server.statements.find((each) =>
         each.includes('FROM tbtcjoblog9'),
       );
@@ -1845,6 +1909,24 @@ for (const set of SETS) {
       assert.ok(texts?.includes("( arbgb = '00' AND msgnr = '516' )"), texts);
       assert.deepEqual(rfc.calls, []);
       assert.deepEqual(calledTools(server), [SQL_TOOL[set]]);
+    });
+
+    it('route sql: log builds its texts in the language asked for', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        tables({ tbtco: [IN_TABLE], tbtcjoblog9: STORED, t100: T100 }),
+      );
+      const { summary } = await jobsRun(
+        { action: 'log', name: 'ZBENCH_BTCTEST', language: 'd' },
+        server,
+      );
+      assert.equal(summary.language, 'D');
+      const texts = server.statements.find((each) =>
+        each.includes('FROM t100'),
+      );
+      assert.ok(texts?.includes("sprsl = 'D'"), texts);
     });
 
     it('route sql: &1 to &4 by number, && an &; a line naming no message is answered blank, as BP_JOBLOG_READ answers it; one T100 lacks keeps its variables', async () => {
@@ -1882,15 +1964,12 @@ for (const set of SETS) {
           t100: T100,
         }),
       );
-      const answer = objectOf(
-        await runStored(
-          code(),
-          { action: 'log', name: 'ZBENCH_BTCTEST' },
-          server,
-        ),
+      const { data } = await jobsRun(
+        { action: 'log', name: 'ZBENCH_BTCTEST' },
+        server,
       );
       const time = '2026-12-21 21:59:46';
-      assert.deepEqual(objectsOf(answer.jobs)[0]?.log, [
+      assert.deepEqual(data[0]?.log, [
         { time, type: 'S', message: 'ZX/001', text: 'B before A, & one: A' },
         {
           time,
@@ -1912,7 +1991,7 @@ for (const set of SETS) {
       ]);
     });
 
-    it('the jobs from TBTCO by pattern, date and status, what LIKE matched beyond it dropped; a trivial log is empty, none named is missing', async () => {
+    it('the jobs from TBTCO by pattern, date and status, what LIKE matched beyond it dropped; a trivial log is empty, and so is one TBTCO names none for', async () => {
       const server = new WorkaroundServer(
         set,
         undefined,
@@ -1925,23 +2004,26 @@ for (const set of SETS) {
           ],
         }),
       );
-      const answer = objectOf(
-        await runStored(
-          code(),
-          { action: 'log', name: 'Z_J*', from: '2026-12-14', status: 'fa' },
-          server,
-        ),
+      const { summary, data } = await jobsRun(
+        { action: 'log', name: 'Z_J*', from: '2026-12-14', status: 'fa' },
+        server,
       );
-      assert.deepEqual(answer.jobs, [
+      assert.deepEqual(data, [
         { ...ANSWERED, ...TRIVIAL },
         {
           ...ANSWERED,
           count: '00000003',
-          missing: 'TBTCO names no job log for it',
+          log: [],
+          empty: 'TBTCO names no job log for it: SAP keeps none',
         },
       ]);
-      assert.equal(answer.route, 'sql');
-      assert.equal(answer.language, undefined);
+      assert.deepEqual(summary, {
+        action: 'log',
+        jobs: 2,
+        statuses: { finished: 2 },
+        lines: 0,
+        routes: [JOBS_BY_SQL(2)],
+      });
       const statement = server.statements[0] ?? '';
       for (const fragment of [
         "jobname LIKE 'Z#_J%' ESCAPE '#'",
@@ -1958,7 +2040,7 @@ for (const set of SETS) {
       );
     });
 
-    it('a log in TemSe is answered with words naming the way to it; no RFC call, even where the XBP module is allowed; the table logs beside it are read', async () => {
+    it('a log in TemSe goes over RFC where BAPI_XBP_JOB_JOBLOG_READ is allowed, the table logs beside it by SQL; per job, the routes named', async () => {
       const server = new WorkaroundServer(
         set,
         undefined,
@@ -1970,77 +2052,129 @@ for (const set of SETS) {
         }),
       );
       const rfc = fakeRfc(['BAPI_XBP_JOB_JOBLOG_READ'], () => ({
-        outputs: { RETURN: { TYPE: '' }, JOB_PROTOCOL_NEW: [] },
+        outputs: { RETURN: { TYPE: '' }, JOB_PROTOCOL_NEW: [PROTOCOL] },
       }));
-      const answer = objectOf(
-        await runStored(
-          code(),
-          { action: 'log', name: 'Z*' },
-          server,
-          undefined,
-          { rfc },
-        ),
+      const { summary, data } = await jobsRun(
+        { action: 'log', name: 'Z*' },
+        server,
+        { rfc },
       );
-      assert.deepEqual(answer.jobs, [
+      assert.deepEqual(data, [
         IN_TABLE_ANSWERED,
-        { ...ANSWERED, missing: TEMSE_WORDS },
+        { ...ANSWERED, log: [PROTOCOL_LINE] },
       ]);
-      assert.equal(answer.route, 'sql');
-      assert.deepEqual(rfc.calls, []);
-      assert.deepEqual(calledTools(server), [SQL_TOOL[set]]);
+      assert.deepEqual(summary.routes, [
+        JOBS_BY_SQL(2),
+        LOGS_BY_SQL(1),
+        LOGS_BY_RFC(1),
+      ]);
+      assert.equal(summary.unread, undefined);
+      assert.deepEqual(
+        rfc.calls.map((call) => call.parameters),
+        [{ ...USER, JOBNAME: 'Z_JOB', JOBCOUNT: '12345678', PROT_NEW: 'X' }],
+      );
     });
 
-    it('a job asked for by name and count that is not there is missing', async () => {
+    it('a log in TemSe without the XBP module is unread, said first with why and how; the table logs beside it are read', async () => {
+      const byTables = tables({
+        tbtco: [IN_TABLE, { ...JOB, JOBLOG: TEMSE_LOG }],
+        tbtcjoblog9: STORED,
+        t100: T100,
+      });
+      for (const [rfc, why, how] of [
+        [
+          undefined,
+          NO_RFC('BAPI_XBP_JOB_JOBLOG_READ'),
+          HOW_NO_RFC('BAPI_XBP_JOB_JOBLOG_READ'),
+        ],
+        [
+          fakeRfc([], () => ({ outputs: {} })),
+          NOT_ALLOWED('BAPI_XBP_JOB_JOBLOG_READ'),
+          HOW_ALLOW('BAPI_XBP_JOB_JOBLOG_READ'),
+        ],
+      ] as const) {
+        const server = new WorkaroundServer(set, undefined, '', byTables);
+        const { summary, data } = await jobsRun(
+          { action: 'log', name: 'Z*' },
+          server,
+          rfc === undefined ? undefined : { rfc },
+        );
+        assert.deepEqual(data, [
+          IN_TABLE_ANSWERED,
+          { ...ANSWERED, log_unread: `${TEMSE_WORDS}; ${why}` },
+        ]);
+        assert.deepEqual(summary.unread, [
+          {
+            what: 'the log',
+            jobs: ['Z_JOB 12345678'],
+            why: `${TEMSE_WORDS}; ${why}`,
+            how,
+          },
+        ]);
+        assert.deepEqual(summary.routes, [JOBS_BY_SQL(2), LOGS_BY_SQL(1)]);
+        assert.deepEqual(rfc?.calls ?? [], []);
+        assert.deepEqual(calledTools(server), [SQL_TOOL[set]]);
+      }
+    });
+
+    it('a job asked for by name and count that is not there is absent, with why', async () => {
       const jobs = [
         { name: 'ZGONE', count: '00000001' },
         { name: 'Z_JOB', count: '12345678' },
       ];
       const server = new WorkaroundServer(set, undefined, '', () => [JOB]);
-      const found = objectOf(
-        await runStored(code(), { action: 'log', jobs }, server),
-      );
-      assert.deepEqual(found.jobs, [
-        { ...ANSWERED, ...TRIVIAL },
-        { name: 'ZGONE', count: '00000001', missing: 'no such job' },
+      const found = await jobsRun({ action: 'log', jobs }, server);
+      assert.deepEqual(found.data, [{ ...ANSWERED, ...TRIVIAL }]);
+      assert.deepEqual(found.summary.absent, [
+        { name: 'ZGONE', count: '00000001', why: 'no such job' },
       ]);
       const none = new WorkaroundServer(set, undefined, '', () => []);
-      const gone = objectOf(
-        await runStored(
-          code(),
-          { action: 'log', jobs: jobs.slice(0, 1), user: 'dev' },
-          none,
-        ),
+      const gone = await jobsRun(
+        { action: 'log', jobs: jobs.slice(0, 1), user: 'dev' },
+        none,
       );
-      assert.deepEqual(gone.jobs, [
+      assert.deepEqual(gone.data, []);
+      assert.deepEqual(gone.summary.absent, [
         {
           name: 'ZGONE',
           count: '00000001',
-          missing: 'no such job that meets the other conditions',
+          why: 'no such job that meets the other conditions',
         },
       ]);
     });
 
-    it('a job log table the SQL read refuses leaves its jobs missing with the words; a table holding no line of a job says so; T100 refused leaves each text unread with the words', async () => {
-      const answerOf = async (server: WorkaroundServer) =>
-        objectOf(
-          await runStored(
-            code(),
-            { action: 'log', name: 'ZBENCH_BTCTEST' },
-            server,
-          ),
+    it('a job log table the SQL read refuses leaves its logs unread with the words, or reads them over RFC where allowed; a table holding no line of a job says so; T100 refused leaves each text unread with the words', async () => {
+      const onlyJobs = () =>
+        new ReplyingServer(set, '', (statement) =>
+          statement.includes('FROM tbtco')
+            ? ok({ rows: [IN_TABLE], total_rows: 1 })
+            : refused('not served'),
         );
-      const onlyJobs = new ReplyingServer(set, '', (statement) =>
-        statement.includes('FROM tbtco')
-          ? ok({ rows: [IN_TABLE], total_rows: 1 })
-          : refused('not served'),
+      const refusedTable = await jobsRun(
+        { action: 'log', name: 'ZBENCH_BTCTEST' },
+        onlyJobs(),
       );
-      const missing = String(
-        objectsOf((await answerOf(onlyJobs)).jobs)[0]?.missing,
-      );
+      const why = String(refusedTable.data[0]?.log_unread);
       assert.ok(
-        missing.startsWith('the job logs (TBTCJOBLOG9): the read was refused:'),
-        missing,
+        why.startsWith('the job logs (TBTCJOBLOG9): the read was refused:') &&
+          why.endsWith(NO_RFC('BAPI_XBP_JOB_JOBLOG_READ')),
+        why,
       );
+      assert.equal(objectsOf(refusedTable.summary.unread)[0]?.why, why);
+      const rfc = fakeRfc(['BAPI_XBP_JOB_JOBLOG_READ'], () => ({
+        outputs: { RETURN: { TYPE: '' }, JOB_PROTOCOL_NEW: [PROTOCOL] },
+      }));
+      const overRfc = await jobsRun(
+        { action: 'log', name: 'ZBENCH_BTCTEST' },
+        onlyJobs(),
+        { rfc },
+      );
+      assert.deepEqual(overRfc.data[0]?.log, [PROTOCOL_LINE]);
+      assert.equal(overRfc.summary.unread, undefined);
+      assert.deepEqual(overRfc.summary.routes, [
+        JOBS_BY_SQL(1),
+        LOGS_BY_RFC(1),
+      ]);
       const emptyTable = new WorkaroundServer(
         set,
         undefined,
@@ -2048,8 +2182,9 @@ for (const set of SETS) {
         tables({ tbtco: [IN_TABLE], tbtcjoblog9: [] }),
       );
       assert.equal(
-        objectsOf((await answerOf(emptyTable)).jobs)[0]?.missing,
-        'TBTCO names TBTCJOBLOG9 for its log, which holds no line of it',
+        (await jobsRun({ action: 'log', name: 'ZBENCH_BTCTEST' }, emptyTable))
+          .data[0]?.log_unread,
+        `TBTCO names TBTCJOBLOG9 for its log, which holds no line of it; ${NO_RFC('BAPI_XBP_JOB_JOBLOG_READ')}`,
       );
       const noTexts = new ReplyingServer(set, '', (statement) =>
         statement.includes('FROM t100')
@@ -2062,7 +2197,8 @@ for (const set of SETS) {
             }),
       );
       const line = objectsOf(
-        objectsOf((await answerOf(noTexts)).jobs)[0]?.log,
+        (await jobsRun({ action: 'log', name: 'ZBENCH_BTCTEST' }, noTexts))
+          .data[0]?.log,
       )[0];
       assert.equal(line?.text, '');
       assert.ok(
@@ -2073,163 +2209,63 @@ for (const set of SETS) {
       );
     });
 
-    it('without the SQL read it says so, naming the parameter, and reads nothing else', async () => {
-      const server = new WorkaroundServer(set, undefined, '', undefined);
-      const rfc = fakeRfc(['BAPI_XBP_JOB_JOBLOG_READ'], () => ({
-        outputs: {},
-      }));
-      await assert.rejects(
-        runStored(
-          code(),
-          { action: 'log', name: 'Z_JOB*' },
-          server,
-          undefined,
-          { rfc },
-        ),
-        (error: Error) =>
-          error.message.includes('--enable-data-tools') &&
-          error.message.includes('the jobs (TBTCO)'),
-      );
-      assert.deepEqual(calledTools(server), [SQL_TOOL[set]]);
-      assert.deepEqual(rfc.calls, []);
+    it('without the SQL read and without the XBP modules it says so, naming the parameter, and reads nothing else', async () => {
+      const cases: ReadonlyArray<readonly [JsonObject, string[]]> = [
+        [{ action: 'log', name: 'Z_JOB*' }, ['BAPI_XBP_JOB_JOBLOG_READ']],
+        [{ action: 'list', name: 'Z_JOB' }, ['BAPI_XBP_JOB_JOBLOG_READ']],
+        [{ action: 'log', jobs: [{ name: 'Z_JOB', count: '12345678' }] }, []],
+      ];
+      for (const [args, modules] of cases) {
+        const server = new WorkaroundServer(set, undefined, '', undefined);
+        const rfc = fakeRfc(modules, () => ({ outputs: {} }));
+        await assert.rejects(
+          jobsRun(args, server, { rfc }),
+          (error: Error) =>
+            error.message.includes('--enable-data-tools') &&
+            error.message.includes('the jobs (TBTCO)'),
+        );
+        assert.deepEqual(calledTools(server), [SQL_TOOL[set]]);
+        assert.deepEqual(rfc.calls, []);
+      }
     });
 
-    /** `count` jobs as TBTCO rows with their logs in TBTCJOBLOG0, job 2's line `long` characters long. */
-    function manyJobs(count: number, long: number) {
+    it('a broad list answers every job in data, one table: no resource is written, the statuses counted', async () => {
       const rows: JsonObject[] = [];
-      const lines: JsonObject[] = [];
-      for (let at = 0; at < count; at += 1) {
-        const number = String(at + 1).padStart(8, '0');
-        rows.push({ ...JOB, JOBCOUNT: number, JOBLOG: 'DB0 x' });
-        lines.push({
-          JOBNAME: 'Z_JOB',
-          JOBCOUNT: number,
-          LINENUMBER: 1,
-          ENTERDATE: '20261214',
-          ENTERTIME: '101010',
-          MSGID: '00',
-          MSGNO: '516',
-          MSGTYPE: 'S',
-          MSGV1: at === 1 ? 'x'.repeat(long) : `line of job ${number}`,
+      for (let at = 0; at < 300; at += 1) {
+        rows.push({
+          ...JOB,
+          JOBCOUNT: String(at + 1).padStart(8, '0'),
+          STATUS: at % 3 === 0 ? 'A' : 'F',
         });
       }
-      return tables({
-        tbtco: rows,
-        tbtcjoblog0: lines,
-        t100: [{ ARBGB: '00', MSGNR: '516', TEXT: '&' }],
+      const server = new WorkaroundServer(set, undefined, '', () => rows);
+      const { summary, data } = await jobsRun(
+        { action: 'list', name: 'Z_JOB' },
+        server,
+      );
+      assert.equal(data.length, 300);
+      assert.deepEqual(data[1], { ...ANSWERED, count: '00000002' });
+      assert.deepEqual(summary, {
+        action: 'list',
+        jobs: 300,
+        statuses: { cancelled: 100, finished: 200 },
+        routes: [JOBS_BY_SQL(300)],
       });
-    }
-
-    it('a broad read is stored job by job: each job a resource of its own, the index lists them in order; a job the store refuses alone is named with its words, the rest stored', async () => {
-      const server = new BoundedStoreServer(set, '', manyJobs(3, 3000), 2000);
-      const answer = objectOf(
-        await runScript(
-          code(),
-          { action: 'log', name: 'Z_JOB', from: '2026-12-14' },
-          server,
-        ),
-      );
-      assert.deepEqual(answer.counts, { jobs: 3 });
-      assert.equal(answer.stored, 2);
-      assert.deepEqual(answer.refused, [
-        { of: 'jobs', unit: 'job Z_JOB 00000002', refused: TOO_LARGE_WORDS },
-      ]);
-      assert.equal(answer.route, 'sql');
-      const parts = objectsOf(answer.resources);
-      assert.equal(parts.length, 1);
-      const index = objectOf(storedJson(server, parts[0]?.uri));
-      assert.equal(index.script, 'background-jobs');
-      assert.equal(index.route, 'sql');
-      const units = objectsOf(index.units);
-      assert.deepEqual(
-        units.map((unit) => unit.unit),
-        ['job Z_JOB 00000001', 'job Z_JOB 00000002', 'job Z_JOB 00000003'],
-      );
-      assert.equal(units[1]?.refused, TOO_LARGE_WORDS);
-      assert.equal(units[1]?.uri, undefined);
-      for (const at of [0, 2]) {
-        const unit = units[at];
-        assert.ok(unit !== undefined);
-        assert.equal(
-          unit.holds,
-          `job Z_JOB 0000000${at + 1}, finished, started 2026-12-14 10:10:10: 1 log lines`,
-        );
-        const job = objectOf(storedJson(server, unit.uri));
-        assert.equal(job.count, `0000000${at + 1}`);
-        assert.deepEqual(job.log, [
-          {
-            time: '2026-12-14 10:10:10',
-            type: 'S',
-            message: '00/516',
-            text: `line of job 0000000${at + 1}`,
-          },
-        ]);
-      }
-      // Every resource says what it holds; a unit's description is its line.
-      const described = [...server.resources.values()].map(
-        (resource) => resource.description,
-      );
-      assert.ok(
-        described.includes(
-          'background-jobs / job Z_JOB 00000001, finished, started 2026-12-14 10:10:10: 1 log lines',
-        ),
-      );
-    });
-
-    it('an index the store refuses whole is stored in halves until each part is taken: every part listed, the jobs in order', async () => {
-      const server = new BoundedStoreServer(set, '', manyJobs(8, 10), 900);
-      const answer = objectOf(
-        await runScript(code(), { action: 'log', name: 'Z_JOB' }, server),
-      );
-      assert.equal(answer.stored, 8);
-      assert.equal(answer.refused, undefined);
-      const parts = objectsOf(answer.resources);
-      assert.ok(parts.length > 1, `${parts.length} parts`);
-      const next = objectsOf(answer.next);
-      assert.deepEqual(
-        next.map((step) => step.read),
-        parts.map((part) => part.uri),
-      );
-      let expected = 1;
-      for (const part of parts) {
-        const index = objectOf(storedJson(server, part.uri));
-        assert.equal(index.first, expected);
-        expected = Number(index.last) + 1;
-        assert.equal(
-          part.holds,
-          `the index of background-jobs's result, units ${index.first} to ${index.last}: each unit with what it holds and the URI of its resource, or why the store refused it`,
-        );
-      }
-      assert.equal(expected, 9);
-      const result = rebuilt(server, answer);
-      assert.deepEqual(
-        objectsOf(result.jobs).map((job) => job.count),
-        [1, 2, 3, 4, 5, 6, 7, 8].map((at) => String(at).padStart(8, '0')),
-      );
-    });
-
-    it('a store refusal other than its bound fails the run', async () => {
-      const server = new BoundedStoreServer(
-        set,
-        '',
-        manyJobs(2, 10),
-        1e9,
-        true,
-      );
-      await assert.rejects(
-        runScript(code(), { action: 'log', name: 'Z_JOB' }, server),
-        /WriteResource: .*resource_store_unavailable/,
-      );
+      assert.deepEqual(calledTools(server), [SQL_TOOL[set]]);
     });
 
     it('no job found answers none; what it cannot take is refused before any call', async () => {
       const none = new WorkaroundServer(set, undefined, '', () => []);
-      assert.deepEqual(
-        answerObject(
-          await runStored(code(), { action: 'log', name: 'ZNONE*' }, none),
-        ),
-        { jobs: [], route: 'sql', action: 'log' },
-      );
+      assert.deepEqual(await jobsRun({ action: 'log', name: 'ZNONE*' }, none), {
+        summary: {
+          action: 'log',
+          jobs: 0,
+          statuses: {},
+          lines: 0,
+          routes: [],
+        },
+        data: [],
+      });
       const refusals: Array<[JsonObject, RegExp]> = [
         [{ action: 'run' }, /action must be one of list, log, read/],
         [{ action: 'status' }, /status: give jobs/],
@@ -2249,11 +2285,12 @@ for (const set of SETS) {
         [{ name: "Z' OR 'X" }, /name must be/],
         [{ name: 'Z', status: 'Q' }, /status holds/],
         [{ name: 'Z', from: '14.12.2026' }, /from must be a date/],
+        [{ name: 'Z', language: 'DE' }, /language must be at most 1/],
       ];
       for (const [args, words] of refusals) {
         const server = new WorkaroundServer(set, undefined, '', () => []);
         await assert.rejects(
-          runStored(code(), { action: 'log', ...args }, server),
+          runScript(code(), { action: 'log', ...args }, server),
           words,
         );
         assert.deepEqual(server.calls, []);
@@ -2289,7 +2326,7 @@ for (const set of SETS) {
       'Not logged on in interface XBP (function BAPI_XBP_JOB_STATUS_GET)',
     );
     const USER = { EXTERNAL_USER_NAME: 'MCP-ABAP-ADT' };
-    /** A job's header as BAPI_XBP_JOB_SELECT answers it in JOB_HEAD (BAPIXMJOB); SELECTED_JOBS holds its name and count alone. */
+    /** A job's header as BAPI_XBP_JOB_SELECT answers it in JOB_HEAD (BAPIXMJOB, which holds AUTHCKMAN, the job's client); SELECTED_JOBS holds its name and count alone. */
     const SELECTED = {
       JOBNAME: 'Z_JOB',
       JOBCOUNT: '12345678',
@@ -2312,12 +2349,18 @@ for (const set of SETS) {
       MSGV2: '12345678',
       TEXT: 'Job Z_JOB 12345678 started',
     };
+    const PROTOCOL_LINE = {
+      time: '2026-12-21 21:59:46',
+      type: 'S',
+      message: '00/516',
+      text: 'Job Z_JOB 12345678 started',
+    };
 
     /** The calls of `rfc`, each its module. */
     const modulesOf = (rfc: FakeRfc) => rfc.calls.map((call) => call.module);
 
-    it('route rfc: list selects with BAPI_XBP_JOB_SELECT by pattern, dates, user and status, as the external user; no SQL read', async () => {
-      const server = new WorkaroundServer(set, undefined, '', () => [JOB]);
+    it('route rfc: without the SQL read, list selects with BAPI_XBP_JOB_SELECT by pattern, dates, user and status, as the external user, the client from JOB_HEAD', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
       const rfc = fakeRfc(XBP_ALL, () => ({
         outputs: {
           ...OK,
@@ -2328,25 +2371,27 @@ for (const set of SETS) {
           JOB_HEAD: [SELECTED, { ...SELECTED, JOBNAME: 'ZXJOB' }],
         },
       }));
-      const answer = objectOf(
-        await runStored(
-          code(),
-          {
-            action: 'list',
-            name: 'Z_J*',
-            from: '2026-12-14',
-            to: '2026-12-15',
-            user: 'dev',
-            status: 'fa',
-          },
-          server,
-          undefined,
-          { rfc },
-        ),
+      const { summary, data } = await jobsRun(
+        {
+          action: 'list',
+          name: 'Z_J*',
+          from: '2026-12-14',
+          to: '2026-12-15',
+          user: 'dev',
+          status: 'fa',
+        },
+        server,
+        { rfc },
       );
-      assert.deepEqual(answer.jobs, [ANSWERED]);
-      assert.equal(answer.route, 'rfc');
-      assert.equal(answer.action, 'list');
+      assert.deepEqual(data, [ANSWERED]);
+      assert.deepEqual(summary, {
+        action: 'list',
+        jobs: 1,
+        statuses: { finished: 1 },
+        routes: [
+          { route: 'rfc', gave: 'the jobs (BAPI_XBP_JOB_SELECT)', jobs: 1 },
+        ],
+      });
       assert.deepEqual(rfc.calls, [
         {
           module: 'BAPI_XBP_JOB_SELECT',
@@ -2368,74 +2413,80 @@ for (const set of SETS) {
           },
         },
       ]);
-      assert.deepEqual(calledTools(server), []);
+      assert.deepEqual(calledTools(server), [SQL_TOOL[set]]);
     });
 
-    it('route sql: list without the XBP module reads TBTCO alone, no log', async () => {
-      const server = new WorkaroundServer(
-        set,
-        undefined,
-        '',
-        tables({ tbtco: [IN_TABLE] }),
-      );
-      const rfc = fakeRfc(['BAPI_XBP_JOB_JOBLOG_READ'], () => ({
-        outputs: OK,
-      }));
-      const answer = objectOf(
-        await runStored(
-          code(),
-          { action: 'list', name: 'ZBENCH*' },
-          server,
+    it('route sql first: with the SQL read served, list and log read the tables and call no XBP module, every one allowed', async () => {
+      for (const action of ['list', 'log']) {
+        const server = new WorkaroundServer(
+          set,
           undefined,
+          '',
+          tables({ tbtco: [IN_TABLE], tbtcjoblog9: STORED, t100: T100 }),
+        );
+        const rfc = fakeRfc(XBP_ALL, () => ({ outputs: OK }));
+        const { summary, data } = await jobsRun(
+          { action, jobs: [{ name: 'ZBENCH_BTCTEST', count: '21594500' }] },
+          server,
           { rfc },
-        ),
-      );
-      assert.deepEqual(answer.jobs, [
-        { ...ANSWERED, name: 'ZBENCH_BTCTEST', count: '21594500' },
-      ]);
-      assert.equal(answer.route, 'sql');
-      assert.ok(server.statements.every((each) => each.includes('FROM tbtco')));
-      assert.deepEqual(rfc.calls, []);
+        );
+        assert.equal(data[0]?.client, '100');
+        assert.ok(
+          objectsOf(summary.routes).every((route) => route.route === 'sql'),
+          JSON.stringify(summary.routes),
+        );
+        assert.deepEqual(rfc.calls, []);
+      }
     });
 
-    it('route rfc: log reads each named job with BAPI_XBP_JOB_JOBLOG_READ, TemSe or not, SAP texts as given; a refused log is missing with SAP words', async () => {
-      const server = new WorkaroundServer(set, undefined, '', () => []);
+    it('route rfc: without the SQL read, log of named jobs selects each by name and count, then reads each log, SAP texts as given; a refused log is unread with SAP words', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
       const rfc = fakeRfc(
-        ['BAPI_XBP_JOB_JOBLOG_READ'],
-        (_module, parameters) => ({
-          outputs:
-            parameters.JOBNAME === 'Z_JOB'
-              ? {
-                  ...OK,
-                  JOB_PROTOCOL_NEW: [
-                    PROTOCOL,
-                    { ...PROTOCOL, MSGID: '', MSGTYPE: '', TEXT: '' },
-                  ],
-                }
-              : SAP_SAYS('XM', '033', 'Job ZGONE 00000001 does not exist'),
-        }),
+        ['BAPI_XBP_JOB_SELECT', 'BAPI_XBP_JOB_JOBLOG_READ'],
+        (module, parameters) => {
+          if (module === 'BAPI_XBP_JOB_SELECT') {
+            const asked = objectOf(parameters.JOB_SELECT_PARAM);
+            return {
+              outputs:
+                asked.JOBNAME === 'Z_JOB'
+                  ? { ...OK, JOB_HEAD: [SELECTED] }
+                  : {
+                      ...SAP_SAYS('XM', '001', 'No jobs found'),
+                      JOB_HEAD: [],
+                    },
+            };
+          }
+          return {
+            outputs:
+              parameters.JOBNAME === 'Z_JOB'
+                ? {
+                    ...OK,
+                    JOB_PROTOCOL_NEW: [
+                      PROTOCOL,
+                      { ...PROTOCOL, MSGID: '', MSGTYPE: '', TEXT: '' },
+                    ],
+                  }
+                : SAP_SAYS('XM', '033', 'Job Z_TWO 00000002 does not exist'),
+          };
+        },
       );
-      const jobs = [
-        { name: 'Z_JOB', count: '12345678' },
-        { name: 'ZGONE', count: '00000001' },
-      ];
-      const answer = objectOf(
-        await runStored(code(), { action: 'log', jobs }, server, undefined, {
-          rfc,
-        }),
+      const { summary, data } = await jobsRun(
+        {
+          action: 'log',
+          jobs: [
+            { name: 'Z_JOB', count: '12345678' },
+            { name: 'ZGONE', count: '00000001' },
+          ],
+        },
+        server,
+        { rfc },
       );
       const time = '2026-12-21 21:59:46';
-      assert.deepEqual(answer.jobs, [
+      assert.deepEqual(data, [
         {
-          name: 'Z_JOB',
-          count: '12345678',
+          ...ANSWERED,
           log: [
-            {
-              time,
-              type: 'S',
-              message: '00/516',
-              text: 'Job Z_JOB 12345678 started',
-            },
+            PROTOCOL_LINE,
             {
               time,
               type: '',
@@ -2447,59 +2498,81 @@ for (const set of SETS) {
             },
           ],
         },
-        {
-          name: 'ZGONE',
-          count: '00000001',
-          missing:
-            'BAPI_XBP_JOB_JOBLOG_READ: Job ZGONE 00000001 does not exist (XM/033)',
-        },
       ]);
-      assert.equal(answer.route, 'rfc');
-      assert.equal(answer.language, undefined);
-      assert.deepEqual(
-        rfc.calls.map((call) => call.parameters),
-        [
-          { ...USER, JOBNAME: 'Z_JOB', JOBCOUNT: '12345678', PROT_NEW: 'X' },
-          { ...USER, JOBNAME: 'ZGONE', JOBCOUNT: '00000001', PROT_NEW: 'X' },
-        ],
-      );
-      assert.deepEqual(calledTools(server), []);
-    });
-
-    it('route rfc: log by pattern selects first, then reads each log', async () => {
-      const server = new WorkaroundServer(set, undefined, '', () => []);
-      const rfc = fakeRfc(
-        ['BAPI_XBP_JOB_SELECT', 'BAPI_XBP_JOB_JOBLOG_READ'],
-        (module) => ({
-          outputs:
-            module === 'BAPI_XBP_JOB_SELECT'
-              ? {
-                  ...OK,
-                  SELECTED_JOBS: [{ JOBNAME: 'Z_JOB', JOBCOUNT: '12345678' }],
-                  JOB_HEAD: [SELECTED],
-                }
-              : { ...OK, JOB_PROTOCOL_NEW: [PROTOCOL] },
-        }),
-      );
-      const answer = objectOf(
-        await runStored(
-          code(),
-          { action: 'log', name: 'Z_JOB' },
-          server,
-          undefined,
-          { rfc },
-        ),
-      );
-      assert.deepEqual(objectsOf(answer.jobs)[0]?.name, 'Z_JOB');
-      assert.equal(objectsOf(objectsOf(answer.jobs)[0]?.log).length, 1);
+      assert.deepEqual(summary.absent, [
+        { name: 'ZGONE', count: '00000001', why: 'no such job' },
+      ]);
+      assert.deepEqual(summary.routes, [
+        { route: 'rfc', gave: 'the jobs (BAPI_XBP_JOB_SELECT)', jobs: 1 },
+        LOGS_BY_RFC(1),
+      ]);
+      assert.equal(summary.language, undefined);
       assert.deepEqual(modulesOf(rfc), [
+        'BAPI_XBP_JOB_SELECT',
         'BAPI_XBP_JOB_SELECT',
         'BAPI_XBP_JOB_JOBLOG_READ',
       ]);
+      assert.deepEqual(rfc.calls[2]?.parameters, {
+        ...USER,
+        JOBNAME: 'Z_JOB',
+        JOBCOUNT: '12345678',
+        PROT_NEW: 'X',
+      });
     });
 
-    it('a selection SAP answers with no job is no job; one asked for by name and count is missing', async () => {
-      const server = new WorkaroundServer(set, undefined, '', () => []);
+    it('route rfc: without the SQL read and without BAPI_XBP_JOB_SELECT, log of named jobs reads each log and names the header unread, first, with why and how', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      const rfc = fakeRfc(
+        ['BAPI_XBP_JOB_JOBLOG_READ'],
+        (_module, parameters) => ({
+          outputs:
+            parameters.JOBNAME === 'Z_JOB'
+              ? { ...OK, JOB_PROTOCOL_NEW: [PROTOCOL] }
+              : SAP_SAYS('XM', '033', 'Job ZGONE 00000001 does not exist'),
+        }),
+      );
+      const { summary, data } = await jobsRun(
+        {
+          action: 'log',
+          jobs: [
+            { name: 'Z_JOB', count: '12345678' },
+            { name: 'ZGONE', count: '00000001' },
+          ],
+        },
+        server,
+        { rfc },
+      );
+      const refusedLog =
+        'BAPI_XBP_JOB_JOBLOG_READ: Job ZGONE 00000001 does not exist (XM/033)';
+      assert.deepEqual(data, [
+        { name: 'Z_JOB', count: '12345678', log: [PROTOCOL_LINE] },
+        { name: 'ZGONE', count: '00000001', log_unread: refusedLog },
+      ]);
+      const unread = objectsOf(summary.unread);
+      assert.equal(
+        unread[0]?.what,
+        'the status, start, end, scheduling user and client',
+      );
+      assert.deepEqual(unread[0]?.jobs, ['Z_JOB 12345678', 'ZGONE 00000001']);
+      assert.ok(
+        String(unread[0]?.why).includes(NOT_ALLOWED('BAPI_XBP_JOB_SELECT')),
+        String(unread[0]?.why),
+      );
+      assert.equal(
+        unread[0]?.how,
+        `start the server with --enable-data-tools, or ${HOW_ALLOW('BAPI_XBP_JOB_SELECT')}`,
+      );
+      assert.deepEqual(unread[1], {
+        what: 'the log',
+        jobs: ['ZGONE 00000001'],
+        why: refusedLog,
+      });
+      assert.equal(summary.statuses, undefined);
+      assert.deepEqual(summary.routes, [LOGS_BY_RFC(1)]);
+    });
+
+    it('a selection SAP answers with no job is no job; one asked for by name and count is absent', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
       const rfc = fakeRfc(['BAPI_XBP_JOB_SELECT'], () => ({
         outputs: {
           ...SAP_SAYS('XM', '001', 'No jobs found'),
@@ -2507,22 +2580,19 @@ for (const set of SETS) {
           JOB_HEAD: [],
         },
       }));
-      const listed = objectOf(
-        await runStored(
-          code(),
-          { action: 'list', jobs: [{ name: 'ZGONE', count: '00000001' }] },
-          server,
-          undefined,
-          { rfc },
-        ),
+      const listed = await jobsRun(
+        { action: 'list', jobs: [{ name: 'ZGONE', count: '00000001' }] },
+        server,
+        { rfc },
       );
-      assert.deepEqual(listed.jobs, [
-        { name: 'ZGONE', count: '00000001', missing: 'no such job' },
+      assert.deepEqual(listed.data, []);
+      assert.deepEqual(listed.summary.absent, [
+        { name: 'ZGONE', count: '00000001', why: 'no such job' },
       ]);
     });
 
-    it('XM/028 with BAPI_XMI_LOGON allowed: the run logs on to XBP 3.0 once, repeats the call, and logs off at its end', async () => {
-      const server = new WorkaroundServer(set, undefined, '', () => []);
+    it('XM/028 with BAPI_XMI_LOGON and BAPI_XMI_LOGOFF allowed: where TBTCO is refused the run logs on to XBP 3.0 once, repeats the call, and logs off at its end', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
       let loggedOn = false;
       const rfc = fakeRfc([...XBP_ALL, ...LOGONS], (module) => {
         if (module === 'BAPI_XMI_LOGON') {
@@ -2536,20 +2606,29 @@ for (const set of SETS) {
         { name: 'Z_JOB', count: '12345678' },
         { name: 'Z_TWO', count: '00000002' },
       ];
-      const answer = objectOf(
-        await runScript(code(), { action: 'status', jobs }, server, undefined, {
-          rfc,
-        }),
+      const { summary, data } = await jobsRun(
+        { action: 'status', jobs },
+        server,
+        { rfc },
       );
-      assert.equal(
-        answer.logon,
-        'logged on to XBP 3.0 (BAPI_XMI_LOGON) and off (BAPI_XMI_LOGOFF)',
-      );
-      assert.deepEqual(rebuilt(server, answer), {
+      assert.deepEqual(summary, {
         action: 'status',
-        route: 'rfc',
-        jobs: jobs.map((job) => ({ ...job, status: 'finished' })),
+        jobs: 2,
+        statuses: { finished: 2 },
+        routes: [
+          {
+            route: 'rfc-read',
+            gave: 'the status (BAPI_XBP_JOB_STATUS_GET)',
+            jobs: 2,
+          },
+        ],
+        logon:
+          'logged on to XBP 3.0 (BAPI_XMI_LOGON) and off (BAPI_XMI_LOGOFF)',
       });
+      assert.deepEqual(
+        data,
+        jobs.map((job) => ({ ...job, status: 'finished' })),
+      );
       assert.deepEqual(modulesOf(rfc), [
         'BAPI_XBP_JOB_STATUS_GET',
         'BAPI_XMI_LOGON',
@@ -2566,22 +2645,128 @@ for (const set of SETS) {
       assert.deepEqual(rfc.calls[4]?.parameters, { INTERFACE: 'XBP' });
     });
 
-    it('XM/028 without BAPI_XMI_LOGON allowed is the error, naming it; a refused logon is the error with its words', async () => {
-      const server = new WorkaroundServer(set, undefined, '', () => []);
+    it('XM/028 after a logon SAP took: the words say the run logged on and SAP still answers XM/028, naming no module to allow', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      const rfc = fakeRfc([...XBP_ALL, ...LOGONS], (module) => ({
+        outputs:
+          module === 'BAPI_XMI_LOGON' || module === 'BAPI_XMI_LOGOFF'
+            ? OK
+            : NOT_LOGGED_ON,
+      }));
+      const { summary } = await jobsRun(
+        { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+        server,
+        { rfc },
+      );
+      const [entry] = objectsOf(summary.unread);
+      assert.equal(entry?.what, 'the status');
+      assert.ok(
+        String(entry?.why).endsWith(
+          'the run logged on to XBP 3.0 (BAPI_XMI_LOGON), and SAP still answers that it is not logged on',
+        ),
+        String(entry?.why),
+      );
+      assert.ok(!String(entry?.why).includes('allow list'), String(entry?.why));
+      assert.equal(entry?.how, undefined);
+      assert.equal(
+        summary.logon,
+        'logged on to XBP 3.0 (BAPI_XMI_LOGON) and off (BAPI_XMI_LOGOFF)',
+      );
+    });
+
+    it('XM/028: the logoff also follows a failed step', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      let loggedOn = false;
+      const rfc = fakeRfc([...XBP_ALL, ...LOGONS], (module) => {
+        if (module === 'BAPI_XMI_LOGON') {
+          loggedOn = true;
+          return { outputs: OK };
+        }
+        if (module === 'BAPI_XMI_LOGOFF') return { outputs: OK };
+        return {
+          outputs: loggedOn
+            ? SAP_SAYS('XM', '033', 'Job Z_JOB 12345678 does not exist')
+            : NOT_LOGGED_ON,
+        };
+      });
+      await assert.rejects(
+        runScript(
+          code(),
+          { action: 'read', name: 'Z_JOB', count: '12345678' },
+          server,
+          undefined,
+          { rfc },
+        ),
+        (error: Error) =>
+          error.message.includes('(XM/033)') &&
+          error.message.includes(
+            'logged on to XBP 3.0 (BAPI_XMI_LOGON) and off (BAPI_XMI_LOGOFF)',
+          ),
+      );
+      assert.deepEqual(modulesOf(rfc), [
+        'BAPI_XBP_JOB_READ',
+        'BAPI_XMI_LOGON',
+        'BAPI_XBP_JOB_READ',
+        'BAPI_XMI_LOGOFF',
+      ]);
+    });
+
+    it('XM/028 without both logon modules allowed: list, log and status name first that reading jobs needs the XMI logon and the two modules, and log on nowhere; read is the error naming them; a refused logon is the error with its words', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      const NEEDS =
+        'the system has no default XBP logon: reading jobs over XBP needs the XMI logon, and BAPI_XMI_LOGON and BAPI_XMI_LOGOFF are not both on the allow list for this run to log on and off';
+      const HOW_XMI =
+        "BAPI_XMI_LOGON and BAPI_XMI_LOGOFF on the RFC destination's allow list: the system has no default XBP logon, and the run logs on to XBP 3.0 for its reads and off at its end";
+      for (const allowed of [XBP_ALL, [...XBP_ALL, 'BAPI_XMI_LOGON']]) {
+        const listed = fakeRfc(allowed, () => ({ outputs: NOT_LOGGED_ON }));
+        const list = await jobsRun({ action: 'list', name: 'Z*' }, server, {
+          rfc: listed,
+        });
+        assert.deepEqual(list.data, []);
+        const [jobsUnread] = objectsOf(list.summary.unread);
+        assert.equal(jobsUnread?.what, 'the jobs');
+        assert.ok(String(jobsUnread?.why).includes('(XM/028)'));
+        assert.ok(String(jobsUnread?.why).includes(NEEDS));
+        assert.equal(jobsUnread?.how, HOW_XMI);
+        assert.deepEqual(modulesOf(listed), ['BAPI_XBP_JOB_SELECT']);
+
+        const logged = fakeRfc(allowed, () => ({ outputs: NOT_LOGGED_ON }));
+        const log = await jobsRun(
+          { action: 'log', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+          server,
+          { rfc: logged },
+        );
+        assert.equal(objectsOf(log.summary.unread)[0]?.what, 'the jobs');
+        assert.deepEqual(modulesOf(logged), ['BAPI_XBP_JOB_SELECT']);
+
+        const statused = fakeRfc(allowed, () => ({ outputs: NOT_LOGGED_ON }));
+        const status = await jobsRun(
+          { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+          server,
+          { rfc: statused },
+        );
+        assert.deepEqual(status.data, []);
+        const [statusUnread] = objectsOf(status.summary.unread);
+        assert.equal(statusUnread?.what, 'the status');
+        assert.deepEqual(statusUnread?.jobs, ['Z_JOB 12345678']);
+        assert.ok(String(statusUnread?.why).includes(NEEDS));
+        assert.equal(statusUnread?.how, HOW_XMI);
+        assert.equal(status.summary.logon, undefined);
+        assert.deepEqual(modulesOf(statused), ['BAPI_XBP_JOB_STATUS_GET']);
+      }
       const without = fakeRfc(XBP_ALL, () => ({ outputs: NOT_LOGGED_ON }));
       await assert.rejects(
         runScript(
           code(),
-          { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+          { action: 'read', name: 'Z_JOB', count: '12345678' },
           server,
           undefined,
           { rfc: without },
         ),
         (error: Error) =>
-          error.message.includes('(XM/028)') &&
-          error.message.includes('BAPI_XMI_LOGON is not on the allow list'),
+          error.message.includes('(XM/028)') && error.message.includes(NEEDS),
       );
-      assert.deepEqual(modulesOf(without), ['BAPI_XBP_JOB_STATUS_GET']);
+      assert.deepEqual(modulesOf(without), ['BAPI_XBP_JOB_READ']);
       const refusedLogon = fakeRfc([...XBP_ALL, ...LOGONS], (module) => ({
         outputs:
           module === 'BAPI_XMI_LOGON'
@@ -2607,6 +2792,572 @@ for (const set of SETS) {
       ]);
     });
 
+    // ---- RFC_READ_TABLE, where the server serves no SQL read ----
+
+    /** The widths RFC_READ_TABLE gives each field this script reads (DD03L-LENG, as DD03L holds them). */
+    const WIDTHS: Readonly<Record<string, number>> = {
+      JOBNAME: 32,
+      JOBCOUNT: 8,
+      STATUS: 1,
+      STRTDATE: 8,
+      STRTTIME: 6,
+      ENDDATE: 8,
+      ENDTIME: 6,
+      SDLUNAME: 12,
+      AUTHCKMAN: 3,
+      JOBLOG: 20,
+      LINENUMBER: 10,
+      ENTERDATE: 8,
+      ENTERTIME: 6,
+      MSGID: 20,
+      MSGNO: 3,
+      MSGTYPE: 1,
+      MSGV1: 50,
+      MSGV2: 50,
+      MSGV3: 50,
+      MSGV4: 50,
+      ARBGB: 20,
+      MSGNR: 3,
+      TEXT: 73,
+    };
+
+    /**
+     * RFC_READ_TABLE over `byTable`: each row cut into the fields asked for
+     * at their widths, as SAP answers DATA (its trailing blanks dropped) and
+     * FIELDS; every row of the table, whatever the condition, which the
+     * cases assert on instead. Another module answers `other`.
+     */
+    function readTable(
+      byTable: Readonly<Record<string, JsonObject[]>>,
+      other: FakeRfc['answer'] = () => ({ outputs: {} }),
+    ): FakeRfc['answer'] {
+      return (module, parameters) => {
+        if (module !== 'RFC_READ_TABLE') return other(module, parameters);
+        const table = String(parameters.QUERY_TABLE);
+        const asked = objectsOf(parameters.FIELDS).map((each) =>
+          String(each.FIELDNAME),
+        );
+        const fields: JsonObject[] = [];
+        let offset = 0;
+        for (const name of asked) {
+          const width = WIDTHS[name] ?? 0;
+          fields.push({
+            FIELDNAME: name,
+            OFFSET: String(offset).padStart(6, '0'),
+            LENGTH: String(width).padStart(6, '0'),
+          });
+          offset += width;
+        }
+        const data = (byTable[table] ?? []).map((row) => ({
+          WA: asked
+            .map((name) => {
+              const value = row[name];
+              const text = value === undefined ? '' : String(value);
+              return name === 'LINENUMBER'
+                ? text.padStart(WIDTHS[name] ?? 0)
+                : text.padEnd(WIDTHS[name] ?? 0);
+            })
+            .join('')
+            .trimEnd(),
+        }));
+        return { outputs: { FIELDS: fields, DATA: data } };
+      };
+    }
+
+    /** A server whose SQL read is not served: the tool is not among the run's tools, as an MCP client says it. */
+    class UnservedSqlServer extends WorkaroundServer {
+      constructor(
+        set: SetName,
+        private readonly words: (tool: string) => string,
+      ) {
+        super(set, undefined, '', undefined);
+      }
+
+      override async answer(name: string, args: JsonValue): Promise<McpResult> {
+        if (name !== SQL_TOOL[this.setName]) return super.answer(name, args);
+        this.statements.push(field(args, 'sql_query') ?? '');
+        return refused(this.words(name));
+      }
+    }
+    const TOOL_NOT_FOUND = (tool: string) =>
+      `MCP error -32602: Tool ${tool} not found`;
+    const NO_DATA_PREVIEW = () =>
+      JSON.stringify({
+        message:
+          'Request failed with status 404: POST /sap/bc/adt/datapreview/freestyle?rowNumber=2',
+        origin: 'connection',
+        status: 404,
+        request: {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2',
+        },
+      });
+
+    /** The calls of RFC_READ_TABLE `rfc` took, each its table, fields and condition lines. */
+    function tableReads(
+      rfc: FakeRfc,
+    ): { table: string; fields: string[]; lines: string[] }[] {
+      return rfc.calls
+        .filter((call) => call.module === 'RFC_READ_TABLE')
+        .map((call) => ({
+          table: String(call.parameters.QUERY_TABLE),
+          fields: objectsOf(call.parameters.FIELDS).map((each) =>
+            String(each.FIELDNAME),
+          ),
+          lines: objectsOf(call.parameters.OPTIONS).map((each) =>
+            String(each.TEXT),
+          ),
+        }));
+    }
+
+    it('route rfc-table: where the server serves no SQL read, log reads TBTCO, the job log table and T100 with RFC_READ_TABLE, one table per call, its condition in lines of at most 72, a literal whole on one; the answer as by SQL', async () => {
+      for (const words of [TOOL_NOT_FOUND, NO_DATA_PREVIEW]) {
+        const server = new UnservedSqlServer(set, words);
+        const rfc = fakeRfc(
+          ['RFC_READ_TABLE', ...XBP_ALL],
+          readTable({
+            TBTCO: [IN_TABLE],
+            TBTCJOBLOG9: STORED,
+            T100: T100,
+          }),
+        );
+        const { summary, data } = await jobsRun(
+          {
+            action: 'log',
+            name: 'ZBENCH*',
+            from: '2026-12-01',
+            to: '2026-12-31',
+            user: 'DEV',
+            status: 'FA',
+          },
+          server,
+          { rfc },
+        );
+        assert.deepEqual(data, [IN_TABLE_ANSWERED]);
+        assert.deepEqual(summary, {
+          action: 'log',
+          jobs: 1,
+          statuses: { finished: 1 },
+          lines: 4,
+          language: 'E',
+          routes: [
+            { route: 'rfc-table', gave: 'the jobs (TBTCO)', jobs: 1 },
+            {
+              route: 'rfc-table',
+              gave: 'the logs (TBTCJOBLOG<n>, texts from T100)',
+              jobs: 1,
+            },
+          ],
+        });
+        const reads = tableReads(rfc);
+        assert.deepEqual(
+          reads.map((read) => read.table),
+          ['TBTCO', 'TBTCJOBLOG9', 'T100'],
+        );
+        assert.deepEqual(reads[0]?.fields, [
+          'JOBNAME',
+          'JOBCOUNT',
+          'STATUS',
+          'STRTDATE',
+          'STRTTIME',
+          'ENDDATE',
+          'ENDTIME',
+          'SDLUNAME',
+          'AUTHCKMAN',
+          'JOBLOG',
+        ]);
+        for (const read of reads) {
+          assert.ok(
+            read.fields.reduce((sum, name) => sum + (WIDTHS[name] ?? 0), 0) <=
+              512,
+            read.table,
+          );
+          for (const line of read.lines) assert.ok(line.length <= 72, line);
+          for (const line of read.lines) {
+            assert.equal(
+              line.split("'").length % 2,
+              1,
+              `a literal split: ${line}`,
+            );
+          }
+        }
+        assert.ok((reads[0]?.lines.length ?? 0) > 1);
+        assert.equal(
+          reads[0]?.lines.join(' '),
+          "jobname LIKE 'ZBENCH%' AND strtdate >= '20261201' AND strtdate <= '20261231' AND sdluname = 'DEV' AND status IN ( 'F', 'A' )",
+        );
+        assert.equal(
+          reads[1]?.lines.join(' '),
+          "( jobname = 'ZBENCH_BTCTEST' AND jobcount = '21594500' )",
+        );
+        assert.ok(
+          reads[2]?.lines.join(' ').startsWith("sprsl = 'E' AND ("),
+          reads[2]?.lines.join(' '),
+        );
+        assert.deepEqual(modulesOf(rfc), [
+          'RFC_READ_TABLE',
+          'RFC_READ_TABLE',
+          'RFC_READ_TABLE',
+        ]);
+      }
+    });
+
+    /**
+     * RFC_READ_TABLE of a release whose message variables are 150 wide: a
+     * job log row of more than 512, so the whole field list is refused
+     * DATA_BUFFER_EXCEEDED, as the module raises it; each part answered in
+     * its own order (every other part reversed), `dropped` left out of the
+     * part of `droppedFrom`. Line numbers rendered right-aligned in 10, as
+     * the module renders an INT4.
+     */
+    function wideRelease(
+      byTable: Readonly<Record<string, JsonObject[]>>,
+      dropped?: { field: string; line: number },
+    ): FakeRfc['answer'] {
+      const wide: Readonly<Record<string, number>> = {
+        ...WIDTHS,
+        MSGV1: 150,
+        MSGV2: 150,
+        MSGV3: 150,
+        MSGV4: 150,
+      };
+      let part = 0;
+      return (module, parameters) => {
+        if (module !== 'RFC_READ_TABLE') return { outputs: OK };
+        const table = String(parameters.QUERY_TABLE);
+        const asked = objectsOf(parameters.FIELDS).map((each) =>
+          String(each.FIELDNAME),
+        );
+        const width = asked.reduce((sum, name) => sum + (wide[name] ?? 0), 0);
+        if (width > 512) {
+          return {
+            error: {
+              message: `rfc_call_failed: the function module call failed: ID:AD Type:E Number:559 ${table}512`,
+              reason: 'rfc_call_failed',
+              key: 'DATA_BUFFER_EXCEEDED',
+            },
+          };
+        }
+        const fields: JsonObject[] = [];
+        let offset = 0;
+        for (const name of asked) {
+          fields.push({
+            FIELDNAME: name,
+            OFFSET: String(offset).padStart(6, '0'),
+            LENGTH: String(wide[name] ?? 0).padStart(6, '0'),
+          });
+          offset += wide[name] ?? 0;
+        }
+        part += 1;
+        let rows = [...(byTable[table] ?? [])];
+        if (part % 2 === 0) rows.reverse();
+        if (dropped !== undefined && asked.includes(dropped.field)) {
+          rows = rows.filter((row) => row.LINENUMBER !== dropped.line);
+        }
+        const data = rows.map((row) => ({
+          WA: asked
+            .map((name) => {
+              const text = row[name] === undefined ? '' : String(row[name]);
+              return name === 'LINENUMBER'
+                ? text.padStart(wide[name] ?? 0)
+                : text.padEnd(wide[name] ?? 0);
+            })
+            .join('')
+            .trimEnd(),
+        }));
+        return { outputs: { FIELDS: fields, DATA: data } };
+      };
+    }
+
+    it('route rfc-table: a row RFC_READ_TABLE refuses as wider than 512 is read in parts, each the row key and one field, joined on the key whatever order each part answers; line 1000 sorts after 999', async () => {
+      const many = Array.from({ length: 1001 }, (_, at) => ({
+        ...STORED_LINE,
+        LINENUMBER: at + 1,
+        MSGID: '00',
+        MSGNO: '516',
+        MSGV1: `v${at + 1}`,
+        MSGV2: 'x',
+      }));
+      const rfc = fakeRfc(
+        ['RFC_READ_TABLE'],
+        wideRelease({
+          TBTCO: [IN_TABLE],
+          TBTCJOBLOG9: [...STORED, ...many.slice(4)],
+          T100: T100,
+        }),
+      );
+      const { summary, data } = await jobsRun(
+        { action: 'log', name: 'ZBENCH_BTCTEST' },
+        new UnservedSqlServer(set, TOOL_NOT_FOUND),
+        { rfc },
+      );
+      const job = data[0];
+      const log = objectsOf(job?.log);
+      assert.equal(log.length, 1001);
+      assert.deepEqual(log.slice(0, 4), LINES);
+      assert.deepEqual(log[999], {
+        time: '2026-12-21 21:59:46',
+        type: 'S',
+        message: '00/516',
+        text: 'Job v1000 x started',
+      });
+      assert.equal(log[1000]?.text, 'Job v1001 x started');
+      assert.equal(summary.unread, undefined, JSON.stringify(summary.unread));
+      const reads = tableReads(rfc).filter(
+        (read) => read.table === 'TBTCJOBLOG9',
+      );
+      // The whole list once, refused; then the key and one field per part.
+      assert.equal(reads.length, 1 + 9);
+      for (const read of reads.slice(1)) {
+        assert.deepEqual(read.fields.slice(0, 3), [
+          'JOBNAME',
+          'JOBCOUNT',
+          'LINENUMBER',
+        ]);
+        assert.equal(read.fields.length, 4);
+      }
+    });
+
+    it('route rfc-table: a row one part of a split read lacks is left out and named, first, not answered half read', async () => {
+      const rfc = fakeRfc(
+        ['RFC_READ_TABLE'],
+        wideRelease(
+          { TBTCO: [IN_TABLE], TBTCJOBLOG9: STORED, T100: T100 },
+          { field: 'MSGV1', line: 2 },
+        ),
+      );
+      const { summary, data } = await jobsRun(
+        { action: 'log', name: 'ZBENCH_BTCTEST' },
+        new UnservedSqlServer(set, TOOL_NOT_FOUND),
+        { rfc },
+      );
+      const log = objectsOf(data[0]?.log);
+      assert.deepEqual(
+        log.map((line) => line.message),
+        ['00/516', 'BT/645', '00/517'],
+      );
+      const [entry] = objectsOf(summary.unread);
+      assert.equal(entry?.what, 'part of the log lines or their texts');
+      assert.equal(
+        entry?.why,
+        'the job logs (TBTCJOBLOG9): 1 row was missing from a part of the read, split for RFC_READ_TABLE, and was left out: the table changed between the parts',
+      );
+    });
+
+    it('route rfc-table: the condition lines hold at most 72, a line of exactly 72 among them, and a literal with blanks stays whole on one line; joined they are the condition', async () => {
+      let exactly = 0;
+      for (let length = 1; length <= 32; length += 1) {
+        const name = `Z JOB ${'X'.repeat(length)}`.slice(0, 32);
+        const rfc = fakeRfc(['RFC_READ_TABLE'], readTable({ TBTCO: [] }));
+        await jobsRun(
+          {
+            action: 'list',
+            jobs: [
+              { name, count: '12345678' },
+              { name: 'ZOTHER', count: '00000001' },
+            ],
+            user: 'DEV',
+          },
+          new UnservedSqlServer(set, TOOL_NOT_FOUND),
+          { rfc },
+        );
+        const [read] = tableReads(rfc);
+        const lines = read?.lines ?? [];
+        for (const line of lines) assert.ok(line.length <= 72, line);
+        exactly += lines.filter((line) => line.length === 72).length;
+        assert.ok(
+          lines.some((line) => line.includes(`'${name}'`)),
+          JSON.stringify(lines),
+        );
+        assert.equal(
+          lines.join(' '),
+          `( ( jobname = '${name}' AND jobcount = '12345678' ) OR ( jobname = 'ZOTHER' AND jobcount = '00000001' ) ) AND sdluname = 'DEV'`,
+        );
+      }
+      assert.ok(exactly > 0, 'no line of exactly 72 was built');
+    });
+
+    it('route rfc-table: status reads TBTCO with RFC_READ_TABLE where no SQL read is served, the XBP module uncalled', async () => {
+      const server = new UnservedSqlServer(set, TOOL_NOT_FOUND);
+      const rfc = fakeRfc(
+        ['RFC_READ_TABLE', ...XBP_ALL],
+        readTable({ TBTCO: [{ ...JOB, STATUS: 'A' }] }),
+      );
+      const { summary, data } = await jobsRun(
+        { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(data, [
+        { name: 'Z_JOB', count: '12345678', status: 'cancelled' },
+      ]);
+      assert.deepEqual(summary.routes, [
+        { route: 'rfc-table', gave: 'the status (TBTCO)', jobs: 1 },
+      ]);
+      assert.deepEqual(modulesOf(rfc), ['RFC_READ_TABLE']);
+      assert.deepEqual(tableReads(rfc)[0]?.fields, [
+        'JOBNAME',
+        'JOBCOUNT',
+        'STATUS',
+      ]);
+    });
+
+    it('route rfc-table stands in only where no SQL read is served: a served read refused leaves RFC_READ_TABLE uncalled, the XBP route taking it', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      const rfc = fakeRfc(
+        ['RFC_READ_TABLE', ...XBP_ALL],
+        readTable({}, (module) =>
+          module === 'BAPI_XBP_JOB_SELECT'
+            ? { outputs: { ...OK, JOB_HEAD: [SELECTED] } }
+            : { outputs: OK },
+        ),
+      );
+      const { summary } = await jobsRun(
+        { action: 'list', name: 'Z*' },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(summary.routes, [
+        { route: 'rfc', gave: 'the jobs (BAPI_XBP_JOB_SELECT)', jobs: 1 },
+      ]);
+      assert.ok(!modulesOf(rfc).includes('RFC_READ_TABLE'));
+    });
+
+    it('route rfc-table: RFC_READ_TABLE refused falls to the XBP route with its words; without it allowed, the jobs unread name it as the way', async () => {
+      const server = new UnservedSqlServer(set, TOOL_NOT_FOUND);
+      const rfc = fakeRfc(['RFC_READ_TABLE', ...XBP_ALL], (module) =>
+        module === 'RFC_READ_TABLE'
+          ? { error: { message: 'rfc_call_failed: TABLE_NOT_AVAILABLE' } }
+          : { outputs: { ...OK, JOB_HEAD: [SELECTED] } },
+      );
+      const { summary } = await jobsRun(
+        { action: 'list', name: 'Z*' },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(summary.routes, [
+        { route: 'rfc', gave: 'the jobs (BAPI_XBP_JOB_SELECT)', jobs: 1 },
+      ]);
+      assert.deepEqual(modulesOf(rfc), [
+        'RFC_READ_TABLE',
+        'BAPI_XBP_JOB_SELECT',
+      ]);
+
+      const status = fakeRfc([], () => ({ outputs: {} }));
+      const unread = await jobsRun(
+        { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+        new UnservedSqlServer(set, TOOL_NOT_FOUND),
+        { rfc: status },
+      );
+      const [entry] = objectsOf(unread.summary.unread);
+      assert.equal(entry?.what, 'the status');
+      assert.ok(
+        String(entry?.why).includes(
+          `the server serves no SQL read (MCP error -32602: Tool ${SQL_TOOL[set]} not found), and RFC_READ_TABLE is not on the RFC destination's allow list`,
+        ),
+        String(entry?.why),
+      );
+      assert.equal(
+        entry?.how,
+        `RFC_READ_TABLE on the RFC destination's allow list, or ${HOW_ALLOW('BAPI_XBP_JOB_STATUS_GET')}`,
+      );
+      assert.deepEqual(status.calls, []);
+    });
+
+    it('route rfc-table: a log in TemSe goes over RFC, the XMI logon taken where both modules are allowed and ended at the run end', async () => {
+      const server = new UnservedSqlServer(set, NO_DATA_PREVIEW);
+      let loggedOn = false;
+      const rfc = fakeRfc(
+        ['RFC_READ_TABLE', ...XBP_ALL, ...LOGONS],
+        readTable({ TBTCO: [{ ...JOB, JOBLOG: TEMSE_LOG }] }, (module) => {
+          if (module === 'BAPI_XMI_LOGON') {
+            loggedOn = true;
+            return { outputs: OK };
+          }
+          if (module === 'BAPI_XMI_LOGOFF') return { outputs: OK };
+          return {
+            outputs: loggedOn
+              ? { ...OK, JOB_PROTOCOL_NEW: [PROTOCOL] }
+              : NOT_LOGGED_ON,
+          };
+        }),
+      );
+      const { summary, data } = await jobsRun(
+        { action: 'log', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(data, [{ ...ANSWERED, log: [PROTOCOL_LINE] }]);
+      assert.deepEqual(summary.routes, [
+        { route: 'rfc-table', gave: 'the jobs (TBTCO)', jobs: 1 },
+        LOGS_BY_RFC(1),
+      ]);
+      assert.equal(
+        summary.logon,
+        'logged on to XBP 3.0 (BAPI_XMI_LOGON) and off (BAPI_XMI_LOGOFF)',
+      );
+      assert.deepEqual(modulesOf(rfc), [
+        'RFC_READ_TABLE',
+        'BAPI_XBP_JOB_JOBLOG_READ',
+        'BAPI_XMI_LOGON',
+        'BAPI_XBP_JOB_JOBLOG_READ',
+        'BAPI_XMI_LOGOFF',
+      ]);
+    });
+
+    it('status: from TBTCO by the SQL read first, the XBP module uncalled; a job TBTCO lacks is absent; with the table read refused and no XBP module the status is unread, said first', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        tables({ tbtco: [JOB] }),
+      );
+      const rfc = fakeRfc(XBP_ALL, () => ({ outputs: { ...OK, STATUS: 'A' } }));
+      const jobs = [
+        { name: 'Z_JOB', count: '12345678' },
+        { name: 'ZGONE', count: '00000001' },
+      ];
+      const { summary, data } = await jobsRun(
+        { action: 'status', jobs },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(data, [
+        { name: 'Z_JOB', count: '12345678', status: 'finished' },
+      ]);
+      assert.deepEqual(summary, {
+        action: 'status',
+        jobs: 1,
+        statuses: { finished: 1 },
+        absent: [{ name: 'ZGONE', count: '00000001', why: 'no such job' }],
+        routes: [{ route: 'sql', gave: 'the status (TBTCO)', jobs: 1 }],
+      });
+      assert.deepEqual(rfc.calls, []);
+      const read = server.statements[0] ?? '';
+      assert.ok(read.includes('FROM tbtco'), read);
+      assert.ok(
+        read.includes("( jobname = 'ZGONE' AND jobcount = '00000001' )"),
+        read,
+      );
+
+      const refused = new WorkaroundServer(set, undefined, '', undefined);
+      const unread = await jobsRun(
+        { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+        refused,
+      );
+      assert.deepEqual(unread.data, []);
+      const [entry] = objectsOf(unread.summary.unread);
+      assert.equal(entry?.what, 'the status');
+      assert.ok(
+        String(entry?.why).includes(NO_RFC('BAPI_XBP_JOB_STATUS_GET')),
+        String(entry?.why),
+      );
+      assert.equal(
+        entry?.how,
+        `start the server with --enable-data-tools, or ${HOW_NO_RFC('BAPI_XBP_JOB_STATUS_GET')}`,
+      );
+    });
+
     it('read answers the header and the steps as SAP gives them, their empty fields left out', async () => {
       const server = new WorkaroundServer(set, undefined, '', () => []);
       const rfc = fakeRfc(XBP_ALL, () => ({
@@ -2618,29 +3369,44 @@ for (const set of SETS) {
             STATUS: 'F',
             JOBCLASS: '',
             PRDMINS: 0,
+            AUTHCKMAN: '000',
           },
           STEPS: [{ PROGRAM: 'BTCTEST', PARAMETER: '', AUTHCKNAM: 'DEV' }],
         },
       }));
-      const answer = objectOf(
-        await runStored(
-          code(),
+      assert.deepEqual(
+        await jobsRun(
           { action: 'read', name: 'Z_JOB', count: '12345678' },
           server,
-          undefined,
           { rfc },
         ),
-      );
-      assert.deepEqual(answer, {
-        action: 'read',
-        route: 'rfc',
-        definition: {
-          name: 'Z_JOB',
-          count: '12345678',
-          header: { JOBNAME: 'Z_JOB', JOBCOUNT: '12345678', STATUS: 'F' },
-          steps: [{ PROGRAM: 'BTCTEST', AUTHCKNAM: 'DEV' }],
+        {
+          summary: {
+            action: 'read',
+            job: { name: 'Z_JOB', count: '12345678' },
+            steps: 1,
+            routes: [
+              {
+                route: 'rfc-read',
+                gave: 'the header and the steps (BAPI_XBP_JOB_READ)',
+              },
+            ],
+          },
+          data: [
+            {
+              name: 'Z_JOB',
+              count: '12345678',
+              header: {
+                JOBNAME: 'Z_JOB',
+                JOBCOUNT: '12345678',
+                STATUS: 'F',
+                AUTHCKMAN: '000',
+              },
+              steps: [{ PROGRAM: 'BTCTEST', AUTHCKNAM: 'DEV' }],
+            },
+          ],
         },
-      });
+      );
       assert.deepEqual(rfc.calls[0]?.parameters, {
         ...USER,
         JOBNAME: 'Z_JOB',
@@ -2648,7 +3414,7 @@ for (const set of SETS) {
       });
     });
 
-    it('spool reads the plain list of one step, stored as one unit', async () => {
+    it('spool reads the plain list of one step', async () => {
       const server = new WorkaroundServer(set, undefined, '', () => []);
       const rfc = fakeRfc(XBP_ALL, () => ({
         outputs: {
@@ -2656,26 +3422,36 @@ for (const set of SETS) {
           SPOOL_LIST_PLAIN: [{ LINE: 'first   ' }, { LINE: 'second' }],
         },
       }));
-      const answer = objectOf(
-        await runStored(
-          code(),
-          {
-            action: 'spool',
-            name: 'Z_JOB',
-            count: '12345678',
-            step: 1,
-            first_page: 2,
-          },
-          server,
-          undefined,
-          { rfc },
-        ),
+      const { summary, data } = await jobsRun(
+        {
+          action: 'spool',
+          name: 'Z_JOB',
+          count: '12345678',
+          step: 1,
+          first_page: 2,
+        },
+        server,
+        { rfc },
       );
-      assert.deepEqual(answer.spool, {
-        name: 'Z_JOB',
-        count: '12345678',
+      assert.deepEqual(data, [
+        {
+          name: 'Z_JOB',
+          count: '12345678',
+          step: 1,
+          lines: ['first', 'second'],
+        },
+      ]);
+      assert.deepEqual(summary, {
+        action: 'spool',
+        job: { name: 'Z_JOB', count: '12345678' },
         step: 1,
-        lines: ['first', 'second'],
+        lines: 2,
+        routes: [
+          {
+            route: 'rfc-read',
+            gave: 'the spool list (BAPI_XBP_JOB_SPOOLLIST_READ_20)',
+          },
+        ],
       });
       assert.deepEqual(rfc.calls[0]?.parameters, {
         ...USER,
@@ -2726,15 +3502,14 @@ for (const set of SETS) {
                   ? { ...OK, TARGET_JOBCOUNT: '22000002' }
                   : OK,
         }));
-        const answer = objectOf(
-          await runStored(code(), args, server, undefined, {
-            rfc,
-            writes: false,
-          }),
-        );
-        assert.equal(answer.action, args.action);
-        assert.equal(answer.route, 'rfc');
-        assert.equal(typeof answer.done, 'string');
+        const { summary, data } = await jobsRun(args, server, {
+          rfc,
+          writes: false,
+        });
+        assert.equal(summary.action, args.action);
+        assert.equal(objectsOf(summary.routes)[0]?.route, 'rfc-write');
+        assert.equal(typeof summary.done, 'string');
+        assert.deepEqual(data, []);
         assert.equal(modulesOf(rfc)[0], first);
       }
     });
@@ -2742,7 +3517,6 @@ for (const set of SETS) {
     it('without RFC an action other than list and log says what it lacks, and calls nothing', async () => {
       for (const args of [
         { action: 'read', name: 'Z_JOB', count: '12345678' },
-        { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
         { action: 'delete', name: 'Z_JOB', count: '12345678' },
       ] as JsonObject[]) {
         const server = new WorkaroundServer(set, undefined, '', () => [JOB]);
@@ -2766,9 +3540,8 @@ for (const set of SETS) {
               ? { ...OK, STEP_NUMBER: 1 }
               : OK,
       }));
-      const answer = objectOf(
-        await runStored(
-          code(),
+      assert.deepEqual(
+        await jobsRun(
           {
             action: 'create',
             name: 'ZBENCH_XBP_1',
@@ -2780,17 +3553,24 @@ for (const set of SETS) {
             target_server: 'host_NPL_00',
           },
           server,
-          undefined,
           { rfc, writes: true },
         ),
+        {
+          summary: {
+            action: 'create',
+            job: { name: 'ZBENCH_XBP_1', count: '22000001' },
+            step: 1,
+            done: 'created, scheduled: it runs once started',
+            routes: [
+              {
+                route: 'rfc-write',
+                gave: 'the job created (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE)',
+              },
+            ],
+          },
+          data: [],
+        },
       );
-      assert.deepEqual(answer, {
-        action: 'create',
-        route: 'rfc',
-        job: { name: 'ZBENCH_XBP_1', count: '22000001' },
-        step: 1,
-        done: 'created, scheduled: it runs once started',
-      });
       const job = { JOBNAME: 'ZBENCH_XBP_1', JOBCOUNT: '22000001' };
       assert.deepEqual(rfc.calls, [
         {
@@ -2867,50 +3647,52 @@ for (const set of SETS) {
 
     it('start, abort, deschedule, delete and copy call their module with the job; SAP refusing fails the run with its message', async () => {
       const cases: ReadonlyArray<
-        readonly [JsonObject, string, JsonObject, JsonObject]
+        readonly [JsonObject, string, JsonObject, string]
       > = [
         [
           { action: 'start', when: 'immediately' },
           'BAPI_XBP_JOB_START_IMMEDIATELY',
           { TARGET_SERVER: '' },
-          { done: 'started at once' },
+          'started at once',
         ],
         [
           { action: 'start', when: 'asap', target_server: 'host_NPL_00' },
           'BAPI_XBP_JOB_START_ASAP',
           { TARGET_SERVER: 'host_NPL_00' },
-          { done: 'started as soon as possible' },
+          'started as soon as possible',
         ],
-        [{ action: 'abort' }, 'BAPI_XBP_JOB_ABORT', {}, { done: 'cancelled' }],
+        [{ action: 'abort' }, 'BAPI_XBP_JOB_ABORT', {}, 'cancelled'],
         [
           { action: 'deschedule' },
           'BAPI_XBP_DESCHEDULE_JOB',
           {},
-          { done: 'descheduled: released no more, it waits as scheduled' },
+          'descheduled: released no more, it waits as scheduled',
         ],
         [
           { action: 'delete' },
           'BAPI_XBP_JOB_DELETE',
           {},
-          { done: 'deleted, with its log' },
+          'deleted, with its log',
         ],
       ];
       const job = { name: 'Z_JOB', count: '12345678' };
-      for (const [extra, module, parameters, said] of cases) {
+      for (const [extra, module, parameters, done] of cases) {
         const server = new WorkaroundServer(set, undefined, '', () => []);
         const rfc = fakeRfc(XBP_ALL, () => ({ outputs: OK }));
-        const answer = objectOf(
-          await runStored(code(), { ...job, ...extra }, server, undefined, {
-            rfc,
-            writes: true,
-          }),
+        assert.deepEqual(
+          await jobsRun({ ...job, ...extra }, server, { rfc, writes: true }),
+          {
+            summary: {
+              action: extra.action,
+              job,
+              done,
+              routes: [
+                { route: 'rfc-write', gave: `the job ${done} (${module})` },
+              ],
+            },
+            data: [],
+          },
         );
-        assert.deepEqual(answer, {
-          action: extra.action,
-          route: 'rfc',
-          job,
-          ...said,
-        });
         assert.deepEqual(rfc.calls, [
           {
             module,
@@ -2927,22 +3709,25 @@ for (const set of SETS) {
       const copying = fakeRfc(XBP_ALL, () => ({
         outputs: { ...OK, TARGET_JOBCOUNT: '22000002' },
       }));
-      const copied = objectOf(
-        await runStored(
-          code(),
+      assert.deepEqual(
+        await jobsRun(
           { ...job, action: 'copy', target_name: 'ZBENCH_COPY', step: 1 },
           server,
-          undefined,
           { rfc: copying, writes: true },
         ),
+        {
+          summary: {
+            action: 'copy',
+            job,
+            copy: { name: 'ZBENCH_COPY', count: '22000002' },
+            done: 'copied as job ZBENCH_COPY 22000002, scheduled',
+            routes: [
+              { route: 'rfc-write', gave: 'the copy (BAPI_XBP_JOB_COPY)' },
+            ],
+          },
+          data: [],
+        },
       );
-      assert.deepEqual(copied, {
-        action: 'copy',
-        route: 'rfc',
-        job,
-        copy: { name: 'ZBENCH_COPY', count: '22000002' },
-        done: 'copied as job ZBENCH_COPY 22000002, scheduled',
-      });
       assert.deepEqual(copying.calls[0]?.parameters, {
         ...USER,
         SOURCE_JOBNAME: 'Z_JOB',
@@ -4423,150 +5208,1081 @@ for (const set of SETS) {
 for (const set of SETS) {
   describe(`workaround/${set}/read-sapscript-texts.js`, () => {
     const code = () => codeOf(set, 'read-sapscript-texts');
+    const step = STEP[set];
 
-    it('texts named by their full keys: READ_TEXT in the helper class alone, header and lines; no SQL read', async () => {
+    /** A row of STXH as the SQL read answers it. */
+    const HEADER = {
+      TDOBJECT: 'TEXT',
+      TDID: 'ST',
+      TDSPRAS: 'E',
+      TDTITLE: '',
+      TDSTYLE: 'SYSTEM',
+      TDFORM: 'ZFORM',
+      TDFDATE: '20230103',
+      TDFUSER: 'CREATOR',
+      TDLDATE: '20240105',
+      TDLUSER: 'CHANGER',
+      TDTXTLINES: '00002',
+    };
+    const A1 = { ...HEADER, TDNAME: 'Z_A1', TDTITLE: 'A title' };
+    const A2 = { ...HEADER, TDNAME: 'Z_A2', TDTXTLINES: '00001' };
+    /** A1 and A2 as the answer carries their headers. */
+    const A1_HEAD = {
+      object: 'TEXT',
+      name: 'Z_A1',
+      id: 'ST',
+      language: 'E',
+      title: 'A title',
+      style: 'SYSTEM',
+      form: 'ZFORM',
+      created_on: '2023-01-03',
+      created_by: 'CREATOR',
+      changed_on: '2024-01-05',
+      changed_by: 'CHANGER',
+    };
+    const A2_HEAD = { ...A1_HEAD, name: 'Z_A2' };
+    delete (A2_HEAD as Record<string, unknown>).title;
+
+    /** The class-run interface's row of SEOCLASS, on a system a temporary class runs on. */
+    const CLASS_RUN = [{ CLSNAME: 'IF_OO_ADT_CLASSRUN' }];
+
+    /** The header reads of STXH: `rows` for each statement that reads it; SEOCLASS holds `classRun`. */
+    const headers =
+      (rows: JsonObject[], classRun: JsonObject[] = CLASS_RUN) =>
+      (statement: string): JsonObject[] =>
+        statement.startsWith('SELECT tdobject, tdname, tdid, tdspras, tdtitle')
+          ? rows
+          : statement.includes('FROM seoclass')
+            ? classRun
+            : [];
+
+    /** RFC_READ_TEXT's answer: the lines of each text by name, with the module's messages. */
+    const reader =
+      (
+        byName: Readonly<Record<string, readonly [string, string][]>>,
+        messages: JsonObject[] = [],
+      ): FakeRfc['answer'] =>
+      (module, parameters) => {
+        if (module !== 'RFC_READ_TEXT') return { outputs: {} };
+        const lines: JsonObject[] = [];
+        for (const asked of objectsOf(parameters.TEXT_LINES)) {
+          for (const [at, [format, line]] of (
+            byName[String(asked.TDNAME)] ?? []
+          ).entries()) {
+            lines.push({
+              ...asked,
+              COUNTER: String(at + 1).padStart(3, '0'),
+              TDFORMAT: format,
+              TDLINE: line,
+            });
+          }
+        }
+        // Out of order, as the module may answer them.
+        return { outputs: { TEXT_LINES: lines.reverse(), MESSAGES: messages } };
+      };
+
+    /** A run's `{ summary, data }`, asserted to be that shape. */
+    async function textsRun(
+      args: JsonObject,
+      server: WorkaroundServer,
+      environment?: RunEnvironment,
+    ): Promise<{ summary: JsonObject; data: JsonObject[] }> {
+      const answer = objectOf(
+        await runScript(code(), args, server, undefined, environment),
+      );
+      assert.deepEqual(Object.keys(answer).sort(), ['data', 'summary']);
+      return {
+        summary: objectOf(answer.summary),
+        data: objectsOf(answer.data),
+      };
+    }
+
+    /** No call writes a resource of the script's own: the run's handler places the answer. */
+    function storesNothing(server: WorkaroundServer): void {
+      assert.equal(
+        server.calls.some((each) => each.name === 'WriteResource'),
+        false,
+      );
+    }
+
+    const TEXTS = [
+      { object: 'text', name: 'Z_*', id: 'st' },
+      { object: 'TEXT', name: 'ZGONE', id: 'ST', language: 'e' },
+    ];
+
+    it('route sql+rfc: the headers from STXH by one SQL read, the lines by one RFC_READ_TEXT call; a whole key not found absent; no class', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        headers([A2, A1, { ...A1, TDNAME: 'ZXA1' }]),
+      );
+      const rfc = fakeRfc(
+        ['RFC_READ_TEXT'],
+        reader({
+          Z_A1: [
+            ['*', 'line & one'],
+            ['/', ''],
+          ],
+          Z_A2: [['*', 'two']],
+        }),
+      );
+      const { summary, data } = await textsRun({ texts: TEXTS }, server, {
+        temporary: NO_TEMPORARY,
+        rfc,
+      });
+      assert.deepEqual(data, [
+        { ...A1_HEAD, lines: ['*  line & one', '/'] },
+        { ...A2_HEAD, lines: ['*  two'] },
+      ]);
+      assert.deepEqual(summary, {
+        texts: 2,
+        lines: 3,
+        absent: [
+          {
+            object: 'TEXT',
+            name: 'ZGONE',
+            id: 'ST',
+            language: 'E',
+            why: 'no such text',
+          },
+        ],
+        routes: [
+          { route: 'sql', gave: 'the headers (STXH)', texts: 2 },
+          { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 2 },
+        ],
+      });
+      // One statement, asked again for all the rows SAP counts.
+      assert.deepEqual(
+        [...new Set(server.statements)],
+        [
+          "SELECT tdobject, tdname, tdid, tdspras, tdtitle, tdstyle, tdform, tdfdate, tdfuser, tdldate, tdluser, tdtxtlines FROM stxh WHERE ( tdobject = 'TEXT' AND tdname LIKE 'Z#_%' ESCAPE '#' AND tdid = 'ST' ) OR ( tdobject = 'TEXT' AND tdname = 'ZGONE' AND tdid = 'ST' AND tdspras = 'E' )",
+        ],
+      );
+      // One call for every text the headers list, what LIKE matched beyond the pattern dropped.
+      assert.deepEqual(rfc.calls, [
+        {
+          module: 'RFC_READ_TEXT',
+          parameters: {
+            TEXT_LINES: [
+              { TDOBJECT: 'TEXT', TDNAME: 'Z_A2', TDID: 'ST', TDSPRAS: 'E' },
+              { TDOBJECT: 'TEXT', TDNAME: 'Z_A1', TDID: 'ST', TDSPRAS: 'E' },
+            ],
+          },
+        },
+      ]);
+      assert.deepEqual(classSteps(server), []);
+      storesNothing(server);
+    });
+
+    it('a form: its header with style and form, its pages and windows read from the control commands, the lines kept as they are', async () => {
+      const FORM = {
+        ...HEADER,
+        TDOBJECT: 'FORM',
+        TDNAME: 'ZF',
+        TDID: 'DEF',
+        TDTITLE: 'Invoice Form',
+        TDSTYLE: '',
+        TDFORM: '',
+        TDTXTLINES: '00009',
+      };
+      const commands: [string, string][] = [
+        ['/:', 'FORM CPI 10; START-PAGE PAGE1;'],
+        ['/:', 'WINDOW ADDRESS TYPE VAR; PARAGRAPH AD;'],
+        ['/:', 'WINDOW MAIN PARAGRAPH HD;'],
+        ['/:', 'WINDOW ITEMS TYPE VAR;'],
+        ['/:', "WINDOW MAIN TEXT 'Main Window';"],
+        ['/:', 'PAGE PAGE1 NEXT PAGE1;'],
+        ['/:', 'PAGE PAGE1 MAIN 0 5 MM 93 MM 200 MM 150 MM;'],
+        ['/:', 'PAGE PAGE1 WINDOW ADDRESS 0.50 CM 0.50 CM 10 CM 4 CM;'],
+        ['*', 'WINDOW NOT_A_COMMAND'],
+      ];
+      const server = new WorkaroundServer(set, undefined, '', headers([FORM]));
+      const rfc = fakeRfc(['RFC_READ_TEXT'], reader({ ZF: commands }));
+      const { data } = await textsRun(
+        { texts: [{ object: 'FORM', name: 'ZF', id: 'DEF', language: 'E' }] },
+        server,
+        { temporary: NO_TEMPORARY, rfc },
+      );
+      assert.deepEqual(data, [
+        {
+          object: 'FORM',
+          name: 'ZF',
+          id: 'DEF',
+          language: 'E',
+          title: 'Invoice Form',
+          created_on: '2023-01-03',
+          created_by: 'CREATOR',
+          changed_on: '2024-01-05',
+          changed_by: 'CHANGER',
+          pages: [
+            {
+              name: 'PAGE1',
+              next: 'PAGE1',
+              windows: [
+                {
+                  window: 'MAIN',
+                  index: '0',
+                  left: '5 MM',
+                  top: '93 MM',
+                  width: '200 MM',
+                  height: '150 MM',
+                },
+                {
+                  window: 'ADDRESS',
+                  left: '0.50 CM',
+                  top: '0.50 CM',
+                  width: '10 CM',
+                  height: '4 CM',
+                },
+              ],
+            },
+          ],
+          windows: [
+            { name: 'ADDRESS', type: 'VAR', paragraph: 'AD' },
+            {
+              name: 'MAIN',
+              type: 'MAIN',
+              paragraph: 'HD',
+              description: 'Main Window',
+            },
+            { name: 'ITEMS', type: 'VAR' },
+          ],
+          lines: commands.map(([format, line]) =>
+            `${format.padEnd(2)} ${line}`.trimEnd(),
+          ),
+        },
+      ]);
+    });
+
+    it('route sql+temporary-class: without RFC_READ_TEXT the lines by READ_TEXT in one class, the headers still STXH’s; the class deleted', async () => {
       const server = new WorkaroundServer(
         set,
         undefined,
         [
-          'RST:X0;TEXT;ST;E;20230103;SAP*;ZNAME',
-          'RST:HA title',
-          'RST:L* line & one',
+          'RST:X0;TEXT;ST;E;19990101;OTHER;19990101;OTHER;Z_A1',
+          'RST:HNot STXH’s title',
+          'RST:L* line one',
           'RST:L/ ',
+          'RST:X0;TEXT;ST;E;19990101;OTHER;19990101;OTHER;Z_A2',
+          'RST:H',
+          'RST:L* two',
           'RST:END',
         ].join('\n'),
-        () => [],
+        headers([A1, A2]),
       );
-      const answer = answerObject(
-        await runStored(
-          code(),
+      const { summary, data } = await textsRun({ texts: TEXTS }, server);
+      assert.deepEqual(data, [
+        { ...A1_HEAD, lines: ['*  line one', '/'] },
+        { ...A2_HEAD, lines: ['*  two'] },
+      ]);
+      const created = server.calls.find((each) => each.name === step.create);
+      const name = field(created?.args ?? null, 'class_name') ?? '';
+      assert.ok(name.startsWith('ZCL_TMP_RST_'), name);
+      assert.deepEqual(summary, {
+        texts: 2,
+        lines: 3,
+        absent: [
           {
-            texts: [{ object: 'text', name: 'ZNAME', id: 'st', language: 'e' }],
+            object: 'TEXT',
+            name: 'ZGONE',
+            id: 'ST',
+            language: 'E',
+            why: 'no such text',
           },
-          server,
-        ),
-      );
-      assert.deepEqual(
-        { ...answer, class_name: undefined },
-        {
-          texts: [
-            {
-              object: 'TEXT',
-              name: 'ZNAME',
-              id: 'ST',
-              language: 'E',
-              changed_on: '2023-01-03',
-              changed_by: 'SAP*',
-              title: 'A title',
-              lines: ['*  line & one', '/'],
-            },
-          ],
-          route: 'helper-class',
-          class_name: undefined,
-          deleted: true,
-        },
-      );
-      assert.deepEqual(server.statements, []);
+        ],
+        routes: [
+          { route: 'sql', gave: 'the headers (STXH)', texts: 2 },
+          {
+            route: 'temporary-class',
+            gave: 'the lines (READ_TEXT)',
+            texts: 2,
+          },
+        ],
+        class_name: name,
+        deleted: true,
+      });
       const source = server.sources[0] ?? '';
       assert.ok(
         source.includes(
-          "APPEND VALUE #( tdobject = 'TEXT' tdid = 'ST' tdspras = 'E'",
+          "APPEND VALUE #( tdobject = 'TEXT' tdid = 'ST' tdspras = 'E'\n      tdname = 'Z_A1' ) TO texts.",
         ),
+        source,
       );
-      assert.ok(source.includes("tdname = 'ZNAME' ) TO texts."));
-      assert.ok(source.includes("CALL FUNCTION 'READ_TEXT'"));
+      assert.ok(source.includes("tdname = 'Z_A2' ) TO texts."));
+      assert.equal(source.includes('SELECT'), false, source);
+      assert.equal(source.includes('ZGONE'), false, source);
       shortLines(server);
+      storesNothing(server);
     });
 
-    it('a pattern: the headers by SQL, what LIKE matched beyond the pattern dropped, a full key not found missing', async () => {
+    it('per text: one RFC_READ_TEXT answered no line of goes to the class, one STXH counts no line of is answered empty', async () => {
+      const empty = { ...HEADER, TDNAME: 'Z_A3', TDTXTLINES: '00000' };
       const server = new WorkaroundServer(
         set,
         undefined,
         [
-          'RST:X0;TEXT;ST;D;00000000;;Z_A1',
+          'RST:X0;TEXT;ST;E;20230103;CREATOR;20240105;CHANGER;Z_A1',
+          'RST:H',
+          'RST:L* from the class',
+          'RST:END',
+        ].join('\n'),
+        headers([A1, A2, empty]),
+      );
+      const rfc = fakeRfc(
+        ['RFC_READ_TEXT'],
+        reader({ Z_A2: [['*', 'two']] }, [
+          { TYPE: 'E', MESSAGE: 'Z_A1 cannot be read', PARAMETER: 'Z_A1' },
+        ]),
+      );
+      const { summary, data } = await textsRun(
+        { texts: [TEXTS[0] ?? {}] },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(data, [
+        { ...A1_HEAD, lines: ['*  from the class'] },
+        { ...A2_HEAD, lines: ['*  two'] },
+        { ...A2_HEAD, name: 'Z_A3', lines: [] },
+      ]);
+      assert.deepEqual(summary.routes, [
+        { route: 'sql', gave: 'the headers (STXH)', texts: 3 },
+        { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 1 },
+        { route: 'temporary-class', gave: 'the lines (READ_TEXT)', texts: 1 },
+      ]);
+      // The text STXH counts no line of is asked of no route.
+      assert.deepEqual(
+        rfc.calls.map((each) =>
+          objectsOf(each.parameters.TEXT_LINES).map((text) => text.TDNAME),
+        ),
+        [['Z_A1', 'Z_A2']],
+      );
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes("tdname = 'Z_A1' ) TO texts."), source);
+      assert.equal(source.includes('Z_A2'), false, source);
+      assert.equal(source.includes('Z_A3'), false, source);
+      assert.equal(summary.unread, undefined);
+    });
+
+    it('the headers read, no way to the lines: each text with its header and lines_unread, said first naming RFC_READ_TEXT and the option', async () => {
+      const server = new WorkaroundServer(set, undefined, '', headers([A1]));
+      const { summary, data } = await textsRun(
+        { texts: [TEXTS[0] ?? {}] },
+        server,
+        { temporary: NO_TEMPORARY },
+      );
+      const why =
+        "the run's connection is no RFC one, so RFC_READ_TEXT cannot be called; the server allows no temporary objects";
+      assert.deepEqual(data, [{ ...A1_HEAD, lines_unread: why }]);
+      assert.equal(Object.keys(summary)[0], 'unread');
+      assert.deepEqual(summary.unread, [
+        {
+          what: 'the lines',
+          texts: ['TEXT Z_A1 ST E'],
+          why,
+          how: 'an RFC destination with RFC_READ_TEXT on its allow list, or start the server with --allow-temporary-objects',
+        },
+      ]);
+      assert.equal(summary.lines, 0);
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    /** A server whose SQL read is refused with `words` (not served, or served and refused). */
+    class SqlRefusingServer extends WorkaroundServer {
+      constructor(
+        set: SetName,
+        output: string,
+        private readonly words: (tool: string) => string,
+        /** Where given, the class's activation is refused with these words. */
+        private readonly activateRefused?: string,
+      ) {
+        super(set, undefined, output, undefined);
+      }
+
+      override async answer(name: string, args: JsonValue): Promise<McpResult> {
+        if (
+          this.activateRefused !== undefined &&
+          name === STEP[this.setName].activate
+        ) {
+          return refused(this.activateRefused);
+        }
+        if (name !== SQL_TOOL[this.setName]) return super.answer(name, args);
+        this.statements.push(field(args, 'sql_query') ?? '');
+        return refused(this.words(name));
+      }
+    }
+    const TOOL_NOT_FOUND = (tool: string) =>
+      `MCP error -32602: Tool ${tool} not found`;
+    const NO_DATA_PREVIEW = () =>
+      JSON.stringify({
+        message:
+          'Request failed with status 404: POST /sap/bc/adt/datapreview/freestyle?rowNumber=2',
+        status: 404,
+        request: {
+          method: 'POST',
+          url: '/sap/bc/adt/datapreview/freestyle?rowNumber=2',
+        },
+      });
+    const NO_AUTHORITY = () => 'no authorization for STXH';
+
+    /** STXH's field widths, as RFC_READ_TABLE cuts its rows. */
+    const WIDTHS: Readonly<Record<string, number>> = {
+      TDOBJECT: 10,
+      TDNAME: 70,
+      TDID: 4,
+      TDSPRAS: 1,
+      TDTITLE: 50,
+      TDSTYLE: 8,
+      TDFORM: 16,
+      TDFDATE: 8,
+      TDFUSER: 12,
+      TDLDATE: 8,
+      TDLUSER: 12,
+      TDTXTLINES: 5,
+    };
+
+    /**
+     * RFC_READ_TABLE over STXH's `rows`, each row cut at WIDTHS; a field
+     * list wider than `bound` refused DATA_BUFFER_EXCEEDED, as the module
+     * raises it; `dropped` left out of each part that asks for `field`. Any
+     * other module answers `other`.
+     */
+    function readTable(
+      rows: JsonObject[],
+      other: FakeRfc['answer'],
+      bound = 512,
+      dropped?: { field: string; name: string },
+    ): FakeRfc['answer'] {
+      return (module, parameters) => {
+        if (module !== 'RFC_READ_TABLE') return other(module, parameters);
+        const asked = objectsOf(parameters.FIELDS).map((each) =>
+          String(each.FIELDNAME),
+        );
+        if (asked.reduce((sum, name) => sum + (WIDTHS[name] ?? 0), 0) > bound) {
+          return {
+            error: {
+              message: 'rfc_call_failed: ID:AD Type:E Number:559 STXH512',
+              reason: 'rfc_call_failed',
+              key: 'DATA_BUFFER_EXCEEDED',
+            },
+          };
+        }
+        const fields: JsonObject[] = [];
+        let offset = 0;
+        for (const name of asked) {
+          fields.push({
+            FIELDNAME: name,
+            OFFSET: String(offset).padStart(6, '0'),
+            LENGTH: String(WIDTHS[name] ?? 0).padStart(6, '0'),
+          });
+          offset += WIDTHS[name] ?? 0;
+        }
+        const kept = rows.filter(
+          (row) =>
+            dropped === undefined ||
+            !asked.includes(dropped.field) ||
+            row.TDNAME !== dropped.name,
+        );
+        const data = kept.map((row) => ({
+          WA: asked
+            .map((name) => String(row[name] ?? '').padEnd(WIDTHS[name] ?? 0))
+            .join('')
+            .trimEnd(),
+        }));
+        return { outputs: { FIELDS: fields, DATA: data } };
+      };
+    }
+
+    /** The calls of RFC_READ_TABLE `rfc` took, each its fields and condition lines. */
+    function tableReads(rfc: FakeRfc): { fields: string[]; lines: string[] }[] {
+      return rfc.calls
+        .filter((each) => each.module === 'RFC_READ_TABLE')
+        .map((each) => ({
+          fields: objectsOf(each.parameters.FIELDS).map((one) =>
+            String(one.FIELDNAME),
+          ),
+          lines: objectsOf(each.parameters.OPTIONS).map((one) =>
+            String(one.TEXT),
+          ),
+        }));
+    }
+
+    it('route rfc-table+rfc: where the server serves no SQL read, the headers by RFC_READ_TABLE, its condition in lines of at most 72, a literal whole on one; the answer as by SQL', async () => {
+      for (const words of [TOOL_NOT_FOUND, NO_DATA_PREVIEW]) {
+        const server = new SqlRefusingServer(set, '', words);
+        const rfc = fakeRfc(
+          ['RFC_READ_TABLE', 'RFC_READ_TEXT'],
+          readTable(
+            [A1, A2],
+            reader({ Z_A1: [['*', 'one']], Z_A2: [['*', 'two']] }),
+          ),
+        );
+        const { summary, data } = await textsRun({ texts: TEXTS }, server, {
+          temporary: NO_TEMPORARY,
+          rfc,
+        });
+        assert.deepEqual(data, [
+          { ...A1_HEAD, lines: ['*  one'] },
+          { ...A2_HEAD, lines: ['*  two'] },
+        ]);
+        assert.deepEqual(summary.routes, [
+          { route: 'rfc-table', gave: 'the headers (STXH)', texts: 2 },
+          { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 2 },
+        ]);
+        const [read, ...more] = tableReads(rfc);
+        assert.deepEqual(more, []);
+        assert.deepEqual(read?.fields, Object.keys(WIDTHS));
+        for (const line of read?.lines ?? []) {
+          assert.ok(line.length <= 72, line);
+          assert.equal(
+            line.split("'").length % 2,
+            1,
+            `a literal split: ${line}`,
+          );
+        }
+        assert.ok((read?.lines.length ?? 0) > 1);
+        assert.equal(
+          read?.lines.join(' '),
+          "( tdobject = 'TEXT' AND tdname LIKE 'Z#_%' ESCAPE '#' AND tdid = 'ST' ) OR ( tdobject = 'TEXT' AND tdname = 'ZGONE' AND tdid = 'ST' AND tdspras = 'E' )",
+        );
+        assert.equal(server.statements.length, 1);
+      }
+    });
+
+    it('route rfc-table: a key whose condition is longer than a line of RFC_READ_TABLE is left out of its read, said unread alone; the others read', async () => {
+      const long = `Z${'_'.repeat(35)}*`;
+      const server = new SqlRefusingServer(set, '', TOOL_NOT_FOUND);
+      const rfc = fakeRfc(
+        ['RFC_READ_TABLE', 'RFC_READ_TEXT'],
+        readTable([A1], reader({ Z_A1: [['*', 'hello']] })),
+      );
+      const { summary, data } = await textsRun(
+        {
+          texts: [
+            { object: 'TEXT', name: 'Z_A1', id: 'ST', language: 'E' },
+            { object: 'TEXT', name: long, id: 'ST' },
+          ],
+        },
+        server,
+        { rfc, temporary: NO_TEMPORARY },
+      );
+      assert.deepEqual(data, [{ ...A1_HEAD, lines: ['*  hello'] }]);
+      assert.deepEqual(summary.unread, [
+        {
+          what: 'the texts a pattern or a missing language names',
+          texts: [`TEXT ${long} ST *`],
+          why: 'the text headers (STXH): its condition is longer than a line of RFC_READ_TABLE (72 characters); the server allows no temporary objects',
+          how: 'a pattern of fewer characters, or the SQL read on a release with the data preview (start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow STXH)), or start the server with --allow-temporary-objects',
+        },
+      ]);
+      const reads = tableReads(rfc);
+      assert.equal(reads.length, 1);
+      assert.equal(
+        reads[0]?.lines.some((line) => line.includes('#_')),
+        false,
+        JSON.stringify(reads),
+      );
+    });
+
+    it('route rfc-table: a row RFC_READ_TABLE refuses as too wide is read in parts joined on the key; a row a part lacks is left out and said first', async () => {
+      const server = new SqlRefusingServer(set, '', TOOL_NOT_FOUND);
+      const rfc = fakeRfc(
+        ['RFC_READ_TABLE', 'RFC_READ_TEXT'],
+        readTable(
+          [A1, A2],
+          reader({ Z_A1: [['*', 'one']], Z_A2: [['*', 'two']] }),
+          150,
+          { field: 'TDTITLE', name: 'Z_A2' },
+        ),
+      );
+      const { summary, data } = await textsRun(
+        { texts: [TEXTS[0] ?? {}] },
+        server,
+        { temporary: NO_TEMPORARY, rfc },
+      );
+      assert.deepEqual(data, [{ ...A1_HEAD, lines: ['*  one'] }]);
+      const reads = tableReads(rfc);
+      // The whole list refused, then one part per field beside the key.
+      assert.equal(reads.length, 1 + 8);
+      for (const read of reads.slice(1)) {
+        assert.deepEqual(read.fields.slice(0, 4), [
+          'TDOBJECT',
+          'TDNAME',
+          'TDID',
+          'TDSPRAS',
+        ]);
+        assert.equal(read.fields.length, 5);
+      }
+      assert.deepEqual(summary.unread, [
+        {
+          what: 'texts beyond those read',
+          why: 'the text headers (STXH): 1 row was missing from a part of the read, split for RFC_READ_TABLE, and was left out: the table changed between the parts',
+          how: 'the call again, for fewer texts (a narrower pattern or fewer keys)',
+        },
+      ]);
+    });
+
+    it('route rfc: no table read and no class, a whole key by its lines alone, its header said unread first; a pattern said unread; nothing created', async () => {
+      const server = new SqlRefusingServer(set, '', TOOL_NOT_FOUND);
+      const rfc = fakeRfc(
+        ['RFC_READ_TEXT'],
+        reader(
+          {
+            ZTEXT: [
+              ['*', 'first'],
+              ['/', 'second'],
+            ],
+          },
+          [
+            {
+              TYPE: 'E',
+              MESSAGE: 'Text ZNONE ID ST language EN not found',
+              PARAMETER: 'ZNONE',
+            },
+          ],
+        ),
+      );
+      const { summary, data } = await textsRun(
+        {
+          texts: [
+            { object: 'TEXT', name: 'ZTEXT', id: 'ST', language: 'E' },
+            { object: 'TEXT', name: 'ZNONE', id: 'ST', language: 'E' },
+            { object: 'TEXT', name: 'Z*', id: 'ST' },
+          ],
+        },
+        server,
+        { temporary: NO_TEMPORARY, rfc },
+      );
+      assert.deepEqual(data, [
+        {
+          object: 'TEXT',
+          name: 'ZTEXT',
+          id: 'ST',
+          language: 'E',
+          lines: ['*  first', '/  second'],
+        },
+      ]);
+      const notServed = `the text headers (STXH): the server serves no SQL read (MCP error -32602: Tool ${SQL_TOOL[set]} not found), and RFC_READ_TABLE is not on the RFC destination's allow list`;
+      assert.deepEqual(summary, {
+        unread: [
+          {
+            what: 'the texts a pattern or a missing language names',
+            texts: ['TEXT Z* ST *'],
+            why: `${notServed}; the server allows no temporary objects`,
+            how: "RFC_READ_TABLE on the RFC destination's allow list, or start the server with --allow-temporary-objects",
+          },
+          {
+            what: 'the text',
+            texts: ['TEXT ZNONE ST E'],
+            why: `${notServed}; RFC_READ_TEXT answered no line of it: Text ZNONE ID ST language EN not found; the server allows no temporary objects`,
+            how: "RFC_READ_TABLE on the RFC destination's allow list, or start the server with --allow-temporary-objects",
+          },
+          {
+            what: 'the title, creation and last change',
+            texts: ['TEXT ZTEXT ST E'],
+            why: `${notServed}; the server allows no temporary objects`,
+            how: "RFC_READ_TABLE on the RFC destination's allow list, or start the server with --allow-temporary-objects",
+          },
+        ],
+        texts: 1,
+        lines: 2,
+        routes: [{ route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 1 }],
+      });
+      assert.deepEqual(
+        rfc.calls.map((each) => each.module),
+        ['RFC_READ_TEXT'],
+      );
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    /** STXH's rows as the class writes them: R with the header, T with the title. */
+    function classRows(rows: JsonObject[]): string[] {
+      return rows.flatMap((row) => [
+        `RST:R${row.TDOBJECT};${row.TDID};${row.TDSPRAS};${row.TDFDATE};${row.TDFUSER};${row.TDLDATE};${row.TDLUSER};${row.TDSTYLE ?? ''};${row.TDFORM ?? ''};${row.TDTXTLINES};${row.TDNAME}`,
+        `RST:T${row.TDTITLE}`,
+      ]);
+    }
+
+    it('route temporary-class: an SQL read served and refused is not stood in for; RFC_READ_TEXT reads the whole keys first, then one class reads STXH and, with READ_TEXT, what no route before read; a whole key STXH lacks absent', async () => {
+      const beyond = { ...HEADER, TDNAME: 'ZXA1' };
+      const server = new SqlRefusingServer(
+        set,
+        [
+          ...classRows([A1, beyond]),
+          'RST:X0;TEXT;ST;E;20230103;CREATOR;20240105;CHANGER;Z_A1',
           'RST:H',
           'RST:L* hello',
           'RST:END',
         ].join('\n'),
-        () => [
-          { TDOBJECT: 'TEXT', TDNAME: 'Z_A1', TDID: 'ST', TDSPRAS: 'D' },
-          { TDOBJECT: 'TEXT', TDNAME: 'ZXA1', TDID: 'ST', TDSPRAS: 'D' },
+        NO_AUTHORITY,
+      );
+      const rfc = fakeRfc(['RFC_READ_TABLE', 'RFC_READ_TEXT'], reader({}));
+      const { summary, data } = await textsRun({ texts: TEXTS }, server, {
+        rfc,
+      });
+      assert.deepEqual(data, [{ ...A1_HEAD, lines: ['*  hello'] }]);
+      assert.deepEqual(summary.absent, [
+        {
+          object: 'TEXT',
+          name: 'ZGONE',
+          id: 'ST',
+          language: 'E',
+          why: 'no such text',
+        },
+      ]);
+      assert.deepEqual(summary.routes, [
+        { route: 'temporary-class', gave: 'the headers (STXH)', texts: 1 },
+        { route: 'temporary-class', gave: 'the lines (READ_TEXT)', texts: 1 },
+      ]);
+      assert.equal(summary.unread, undefined);
+      // The read was served and refused: no RFC_READ_TABLE. RFC_READ_TEXT before the class, for the whole key.
+      assert.deepEqual(
+        rfc.calls.map((each) => [
+          each.module,
+          objectsOf(each.parameters.TEXT_LINES).map((text) => text.TDNAME),
+        ]),
+        [['RFC_READ_TEXT', ['ZGONE']]],
+      );
+      assert.equal(server.sources.length, 1);
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes('SELECT * FROM stxh'), source);
+      assert.ok(source.includes("tdname LIKE 'Z#_%' ESCAPE '#'"), source);
+      assert.ok(source.includes("tdname = 'ZGONE'"), source);
+      shortLines(server);
+    });
+
+    it('a whole key RFC_READ_TEXT read, no table read: the class gives its header alone, READ_TEXT never asked for it', async () => {
+      const server = new SqlRefusingServer(
+        set,
+        [...classRows([{ ...A1, TDNAME: 'ZT' }]), 'RST:END'].join('\n'),
+        NO_AUTHORITY,
+      );
+      const rfc = fakeRfc(['RFC_READ_TEXT'], reader({ ZT: [['*', 'text']] }));
+      const { summary, data } = await textsRun(
+        { texts: [{ object: 'TEXT', name: 'ZT', id: 'ST', language: 'E' }] },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(data, [{ ...A1_HEAD, name: 'ZT', lines: ['*  text'] }]);
+      assert.deepEqual(summary.routes, [
+        { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 1 },
+        { route: 'temporary-class', gave: 'the headers (STXH)', texts: 1 },
+      ]);
+      assert.equal(summary.unread, undefined);
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes("tdname = 'ZT' ) TO done."), source);
+      assert.equal(source.includes(' ) TO texts.'), false, source);
+    });
+
+    it('route temporary-class without RFC_READ_TEXT: one class selects STXH and reads each row it counts a line of with READ_TEXT', async () => {
+      const empty = { ...HEADER, TDNAME: 'Z_A3', TDTXTLINES: '00000' };
+      const server = new SqlRefusingServer(
+        set,
+        [
+          ...classRows([A1, empty]),
+          'RST:X0;TEXT;ST;E;20230103;CREATOR;20240105;CHANGER;Z_A1',
+          'RST:H',
+          'RST:L* hello',
+          'RST:END',
+        ].join('\n'),
+        NO_AUTHORITY,
+      );
+      const { summary, data } = await textsRun({ texts: TEXTS }, server);
+      assert.deepEqual(data, [
+        { ...A1_HEAD, lines: ['*  hello'] },
+        { ...A2_HEAD, name: 'Z_A3', lines: [] },
+      ]);
+      assert.deepEqual(summary.routes, [
+        { route: 'temporary-class', gave: 'the headers (STXH)', texts: 2 },
+        { route: 'temporary-class', gave: 'the lines (READ_TEXT)', texts: 1 },
+      ]);
+      assert.equal(summary.unread, undefined);
+      assert.equal(server.sources.length, 1);
+      const source = server.sources[0] ?? '';
+      assert.ok(
+        source.includes('IF row-tdtxtlines <> 0 AND NOT line_exists( done['),
+        source,
+      );
+      // A row a text listed already names is not read twice by READ_TEXT.
+      assert.ok(source.includes('AND NOT line_exists( texts['), source);
+      assert.ok(source.includes('APPEND row TO texts.'), source);
+    });
+
+    it('a class that ran and left a text STXH lists unread is a defect of the class, said, never read by another route after it', async () => {
+      const server = new SqlRefusingServer(
+        set,
+        [...classRows([A1]), 'RST:END'].join('\n'),
+        NO_AUTHORITY,
+      );
+      const { summary, data } = await textsRun({ texts: TEXTS }, server);
+      const why =
+        "the temporary class ran and wrote nothing of it: a defect of the class; the run's connection is no RFC one, so RFC_READ_TEXT cannot be called";
+      assert.deepEqual(data, [{ ...A1_HEAD, lines_unread: why }]);
+      assert.deepEqual(summary.unread, [
+        {
+          what: 'the lines',
+          texts: ['TEXT Z_A1 ST E'],
+          why,
+          how: 'an RFC destination with RFC_READ_TEXT on its allow list',
+        },
+      ]);
+      assert.equal(server.sources.length, 1);
+    });
+
+    it('every route open and none read a text: its unread entry still says how, the answers in why being what to change', async () => {
+      const server = new SqlRefusingServer(
+        set,
+        [...classRows([A1]), 'RST:END'].join('\n'),
+        NO_AUTHORITY,
+      );
+      const rfc = fakeRfc(['RFC_READ_TEXT'], reader({}));
+      const { summary } = await textsRun({ texts: [TEXTS[0] ?? {}] }, server, {
+        rfc,
+      });
+      const lines = objectsOf(summary.unread).find(
+        (each) => each.what === 'the lines',
+      );
+      assert.ok(
+        String(lines?.why).includes('a defect of the class'),
+        JSON.stringify(summary.unread),
+      );
+      assert.equal(
+        lines?.how,
+        'every route open here was tried: what each answered, in why, is what to change',
+      );
+      for (const each of objectsOf(summary.unread)) {
+        assert.equal(typeof each.how, 'string', JSON.stringify(each));
+      }
+    });
+
+    it('lines by RFC_READ_TEXT though the class that would select STXH fails: the headers said unread with its words, no second class', async () => {
+      const server = new SqlRefusingServer(
+        set,
+        '',
+        TOOL_NOT_FOUND,
+        'syntax error',
+      );
+      const rfc = fakeRfc(['RFC_READ_TEXT'], reader({ ZT: [['*', 'text']] }));
+      const { summary, data } = await textsRun(
+        {
+          texts: [
+            { object: 'TEXT', name: 'ZT', id: 'ST', language: 'E' },
+            { object: 'TEXT', name: 'Z_*', id: 'ST' },
+          ],
+        },
+        server,
+        { rfc },
+      );
+      assert.deepEqual(data, [
+        {
+          object: 'TEXT',
+          name: 'ZT',
+          id: 'ST',
+          language: 'E',
+          lines: ['*  text'],
+        },
+      ]);
+      const unread = objectsOf(summary.unread);
+      assert.deepEqual(
+        unread.map((entry) => [entry.what, entry.texts]),
+        [
+          [
+            'the texts a pattern or a missing language names',
+            ['TEXT Z_* ST *'],
+          ],
+          ['the title, creation and last change', ['TEXT ZT ST E']],
         ],
       );
-      const texts = [
-        { object: 'TEXT', name: 'Z_*', id: 'ST' },
-        { object: 'TEXT', name: 'ZMISSING', id: 'ST', language: 'D' },
-      ];
-      const answer = answerObject(await runStored(code(), { texts }, server));
-      assert.deepEqual(answer.texts, [
-        {
-          object: 'TEXT',
-          name: 'Z_A1',
-          id: 'ST',
-          language: 'D',
-          lines: ['*  hello'],
-        },
-        {
-          object: 'TEXT',
-          name: 'ZMISSING',
-          id: 'ST',
-          language: 'D',
-          missing: 'no such text',
-        },
+      for (const entry of unread) {
+        assert.ok(
+          String(entry.why).includes(`${step.activate}: syntax error`),
+          JSON.stringify(entry),
+        );
+        assert.equal(
+          entry.how,
+          "RFC_READ_TABLE on the RFC destination's allow list",
+          JSON.stringify(entry),
+        );
+      }
+      assert.deepEqual(summary.routes, [
+        { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 1 },
       ]);
-      assert.equal(answer.route, 'sql+helper-class');
-      assert.ok(
-        server.statements[0]?.includes("tdname LIKE 'Z#_%' ESCAPE '#'"),
+      assert.equal(
+        server.calls.filter((each) => each.name === step.create).length,
+        1,
       );
-      const source = server.sources[0] ?? '';
-      assert.ok(source.includes("tdname = 'Z_A1'"));
-      assert.equal(source.includes('ZXA1'), false);
+    });
 
-      const withoutSql = new WorkaroundServer(
+    it('where the system has no IF_OO_ADT_CLASSRUN the temporary-class route is not served: said first, no class created', async () => {
+      const server = new WorkaroundServer(
         set,
         undefined,
-        ['RST:X4;TEXT;ST;D;00000000;;Z_A1', 'RST:H', 'RST:END'].join('\n'),
-        undefined,
+        '',
+        headers([A1], []),
       );
-      const read = answerObject(await runStored(code(), { texts }, withoutSql));
-      assert.deepEqual(read.texts, [
+      const { summary, data } = await textsRun(
+        { texts: [TEXTS[0] ?? {}] },
+        server,
+      );
+      const notServed =
+        'the system has no IF_OO_ADT_CLASSRUN (SEOCLASS), so no temporary class can run on it: the temporary-class route is not served here';
+      const why = `the run's connection is no RFC one, so RFC_READ_TEXT cannot be called; ${notServed}`;
+      assert.deepEqual(data, [{ ...A1_HEAD, lines_unread: why }]);
+      assert.deepEqual(summary.unread, [
         {
-          object: 'TEXT',
-          name: 'Z_A1',
-          id: 'ST',
-          language: 'D',
-          missing: 'no such text',
+          what: 'the temporary-class route',
+          why: notServed,
+          how: 'none on this system: the headers by the SQL read or RFC_READ_TABLE, the lines by RFC_READ_TEXT',
         },
         {
-          object: 'TEXT',
-          name: 'ZMISSING',
-          id: 'ST',
-          language: 'D',
-          missing: 'no such text',
+          what: 'the lines',
+          texts: ['TEXT Z_A1 ST E'],
+          why,
+          how: 'an RFC destination with RFC_READ_TEXT on its allow list',
         },
       ]);
-      assert.equal(read.route, 'helper-class');
-      assert.ok(
-        (withoutSql.sources[0] ?? '').includes(
-          'SELECT tdobject, tdname, tdid, tdspras FROM stxh',
-        ),
-      );
-      assert.ok(
-        (withoutSql.sources[0] ?? '').includes("tdname LIKE 'Z#_%' ESCAPE '#'"),
-      );
+      assert.deepEqual(classSteps(server), []);
+    });
 
-      const none = new WorkaroundServer(set, undefined, '', () => []);
-      assert.deepEqual(
-        answerObject(
-          await runStored(
-            code(),
-            { texts: [{ object: 'TEXT', name: 'Z*', id: 'ST' }] },
-            none,
-          ),
-        ),
-        { texts: [], route: 'sql' },
+    it('a class creation ADT answers ExceptionContentHandlerNotFound is the class tools defect, not a route not served: said first with the fix as its how; no other class, none named', async () => {
+      class CreateRefusingServer extends SqlRefusingServer {
+        override async answer(
+          name: string,
+          args: JsonValue,
+        ): Promise<McpResult> {
+          if (name === STEP[this.setName].create) {
+            return refused(
+              JSON.stringify({
+                status: 400,
+                adt_type: 'ExceptionContentHandlerNotFound',
+                messages: [{ type: 'E', text: 'No content handler found' }],
+              }),
+            );
+          }
+          return super.answer(name, args);
+        }
+      }
+      const server = new CreateRefusingServer(set, '', TOOL_NOT_FOUND);
+      const rfc = fakeRfc(['RFC_READ_TEXT'], reader({ ZT: [['*', 'text']] }));
+      const { summary, data } = await textsRun(
+        { texts: [{ object: 'TEXT', name: 'ZT', id: 'ST', language: 'E' }] },
+        server,
+        { rfc },
       );
-      assert.deepEqual(classSteps(none), []);
+      assert.deepEqual(data, [
+        {
+          object: 'TEXT',
+          name: 'ZT',
+          id: 'ST',
+          language: 'E',
+          lines: ['*  text'],
+        },
+      ]);
+      const unread = objectsOf(summary.unread);
+      assert.equal(unread[0]?.what, 'the temporary-class route');
+      assert.ok(
+        String(unread[0]?.why).startsWith(
+          "the server's class creation sent a content type this system's ADT does not accept (ExceptionContentHandlerNotFound): a defect of the server's class tools on this release",
+        ),
+        JSON.stringify(unread[0]),
+      );
+      assert.equal(
+        unread[0]?.how,
+        "only a fix of the server's class tools for this release opens this route here (no option opens it)",
+      );
+      assert.ok(
+        !JSON.stringify(summary).includes('not served'),
+        JSON.stringify(summary),
+      );
+      assert.equal(unread[1]?.what, 'the title, creation and last change');
+      assert.ok(
+        String(unread[1]?.how).includes("a fix of the server's class tools"),
+        JSON.stringify(unread[1]),
+      );
+      assert.equal(summary.class_name, undefined);
+      assert.equal(
+        server.calls.filter((each) => each.name === step.create).length,
+        1,
+      );
+    });
+
+    it('a class whose run fails in IF_OO_ADT_CLASSRUN~MAIN stays a class failure: the route is not said not served, the texts carry the class words', async () => {
+      const words =
+        'Runtime error in IF_OO_ADT_CLASSRUN~MAIN of the class: CX_SY_ITAB_LINE_NOT_FOUND';
+      class RunFailingServer extends SqlRefusingServer {
+        override async answer(
+          name: string,
+          args: JsonValue,
+        ): Promise<McpResult> {
+          if (name === STEP[this.setName].run) return refused(words);
+          return super.answer(name, args);
+        }
+      }
+      const server = new RunFailingServer(set, '', NO_AUTHORITY);
+      const { summary, data } = await textsRun(
+        { texts: [TEXTS[0] ?? {}] },
+        server,
+      );
+      const unread = objectsOf(summary.unread);
+      assert.ok(
+        unread.every((each) => each.what !== 'the temporary-class route'),
+        JSON.stringify(unread),
+      );
+      assert.ok(
+        !JSON.stringify(summary).includes('is not served here'),
+        JSON.stringify(summary),
+      );
+      assert.ok(
+        JSON.stringify(data).includes('the temporary class failed:') ||
+          JSON.stringify(unread).includes('the temporary class failed:'),
+        JSON.stringify({ summary, data }),
+      );
+      assert.ok(JSON.stringify({ summary, data }).includes(words));
+    });
+
+    it('a class that fails loses nothing the routes before it gave: the lines it should have read are unread with its words, the class named', async () => {
+      const server = new WorkaroundServer(set, 'activate', '', headers([A1]));
+      const { summary, data } = await textsRun(
+        { texts: [TEXTS[0] ?? {}] },
+        server,
+      );
+      const created = server.calls.find((each) => each.name === step.create);
+      const name = field(created?.args ?? null, 'class_name') ?? '';
+      const why = `the temporary class failed: ${step.activate}: syntax error; the temporary class ${name} was deleted`;
+      assert.deepEqual(data, [
+        {
+          ...A1_HEAD,
+          lines_unread: `${why}; the run's connection is no RFC one, so RFC_READ_TEXT cannot be called`,
+        },
+      ]);
+      assert.equal(objectsOf(summary.unread)[0]?.what, 'the lines');
+      assert.equal(summary.class_name, name);
+      assert.equal(summary.deleted, true);
+    });
+
+    it('a deletion that fails loses nothing: the texts are answered with the class left and why', async () => {
+      const output = [
+        'RST:X0;TEXT;ST;E;20230103;CREATOR;20240105;CHANGER;ZT',
+        'RST:H',
+        'RST:L* text',
+        'RST:END',
+      ].join('\n');
+      const args = {
+        texts: [{ object: 'TEXT', name: 'ZT', id: 'ST', language: 'E' }],
+      };
+      const fine = await textsRun(
+        args,
+        new WorkaroundServer(set, undefined, output, undefined),
+      );
+      const server = new WorkaroundServer(set, 'delete', output, undefined);
+      const left = await textsRun(args, server);
+      assert.deepEqual(left.data, fine.data);
+      assert.equal(left.summary.deleted, false);
+      assert.equal(
+        left.summary.delete_failed,
+        `${step.delete}: locked by another user`,
+      );
+      assert.equal(fine.summary.deleted, true);
     });
 
     it('what it cannot take is refused before any call', async () => {
@@ -4581,9 +6297,28 @@ for (const set of SETS) {
       ];
       for (const [args, words] of refusals) {
         const server = new WorkaroundServer(set, undefined, '', () => []);
-        await assert.rejects(runStored(code(), args, server), words);
+        await assert.rejects(runScript(code(), args, server), words);
         assert.deepEqual(server.calls, []);
       }
+    });
+
+    it('no table read, no RFC_READ_TEXT, no class: it says what it lacks and calls nothing after the SQL read', async () => {
+      const server = new SqlRefusingServer(set, '', TOOL_NOT_FOUND);
+      await assert.rejects(
+        runScript(code(), { texts: TEXTS }, server, undefined, {
+          temporary: NO_TEMPORARY,
+          rfc: fakeRfc([], () => ({ outputs: {} })),
+        }),
+        (error: Error) =>
+          error.message.includes('RFC_READ_TABLE') &&
+          error.message.includes('RFC_READ_TEXT') &&
+          error.message.includes('--allow-temporary-objects') &&
+          error.message.includes('nothing was created'),
+      );
+      assert.deepEqual(
+        server.calls.map((each) => each.name),
+        [SQL_TOOL[set]],
+      );
     });
   });
 }
@@ -4730,11 +6465,6 @@ const CLASS_RUNS: ReadonlyArray<{
     args: { requests: ['K900001'] },
     output: 'RTK:HK900001;\nRTK:END',
   },
-  {
-    script: 'read-sapscript-texts',
-    args: { texts: [{ object: 'TEXT', name: 'ZT', id: 'ST', language: 'E' }] },
-    output: 'RST:X0;TEXT;ST;E;00000000;;ZT\nRST:H\nRST:L* text\nRST:END',
-  },
 ];
 
 /** `count` copies of a row, each with its own number in `key`. */
@@ -4792,13 +6522,15 @@ for (const set of SETS) {
       const jobs = new WorkaroundServer(set, undefined, '', () => []);
       const job = { name: 'Z_JOB', count: '12345678' };
       const gone = objectOf(
-        await runStored(
-          codeOf(set, 'background-jobs'),
-          { action: 'log', jobs: [job, { ...job }] },
-          jobs,
-        ),
+        objectOf(
+          await runScript(
+            codeOf(set, 'background-jobs'),
+            { action: 'log', jobs: [job, { ...job }] },
+            jobs,
+          ),
+        ).summary,
       );
-      assert.equal(objectsOf(gone.jobs).length, 1);
+      assert.equal(objectsOf(gone.absent).length, 1);
       assert.equal(
         (jobs.statements[0] ?? '').split("jobname = 'Z_JOB'").length - 1,
         1,
@@ -4820,7 +6552,7 @@ for (const set of SETS) {
 
     it('read-sapscript-texts: the escape character in a pattern is itself too', async () => {
       const server = new WorkaroundServer(set, undefined, '', () => []);
-      await runStored(
+      await runScript(
         codeOf(set, 'read-sapscript-texts'),
         { texts: [{ object: 'TEXT', name: 'A#_*', id: 'ST' }] },
         server,
@@ -4834,7 +6566,7 @@ for (const set of SETS) {
     it('read-sapscript-texts: a text asked for twice is read once, another language of it on its own', async () => {
       const server = new WorkaroundServer(set, undefined, 'RST:END', undefined);
       const text = { object: 'TEXT', name: 'ZT', id: 'ST', language: 'E' };
-      await runStored(
+      await runScript(
         codeOf(set, 'read-sapscript-texts'),
         {
           texts: [
@@ -4845,8 +6577,9 @@ for (const set of SETS) {
         },
         server,
       );
+      // Each language once in the class's own read of STXH.
       const source = server.sources[0] ?? '';
-      assert.equal(source.split(' ) TO texts.').length - 1, 2, source);
+      assert.equal(source.split("tdname = 'ZT'").length - 1, 2, source);
     });
 
     it('read-documentation: a document asked for twice, by its name or as a message, is read once', async () => {
@@ -5068,18 +6801,22 @@ for (const set of SETS) {
         }),
       );
       const answer = objectOf(
-        await runStored(
+        await runScript(
           codeOf(set, 'background-jobs'),
           { action: 'log', jobs: [{ name: 'ZGONE', count: '00000009' }] },
           server,
         ),
       );
+      const summary = objectOf(answer.summary);
       const said = 'the jobs (TBTCO): 2 of the 5 rows SAP counts were read';
-      assert.deepEqual(answer.incomplete, [said]);
-      const jobs = objectsOf(answer.jobs);
-      assert.equal(jobs.length, 3);
-      assert.equal(jobs[2]?.missing, `not found, but ${said}`);
-      assert.equal(answer.route, 'sql');
+      assert.deepEqual(summary.unread, [
+        { what: 'jobs beyond those read', why: said },
+      ]);
+      assert.equal(objectsOf(answer.data).length, 2);
+      assert.deepEqual(summary.absent, [
+        { name: 'ZGONE', count: '00000009', why: `not found, but ${said}` },
+      ]);
+      assert.equal(objectsOf(summary.routes)[0]?.route, 'sql');
     });
 
     it('read-application-logs: headers fewer than SAP counts are said as incomplete, also when none was served', async () => {
@@ -5116,7 +6853,7 @@ for (const set of SETS) {
         }),
       );
       const answer = objectOf(
-        await runStored(
+        await runScript(
           codeOf(set, 'read-sapscript-texts'),
           {
             texts: [
@@ -5127,13 +6864,15 @@ for (const set of SETS) {
           server,
         ),
       );
+      const summary = objectOf(answer.summary);
       const said =
         'the text headers (STXH): 2 of the 4 rows SAP counts were read';
-      assert.deepEqual(answer.incomplete, [said]);
-      assert.equal(
-        objectsOf(answer.texts)[0]?.missing,
-        `not found, but ${said}`,
-      );
+      assert.deepEqual(objectsOf(summary.unread)[0], {
+        what: 'texts beyond those read',
+        why: said,
+        how: 'the call again, for fewer texts (a narrower pattern or fewer keys)',
+      });
+      assert.equal(objectsOf(summary.absent)[0]?.why, `not found, but ${said}`);
     });
 
     it('read-class-enhancement: enhancements fewer than SAP counts are said as incomplete, and none served is not said to be none', async () => {
@@ -5183,10 +6922,12 @@ for (const set of SETS) {
       for (const [script, args] of cases) {
         for (const second of [{ rows: [] }, { rows: [], total_rows: 0 }]) {
           const server = new ForgetfulServer(set, second);
-          const answer = objectOf(
-            await runStored(codeOf(set, script), args, server),
+          const { said } = await sqlScriptRun(
+            script,
+            codeOf(set, script),
+            args,
+            server,
           );
-          const said = JSON.stringify(answer.incomplete);
           assert.ok(
             said?.includes('0 of the 5000 rows SAP counts were read'),
             `${script}: ${said}`,
@@ -5203,7 +6944,7 @@ for (const set of SETS) {
           'read-sapscript-texts',
           { texts: [{ object: 'TEXT', name: 'Z*', id: 'ST' }] },
           { TDOBJECT: 'TEXT', TDNAME: "ZO'NEIL", TDID: 'ST', TDSPRAS: 'E' },
-          'RST:X0;TEXT;ST;E;;;ZNAME\nRST:END',
+          'RST:X0;TEXT;ST;E;;;;;ZNAME\nRST:END',
           "tdname = 'ZO''NEIL'",
         ],
         [
@@ -5218,7 +6959,12 @@ for (const set of SETS) {
         const server = new WorkaroundServer(set, undefined, output, () => [
           row,
         ]);
-        await runStored(codeOf(set, script), args, server);
+        // read-sapscript-texts answers { summary, data }; the other its stored units.
+        if (script === 'read-sapscript-texts') {
+          await runScript(codeOf(set, script), args, server);
+        } else {
+          await runStored(codeOf(set, script), args, server);
+        }
         const source = server.sources[0] ?? '';
         assert.ok(source.includes(written), `${script}:\n${source}`);
       }
@@ -5392,7 +7138,7 @@ for (const set of SETS) {
           'read-sapscript-texts',
           { texts: [{ object: 'TEXT', name: 'Z*', id: 'ST' }] },
           { TDOBJECT: 'TEXT', TDNAME: 'ZT', TDID: 'ST', TDSPRAS: 'E' },
-          'RST:X0;TEXT;ST;E;;;ZT\nRST:END',
+          'RST:X0;TEXT;ST;E;;;;;ZT\nRST:END',
           (answer) => objectsOf(answer.texts)[0]?.name === 'ZT',
         ],
         [
@@ -5419,12 +7165,14 @@ for (const set of SETS) {
                     ...(counted ? { total_rows: 5000 } : {}),
                   }),
             );
-            const answer = objectOf(
-              await runStored(codeOf(set, script), args, server),
+            const { answer, said } = await sqlScriptRun(
+              script,
+              codeOf(set, script),
+              args,
+              server,
             );
             const label = `${script}, counted ${counted}, ${JSON.stringify(second)}`;
             assert.ok(kept(answer), `${label}: ${JSON.stringify(answer)}`);
-            const said = JSON.stringify(answer.incomplete) ?? '';
             assert.ok(
               said.includes(
                 counted
@@ -5559,7 +7307,6 @@ const SOME_ARGS: Readonly<Record<string, JsonObject>> = {
     texts: [{ object: 'TEXT', name: 'ZTEXT', id: 'ST', language: 'E' }],
   },
   'read-transport-keys': { requests: ['K900001'] },
-  'read-screens': { programs: ['ZPROG'] },
   'read-version-history': { name: 'ZPROG', type: 'REPS', version: 2 },
 };
 
@@ -5681,79 +7428,6 @@ for (const set of SETS) {
       assert.deepEqual(classSteps(server), []);
     });
 
-    it('read-sapscript-texts: texts by their full keys over RFC alone; one with no line is missing with the module words', async () => {
-      const server = new WorkaroundServer(set, undefined, '', undefined);
-      const rfc = fakeRfc(['RFC_READ_TEXT'], () => ({
-        outputs: {
-          MESSAGES: [
-            {
-              TYPE: 'E',
-              MESSAGE: 'Text ZNONE ID ST language EN not found',
-              PARAMETER: 'ZNONE',
-            },
-          ],
-          TEXT_LINES: [
-            {
-              TDOBJECT: 'TEXT',
-              TDNAME: 'ZTEXT',
-              TDID: 'ST',
-              TDSPRAS: 'E',
-              COUNTER: '000',
-              TDFORMAT: '*',
-              TDLINE: 'first',
-            },
-            {
-              TDOBJECT: 'TEXT',
-              TDNAME: 'ZTEXT',
-              TDID: 'ST',
-              TDSPRAS: 'E',
-              COUNTER: '000',
-              TDFORMAT: '/',
-              TDLINE: 'second',
-            },
-          ],
-        },
-      }));
-      const answer = answerObject(
-        await runStored(
-          codeOf(set, 'read-sapscript-texts'),
-          {
-            texts: [
-              { object: 'TEXT', name: 'ZTEXT', id: 'ST', language: 'E' },
-              { object: 'TEXT', name: 'ZNONE', id: 'ST', language: 'E' },
-            ],
-          },
-          server,
-          undefined,
-          { temporary: NO_TEMPORARY, rfc },
-        ),
-      );
-      assert.equal(answer.route, 'rfc');
-      assert.deepEqual(answer.texts, [
-        {
-          object: 'TEXT',
-          name: 'ZTEXT',
-          id: 'ST',
-          language: 'E',
-          lines: ['*  first', '/  second'],
-        },
-        {
-          object: 'TEXT',
-          name: 'ZNONE',
-          id: 'ST',
-          language: 'E',
-          missing:
-            'RFC_READ_TEXT answered no line of it: Text ZNONE ID ST language EN not found',
-        },
-      ]);
-      assert.equal(rfc.calls.length, 1);
-      // No SQL read and no class: the full keys go to the module alone.
-      assert.deepEqual(
-        server.calls.filter((call) => call.name !== 'WriteResource'),
-        [],
-      );
-    });
-
     it('read-version-history: the directory by SQL, a REPS version over RFC, a version SAP lacks missing; no class', async () => {
       const server = new WorkaroundServer(set, undefined, '', () => [
         {
@@ -5852,14 +7526,14 @@ for (const set of SETS) {
 }
 
 // ---------------------------------------------------------------------------
-// read-screens: the screen tables by SQL, RPY_DYNPRO_READ in the helper class
+// screens: read by SQL and RPY_DYNPRO_READ in the temporary class; write by RPY_DYNPRO_INSERT
 
 /** The rows of the screen tables, by the statement read: D020S, D020T, D021T. */
 function screenRows(statement: string): JsonObject[] {
   if (statement.includes('FROM d020s')) {
     return [
       { PROG: 'ZPROG', DNUM: '0200', TYPE: 'I' },
-      // No type in D020S: the header's is taken where it was read.
+      // A normal screen: D020S holds a blank; the header's type is taken where it was read.
       { PROG: 'ZPROG', DNUM: '0100', TYPE: '' },
     ];
   }
@@ -5891,7 +7565,7 @@ function screenRows(statement: string): JsonObject[] {
   return [];
 }
 
-/** What the helper class writes for ZPROG 0100 (read) and 0200 (refused, sy-subrc 2). */
+/** What the class writes for ZPROG 0100 (read) and 0200 (refused, sy-subrc 2). */
 const SCREEN_OUTPUT = [
   'RSC:S0;ZPROG;0100;',
   'RSC:H',
@@ -5913,11 +7587,11 @@ const SCREEN_OUTPUT = [
   'RSC:L',
   'RSC:P',
   'RSC:VNAME=P1',
-  'RSC:S2;ZPROG;0200;',
+  'RSC:S2;ZPROG;0200;I',
   'RSC:END',
 ].join('\n');
 
-/** ZPROG 0100 as answered with what the helper class read. */
+/** ZPROG 0100's list facts: type, titles and field texts. */
 const SCREEN_0100 = {
   program: 'ZPROG',
   screen: '0100',
@@ -5929,88 +7603,178 @@ const SCREEN_0100 = {
   },
 };
 
+/** What RPY_DYNPRO_READ gave of ZPROG 0100, as answered. */
+const DETAILS_0100 = {
+  header: { descript: 'Order; entry', type: 'N', nextscreen: '0100' },
+  containers: [{ type: 'SCREEN', name: 'SCREEN' }],
+  fields: [
+    {
+      cont_type: 'SCREEN',
+      name: 'VBAK-VBELN',
+      text: '__________',
+      input_fld: 'X',
+    },
+  ],
+  flow_logic: ['PROCESS BEFORE OUTPUT.', '  MODULE status_0100.', ''],
+  params: [{ name: 'P1' }],
+};
+
+const UNREAD_0200 = {
+  what: 'the header, containers, fields and flow logic of ZPROG 0200',
+  why: 'the header, containers, fields and flow logic: RPY_DYNPRO_READ raised NOT_FOUND: no such screen',
+};
+
+/** The screen a write takes: ZPROG 0100 in the read's shape. */
+const WRITTEN = {
+  program: 'zprog',
+  screen: '100',
+  header: {
+    language: 'E',
+    descript: "Order's `entry`",
+    type: 'N',
+    nextscreen: '0100',
+    lines: '010',
+    columns: '040',
+  },
+  containers: [{ type: 'SCREEN', name: 'SCREEN' }],
+  fields: [
+    {
+      cont_type: 'SCREEN',
+      cont_name: 'SCREEN',
+      type: 'TEXT',
+      name: 'TXT',
+      text: 'Hello',
+      line: '002',
+      column: 2,
+      input_fld: false,
+    },
+  ],
+  flow_logic: ['PROCESS BEFORE OUTPUT.', 'PROCESS AFTER INPUT.'],
+};
+
+/** What the write's class writes: the screen was there (`existed`) or not, RPY_DYNPRO_INSERT's sy-subrc, then the screen read back. */
+function writeOutput(
+  existed: boolean,
+  subrc = '0',
+  extra: readonly string[] = [],
+): string {
+  return [
+    `RSC:E${existed ? 'X' : ''}`,
+    ...extra,
+    `RSC:W${subrc}`,
+    ...(subrc === '0'
+      ? [
+          'RSC:S0;ZPROG;0100;',
+          'RSC:H',
+          'RSC:VPROGRAM=ZPROG',
+          'RSC:VSCREEN=0100',
+          'RSC:VTYPE=N',
+          'RSC:VDESCRIPT=Order',
+          'RSC:F',
+          'RSC:VNAME=TXT',
+          'RSC:F',
+          'RSC:VTYPE=OKCODE',
+          'RSC:LPROCESS BEFORE OUTPUT.',
+          'RSC:LPROCESS AFTER INPUT.',
+        ]
+      : []),
+    'RSC:END',
+  ].join('\n');
+}
+
+/** An SQL read that refuses D021T with `words` and answers the other screen tables. */
+function refusingTexts(words: string): (statement: string) => McpResult {
+  return (statement) =>
+    statement.includes('FROM d021t')
+      ? refused(words)
+      : ok({
+          rows: screenRows(statement),
+          total_rows: screenRows(statement).length,
+        });
+}
+
 for (const set of SETS) {
-  describe(`workaround/${set}/read-screens.js`, () => {
-    const code = () => codeOf(set, 'read-screens');
+  describe(`workaround/${set}/screens.js`, () => {
+    const code = () => codeOf(set, 'screens');
     const step = STEP[set];
 
-    it('lists the screens, titles and field texts by SQL, and reads the header, fields and flow logic with RPY_DYNPRO_READ in the helper class, deleted at the end', async () => {
+    it('read: the list, titles and field texts by SQL, the header, fields and flow logic by RPY_DYNPRO_READ in one class, deleted; answers { summary, data }, the unread screen first', async () => {
       const server = new WorkaroundServer(
         set,
         undefined,
         SCREEN_OUTPUT,
         screenRows,
       );
-      const answer = answerObject(
-        await runStored(code(), { programs: ['zprog', 'ZNONE'] }, server),
+      const answer = objectOf(
+        await runScript(
+          code(),
+          { action: 'read', programs: ['zprog', 'ZNONE'] },
+          server,
+        ),
       );
-      const className = String(answer.class_name);
+      const summary = objectOf(answer.summary);
+      const className = String(summary.class_name);
       assert.ok(
         className.startsWith('ZCL_TMP_RSC_') && className.length === 20,
         className,
       );
       assert.deepEqual(
-        { ...answer, class_name: undefined },
+        { ...summary, class_name: undefined },
         {
+          unread: [UNREAD_0200],
           screens: [
             {
-              ...SCREEN_0100,
-              header: {
-                descript: 'Order; entry',
-                type: 'N',
-                nextscreen: '0100',
-              },
-              containers: [{ type: 'SCREEN', name: 'SCREEN' }],
-              fields: [
-                {
-                  cont_type: 'SCREEN',
-                  name: 'VBAK-VBELN',
-                  text: '__________',
-                  input_fld: 'X',
-                },
-              ],
-              flow_logic: [
-                'PROCESS BEFORE OUTPUT.',
-                '  MODULE status_0100.',
-                '',
-              ],
-              params: [{ name: 'P1' }],
+              program: 'ZPROG',
+              screen: '0100',
+              type: 'N',
+              field_texts: 2,
+              fields: 1,
+              flow_lines: 3,
+              routes: ['sql', 'temporary-class'],
             },
             {
               program: 'ZPROG',
               screen: '0200',
               type: 'I',
-              titles: {},
-              field_texts: {},
-              unread:
-                'the header, containers, fields and flow logic: RPY_DYNPRO_READ found no such screen',
+              field_texts: 0,
+              routes: ['sql'],
             },
           ],
           absent: ['ZNONE'],
-          route: 'sql+helper-class',
           class_name: undefined,
           deleted: true,
         },
       );
-      assert.deepEqual(server.statements.length, 3);
+      assert.deepEqual(answer.data, [
+        { ...SCREEN_0100, ...DETAILS_0100 },
+        {
+          program: 'ZPROG',
+          screen: '0200',
+          type: 'I',
+          titles: {},
+          field_texts: {},
+          unread: UNREAD_0200.why,
+        },
+      ]);
+      assert.equal(server.statements.length, 3);
       for (const statement of server.statements) {
         assert.ok(
           statement.includes("prog IN ( 'ZPROG', 'ZNONE' )"),
           statement,
         );
-        assert.equal(statement.includes(' AND '), false, statement);
       }
       const source = server.sources[0] ?? '';
       for (const fragment of [
-        "APPEND VALUE #( prog = 'ZPROG' dnum = '0100' ) TO screens.",
-        "APPEND VALUE #( prog = 'ZPROG' dnum = '0200' ) TO screens.",
+        "APPEND VALUE #( prog = 'ZPROG' dnum = '0100' type = '' ) TO screens.",
+        "APPEND VALUE #( prog = 'ZPROG' dnum = '0200' type = 'I' ) TO screens.",
         "CALL FUNCTION 'RPY_DYNPRO_READ'",
         'TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
       ]) {
         assert.ok(source.includes(fragment), fragment);
       }
-      // The list came by SQL: the class selects nothing.
+      // The SQL read gave every table: the class selects nothing and inserts nothing.
       assert.equal(source.includes('SELECT'), false, source);
+      assert.equal(source.includes('RPY_DYNPRO_INSERT'), false, source);
       shortLines(server);
       assert.deepEqual(classSteps(server), [
         step.create,
@@ -6021,35 +7785,36 @@ for (const set of SETS) {
       ]);
     });
 
-    it('without --allow-temporary-objects: the list, titles and field texts by SQL, and gaps names the parameter; no class', async () => {
+    it('read without temporary objects: the SQL facts, and unread names first what only the class reads and how to open it; no class', async () => {
       const server = new WorkaroundServer(set, undefined, '', screenRows);
-      const answer = answerObject(
-        await runStored(
+      const answer = objectOf(
+        await runScript(
           code(),
-          { programs: ['ZPROG'], screens: ['100', '0300'] },
+          { action: 'read', programs: ['ZPROG'], screens: ['100', '0300'] },
           server,
           undefined,
           { temporary: NO_TEMPORARY },
         ),
       );
-      assert.deepEqual(answer, {
-        screens: [
-          // Without the header, the type is D020S's: none here.
-          { ...SCREEN_0100, type: '' },
-          {
-            program: 'ZPROG',
-            screen: '0200',
-            type: 'I',
-            titles: {},
-            field_texts: {},
-          },
-        ],
-        absent: ['ZPROG 0300'],
-        gaps: [
-          'the header, containers, fields and flow logic of each screen: RPY_DYNPRO_READ is called inside a temporary helper class (start the server with --allow-temporary-objects)',
-        ],
-        route: 'sql',
-      });
+      assert.deepEqual(objectOf(answer.summary).unread, [
+        {
+          what: 'the header, containers, fields and flow logic of every screen',
+          why: 'a temporary class is the one way to RPY_DYNPRO_READ and RPY_DYNPRO_INSERT, which are not RFC-enabled, and the server allows no temporary objects',
+          how: 'start the server with --allow-temporary-objects',
+        },
+      ]);
+      assert.deepEqual(objectOf(answer.summary).absent, ['ZPROG 0300']);
+      assert.deepEqual(answer.data, [
+        // Without the header the type is D020S's: a blank.
+        { ...SCREEN_0100, type: '' },
+        {
+          program: 'ZPROG',
+          screen: '0200',
+          type: 'I',
+          titles: {},
+          field_texts: {},
+        },
+      ]);
       assert.ok(
         server.statements.some((statement) =>
           statement.includes(
@@ -6058,71 +7823,67 @@ for (const set of SETS) {
         ),
         server.statements.join('\n'),
       );
-      assert.ok(
-        server.statements.some((statement) =>
-          statement.includes(
-            "FROM d021t WHERE prog IN ( 'ZPROG' ) AND dynr IN ( '0100', '0300' )",
-          ),
-        ),
-      );
       assert.deepEqual(classSteps(server), []);
     });
 
-    it('no screen found: no class is created, and absent names the program', async () => {
+    it('read: no screen found creates no class, and absent names the program', async () => {
       const server = new WorkaroundServer(set, undefined, '', () => []);
-      const answer = answerObject(
-        await runStored(code(), { programs: ['ZNONE'] }, server),
+      const answer = objectOf(
+        await runScript(
+          code(),
+          { action: 'read', programs: ['ZNONE'] },
+          server,
+        ),
       );
       assert.deepEqual(answer, {
-        screens: [],
-        absent: ['ZNONE'],
-        route: 'sql',
+        summary: { screens: [], absent: ['ZNONE'] },
+        data: [],
       });
       assert.deepEqual(classSteps(server), []);
     });
 
-    it('without the SQL read the helper class selects the screen tables itself, writing the titles and field texts', async () => {
+    it('read without the SQL read: the class selects the screen tables itself', async () => {
       const output = [
         'RSC:TZPROG;0100;E;Order; entry',
         'RSC:XZPROG;0100;E;VBAK-VBELN;Order',
-        'RSC:S0;ZPROG;0100;N',
+        'RSC:S0;ZPROG;0100;',
         'RSC:H',
+        'RSC:VTYPE=N',
         'RSC:VLINES=021',
         'RSC:LPROCESS AFTER INPUT.',
         'RSC:END',
       ].join('\n');
       const server = new WorkaroundServer(set, undefined, output, undefined);
-      const answer = answerObject(
-        await runStored(code(), { programs: ['ZPROG', 'ZNONE'] }, server),
+      const answer = objectOf(
+        await runScript(
+          code(),
+          { action: 'read', programs: ['ZPROG'] },
+          server,
+        ),
       );
-      assert.deepEqual(
-        { ...answer, class_name: undefined },
+      assert.deepEqual(answer.data, [
         {
-          screens: [
-            {
-              program: 'ZPROG',
-              screen: '0100',
-              type: 'N',
-              titles: { E: 'Order; entry' },
-              field_texts: { 'VBAK-VBELN': { E: 'Order' } },
-              header: { lines: '021' },
-              containers: [],
-              fields: [],
-              flow_logic: ['PROCESS AFTER INPUT.'],
-            },
-          ],
-          absent: ['ZNONE'],
-          route: 'helper-class',
-          class_name: undefined,
-          deleted: true,
+          program: 'ZPROG',
+          screen: '0100',
+          type: 'N',
+          titles: { E: 'Order; entry' },
+          field_texts: { 'VBAK-VBELN': { E: 'Order' } },
+          header: { type: 'N', lines: '021' },
+          containers: [],
+          fields: [],
+          flow_logic: ['PROCESS AFTER INPUT.'],
         },
-      );
+      ]);
+      const summary = objectOf(answer.summary);
+      assert.equal(summary.unread, undefined, JSON.stringify(summary));
+      assert.deepEqual(objectsOf(summary.screens)[0]?.routes, [
+        'temporary-class',
+      ]);
       const source = server.sources[0] ?? '';
       for (const fragment of [
         'SELECT prog, dnum, type FROM d020s',
         'SELECT prog, dynr, lang, dtxt FROM d020t',
         'SELECT prog, dynr, lang, fldn, dtxt FROM d021t',
-        "CALL FUNCTION 'RPY_DYNPRO_READ'",
       ]) {
         assert.ok(source.includes(fragment), fragment);
       }
@@ -6130,63 +7891,301 @@ for (const set of SETS) {
       shortLines(server);
     });
 
-    it('a failed step deletes the class and says so; an output cut before END is an error; what it cannot take is refused before any call', async () => {
-      const failing = new WorkaroundServer(
+    it('read: a refused field text read is taken by the class; the list and titles stay the SQL read’s', async () => {
+      const server = new ReplyingServer(
         set,
-        'activate',
         SCREEN_OUTPUT,
-        screenRows,
+        refusingTexts('field texts: not authorized'),
       );
-      await assert.rejects(
-        runStored(code(), { programs: ['ZPROG'] }, failing),
-        /syntax error.*the helper class ZCL_TMP_RSC_[0-9A-F]{8} was deleted/,
+      const answer = objectOf(
+        await runScript(
+          code(),
+          { action: 'read', programs: ['ZPROG'] },
+          server,
+        ),
       );
-      assert.ok(failing.calls.some((call) => call.name === step.delete));
-      const cut = new WorkaroundServer(
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes('FROM d021t'), source);
+      assert.equal(source.includes('FROM d020t'), false, source);
+      const [first] = objectsOf(answer.data);
+      assert.deepEqual(first?.titles, SCREEN_0100.titles);
+      assert.deepEqual(first?.field_texts, {});
+    });
+
+    it('read without temporary objects and a refused field text read: unread says it first with SAP’s words and the option', async () => {
+      const server = new ReplyingServer(
         set,
-        undefined,
-        SCREEN_OUTPUT.replace('RSC:END', ''),
-        screenRows,
+        '',
+        refusingTexts('field texts: not authorized'),
       );
-      await assert.rejects(
-        runStored(code(), { programs: ['ZPROG'] }, cut),
-        /no end mark.*was deleted/,
+      const answer = objectOf(
+        await runScript(
+          code(),
+          { action: 'read', programs: ['ZPROG'] },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
       );
+      const [first] = objectsOf(objectOf(answer.summary).unread);
+      assert.deepEqual(first, {
+        what: 'the field texts of every screen',
+        why: `${step.sql}: field texts: not authorized`,
+        how: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow D020S, D020T and D021T)',
+      });
+    });
+
+    it('read: a failed step or a cut output leaves the SQL facts and says what was not read, the class deleted; what it cannot take is refused before any call', async () => {
+      for (const server of [
+        new WorkaroundServer(set, 'activate', SCREEN_OUTPUT, screenRows),
+        new WorkaroundServer(
+          set,
+          undefined,
+          SCREEN_OUTPUT.replace('RSC:END', ''),
+          screenRows,
+        ),
+      ]) {
+        const answer = objectOf(
+          await runScript(
+            code(),
+            { action: 'read', programs: ['ZPROG'] },
+            server,
+          ),
+        );
+        const [first] = objectsOf(objectOf(answer.summary).unread);
+        assert.equal(
+          first?.what,
+          'the header, containers, fields and flow logic of every screen',
+        );
+        assert.match(
+          String(first?.why),
+          /(syntax error|no end mark).*the temporary class ZCL_TMP_RSC_[0-9A-F]{8} was deleted/,
+        );
+        assert.equal(objectsOf(answer.data).length, 2);
+        assert.ok(server.calls.some((call) => call.name === step.delete));
+      }
       const refusals: Array<[JsonObject, RegExp]> = [
-        [{ programs: [] }, /at least one/],
-        [{ programs: ["Z' OR 1 = 1"] }, /must be a program name/],
+        [{ action: 'read', programs: [] }, /at least one/],
         [
-          { programs: ['ZPROG'], screens: ['01000'] },
+          { action: 'read', programs: ["Z' OR 1 = 1"] },
+          /must be a program name/,
+        ],
+        [
+          { action: 'read', programs: ['ZPROG'], screens: ['01000'] },
           /must be a screen number/,
         ],
-        [{ programs: ['ZPROG'], screens: ['1A'] }, /must be a screen number/],
       ];
       for (const [args, words] of refusals) {
         const server = new WorkaroundServer(set, undefined, '', screenRows);
-        await assert.rejects(runStored(code(), args, server), words);
+        await assert.rejects(runScript(code(), args, server), words);
         assert.deepEqual(server.calls, []);
       }
     });
 
-    it('a refused title or field text read is a gap; the screens come all the same', async () => {
-      const server = new ReplyingServer(set, SCREEN_OUTPUT, (statement) =>
-        statement.includes('FROM d021t')
-          ? refused('field texts: not authorized')
-          : ok({
-              rows: screenRows(statement),
-              total_rows: screenRows(statement).length,
-            }),
+    it('write: a new screen is inserted by RPY_DYNPRO_INSERT with the transport, read back by RPY_DYNPRO_READ in the same class, deleted', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        writeOutput(false),
+        screenRows,
       );
-      const answer = answerObject(
-        await runStored(code(), { programs: ['ZPROG'] }, server),
+      const answer = objectOf(
+        await runScript(
+          code(),
+          { action: 'write', screen: WRITTEN, transport: 'k900001' },
+          server,
+        ),
       );
-      assert.equal(answer.route, 'sql+helper-class');
-      assert.deepEqual(answer.gaps, [
-        'the field texts (D021T): the read was refused: field texts: not authorized',
+      const summary = objectOf(answer.summary);
+      assert.ok(String(summary.class_name).startsWith('ZCL_TMP_WSC_'));
+      assert.deepEqual(
+        { ...summary, class_name: undefined },
+        {
+          written: { program: 'ZPROG', screen: '0100', created: true },
+          transport: 'K900001',
+          generated: true,
+          fields: 2,
+          flow_lines: 2,
+          class_name: undefined,
+          deleted: true,
+        },
+      );
+      assert.deepEqual(answer.data, [
+        {
+          program: 'ZPROG',
+          screen: '0100',
+          type: 'N',
+          header: { type: 'N', descript: 'Order' },
+          containers: [],
+          fields: [{ name: 'TXT' }, { type: 'OKCODE' }],
+          flow_logic: ['PROCESS BEFORE OUTPUT.', 'PROCESS AFTER INPUT.'],
+        },
       ]);
-      const [first] = objectsOf(answer.screens as JsonValue);
-      assert.deepEqual(first?.field_texts, {});
-      assert.deepEqual(first?.titles, SCREEN_0100.titles);
+      // No SQL read: the class tells whether the screen is there.
+      assert.deepEqual(server.statements, []);
+      const source = server.sources[0] ?? '';
+      for (const fragment of [
+        'put( EXPORTING tag = `H` name = `PROGRAM` value = `ZPROG` CHANGING row = header ).',
+        'put( EXPORTING tag = `H` name = `SCREEN` value = `0100` CHANGING row = header ).',
+        "put( EXPORTING tag = `H` name = `DESCRIPT` value = `Order's ``entry``` CHANGING row = header ).",
+        'APPEND INITIAL LINE TO fields ASSIGNING <field>.',
+        'put( EXPORTING tag = `F` name = `COLUMN` value = `2` CHANGING row = <field> ).',
+        'put( EXPORTING tag = `F` name = `INPUT_FLD` value = `` CHANGING row = <field> ).',
+        'APPEND VALUE #( line = `PROCESS AFTER INPUT.` ) TO flow.',
+        "SELECT SINGLE @abap_true FROM d020s WHERE prog = 'ZPROG' AND dnum = '0100' INTO @exists.",
+        "CALL FUNCTION 'RPY_DYNPRO_INSERT'",
+        "EXPORTING header = header suppress_exist_checks = exists corrnum = 'K900001'",
+        "read_screen( program = 'ZPROG' number = '0100' kind = space ).",
+      ]) {
+        assert.ok(source.includes(fragment), `${fragment}\n${source}`);
+      }
+      shortLines(server);
+      assert.deepEqual(classSteps(server), [
+        step.create,
+        step.update,
+        step.activate,
+        step.run,
+        step.delete,
+      ]);
+    });
+
+    it('write: an existing screen is replaced (created false); a value longer than a line is split', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        writeOutput(true),
+        screenRows,
+      );
+      const answer = objectOf(
+        await runScript(
+          code(),
+          {
+            action: 'write',
+            screen: {
+              ...WRITTEN,
+              header: { ...WRITTEN.header, descript: 'X'.repeat(130) },
+            },
+          },
+          server,
+        ),
+      );
+      assert.deepEqual(objectOf(answer.summary).written, {
+        program: 'ZPROG',
+        screen: '0100',
+        created: false,
+      });
+      assert.equal(objectOf(answer.summary).transport, undefined);
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes("corrnum = ''"), source);
+      assert.ok(
+        source.includes(
+          `value = \`${'X'.repeat(60)}\`\n          && \`${'X'.repeat(60)}\`\n          && \`${'X'.repeat(10)}\``,
+        ),
+        source,
+      );
+      shortLines(server);
+    });
+
+    it('write: SAP’s refusal is the error as SAP gives it — exception and message —, the class deleted, nothing retried', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        writeOutput(false, '4', [
+          'RSC:M37;200;Screen ZPROG 0100 is locked by user OTHER',
+        ]),
+        screenRows,
+      );
+      await assert.rejects(
+        runScript(code(), { action: 'write', screen: WRITTEN }, server),
+        (error: Error) =>
+          error.message.includes(
+            'write of ZPROG 0100: RPY_DYNPRO_INSERT raised NOT_EXECUTED: 37 200 Screen ZPROG 0100 is locked by user OTHER',
+          ) &&
+          /the temporary class ZCL_TMP_WSC_[0-9A-F]{8} was deleted/.test(
+            error.message,
+          ),
+      );
+      assert.equal(
+        server.calls.filter((call) => call.name === step.run).length,
+        1,
+      );
+      assert.ok(server.calls.some((call) => call.name === step.delete));
+    });
+
+    it('write: a component none of SAP’s structures has writes nothing and names it', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        ['RSC:E', 'RSC:UF;BOGUS', 'RSC:END'].join('\n'),
+        screenRows,
+      );
+      await assert.rejects(
+        runScript(
+          code(),
+          { action: 'write', screen: { ...WRITTEN, fields: [{ bogus: 'x' }] } },
+          server,
+        ),
+        /nothing was written: these components are none of SAP's screen structures .*: F BOGUS; the temporary class .* was deleted/,
+      );
+    });
+
+    it('write without temporary objects, or with what it cannot take, is refused before any call', async () => {
+      const cases: Array<[JsonObject, RegExp, boolean]> = [
+        [
+          { action: 'write', screen: WRITTEN },
+          /--allow-temporary-objects/,
+          false,
+        ],
+        [{ action: 'write' }, /screen must be the screen/, true],
+        [
+          { action: 'write', screen: { ...WRITTEN, screen: '12345' } },
+          /must be a screen number/,
+          true,
+        ],
+        [
+          {
+            action: 'write',
+            screen: { ...WRITTEN, fields: [{ 'bad-name': 'x' }] },
+          },
+          /no component name/,
+          true,
+        ],
+        [
+          {
+            action: 'write',
+            screen: { ...WRITTEN, fields: [{ name: { x: 1 } }] },
+          },
+          /must be a text, a number or a boolean/,
+          true,
+        ],
+        [
+          {
+            action: 'write',
+            screen: { ...WRITTEN, flow_logic: ['X'.repeat(73)] },
+          },
+          /longer than a flow logic line takes \(72 characters\)/,
+          true,
+        ],
+        [
+          { action: 'write', screen: WRITTEN, transport: "K9' OR" },
+          /transport must be a transport request/,
+          true,
+        ],
+      ];
+      for (const [args, words, allowed] of cases) {
+        const server = new WorkaroundServer(set, undefined, '', screenRows);
+        await assert.rejects(
+          runScript(
+            code(),
+            args,
+            server,
+            undefined,
+            allowed ? undefined : { temporary: NO_TEMPORARY },
+          ),
+          words,
+        );
+        assert.deepEqual(server.calls, []);
+      }
     });
   });
 }

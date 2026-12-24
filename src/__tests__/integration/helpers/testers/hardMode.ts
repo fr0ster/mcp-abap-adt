@@ -55,7 +55,7 @@
  * event; no forced-kill timer (`stop`).
  */
 
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import path from 'node:path';
@@ -261,6 +261,46 @@ export function siblingModules(): string {
   }
   siblings = root;
   return root;
+}
+
+/**
+ * The config file the stdio binary of `set` writes with `--init-conf`,
+ * every setting commented out: written into a temporary folder (`HOME`,
+ * `AUTH_BROKER_PATH` and `--auth-broker-path` all there, so nothing reaches
+ * the user's own config folder), read and removed with the folder.
+ */
+export function initConfText(set: HardModeSet): string {
+  const name = 'live-run';
+  const root = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'mcp-abap-adt-init-conf-'),
+  );
+  try {
+    const home = path.join(root, 'home');
+    const folder = path.join(root, 'folder');
+    fs.mkdirSync(home);
+    const ran = spawnSync(
+      process.execPath,
+      [
+        binaryPath('stdio', set),
+        `--auth-broker-path=${folder}`,
+        '--init-conf',
+        name,
+      ],
+      {
+        env: { ...childEnvironment(), HOME: home, AUTH_BROKER_PATH: folder },
+        encoding: 'utf8',
+      },
+    );
+    const file = path.join(folder, 'conf', `${name}.yaml`);
+    if (ran.status !== 0 || !ran.stderr.includes(file)) {
+      throw new Error(
+        `${set} --init-conf ${name}: exit ${ran.status}, ${ran.stderr.slice(0, 500)}`,
+      );
+    }
+    return fs.readFileSync(file, 'utf8');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 }
 
 /**

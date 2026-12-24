@@ -28178,11 +28178,12 @@ return {
     code: `/**
  * @script background-jobs
  * @description Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs
- * from SAP's tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them;
- * stores each job in a session resource, returns the index and counts.
+ * from SAP's tables first and over RFC with the XBP interface for what the tables leave open, and
+ * over RFC also reads, starts, stops, copies and deletes them; returns { summary, data }, what was
+ * not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+ *   "description": "Works with background jobs (SM37), which ADT does not serve. action names what is done. list, log and status go by the routes in this order, each only for what the ones before it did not give: the job table TBTCO by the SQL read where the server serves it (--enable-data-tools) — where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, one table per call, the rows joined here, its limits kept (a row it refuses as wider than 512 characters, DATA_BUFFER_EXCEEDED: the fields in parts, each the row's key and one field, joined on the key, a row a part lacks left out and named; a condition line of 72: the condition in lines) — the jobs by name (a * pattern), start date, user and status, or as named; each log from the job log table TBTCO names (JOBLOG DB<n>: TBTCJOBLOG<n>), its texts built from T100 as BP_JOBLOG_READ builds them, in language (default E); a log marked trivial (TRIV) has no stored line; status the STATUS of each job named. Then, over RFC through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT) where the run's RFC destination allows the module: the jobs by BAPI_XBP_JOB_SELECT where the SQL read is refused, and each log the tables do not give — a log in TemSe, a log whose table the SQL read refused, every log where the jobs came over RFC — by BAPI_XBP_JOB_JOBLOG_READ, its texts as SAP built them; the status where TBTCO is refused, by BAPI_XBP_JOB_STATUS_GET. A route refused for one job leaves the others read. The other actions go over RFC alone: read (BAPI_XBP_JOB_READ: header and steps), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON and BAPI_XMI_LOGOFF both allowed the run logs on to XBP 3.0 once (BAPI_XMI_LOGON: EXTCOMPANY, EXTPRODUCT, INTERFACE XBP, VERSION 3.0), repeats that call and logs off at its end, also after a failure (BAPI_XMI_LOGOFF: INTERFACE XBP); else list, log and status name first, in unread, that reading jobs over XBP needs that logon and the two modules to allow, and read, spool and the writing actions fail with SAP's message and those words. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module.",
  *   "properties": {
  *     "action": {"type": "string", "enum": ["list", "log", "read", "status", "spool", "create", "start", "abort", "deschedule", "delete", "copy"], "description": "What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy change jobs (RFC only)."},
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
@@ -28197,7 +28198,7 @@ return {
  *     "last_page": {"type": "integer", "description": "spool: the last page read."},
  *     "program": {"type": "string", "description": "create: the ABAP program the step runs."},
  *     "variant": {"type": "string", "description": "create: the program's variant."},
- *     "language": {"type": "string", "description": "create: the step's language, one letter (default: the logon language)."},
+ *     "language": {"type": "string", "description": "log: the language of the texts built from T100 for a log read from its table, one letter (default E: a script cannot know the logon language; a log read over RFC has SAP's texts in the logon language). create: the step's language, one letter (default: the logon language)."},
  *     "job_class": {"type": "string", "enum": ["A", "B", "C"], "description": "create: the job class."},
  *     "target_server": {"type": "string", "description": "create, start: the application server the job runs on (default: any)."},
  *     "when": {"type": "string", "enum": ["immediately", "asap"], "description": "start: at once (BAPI_XBP_JOB_START_IMMEDIATELY, refused where no work process is free), or as soon as possible (BAPI_XBP_JOB_START_ASAP)."},
@@ -28207,29 +28208,16 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, jobs?, why, how? }: what was not read, the jobs it concerns (NAME COUNT), why, and how to get it (the option or the allow list entry that opens a route); then action; for list, log and status jobs (the number of jobs in data), statuses (how many of them in each status), absent (each job asked for by name and count that was not found, { name, count, why }), lines (log: the log lines in all) and language (log: the language of the texts built from T100); for read, spool and the writing actions job ({ name, count }), and steps (read), step and lines (spool), done, step (create) or copy (copy: the new job's { name, count }); routes, each { route, gave, jobs? }: the route (sql; rfc-table where the server serves no SQL read; rfc for list and log; rfc-read for read, spool and status; rfc-write for the writing actions), what it gave and for how many jobs; logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. data: list and log — each job { name, count, status?, started?, ended?, user?, client?, log?, empty?, log_unread? }: status, started, ended, user (who scheduled it) and client from TBTCO (by the SQL read or RFC_READ_TABLE) or BAPI_XBP_JOB_SELECT, absent only where unread names them; log (log) its lines, each { time, type, message, text, variables?, unread?, blank? } (time YYYY-MM-DD HH:MM:SS, message ID/number; a line naming no message is blank as SAP answers it; one whose text could not be built carries its variables and unread), empty where it has no stored line, log_unread why its log was not read; status — each job { name, count, status }; read — one { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out; spool — one { name, count, step, lines }; a writing action — none. Where SAP refuses read, spool or a writing action the run fails with SAP's message.",
  *   "properties": {
- *     "action": {"type": "string"},
- *     "route": {"type": "string"},
- *     "logon": {"type": "string"},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "language": {"type": "string"},
- *     "incomplete": {"type": "array"},
- *     "job": {"type": "object"},
- *     "done": {"type": "string"},
- *     "step": {"type": "integer"},
- *     "copy": {"type": "object"}
+ *     "summary": {"type": "object"},
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["action", "route"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Lists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.
  * @calls [GetSqlQuery]
- * @calls WriteResource
+ * @rfc [RFC_READ_TABLE]
  * @rfc [BAPI_XBP_JOB_SELECT]
  * @rfc [BAPI_XBP_JOB_JOBLOG_READ]
  * @rfc [BAPI_XBP_JOB_READ]
@@ -28246,124 +28234,28 @@ return {
  * @rfc [BAPI_XBP_JOB_COPY] writes
  * @rfc [BAPI_XMI_LOGON] writes
  * @rfc [BAPI_XMI_LOGOFF] writes
- * @route rfc: rfc BAPI_XBP_JOB_SELECT, rfc BAPI_XBP_JOB_JOBLOG_READ, rfc BAPI_XBP_JOB_READ, rfc BAPI_XBP_JOB_STATUS_GET, rfc BAPI_XBP_JOB_SPOOLLIST_READ_20, rfc BAPI_XBP_JOB_OPEN, rfc BAPI_XBP_JOB_ADD_ABAP_STEP, rfc BAPI_XBP_JOB_CLOSE, rfc BAPI_XBP_JOB_START_IMMEDIATELY, rfc BAPI_XBP_JOB_START_ASAP, rfc BAPI_XBP_JOB_ABORT, rfc BAPI_XBP_DESCHEDULE_JOB, rfc BAPI_XBP_JOB_DELETE, rfc BAPI_XBP_JOB_COPY
- * @route sql: tool GetSqlQuery; when list and log, read from the job tables
+ * @route sql: tool GetSqlQuery; when list, log and status: the jobs and their status from TBTCO and the logs from the job log tables
+ * @route rfc-table: rfc RFC_READ_TABLE; when list, log and status where the server serves the SQL read nowhere (a release without the data preview): the same tables, one per call
+ * @route rfc: rfc BAPI_XBP_JOB_SELECT, rfc BAPI_XBP_JOB_JOBLOG_READ; when list and log what the tables leave open: the jobs where the table read is refused, a log in TemSe or in a refused table
+ * @route rfc-read: rfc BAPI_XBP_JOB_READ, rfc BAPI_XBP_JOB_STATUS_GET, rfc BAPI_XBP_JOB_SPOOLLIST_READ_20; when read and spool, and status where TBTCO leaves it open
+ * @route rfc-write: rfc BAPI_XBP_JOB_OPEN, rfc BAPI_XBP_JOB_ADD_ABAP_STEP, rfc BAPI_XBP_JOB_CLOSE, rfc BAPI_XBP_JOB_START_IMMEDIATELY, rfc BAPI_XBP_JOB_START_ASAP, rfc BAPI_XBP_JOB_ABORT, rfc BAPI_XBP_DESCHEDULE_JOB, rfc BAPI_XBP_JOB_DELETE, rfc BAPI_XBP_JOB_COPY; when create, start, abort, deschedule, delete and copy
  * @kind onprem
  * @tables T100, TBTCO, TBTCJOBLOG0, TBTCJOBLOG1, TBTCJOBLOG2, TBTCJOBLOG3, TBTCJOBLOG4, TBTCJOBLOG5, TBTCJOBLOG6, TBTCJOBLOG7, TBTCJOBLOG8, TBTCJOBLOG9
  * @set core
  * @group workaround
  */
 
-// ---- the answer ------------------------------------------------------------
+// ---- the tools of this set ---------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'background-jobs';
-
-/** The units the result is stored in: one job (with its log, where read) each, a job's definition, or a spool list. */
-const UNITS = {
-  jobs: {
-    list: true,
-    unit: (job) => \`job \${job.name} \${job.count}\`,
-    holds: (job) => \`job \${job.name} \${job.count}\${job.status === undefined ? '' : \`, \${job.status}\`}\${job.started === undefined ? '' : \`, started \${job.started}\`}\${job.log !== undefined ? \`: \${job.log.length} log lines\` : job.missing !== undefined ? \`: \${action === 'log' ? 'no log, ' : ''}\${oneLine(job.missing)}\` : ''}\`,
-  },
-  definition: {
-    list: false,
-    unit: (definition) => \`definition \${definition.name} \${definition.count}\`,
-    holds: (definition) => \`the definition of job \${definition.name} \${definition.count}: its header and \${definition.steps.length} steps\`,
-  },
-  spool: {
-    list: false,
-    unit: (spool) => \`spool \${spool.name} \${spool.count} step \${spool.step}\`,
-    holds: (spool) => \`the spool list of job \${spool.name} \${spool.count}, step \${spool.step}: \${spool.lines.length} lines\`,
-  },
+/** The tools this script calls, by what it does with them: the one place core and compact differ. */
+const TOOLS = {
+  sql: (statement, rows) => ['GetSqlQuery', { sql_query: statement, row_number: rows, detail: 'medium' }],
 };
 
-/**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
- * the language of the texts). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
- */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
-  };
-}
+/** The SQL read, as the answer names it. */
+const SQL_TOOL = 'GetSqlQuery';
 
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
+// ---- the request ---------------------------------------------------------------
 
 /** \`text\` on one line: its line breaks as blanks. */
 function oneLine(text) {
@@ -28472,6 +28364,9 @@ const when = args.when === undefined ? undefined : String(args.when);
 if (action === 'start' && when !== 'immediately' && when !== 'asap') throw new Error('start: when must be immediately or asap');
 const targetName = args.target_name === undefined ? undefined : nameOf(args.target_name, 'target_name');
 
+/** The language of the texts built from T100 for a log read from its table: the one asked for, else E. */
+const TEXT_LANGUAGE = action === 'log' && language !== undefined ? language : 'E';
+
 /** The error of an action with no way here: what it needs, and each way it could take. */
 function lacking(need, ways) {
   return new Error(\`\${need}: this needs \${ways.join(', or ')}; none is there, so nothing was done\`);
@@ -28489,11 +28384,30 @@ function textOf(answer) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
-/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+/**
+ * Whether an SQL read's error says the server serves no SQL read at all:
+ * the tool is not in the run's tools, or SAP has no data preview (its
+ * endpoint answers 404, as a release without it does). A read the server
+ * serves and refuses — a table outside the operator's lists, SAP's
+ * authority — is no such answer.
+ */
+function notServed(answer, text) {
+  if (text.includes(\`Tool \${SQL_TOOL} not found\`)) return true;
+  if (!text.startsWith('{')) return false;
+  let error;
+  try {
+    error = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  return error?.status === 404 && String(error?.request?.url ?? '').includes('/datapreview/');
+}
+
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal (\`notServed\` where the server serves no SQL read). */
 function tableOf(answer) {
   const text = textOf(answer);
   const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
-  if (answer.isError) return refused(text);
+  if (answer.isError) return notServed(answer, text) ? { ...refused(text), notServed: true } : refused(text);
   const structured = answer.structuredContent?.answer;
   if (structured !== undefined && structured.kind !== 'unstructured') {
     return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
@@ -28515,9 +28429,12 @@ async function sqlRows(sql, expected, key, what) {
   let highest;
   let best;
   for (;;) {
-    const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
+    const [tool, input] = TOOLS.sql(sql, rows);
+    const answer = await mcp.call(tool, input, { session: key ?? 0 });
     const table = tableOf(answer);
-    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    if (table.refused !== undefined && best === undefined) {
+      return { refused: \`\${what}: the read was refused: \${table.refused}\`, ...(table.notServed ? { notServed: table.refused } : {}) };
+    }
     const listed = table.rows ?? [];
     const fewer = best !== undefined && listed.length < best.length;
     if (!fewer) best = listed;
@@ -28537,6 +28454,160 @@ async function sqlRows(sql, expected, key, what) {
 /** A field of an SQL row, as text without its trailing blanks. */
 function cell(row, name) {
   return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
+}
+
+/** \`work\` for each of \`items\`, at most \`mcp.parallelCalls\` at once, each with its session key; the answers in order. */
+async function inLanes(items, work) {
+  const answers = new Array(items.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < items.length) {
+      const at = next;
+      next += 1;
+      answers[at] = await work(items[at], key);
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, items.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  return answers;
+}
+
+// ---- RFC_READ_TABLE, where the server serves no SQL read --------------------
+
+/** The function module that reads a table where the server serves no SQL read. */
+const READ_TABLE = 'RFC_READ_TABLE';
+
+/** The longest line of RFC_READ_TABLE's condition (OPTIONS, RFC_DB_OPT-TEXT). */
+const OPTION_WIDTH = 72;
+
+/** The fields that tell a row of each table from the others: what the parts of a split read are joined on. */
+const ROW_KEYS = { TBTCO: ['JOBNAME', 'JOBCOUNT'], TBTCJOBLOG: ['JOBNAME', 'JOBCOUNT', 'LINENUMBER'], T100: ['ARBGB', 'MSGNR'] };
+
+/** The row key of \`table\`: the job log tables share one. */
+const keysOf = (table) => ROW_KEYS[table.startsWith('TBTCJOBLOG') ? 'TBTCJOBLOG' : table];
+
+/**
+ * A condition as RFC_READ_TABLE's lines: its words, a quoted literal one
+ * word, packed into lines of at most OPTION_WIDTH; undefined where one
+ * word is longer than a line.
+ */
+function optionLines(condition) {
+  const words = [];
+  let word = '';
+  let quoted = false;
+  for (const character of condition) {
+    if (character === "'") quoted = !quoted;
+    if (character === ' ' && !quoted) {
+      if (word !== '') words.push(word);
+      word = '';
+    } else {
+      word += character;
+    }
+  }
+  if (word !== '') words.push(word);
+  const lines = [];
+  let line = '';
+  for (const each of words) {
+    if (each.length > OPTION_WIDTH) return undefined;
+    if (line === '') line = each;
+    else if (line.length + 1 + each.length <= OPTION_WIDTH) line += \` \${each}\`;
+    else {
+      lines.push(line);
+      line = each;
+    }
+  }
+  if (line !== '') lines.push(line);
+  return lines;
+}
+
+/** A row RFC_READ_TABLE answered, cut by its FIELDS (offset and length): a record of field names. */
+function recordOf(wa, fields) {
+  const record = {};
+  for (const field of fields) {
+    const offset = Number(field.OFFSET);
+    record[String(field.FIELDNAME).trim()] = String(wa ?? '').slice(offset, offset + Number(field.LENGTH));
+  }
+  return record;
+}
+
+/** One call of RFC_READ_TABLE: its outputs, or \`thrown\` with what the call rejected with. */
+async function readTableCall(table, fields, options) {
+  try {
+    return {
+      outputs: await mcp.rfcCall(READ_TABLE, {
+        QUERY_TABLE: table,
+        FIELDS: fields.map((field) => ({ FIELDNAME: field })),
+        OPTIONS: options.map((line) => ({ TEXT: line })),
+      }),
+    };
+  } catch (thrown) {
+    return { thrown };
+  }
+}
+
+/**
+ * The rows of \`read.table\` that meet \`read.where\`, its \`read.fields\`, read
+ * with RFC_READ_TABLE, the condition in lines of 72. A row wider than the
+ * module answers (512 characters: it raises DATA_BUFFER_EXCEEDED) is read
+ * in parts, each the row's key and one field, joined on the key; a row a
+ * part lacks (the table changed between the parts) is left out and said
+ * in \`incomplete\`. What it cannot ask or SAP refuses is \`refused\` with the
+ * words.
+ */
+async function rowsByReadTable(read, what) {
+  const options = optionLines(read.where);
+  if (options === undefined) return { refused: \`\${what}: a word of the condition is longer than a line of \${READ_TABLE} (\${OPTION_WIDTH} characters)\` };
+  const refusedBy = (thrown) => ({ refused: \`\${what}: \${READ_TABLE} refused the read: \${oneLine(thrown?.message ?? thrown)}\` });
+  const whole = await readTableCall(read.table, read.fields, options);
+  if (whole.outputs !== undefined) return { rows: (whole.outputs.DATA ?? []).map((row) => recordOf(row.WA, whole.outputs.FIELDS ?? [])) };
+  if (whole.thrown?.key !== 'DATA_BUFFER_EXCEEDED') return refusedBy(whole.thrown);
+  const keys = keysOf(read.table);
+  const parts = read.fields.filter((field) => !keys.includes(field)).map((field) => [...keys, field]);
+  const joined = new Map();
+  const seen = new Map();
+  for (const part of parts) {
+    const answered = await readTableCall(read.table, part, options);
+    if (answered.outputs === undefined) return refusedBy(answered.thrown);
+    for (const row of answered.outputs.DATA ?? []) {
+      const record = recordOf(row.WA, answered.outputs.FIELDS ?? []);
+      const key = keys.map((field) => record[field].trim()).join('\\n');
+      joined.set(key, { ...(joined.get(key) ?? {}), ...record });
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+    }
+  }
+  const complete = [...joined.keys()].filter((key) => seen.get(key) === parts.length);
+  const left = joined.size - complete.length;
+  const rows = complete.map((key) => joined.get(key));
+  if (left === 0) return { rows };
+  return { rows, incomplete: \`\${what}: \${left} \${left === 1 ? 'row was' : 'rows were'} missing from a part of the read, split for \${READ_TABLE}, and \${left === 1 ? 'was' : 'were'} left out: the table changed between the parts\` };
+}
+
+/** The SQL read's words where the server serves none: then each table is read with RFC_READ_TABLE. */
+let sqlNotServed;
+
+/** The route the tables were read by: the SQL read, or RFC_READ_TABLE where the server serves none. */
+const tableRoute = () => (sqlNotServed === undefined ? 'sql' : 'rfc-table');
+
+/**
+ * The rows of one table read: by the SQL read (\`read.sql\`), and where the
+ * server serves none, with RFC_READ_TABLE (\`read.table\`, \`read.fields\`,
+ * \`read.where\`) where the allow list holds it. \`refused\` with the words
+ * where neither reads it, \`how\` saying what opens a route.
+ */
+async function tableRows(read, expected, key, what) {
+  if (sqlNotServed === undefined) {
+    const answered = await sqlRows(read.sql, expected, key, what);
+    if (answered.notServed === undefined) return answered;
+    sqlNotServed = answered.notServed;
+  }
+  if (!callable(READ_TABLE)) {
+    return {
+      refused: \`\${what}: the server serves no SQL read (\${sqlNotServed}), and \${rfcWhy(READ_TABLE)}\`,
+      how: mcp.rfc.connected ? \`\${READ_TABLE} on the RFC destination's allow list\` : \`start the server with --enable-data-tools on a release with the data preview, or an RFC destination with \${READ_TABLE} on its allow list\`,
+    };
+  }
+  return rowsByReadTable(read, what);
 }
 
 // ---- the jobs ------------------------------------------------------------------
@@ -28597,6 +28668,17 @@ function conditionParts() {
 
 const COLUMNS = 'jobname, jobcount, status, strtdate, strttime, enddate, endtime, sdluname, authckman, joblog';
 
+/** The columns of a job log table this script reads. */
+const LOG_COLUMNS = 'jobname, jobcount, linenumber, enterdate, entertime, msgid, msgno, msgtype, msgv1, msgv2, msgv3, msgv4';
+
+/** The field names of an SQL column list, as RFC_READ_TABLE takes them. */
+const fieldsOf = (columns) => columns.split(', ').map((column) => column.toUpperCase());
+
+/** The condition that selects each of \`jobs\` by name and count. */
+function jobKeys(jobs) {
+  return jobs.map((job) => \`( jobname = \${literal(job.name)} AND jobcount = \${literal(job.count)} )\`).join(' OR ');
+}
+
 /** \`YYYYMMDD\` and \`HHMMSS\` as \`YYYY-MM-DD HH:MM:SS\`; nothing for an initial date. */
 function momentOf(date, time) {
   const day = String(date ?? '').trim();
@@ -28608,28 +28690,18 @@ function momentOf(date, time) {
 /** A job status letter in words, as SM37 names it. */
 const STATUS = { P: 'scheduled', S: 'released', Y: 'ready', R: 'active', F: 'finished', A: 'cancelled' };
 
-/** A job from its fields as text. */
-function jobOf(name, count, status, startDate, startTime, endDate, endTime, scheduler, client) {
-  const letter = String(status ?? '').trim();
-  const job = { name, count: String(count ?? '').trim(), status: STATUS[letter] ?? letter };
-  const started = momentOf(startDate, startTime);
-  const ended = momentOf(endDate, endTime);
+/** A job's header from a record with TBTCO's field names (a TBTCO row, BAPIXMJOB). */
+function jobOf(record) {
+  const letter = cell(record, 'STATUS').trim();
+  const job = { name: cell(record, 'JOBNAME'), count: cell(record, 'JOBCOUNT').trim(), status: STATUS[letter] ?? letter };
+  const started = momentOf(cell(record, 'STRTDATE'), cell(record, 'STRTTIME'));
+  const ended = momentOf(cell(record, 'ENDDATE'), cell(record, 'ENDTIME'));
   if (started !== undefined) job.started = started;
   if (ended !== undefined) job.ended = ended;
-  job.user = String(scheduler ?? '').trim();
-  job.client = String(client ?? '').trim();
+  job.user = cell(record, 'SDLUNAME').trim();
+  job.client = cell(record, 'AUTHCKMAN').trim();
   return job;
 }
-
-/**
- * What a job whose log lies in TemSe is answered on the tables' way: the way
- * to it is the XBP interface, over RFC.
- */
-const TEMSE =
-  'its log lies in TemSe, outside the job log tables (TBTCJOBLOG0 to 9) read here; the way to it is this action over RFC, with BAPI_XBP_JOB_JOBLOG_READ on the allow list (the XBP interface; on a system without the default XBP logon, BAPI_XMI_LOGON too)';
-
-/** The language of the texts built from T100 here: a script cannot know the logon language SAP builds them in. */
-const LANGUAGE = 'E';
 
 /** How TBTCO-JOBLOG starts for a job whose log holds no stored line. */
 const TRIVIAL = 'TRIV';
@@ -28655,11 +28727,6 @@ function chunks(list, size) {
   const pieces = [];
   for (let at = 0; at < list.length; at += size) pieces.push(list.slice(at, at + size));
   return pieces;
-}
-
-/** The incomplete reads, as the answer carries them: only where there is one. */
-function short(lines) {
-  return lines.length === 0 ? {} : { incomplete: lines };
 }
 
 /**
@@ -28705,47 +28772,11 @@ function lineOf(row, texts) {
   const line = { time, type, message: \`\${id}/\${number}\` };
   if (texts.refused !== undefined) return { ...line, text: '', ...given, unread: \`its text was not read: \${texts.refused}\` };
   const text = texts.map.get(\`\${id}/\${number}\`);
-  if (text === undefined) return { ...line, text: '', ...given, unread: \`T100 holds no text of it in language \${LANGUAGE}\` };
+  if (text === undefined) return { ...line, text: '', ...given, unread: \`T100 holds no text of it in language \${TEXT_LANGUAGE}\` };
   return { ...line, text: messageText(text, variables).trimEnd() };
 }
 
-/**
- * The logs of \`inTables\`, each read from the job log table TBTCO names, by
- * job name and count, in line order, its texts from T100. A job whose table
- * the SQL read refuses is missing with the words. A read SAP counts more
- * rows of than came is said in \`incomplete\`.
- */
-async function jobsBySql(inTables, incomplete) {
-  const jobs = new Map();
-  const rows = new Map();
-  const byTable = new Map();
-  for (const job of inTables) {
-    const table = logTable(job.joblog);
-    byTable.set(table, [...(byTable.get(table) ?? []), job]);
-  }
-  for (const [table, members] of byTable) {
-    for (const piece of chunks(members, KEYS_PER_READ)) {
-      const keys = piece.map((job) => \`( jobname = \${literal(job.name)} AND jobcount = \${literal(job.count)} )\`).join(' OR ');
-      const sql = \`SELECT jobname, jobcount, linenumber, enterdate, entertime, msgid, msgno, msgtype, msgv1, msgv2, msgv3, msgv4 \${JOBLOG_FROM[Number(table.slice(-1))]} WHERE \${keys}\`;
-      const read = await sqlRows(sql, piece.length * 20, 0, \`the job logs (\${table})\`);
-      if (read.refused !== undefined) {
-        for (const job of piece) jobs.set(job, { ...job.answer, missing: read.refused });
-        continue;
-      }
-      if (read.incomplete !== undefined) incomplete.push(read.incomplete);
-      for (const job of piece) rows.set(job, read.rows.filter((row) => cell(row, 'JOBNAME') === job.name && cell(row, 'JOBCOUNT') === job.count));
-    }
-  }
-  if (rows.size === 0) return { jobs };
-  const texts = await messageTexts([...rows.values()].flat(), incomplete);
-  for (const [job, lines] of rows) {
-    const ordered = [...lines].sort((one, two) => Number(cell(one, 'LINENUMBER')) - Number(cell(two, 'LINENUMBER')));
-    jobs.set(job, ordered.length === 0 ? { ...job.answer, missing: \`TBTCO names \${logTable(job.joblog)} for its log, which holds no line of it\` } : { ...job.answer, log: ordered.map((row) => lineOf(row, texts)) });
-  }
-  return { jobs, language: LANGUAGE };
-}
-
-/** The T100 texts of the messages \`lines\` name, in \`LANGUAGE\`, by \`ID/NUMBER\`; or \`refused\` with the words. */
+/** The T100 texts of the messages \`lines\` name, in \`TEXT_LANGUAGE\`, by \`ID/NUMBER\`; or \`refused\` with the words. */
 async function messageTexts(lines, incomplete) {
   const keys = new Map();
   for (const row of lines) {
@@ -28754,9 +28785,13 @@ async function messageTexts(lines, incomplete) {
     if (id !== '' && cell(row, 'MSGTYPE') !== '') keys.set(\`\${id}/\${number}\`, { id, number });
   }
   const map = new Map();
-  for (const piece of chunks([...keys.values()], KEYS_PER_READ)) {
-    const wantedKeys = piece.map((key) => \`( arbgb = \${literal(key.id)} AND msgnr = \${literal(key.number)} )\`).join(' OR ');
-    const read = await sqlRows(\`SELECT arbgb, msgnr, text FROM t100 WHERE sprsl = \${literal(LANGUAGE)} AND ( \${wantedKeys} )\`, piece.length, 0, 'the message texts (T100)');
+  const reads = await inLanes(chunks([...keys.values()], KEYS_PER_READ), (piece, key) => {
+    const wantedKeys = piece.map((each) => \`( arbgb = \${literal(each.id)} AND msgnr = \${literal(each.number)} )\`).join(' OR ');
+    const where = \`sprsl = \${literal(TEXT_LANGUAGE)} AND ( \${wantedKeys} )\`;
+    const read = { sql: \`SELECT arbgb, msgnr, text FROM t100 WHERE \${where}\`, table: 'T100', fields: ['ARBGB', 'MSGNR', 'TEXT'], where };
+    return tableRows(read, piece.length, key, 'the message texts (T100)');
+  });
+  for (const read of reads) {
     if (read.refused !== undefined) return { refused: read.refused };
     if (read.incomplete !== undefined) incomplete.push(read.incomplete);
     for (const row of read.rows) map.set(\`\${cell(row, 'ARBGB')}/\${cell(row, 'MSGNR')}\`, cell(row, 'TEXT'));
@@ -28764,18 +28799,60 @@ async function messageTexts(lines, incomplete) {
   return { map };
 }
 
+/**
+ * The logs of \`inTables\`, each read from the job log table TBTCO names, by
+ * job name and count, in line order, its texts from T100: each job's
+ * \`log\` set, or \`refused\` with the words where the SQL read refused its
+ * table; answers how many logs it read. A read SAP counts more rows of
+ * than came is said in \`incomplete\`.
+ */
+async function logsBySql(inTables, incomplete) {
+  if (inTables.length === 0) return 0;
+  const byTable = new Map();
+  for (const job of inTables) {
+    const table = logTable(job.joblog);
+    byTable.set(table, [...(byTable.get(table) ?? []), job]);
+  }
+  const pieces = [];
+  for (const [table, members] of byTable) {
+    for (const piece of chunks(members, KEYS_PER_READ)) pieces.push({ table, piece });
+  }
+  const reads = await inLanes(pieces, ({ table, piece }, key) => {
+    const where = jobKeys(piece);
+    const sql = \`SELECT \${LOG_COLUMNS} \${JOBLOG_FROM[Number(table.slice(-1))]} WHERE \${where}\`;
+    return tableRows({ sql, table, fields: fieldsOf(LOG_COLUMNS), where }, piece.length * 20, key, \`the job logs (\${table})\`);
+  });
+  const rows = new Map();
+  pieces.forEach(({ piece }, at) => {
+    const read = reads[at];
+    if (read.refused !== undefined) {
+      for (const job of piece) job.refused = read.refused;
+      return;
+    }
+    if (read.incomplete !== undefined) incomplete.push(read.incomplete);
+    for (const job of piece) rows.set(job, read.rows.filter((row) => cell(row, 'JOBNAME') === job.name && cell(row, 'JOBCOUNT') === job.count));
+  });
+  if (rows.size === 0) return 0;
+  const texts = await messageTexts([...rows.values()].flat(), incomplete);
+  for (const [job, lines] of rows) {
+    const ordered = [...lines].sort((first, second) => Number(cell(first, 'LINENUMBER')) - Number(cell(second, 'LINENUMBER')));
+    if (ordered.length === 0) job.refused = \`TBTCO names \${logTable(job.joblog)} for its log, which holds no line of it\`;
+    else job.answer.log = ordered.map((row) => lineOf(row, texts));
+  }
+  return [...rows.values()].filter((lines) => lines.length > 0).length;
+}
+
 /** Whether a job's name matches the pattern, as SQL's LIKE may match more. */
 function wanted(job) {
   return pattern === undefined || matches(pattern, job.name);
 }
 
-/** The jobs found, and each job asked for by its name and count that was not, as missing. */
-function withMissing(jobs, incomplete) {
+/** Each job asked for by its name and count that is not among \`jobs\`: absent, with why. */
+function absentOf(jobs, incomplete) {
   const none = from === undefined && to === undefined && user === undefined && statuses.length === 0 ? 'no such job' : 'no such job that meets the other conditions';
-  const absent = named
+  return named
     .filter((asked) => !jobs.some((job) => job.name === asked.name && job.count === asked.count))
-    .map((asked) => ({ ...asked, missing: incomplete === undefined ? none : \`not found, but \${incomplete}\` }));
-  return [...jobs, ...absent];
+    .map((asked) => ({ ...asked, why: incomplete === undefined ? none : \`not found, but \${incomplete}\` }));
 }
 
 // ---- the XBP interface (RFC) ------------------------------------------------
@@ -28786,11 +28863,11 @@ const EXTERNAL_USER = 'MCP-ABAP-ADT';
 /** The XMI logon a system without the default XBP logon asks for, and its end. */
 const LOGON = 'BAPI_XMI_LOGON';
 const LOGOFF = 'BAPI_XMI_LOGOFF';
+const SELECT = 'BAPI_XBP_JOB_SELECT';
+const JOBLOG = 'BAPI_XBP_JOB_JOBLOG_READ';
 
-/** The module each action calls over RFC. */
+/** The module each action other than list and log calls over RFC. */
 const MODULES = {
-  list: ['BAPI_XBP_JOB_SELECT'],
-  log: ['BAPI_XBP_JOB_SELECT', 'BAPI_XBP_JOB_JOBLOG_READ'],
   read: ['BAPI_XBP_JOB_READ'],
   status: ['BAPI_XBP_JOB_STATUS_GET'],
   spool: ['BAPI_XBP_JOB_SPOOLLIST_READ_20'],
@@ -28805,16 +28882,22 @@ const MODULES = {
 /** Whether the run can call \`module\`: an RFC connection, and the module on the operator's allow list. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
 
-/**
- * The modules an action needs over RFC; a log asked for by name and count
- * needs no selection.
- */
-function needed(name) {
-  return name === 'log' && pattern === undefined ? ['BAPI_XBP_JOB_JOBLOG_READ'] : MODULES[name];
+/** How the RFC route of \`module\` is opened, as an unread fact says it. */
+function rfcHow(module) {
+  const logon = \`on a system without the default XBP logon, \${LOGON} and \${LOGOFF} too\`;
+  return mcp.rfc.connected ? \`\${module} on the RFC destination's allow list (\${logon})\` : \`an RFC destination with \${module} on its allow list (\${logon})\`;
 }
 
-/** Whether the XBP way is open for the action: every module it needs callable. */
-const overRfc = needed(action).every(callable);
+/** Why the RFC route of \`module\` is closed, in words. */
+function rfcWhy(module) {
+  return mcp.rfc.connected ? \`\${module} is not on the RFC destination's allow list\` : \`the run's connection is no RFC one, so \${module} cannot be called\`;
+}
+
+/** Whether the run may take the XMI logon: both its modules on the allow list, so the logon it takes it also ends. */
+const mayLogOn = () => callable(LOGON) && callable(LOGOFF);
+
+/** How the XMI logon is opened, as an unread fact says it. */
+const XMI_HOW = \`\${LOGON} and \${LOGOFF} on the RFC destination's allow list: the system has no default XBP logon, and the run logs on to XBP 3.0 for its reads and off at its end\`;
 
 /** Where the run logged on to XBP: once, on the first XM/028. */
 let loggedOn = false;
@@ -28854,7 +28937,7 @@ function notLoggedOn(given) {
 async function xbp(module, parameters) {
   const call = () => mcp.rfcCall(module, { EXTERNAL_USER_NAME: EXTERNAL_USER, ...parameters });
   const outputs = await call();
-  if (loggedOn || !notLoggedOn(outputs.RETURN) || !callable(LOGON)) return outputs;
+  if (loggedOn || !notLoggedOn(outputs.RETURN) || !mayLogOn()) return outputs;
   const logon = await mcp.rfcCall(LOGON, { EXTCOMPANY: EXTERNAL_USER, EXTPRODUCT: EXTERNAL_USER, INTERFACE: 'XBP', VERSION: '3.0' });
   if (failed(logon.RETURN)) throw new Error(\`\${module} needs a logon to the XBP interface, and \${LOGON} refused it: \${returnWords(logon.RETURN)}; nothing was done\`);
   loggedOn = true;
@@ -28864,7 +28947,9 @@ async function xbp(module, parameters) {
 /** The words of a refused call: SAP's message, and what XM/028 needs where the logon is not allowed. */
 function refusal(module, given) {
   const words = \`\${module}: \${returnWords(given)}\`;
-  return notLoggedOn(given) ? \`\${words}; the system has no default XBP logon, and \${LOGON} is not on the allow list for this run to log on\` : words;
+  if (!notLoggedOn(given)) return words;
+  if (loggedOn) return \`\${words}; the run logged on to XBP 3.0 (\${LOGON}), and SAP still answers that it is not logged on\`;
+  return \`\${words}; the system has no default XBP logon: reading jobs over XBP needs the XMI logon, and \${LOGON} and \${LOGOFF} are not both on the allow list for this run to log on and off\`;
 }
 
 /** The outputs of a call SAP did not refuse; a refusal is the run's error, \`after\` saying what was done before it. */
@@ -28884,15 +28969,15 @@ function filled(record) {
   return kept;
 }
 
-/** A job from an XBP record of it (BAPIXMJOB, BP20JOB): as a TBTCO row reads. */
-function jobOfRecord(record) {
-  return jobOf(cell(record, 'JOBNAME'), cell(record, 'JOBCOUNT'), cell(record, 'STATUS'), cell(record, 'STRTDATE'), cell(record, 'STRTTIME'), cell(record, 'ENDDATE'), cell(record, 'ENDTIME'), cell(record, 'SDLUNAME'), cell(record, 'AUTHCKMAN'));
-}
-
 /** The status letters a selection keeps: the ones asked for, else all of them. */
 const SELECTION_FLAGS = { P: 'PRELIM', S: 'SCHEDUL', Y: 'READY', R: 'RUNNING', F: 'FINISHED', A: 'ABORTED' };
 
-/** The jobs BAPI_XBP_JOB_SELECT selects: by each name and count, or by the pattern and the other conditions. */
+/**
+ * The jobs BAPI_XBP_JOB_SELECT selects (its JOB_HEAD, BAPIXMJOB): by each
+ * name and count, or by the pattern and the other conditions; \`refused\`
+ * with the words where the system asks for the XMI logon this run may not
+ * take. Another refusal is the run's error.
+ */
 async function selectedJobs() {
   const flags = {};
   for (const [letter, flag] of Object.entries(SELECTION_FLAGS)) flags[flag] = statuses.length === 0 || statuses.includes(letter) ? 'X' : '';
@@ -28905,20 +28990,20 @@ async function selectedJobs() {
   const wantedJobs = named.length > 0 ? named.map((job) => ({ JOBNAME: job.name, JOBCOUNT: job.count })) : [{ JOBNAME: pattern, JOBCOUNT: '*' }];
   const found = [];
   for (const job of wantedJobs) {
-    const outputs = await xbp('BAPI_XBP_JOB_SELECT', { JOB_SELECT_PARAM: { ...job, ...conditions } });
+    const outputs = await xbp(SELECT, { JOB_SELECT_PARAM: { ...job, ...conditions } });
     if (failed(outputs.RETURN)) {
       // No job meets the selection: SAP answers it as an error, with no job.
       const none = (outputs.JOB_HEAD ?? []).length === 0;
       if (none && !notLoggedOn(outputs.RETURN)) continue;
-      throw new Error(refusal('BAPI_XBP_JOB_SELECT', outputs.RETURN));
+      if (notLoggedOn(outputs.RETURN)) return { refused: refusal(SELECT, outputs.RETURN) };
+      throw new Error(refusal(SELECT, outputs.RETURN));
     }
-    // JOB_HEAD holds each job's header (BAPIXMJOB); SELECTED_JOBS its name and count alone.
     for (const record of outputs.JOB_HEAD ?? []) {
-      const answer = jobOfRecord(record);
+      const answer = jobOf(record);
       if (!found.some((each) => each.name === answer.name && each.count === answer.count)) found.push(answer);
     }
   }
-  return found.filter(wanted);
+  return { jobs: found.filter(wanted) };
 }
 
 /** A line of a log BAPI_XBP_JOB_JOBLOG_READ answers (TBTC5): its text as SAP built it. */
@@ -28934,48 +29019,235 @@ function protocolLine(row) {
   return { time, type, message: \`\${id}/\${cell(row, 'MSGNO')}\`, text: cell(row, 'TEXT') };
 }
 
-/** Each job's log, read with BAPI_XBP_JOB_JOBLOG_READ: its lines, or missing with SAP's words. */
+/** Each job's log, read with BAPI_XBP_JOB_JOBLOG_READ: its \`log\` set, or \`refused\` with SAP's words. */
 async function logsByRfc(jobs) {
-  const answered = [];
   for (const job of jobs) {
-    const outputs = await xbp('BAPI_XBP_JOB_JOBLOG_READ', { JOBNAME: job.name, JOBCOUNT: job.count, PROT_NEW: 'X' });
+    const outputs = await xbp(JOBLOG, { JOBNAME: job.name, JOBCOUNT: job.count, PROT_NEW: 'X' });
     if (failed(outputs.RETURN)) {
-      if (notLoggedOn(outputs.RETURN)) throw new Error(refusal('BAPI_XBP_JOB_JOBLOG_READ', outputs.RETURN));
-      answered.push({ ...job, missing: refusal('BAPI_XBP_JOB_JOBLOG_READ', outputs.RETURN) });
+      job.refused = refusal(JOBLOG, outputs.RETURN);
+      if (notLoggedOn(outputs.RETURN) && !loggedOn) job.how = XMI_HOW;
     } else {
-      answered.push({ ...job, log: (outputs.JOB_PROTOCOL_NEW ?? []).map(protocolLine) });
+      job.refused = undefined;
+      job.answer.log = (outputs.JOB_PROTOCOL_NEW ?? []).map(protocolLine);
     }
   }
-  return answered;
 }
+
+// ---- the answer ------------------------------------------------------------------
+
+/** What each route gave, in the order they gave it: \`{ route, gave, jobs? }\`. */
+const routes = [];
+
+/** Records that \`route\` gave \`gave\`, for \`jobs\` jobs where it is a number. */
+function gave(route, what, jobs) {
+  if (jobs === 0) return;
+  routes.push(jobs === undefined ? { route, gave: what } : { route, gave: what, jobs });
+}
+
+/** What was not read, said first: \`{ what, jobs?, why, how? }\`. */
+const unread = [];
+
+/** \`jobs\` as the summary names them: NAME COUNT. */
+const namesOf = (jobs) => jobs.map((job) => \`\${job.name} \${job.count}\`);
+
+/** Each unread log of \`jobs\`, grouped by why: one entry per reason. */
+function unreadLogs(jobs) {
+  const byWhy = new Map();
+  for (const job of jobs) {
+    if (job.answer.log_unread === undefined) continue;
+    const key = \`\${job.answer.log_unread}\\n\${job.how ?? ''}\`;
+    byWhy.set(key, [...(byWhy.get(key) ?? []), job]);
+  }
+  for (const members of byWhy.values()) {
+    const [first] = members;
+    unread.push({ what: 'the log', jobs: namesOf(members), why: first.answer.log_unread, ...(first.how === undefined ? {} : { how: first.how }) });
+  }
+}
+
+/** How many of \`jobs\` are in each status. */
+function statusesOf(jobs) {
+  const counted = {};
+  for (const job of jobs) {
+    if (job.status !== undefined) counted[job.status] = (counted[job.status] ?? 0) + 1;
+  }
+  return counted;
+}
+
+/** The summary: unread first, then the facts, then the routes. */
+function summaryOf(facts) {
+  return { ...(unread.length > 0 ? { unread } : {}), action, ...facts, routes };
+}
+
+// ---- list and log --------------------------------------------------------------
+
+/**
+ * list and log: the jobs from TBTCO by the SQL read, else by
+ * BAPI_XBP_JOB_SELECT over RFC; for log, each log from its job log table,
+ * and over RFC (BAPI_XBP_JOB_JOBLOG_READ) the logs the tables did not give.
+ * Where neither route gives the jobs, a log asked for by name and count is
+ * still read over RFC, its header said unread.
+ */
+async function selected() {
+  const incomplete = [];
+  const condition = conditionParts().join(' ');
+  const jobsRead = { sql: \`SELECT \${COLUMNS} FROM tbtco WHERE \${condition}\`, table: 'TBTCO', fields: fieldsOf(COLUMNS), where: condition };
+  const read = await tableRows(jobsRead, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
+  let jobs;
+  let absent = [];
+  let headersBySql = false;
+  if (read.refused === undefined) {
+    headersBySql = true;
+    if (read.incomplete !== undefined) incomplete.push(read.incomplete);
+    jobs = read.rows.map((row) => ({ name: cell(row, 'JOBNAME'), count: cell(row, 'JOBCOUNT').trim(), joblog: cell(row, 'JOBLOG'), answer: jobOf(row) })).filter((job) => wanted(job.answer));
+    absent = absentOf(jobs, read.incomplete);
+    gave(tableRoute(), 'the jobs (TBTCO)', jobs.length);
+  } else if (callable(SELECT)) {
+    const selection = await selectedJobs();
+    if (selection.refused !== undefined) {
+      unread.push({ what: 'the jobs', why: \`\${read.refused}; \${selection.refused}\`, ...(loggedOn ? {} : { how: XMI_HOW }) });
+      return { summary: summaryOf({ jobs: 0 }), data: [] };
+    }
+    jobs = selection.jobs.map((answer) => ({ name: answer.name, count: answer.count, answer }));
+    absent = absentOf(jobs, undefined);
+    gave('rfc', \`the jobs (\${SELECT})\`, jobs.length);
+  } else if (action === 'log' && pattern === undefined && callable(JOBLOG)) {
+    jobs = named.map((job) => ({ name: job.name, count: job.count, answer: { name: job.name, count: job.count } }));
+    unread.push({
+      what: 'the status, start, end, scheduling user and client',
+      jobs: namesOf(jobs),
+      why: \`the jobs could be read neither from TBTCO (\${read.refused}) nor over RFC (\${rfcWhy(SELECT)}); a job asked for that does not exist shows as a refused log\`,
+      how: \`\${read.how ?? 'start the server with --enable-data-tools'}, or \${rfcHow(SELECT)}\`,
+    });
+  } else {
+    const ways = [
+      \`the SQL read (\${SQL_TOOL}: start the server with --enable-data-tools; \${read.refused})\`,
+      \`\${READ_TABLE} over RFC where the server serves no SQL read (an RFC destination with it on the allow list)\`,
+      \`\${action === 'log' && pattern === undefined ? JOBLOG : SELECT} over RFC (an RFC destination with it on the allow list)\`,
+    ];
+    throw lacking('the jobs (TBTCO)', ways);
+  }
+  for (const each of incomplete) unread.push({ what: 'jobs beyond those read', why: each });
+
+  if (action === 'list') {
+    const data = jobs.map((job) => job.answer);
+    return { summary: summaryOf({ jobs: data.length, statuses: statusesOf(data), ...(absent.length > 0 ? { absent } : {}) }), data };
+  }
+
+  // The logs: from the tables where TBTCO names one, the rest over RFC.
+  const logIncomplete = [];
+  const overRfc = [];
+  let fromTables = 0;
+  if (headersBySql) {
+    for (const job of jobs) {
+      if (job.joblog === '') {
+        job.answer.log = [];
+        job.answer.empty = 'TBTCO names no job log for it: SAP keeps none';
+      } else if (job.joblog.startsWith(TRIVIAL)) {
+        job.answer.log = [];
+        job.answer.empty = 'TBTCO marks its job log trivial (TRIV): no line of it is stored';
+      }
+    }
+    const inTables = jobs.filter((job) => job.answer.log === undefined && logTable(job.joblog) !== undefined);
+    fromTables = await logsBySql(inTables, logIncomplete);
+    gave(tableRoute(), 'the logs (TBTCJOBLOG<n>, texts from T100)', fromTables);
+    for (const job of jobs) {
+      if (job.answer.log !== undefined) continue;
+      // A log in TemSe (a TBTCO-JOBLOG of neither DB<n> nor TRIV) is not in a
+      // table: BAPI_XBP_JOB_JOBLOG_READ calls BP_JOBLOG_READ, whose LBTCHF08
+      // read_joblog_from_other reads it with COMMON_LOG_READ_T100.
+      job.refused ??= 'its log lies in TemSe, outside the job log tables (TBTCJOBLOG0 to 9)';
+      overRfc.push(job);
+    }
+    for (const each of logIncomplete) unread.push({ what: 'part of the log lines or their texts', why: each });
+  } else {
+    for (const job of jobs) job.refused = \`the job log tables were not read: \${read.refused}\`;
+    overRfc.push(...jobs);
+  }
+  if (overRfc.length > 0) {
+    if (callable(JOBLOG)) {
+      await logsByRfc(overRfc);
+      gave('rfc', \`the logs (\${JOBLOG}, texts as SAP built them)\`, overRfc.filter((job) => job.answer.log !== undefined).length);
+      for (const job of overRfc) {
+        if (job.answer.log === undefined) job.answer.log_unread = job.refused;
+      }
+    } else {
+      for (const job of overRfc) {
+        job.answer.log_unread = job.refused === undefined ? rfcWhy(JOBLOG) : \`\${job.refused}; \${rfcWhy(JOBLOG)}\`;
+        job.how = rfcHow(JOBLOG);
+      }
+    }
+  }
+  unreadLogs(jobs);
+  const data = jobs.map((job) => job.answer);
+  const lines = data.reduce((sum, job) => sum + (job.log?.length ?? 0), 0);
+  return {
+    summary: summaryOf({
+      jobs: data.length,
+      ...(headersBySql || callable(SELECT) ? { statuses: statusesOf(data) } : {}),
+      ...(absent.length > 0 ? { absent } : {}),
+      lines,
+      ...(fromTables > 0 ? { language: TEXT_LANGUAGE } : {}),
+    }),
+    data,
+  };
+}
+
+// ---- the other actions, over RFC ---------------------------------------------
 
 /** A job asked for by name and count, as an action on it answers it. */
 const jobNamed = (job) => ({ name: job.name, count: job.count });
 
-/** The run's actions over RFC: the answer of each. */
-async function byRfc() {
-  if (action === 'list' || action === 'log') {
-    const jobs = pattern === undefined && action === 'log' ? named.map(jobNamed) : await selectedJobs();
-    const listed = action === 'log' ? await logsByRfc(jobs) : jobs;
-    return ({ action, route: 'rfc', jobs: withMissing(listed, undefined) });
-  }
-  if (action === 'status') {
-    const jobs = [];
+/** The module that reads a job's status over XBP. */
+const STATUS_GET = 'BAPI_XBP_JOB_STATUS_GET';
+
+/**
+ * status: each job's status from TBTCO by the table read; where the table
+ * read is refused, each over RFC by BAPI_XBP_JOB_STATUS_GET where the
+ * allow list holds it; what neither gives is unread, said first.
+ */
+async function statusOf() {
+  const where = jobKeys(named);
+  const read = await tableRows({ sql: \`SELECT jobname, jobcount, status FROM tbtco WHERE \${where}\`, table: 'TBTCO', fields: ['JOBNAME', 'JOBCOUNT', 'STATUS'], where }, named.length, 0, 'the status (TBTCO)');
+  const data = [];
+  const absent = [];
+  if (read.refused === undefined) {
     for (const job of named) {
-      const outputs = await xbp('BAPI_XBP_JOB_STATUS_GET', { JOBNAME: job.name, JOBCOUNT: job.count });
-      if (failed(outputs.RETURN)) {
-        if (notLoggedOn(outputs.RETURN)) throw new Error(refusal('BAPI_XBP_JOB_STATUS_GET', outputs.RETURN));
-        jobs.push({ ...job, missing: refusal('BAPI_XBP_JOB_STATUS_GET', outputs.RETURN) });
-      } else {
+      const row = read.rows.find((each) => cell(each, 'JOBNAME') === job.name && cell(each, 'JOBCOUNT').trim() === job.count);
+      if (row === undefined) absent.push({ ...jobNamed(job), why: read.incomplete === undefined ? 'no such job' : \`not found, but \${read.incomplete}\` });
+      else data.push({ ...jobNamed(job), status: STATUS[cell(row, 'STATUS').trim()] ?? cell(row, 'STATUS').trim() });
+    }
+    gave(tableRoute(), 'the status (TBTCO)', data.length);
+  } else if (callable(STATUS_GET)) {
+    const left = [];
+    let why;
+    for (const job of named) {
+      const outputs = await xbp(STATUS_GET, { JOBNAME: job.name, JOBCOUNT: job.count });
+      if (!failed(outputs.RETURN)) {
         const letter = String(outputs.STATUS ?? '').trim();
-        jobs.push({ ...job, status: STATUS[letter] ?? letter });
+        data.push({ ...jobNamed(job), status: STATUS[letter] ?? letter });
+      } else if (notLoggedOn(outputs.RETURN)) {
+        left.push(job);
+        why = \`\${read.refused}; \${refusal(STATUS_GET, outputs.RETURN)}\`;
+      } else {
+        absent.push({ ...jobNamed(job), why: refusal(STATUS_GET, outputs.RETURN) });
       }
     }
-    return { action, route: 'rfc', jobs };
+    if (left.length > 0) unread.push({ what: 'the status', jobs: namesOf(left), why, ...(loggedOn ? {} : { how: XMI_HOW }) });
+    gave('rfc-read', \`the status (\${STATUS_GET})\`, data.length);
+  } else {
+    unread.push({ what: 'the status', jobs: namesOf(named), why: \`\${read.refused}; \${rfcWhy(STATUS_GET)}\`, how: \`\${read.how ?? 'start the server with --enable-data-tools'}, or \${rfcHow(STATUS_GET)}\` });
   }
+  return { summary: summaryOf({ jobs: data.length, statuses: statusesOf(data), ...(absent.length > 0 ? { absent } : {}) }), data };
+}
+
+/** The run's actions but list and log, over RFC: the answer of each. */
+async function byRfc() {
+  if (action === 'status') return statusOf();
   if (action === 'read') {
     const outputs = await xbpDone('BAPI_XBP_JOB_READ', { JOBNAME: one.name, JOBCOUNT: one.count });
-    return { action, route: 'rfc', definition: { ...one, header: filled(outputs.JOBHEAD), steps: (outputs.STEPS ?? []).map(filled) } };
+    const definition = { ...one, header: filled(outputs.JOBHEAD), steps: (outputs.STEPS ?? []).map(filled) };
+    gave('rfc-read', 'the header and the steps (BAPI_XBP_JOB_READ)');
+    return { summary: summaryOf({ job: one, steps: definition.steps.length }), data: [definition] };
   }
   if (action === 'spool') {
     const outputs = await xbpDone('BAPI_XBP_JOB_SPOOLLIST_READ_20', {
@@ -28987,7 +29259,8 @@ async function byRfc() {
       ...(lastPage === undefined ? {} : { LAST_PAGE: lastPage }),
     });
     const lines = (outputs.SPOOL_LIST_PLAIN ?? []).map((row) => Object.values(row ?? {}).map((value) => String(value ?? '')).join('').trimEnd());
-    return ({ action, route: 'rfc', spool: { ...one, step, lines } });
+    gave('rfc-read', 'the spool list (BAPI_XBP_JOB_SPOOLLIST_READ_20)');
+    return { summary: summaryOf({ job: one, step, lines: lines.length }), data: [{ ...one, step, lines }] };
   }
   if (action === 'create') return created();
   const words = {
@@ -28997,9 +29270,7 @@ async function byRfc() {
     delete: 'deleted, with its log',
   };
   const job = { JOBNAME: one.name, JOBCOUNT: one.count };
-  if (action === 'start') {
-    await xbpDone(MODULES.start[0], { ...job, TARGET_SERVER: targetServer ?? '' });
-  } else if (action === 'copy') {
+  if (action === 'copy') {
     const outputs = await xbpDone('BAPI_XBP_JOB_COPY', {
       SOURCE_JOBNAME: one.name,
       SOURCE_JOBCOUNT: one.count,
@@ -29007,11 +29278,13 @@ async function byRfc() {
       ...(step === undefined ? {} : { STEP_NUMBER: step }),
     });
     const copy = { name: targetName ?? one.name, count: String(outputs.TARGET_JOBCOUNT ?? '').trim() };
-    return { action, route: 'rfc', job: one, copy, done: \`copied as job \${copy.name} \${copy.count}, scheduled\` };
-  } else {
-    await xbpDone(MODULES[action][0], job);
+    gave('rfc-write', 'the copy (BAPI_XBP_JOB_COPY)');
+    return { summary: summaryOf({ job: one, copy, done: \`copied as job \${copy.name} \${copy.count}, scheduled\` }), data: [] };
   }
-  return { action, route: 'rfc', job: one, done: words[action] };
+  if (action === 'start') await xbpDone(MODULES.start[0], { ...job, TARGET_SERVER: targetServer ?? '' });
+  else await xbpDone(MODULES[action][0], job);
+  gave('rfc-write', \`the job \${words[action]} (\${MODULES[action][0]})\`);
+  return { summary: summaryOf({ job: one, done: words[action] }), data: [] };
 }
 
 /**
@@ -29041,57 +29314,19 @@ async function created() {
   if (failed(added.RETURN)) throw new Error(\`\${refusal('BAPI_XBP_JOB_ADD_ABAP_STEP', added.RETURN)}\${await undone()}\`);
   const closed = await xbp('BAPI_XBP_JOB_CLOSE', { ...job, ...(targetServer === undefined ? {} : { TARGET_SERVER: targetServer }) });
   if (failed(closed.RETURN)) throw new Error(\`\${refusal('BAPI_XBP_JOB_CLOSE', closed.RETURN)}\${await undone()}\`);
-  return { action, route: 'rfc', job: { name: one.name, count }, step: Number(added.STEP_NUMBER ?? 1), done: 'created, scheduled: it runs once started' };
-}
-
-// ---- the job tables (SQL) ---------------------------------------------------
-
-/** list and log from SAP's tables: the jobs from TBTCO and, for log, each log from its job log table. */
-async function bySql() {
-  const read = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts().join(' ')}\`, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
-  if (read.refused !== undefined) {
-    throw lacking('the jobs (TBTCO)', [\`the SQL read (GetSqlQuery: start the server with --enable-data-tools; \${read.refused})\`, \`\${needed(action).join(' and ')} over RFC (an RFC destination with them on the allow list)\`]);
-  }
-  const incomplete = read.incomplete === undefined ? [] : [read.incomplete];
-  const listed = read.rows
-    .map((row) => {
-      const answer = jobOf(cell(row, 'JOBNAME'), cell(row, 'JOBCOUNT'), cell(row, 'STATUS'), cell(row, 'STRTDATE'), cell(row, 'STRTTIME'), cell(row, 'ENDDATE'), cell(row, 'ENDTIME'), cell(row, 'SDLUNAME'), cell(row, 'AUTHCKMAN'));
-      return { name: answer.name, count: answer.count, joblog: cell(row, 'JOBLOG'), answer };
-    })
-    .filter((job) => wanted(job.answer));
-  if (action === 'list') {
-    return ({ action, route: 'sql', jobs: withMissing(listed.map((job) => job.answer), read.incomplete), ...short(incomplete) });
-  }
-
-  // The logs SAP keeps in its job log tables, and those TBTCO says have no line.
-  const fromTables = await jobsBySql(listed.filter((job) => logTable(job.joblog) !== undefined), incomplete);
-  const done = new Map(fromTables.jobs);
-  for (const job of listed) {
-    if (job.joblog === '') done.set(job, { ...job.answer, missing: 'TBTCO names no job log for it' });
-    else if (job.joblog.startsWith(TRIVIAL)) done.set(job, { ...job.answer, log: [], empty: 'TBTCO marks its job log trivial (TRIV): no line of it is stored' });
-  }
-
-  // A log in TemSe (any other TBTCO-JOBLOG) is not in a table: the job says
-  // so and names the way to it, which the tables do not give. That way:
-  // BAPI_XBP_JOB_JOBLOG_READ (l.174) calls BP_JOBLOG_READ, whose LBTCHF08
-  // read_joblog_from_other (l.246) reads it with COMMON_LOG_READ_T100 (l.263).
-  for (const job of listed) {
-    if (!done.has(job)) done.set(job, { ...job.answer, missing: TEMSE });
-  }
-  const jobs = listed.map((job) => done.get(job));
-  const language = fromTables.language === undefined ? {} : { language: fromTables.language };
-  return ({ action, route: 'sql', jobs: withMissing(jobs, read.incomplete), ...language, ...short(incomplete) });
+  gave('rfc-write', 'the job created (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE)');
+  return { summary: summaryOf({ job: { name: one.name, count }, step: Number(added.STEP_NUMBER ?? 1), done: 'created, scheduled: it runs once started' }), data: [] };
 }
 
 // ---- the run ----------------------------------------------------------------
 
-if (!overRfc && !selecting) {
-  throw lacking(action, [\`\${needed(action).join(' and ')} over RFC (an RFC destination with \${needed(action).length === 1 ? 'it' : 'them'} on the allow list): \${action} has no other way\`]);
+if (!selecting && action !== 'status' && !MODULES[action].every(callable)) {
+  const needs = MODULES[action];
+  throw lacking(action, [\`\${needs.join(' and ')} over RFC (an RFC destination with \${needs.length === 1 ? 'it' : 'them'} on the allow list): \${action} has no other way\`]);
 }
 
 /** The XBP logon the run took, ended: what the answer says of it. */
 async function loggedOff() {
-  if (!callable(LOGOFF)) return \`logged on to XBP 3.0 (\${LOGON}); \${LOGOFF} is not on the allow list, so the logon ended with the run's RFC conversation\`;
   try {
     const outputs = await mcp.rfcCall(LOGOFF, { INTERFACE: 'XBP' });
     return failed(outputs.RETURN) ? \`logged on to XBP 3.0 (\${LOGON}); \${LOGOFF} refused the logoff: \${returnWords(outputs.RETURN)}\` : \`logged on to XBP 3.0 (\${LOGON}) and off (\${LOGOFF})\`;
@@ -29103,7 +29338,7 @@ async function loggedOff() {
 let answer;
 let failure;
 try {
-  answer = await stored(overRfc ? await byRfc() : await bySql());
+  answer = selecting ? await selected() : await byRfc();
 } catch (thrown) {
   failure = thrown;
 }
@@ -29112,7 +29347,7 @@ if (failure !== undefined) {
   if (logon !== undefined && failure instanceof Error) failure.message = \`\${failure.message} (\${logon})\`;
   throw failure;
 }
-return logon === undefined ? answer : { ...answer, logon };
+return logon === undefined ? answer : { summary: { ...answer.summary, logon }, data: answer.data };
 `,
   },
   {
@@ -33456,158 +33691,98 @@ return stored({
     name: 'read-sapscript-texts',
     code: `/**
  * @script read-sapscript-texts
- * @description Reads SAPscript texts, which ADT does not serve, with headers and lines;
- * stores each in a session resource, returns the index and counts.
+ * @description Reads SAPscript texts, which ADT does not serve: their headers from STXH and their
+ * lines over RFC or inside a temporary class, by key or by name pattern; returns { summary, data },
+ * what was not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RST_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
+ *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
  *   "properties": {
- *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."}
+ *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one; a _ or a % in it is itself), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."}
  *   },
  *   "required": ["texts"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, texts?, why, how? }: what was not read, the texts it concerns (OBJECT NAME ID LANGUAGE, * for every language), why, and how to get it (the option or the allow list entry that opens a route); then texts (the number of texts in data), lines (their lines in all), absent (each text asked for by its whole key that was not found, { object, name, id, language, why }), routes, each { route, gave, texts }: the route (sql; rfc-table where the server serves no SQL read; rfc; temporary-class), what it gave and for how many texts; and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: each text found { object, name, id, language, title?, style?, form?, created_on?, created_by?, changed_on?, changed_by?, pages?, windows?, lines, lines_unread? } in the order of object, name, id and language: title, style, form, creation and last change (YYYY-MM-DD and the user) from STXH, absent where the text has none or where unread names them; for a form (object FORM), pages (each { name, next?, description?, windows: [{ window, index?, left, top, width, height }] }) and windows (each { name, type?, paragraph?, description? }) read from its control commands (/: PAGE, /: WINDOW), the lines kept as they are; lines each the paragraph format (two characters) and the text; lines_unread, where its lines were not read, says why (lines is then absent).",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "route": {"type": "string"},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {"type": "object"},
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.
+ * @calls [GetSqlQuery]
  * @calls [CreateClass]
  * @calls [UpdateClass]
  * @calls [ActivateClass]
  * @calls [RuntimeRunClass]
  * @calls [DeleteClass]
- * @calls [GetSqlQuery]
- * @calls WriteResource
+ * @rfc [RFC_READ_TABLE]
  * @rfc [RFC_READ_TEXT]
- * @route rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included
  * @route sql+rfc: tool GetSqlQuery, rfc RFC_READ_TEXT
- * @route sql+helper-class: tool GetSqlQuery, temporary-class
- * @route helper-class: temporary-class
+ * @route rfc-table+rfc: rfc RFC_READ_TABLE, rfc RFC_READ_TEXT; when the server serves the SQL read nowhere (a release without the data preview): the headers by RFC_READ_TABLE
+ * @route rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included, their title, creation and change unread
+ * @route sql+temporary-class: tool GetSqlQuery, temporary-class
+ * @route rfc-table+temporary-class: rfc RFC_READ_TABLE, temporary-class; when the server serves the SQL read nowhere: the headers by RFC_READ_TABLE
+ * @route temporary-class: temporary-class
  * @kind onprem
- * @tables STXH
+ * @tables STXH, SEOCLASS
  * @set core
  * @group workaround
  */
 
-// ---- the answer ------------------------------------------------------------
+// ---- the tools of this set ---------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-sapscript-texts';
-
-/** The units the result is stored in: one text, each. */
-const UNITS = {
-  texts: {
-    list: true,
-    unit: (text) => \`\${text.object} \${text.name} \${text.id} \${text.language ?? '*'}\`,
-    holds: (text) => \`text \${text.object} \${text.name} \${text.id}\${text.language === undefined ? '' : \`, language \${text.language}\`}: \${text.lines === undefined ? \`missing, \${oneLine(text.missing ?? 'not read')}\` : \`\${text.lines.length} lines\`}\`,
+/** The tools this script calls, by what it does with them: the one place core and compact differ. */
+const TOOLS = {
+  sql: (statement, rows) => ['GetSqlQuery', { sql_query: statement, row_number: rows, detail: 'medium' }],
+  create: (className, pkg, description) => ['CreateClass', { class_name: className, package_name: pkg, description, final: true }],
+  /** Writes the class's source. */
+  write: async (className, source) => {
+    await call(['UpdateClass', { class_name: className, source_code: source }]);
   },
+  activate: (className) => ['ActivateClass', { class_name: className }],
+  run: (className) => ['RuntimeRunClass', { class_name: className }],
+  remove: (className) => ['DeleteClass', { class_name: className }],
 };
 
-/**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
- */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
-  };
-}
+/** The SQL read, as the answer names it. */
+const SQL_TOOL = 'GetSqlQuery';
 
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
+// ---- calls -----------------------------------------------------------------
 
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
+function textOf(answer) {
+  return answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
 }
 
 /** \`text\` on one line: its line breaks as blanks. */
 function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
+  return String(text).split('\\r').join(' ').split('\\n').join(' ').trim();
 }
+
+/** The words of an error. */
+function wordsOf(error) {
+  return oneLine(error?.message ?? error);
+}
+
+/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
+async function call([tool, input], key) {
+  const answer = await mcp.call(tool, input, { session: key ?? 0 });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
+    return structured.data;
+  }
+  const text = textOf(answer);
+  return text.startsWith('{') ? JSON.parse(text) : { output: text };
+}
+
+// ---- the request ---------------------------------------------------------------
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
 function literalText(text, most) {
@@ -33636,57 +33811,69 @@ for (const [at, each] of (args.texts ?? []).entries()) {
   if (!keys.some((key) => key.object === object && key.name === name && key.id === id && key.language === language)) keys.push({ object, name, id, language });
 }
 if (keys.length === 0) throw new Error('texts must name a text, at least one');
-/** Whether every text is named by its full key: then no header is looked up. */
-const exact = keys.every((key) => key.language !== undefined && !key.name.includes('*'));
 
-/**
- * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
- * tells it. Without the permission no class is created.
- */
+/** Whether a key names one text: its whole key, language included, no pattern. */
+const whole = (key) => key.language !== undefined && !key.name.includes('*');
+
+/** Where and under which name a temporary class may be created: the server's rule (\`mcp.temporaryObjects\`). */
 const temporary = mcp.temporaryObjects;
 
-/** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
-
-/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+/** Whether the run can call \`module\`: an RFC connection, and the module on the operator's allow list. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The module that reads the lines over RFC. */
+const READER = 'RFC_READ_TEXT';
+
+/** How each route is opened, as an unread fact says it. */
+const HOW = {
+  sql: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow STXH)',
+  temporary: 'start the server with --allow-temporary-objects',
+};
+
+/** How the RFC route of \`module\` is opened, as an unread fact says it. */
+function rfcHow(module) {
+  return mcp.rfc.connected ? \`\${module} on the RFC destination's allow list\` : \`an RFC destination with \${module} on its allow list\`;
+}
+
+/** Why the RFC route of \`module\` is closed, in words. */
+function rfcWhy(module) {
+  return mcp.rfc.connected ? \`\${module} is not on the RFC destination's allow list\` : \`the run's connection is no RFC one, so \${module} cannot be called\`;
+}
 
 /** The error of a read with no way here: what it needs, and each way it could take. */
 function lacking(need, ways) {
   return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
 }
 
-// ---- calls -----------------------------------------------------------------
-
-function textOf(answer) {
-  return answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-}
-
-/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
-async function call(tool, input, key) {
-  const answer = await mcp.call(tool, input, { session: key ?? 0 });
-  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
-    return structured.data;
-  }
-  const text = textOf(answer);
-  return text.startsWith('{') ? JSON.parse(text) : { output: text };
-}
+// ---- the SQL read ----------------------------------------------------------------
 
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
-/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+/**
+ * Whether an SQL read's error says the server serves no SQL read at all:
+ * the tool is not in the run's tools, or SAP has no data preview (its
+ * endpoint answers 404, as a release without it does). A read the server
+ * serves and refuses — a table outside the operator's lists, SAP's
+ * authority — is no such answer.
+ */
+function notServed(answer, text) {
+  if (text.includes(\`Tool \${SQL_TOOL} not found\`)) return true;
+  if (!text.startsWith('{')) return false;
+  let error;
+  try {
+    error = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  return error?.status === 404 && String(error?.request?.url ?? '').includes('/datapreview/');
+}
+
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal (\`notServed\` where the server serves no SQL read). */
 function tableOf(answer) {
   const text = textOf(answer);
-  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
-  if (answer.isError) return refused(text);
+  const refused = (words) => ({ refused: oneLine(words) });
+  if (answer.isError) return notServed(answer, text) ? { ...refused(text), notServed: true } : refused(text);
   const structured = answer.structuredContent?.answer;
   if (structured !== undefined && structured.kind !== 'unstructured') {
     return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
@@ -33708,9 +33895,12 @@ async function sqlRows(sql, expected, key, what) {
   let highest;
   let best;
   for (;;) {
-    const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
+    const [tool, input] = TOOLS.sql(sql, rows);
+    const answer = await mcp.call(tool, input, { session: key ?? 0 });
     const table = tableOf(answer);
-    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    if (table.refused !== undefined && best === undefined) {
+      return { refused: \`\${what}: the read was refused: \${table.refused}\`, ...(table.notServed ? { notServed: table.refused } : {}) };
+    }
     const listed = table.rows ?? [];
     const fewer = best !== undefined && listed.length < best.length;
     if (!fewer) best = listed;
@@ -33732,57 +33922,138 @@ function cell(row, name) {
   return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
 }
 
-// ---- the helper class --------------------------------------------------------
+// ---- RFC_READ_TABLE, where the server serves no SQL read --------------------
 
-/** A helper class name that says what it is, unlikely to meet another's: 8 hex digits. */
-function helperName(kind) {
-  let suffix = '';
-  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
+/** The function module that reads a table where the server serves no SQL read. */
+const READ_TABLE = 'RFC_READ_TABLE';
+
+/** The longest line of RFC_READ_TABLE's condition (OPTIONS, RFC_DB_OPT-TEXT). */
+const OPTION_WIDTH = 72;
+
+/** The fields that tell a row of each table from the others: what the parts of a split read are joined on. */
+const ROW_KEYS = { STXH: ['TDOBJECT', 'TDNAME', 'TDID', 'TDSPRAS'] };
+
+/**
+ * A condition as RFC_READ_TABLE's lines: its words, a quoted literal one
+ * word, packed into lines of at most OPTION_WIDTH; undefined where one
+ * word is longer than a line.
+ */
+function optionLines(condition) {
+  const words = [];
+  let word = '';
+  let quoted = false;
+  for (const character of condition) {
+    if (character === "'") quoted = !quoted;
+    if (character === ' ' && !quoted) {
+      if (word !== '') words.push(word);
+      word = '';
+    } else {
+      word += character;
+    }
+  }
+  if (word !== '') words.push(word);
+  const lines = [];
+  let line = '';
+  for (const each of words) {
+    if (each.length > OPTION_WIDTH) return undefined;
+    if (line === '') line = each;
+    else if (line.length + 1 + each.length <= OPTION_WIDTH) line += \` \${each}\`;
+    else {
+      lines.push(line);
+      line = each;
+    }
+  }
+  if (line !== '') lines.push(line);
+  return lines;
+}
+
+/** A row RFC_READ_TABLE answered, cut by its FIELDS (offset and length): a record of field names. */
+function recordOf(wa, fields) {
+  const record = {};
+  for (const field of fields) {
+    const offset = Number(field.OFFSET);
+    record[String(field.FIELDNAME).trim()] = String(wa ?? '').slice(offset, offset + Number(field.LENGTH));
+  }
+  return record;
+}
+
+/** One call of RFC_READ_TABLE: its outputs, or \`thrown\` with what the call rejected with. */
+async function readTableCall(table, fields, options) {
+  try {
+    return {
+      outputs: await mcp.rfcCall(READ_TABLE, {
+        QUERY_TABLE: table,
+        FIELDS: fields.map((field) => ({ FIELDNAME: field })),
+        OPTIONS: options.map((line) => ({ TEXT: line })),
+      }),
+    };
+  } catch (thrown) {
+    return { thrown };
+  }
 }
 
 /**
- * Creates the class \`className\` with \`source\`, activates and runs it, and
- * hands its console output to \`read\`; deletes the class at the end, also
- * when a step failed. It answers what \`read\` made of the output and the
- * facts of the class: its name and whether it was deleted, with the words of
- * a deletion that failed. A failed step is an error, which says whether the
- * class was deleted, and names it when it was not.
+ * The rows of \`read.table\` that meet \`read.where\`, its \`read.fields\`, read
+ * with RFC_READ_TABLE, the condition in lines of 72. A row wider than the
+ * module answers (512 characters: it raises DATA_BUFFER_EXCEEDED) is read
+ * in parts, each the row's key and one field, joined on the key; a row a
+ * part lacks (the table changed between the parts) is left out and said
+ * in \`incomplete\`. What it cannot ask or SAP refuses is \`refused\` with the
+ * words.
  */
-async function inHelperClass(className, source, description, read) {
-  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
-  let created = false;
-  let failure;
-  let result;
-  try {
-    await call('CreateClass', { class_name: className, package_name: temporary.package, description, final: true });
-    created = true;
-    await call('UpdateClass', { class_name: className, source_code: source });
-    await call('ActivateClass', { class_name: className });
-    const ran = await call('RuntimeRunClass', { class_name: className });
-    result = read(String(ran.output ?? ''));
-  } catch (error) {
-    failure = error;
-  }
-  // The class goes, whatever happened above.
-  let deleteFailure;
-  if (created) {
-    try {
-      await call('DeleteClass', { class_name: className });
-    } catch (error) {
-      deleteFailure = error;
+async function rowsByReadTable(read, what) {
+  const options = read.where === undefined ? undefined : optionLines(read.where);
+  if (options === undefined) return { refused: \`\${what}: a word of the condition is longer than a line of \${READ_TABLE} (\${OPTION_WIDTH} characters)\`, how: 'a pattern of fewer characters' };
+  const refusedBy = (thrown) => ({ refused: \`\${what}: \${READ_TABLE} refused the read: \${oneLine(thrown?.message ?? thrown)}\`, how: \`what \${READ_TABLE}'s refusal names, changed in SAP\` });
+  const whole = await readTableCall(read.table, read.fields, options);
+  if (whole.outputs !== undefined) return { rows: (whole.outputs.DATA ?? []).map((row) => recordOf(row.WA, whole.outputs.FIELDS ?? [])) };
+  if (whole.thrown?.key !== 'DATA_BUFFER_EXCEEDED') return refusedBy(whole.thrown);
+  const rowKeys = ROW_KEYS[read.table];
+  const parts = read.fields.filter((field) => !rowKeys.includes(field)).map((field) => [...rowKeys, field]);
+  const joined = new Map();
+  const seen = new Map();
+  for (const part of parts) {
+    const answered = await readTableCall(read.table, part, options);
+    if (answered.outputs === undefined) return refusedBy(answered.thrown);
+    for (const row of answered.outputs.DATA ?? []) {
+      const record = recordOf(row.WA, answered.outputs.FIELDS ?? []);
+      const key = rowKeys.map((field) => record[field].trim()).join('\\n');
+      joined.set(key, { ...(joined.get(key) ?? {}), ...record });
+      seen.set(key, (seen.get(key) ?? 0) + 1);
     }
   }
-  if (failure !== undefined) {
-    const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
-    throw new Error(\`\${failure?.message ?? failure}\${left}\`);
-  }
-  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+  const complete = [...joined.keys()].filter((key) => seen.get(key) === parts.length);
+  const left = joined.size - complete.length;
+  const rows = complete.map((key) => joined.get(key));
+  if (left === 0) return { rows };
+  return { rows, incomplete: \`\${what}: \${left} \${left === 1 ? 'row was' : 'rows were'} missing from a part of the read, split for \${READ_TABLE}, and \${left === 1 ? 'was' : 'were'} left out: the table changed between the parts\` };
 }
 
-/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
-function deletion(failure) {
-  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
+/** The SQL read's words where the server serves none: then the table is read with RFC_READ_TABLE. */
+let sqlNotServed;
+
+/** The route the table was read by: the SQL read, or RFC_READ_TABLE where the server serves none. */
+const tableRoute = () => (sqlNotServed === undefined ? 'sql' : 'rfc-table');
+
+/**
+ * The rows of one table read: by the SQL read (\`read.sql\`), and where the
+ * server serves none, with RFC_READ_TABLE (\`read.table\`, \`read.fields\`,
+ * \`read.where\`) where the allow list holds it. \`refused\` with the words
+ * where neither reads it, \`how\` saying what opens a route.
+ */
+async function tableRows(read, expected, key, what) {
+  if (sqlNotServed === undefined) {
+    const answered = await sqlRows(read.sql, expected, key, what);
+    if (answered.notServed === undefined) return answered.refused === undefined ? answered : { ...answered, how: HOW.sql };
+    sqlNotServed = answered.notServed;
+  }
+  if (!callable(READ_TABLE)) {
+    return {
+      refused: \`\${what}: the server serves no SQL read (\${sqlNotServed}), and \${rfcWhy(READ_TABLE)}\`,
+      how: mcp.rfc.connected ? \`\${READ_TABLE} on the RFC destination's allow list\` : \`start the server with --enable-data-tools on a release with the data preview, or an RFC destination with \${READ_TABLE} on its allow list\`,
+    };
+  }
+  return rowsByReadTable(read, what);
 }
 
 // ---- the texts -----------------------------------------------------------------
@@ -33818,12 +34089,12 @@ function likePattern(column, value) {
 }
 
 /**
- * The header table's condition, the same in the SQL read and in ABAP SQL,
- * as its parts: joined with blanks it is one condition, and in the helper
- * class each part is a line of its own.
+ * The header table's condition for \`of\`, the same in the SQL read, in
+ * RFC_READ_TABLE and in ABAP SQL, as its parts: joined with blanks it is
+ * one condition, and in the temporary class each part is a line of its own.
  */
-function conditionParts() {
-  return keys.map((key, at) => {
+function conditionParts(of) {
+  return of.map((key, at) => {
     const name = key.name.includes('*') ? likePattern('tdname', key.name) : \`tdname = \${literal(key.name)}\`;
     const language = key.language === undefined ? '' : \` AND tdspras = \${literal(key.language)}\`;
     return \`\${at === 0 ? '' : 'OR '}( tdobject = \${literal(key.object)} AND \${name} AND tdid = \${literal(key.id)}\${language} )\`;
@@ -33835,32 +34106,183 @@ function wanted(text) {
   return keys.some((key) => key.object === text.object && key.id === text.id && (key.language === undefined || key.language === text.language) && matches(key.name, text.name));
 }
 
+/** A text's key as one string: what tells texts apart. */
+const keyOf = (text) => \`\${text.object}\\n\${text.name}\\n\${text.id}\\n\${text.language}\`;
+
+/** A text or a key as the summary names it: OBJECT NAME ID LANGUAGE, * for every language. */
+const named = (text) => \`\${text.object} \${text.name} \${text.id} \${text.language ?? '*'}\`;
+
 /** An ITF line as answered: the paragraph format in two characters, a blank, the text. */
 function itfLine(format, text) {
   return \`\${String(format ?? '').padEnd(2)} \${String(text ?? '')}\`.trimEnd();
 }
 
-/** \`YYYYMMDD\` as \`YYYY-MM-DD\`. */
+/** \`YYYYMMDD\` as \`YYYY-MM-DD\`; nothing for an initial date. */
 function dayOf(date) {
   const day = String(date ?? '').trim();
+  if (day === '' || day === '00000000') return undefined;
   return day.length === 8 ? \`\${day.slice(0, 4)}-\${day.slice(4, 6)}-\${day.slice(6)}\` : day;
+}
+
+/** A text's title, style, form, creation and last change, each where it has one. */
+function headerFacts(title, style, form, createdOn, createdBy, changedOn, changedBy) {
+  const facts = {};
+  const put = (field, value) => {
+    if (value !== undefined && value !== '') facts[field] = value;
+  };
+  put('title', String(title ?? '').trim());
+  put('style', String(style ?? '').trim());
+  put('form', String(form ?? '').trim());
+  put('created_on', dayOf(createdOn));
+  put('created_by', String(createdBy ?? '').trim());
+  put('changed_on', dayOf(changedOn));
+  put('changed_by', String(changedBy ?? '').trim());
+  return facts;
+}
+
+/** The columns of STXH this script reads. */
+const HEADER_COLUMNS = 'tdobject, tdname, tdid, tdspras, tdtitle, tdstyle, tdform, tdfdate, tdfuser, tdldate, tdluser, tdtxtlines';
+
+/** A text from a row of STXH (by the SQL read or RFC_READ_TABLE): its key, its header, and how many lines STXH counts. */
+function textOfRow(row) {
+  const text = { object: cell(row, 'TDOBJECT').trim(), name: cell(row, 'TDNAME'), id: cell(row, 'TDID').trim(), language: cell(row, 'TDSPRAS').trim() };
+  const counted = cell(row, 'TDTXTLINES').trim();
+  return {
+    ...text,
+    header: headerFacts(cell(row, 'TDTITLE'), cell(row, 'TDSTYLE'), cell(row, 'TDFORM'), cell(row, 'TDFDATE'), cell(row, 'TDFUSER'), cell(row, 'TDLDATE'), cell(row, 'TDLUSER')),
+    ...(counted === '' ? {} : { counted: Number(counted) }),
+  };
+}
+
+/**
+ * The lines of each of \`listed\`, read with one call of RFC_READ_TEXT over
+ * the run's RFC conversation: \`lines\` by text key; \`words\` the module's
+ * messages about each text it answered no line of; \`failed\` the words where
+ * the call itself failed.
+ */
+async function linesByRfc(listed) {
+  let outputs;
+  try {
+    outputs = await mcp.rfcCall(READER, {
+      TEXT_LINES: listed.map((text) => ({ TDOBJECT: text.object, TDNAME: text.name, TDID: text.id, TDSPRAS: text.language })),
+    });
+  } catch (thrown) {
+    return { failed: \`\${READER} failed: \${wordsOf(thrown)}\` };
+  }
+  const plain = (value) => String(value ?? '').trim();
+  const lines = new Map();
+  const words = new Map();
+  for (const text of listed) {
+    const found = (outputs.TEXT_LINES ?? [])
+      .filter((line) => plain(line.TDOBJECT) === text.object && String(line.TDNAME ?? '').trimEnd() === text.name && plain(line.TDID) === text.id && plain(line.TDSPRAS) === text.language)
+      .sort((first, second) => Number(plain(first.COUNTER)) - Number(plain(second.COUNTER)));
+    if (found.length > 0) {
+      lines.set(keyOf(text), found.map((line) => itfLine(plain(line.TDFORMAT), String(line.TDLINE ?? ''))));
+      continue;
+    }
+    // The module's messages about this text: those naming it in PARAMETER, and those naming none.
+    const said = (outputs.MESSAGES ?? [])
+      .filter((message) => plain(message.PARAMETER) === '' || String(message.PARAMETER ?? '').trimEnd() === text.name)
+      .map((message) => plain(message.MESSAGE))
+      .filter((message) => message !== '');
+    words.set(keyOf(text), said.length === 0 ? \`\${READER} answered no line of it\` : \`\${READER} answered no line of it: \${said.join('; ')}\`);
+  }
+  return { lines, words };
+}
+
+// ---- the temporary class ------------------------------------------------------------
+
+/** A class name that says what it is, unlikely to meet another's: 8 hex digits. */
+function className(kind) {
+  let suffix = '';
+  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
+}
+
+/**
+ * Creates the class \`name\` with \`source\`, activates and runs it, and
+ * answers its console output; deletes the class at the end, also when a
+ * step failed. It answers \`{ output, helper }\` or \`{ failed, helper }\`,
+ * \`failed\` the words of the failed step and of what became of the class.
+ */
+async function inClass(name, source, description) {
+  let created = false;
+  let createFailed = false;
+  let failure;
+  let output;
+  try {
+    try {
+      await call(TOOLS.create(name, temporary.package, description));
+    } catch (error) {
+      // A create may have written the class and still answered an error: the delete below is tried all the same.
+      createFailed = true;
+      throw error;
+    }
+    created = true;
+    await TOOLS.write(name, source);
+    await call(TOOLS.activate(name));
+    const ran = await call(TOOLS.run(name));
+    output = String(ran.output ?? '');
+  } catch (error) {
+    failure = error;
+  }
+  // The class goes, whatever happened above.
+  let deleteFailure;
+  if (created || createFailed) {
+    try {
+      await call(TOOLS.remove(name));
+    } catch (error) {
+      deleteFailure = error;
+    }
+  }
+  const deleteWords = deleteFailure === undefined ? undefined : created ? wordsOf(deleteFailure) : \`after the failed create: \${wordsOf(deleteFailure)}\`;
+  const helper = created || createFailed ? { class_name: name, ...(deleteWords === undefined ? { deleted: true } : { deleted: false, delete_failed: deleteWords }) } : {};
+  if (failure !== undefined) {
+    const left = deleteWords === undefined ? \`; the temporary class \${name} was deleted\` : \`; the temporary class \${name} could not be deleted: \${deleteWords}\`;
+    return { failed: \`the temporary class failed: \${wordsOf(failure)}\${left}\`, failure: wordsOf(failure), createRefused: createFailed, helper };
+  }
+  return { output, helper };
 }
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RST:';
 
 /**
- * The helper class: the texts \`listed\` (or, with none, those its own SELECT
- * of STXH finds), each read with READ_TEXT and written as
- * \`X<subrc>;<object>;<id>;<language>;<changed on>;<changed by>;<name>\`, its
- * title (\`H\`) and its lines (\`L\`).
+ * The class. Where \`selectFor\` names keys (those no table read gave the
+ * headers of), it selects their rows of STXH and writes each as
+ * \`R<object>;<id>;<language>;<created on>;<created by>;<changed on>;<changed by>;<lines counted>;<name>\`
+ * and its title (\`T\`); with \`linesOfRows\`, it reads each row STXH counts a
+ * line of with READ_TEXT too, but those \`done\` names (their lines read
+ * before). It reads the texts \`listed\` with READ_TEXT.
+ * Each text READ_TEXT reads is written as
+ * \`X<subrc>;<object>;<id>;<language>;<created on>;<created by>;<changed on>;<changed by>;<name>\`,
+ * its title (\`H\`) and its lines (\`L\`).
  */
-function helperSource(className, listed) {
-  const lower = className.toLowerCase();
-  const fill =
-    listed === undefined
-      ? ['    SELECT tdobject, tdname, tdid, tdspras FROM stxh', '      WHERE', ...conditionParts().map((part) => \`        \${part}\`), '      INTO CORRESPONDING FIELDS OF TABLE @texts.']
-      : listed.map((text) => \`    APPEND VALUE #( tdobject = \${literal(text.object)} tdid = \${literal(text.id)} tdspras = \${literal(text.language)}\\n      tdname = \${literal(text.name)} ) TO texts.\`);
+function classSource(name, { listed, selectFor, linesOfRows, done = [] }) {
+  const lower = name.toLowerCase();
+  const appendTo = (table) => (text) => \`    APPEND VALUE #( tdobject = \${literal(text.object)} tdid = \${literal(text.id)} tdspras = \${literal(text.language)}\\n      tdname = \${literal(text.name)} ) TO \${table}.\`;
+  const append = [...listed.map(appendTo('texts')), ...done.map(appendTo('done'))];
+  const select =
+    selectFor.length === 0
+      ? []
+      : [
+          '    SELECT * FROM stxh',
+          '      WHERE',
+          ...conditionParts(selectFor).map((part) => \`        \${part}\`),
+          '      INTO TABLE @rows.',
+          '    LOOP AT rows INTO row.',
+          \`      out->write( |\${MARK}R{ row-tdobject };{ row-tdid };{ row-tdspras };{ row-tdfdate };{ row-tdfuser };{ row-tdldate };{ row-tdluser };{ row-tdstyle };{ row-tdform };{ row-tdtxtlines };{ row-tdname }| ).\`,
+          \`      out->write( |\${MARK}T{ row-tdtitle }| ).\`,
+          ...(linesOfRows
+            ? [
+                '      IF row-tdtxtlines <> 0 AND NOT line_exists( done[ tdobject = row-tdobject tdname = row-tdname tdid = row-tdid tdspras = row-tdspras ] )',
+                '          AND NOT line_exists( texts[ tdobject = row-tdobject tdname = row-tdname tdid = row-tdid tdspras = row-tdspras ] ).',
+                '        APPEND row TO texts.',
+                '      ENDIF.',
+              ]
+            : []),
+          '    ENDLOOP.',
+        ];
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -33869,12 +34291,16 @@ function helperSource(className, listed) {
     '',
     \`CLASS \${lower} IMPLEMENTATION.\`,
     '  METHOD if_oo_adt_classrun~main.',
+    '    DATA rows TYPE STANDARD TABLE OF stxh WITH DEFAULT KEY.',
+    '    DATA row TYPE stxh.',
     '    DATA texts TYPE STANDARD TABLE OF stxh WITH DEFAULT KEY.',
+    '    DATA done TYPE STANDARD TABLE OF stxh WITH DEFAULT KEY.',
     '    DATA text TYPE stxh.',
     '    DATA header TYPE thead.',
     '    DATA lines TYPE STANDARD TABLE OF tline WITH DEFAULT KEY.',
     '    DATA line TYPE tline.',
-    ...fill,
+    ...append,
+    ...select,
     '    LOOP AT texts INTO text.',
     '      CLEAR: header, lines.',
     "      CALL FUNCTION 'READ_TEXT'",
@@ -33883,7 +34309,7 @@ function helperSource(className, listed) {
     '        TABLES lines = lines',
     '        EXCEPTIONS id = 1 language = 2 name = 3 not_found = 4 object = 5 reference_check = 6',
     '                   wrong_access_to_archive = 7 OTHERS = 8.',
-    \`      out->write( |\${MARK}X{ sy-subrc };{ text-tdobject };{ text-tdid };{ text-tdspras };{ header-tdldate };{ header-tdluser };{ text-tdname }| ).\`,
+    \`      out->write( |\${MARK}X{ sy-subrc };{ text-tdobject };{ text-tdid };{ text-tdspras };{ header-tdfdate };{ header-tdfuser };{ header-tdldate };{ header-tdluser };{ text-tdname }| ).\`,
     \`      out->write( |\${MARK}H{ header-tdtitle }| ).\`,
     '      LOOP AT lines INTO line.',
     \`        out->write( |\${MARK}L{ line-tdformat WIDTH = 2 }{ line-tdline }| ).\`,
@@ -33907,659 +34333,14 @@ const REFUSALS = {
   8: 'READ_TEXT failed',
 };
 
-/** The texts the class wrote, in its order; no end mark is an error. */
-function readOutput(output) {
-  const texts = [];
-  let current;
-  let ended = false;
-  for (const raw of output.split('\\n')) {
-    const at = raw.indexOf(MARK);
-    if (at === -1) continue;
-    const rest = raw.slice(at + MARK.length);
-    if (rest.startsWith('END')) {
-      ended = true;
-    } else if (rest.startsWith('X')) {
-      const fields = rest.slice(1).split(';');
-      const text = (at) => String(fields[at] ?? '').trim();
-      const key = { object: text(1), name: fields.slice(6).join(';').trimEnd(), id: text(2), language: text(3) };
-      if (text(0) === '0') {
-        current = { ...key, lines: [] };
-        if (text(4) !== '' && text(4) !== '00000000') current.changed_on = dayOf(text(4));
-        if (text(5) !== '') current.changed_by = text(5);
-      } else {
-        current = { ...key, missing: REFUSALS[Number(text(0))] ?? \`READ_TEXT answered sy-subrc \${text(0)}\` };
-      }
-      texts.push(current);
-    } else if (rest.startsWith('H') && current?.lines !== undefined) {
-      const title = rest.slice(1).trimEnd();
-      if (title !== '') current.title = title;
-    } else if (rest.startsWith('L') && current?.lines !== undefined) {
-      current.lines.push(itfLine(rest.slice(1, 3).trimEnd(), rest.slice(3)));
-    }
-  }
-  if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  // The keys of the answer in a fixed order: the title and change after the key.
-  return texts.map((text) => {
-    if (text.lines === undefined) return text;
-    const { lines, ...head } = text;
-    return { ...head, lines };
-  });
-}
-
-/** The module that reads texts over RFC where allowed: lines only, no header. */
-const READER = 'RFC_READ_TEXT';
-
 /**
- * The texts \`listed\`, each with its lines, read with one call of the module
- * over the run's RFC conversation; a text it answers no line of is missing,
- * with the module's message where it sent one.
- */
-async function textsByRfc(listed) {
-  const outputs = await mcp.rfcCall(READER, {
-    TEXT_LINES: listed.map((text) => ({ TDOBJECT: text.object, TDNAME: text.name, TDID: text.id, TDSPRAS: text.language })),
-  });
-  const plain = (value) => String(value ?? '').trim();
-  return listed.map((text) => {
-    // The module's messages about this text: those naming it in PARAMETER, and those naming none.
-    const words = (outputs.MESSAGES ?? [])
-      .filter((message) => plain(message.PARAMETER) === '' || String(message.PARAMETER ?? '').trimEnd() === text.name)
-      .map((message) => plain(message.MESSAGE))
-      .filter((message) => message !== '');
-    const lines = (outputs.TEXT_LINES ?? [])
-      .filter((line) => plain(line.TDOBJECT) === text.object && String(line.TDNAME ?? '').trimEnd() === text.name && plain(line.TDID) === text.id && plain(line.TDSPRAS) === text.language)
-      .sort((first, second) => Number(plain(first.COUNTER)) - Number(plain(second.COUNTER)));
-    if (lines.length === 0) return { ...text, missing: words.length === 0 ? \`\${READER} answered no line of it\` : \`\${READER} answered no line of it: \${words.join('; ')}\` };
-    return { ...text, lines: lines.map((line) => itfLine(plain(line.TDFORMAT), String(line.TDLINE ?? ''))) };
-  });
-}
-
-/** The texts found, and each text asked for by its full key that was not found, as missing. */
-function withMissing(texts, incomplete) {
-  const absent = keys
-    .filter((key) => key.language !== undefined && !key.name.includes('*'))
-    .filter((key) => !texts.some((text) => text.object === key.object && text.name === key.name && text.id === key.id && text.language === key.language))
-    .map((key) => ({ ...key, missing: incomplete === undefined ? 'no such text' : \`not found, but \${incomplete}\` }));
-  return [...texts, ...absent];
-}
-
-if (exact && callable(READER)) return stored({ texts: await textsByRfc(keys), route: 'rfc' });
-if (exact) {
-  if (!temporary.allowed) throw lacking('the texts', [\`\${READER} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
-  const className = helperName('RST');
-  const { result: texts, helper } = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
-  return stored({ texts, route: 'helper-class', ...helper });
-}
-const read = await sqlRows(\`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE \${conditionParts().join(' ')}\`, keys.length, 0, 'the text headers (STXH)');
-const className = helperName('RST');
-if (read.refused !== undefined) {
-  if (!temporary.allowed) throw lacking('the text headers (STXH)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
-  const { result: texts, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
-  return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', ...helper });
-}
-const short = read.incomplete === undefined ? {} : { incomplete: [read.incomplete] };
-const listed = read.rows
-  .map((row) => ({ object: cell(row, 'TDOBJECT'), name: cell(row, 'TDNAME'), id: cell(row, 'TDID'), language: cell(row, 'TDSPRAS') }))
-  .filter(wanted);
-if (listed.length === 0) return stored({ texts: withMissing([], read.incomplete), route: 'sql', ...short });
-if (callable(READER)) return stored({ texts: withMissing(await textsByRfc(listed), read.incomplete), route: 'sql+rfc', ...short });
-if (!temporary.allowed) throw lacking('the texts', [\`\${READER} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
-const { result: texts, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
-return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-class', ...short, ...helper });
-`,
-  },
-  {
-    group: 'workaround',
-    set: 'core',
-    name: 'read-screens',
-    code: `/**
- * @script read-screens
- * @description Reads the screens of programs, which ADT does not serve: their list, titles and
- * field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.
- * @input {
- *   "type": "object",
- *   "description": "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
- *   "properties": {
- *     "programs": {"type": "array", "items": {"type": "string"}, "description": "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
- *     "screens": {"type": "array", "items": {"type": "string"}, "description": "The screen numbers to read of each program, up to four digits each (absent: every screen of each program)."}
- *   },
- *   "required": ["programs"]
- * }
- * @output {
- *   "type": "object",
- *   "description": "The result, JSON { screens: [{ program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }], absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }: each screen with its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the helper class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, as the module gives them; their texts in the logon language) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read; absent names each program, or program and screen, asked for with no screen found; gaps names what was not read for every screen and what it needs; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each screen a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class, absent, gaps) are answered beside.",
- *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "gaps": {"type": "array"},
- *     "route": {"type": "string"},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"}
- *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored"]
- * }
- * @purpose Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.
- * @calls [CreateClass]
- * @calls [UpdateClass]
- * @calls [ActivateClass]
- * @calls [RuntimeRunClass]
- * @calls [DeleteClass]
- * @calls [GetSqlQuery]
- * @calls WriteResource
- * @route sql+helper-class: tool GetSqlQuery, temporary-class
- * @route sql: tool GetSqlQuery
- * @route helper-class: temporary-class
- * @kind onprem
- * @tables D020S, D020T, D021T
- * @set core
- * @group workaround
- */
-
-// ---- the answer ------------------------------------------------------------
-
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-screens';
-
-/** The units the result is stored in: one screen, each. */
-const UNITS = {
-  screens: {
-    list: true,
-    unit: (screen) => \`\${screen.program} \${screen.screen}\`,
-    holds: (screen) =>
-      \`screen \${screen.screen} of \${screen.program}: \${Object.keys(screen.field_texts).length} field texts\${screen.fields === undefined ? '' : \`, \${screen.fields.length} fields, \${screen.flow_logic.length} flow logic lines\`}\${screen.unread === undefined ? '' : \`, not read: \${oneLine(screen.unread)}\`}\`,
-  },
-};
-
-
-/**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
- */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
-  };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
-}
-
-
-/** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, at most \`most\`, and is not empty. */
-function plainName(text, most) {
-  if (text === '' || text.length > most) return false;
-  for (const character of text) {
-    const letter = character >= 'A' && character <= 'Z';
-    const digit = character >= '0' && character <= '9';
-    if (!letter && !digit && character !== '_' && character !== '/') return false;
-  }
-  return true;
-}
-
-/** Whether \`text\` holds only digits, one to four. */
-function screenNumber(text) {
-  if (text === '' || text.length > 4) return false;
-  for (const character of text) {
-    if (character < '0' || character > '9') return false;
-  }
-  return true;
-}
-
-const programs = [];
-for (const [at, each] of (args.programs ?? []).entries()) {
-  const name = String(each ?? '').trim().toUpperCase();
-  if (!plainName(name, 40)) throw new Error(\`programs[\${at}] must be a program name: letters, digits, _ and /, at most 40\`);
-  // A program asked for twice is read once.
-  if (!programs.includes(name)) programs.push(name);
-}
-if (programs.length === 0) throw new Error('programs must name a program, at least one');
-const numbers = [];
-for (const [at, each] of (args.screens ?? []).entries()) {
-  const number = String(each ?? '').trim();
-  if (!screenNumber(number)) throw new Error(\`screens[\${at}] must be a screen number: one to four digits\`);
-  const padded = number.padStart(4, '0');
-  if (!numbers.includes(padded)) numbers.push(padded);
-}
-
-/**
- * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
- * tells it. Without the permission no class is created.
- */
-const temporary = mcp.temporaryObjects;
-
-/** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
-
-/** The error of a read with no way here: what it needs, and each way it could take. */
-function lacking(need, ways) {
-  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
-}
-
-/** The run's bound of calls in flight: the session keys its reads spread over. */
-const parallel = mcp.parallelCalls;
-
-// ---- calls -----------------------------------------------------------------
-
-function textOf(answer) {
-  return answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-}
-
-/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
-async function call(tool, input, key) {
-  const answer = await mcp.call(tool, input, { session: key ?? 0 });
-  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
-    return structured.data;
-  }
-  const text = textOf(answer);
-  return text.startsWith('{') ? JSON.parse(text) : { output: text };
-}
-
-/** The largest row count SAP's SQL read accepts. */
-const MOST_ROWS = 2147483646;
-
-/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
-function tableOf(answer) {
-  const text = textOf(answer);
-  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
-  if (answer.isError) return refused(text);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
-  }
-  return text.startsWith('{') ? JSON.parse(text) : refused(text);
-}
-
-/**
- * The rows of an SQL read, or \`refused\` with the words where the server
- * serves no SQL read or its first answer is an error. It asks for \`expected\`
- * rows and, when there are more than came, reads once more for all of them.
- * What came is kept: a later read that is refused or brings fewer rows
- * takes nothing away, and a count SAP gave holds whatever a later read
- * counts. The rows are all there are only when a read shows it; where none
- * does, \`incomplete\` says so, \`what\` naming what was read.
- */
-async function sqlRows(sql, expected, key, what) {
-  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
-  let highest;
-  let best;
-  for (;;) {
-    const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    const table = tableOf(answer);
-    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
-    const listed = table.rows ?? [];
-    const fewer = best !== undefined && listed.length < best.length;
-    if (!fewer) best = listed;
-    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
-    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
-    if (shown || highest === best.length) return { rows: best };
-    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (table.refused !== undefined || fewer || all <= rows) {
-      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
-      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
-      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
-    }
-    rows = all;
-  }
-}
-
-/** A field of an SQL row, as text without its trailing blanks. */
-function cell(row, name) {
-  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
-}
-
-// ---- the helper class --------------------------------------------------------
-
-/** A helper class name that says what it is, unlikely to meet another's: 8 hex digits. */
-function helperName(kind) {
-  let suffix = '';
-  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
-}
-
-/**
- * Creates the class \`className\` with \`source\`, activates and runs it, and
- * hands its console output to \`read\`; deletes the class at the end, also
- * when a step failed. It answers what \`read\` made of the output and the
- * facts of the class: its name and whether it was deleted, with the words of
- * a deletion that failed. A failed step is an error, which says whether the
- * class was deleted, and names it when it was not.
- */
-async function inHelperClass(className, source, description, read) {
-  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
-  let created = false;
-  let failure;
-  let result;
-  try {
-    await call('CreateClass', { class_name: className, package_name: temporary.package, description, final: true });
-    created = true;
-    await call('UpdateClass', { class_name: className, source_code: source });
-    await call('ActivateClass', { class_name: className });
-    const ran = await call('RuntimeRunClass', { class_name: className });
-    result = read(String(ran.output ?? ''));
-  } catch (error) {
-    failure = error;
-  }
-  // The class goes, whatever happened above.
-  let deleteFailure;
-  if (created) {
-    try {
-      await call('DeleteClass', { class_name: className });
-    } catch (error) {
-      deleteFailure = error;
-    }
-  }
-  if (failure !== undefined) {
-    const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
-    throw new Error(\`\${failure?.message ?? failure}\${left}\`);
-  }
-  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
-}
-
-/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
-function deletion(failure) {
-  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
-}
-
-// ---- the screens -----------------------------------------------------------------
-
-/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
-const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
-
-/** A list of values as SQL writes it, in pieces of a line each. */
-function listParts(values) {
-  return values.map((value, at) => \`\${literal(value)}\${at === values.length - 1 ? '' : ','}\`);
-}
-
-/**
- * The condition on the screen tables, the same in the SQL read and in ABAP
- * SQL, as its parts (each a line of its own in the helper class): the
- * programs, and the screen numbers where some are asked for; \`column\` is
- * the table's column of the screen number.
- */
-function conditionParts(column) {
-  const parts = ['prog IN (', ...listParts(programs), ')'];
-  return numbers.length === 0 ? parts : [...parts, \`AND \${column} IN (\`, ...listParts(numbers), ')'];
-}
-
-const LIST = 'SELECT prog, dnum, type FROM d020s';
-const TITLES = 'SELECT prog, dynr, lang, dtxt FROM d020t';
-const TEXTS = 'SELECT prog, dynr, lang, fldn, dtxt FROM d021t';
-
-/** RPY_DYNPRO_READ's exceptions, by sy-subrc. */
-const REFUSALS = {
-  1: 'RPY_DYNPRO_READ cancelled the read',
-  2: 'RPY_DYNPRO_READ found no such screen',
-  3: 'RPY_DYNPRO_READ refused it: no authorization',
-  4: 'RPY_DYNPRO_READ failed',
-};
-
-/** What the screens need where they were read without the helper class. */
-const HELPER_GAP = \`the header, containers, fields and flow logic of each screen: RPY_DYNPRO_READ is called inside \${HELPER_WAY}\`;
-
-/** A read's rows by the key of a screen (\`<program> <screen>\`), in the order they came. */
-function byScreen(rows, column) {
-  const grouped = new Map();
-  for (const row of rows) {
-    const key = \`\${cell(row, 'PROG')} \${cell(row, column)}\`;
-    if (!grouped.has(key)) grouped.set(key, []);
-    grouped.get(key).push(row);
-  }
-  return grouped;
-}
-
-/**
- * The screens as answered, from the list rows (D020S), the title rows
- * (D020T) and the field text rows (D021T), and where the helper class read
- * them, its screens by their key; ordered by program as asked, then by
- * screen number.
- */
-function screensOf(listed, titleRows, textRows, read) {
-  const titles = byScreen(titleRows, 'DYNR');
-  const texts = byScreen(textRows, 'DYNR');
-  const screens = listed.map((row) => {
-    const program = cell(row, 'PROG');
-    const screen = cell(row, 'DNUM');
-    const key = \`\${program} \${screen}\`;
-    const answer = { program, screen, type: cell(row, 'TYPE'), titles: {}, field_texts: {} };
-    for (const title of titles.get(key) ?? []) answer.titles[cell(title, 'LANG')] = cell(title, 'DTXT');
-    const fieldTexts = [...(texts.get(key) ?? [])].sort((first, second) => cell(first, 'FLDN').localeCompare(cell(second, 'FLDN')));
-    for (const text of fieldTexts) {
-      const field = cell(text, 'FLDN');
-      if (answer.field_texts[field] === undefined) answer.field_texts[field] = {};
-      answer.field_texts[field][cell(text, 'LANG')] = cell(text, 'DTXT');
-    }
-    const found = read?.get(key);
-    if (found === undefined) return answer;
-    if (found.unread !== undefined) return { ...answer, unread: found.unread };
-    const header = { ...(found.header ?? {}) };
-    delete header.program;
-    delete header.screen;
-    return {
-      ...answer,
-      // D020S may hold no type: the header's is the screen's.
-      type: answer.type === '' ? String(header.type ?? '') : answer.type,
-      header,
-      containers: found.containers,
-      fields: found.fields,
-      flow_logic: found.flow,
-      ...(found.params.length === 0 ? {} : { params: found.params }),
-    };
-  });
-  const rank = (program) => programs.indexOf(program);
-  return screens.sort((first, second) => rank(first.program) - rank(second.program) || first.screen.localeCompare(second.screen));
-}
-
-/** Each program, or program and screen number, asked for with no screen among \`screens\`. */
-function absentOf(screens) {
-  const absent = [];
-  for (const program of programs) {
-    const found = screens.filter((screen) => screen.program === program);
-    if (found.length === 0) absent.push(program);
-    else for (const number of numbers) if (!found.some((screen) => screen.screen === number)) absent.push(\`\${program} \${number}\`);
-  }
-  return absent.length === 0 ? {} : { absent };
-}
-
-/** The marker before each line the class writes: lines are told from the run's own text by it. */
-const MARK = 'RSC:';
-
-/**
- * The helper class: RPY_DYNPRO_READ for each screen of \`listed\` (or, with
- * none, of its own SELECT of D020S, written with the titles of D020T as
- * \`T\` and the field texts of D021T as \`X\`), each screen written as
- * \`S<subrc>;<program>;<screen>;<type>\`, then its header (\`H\`), containers
- * (\`C\`), fields (\`F\`) and params (\`P\`), each a row whose elementary
- * components that hold a value follow as \`V<NAME>=<value>\`, and its flow
- * logic, a source line each (\`L\`).
- */
-function helperSource(className, listed) {
-  const lower = className.toLowerCase();
-  const where = (column) => conditionParts(column).map((part) => \`        \${part}\`);
-  const fill =
-    listed === undefined
-      ? [
-          \`    \${LIST}\`,
-          '      WHERE',
-          ...where('dnum'),
-          '      INTO CORRESPONDING FIELDS OF TABLE @screens.',
-          \`    \${TITLES}\`,
-          '      WHERE',
-          ...where('dynr'),
-          '      INTO TABLE @DATA(titles).',
-          '    LOOP AT titles INTO DATA(title).',
-          \`      out->write( |\${MARK}T{ title-prog };{ title-dynr };{ title-lang };{ title-dtxt }| ).\`,
-          '    ENDLOOP.',
-          \`    \${TEXTS}\`,
-          '      WHERE',
-          ...where('dynr'),
-          '      INTO TABLE @DATA(texts).',
-          '    LOOP AT texts INTO DATA(text).',
-          \`      out->write( |\${MARK}X{ text-prog };{ text-dynr };{ text-lang };{ text-fldn };{ text-dtxt }| ).\`,
-          '    ENDLOOP.',
-        ]
-      : listed.map((screen) => \`    APPEND VALUE #( prog = \${literal(screen.program)} dnum = \${literal(screen.screen)} ) TO screens.\`);
-  return [
-    \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
-    '  PUBLIC SECTION.',
-    '    INTERFACES if_oo_adt_classrun.',
-    '  PRIVATE SECTION.',
-    '    METHODS dump IMPORTING tag TYPE string row TYPE any out TYPE REF TO if_oo_adt_classrun_out.',
-    'ENDCLASS.',
-    '',
-    \`CLASS \${lower} IMPLEMENTATION.\`,
-    '  METHOD dump.',
-    \`    out->write( |\${MARK}{ tag }| ).\`,
-    '    DATA(description) = CAST cl_abap_structdescr( cl_abap_typedescr=>describe_by_data( row ) ).',
-    '    LOOP AT description->components INTO DATA(component).',
-    '      ASSIGN COMPONENT component-name OF STRUCTURE row TO FIELD-SYMBOL(<value>).',
-    '      IF sy-subrc = 0 AND <value> IS NOT INITIAL',
-    '         AND cl_abap_typedescr=>describe_by_data( <value> )->kind = cl_abap_typedescr=>kind_elem.',
-    \`        out->write( |\${MARK}V{ component-name }={ <value> }| ).\`,
-    '      ENDIF.',
-    '    ENDLOOP.',
-    '  ENDMETHOD.',
-    '',
-    '  METHOD if_oo_adt_classrun~main.',
-    '    DATA screens TYPE STANDARD TABLE OF d020s WITH DEFAULT KEY.',
-    '    DATA header TYPE rpy_dyhead.',
-    '    DATA containers TYPE dycatt_tab.',
-    '    DATA fields TYPE dyfatc_tab.',
-    '    DATA flow TYPE STANDARD TABLE OF rpy_dyflow WITH DEFAULT KEY.',
-    '    DATA params TYPE STANDARD TABLE OF rpy_dypara WITH DEFAULT KEY.',
-    ...fill,
-    '    LOOP AT screens INTO DATA(screen).',
-    '      CLEAR: header, containers, fields, flow, params.',
-    "      CALL FUNCTION 'RPY_DYNPRO_READ'",
-    '        EXPORTING progname = screen-prog dynnr = screen-dnum',
-    '        IMPORTING header = header',
-    '        TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
-    '        EXCEPTIONS cancelled = 1 not_found = 2 permission_error = 3 OTHERS = 4.',
-    '      DATA(subrc) = sy-subrc.',
-    \`      out->write( |\${MARK}S{ subrc };{ screen-prog };{ screen-dnum };{ screen-type }| ).\`,
-    '      IF subrc = 0.',
-    '        dump( tag = \`H\` row = header out = out ).',
-    '        LOOP AT containers INTO DATA(container).',
-    '          dump( tag = \`C\` row = container out = out ).',
-    '        ENDLOOP.',
-    '        LOOP AT fields INTO DATA(field).',
-    '          dump( tag = \`F\` row = field out = out ).',
-    '        ENDLOOP.',
-    '        LOOP AT flow INTO DATA(line).',
-    \`          out->write( |\${MARK}L{ line-line }| ).\`,
-    '        ENDLOOP.',
-    '        LOOP AT params INTO DATA(param).',
-    '          dump( tag = \`P\` row = param out = out ).',
-    '        ENDLOOP.',
-    '      ENDIF.',
-    '    ENDLOOP.',
-    \`    out->write( |\${MARK}END| ).\`,
-    '  ENDMETHOD.',
-    'ENDCLASS.',
-  ].join('\\n');
-}
-
-/**
- * What the class wrote: its screens by their key (\`<program> <screen>\`),
- * each \`{ header, containers, fields, flow, params }\` or \`{ unread }\`; the
- * list rows of the screens (D020S); and, where it selected them, the title
- * and field text rows. No end mark is an error.
+ * What the class wrote: \`rows\`, the rows of STXH it selected, each a record
+ * as the table reads give one; \`texts\`, those READ_TEXT read, in its order,
+ * each \`{ object, name, id, language, lines }\` or \`{ …, refused }\`. No end
+ * mark is an error.
  */
 function readOutput(output) {
-  const read = new Map();
-  const listed = [];
-  const titles = [];
+  const rows = [];
   const texts = [];
   let current;
   let row;
@@ -34568,77 +34349,516 @@ function readOutput(output) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
     const rest = raw.slice(at + MARK.length);
-    const tag = rest.slice(0, 1);
-    const fields = rest.slice(1).split(';');
-    const from = (first) => fields.slice(first).join(';').trimEnd();
-    const field = (index) => String(fields[index] ?? '').trim();
-    const reading = current !== undefined && current.unread === undefined;
     if (rest.startsWith('END')) {
       ended = true;
-    } else if (tag === 'S') {
-      const subrc = field(0);
-      listed.push({ PROG: field(1), DNUM: field(2), TYPE: from(3) });
-      current = subrc === '0' ? { containers: [], fields: [], flow: [], params: [] } : { unread: \`the header, containers, fields and flow logic: \${REFUSALS[Number(subrc)] ?? \`RPY_DYNPRO_READ answered sy-subrc \${subrc}\`}\` };
-      read.set(\`\${field(1)} \${field(2)}\`, current);
-      row = undefined;
-    } else if (tag === 'H' && reading) {
-      row = {};
-      current.header = row;
-    } else if ((tag === 'C' || tag === 'F' || tag === 'P') && reading) {
-      row = {};
-      if (tag === 'C') current.containers.push(row);
-      else if (tag === 'F') current.fields.push(row);
-      else current.params.push(row);
-    } else if (tag === 'V' && row !== undefined) {
-      const named = rest.slice(1);
-      const equals = named.indexOf('=');
-      if (equals > 0) row[named.slice(0, equals).toLowerCase()] = named.slice(equals + 1).trimEnd();
-    } else if (tag === 'L' && reading) {
-      current.flow.push(rest.slice(1).trimEnd());
-    } else if (tag === 'T') {
-      titles.push({ PROG: field(0), DYNR: field(1), LANG: field(2), DTXT: from(3) });
-    } else if (tag === 'X') {
-      texts.push({ PROG: field(0), DYNR: field(1), LANG: field(2), FLDN: field(3), DTXT: from(4) });
+    } else if (rest.startsWith('R')) {
+      const fields = rest.slice(1).split(';');
+      const field = (index) => String(fields[index] ?? '');
+      row = {
+        TDOBJECT: field(0),
+        TDID: field(1),
+        TDSPRAS: field(2),
+        TDFDATE: field(3),
+        TDFUSER: field(4),
+        TDLDATE: field(5),
+        TDLUSER: field(6),
+        TDSTYLE: field(7),
+        TDFORM: field(8),
+        TDTXTLINES: field(9),
+        TDNAME: fields.slice(10).join(';').trimEnd(),
+        TDTITLE: '',
+      };
+      rows.push(row);
+    } else if (rest.startsWith('T') && row !== undefined) {
+      row.TDTITLE = rest.slice(1);
+    } else if (rest.startsWith('X')) {
+      const fields = rest.slice(1).split(';');
+      const field = (index) => String(fields[index] ?? '').trim();
+      const key = { object: field(1), name: fields.slice(8).join(';').trimEnd(), id: field(2), language: field(3) };
+      current = field(0) === '0' ? { ...key, lines: [] } : { ...key, refused: REFUSALS[Number(field(0))] ?? \`READ_TEXT answered sy-subrc \${field(0)}\` };
+      texts.push(current);
+    } else if (rest.startsWith('L') && current?.lines !== undefined) {
+      current.lines.push(itfLine(rest.slice(1, 3).trimEnd(), rest.slice(3)));
     }
   }
-  if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return { read, listed, titles, texts };
+  if (!ended) throw new Error('the temporary class wrote no end mark: its output is incomplete');
+  return { rows, texts };
 }
 
-/** The screens by SQL: the list, the titles and the field texts side by side; undefined where the server reads no SQL. */
-async function bySql() {
-  const where = (column) => conditionParts(column).join(' ');
-  const per = programs.length * Math.max(numbers.length, 20);
-  const [listed, titles, texts] = await Promise.all([
-    sqlRows(\`\${LIST} WHERE \${where('dnum')}\`, per, 0, 'the screens (D020S)'),
-    sqlRows(\`\${TITLES} WHERE \${where('dynr')}\`, per * 2, 1 % parallel, 'the screen titles (D020T)'),
-    sqlRows(\`\${TEXTS} WHERE \${where('dynr')}\`, per * 20, 2 % parallel, 'the field texts (D021T)'),
-  ]);
-  if (listed.refused !== undefined) return undefined;
-  const gaps = [titles.refused, texts.refused].filter((each) => each !== undefined);
-  const incomplete = [listed.incomplete, titles.incomplete, texts.incomplete].filter((each) => each !== undefined);
-  return { listed: listed.rows, titles: titles.rows ?? [], texts: texts.rows ?? [], gaps, incomplete, whole: listed.incomplete === undefined };
+// ---- a form's layout ---------------------------------------------------------------
+
+/**
+ * The clauses of a control command (\`/:\`): split at each \`;\` outside
+ * quotes, each clause its words; a quoted word is its text, quotes taken
+ * away (what follows a closing quote joins it: \`'0.5'CM\` is \`0.5CM\`).
+ */
+function clausesOf(command) {
+  const clauses = [];
+  let words = [];
+  let word = '';
+  let quoted = false;
+  let inQuote = false;
+  const endWord = () => {
+    if (word !== '' || quoted) words.push(word);
+    word = '';
+    quoted = false;
+  };
+  const endClause = () => {
+    endWord();
+    if (words.length > 0) clauses.push(words);
+    words = [];
+  };
+  for (const char of command) {
+    if (inQuote) {
+      if (char === "'") inQuote = false;
+      else word += char;
+    } else if (char === "'") {
+      inQuote = true;
+      quoted = true;
+    } else if (char === ';') {
+      endClause();
+    } else if (char === ' ' || char === '\\t') {
+      endWord();
+    } else {
+      word += char;
+    }
+  }
+  endClause();
+  return clauses;
 }
 
-const className = helperName('RSC');
-const description = 'Temporary: reads screens';
-const sql = await bySql();
-if (sql === undefined) {
-  if (!temporary.allowed) throw lacking('the screens (D020S)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
-  const { result, helper } = await inHelperClass(className, helperSource(className, undefined), description, readOutput);
-  const screens = screensOf(result.listed, result.titles, result.texts, result.read);
-  return stored({ screens, ...absentOf(screens), route: 'helper-class', ...helper });
+/** The units a measure of a form's layout is given in. */
+const UNITS = ['CM', 'MM', 'IN', 'PT', 'TW', 'CH', 'LN'];
+
+/** \`words\` as measures: each a number with the unit that follows it, where one does. */
+function measuresOf(words) {
+  const measures = [];
+  for (let at = 0; at < words.length; at += 1) {
+    const unit = words[at + 1];
+    if (unit !== undefined && UNITS.includes(unit)) {
+      measures.push(\`\${words[at]} \${unit}\`);
+      at += 1;
+    } else {
+      measures.push(words[at]);
+    }
+  }
+  return measures;
 }
-const short = sql.incomplete.length === 0 ? {} : { incomplete: sql.incomplete };
-const listed = screensOf(sql.listed, sql.titles, sql.texts, undefined);
-const absent = sql.whole ? absentOf(listed) : {};
-if (listed.length === 0 || !temporary.allowed) {
-  const gaps = [...sql.gaps, ...(listed.length === 0 ? [] : [HELPER_GAP])];
-  return stored({ screens: listed, ...absent, ...(gaps.length === 0 ? {} : { gaps }), route: 'sql', ...short });
+
+/** \`entry\` without the fields that have no value. */
+function given(entry) {
+  const kept = {};
+  for (const [field, value] of Object.entries(entry)) if (value !== undefined) kept[field] = value;
+  return kept;
 }
-const { result, helper } = await inHelperClass(className, helperSource(className, listed), description, readOutput);
-const screens = screensOf(sql.listed, sql.titles, sql.texts, result.read);
-return stored({ screens, ...absent, ...(sql.gaps.length === 0 ? {} : { gaps: sql.gaps }), route: 'sql+helper-class', ...short, ...helper });
+
+/**
+ * A form's pages and windows, read from the control commands (\`/:\`) of its
+ * lines: \`windows\`, each \`{ name, type?, paragraph?, description? }\`
+ * (\`WINDOW <name> TYPE …; PARAGRAPH …; TEXT '…'\`; the window MAIN is of
+ * type MAIN), and \`pages\`, each \`{ name, next?, description?, windows }\`
+ * (\`PAGE <name> NEXT …; TEXT '…'\`), \`windows\` those the page places
+ * (\`PAGE <page> MAIN <n> <left> <top> <width> <height>\`, \`PAGE <page>
+ * WINDOW <name> <left> <top> <width> <height>\`), each \`{ window, index?,
+ * left, top, width, height }\`. A definition given in several commands is
+ * one entry. Nothing where the lines define none.
+ */
+function formLayout(lines) {
+  const windows = new Map();
+  const pages = new Map();
+  const windowOf = (name) => {
+    if (!windows.has(name)) windows.set(name, { name });
+    return windows.get(name);
+  };
+  const pageOf = (name) => {
+    if (!pages.has(name)) pages.set(name, { name, placed: [] });
+    return pages.get(name);
+  };
+  for (const line of lines) {
+    if (!line.startsWith('/:')) continue;
+    const [first, ...rest] = clausesOf(line.slice(2));
+    if (first === undefined || first.length < 2) continue;
+    const [keyword, name, ...more] = first;
+    const options = [more, ...rest].filter((clause) => clause.length > 0);
+    if (keyword === 'WINDOW') {
+      const defined = windowOf(name);
+      for (const [option, value] of options) {
+        if (value === undefined) continue;
+        if (option === 'TYPE') defined.type = value;
+        else if (option === 'PARAGRAPH') defined.paragraph = value;
+        else if (option === 'TEXT') defined.description = value;
+      }
+    } else if (keyword === 'PAGE') {
+      const page = pageOf(name);
+      const [what, ...args] = more;
+      if (what === 'MAIN' || what === 'WINDOW') {
+        const [label, ...sizes] = args;
+        const [left, top, width, height] = measuresOf(sizes);
+        page.placed.push(given(what === 'MAIN' ? { window: 'MAIN', index: label, left, top, width, height } : { window: label, left, top, width, height }));
+        continue;
+      }
+      for (const [option, value] of options) {
+        if (value === undefined) continue;
+        if (option === 'NEXT') page.next = value;
+        else if (option === 'TEXT') page.description = value;
+      }
+    }
+  }
+  const main = windows.get('MAIN');
+  if (main !== undefined && main.type === undefined) main.type = 'MAIN';
+  const layout = {};
+  if (pages.size > 0) layout.pages = [...pages.values()].map(({ placed, ...page }) => ({ ...page, windows: placed }));
+  if (windows.size > 0) layout.windows = [...windows.values()];
+  return layout;
+}
+
+// ---- the answer ------------------------------------------------------------------
+
+/** What each route gave, in the order they gave it: \`{ route, gave, texts }\`. */
+const routes = [];
+
+/** Records that \`route\` gave \`what\` for \`count\` texts; nothing for none. */
+function gave(route, what, count) {
+  if (count > 0) routes.push({ route, gave: what, texts: count });
+}
+
+/** What was not read, said first: \`{ what, texts?, why, how }\`. */
+const unread = [];
+
+/** How the texts beyond those read are got: the call again, for fewer of them. */
+const INCOMPLETE_HOW = 'the call again, for fewer texts (a narrower pattern or fewer keys)';
+
+/** How an entry no closed route explains is got: every route open here was tried, and what each answered is in \`why\`. */
+const TRIED_HOW = 'every route open here was tried: what each answered, in why, is what to change';
+
+/** Each text asked for by its whole key that was not found: \`{ object, name, id, language, why }\`. */
+const absent = [];
+
+/** Each \`what\` not read of \`texts\`, grouped by why and how: one entry per reason. */
+function unreadOf(what, texts) {
+  const byWhy = new Map();
+  for (const text of texts) {
+    const key = \`\${text.why}\\n\${text.how ?? ''}\`;
+    byWhy.set(key, [...(byWhy.get(key) ?? []), text]);
+  }
+  for (const members of byWhy.values()) {
+    const [first] = members;
+    unread.push({ what, texts: members.map(named), why: first.why, how: first.how ?? TRIED_HOW });
+  }
+}
+
+/** \`ways\` that open a route, joined: those given. */
+const orWays = (...ways) => ways.filter((way) => way !== undefined).join(', or ');
+
+/** Why the class read nothing for a text: the server allows no temporary objects. */
+const NO_CLASS = 'the server allows no temporary objects';
+
+/** Why no class runs where the system has no IF_OO_ADT_CLASSRUN: the route is not served there. */
+const NO_CLASS_RUN = 'the system has no IF_OO_ADT_CLASSRUN (SEOCLASS), so no temporary class can run on it: the temporary-class route is not served here';
+
+/** How a route the system does not serve is replaced: by the other routes. */
+const NOT_SERVED_HOW = 'none on this system: the headers by the SQL read or RFC_READ_TABLE, the lines by RFC_READ_TEXT';
+
+/** Why no class is created where the system's ADT has no handler for the content type the server's class creation sends: a defect of the server's class tools. */
+const CLASS_TOOL_DEFECT = "the server's class creation sent a content type this system's ADT does not accept (ExceptionContentHandlerNotFound): a defect of the server's class tools on this release, so no temporary class is created";
+
+/** How the temporary-class route is opened where the server's class tools are at fault. */
+const CLASS_TOOL_HOW = "only a fix of the server's class tools for this release opens this route here (no option opens it)";
+
+/** What is known of whether a temporary class can run: undefined until asked; then \`{ runs: true }\` or \`{ why, how, toolDefect? }\`. */
+let classRun;
+
+/**
+ * Whether a temporary class can run here: the server allows temporary
+ * objects, and the system has IF_OO_ADT_CLASSRUN, which the class
+ * implements (read once, from SEOCLASS, by the table read; where no table
+ * read serves SEOCLASS it is taken to run; only a create the system's ADT
+ * has no handler for tells it after).
+ */
+async function classRuns() {
+  if (!temporary.allowed) return false;
+  if (classRun === undefined) {
+    const read = await tableRows(
+      { sql: "SELECT clsname FROM seoclass WHERE clsname = 'IF_OO_ADT_CLASSRUN'", table: 'SEOCLASS', fields: ['CLSNAME'], where: "CLSNAME = 'IF_OO_ADT_CLASSRUN'" },
+      1,
+      0,
+      'the class-run interface (SEOCLASS)',
+    );
+    classRun = read.refused !== undefined || read.rows.length > 0 ? { runs: true } : { why: NO_CLASS_RUN, how: NOT_SERVED_HOW };
+  }
+  return classRun.runs === true;
+}
+
+/** Why no temporary class reads here, or undefined where one may. */
+const classWhy = () => (temporary.allowed ? classRun?.why : NO_CLASS);
+
+/** How the temporary-class route is opened: an option, or a fix of the server's class tools. */
+const classHow = () => (temporary.allowed ? (classRun?.toolDefect === true ? CLASS_TOOL_HOW : undefined) : HOW.temporary);
+
+/** The words of a class that ran and left a text it was asked for unread: a defect of the class. */
+const CLASS_DEFECT = 'the temporary class ran and wrote nothing of it: a defect of the class';
+
+// ---- the run ----------------------------------------------------------------
+
+const WHAT = 'the text headers (STXH)';
+const exact = keys.filter(whole);
+// RFC_READ_TABLE takes a condition in lines of 72: a key whose literal is longer is left out of
+// its read (the others are read), and goes where no table read gave the headers.
+const fitting = keys.filter((key) => optionLines(conditionParts([key])[0]) !== undefined);
+const headerRead = await tableRows(
+  {
+    sql: \`SELECT \${HEADER_COLUMNS} FROM stxh WHERE \${conditionParts(keys).join(' ')}\`,
+    table: 'STXH',
+    fields: HEADER_COLUMNS.split(', ').map((column) => column.toUpperCase()),
+    where: fitting.length === 0 ? undefined : conditionParts(fitting).join(' '),
+  },
+  keys.length,
+  0,
+  WHAT,
+);
+if (headerRead.refused !== undefined && !temporary.allowed && (!callable(READER) || exact.length === 0)) {
+  const ways = [
+    \`the SQL read (\${SQL_TOOL}: start the server with --enable-data-tools; \${headerRead.refused})\`,
+    \`\${READ_TABLE} over RFC where the server serves no SQL read (an RFC destination with it on the allow list)\`,
+    ...(exact.length === 0 ? [] : [\`\${READER} over RFC for a text named by its whole key (an RFC destination with it on the allow list)\`]),
+    'a temporary class (start the server with --allow-temporary-objects)',
+  ];
+  throw lacking('the texts', ways);
+}
+
+/** The texts found, by key, each \`{ object, name, id, language, header?, counted?, headerUnread?, lines?, linesUnread? }\`. */
+const found = new Map();
+/** Why each text's lines were not read by the routes tried: by key. */
+const notByRfc = new Map();
+/** Keys of the texts READ_TEXT in a temporary class was asked for: none is asked twice. */
+const byClassTried = new Set();
+/** What became of the temporary class, where one was created. */
+let helper = {};
+
+/** Adds \`rows\` of STXH to the texts found, \`route\` the route that read them. */
+function takeRows(rows, route) {
+  let count = 0;
+  for (const row of rows) {
+    const text = textOfRow(row);
+    const held = found.get(keyOf(text));
+    if (!wanted(text) || (held !== undefined && held.headerUnread === undefined)) continue;
+    // A whole key read by its lines before keeps them; its header and count are the row's.
+    found.set(keyOf(text), held === undefined ? text : { ...held, header: text.header, counted: text.counted, headerUnread: undefined });
+    count += 1;
+  }
+  gave(route, 'the headers (STXH)', count);
+}
+
+/** Each of \`of\` (whole keys) not found among the rows read: absent, \`why\` saying so. */
+function absentOf(of, why) {
+  for (const key of of) {
+    if (!found.has(keyOf(key))) absent.push({ ...key, why });
+  }
+}
+
+/** Adds what READ_TEXT in a class answered for \`texts\` (its \`written\` texts): lines, a missing text, or why not. */
+function takeClassTexts(written) {
+  let count = 0;
+  for (const text of written) {
+    const key = keyOf(text);
+    const asked = found.get(key);
+    if (asked === undefined || asked.lines !== undefined) continue;
+    if (text.lines !== undefined) {
+      found.set(key, { ...asked, lines: text.lines });
+      count += 1;
+    } else if (asked.headerUnread !== undefined && text.refused === REFUSALS[4]) {
+      found.delete(key);
+      absent.push({ object: asked.object, name: asked.name, id: asked.id, language: asked.language, why: REFUSALS[4] });
+    } else {
+      const said = \`READ_TEXT in the temporary class: \${text.refused}\`;
+      notByRfc.set(key, notByRfc.has(key) ? \`\${notByRfc.get(key)}; \${said}\` : said);
+    }
+  }
+  gave('temporary-class', 'the lines (READ_TEXT)', count);
+}
+
+/** Runs one temporary class of \`parts\`: what it wrote, or \`failed\` with the words. */
+async function runClass(parts) {
+  const name = className('RST');
+  const ran = await inClass(name, classSource(name, parts), 'Temporary: reads SAPscript texts');
+  // A create the system's ADT has no handler for wrote nothing: the server's class tools sent what this release does not accept.
+  const noCreation = ran.createRefused === true && ran.failure.includes('ExceptionContentHandlerNotFound');
+  if (!noCreation) helper = ran.helper;
+  if (ran.failed !== undefined) {
+    // A create the system's ADT has no handler for is the class tools' defect: no other class is tried. Any other failure is the class's.
+    if (noCreation) classRun = { why: \`\${CLASS_TOOL_DEFECT} (\${ran.failure})\`, how: CLASS_TOOL_HOW, toolDefect: true };
+    return { failed: ran.failed };
+  }
+  try {
+    return readOutput(ran.output);
+  } catch (error) {
+    return { failed: wordsOf(error) };
+  }
+}
+
+// 1. The headers by the table read. A key it gave none of waits for the class; a whole key is
+// read by its lines meanwhile.
+/** The keys no table read gave the headers of, and why. */
+let headerless = [];
+let noHeader;
+if (headerRead.refused === undefined) {
+  if (headerRead.incomplete !== undefined) unread.push({ what: 'texts beyond those read', why: headerRead.incomplete, how: INCOMPLETE_HOW });
+  takeRows(headerRead.rows, tableRoute());
+  if (tableRoute() === 'rfc-table') {
+    headerless = keys.filter((key) => !fitting.includes(key));
+    noHeader = {
+      why: \`\${WHAT}: its condition is longer than a line of \${READ_TABLE} (\${OPTION_WIDTH} characters)\`,
+      how: \`a pattern of fewer characters, or the SQL read on a release with the data preview (\${HOW.sql})\`,
+    };
+  }
+  absentOf(
+    exact.filter((key) => !headerless.includes(key)),
+    headerRead.incomplete === undefined ? 'no such text' : \`not found, but \${headerRead.incomplete}\`,
+  );
+} else {
+  headerless = keys;
+  noHeader = { why: headerRead.refused, how: headerRead.how };
+}
+for (const key of headerless.filter(whole)) {
+  if (!found.has(keyOf(key))) found.set(keyOf(key), { ...key, headerUnread: noHeader });
+}
+
+/** Answers empty each text STXH counts no line of: it has none, no route is asked. */
+function settleEmpty() {
+  for (const text of found.values()) {
+    if (text.lines === undefined && text.counted === 0) text.lines = [];
+  }
+}
+
+// 2. A text STXH counts no line of has none.
+settleEmpty();
+
+// 3. The lines: RFC_READ_TEXT for every text, where it can be called.
+const lineless = () => [...found.values()].filter((text) => text.lines === undefined);
+if (lineless().length > 0 && callable(READER)) {
+  const pending = lineless();
+  const read = await linesByRfc(pending);
+  let count = 0;
+  for (const text of pending) {
+    const lines = read.lines?.get(keyOf(text));
+    if (lines === undefined) {
+      notByRfc.set(keyOf(text), read.failed ?? read.words.get(keyOf(text)));
+    } else {
+      found.set(keyOf(text), { ...text, lines });
+      count += 1;
+    }
+  }
+  gave('rfc', \`the lines (\${READER})\`, count);
+}
+
+// 4. The temporary class, last, where the server allows one and the system can run it: the
+// headers no table read gave (its own read of STXH), and with READ_TEXT the lines no route
+// before read. One class for all of it.
+const forClass = lineless().filter((text) => text.headerUnread === undefined);
+const lined = [...found.values()].filter((text) => text.headerUnread !== undefined && text.lines !== undefined);
+if ((headerless.length > 0 || forClass.length > 0) && (await classRuns())) {
+  for (const text of forClass) byClassTried.add(keyOf(text));
+  const written = await runClass({ listed: forClass, selectFor: headerless, linesOfRows: true, done: lined });
+  if (written.failed === undefined) {
+    if (headerless.length > 0) {
+      takeRows(written.rows, 'temporary-class');
+      for (const row of written.rows) {
+        const text = textOfRow(row);
+        if (text.counted !== 0 && found.get(keyOf(text))?.lines === undefined) byClassTried.add(keyOf(text));
+      }
+      // A whole key STXH lacks is absent.
+      for (const key of headerless.filter(whole)) {
+        if (found.get(keyOf(key))?.headerUnread !== undefined) {
+          found.delete(keyOf(key));
+          absent.push({ ...key, why: 'no such text' });
+        }
+      }
+      settleEmpty();
+      headerless = [];
+    }
+    takeClassTexts(written.texts);
+    for (const key of byClassTried) {
+      if (found.has(key) && found.get(key)?.lines === undefined && !written.texts.some((each) => keyOf(each) === key)) {
+        notByRfc.set(key, notByRfc.has(key) ? \`\${notByRfc.get(key)}; \${CLASS_DEFECT}\` : CLASS_DEFECT);
+      }
+    }
+  } else if (classRun?.why === undefined) {
+    // The class failed: the headers it was to read carry its words; the lines it was to read too.
+    if (noHeader !== undefined) noHeader = { why: \`\${noHeader.why}; \${written.failed}\`, how: noHeader.how };
+    for (const text of found.values()) {
+      if (text.headerUnread !== undefined) text.headerUnread = noHeader;
+    }
+    for (const text of forClass) {
+      const key = keyOf(text);
+      notByRfc.set(key, notByRfc.has(key) ? \`\${notByRfc.get(key)}; \${written.failed}\` : written.failed);
+    }
+  }
+}
+
+/** Why a header was not read, and how to get it, the class's part included. */
+const headerWhy = (why) => (classWhy() === undefined || why === undefined ? why : { why: \`\${why.why}; \${classWhy()}\`, how: orWays(why.how, classHow()) || undefined });
+if (headerless.length > 0) {
+  // No route gave their headers: a pattern stays unread; a whole key keeps the lines read.
+  unreadOf(
+    'the texts a pattern or a missing language names',
+    headerless.filter((key) => !whole(key)).map((key) => ({ ...key, ...headerWhy(noHeader) })),
+  );
+}
+
+/** How the lines are got where no route read them: the routes closed here. */
+const LINES_HOW = orWays(callable(READER) ? undefined : rfcHow(READER), classHow()) || undefined;
+
+// What no route read.
+const linesLeft = [];
+for (const text of lineless()) {
+  const before = notByRfc.get(keyOf(text));
+  const closed = [...(callable(READER) ? [] : [rfcWhy(READER)]), ...(classWhy() === undefined ? [] : [classWhy()])].join('; ');
+  const why = [before, closed].filter((part) => part !== undefined && part !== '').join('; ');
+  if (text.headerUnread !== undefined) {
+    // Neither its header nor its lines were read: it is said, not listed.
+    found.delete(keyOf(text));
+    linesLeft.push({ ...text, why: \`\${text.headerUnread.why}; \${why}\`, how: orWays(text.headerUnread.how, LINES_HOW) || undefined, whole: true });
+  } else {
+    found.set(keyOf(text), { ...text, linesUnread: why });
+    linesLeft.push({ ...text, why, ...(LINES_HOW === undefined ? {} : { how: LINES_HOW }) });
+  }
+}
+unreadOf(
+  'the lines',
+  linesLeft.filter((text) => !text.whole),
+);
+unreadOf(
+  'the text',
+  linesLeft.filter((text) => text.whole),
+);
+unreadOf(
+  'the title, creation and last change',
+  [...found.values()].filter((text) => text.headerUnread !== undefined).map((text) => ({ ...text, ...headerWhy(text.headerUnread) })),
+);
+
+// Where no class can run, that is said first: the route not served here, or the server's class tools at fault.
+if (classRun?.why !== undefined) unread.unshift({ what: 'the temporary-class route', why: classRun.why, how: classRun.how });
+
+/** A text as the answer carries it: its key, its header, its lines or why they were not read. */
+function answerOf(text) {
+  const head = { object: text.object, name: text.name, id: text.id, language: text.language, ...(text.header ?? {}) };
+  if (text.lines === undefined) return { ...head, lines_unread: text.linesUnread };
+  return { ...head, ...(text.object === 'FORM' ? formLayout(text.lines) : {}), lines: text.lines };
+}
+
+
+const data = [...found.values()]
+  .sort((first, second) => (keyOf(first) < keyOf(second) ? -1 : keyOf(first) > keyOf(second) ? 1 : 0))
+  .map(answerOf);
+const summary = {
+  ...(unread.length > 0 ? { unread } : {}),
+  texts: data.length,
+  lines: data.reduce((sum, text) => sum + (text.lines?.length ?? 0), 0),
+  ...(absent.length > 0 ? { absent } : {}),
+  routes,
+  ...helper,
+};
+return { summary, data };
 `,
   },
   {
@@ -36141,16 +36361,786 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
   },
   {
     group: 'workaround',
+    set: 'core',
+    name: 'screens',
+    code: `/**
+ * @script screens
+ * @description Reads and writes the screens (dynpros) of programs, which ADT does not serve;
+ * returns { summary, data }, what was not read said first in the summary.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+ *   "properties": {
+ *     "action": {"type": "string", "enum": ["read", "write"], "description": "read: read screens; write: write one screen."},
+ *     "programs": {"type": "array", "items": {"type": "string"}, "description": "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
+ *     "screens": {"type": "array", "items": {"type": "string"}, "description": "read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program)."},
+ *     "screen": {"type": "object", "description": "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.", "properties": {"program": {"type": "string"}, "screen": {"type": "string"}, "header": {"type": "object"}, "containers": {"type": "array", "items": {"type": "object"}}, "fields": {"type": "array", "items": {"type": "object"}}, "flow_logic": {"type": "array", "items": {"type": "string"}}, "params": {"type": "array", "items": {"type": "object"}}}, "required": ["program", "screen", "header", "containers", "fields", "flow_logic"]},
+ *     "transport": {"type": "string", "description": "write: the transport request the change is recorded in, where the program's package needs one."}
+ *   },
+ *   "required": ["action"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+ *   "properties": {
+ *     "summary": {"type": "object"},
+ *     "data": {"type": "array"}
+ *   },
+ *   "required": ["summary", "data"]
+ * }
+ * @purpose Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.
+ * @calls [GetSqlQuery]
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
+ * @route sql: tool GetSqlQuery; when read: the screens, their types, titles and element texts
+ * @route temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
+ * @route write: temporary-class writes; when write: one screen written, generated and read back
+ * @kind onprem
+ * @tables D020S, D020T, D021T
+ * @set core
+ * @group workaround
+ */
+
+// ---- the tools of this set ---------------------------------------------------
+
+/** The tools this script calls, by what it does with them: the one place core and compact differ. */
+const TOOLS = {
+  sql: (statement, rows) => ['GetSqlQuery', { sql_query: statement, row_number: rows, detail: 'medium' }],
+  create: (className, pkg, description) => ['CreateClass', { class_name: className, package_name: pkg, description, final: true }],
+  /** Writes the class's source. */
+  write: async (className, source) => {
+    await call(['UpdateClass', { class_name: className, source_code: source }]);
+  },
+  activate: (className) => ['ActivateClass', { class_name: className }],
+  run: (className) => ['RuntimeRunClass', { class_name: className }],
+  remove: (className) => ['DeleteClass', { class_name: className }],
+};
+
+/** The SQL read, as the answer names it. */
+const SQL_TOOL = 'GetSqlQuery';
+
+// ---- calls -----------------------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ').trim();
+}
+
+/** The words of an error. */
+function wordsOf(error) {
+  return oneLine(error?.message ?? error);
+}
+
+/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
+async function call([tool, input], key) {
+  const answer = await mcp.call(tool, input, { session: key ?? 0 });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
+    return structured.data;
+  }
+  const text = textOf(answer);
+  return text.startsWith('{') ? JSON.parse(text) : { output: text };
+}
+
+// ---- the request ---------------------------------------------------------------
+
+/** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, at most \`most\`, and is not empty. */
+function plainName(text, most) {
+  if (text === '' || text.length > most) return false;
+  for (const character of text) {
+    const letter = character >= 'A' && character <= 'Z';
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && character !== '_' && character !== '/') return false;
+  }
+  return true;
+}
+
+/** Whether \`text\` holds only digits, one to four. */
+function screenNumber(text) {
+  if (text === '' || text.length > 4) return false;
+  for (const character of text) {
+    if (character < '0' || character > '9') return false;
+  }
+  return true;
+}
+
+/** Whether \`text\` is a component name of SAP's screen structures: letters, digits and \`_\`, a letter first. */
+function componentName(text) {
+  if (text === '' || text.length > 30) return false;
+  for (const [at, character] of [...text].entries()) {
+    const letter = (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z');
+    const digit = character >= '0' && character <= '9';
+    if (at === 0 ? !letter : !letter && !digit && character !== '_') return false;
+  }
+  return true;
+}
+
+/** A program name of the request, upper case, or the error naming \`where\`. */
+function programOf(each, where) {
+  const name = String(each ?? '').trim().toUpperCase();
+  if (!plainName(name, 40)) throw new Error(\`\${where} must be a program name: letters, digits, _ and /, at most 40\`);
+  return name;
+}
+
+/** A screen number of the request, four digits, or the error naming \`where\`. */
+function numberOf(each, where) {
+  const number = String(each ?? '').trim();
+  if (!screenNumber(number)) throw new Error(\`\${where} must be a screen number: one to four digits\`);
+  return number.padStart(4, '0');
+}
+
+const action = args.action;
+if (action !== 'read' && action !== 'write') throw new Error('action must be read or write');
+
+/** Where and under which name a temporary class may be created: the server's rule (\`mcp.temporaryObjects\`). */
+const temporary = mcp.temporaryObjects;
+
+const parallel = mcp.parallelCalls;
+
+/** How each route is opened, as an unread fact says it. */
+const HOW = {
+  sql: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow D020S, D020T and D021T)',
+  temporary: 'start the server with --allow-temporary-objects',
+};
+
+/** Why the class route is not there, in words. */
+const NO_CLASS = 'a temporary class is the one way to RPY_DYNPRO_READ and RPY_DYNPRO_INSERT, which are not RFC-enabled, and the server allows no temporary objects';
+
+// ---- the SQL read ----------------------------------------------------------------
+
+/** The largest row count SAP's SQL read accepts. */
+const MOST_ROWS = 2147483646;
+
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: oneLine(words) });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
+/**
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when SAP counts more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows takes
+ * nothing away. Where no read shows the rows are all there are,
+ * \`incomplete\` says so, \`what\` naming what was read.
+ */
+async function sqlRows(statement, expected, key, what) {
+  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
+  for (;;) {
+    const [tool, input] = TOOLS.sql(statement, rows);
+    const table = tableOf(await mcp.call(tool, input, { session: key }));
+    if (table.refused !== undefined && best === undefined) return { refused: table.refused };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
+    }
+    rows = all;
+  }
+}
+
+/** A field of an SQL row, as text without its trailing blanks. */
+function cell(row, name) {
+  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
+}
+
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
+/** \`text\` as an ABAP string literal in pieces of at most 60 characters joined by &&, each on a line of its own after \`indent\`. */
+function stringLiteral(text, indent) {
+  const value = String(text);
+  if (value === '') return '\`\`';
+  const pieces = [];
+  for (let at = 0; at < value.length; at += 60) pieces.push(\`\\\`\${value.slice(at, at + 60).split('\`').join('\`\`')}\\\`\`);
+  return pieces.join(\`\\n\${indent}&& \`);
+}
+
+// ---- the temporary class ------------------------------------------------------------
+
+/** A class name that says what it is, unlikely to meet another's: 8 hex digits. */
+function className(kind) {
+  let suffix = '';
+  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
+}
+
+/**
+ * Creates the class \`name\` with \`source\`, activates and runs it, and
+ * answers its console output; deletes the class at the end, also when a
+ * step failed. It answers \`{ output, helper }\` or \`{ failed, helper }\`,
+ * \`failed\` the words of the failed step and of what became of the class.
+ */
+async function inClass(name, source, description) {
+  let created = false;
+  let createFailed = false;
+  let failure;
+  let output;
+  try {
+    try {
+      await call(TOOLS.create(name, temporary.package, description));
+    } catch (error) {
+      // A create may have written the class and still answered an error: the delete below is tried all the same.
+      createFailed = true;
+      throw error;
+    }
+    created = true;
+    await TOOLS.write(name, source);
+    await call(TOOLS.activate(name));
+    const ran = await call(TOOLS.run(name));
+    output = String(ran.output ?? '');
+  } catch (error) {
+    failure = error;
+  }
+  // The class goes, whatever happened above.
+  let deleteFailure;
+  if (created || createFailed) {
+    try {
+      await call(TOOLS.remove(name));
+    } catch (error) {
+      deleteFailure = error;
+    }
+  }
+  const deleteWords = deleteFailure === undefined ? undefined : created ? wordsOf(deleteFailure) : \`after the failed create: \${wordsOf(deleteFailure)}\`;
+  const helper = created || createFailed ? { class_name: name, ...(deleteWords === undefined ? { deleted: true } : { deleted: false, delete_failed: deleteWords }) } : {};
+  if (failure !== undefined) {
+    const left = deleteWords === undefined ? \`; the temporary class \${name} was deleted\` : \`; the temporary class \${name} could not be deleted: \${deleteWords}\`;
+    return { failed: \`the temporary class failed: \${wordsOf(failure)}\${left}\`, helper };
+  }
+  return { output, helper };
+}
+
+/** The marker before each line the class writes: lines are told from the run's own text by it. */
+const MARK = 'RSC:';
+
+/** RPY_DYNPRO_READ's exceptions, by sy-subrc. */
+const READ_REFUSALS = {
+  1: 'RPY_DYNPRO_READ raised CANCELLED',
+  2: 'RPY_DYNPRO_READ raised NOT_FOUND: no such screen',
+  3: 'RPY_DYNPRO_READ raised PERMISSION_ERROR: no authorization',
+  4: 'RPY_DYNPRO_READ raised OTHERS',
+};
+
+/** The class's methods shared by read and write: \`dump\` writes a row's elementary components that hold a value; \`read_screen\` reads one screen with RPY_DYNPRO_READ and dumps it. */
+const SHARED_DEFINITIONS = [
+  '    METHODS dump IMPORTING tag TYPE string row TYPE any.',
+  '    METHODS read_screen IMPORTING program TYPE d020s-prog number TYPE d020s-dnum kind TYPE d020s-type.',
+  '    DATA out TYPE REF TO if_oo_adt_classrun_out.',
+];
+
+const SHARED_METHODS = [
+  '  METHOD dump.',
+  \`    out->write( |\${MARK}{ tag }| ).\`,
+  '    DATA(description) = CAST cl_abap_structdescr( cl_abap_typedescr=>describe_by_data( row ) ).',
+  '    LOOP AT description->components INTO DATA(component).',
+  '      ASSIGN COMPONENT component-name OF STRUCTURE row TO FIELD-SYMBOL(<value>).',
+  '      IF sy-subrc = 0 AND <value> IS NOT INITIAL',
+  '         AND cl_abap_typedescr=>describe_by_data( <value> )->kind = cl_abap_typedescr=>kind_elem.',
+  \`        out->write( |\${MARK}V{ component-name }={ <value> }| ).\`,
+  '      ENDIF.',
+  '    ENDLOOP.',
+  '  ENDMETHOD.',
+  '',
+  '  METHOD read_screen.',
+  '    DATA header TYPE rpy_dyhead.',
+  '    DATA containers TYPE dycatt_tab.',
+  '    DATA fields TYPE dyfatc_tab.',
+  '    DATA flow TYPE STANDARD TABLE OF rpy_dyflow WITH DEFAULT KEY.',
+  '    DATA params TYPE STANDARD TABLE OF rpy_dypara WITH DEFAULT KEY.',
+  "    CALL FUNCTION 'RPY_DYNPRO_READ'",
+  '      EXPORTING progname = program dynnr = number',
+  '      IMPORTING header = header',
+  '      TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
+  '      EXCEPTIONS cancelled = 1 not_found = 2 permission_error = 3 OTHERS = 4.',
+  '    DATA(subrc) = sy-subrc.',
+  \`    out->write( |\${MARK}S{ subrc };{ program };{ number };{ kind }| ).\`,
+  '    IF subrc <> 0.',
+  '      RETURN.',
+  '    ENDIF.',
+  '    dump( tag = \`H\` row = header ).',
+  '    LOOP AT containers INTO DATA(container).',
+  '      dump( tag = \`C\` row = container ).',
+  '    ENDLOOP.',
+  '    LOOP AT fields INTO DATA(field).',
+  '      dump( tag = \`F\` row = field ).',
+  '    ENDLOOP.',
+  '    LOOP AT flow INTO DATA(line).',
+  \`      out->write( |\${MARK}L{ line-line }| ).\`,
+  '    ENDLOOP.',
+  '    LOOP AT params INTO DATA(param).',
+  '      dump( tag = \`P\` row = param ).',
+  '    ENDLOOP.',
+  '  ENDMETHOD.',
+];
+
+/**
+ * What the class wrote: its screens by their key (\`<program> <screen>\`),
+ * each \`{ header, containers, fields, flow, params }\` or \`{ unread }\`; the
+ * list rows (D020S), title rows and field text rows it selected; for a
+ * write, its outcome (\`W\`, \`M\`, \`U\`, \`E\` lines). No end mark is an error.
+ */
+function readOutput(output) {
+  const read = new Map();
+  const listed = [];
+  const titles = [];
+  const texts = [];
+  const write = { unknown: [] };
+  let current;
+  let row;
+  let ended = false;
+  for (const raw of output.split('\\n')) {
+    const at = raw.indexOf(MARK);
+    if (at === -1) continue;
+    const rest = raw.slice(at + MARK.length);
+    const tag = rest.slice(0, 1);
+    const fields = rest.slice(1).split(';');
+    const from = (first) => fields.slice(first).join(';').trimEnd();
+    const field = (index) => String(fields[index] ?? '').trim();
+    const reading = current !== undefined && current.unread === undefined;
+    if (rest.startsWith('END')) {
+      ended = true;
+    } else if (tag === 'S') {
+      const subrc = field(0);
+      listed.push({ PROG: field(1), DNUM: field(2), TYPE: from(3) });
+      current = subrc === '0' ? { containers: [], fields: [], flow: [], params: [] } : { unread: \`the header, containers, fields and flow logic: \${READ_REFUSALS[Number(subrc)] ?? \`RPY_DYNPRO_READ answered sy-subrc \${subrc}\`}\` };
+      read.set(\`\${field(1)} \${field(2)}\`, current);
+      row = undefined;
+    } else if (tag === 'H' && reading) {
+      row = {};
+      current.header = row;
+    } else if ((tag === 'C' || tag === 'F' || tag === 'P') && reading) {
+      row = {};
+      if (tag === 'C') current.containers.push(row);
+      else if (tag === 'F') current.fields.push(row);
+      else current.params.push(row);
+    } else if (tag === 'V' && row !== undefined) {
+      const named = rest.slice(1);
+      const equals = named.indexOf('=');
+      if (equals > 0) row[named.slice(0, equals).toLowerCase()] = named.slice(equals + 1).trimEnd();
+    } else if (tag === 'L' && reading) {
+      current.flow.push(rest.slice(1).trimEnd());
+    } else if (tag === 'T') {
+      titles.push({ PROG: field(0), DYNR: field(1), LANG: field(2), DTXT: from(3) });
+    } else if (tag === 'X') {
+      texts.push({ PROG: field(0), DYNR: field(1), LANG: field(2), FLDN: field(3), DTXT: from(4) });
+    } else if (tag === 'E') {
+      write.existed = field(0) === 'X';
+    } else if (tag === 'U') {
+      write.unknown.push(\`\${field(0)} \${field(1)}\`);
+    } else if (tag === 'W') {
+      write.subrc = field(0);
+    } else if (tag === 'M') {
+      write.message = { id: field(0), number: field(1), text: from(2) };
+    }
+  }
+  if (!ended) throw new Error('the temporary class wrote no end mark: its output is incomplete');
+  return { read, listed, titles, texts, write };
+}
+
+/**
+ * The screens as answered, from the list rows (D020S), the title rows
+ * (D020T) and the field text rows (D021T), and where the class read them,
+ * its screens by their key; ordered by program as \`order\` names them, then
+ * by screen number.
+ */
+function screensOf(listed, titleRows, textRows, read, order) {
+  const byScreen = (rows) => {
+    const grouped = new Map();
+    for (const row of rows) {
+      const key = \`\${cell(row, 'PROG')} \${cell(row, 'DYNR')}\`;
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key).push(row);
+    }
+    return grouped;
+  };
+  const titles = byScreen(titleRows);
+  const texts = byScreen(textRows);
+  const screens = listed.map((row) => {
+    const program = cell(row, 'PROG');
+    const screen = cell(row, 'DNUM');
+    const key = \`\${program} \${screen}\`;
+    const answer = { program, screen, type: cell(row, 'TYPE'), titles: {}, field_texts: {} };
+    for (const title of titles.get(key) ?? []) answer.titles[cell(title, 'LANG')] = cell(title, 'DTXT');
+    const fieldTexts = [...(texts.get(key) ?? [])].sort((first, second) => cell(first, 'FLDN').localeCompare(cell(second, 'FLDN')));
+    for (const text of fieldTexts) {
+      const field = cell(text, 'FLDN');
+      if (answer.field_texts[field] === undefined) answer.field_texts[field] = {};
+      answer.field_texts[field][cell(text, 'LANG')] = cell(text, 'DTXT');
+    }
+    const found = read?.get(key);
+    if (found === undefined) return answer;
+    if (found.unread !== undefined) return { ...answer, unread: found.unread };
+    const header = { ...(found.header ?? {}) };
+    delete header.program;
+    delete header.screen;
+    return {
+      ...answer,
+      // D020S holds a blank for a normal screen: the header's type is the screen's.
+      type: answer.type === '' ? String(header.type ?? '') : answer.type,
+      header,
+      containers: found.containers,
+      fields: found.fields,
+      flow_logic: found.flow,
+      ...(found.params.length === 0 ? {} : { params: found.params }),
+    };
+  });
+  const rank = (program) => order.indexOf(program);
+  return screens.sort((first, second) => rank(first.program) - rank(second.program) || first.screen.localeCompare(second.screen));
+}
+
+// ---- read ---------------------------------------------------------------------
+
+const LIST = 'SELECT prog, dnum, type FROM d020s';
+const TITLES = 'SELECT prog, dynr, lang, dtxt FROM d020t';
+const TEXTS = 'SELECT prog, dynr, lang, fldn, dtxt FROM d021t';
+
+/** The read: the screens by SQL and by the class, each for what the other leaves. */
+async function readScreens() {
+  const programs = [];
+  for (const [at, each] of (args.programs ?? []).entries()) {
+    const name = programOf(each, \`programs[\${at}]\`);
+    if (!programs.includes(name)) programs.push(name);
+  }
+  if (programs.length === 0) throw new Error('read: programs must name a program, at least one');
+  const numbers = [];
+  for (const [at, each] of (args.screens ?? []).entries()) {
+    const number = numberOf(each, \`screens[\${at}]\`);
+    if (!numbers.includes(number)) numbers.push(number);
+  }
+
+  /** The condition on a screen table, as its parts, each a line of its own in the class: \`column\` is the table's column of the screen number. */
+  const conditionParts = (column) => {
+    const list = (values) => values.map((value, at) => \`\${literal(value)}\${at === values.length - 1 ? '' : ','}\`);
+    const parts = ['prog IN (', ...list(programs), ')'];
+    return numbers.length === 0 ? parts : [...parts, \`AND \${column} IN (\`, ...list(numbers), ')'];
+  };
+
+  // Route 1: the screen tables by SQL, side by side.
+  const where = (column) => conditionParts(column).join(' ');
+  const per = programs.length * Math.max(numbers.length, 20);
+  const [listRead, titleRead, textRead] = await Promise.all([
+    sqlRows(\`\${LIST} WHERE \${where('dnum')}\`, per, 0, 'the screens (D020S)'),
+    sqlRows(\`\${TITLES} WHERE \${where('dynr')}\`, per * 2, 1 % parallel, 'the screen titles (D020T)'),
+    sqlRows(\`\${TEXTS} WHERE \${where('dynr')}\`, per * 20, 2 % parallel, 'the field texts (D021T)'),
+  ]);
+  const unread = [];
+  const tableGap = (read, what) => {
+    if (read.incomplete !== undefined) unread.push({ what: \`part of \${what}\`, why: read.incomplete });
+  };
+  tableGap(listRead, 'the screens');
+  tableGap(titleRead, 'the titles');
+  tableGap(textRead, 'the field texts');
+
+  // Route 2: one class for the details, and for each table the SQL read did not give.
+  let listed = listRead.rows;
+  let titles = titleRead.rows;
+  let texts = textRead.rows;
+  let read;
+  let helper = {};
+  const wanted = listed === undefined || listed.length > 0;
+  if (temporary.allowed && wanted) {
+    const name = className('RSC');
+    const lower = name.toLowerCase();
+    const whereLines = (column) => conditionParts(column).map((part) => \`        \${part}\`);
+    const fill = [];
+    if (listed === undefined) {
+      fill.push(\`    \${LIST}\`, '      WHERE', ...whereLines('dnum'), '      INTO CORRESPONDING FIELDS OF TABLE @screens.');
+    } else {
+      fill.push(...listed.map((row) => \`    APPEND VALUE #( prog = \${literal(cell(row, 'PROG'))} dnum = \${literal(cell(row, 'DNUM'))} type = \${literal(cell(row, 'TYPE'))} ) TO screens.\`));
+    }
+    if (titles === undefined) {
+      fill.push(\`    \${TITLES}\`, '      WHERE', ...whereLines('dynr'), '      INTO TABLE @DATA(titles).', '    LOOP AT titles INTO DATA(title).', \`      out->write( |\${MARK}T{ title-prog };{ title-dynr };{ title-lang };{ title-dtxt }| ).\`, '    ENDLOOP.');
+    }
+    if (texts === undefined) {
+      fill.push(\`    \${TEXTS}\`, '      WHERE', ...whereLines('dynr'), '      INTO TABLE @DATA(texts).', '    LOOP AT texts INTO DATA(text).', \`      out->write( |\${MARK}X{ text-prog };{ text-dynr };{ text-lang };{ text-fldn };{ text-dtxt }| ).\`, '    ENDLOOP.');
+    }
+    const source = [
+      \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
+      '  PUBLIC SECTION.',
+      '    INTERFACES if_oo_adt_classrun.',
+      '  PRIVATE SECTION.',
+      ...SHARED_DEFINITIONS,
+      'ENDCLASS.',
+      '',
+      \`CLASS \${lower} IMPLEMENTATION.\`,
+      ...SHARED_METHODS,
+      '',
+      '  METHOD if_oo_adt_classrun~main.',
+      '    me->out = out.',
+      '    DATA screens TYPE STANDARD TABLE OF d020s WITH DEFAULT KEY.',
+      ...fill,
+      '    LOOP AT screens INTO DATA(screen).',
+      '      read_screen( program = screen-prog number = screen-dnum kind = screen-type ).',
+      '    ENDLOOP.',
+      \`    out->write( |\${MARK}END| ).\`,
+      '  ENDMETHOD.',
+      'ENDCLASS.',
+    ].join('\\n');
+    const ran = await inClass(name, source, 'Temporary: reads screens');
+    helper = ran.helper;
+    if (ran.failed !== undefined) {
+      unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: ran.failed });
+    } else {
+      let result;
+      try {
+        result = readOutput(ran.output);
+      } catch (error) {
+        const left = ran.helper.deleted ? \`the temporary class \${name} was deleted\` : \`the temporary class \${name} could not be deleted: \${ran.helper.delete_failed}\`;
+        unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: \`\${wordsOf(error)}; \${left}\` });
+      }
+      if (result !== undefined) {
+        read = result.read;
+        if (listed === undefined) listed = result.listed;
+        if (titles === undefined) titles = result.titles;
+        if (texts === undefined) texts = result.texts;
+      }
+    }
+  } else if (wanted) {
+    unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: NO_CLASS, how: HOW.temporary });
+  }
+  const refused = (what, sqlRead) => ({ what, why: \`\${SQL_TOOL}: \${sqlRead.refused}\`, ...(temporary.allowed ? {} : { how: HOW.sql }) });
+  if (listed === undefined) {
+    unread.unshift(refused('the screens: their list, types, titles and field texts', listRead));
+    return { summary: { unread, screens: [], ...helper }, data: [] };
+  }
+  if (titles === undefined) unread.unshift(refused('the titles of every screen', titleRead));
+  if (texts === undefined) unread.unshift(refused('the field texts of every screen', textRead));
+
+  const screens = screensOf(listed, titles ?? [], texts ?? [], read, programs);
+  for (const screen of screens) {
+    if (screen.unread !== undefined) unread.push({ what: \`the header, containers, fields and flow logic of \${screen.program} \${screen.screen}\`, why: screen.unread });
+  }
+  const absent = [];
+  if (listRead.incomplete === undefined) {
+    for (const program of programs) {
+      const found = screens.filter((screen) => screen.program === program);
+      if (found.length === 0) absent.push(program);
+      else for (const number of numbers) if (!found.some((screen) => screen.screen === number)) absent.push(\`\${program} \${number}\`);
+    }
+  }
+  const sqlGave = listRead.rows !== undefined;
+  const summaryScreens = screens.map((screen) => ({
+    program: screen.program,
+    screen: screen.screen,
+    type: screen.type,
+    field_texts: Object.keys(screen.field_texts).length,
+    ...(screen.fields === undefined ? {} : { fields: screen.fields.length, flow_lines: screen.flow_logic.length }),
+    routes: [...(sqlGave ? ['sql'] : []), ...(screen.fields !== undefined || !sqlGave ? ['temporary-class'] : [])],
+  }));
+  return {
+    summary: {
+      ...(unread.length > 0 ? { unread } : {}),
+      screens: summaryScreens,
+      ...(absent.length > 0 ? { absent } : {}),
+      ...helper,
+    },
+    data: screens,
+  };
+}
+
+// ---- write --------------------------------------------------------------------
+
+/** RPY_DYNPRO_INSERT's exceptions, by sy-subrc. */
+const INSERT_EXCEPTIONS = {
+  1: 'CANCELLED',
+  2: 'ALREADY_EXISTS',
+  3: 'PROGRAM_NOT_EXISTS',
+  4: 'NOT_EXECUTED',
+  5: 'MISSING_REQUIRED_FIELD',
+  6: 'ILLEGAL_FIELD_VALUE',
+  7: 'FIELD_NOT_ALLOWED',
+  8: 'NOT_GENERATED',
+  9: 'ILLEGAL_FIELD_POSITION',
+  10: 'OTHERS',
+};
+
+/** The components of one row of the screen (\`what\` names it), each \`[NAME, value]\`, or the error naming the row. */
+function componentsOf(row, what) {
+  if (row === null || typeof row !== 'object' || Array.isArray(row)) throw new Error(\`write: \${what} must be an object of components\`);
+  const components = [];
+  for (const [name, value] of Object.entries(row)) {
+    if (!componentName(name)) throw new Error(\`write: \${what} names \${JSON.stringify(name)}, which is no component name\`);
+    if (typeof value !== 'string' && !(typeof value === 'number' && Number.isFinite(value)) && typeof value !== 'boolean') {
+      throw new Error(\`write: \${what}.\${name} must be a text, a number or a boolean\`);
+    }
+    const text = value === true ? 'X' : value === false ? '' : String(value);
+    components.push([name.toUpperCase(), text]);
+  }
+  return components;
+}
+
+/** The rows of a list of the screen (\`what\` names it), or the error naming it. */
+function rowsOf(list, what) {
+  if (!Array.isArray(list)) throw new Error(\`write: \${what} must be a list\`);
+  return list.map((row, at) => componentsOf(row, \`\${what}[\${at}]\`));
+}
+
+/** The write: one screen inserted by RPY_DYNPRO_INSERT, generated, and read back. */
+async function writeScreen() {
+  const given = args.screen;
+  if (given === null || typeof given !== 'object' || Array.isArray(given)) throw new Error('write: screen must be the screen, as read answers it');
+  const program = programOf(given.program, 'screen.program');
+  const number = numberOf(given.screen, 'screen.screen');
+  // The header's program and screen are the screen's own.
+  const header = componentsOf(given.header, 'screen.header').filter(([name]) => name !== 'PROGRAM' && name !== 'SCREEN');
+  const containers = rowsOf(given.containers, 'screen.containers');
+  const fields = rowsOf(given.fields, 'screen.fields');
+  const params = given.params === undefined ? [] : rowsOf(given.params, 'screen.params');
+  if (!Array.isArray(given.flow_logic) || given.flow_logic.some((line) => typeof line !== 'string')) throw new Error('write: screen.flow_logic must be its source lines, each a text');
+  // A flow logic line is RPY_DYFLOW-LINE, 72 characters.
+  const long = given.flow_logic.findIndex((line) => line.length > 72);
+  if (long !== -1) throw new Error(\`write: screen.flow_logic[\${long}] is longer than a flow logic line takes (72 characters)\`);
+  let transport = '';
+  if (args.transport !== undefined) {
+    transport = String(args.transport).trim().toUpperCase();
+    if (!plainName(transport, 20)) throw new Error('transport must be a transport request: letters and digits, at most 20');
+  }
+  if (!temporary.allowed) throw new Error(\`write: \${NO_CLASS}; nothing was written (\${HOW.temporary})\`);
+
+  const name = className('WSC');
+  const lower = name.toLowerCase();
+  const indent = '          ';
+  const puts = (tag, target, components) => components.map(([component, value]) => \`      put( EXPORTING tag = \\\`\${tag}\\\` name = \\\`\${component}\\\` value = \${stringLiteral(value, indent)} CHANGING row = \${target} ).\`);
+  const fill = [
+    ...puts('H', 'header', [['PROGRAM', program], ['SCREEN', number], ...header]),
+    ...containers.flatMap((row) => ['      APPEND INITIAL LINE TO containers ASSIGNING <container>.', ...puts('C', '<container>', row)]),
+    ...fields.flatMap((row) => ['      APPEND INITIAL LINE TO fields ASSIGNING <field>.', ...puts('F', '<field>', row)]),
+    ...params.flatMap((row) => ['      APPEND INITIAL LINE TO params ASSIGNING <param>.', ...puts('P', '<param>', row)]),
+    ...given.flow_logic.map((line) => \`      APPEND VALUE #( line = \${stringLiteral(line, indent)} ) TO flow.\`),
+  ];
+  const source = [
+    \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
+    '  PUBLIC SECTION.',
+    '    INTERFACES if_oo_adt_classrun.',
+    '  PRIVATE SECTION.',
+    ...SHARED_DEFINITIONS,
+    '    METHODS put IMPORTING tag TYPE string name TYPE string value TYPE string CHANGING row TYPE any.',
+    '    DATA unknown TYPE abap_bool.',
+    'ENDCLASS.',
+    '',
+    \`CLASS \${lower} IMPLEMENTATION.\`,
+    ...SHARED_METHODS,
+    '',
+    '  METHOD put.',
+    '    ASSIGN COMPONENT name OF STRUCTURE row TO FIELD-SYMBOL(<value>).',
+    '    IF sy-subrc <> 0.',
+    \`      out->write( |\${MARK}U{ tag };{ name }| ).\`,
+    '      unknown = abap_true.',
+    '      RETURN.',
+    '    ENDIF.',
+    '    <value> = value.',
+    '  ENDMETHOD.',
+    '',
+    '  METHOD if_oo_adt_classrun~main.',
+    '    me->out = out.',
+    '    DATA header TYPE rpy_dyhead.',
+    '    DATA containers TYPE dycatt_tab.',
+    '    DATA fields TYPE dyfatc_tab.',
+    '    DATA flow TYPE STANDARD TABLE OF rpy_dyflow WITH DEFAULT KEY.',
+    '    DATA params TYPE STANDARD TABLE OF rpy_dypara WITH DEFAULT KEY.',
+    '    FIELD-SYMBOLS <container> LIKE LINE OF containers.',
+    '    FIELD-SYMBOLS <field> LIKE LINE OF fields.',
+    '    FIELD-SYMBOLS <param> LIKE LINE OF params.',
+    '    DATA exists TYPE c LENGTH 1.',
+    \`    SELECT SINGLE @abap_true FROM d020s WHERE prog = \${literal(program)} AND dnum = \${literal(number)} INTO @exists.\`,
+    \`    out->write( |\${MARK}E{ exists }| ).\`,
+    ...fill,
+    '    IF unknown = abap_false.',
+    "      CALL FUNCTION 'RPY_DYNPRO_INSERT'",
+    // An existing screen is replaced: its existence checks would refuse it (ALREADY_EXISTS).
+    \`        EXPORTING header = header suppress_exist_checks = exists corrnum = \${literal(transport)}\`,
+    '        TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
+    '        EXCEPTIONS cancelled = 1 already_exists = 2 program_not_exists = 3 not_executed = 4',
+    '          missing_required_field = 5 illegal_field_value = 6 field_not_allowed = 7',
+    '          not_generated = 8 illegal_field_position = 9 OTHERS = 10.',
+    '      DATA(subrc) = sy-subrc.',
+    \`      out->write( |\${MARK}W{ subrc }| ).\`,
+    '      IF subrc <> 0 AND sy-msgid IS NOT INITIAL.',
+    "        MESSAGE ID sy-msgid TYPE 'S' NUMBER sy-msgno WITH sy-msgv1 sy-msgv2 sy-msgv3 sy-msgv4 INTO DATA(words).",
+    \`        out->write( |\${MARK}M{ sy-msgid };{ sy-msgno };{ words }| ).\`,
+    '      ENDIF.',
+    '      IF subrc = 0.',
+    \`        read_screen( program = \${literal(program)} number = \${literal(number)} kind = space ).\`,
+    '      ENDIF.',
+    '    ENDIF.',
+    \`    out->write( |\${MARK}END| ).\`,
+    '  ENDMETHOD.',
+    'ENDCLASS.',
+  ].join('\\n');
+  const ran = await inClass(name, source, 'Temporary: writes a screen');
+  if (ran.failed !== undefined) throw new Error(\`write of \${program} \${number}: nothing was written: \${ran.failed}\`);
+  const left = ran.helper.deleted ? \`the temporary class \${name} was deleted\` : \`the temporary class \${name} could not be deleted: \${ran.helper.delete_failed}\`;
+  let result;
+  try {
+    result = readOutput(ran.output);
+  } catch (error) {
+    throw new Error(\`write of \${program} \${number}: \${wordsOf(error)}, whether it was written is not known: read the screen; \${left}\`);
+  }
+  if (result.write.unknown.length > 0) {
+    throw new Error(\`write of \${program} \${number}: nothing was written: these components are none of SAP's screen structures (H header, C container, F field, P param): \${result.write.unknown.join(', ')}; \${left}\`);
+  }
+  if (result.write.subrc !== '0') {
+    const exception = INSERT_EXCEPTIONS[Number(result.write.subrc)] ?? \`sy-subrc \${result.write.subrc}\`;
+    const message = result.write.message === undefined ? '' : \`: \${result.write.message.id} \${result.write.message.number} \${result.write.message.text}\`;
+    throw new Error(\`write of \${program} \${number}: RPY_DYNPRO_INSERT raised \${exception}\${message}; \${left}\`);
+  }
+  // The class reads the screen back with RPY_DYNPRO_READ alone: its titles and field texts are not read again.
+  const screens = screensOf(result.listed, [], [], result.read, [program]).map(({ titles, field_texts, ...screen }) => screen);
+  const back = screens[0];
+  const summary = {
+    written: { program, screen: number, created: result.write.existed !== true },
+    ...(transport === '' ? {} : { transport }),
+    generated: true,
+    ...(back === undefined || back.unread !== undefined ? { unread: [{ what: 'the screen as SAP holds it after the write', why: back?.unread ?? 'the class read nothing back' }] } : { fields: back.fields.length, flow_lines: back.flow_logic.length }),
+    ...ran.helper,
+  };
+  return { summary, data: screens };
+}
+
+return action === 'read' ? readScreens() : writeScreen();
+`,
+  },
+  {
+    group: 'workaround',
     set: 'compact',
     name: 'background-jobs',
     code: `/**
  * @script background-jobs
  * @description Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs
- * from SAP's tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them;
- * stores each job in a session resource, returns the index and counts.
+ * from SAP's tables first and over RFC with the XBP interface for what the tables leave open, and
+ * over RFC also reads, starts, stops, copies and deletes them; returns { summary, data }, what was
+ * not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+ *   "description": "Works with background jobs (SM37), which ADT does not serve. action names what is done. list, log and status go by the routes in this order, each only for what the ones before it did not give: the job table TBTCO by the SQL read where the server serves it (--enable-data-tools) — where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, one table per call, the rows joined here, its limits kept (a row it refuses as wider than 512 characters, DATA_BUFFER_EXCEEDED: the fields in parts, each the row's key and one field, joined on the key, a row a part lacks left out and named; a condition line of 72: the condition in lines) — the jobs by name (a * pattern), start date, user and status, or as named; each log from the job log table TBTCO names (JOBLOG DB<n>: TBTCJOBLOG<n>), its texts built from T100 as BP_JOBLOG_READ builds them, in language (default E); a log marked trivial (TRIV) has no stored line; status the STATUS of each job named. Then, over RFC through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT) where the run's RFC destination allows the module: the jobs by BAPI_XBP_JOB_SELECT where the SQL read is refused, and each log the tables do not give — a log in TemSe, a log whose table the SQL read refused, every log where the jobs came over RFC — by BAPI_XBP_JOB_JOBLOG_READ, its texts as SAP built them; the status where TBTCO is refused, by BAPI_XBP_JOB_STATUS_GET. A route refused for one job leaves the others read. The other actions go over RFC alone: read (BAPI_XBP_JOB_READ: header and steps), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON and BAPI_XMI_LOGOFF both allowed the run logs on to XBP 3.0 once (BAPI_XMI_LOGON: EXTCOMPANY, EXTPRODUCT, INTERFACE XBP, VERSION 3.0), repeats that call and logs off at its end, also after a failure (BAPI_XMI_LOGOFF: INTERFACE XBP); else list, log and status name first, in unread, that reading jobs over XBP needs that logon and the two modules to allow, and read, spool and the writing actions fail with SAP's message and those words. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module.",
  *   "properties": {
  *     "action": {"type": "string", "enum": ["list", "log", "read", "status", "spool", "create", "start", "abort", "deschedule", "delete", "copy"], "description": "What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy change jobs (RFC only)."},
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
@@ -36165,7 +37155,7 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  *     "last_page": {"type": "integer", "description": "spool: the last page read."},
  *     "program": {"type": "string", "description": "create: the ABAP program the step runs."},
  *     "variant": {"type": "string", "description": "create: the program's variant."},
- *     "language": {"type": "string", "description": "create: the step's language, one letter (default: the logon language)."},
+ *     "language": {"type": "string", "description": "log: the language of the texts built from T100 for a log read from its table, one letter (default E: a script cannot know the logon language; a log read over RFC has SAP's texts in the logon language). create: the step's language, one letter (default: the logon language)."},
  *     "job_class": {"type": "string", "enum": ["A", "B", "C"], "description": "create: the job class."},
  *     "target_server": {"type": "string", "description": "create, start: the application server the job runs on (default: any)."},
  *     "when": {"type": "string", "enum": ["immediately", "asap"], "description": "start: at once (BAPI_XBP_JOB_START_IMMEDIATELY, refused where no work process is free), or as soon as possible (BAPI_XBP_JOB_START_ASAP)."},
@@ -36175,29 +37165,16 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, jobs?, why, how? }: what was not read, the jobs it concerns (NAME COUNT), why, and how to get it (the option or the allow list entry that opens a route); then action; for list, log and status jobs (the number of jobs in data), statuses (how many of them in each status), absent (each job asked for by name and count that was not found, { name, count, why }), lines (log: the log lines in all) and language (log: the language of the texts built from T100); for read, spool and the writing actions job ({ name, count }), and steps (read), step and lines (spool), done, step (create) or copy (copy: the new job's { name, count }); routes, each { route, gave, jobs? }: the route (sql; rfc-table where the server serves no SQL read; rfc for list and log; rfc-read for read, spool and status; rfc-write for the writing actions), what it gave and for how many jobs; logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. data: list and log — each job { name, count, status?, started?, ended?, user?, client?, log?, empty?, log_unread? }: status, started, ended, user (who scheduled it) and client from TBTCO (by the SQL read or RFC_READ_TABLE) or BAPI_XBP_JOB_SELECT, absent only where unread names them; log (log) its lines, each { time, type, message, text, variables?, unread?, blank? } (time YYYY-MM-DD HH:MM:SS, message ID/number; a line naming no message is blank as SAP answers it; one whose text could not be built carries its variables and unread), empty where it has no stored line, log_unread why its log was not read; status — each job { name, count, status }; read — one { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out; spool — one { name, count, step, lines }; a writing action — none. Where SAP refuses read, spool or a writing action the run fails with SAP's message.",
  *   "properties": {
- *     "action": {"type": "string"},
- *     "route": {"type": "string"},
- *     "logon": {"type": "string"},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "language": {"type": "string"},
- *     "incomplete": {"type": "array"},
- *     "job": {"type": "object"},
- *     "done": {"type": "string"},
- *     "step": {"type": "integer"},
- *     "copy": {"type": "object"}
+ *     "summary": {"type": "object"},
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["action", "route"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Lists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.
  * @calls [HandlerGetData]
- * @calls WriteResource
+ * @rfc [RFC_READ_TABLE]
  * @rfc [BAPI_XBP_JOB_SELECT]
  * @rfc [BAPI_XBP_JOB_JOBLOG_READ]
  * @rfc [BAPI_XBP_JOB_READ]
@@ -36214,124 +37191,28 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  * @rfc [BAPI_XBP_JOB_COPY] writes
  * @rfc [BAPI_XMI_LOGON] writes
  * @rfc [BAPI_XMI_LOGOFF] writes
- * @route rfc: rfc BAPI_XBP_JOB_SELECT, rfc BAPI_XBP_JOB_JOBLOG_READ, rfc BAPI_XBP_JOB_READ, rfc BAPI_XBP_JOB_STATUS_GET, rfc BAPI_XBP_JOB_SPOOLLIST_READ_20, rfc BAPI_XBP_JOB_OPEN, rfc BAPI_XBP_JOB_ADD_ABAP_STEP, rfc BAPI_XBP_JOB_CLOSE, rfc BAPI_XBP_JOB_START_IMMEDIATELY, rfc BAPI_XBP_JOB_START_ASAP, rfc BAPI_XBP_JOB_ABORT, rfc BAPI_XBP_DESCHEDULE_JOB, rfc BAPI_XBP_JOB_DELETE, rfc BAPI_XBP_JOB_COPY
- * @route sql: tool HandlerGetData; when list and log, read from the job tables
+ * @route sql: tool HandlerGetData; when list, log and status: the jobs and their status from TBTCO and the logs from the job log tables
+ * @route rfc-table: rfc RFC_READ_TABLE; when list, log and status where the server serves the SQL read nowhere (a release without the data preview): the same tables, one per call
+ * @route rfc: rfc BAPI_XBP_JOB_SELECT, rfc BAPI_XBP_JOB_JOBLOG_READ; when list and log what the tables leave open: the jobs where the table read is refused, a log in TemSe or in a refused table
+ * @route rfc-read: rfc BAPI_XBP_JOB_READ, rfc BAPI_XBP_JOB_STATUS_GET, rfc BAPI_XBP_JOB_SPOOLLIST_READ_20; when read and spool, and status where TBTCO leaves it open
+ * @route rfc-write: rfc BAPI_XBP_JOB_OPEN, rfc BAPI_XBP_JOB_ADD_ABAP_STEP, rfc BAPI_XBP_JOB_CLOSE, rfc BAPI_XBP_JOB_START_IMMEDIATELY, rfc BAPI_XBP_JOB_START_ASAP, rfc BAPI_XBP_JOB_ABORT, rfc BAPI_XBP_DESCHEDULE_JOB, rfc BAPI_XBP_JOB_DELETE, rfc BAPI_XBP_JOB_COPY; when create, start, abort, deschedule, delete and copy
  * @kind onprem
  * @tables T100, TBTCO, TBTCJOBLOG0, TBTCJOBLOG1, TBTCJOBLOG2, TBTCJOBLOG3, TBTCJOBLOG4, TBTCJOBLOG5, TBTCJOBLOG6, TBTCJOBLOG7, TBTCJOBLOG8, TBTCJOBLOG9
  * @set compact
  * @group workaround
  */
 
-// ---- the answer ------------------------------------------------------------
+// ---- the tools of this set ---------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'background-jobs';
-
-/** The units the result is stored in: one job (with its log, where read) each, a job's definition, or a spool list. */
-const UNITS = {
-  jobs: {
-    list: true,
-    unit: (job) => \`job \${job.name} \${job.count}\`,
-    holds: (job) => \`job \${job.name} \${job.count}\${job.status === undefined ? '' : \`, \${job.status}\`}\${job.started === undefined ? '' : \`, started \${job.started}\`}\${job.log !== undefined ? \`: \${job.log.length} log lines\` : job.missing !== undefined ? \`: \${action === 'log' ? 'no log, ' : ''}\${oneLine(job.missing)}\` : ''}\`,
-  },
-  definition: {
-    list: false,
-    unit: (definition) => \`definition \${definition.name} \${definition.count}\`,
-    holds: (definition) => \`the definition of job \${definition.name} \${definition.count}: its header and \${definition.steps.length} steps\`,
-  },
-  spool: {
-    list: false,
-    unit: (spool) => \`spool \${spool.name} \${spool.count} step \${spool.step}\`,
-    holds: (spool) => \`the spool list of job \${spool.name} \${spool.count}, step \${spool.step}: \${spool.lines.length} lines\`,
-  },
+/** The tools this script calls, by what it does with them: the one place core and compact differ. */
+const TOOLS = {
+  sql: (statement, rows) => ['HandlerGetData', { sql_query: statement, max_rows: rows, detail: 'medium' }],
 };
 
-/**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
- * the language of the texts). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
- */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
-  };
-}
+/** The SQL read, as the answer names it. */
+const SQL_TOOL = 'HandlerGetData';
 
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
+// ---- the request ---------------------------------------------------------------
 
 /** \`text\` on one line: its line breaks as blanks. */
 function oneLine(text) {
@@ -36440,6 +37321,9 @@ const when = args.when === undefined ? undefined : String(args.when);
 if (action === 'start' && when !== 'immediately' && when !== 'asap') throw new Error('start: when must be immediately or asap');
 const targetName = args.target_name === undefined ? undefined : nameOf(args.target_name, 'target_name');
 
+/** The language of the texts built from T100 for a log read from its table: the one asked for, else E. */
+const TEXT_LANGUAGE = action === 'log' && language !== undefined ? language : 'E';
+
 /** The error of an action with no way here: what it needs, and each way it could take. */
 function lacking(need, ways) {
   return new Error(\`\${need}: this needs \${ways.join(', or ')}; none is there, so nothing was done\`);
@@ -36457,11 +37341,30 @@ function textOf(answer) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
-/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+/**
+ * Whether an SQL read's error says the server serves no SQL read at all:
+ * the tool is not in the run's tools, or SAP has no data preview (its
+ * endpoint answers 404, as a release without it does). A read the server
+ * serves and refuses — a table outside the operator's lists, SAP's
+ * authority — is no such answer.
+ */
+function notServed(answer, text) {
+  if (text.includes(\`Tool \${SQL_TOOL} not found\`)) return true;
+  if (!text.startsWith('{')) return false;
+  let error;
+  try {
+    error = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  return error?.status === 404 && String(error?.request?.url ?? '').includes('/datapreview/');
+}
+
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal (\`notServed\` where the server serves no SQL read). */
 function tableOf(answer) {
   const text = textOf(answer);
   const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
-  if (answer.isError) return refused(text);
+  if (answer.isError) return notServed(answer, text) ? { ...refused(text), notServed: true } : refused(text);
   const structured = answer.structuredContent?.answer;
   if (structured !== undefined && structured.kind !== 'unstructured') {
     return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
@@ -36483,9 +37386,12 @@ async function sqlRows(sql, expected, key, what) {
   let highest;
   let best;
   for (;;) {
-    const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
+    const [tool, input] = TOOLS.sql(sql, rows);
+    const answer = await mcp.call(tool, input, { session: key ?? 0 });
     const table = tableOf(answer);
-    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    if (table.refused !== undefined && best === undefined) {
+      return { refused: \`\${what}: the read was refused: \${table.refused}\`, ...(table.notServed ? { notServed: table.refused } : {}) };
+    }
     const listed = table.rows ?? [];
     const fewer = best !== undefined && listed.length < best.length;
     if (!fewer) best = listed;
@@ -36505,6 +37411,160 @@ async function sqlRows(sql, expected, key, what) {
 /** A field of an SQL row, as text without its trailing blanks. */
 function cell(row, name) {
   return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
+}
+
+/** \`work\` for each of \`items\`, at most \`mcp.parallelCalls\` at once, each with its session key; the answers in order. */
+async function inLanes(items, work) {
+  const answers = new Array(items.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < items.length) {
+      const at = next;
+      next += 1;
+      answers[at] = await work(items[at], key);
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, items.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  return answers;
+}
+
+// ---- RFC_READ_TABLE, where the server serves no SQL read --------------------
+
+/** The function module that reads a table where the server serves no SQL read. */
+const READ_TABLE = 'RFC_READ_TABLE';
+
+/** The longest line of RFC_READ_TABLE's condition (OPTIONS, RFC_DB_OPT-TEXT). */
+const OPTION_WIDTH = 72;
+
+/** The fields that tell a row of each table from the others: what the parts of a split read are joined on. */
+const ROW_KEYS = { TBTCO: ['JOBNAME', 'JOBCOUNT'], TBTCJOBLOG: ['JOBNAME', 'JOBCOUNT', 'LINENUMBER'], T100: ['ARBGB', 'MSGNR'] };
+
+/** The row key of \`table\`: the job log tables share one. */
+const keysOf = (table) => ROW_KEYS[table.startsWith('TBTCJOBLOG') ? 'TBTCJOBLOG' : table];
+
+/**
+ * A condition as RFC_READ_TABLE's lines: its words, a quoted literal one
+ * word, packed into lines of at most OPTION_WIDTH; undefined where one
+ * word is longer than a line.
+ */
+function optionLines(condition) {
+  const words = [];
+  let word = '';
+  let quoted = false;
+  for (const character of condition) {
+    if (character === "'") quoted = !quoted;
+    if (character === ' ' && !quoted) {
+      if (word !== '') words.push(word);
+      word = '';
+    } else {
+      word += character;
+    }
+  }
+  if (word !== '') words.push(word);
+  const lines = [];
+  let line = '';
+  for (const each of words) {
+    if (each.length > OPTION_WIDTH) return undefined;
+    if (line === '') line = each;
+    else if (line.length + 1 + each.length <= OPTION_WIDTH) line += \` \${each}\`;
+    else {
+      lines.push(line);
+      line = each;
+    }
+  }
+  if (line !== '') lines.push(line);
+  return lines;
+}
+
+/** A row RFC_READ_TABLE answered, cut by its FIELDS (offset and length): a record of field names. */
+function recordOf(wa, fields) {
+  const record = {};
+  for (const field of fields) {
+    const offset = Number(field.OFFSET);
+    record[String(field.FIELDNAME).trim()] = String(wa ?? '').slice(offset, offset + Number(field.LENGTH));
+  }
+  return record;
+}
+
+/** One call of RFC_READ_TABLE: its outputs, or \`thrown\` with what the call rejected with. */
+async function readTableCall(table, fields, options) {
+  try {
+    return {
+      outputs: await mcp.rfcCall(READ_TABLE, {
+        QUERY_TABLE: table,
+        FIELDS: fields.map((field) => ({ FIELDNAME: field })),
+        OPTIONS: options.map((line) => ({ TEXT: line })),
+      }),
+    };
+  } catch (thrown) {
+    return { thrown };
+  }
+}
+
+/**
+ * The rows of \`read.table\` that meet \`read.where\`, its \`read.fields\`, read
+ * with RFC_READ_TABLE, the condition in lines of 72. A row wider than the
+ * module answers (512 characters: it raises DATA_BUFFER_EXCEEDED) is read
+ * in parts, each the row's key and one field, joined on the key; a row a
+ * part lacks (the table changed between the parts) is left out and said
+ * in \`incomplete\`. What it cannot ask or SAP refuses is \`refused\` with the
+ * words.
+ */
+async function rowsByReadTable(read, what) {
+  const options = optionLines(read.where);
+  if (options === undefined) return { refused: \`\${what}: a word of the condition is longer than a line of \${READ_TABLE} (\${OPTION_WIDTH} characters)\` };
+  const refusedBy = (thrown) => ({ refused: \`\${what}: \${READ_TABLE} refused the read: \${oneLine(thrown?.message ?? thrown)}\` });
+  const whole = await readTableCall(read.table, read.fields, options);
+  if (whole.outputs !== undefined) return { rows: (whole.outputs.DATA ?? []).map((row) => recordOf(row.WA, whole.outputs.FIELDS ?? [])) };
+  if (whole.thrown?.key !== 'DATA_BUFFER_EXCEEDED') return refusedBy(whole.thrown);
+  const keys = keysOf(read.table);
+  const parts = read.fields.filter((field) => !keys.includes(field)).map((field) => [...keys, field]);
+  const joined = new Map();
+  const seen = new Map();
+  for (const part of parts) {
+    const answered = await readTableCall(read.table, part, options);
+    if (answered.outputs === undefined) return refusedBy(answered.thrown);
+    for (const row of answered.outputs.DATA ?? []) {
+      const record = recordOf(row.WA, answered.outputs.FIELDS ?? []);
+      const key = keys.map((field) => record[field].trim()).join('\\n');
+      joined.set(key, { ...(joined.get(key) ?? {}), ...record });
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+    }
+  }
+  const complete = [...joined.keys()].filter((key) => seen.get(key) === parts.length);
+  const left = joined.size - complete.length;
+  const rows = complete.map((key) => joined.get(key));
+  if (left === 0) return { rows };
+  return { rows, incomplete: \`\${what}: \${left} \${left === 1 ? 'row was' : 'rows were'} missing from a part of the read, split for \${READ_TABLE}, and \${left === 1 ? 'was' : 'were'} left out: the table changed between the parts\` };
+}
+
+/** The SQL read's words where the server serves none: then each table is read with RFC_READ_TABLE. */
+let sqlNotServed;
+
+/** The route the tables were read by: the SQL read, or RFC_READ_TABLE where the server serves none. */
+const tableRoute = () => (sqlNotServed === undefined ? 'sql' : 'rfc-table');
+
+/**
+ * The rows of one table read: by the SQL read (\`read.sql\`), and where the
+ * server serves none, with RFC_READ_TABLE (\`read.table\`, \`read.fields\`,
+ * \`read.where\`) where the allow list holds it. \`refused\` with the words
+ * where neither reads it, \`how\` saying what opens a route.
+ */
+async function tableRows(read, expected, key, what) {
+  if (sqlNotServed === undefined) {
+    const answered = await sqlRows(read.sql, expected, key, what);
+    if (answered.notServed === undefined) return answered;
+    sqlNotServed = answered.notServed;
+  }
+  if (!callable(READ_TABLE)) {
+    return {
+      refused: \`\${what}: the server serves no SQL read (\${sqlNotServed}), and \${rfcWhy(READ_TABLE)}\`,
+      how: mcp.rfc.connected ? \`\${READ_TABLE} on the RFC destination's allow list\` : \`start the server with --enable-data-tools on a release with the data preview, or an RFC destination with \${READ_TABLE} on its allow list\`,
+    };
+  }
+  return rowsByReadTable(read, what);
 }
 
 // ---- the jobs ------------------------------------------------------------------
@@ -36565,6 +37625,17 @@ function conditionParts() {
 
 const COLUMNS = 'jobname, jobcount, status, strtdate, strttime, enddate, endtime, sdluname, authckman, joblog';
 
+/** The columns of a job log table this script reads. */
+const LOG_COLUMNS = 'jobname, jobcount, linenumber, enterdate, entertime, msgid, msgno, msgtype, msgv1, msgv2, msgv3, msgv4';
+
+/** The field names of an SQL column list, as RFC_READ_TABLE takes them. */
+const fieldsOf = (columns) => columns.split(', ').map((column) => column.toUpperCase());
+
+/** The condition that selects each of \`jobs\` by name and count. */
+function jobKeys(jobs) {
+  return jobs.map((job) => \`( jobname = \${literal(job.name)} AND jobcount = \${literal(job.count)} )\`).join(' OR ');
+}
+
 /** \`YYYYMMDD\` and \`HHMMSS\` as \`YYYY-MM-DD HH:MM:SS\`; nothing for an initial date. */
 function momentOf(date, time) {
   const day = String(date ?? '').trim();
@@ -36576,28 +37647,18 @@ function momentOf(date, time) {
 /** A job status letter in words, as SM37 names it. */
 const STATUS = { P: 'scheduled', S: 'released', Y: 'ready', R: 'active', F: 'finished', A: 'cancelled' };
 
-/** A job from its fields as text. */
-function jobOf(name, count, status, startDate, startTime, endDate, endTime, scheduler, client) {
-  const letter = String(status ?? '').trim();
-  const job = { name, count: String(count ?? '').trim(), status: STATUS[letter] ?? letter };
-  const started = momentOf(startDate, startTime);
-  const ended = momentOf(endDate, endTime);
+/** A job's header from a record with TBTCO's field names (a TBTCO row, BAPIXMJOB). */
+function jobOf(record) {
+  const letter = cell(record, 'STATUS').trim();
+  const job = { name: cell(record, 'JOBNAME'), count: cell(record, 'JOBCOUNT').trim(), status: STATUS[letter] ?? letter };
+  const started = momentOf(cell(record, 'STRTDATE'), cell(record, 'STRTTIME'));
+  const ended = momentOf(cell(record, 'ENDDATE'), cell(record, 'ENDTIME'));
   if (started !== undefined) job.started = started;
   if (ended !== undefined) job.ended = ended;
-  job.user = String(scheduler ?? '').trim();
-  job.client = String(client ?? '').trim();
+  job.user = cell(record, 'SDLUNAME').trim();
+  job.client = cell(record, 'AUTHCKMAN').trim();
   return job;
 }
-
-/**
- * What a job whose log lies in TemSe is answered on the tables' way: the way
- * to it is the XBP interface, over RFC.
- */
-const TEMSE =
-  'its log lies in TemSe, outside the job log tables (TBTCJOBLOG0 to 9) read here; the way to it is this action over RFC, with BAPI_XBP_JOB_JOBLOG_READ on the allow list (the XBP interface; on a system without the default XBP logon, BAPI_XMI_LOGON too)';
-
-/** The language of the texts built from T100 here: a script cannot know the logon language SAP builds them in. */
-const LANGUAGE = 'E';
 
 /** How TBTCO-JOBLOG starts for a job whose log holds no stored line. */
 const TRIVIAL = 'TRIV';
@@ -36623,11 +37684,6 @@ function chunks(list, size) {
   const pieces = [];
   for (let at = 0; at < list.length; at += size) pieces.push(list.slice(at, at + size));
   return pieces;
-}
-
-/** The incomplete reads, as the answer carries them: only where there is one. */
-function short(lines) {
-  return lines.length === 0 ? {} : { incomplete: lines };
 }
 
 /**
@@ -36673,47 +37729,11 @@ function lineOf(row, texts) {
   const line = { time, type, message: \`\${id}/\${number}\` };
   if (texts.refused !== undefined) return { ...line, text: '', ...given, unread: \`its text was not read: \${texts.refused}\` };
   const text = texts.map.get(\`\${id}/\${number}\`);
-  if (text === undefined) return { ...line, text: '', ...given, unread: \`T100 holds no text of it in language \${LANGUAGE}\` };
+  if (text === undefined) return { ...line, text: '', ...given, unread: \`T100 holds no text of it in language \${TEXT_LANGUAGE}\` };
   return { ...line, text: messageText(text, variables).trimEnd() };
 }
 
-/**
- * The logs of \`inTables\`, each read from the job log table TBTCO names, by
- * job name and count, in line order, its texts from T100. A job whose table
- * the SQL read refuses is missing with the words. A read SAP counts more
- * rows of than came is said in \`incomplete\`.
- */
-async function jobsBySql(inTables, incomplete) {
-  const jobs = new Map();
-  const rows = new Map();
-  const byTable = new Map();
-  for (const job of inTables) {
-    const table = logTable(job.joblog);
-    byTable.set(table, [...(byTable.get(table) ?? []), job]);
-  }
-  for (const [table, members] of byTable) {
-    for (const piece of chunks(members, KEYS_PER_READ)) {
-      const keys = piece.map((job) => \`( jobname = \${literal(job.name)} AND jobcount = \${literal(job.count)} )\`).join(' OR ');
-      const sql = \`SELECT jobname, jobcount, linenumber, enterdate, entertime, msgid, msgno, msgtype, msgv1, msgv2, msgv3, msgv4 \${JOBLOG_FROM[Number(table.slice(-1))]} WHERE \${keys}\`;
-      const read = await sqlRows(sql, piece.length * 20, 0, \`the job logs (\${table})\`);
-      if (read.refused !== undefined) {
-        for (const job of piece) jobs.set(job, { ...job.answer, missing: read.refused });
-        continue;
-      }
-      if (read.incomplete !== undefined) incomplete.push(read.incomplete);
-      for (const job of piece) rows.set(job, read.rows.filter((row) => cell(row, 'JOBNAME') === job.name && cell(row, 'JOBCOUNT') === job.count));
-    }
-  }
-  if (rows.size === 0) return { jobs };
-  const texts = await messageTexts([...rows.values()].flat(), incomplete);
-  for (const [job, lines] of rows) {
-    const ordered = [...lines].sort((one, two) => Number(cell(one, 'LINENUMBER')) - Number(cell(two, 'LINENUMBER')));
-    jobs.set(job, ordered.length === 0 ? { ...job.answer, missing: \`TBTCO names \${logTable(job.joblog)} for its log, which holds no line of it\` } : { ...job.answer, log: ordered.map((row) => lineOf(row, texts)) });
-  }
-  return { jobs, language: LANGUAGE };
-}
-
-/** The T100 texts of the messages \`lines\` name, in \`LANGUAGE\`, by \`ID/NUMBER\`; or \`refused\` with the words. */
+/** The T100 texts of the messages \`lines\` name, in \`TEXT_LANGUAGE\`, by \`ID/NUMBER\`; or \`refused\` with the words. */
 async function messageTexts(lines, incomplete) {
   const keys = new Map();
   for (const row of lines) {
@@ -36722,9 +37742,13 @@ async function messageTexts(lines, incomplete) {
     if (id !== '' && cell(row, 'MSGTYPE') !== '') keys.set(\`\${id}/\${number}\`, { id, number });
   }
   const map = new Map();
-  for (const piece of chunks([...keys.values()], KEYS_PER_READ)) {
-    const wantedKeys = piece.map((key) => \`( arbgb = \${literal(key.id)} AND msgnr = \${literal(key.number)} )\`).join(' OR ');
-    const read = await sqlRows(\`SELECT arbgb, msgnr, text FROM t100 WHERE sprsl = \${literal(LANGUAGE)} AND ( \${wantedKeys} )\`, piece.length, 0, 'the message texts (T100)');
+  const reads = await inLanes(chunks([...keys.values()], KEYS_PER_READ), (piece, key) => {
+    const wantedKeys = piece.map((each) => \`( arbgb = \${literal(each.id)} AND msgnr = \${literal(each.number)} )\`).join(' OR ');
+    const where = \`sprsl = \${literal(TEXT_LANGUAGE)} AND ( \${wantedKeys} )\`;
+    const read = { sql: \`SELECT arbgb, msgnr, text FROM t100 WHERE \${where}\`, table: 'T100', fields: ['ARBGB', 'MSGNR', 'TEXT'], where };
+    return tableRows(read, piece.length, key, 'the message texts (T100)');
+  });
+  for (const read of reads) {
     if (read.refused !== undefined) return { refused: read.refused };
     if (read.incomplete !== undefined) incomplete.push(read.incomplete);
     for (const row of read.rows) map.set(\`\${cell(row, 'ARBGB')}/\${cell(row, 'MSGNR')}\`, cell(row, 'TEXT'));
@@ -36732,18 +37756,60 @@ async function messageTexts(lines, incomplete) {
   return { map };
 }
 
+/**
+ * The logs of \`inTables\`, each read from the job log table TBTCO names, by
+ * job name and count, in line order, its texts from T100: each job's
+ * \`log\` set, or \`refused\` with the words where the SQL read refused its
+ * table; answers how many logs it read. A read SAP counts more rows of
+ * than came is said in \`incomplete\`.
+ */
+async function logsBySql(inTables, incomplete) {
+  if (inTables.length === 0) return 0;
+  const byTable = new Map();
+  for (const job of inTables) {
+    const table = logTable(job.joblog);
+    byTable.set(table, [...(byTable.get(table) ?? []), job]);
+  }
+  const pieces = [];
+  for (const [table, members] of byTable) {
+    for (const piece of chunks(members, KEYS_PER_READ)) pieces.push({ table, piece });
+  }
+  const reads = await inLanes(pieces, ({ table, piece }, key) => {
+    const where = jobKeys(piece);
+    const sql = \`SELECT \${LOG_COLUMNS} \${JOBLOG_FROM[Number(table.slice(-1))]} WHERE \${where}\`;
+    return tableRows({ sql, table, fields: fieldsOf(LOG_COLUMNS), where }, piece.length * 20, key, \`the job logs (\${table})\`);
+  });
+  const rows = new Map();
+  pieces.forEach(({ piece }, at) => {
+    const read = reads[at];
+    if (read.refused !== undefined) {
+      for (const job of piece) job.refused = read.refused;
+      return;
+    }
+    if (read.incomplete !== undefined) incomplete.push(read.incomplete);
+    for (const job of piece) rows.set(job, read.rows.filter((row) => cell(row, 'JOBNAME') === job.name && cell(row, 'JOBCOUNT') === job.count));
+  });
+  if (rows.size === 0) return 0;
+  const texts = await messageTexts([...rows.values()].flat(), incomplete);
+  for (const [job, lines] of rows) {
+    const ordered = [...lines].sort((first, second) => Number(cell(first, 'LINENUMBER')) - Number(cell(second, 'LINENUMBER')));
+    if (ordered.length === 0) job.refused = \`TBTCO names \${logTable(job.joblog)} for its log, which holds no line of it\`;
+    else job.answer.log = ordered.map((row) => lineOf(row, texts));
+  }
+  return [...rows.values()].filter((lines) => lines.length > 0).length;
+}
+
 /** Whether a job's name matches the pattern, as SQL's LIKE may match more. */
 function wanted(job) {
   return pattern === undefined || matches(pattern, job.name);
 }
 
-/** The jobs found, and each job asked for by its name and count that was not, as missing. */
-function withMissing(jobs, incomplete) {
+/** Each job asked for by its name and count that is not among \`jobs\`: absent, with why. */
+function absentOf(jobs, incomplete) {
   const none = from === undefined && to === undefined && user === undefined && statuses.length === 0 ? 'no such job' : 'no such job that meets the other conditions';
-  const absent = named
+  return named
     .filter((asked) => !jobs.some((job) => job.name === asked.name && job.count === asked.count))
-    .map((asked) => ({ ...asked, missing: incomplete === undefined ? none : \`not found, but \${incomplete}\` }));
-  return [...jobs, ...absent];
+    .map((asked) => ({ ...asked, why: incomplete === undefined ? none : \`not found, but \${incomplete}\` }));
 }
 
 // ---- the XBP interface (RFC) ------------------------------------------------
@@ -36754,11 +37820,11 @@ const EXTERNAL_USER = 'MCP-ABAP-ADT';
 /** The XMI logon a system without the default XBP logon asks for, and its end. */
 const LOGON = 'BAPI_XMI_LOGON';
 const LOGOFF = 'BAPI_XMI_LOGOFF';
+const SELECT = 'BAPI_XBP_JOB_SELECT';
+const JOBLOG = 'BAPI_XBP_JOB_JOBLOG_READ';
 
-/** The module each action calls over RFC. */
+/** The module each action other than list and log calls over RFC. */
 const MODULES = {
-  list: ['BAPI_XBP_JOB_SELECT'],
-  log: ['BAPI_XBP_JOB_SELECT', 'BAPI_XBP_JOB_JOBLOG_READ'],
   read: ['BAPI_XBP_JOB_READ'],
   status: ['BAPI_XBP_JOB_STATUS_GET'],
   spool: ['BAPI_XBP_JOB_SPOOLLIST_READ_20'],
@@ -36773,16 +37839,22 @@ const MODULES = {
 /** Whether the run can call \`module\`: an RFC connection, and the module on the operator's allow list. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
 
-/**
- * The modules an action needs over RFC; a log asked for by name and count
- * needs no selection.
- */
-function needed(name) {
-  return name === 'log' && pattern === undefined ? ['BAPI_XBP_JOB_JOBLOG_READ'] : MODULES[name];
+/** How the RFC route of \`module\` is opened, as an unread fact says it. */
+function rfcHow(module) {
+  const logon = \`on a system without the default XBP logon, \${LOGON} and \${LOGOFF} too\`;
+  return mcp.rfc.connected ? \`\${module} on the RFC destination's allow list (\${logon})\` : \`an RFC destination with \${module} on its allow list (\${logon})\`;
 }
 
-/** Whether the XBP way is open for the action: every module it needs callable. */
-const overRfc = needed(action).every(callable);
+/** Why the RFC route of \`module\` is closed, in words. */
+function rfcWhy(module) {
+  return mcp.rfc.connected ? \`\${module} is not on the RFC destination's allow list\` : \`the run's connection is no RFC one, so \${module} cannot be called\`;
+}
+
+/** Whether the run may take the XMI logon: both its modules on the allow list, so the logon it takes it also ends. */
+const mayLogOn = () => callable(LOGON) && callable(LOGOFF);
+
+/** How the XMI logon is opened, as an unread fact says it. */
+const XMI_HOW = \`\${LOGON} and \${LOGOFF} on the RFC destination's allow list: the system has no default XBP logon, and the run logs on to XBP 3.0 for its reads and off at its end\`;
 
 /** Where the run logged on to XBP: once, on the first XM/028. */
 let loggedOn = false;
@@ -36822,7 +37894,7 @@ function notLoggedOn(given) {
 async function xbp(module, parameters) {
   const call = () => mcp.rfcCall(module, { EXTERNAL_USER_NAME: EXTERNAL_USER, ...parameters });
   const outputs = await call();
-  if (loggedOn || !notLoggedOn(outputs.RETURN) || !callable(LOGON)) return outputs;
+  if (loggedOn || !notLoggedOn(outputs.RETURN) || !mayLogOn()) return outputs;
   const logon = await mcp.rfcCall(LOGON, { EXTCOMPANY: EXTERNAL_USER, EXTPRODUCT: EXTERNAL_USER, INTERFACE: 'XBP', VERSION: '3.0' });
   if (failed(logon.RETURN)) throw new Error(\`\${module} needs a logon to the XBP interface, and \${LOGON} refused it: \${returnWords(logon.RETURN)}; nothing was done\`);
   loggedOn = true;
@@ -36832,7 +37904,9 @@ async function xbp(module, parameters) {
 /** The words of a refused call: SAP's message, and what XM/028 needs where the logon is not allowed. */
 function refusal(module, given) {
   const words = \`\${module}: \${returnWords(given)}\`;
-  return notLoggedOn(given) ? \`\${words}; the system has no default XBP logon, and \${LOGON} is not on the allow list for this run to log on\` : words;
+  if (!notLoggedOn(given)) return words;
+  if (loggedOn) return \`\${words}; the run logged on to XBP 3.0 (\${LOGON}), and SAP still answers that it is not logged on\`;
+  return \`\${words}; the system has no default XBP logon: reading jobs over XBP needs the XMI logon, and \${LOGON} and \${LOGOFF} are not both on the allow list for this run to log on and off\`;
 }
 
 /** The outputs of a call SAP did not refuse; a refusal is the run's error, \`after\` saying what was done before it. */
@@ -36852,15 +37926,15 @@ function filled(record) {
   return kept;
 }
 
-/** A job from an XBP record of it (BAPIXMJOB, BP20JOB): as a TBTCO row reads. */
-function jobOfRecord(record) {
-  return jobOf(cell(record, 'JOBNAME'), cell(record, 'JOBCOUNT'), cell(record, 'STATUS'), cell(record, 'STRTDATE'), cell(record, 'STRTTIME'), cell(record, 'ENDDATE'), cell(record, 'ENDTIME'), cell(record, 'SDLUNAME'), cell(record, 'AUTHCKMAN'));
-}
-
 /** The status letters a selection keeps: the ones asked for, else all of them. */
 const SELECTION_FLAGS = { P: 'PRELIM', S: 'SCHEDUL', Y: 'READY', R: 'RUNNING', F: 'FINISHED', A: 'ABORTED' };
 
-/** The jobs BAPI_XBP_JOB_SELECT selects: by each name and count, or by the pattern and the other conditions. */
+/**
+ * The jobs BAPI_XBP_JOB_SELECT selects (its JOB_HEAD, BAPIXMJOB): by each
+ * name and count, or by the pattern and the other conditions; \`refused\`
+ * with the words where the system asks for the XMI logon this run may not
+ * take. Another refusal is the run's error.
+ */
 async function selectedJobs() {
   const flags = {};
   for (const [letter, flag] of Object.entries(SELECTION_FLAGS)) flags[flag] = statuses.length === 0 || statuses.includes(letter) ? 'X' : '';
@@ -36873,20 +37947,20 @@ async function selectedJobs() {
   const wantedJobs = named.length > 0 ? named.map((job) => ({ JOBNAME: job.name, JOBCOUNT: job.count })) : [{ JOBNAME: pattern, JOBCOUNT: '*' }];
   const found = [];
   for (const job of wantedJobs) {
-    const outputs = await xbp('BAPI_XBP_JOB_SELECT', { JOB_SELECT_PARAM: { ...job, ...conditions } });
+    const outputs = await xbp(SELECT, { JOB_SELECT_PARAM: { ...job, ...conditions } });
     if (failed(outputs.RETURN)) {
       // No job meets the selection: SAP answers it as an error, with no job.
       const none = (outputs.JOB_HEAD ?? []).length === 0;
       if (none && !notLoggedOn(outputs.RETURN)) continue;
-      throw new Error(refusal('BAPI_XBP_JOB_SELECT', outputs.RETURN));
+      if (notLoggedOn(outputs.RETURN)) return { refused: refusal(SELECT, outputs.RETURN) };
+      throw new Error(refusal(SELECT, outputs.RETURN));
     }
-    // JOB_HEAD holds each job's header (BAPIXMJOB); SELECTED_JOBS its name and count alone.
     for (const record of outputs.JOB_HEAD ?? []) {
-      const answer = jobOfRecord(record);
+      const answer = jobOf(record);
       if (!found.some((each) => each.name === answer.name && each.count === answer.count)) found.push(answer);
     }
   }
-  return found.filter(wanted);
+  return { jobs: found.filter(wanted) };
 }
 
 /** A line of a log BAPI_XBP_JOB_JOBLOG_READ answers (TBTC5): its text as SAP built it. */
@@ -36902,48 +37976,235 @@ function protocolLine(row) {
   return { time, type, message: \`\${id}/\${cell(row, 'MSGNO')}\`, text: cell(row, 'TEXT') };
 }
 
-/** Each job's log, read with BAPI_XBP_JOB_JOBLOG_READ: its lines, or missing with SAP's words. */
+/** Each job's log, read with BAPI_XBP_JOB_JOBLOG_READ: its \`log\` set, or \`refused\` with SAP's words. */
 async function logsByRfc(jobs) {
-  const answered = [];
   for (const job of jobs) {
-    const outputs = await xbp('BAPI_XBP_JOB_JOBLOG_READ', { JOBNAME: job.name, JOBCOUNT: job.count, PROT_NEW: 'X' });
+    const outputs = await xbp(JOBLOG, { JOBNAME: job.name, JOBCOUNT: job.count, PROT_NEW: 'X' });
     if (failed(outputs.RETURN)) {
-      if (notLoggedOn(outputs.RETURN)) throw new Error(refusal('BAPI_XBP_JOB_JOBLOG_READ', outputs.RETURN));
-      answered.push({ ...job, missing: refusal('BAPI_XBP_JOB_JOBLOG_READ', outputs.RETURN) });
+      job.refused = refusal(JOBLOG, outputs.RETURN);
+      if (notLoggedOn(outputs.RETURN) && !loggedOn) job.how = XMI_HOW;
     } else {
-      answered.push({ ...job, log: (outputs.JOB_PROTOCOL_NEW ?? []).map(protocolLine) });
+      job.refused = undefined;
+      job.answer.log = (outputs.JOB_PROTOCOL_NEW ?? []).map(protocolLine);
     }
   }
-  return answered;
 }
+
+// ---- the answer ------------------------------------------------------------------
+
+/** What each route gave, in the order they gave it: \`{ route, gave, jobs? }\`. */
+const routes = [];
+
+/** Records that \`route\` gave \`gave\`, for \`jobs\` jobs where it is a number. */
+function gave(route, what, jobs) {
+  if (jobs === 0) return;
+  routes.push(jobs === undefined ? { route, gave: what } : { route, gave: what, jobs });
+}
+
+/** What was not read, said first: \`{ what, jobs?, why, how? }\`. */
+const unread = [];
+
+/** \`jobs\` as the summary names them: NAME COUNT. */
+const namesOf = (jobs) => jobs.map((job) => \`\${job.name} \${job.count}\`);
+
+/** Each unread log of \`jobs\`, grouped by why: one entry per reason. */
+function unreadLogs(jobs) {
+  const byWhy = new Map();
+  for (const job of jobs) {
+    if (job.answer.log_unread === undefined) continue;
+    const key = \`\${job.answer.log_unread}\\n\${job.how ?? ''}\`;
+    byWhy.set(key, [...(byWhy.get(key) ?? []), job]);
+  }
+  for (const members of byWhy.values()) {
+    const [first] = members;
+    unread.push({ what: 'the log', jobs: namesOf(members), why: first.answer.log_unread, ...(first.how === undefined ? {} : { how: first.how }) });
+  }
+}
+
+/** How many of \`jobs\` are in each status. */
+function statusesOf(jobs) {
+  const counted = {};
+  for (const job of jobs) {
+    if (job.status !== undefined) counted[job.status] = (counted[job.status] ?? 0) + 1;
+  }
+  return counted;
+}
+
+/** The summary: unread first, then the facts, then the routes. */
+function summaryOf(facts) {
+  return { ...(unread.length > 0 ? { unread } : {}), action, ...facts, routes };
+}
+
+// ---- list and log --------------------------------------------------------------
+
+/**
+ * list and log: the jobs from TBTCO by the SQL read, else by
+ * BAPI_XBP_JOB_SELECT over RFC; for log, each log from its job log table,
+ * and over RFC (BAPI_XBP_JOB_JOBLOG_READ) the logs the tables did not give.
+ * Where neither route gives the jobs, a log asked for by name and count is
+ * still read over RFC, its header said unread.
+ */
+async function selected() {
+  const incomplete = [];
+  const condition = conditionParts().join(' ');
+  const jobsRead = { sql: \`SELECT \${COLUMNS} FROM tbtco WHERE \${condition}\`, table: 'TBTCO', fields: fieldsOf(COLUMNS), where: condition };
+  const read = await tableRows(jobsRead, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
+  let jobs;
+  let absent = [];
+  let headersBySql = false;
+  if (read.refused === undefined) {
+    headersBySql = true;
+    if (read.incomplete !== undefined) incomplete.push(read.incomplete);
+    jobs = read.rows.map((row) => ({ name: cell(row, 'JOBNAME'), count: cell(row, 'JOBCOUNT').trim(), joblog: cell(row, 'JOBLOG'), answer: jobOf(row) })).filter((job) => wanted(job.answer));
+    absent = absentOf(jobs, read.incomplete);
+    gave(tableRoute(), 'the jobs (TBTCO)', jobs.length);
+  } else if (callable(SELECT)) {
+    const selection = await selectedJobs();
+    if (selection.refused !== undefined) {
+      unread.push({ what: 'the jobs', why: \`\${read.refused}; \${selection.refused}\`, ...(loggedOn ? {} : { how: XMI_HOW }) });
+      return { summary: summaryOf({ jobs: 0 }), data: [] };
+    }
+    jobs = selection.jobs.map((answer) => ({ name: answer.name, count: answer.count, answer }));
+    absent = absentOf(jobs, undefined);
+    gave('rfc', \`the jobs (\${SELECT})\`, jobs.length);
+  } else if (action === 'log' && pattern === undefined && callable(JOBLOG)) {
+    jobs = named.map((job) => ({ name: job.name, count: job.count, answer: { name: job.name, count: job.count } }));
+    unread.push({
+      what: 'the status, start, end, scheduling user and client',
+      jobs: namesOf(jobs),
+      why: \`the jobs could be read neither from TBTCO (\${read.refused}) nor over RFC (\${rfcWhy(SELECT)}); a job asked for that does not exist shows as a refused log\`,
+      how: \`\${read.how ?? 'start the server with --enable-data-tools'}, or \${rfcHow(SELECT)}\`,
+    });
+  } else {
+    const ways = [
+      \`the SQL read (\${SQL_TOOL}: start the server with --enable-data-tools; \${read.refused})\`,
+      \`\${READ_TABLE} over RFC where the server serves no SQL read (an RFC destination with it on the allow list)\`,
+      \`\${action === 'log' && pattern === undefined ? JOBLOG : SELECT} over RFC (an RFC destination with it on the allow list)\`,
+    ];
+    throw lacking('the jobs (TBTCO)', ways);
+  }
+  for (const each of incomplete) unread.push({ what: 'jobs beyond those read', why: each });
+
+  if (action === 'list') {
+    const data = jobs.map((job) => job.answer);
+    return { summary: summaryOf({ jobs: data.length, statuses: statusesOf(data), ...(absent.length > 0 ? { absent } : {}) }), data };
+  }
+
+  // The logs: from the tables where TBTCO names one, the rest over RFC.
+  const logIncomplete = [];
+  const overRfc = [];
+  let fromTables = 0;
+  if (headersBySql) {
+    for (const job of jobs) {
+      if (job.joblog === '') {
+        job.answer.log = [];
+        job.answer.empty = 'TBTCO names no job log for it: SAP keeps none';
+      } else if (job.joblog.startsWith(TRIVIAL)) {
+        job.answer.log = [];
+        job.answer.empty = 'TBTCO marks its job log trivial (TRIV): no line of it is stored';
+      }
+    }
+    const inTables = jobs.filter((job) => job.answer.log === undefined && logTable(job.joblog) !== undefined);
+    fromTables = await logsBySql(inTables, logIncomplete);
+    gave(tableRoute(), 'the logs (TBTCJOBLOG<n>, texts from T100)', fromTables);
+    for (const job of jobs) {
+      if (job.answer.log !== undefined) continue;
+      // A log in TemSe (a TBTCO-JOBLOG of neither DB<n> nor TRIV) is not in a
+      // table: BAPI_XBP_JOB_JOBLOG_READ calls BP_JOBLOG_READ, whose LBTCHF08
+      // read_joblog_from_other reads it with COMMON_LOG_READ_T100.
+      job.refused ??= 'its log lies in TemSe, outside the job log tables (TBTCJOBLOG0 to 9)';
+      overRfc.push(job);
+    }
+    for (const each of logIncomplete) unread.push({ what: 'part of the log lines or their texts', why: each });
+  } else {
+    for (const job of jobs) job.refused = \`the job log tables were not read: \${read.refused}\`;
+    overRfc.push(...jobs);
+  }
+  if (overRfc.length > 0) {
+    if (callable(JOBLOG)) {
+      await logsByRfc(overRfc);
+      gave('rfc', \`the logs (\${JOBLOG}, texts as SAP built them)\`, overRfc.filter((job) => job.answer.log !== undefined).length);
+      for (const job of overRfc) {
+        if (job.answer.log === undefined) job.answer.log_unread = job.refused;
+      }
+    } else {
+      for (const job of overRfc) {
+        job.answer.log_unread = job.refused === undefined ? rfcWhy(JOBLOG) : \`\${job.refused}; \${rfcWhy(JOBLOG)}\`;
+        job.how = rfcHow(JOBLOG);
+      }
+    }
+  }
+  unreadLogs(jobs);
+  const data = jobs.map((job) => job.answer);
+  const lines = data.reduce((sum, job) => sum + (job.log?.length ?? 0), 0);
+  return {
+    summary: summaryOf({
+      jobs: data.length,
+      ...(headersBySql || callable(SELECT) ? { statuses: statusesOf(data) } : {}),
+      ...(absent.length > 0 ? { absent } : {}),
+      lines,
+      ...(fromTables > 0 ? { language: TEXT_LANGUAGE } : {}),
+    }),
+    data,
+  };
+}
+
+// ---- the other actions, over RFC ---------------------------------------------
 
 /** A job asked for by name and count, as an action on it answers it. */
 const jobNamed = (job) => ({ name: job.name, count: job.count });
 
-/** The run's actions over RFC: the answer of each. */
-async function byRfc() {
-  if (action === 'list' || action === 'log') {
-    const jobs = pattern === undefined && action === 'log' ? named.map(jobNamed) : await selectedJobs();
-    const listed = action === 'log' ? await logsByRfc(jobs) : jobs;
-    return ({ action, route: 'rfc', jobs: withMissing(listed, undefined) });
-  }
-  if (action === 'status') {
-    const jobs = [];
+/** The module that reads a job's status over XBP. */
+const STATUS_GET = 'BAPI_XBP_JOB_STATUS_GET';
+
+/**
+ * status: each job's status from TBTCO by the table read; where the table
+ * read is refused, each over RFC by BAPI_XBP_JOB_STATUS_GET where the
+ * allow list holds it; what neither gives is unread, said first.
+ */
+async function statusOf() {
+  const where = jobKeys(named);
+  const read = await tableRows({ sql: \`SELECT jobname, jobcount, status FROM tbtco WHERE \${where}\`, table: 'TBTCO', fields: ['JOBNAME', 'JOBCOUNT', 'STATUS'], where }, named.length, 0, 'the status (TBTCO)');
+  const data = [];
+  const absent = [];
+  if (read.refused === undefined) {
     for (const job of named) {
-      const outputs = await xbp('BAPI_XBP_JOB_STATUS_GET', { JOBNAME: job.name, JOBCOUNT: job.count });
-      if (failed(outputs.RETURN)) {
-        if (notLoggedOn(outputs.RETURN)) throw new Error(refusal('BAPI_XBP_JOB_STATUS_GET', outputs.RETURN));
-        jobs.push({ ...job, missing: refusal('BAPI_XBP_JOB_STATUS_GET', outputs.RETURN) });
-      } else {
+      const row = read.rows.find((each) => cell(each, 'JOBNAME') === job.name && cell(each, 'JOBCOUNT').trim() === job.count);
+      if (row === undefined) absent.push({ ...jobNamed(job), why: read.incomplete === undefined ? 'no such job' : \`not found, but \${read.incomplete}\` });
+      else data.push({ ...jobNamed(job), status: STATUS[cell(row, 'STATUS').trim()] ?? cell(row, 'STATUS').trim() });
+    }
+    gave(tableRoute(), 'the status (TBTCO)', data.length);
+  } else if (callable(STATUS_GET)) {
+    const left = [];
+    let why;
+    for (const job of named) {
+      const outputs = await xbp(STATUS_GET, { JOBNAME: job.name, JOBCOUNT: job.count });
+      if (!failed(outputs.RETURN)) {
         const letter = String(outputs.STATUS ?? '').trim();
-        jobs.push({ ...job, status: STATUS[letter] ?? letter });
+        data.push({ ...jobNamed(job), status: STATUS[letter] ?? letter });
+      } else if (notLoggedOn(outputs.RETURN)) {
+        left.push(job);
+        why = \`\${read.refused}; \${refusal(STATUS_GET, outputs.RETURN)}\`;
+      } else {
+        absent.push({ ...jobNamed(job), why: refusal(STATUS_GET, outputs.RETURN) });
       }
     }
-    return { action, route: 'rfc', jobs };
+    if (left.length > 0) unread.push({ what: 'the status', jobs: namesOf(left), why, ...(loggedOn ? {} : { how: XMI_HOW }) });
+    gave('rfc-read', \`the status (\${STATUS_GET})\`, data.length);
+  } else {
+    unread.push({ what: 'the status', jobs: namesOf(named), why: \`\${read.refused}; \${rfcWhy(STATUS_GET)}\`, how: \`\${read.how ?? 'start the server with --enable-data-tools'}, or \${rfcHow(STATUS_GET)}\` });
   }
+  return { summary: summaryOf({ jobs: data.length, statuses: statusesOf(data), ...(absent.length > 0 ? { absent } : {}) }), data };
+}
+
+/** The run's actions but list and log, over RFC: the answer of each. */
+async function byRfc() {
+  if (action === 'status') return statusOf();
   if (action === 'read') {
     const outputs = await xbpDone('BAPI_XBP_JOB_READ', { JOBNAME: one.name, JOBCOUNT: one.count });
-    return { action, route: 'rfc', definition: { ...one, header: filled(outputs.JOBHEAD), steps: (outputs.STEPS ?? []).map(filled) } };
+    const definition = { ...one, header: filled(outputs.JOBHEAD), steps: (outputs.STEPS ?? []).map(filled) };
+    gave('rfc-read', 'the header and the steps (BAPI_XBP_JOB_READ)');
+    return { summary: summaryOf({ job: one, steps: definition.steps.length }), data: [definition] };
   }
   if (action === 'spool') {
     const outputs = await xbpDone('BAPI_XBP_JOB_SPOOLLIST_READ_20', {
@@ -36955,7 +38216,8 @@ async function byRfc() {
       ...(lastPage === undefined ? {} : { LAST_PAGE: lastPage }),
     });
     const lines = (outputs.SPOOL_LIST_PLAIN ?? []).map((row) => Object.values(row ?? {}).map((value) => String(value ?? '')).join('').trimEnd());
-    return ({ action, route: 'rfc', spool: { ...one, step, lines } });
+    gave('rfc-read', 'the spool list (BAPI_XBP_JOB_SPOOLLIST_READ_20)');
+    return { summary: summaryOf({ job: one, step, lines: lines.length }), data: [{ ...one, step, lines }] };
   }
   if (action === 'create') return created();
   const words = {
@@ -36965,9 +38227,7 @@ async function byRfc() {
     delete: 'deleted, with its log',
   };
   const job = { JOBNAME: one.name, JOBCOUNT: one.count };
-  if (action === 'start') {
-    await xbpDone(MODULES.start[0], { ...job, TARGET_SERVER: targetServer ?? '' });
-  } else if (action === 'copy') {
+  if (action === 'copy') {
     const outputs = await xbpDone('BAPI_XBP_JOB_COPY', {
       SOURCE_JOBNAME: one.name,
       SOURCE_JOBCOUNT: one.count,
@@ -36975,11 +38235,13 @@ async function byRfc() {
       ...(step === undefined ? {} : { STEP_NUMBER: step }),
     });
     const copy = { name: targetName ?? one.name, count: String(outputs.TARGET_JOBCOUNT ?? '').trim() };
-    return { action, route: 'rfc', job: one, copy, done: \`copied as job \${copy.name} \${copy.count}, scheduled\` };
-  } else {
-    await xbpDone(MODULES[action][0], job);
+    gave('rfc-write', 'the copy (BAPI_XBP_JOB_COPY)');
+    return { summary: summaryOf({ job: one, copy, done: \`copied as job \${copy.name} \${copy.count}, scheduled\` }), data: [] };
   }
-  return { action, route: 'rfc', job: one, done: words[action] };
+  if (action === 'start') await xbpDone(MODULES.start[0], { ...job, TARGET_SERVER: targetServer ?? '' });
+  else await xbpDone(MODULES[action][0], job);
+  gave('rfc-write', \`the job \${words[action]} (\${MODULES[action][0]})\`);
+  return { summary: summaryOf({ job: one, done: words[action] }), data: [] };
 }
 
 /**
@@ -37009,57 +38271,19 @@ async function created() {
   if (failed(added.RETURN)) throw new Error(\`\${refusal('BAPI_XBP_JOB_ADD_ABAP_STEP', added.RETURN)}\${await undone()}\`);
   const closed = await xbp('BAPI_XBP_JOB_CLOSE', { ...job, ...(targetServer === undefined ? {} : { TARGET_SERVER: targetServer }) });
   if (failed(closed.RETURN)) throw new Error(\`\${refusal('BAPI_XBP_JOB_CLOSE', closed.RETURN)}\${await undone()}\`);
-  return { action, route: 'rfc', job: { name: one.name, count }, step: Number(added.STEP_NUMBER ?? 1), done: 'created, scheduled: it runs once started' };
-}
-
-// ---- the job tables (SQL) ---------------------------------------------------
-
-/** list and log from SAP's tables: the jobs from TBTCO and, for log, each log from its job log table. */
-async function bySql() {
-  const read = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts().join(' ')}\`, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
-  if (read.refused !== undefined) {
-    throw lacking('the jobs (TBTCO)', [\`the SQL read (HandlerGetData: start the server with --enable-data-tools; \${read.refused})\`, \`\${needed(action).join(' and ')} over RFC (an RFC destination with them on the allow list)\`]);
-  }
-  const incomplete = read.incomplete === undefined ? [] : [read.incomplete];
-  const listed = read.rows
-    .map((row) => {
-      const answer = jobOf(cell(row, 'JOBNAME'), cell(row, 'JOBCOUNT'), cell(row, 'STATUS'), cell(row, 'STRTDATE'), cell(row, 'STRTTIME'), cell(row, 'ENDDATE'), cell(row, 'ENDTIME'), cell(row, 'SDLUNAME'), cell(row, 'AUTHCKMAN'));
-      return { name: answer.name, count: answer.count, joblog: cell(row, 'JOBLOG'), answer };
-    })
-    .filter((job) => wanted(job.answer));
-  if (action === 'list') {
-    return ({ action, route: 'sql', jobs: withMissing(listed.map((job) => job.answer), read.incomplete), ...short(incomplete) });
-  }
-
-  // The logs SAP keeps in its job log tables, and those TBTCO says have no line.
-  const fromTables = await jobsBySql(listed.filter((job) => logTable(job.joblog) !== undefined), incomplete);
-  const done = new Map(fromTables.jobs);
-  for (const job of listed) {
-    if (job.joblog === '') done.set(job, { ...job.answer, missing: 'TBTCO names no job log for it' });
-    else if (job.joblog.startsWith(TRIVIAL)) done.set(job, { ...job.answer, log: [], empty: 'TBTCO marks its job log trivial (TRIV): no line of it is stored' });
-  }
-
-  // A log in TemSe (any other TBTCO-JOBLOG) is not in a table: the job says
-  // so and names the way to it, which the tables do not give. That way:
-  // BAPI_XBP_JOB_JOBLOG_READ (l.174) calls BP_JOBLOG_READ, whose LBTCHF08
-  // read_joblog_from_other (l.246) reads it with COMMON_LOG_READ_T100 (l.263).
-  for (const job of listed) {
-    if (!done.has(job)) done.set(job, { ...job.answer, missing: TEMSE });
-  }
-  const jobs = listed.map((job) => done.get(job));
-  const language = fromTables.language === undefined ? {} : { language: fromTables.language };
-  return ({ action, route: 'sql', jobs: withMissing(jobs, read.incomplete), ...language, ...short(incomplete) });
+  gave('rfc-write', 'the job created (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE)');
+  return { summary: summaryOf({ job: { name: one.name, count }, step: Number(added.STEP_NUMBER ?? 1), done: 'created, scheduled: it runs once started' }), data: [] };
 }
 
 // ---- the run ----------------------------------------------------------------
 
-if (!overRfc && !selecting) {
-  throw lacking(action, [\`\${needed(action).join(' and ')} over RFC (an RFC destination with \${needed(action).length === 1 ? 'it' : 'them'} on the allow list): \${action} has no other way\`]);
+if (!selecting && action !== 'status' && !MODULES[action].every(callable)) {
+  const needs = MODULES[action];
+  throw lacking(action, [\`\${needs.join(' and ')} over RFC (an RFC destination with \${needs.length === 1 ? 'it' : 'them'} on the allow list): \${action} has no other way\`]);
 }
 
 /** The XBP logon the run took, ended: what the answer says of it. */
 async function loggedOff() {
-  if (!callable(LOGOFF)) return \`logged on to XBP 3.0 (\${LOGON}); \${LOGOFF} is not on the allow list, so the logon ended with the run's RFC conversation\`;
   try {
     const outputs = await mcp.rfcCall(LOGOFF, { INTERFACE: 'XBP' });
     return failed(outputs.RETURN) ? \`logged on to XBP 3.0 (\${LOGON}); \${LOGOFF} refused the logoff: \${returnWords(outputs.RETURN)}\` : \`logged on to XBP 3.0 (\${LOGON}) and off (\${LOGOFF})\`;
@@ -37071,7 +38295,7 @@ async function loggedOff() {
 let answer;
 let failure;
 try {
-  answer = await stored(overRfc ? await byRfc() : await bySql());
+  answer = selecting ? await selected() : await byRfc();
 } catch (thrown) {
   failure = thrown;
 }
@@ -37080,7 +38304,7 @@ if (failure !== undefined) {
   if (logon !== undefined && failure instanceof Error) failure.message = \`\${failure.message} (\${logon})\`;
   throw failure;
 }
-return logon === undefined ? answer : { ...answer, logon };
+return logon === undefined ? answer : { summary: { ...answer.summary, logon }, data: answer.data };
 `,
   },
   {
@@ -41504,159 +42728,113 @@ return stored({
     name: 'read-sapscript-texts',
     code: `/**
  * @script read-sapscript-texts
- * @description Reads SAPscript texts, which ADT does not serve, with headers and lines;
- * stores each in a session resource, returns the index and counts.
+ * @description Reads SAPscript texts, which ADT does not serve: their headers from STXH and their
+ * lines over RFC or inside a temporary class, by key or by name pattern; returns { summary, data },
+ * what was not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RST_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
+ *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
  *   "properties": {
- *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."}
+ *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one; a _ or a % in it is itself), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."}
  *   },
  *   "required": ["texts"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, texts?, why, how? }: what was not read, the texts it concerns (OBJECT NAME ID LANGUAGE, * for every language), why, and how to get it (the option or the allow list entry that opens a route); then texts (the number of texts in data), lines (their lines in all), absent (each text asked for by its whole key that was not found, { object, name, id, language, why }), routes, each { route, gave, texts }: the route (sql; rfc-table where the server serves no SQL read; rfc; temporary-class), what it gave and for how many texts; and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: each text found { object, name, id, language, title?, style?, form?, created_on?, created_by?, changed_on?, changed_by?, pages?, windows?, lines, lines_unread? } in the order of object, name, id and language: title, style, form, creation and last change (YYYY-MM-DD and the user) from STXH, absent where the text has none or where unread names them; for a form (object FORM), pages (each { name, next?, description?, windows: [{ window, index?, left, top, width, height }] }) and windows (each { name, type?, paragraph?, description? }) read from its control commands (/: PAGE, /: WINDOW), the lines kept as they are; lines each the paragraph format (two characters) and the text; lines_unread, where its lines were not read, says why (lines is then absent).",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "route": {"type": "string"},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {"type": "object"},
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.
+ * @calls [HandlerGetData]
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
  * @calls [HandlerProfileRun]
  * @calls [HandlerDelete]
- * @calls [HandlerGetData]
- * @calls WriteResource
+ * @rfc [RFC_READ_TABLE]
  * @rfc [RFC_READ_TEXT]
- * @route rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included
  * @route sql+rfc: tool HandlerGetData, rfc RFC_READ_TEXT
- * @route sql+helper-class: tool HandlerGetData, temporary-class
- * @route helper-class: temporary-class
+ * @route rfc-table+rfc: rfc RFC_READ_TABLE, rfc RFC_READ_TEXT; when the server serves the SQL read nowhere (a release without the data preview): the headers by RFC_READ_TABLE
+ * @route rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included, their title, creation and change unread
+ * @route sql+temporary-class: tool HandlerGetData, temporary-class
+ * @route rfc-table+temporary-class: rfc RFC_READ_TABLE, temporary-class; when the server serves the SQL read nowhere: the headers by RFC_READ_TABLE
+ * @route temporary-class: temporary-class
  * @kind onprem
- * @tables STXH
+ * @tables STXH, SEOCLASS
  * @set compact
  * @group workaround
  */
 
-// ---- the answer ------------------------------------------------------------
+// ---- the tools of this set ---------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-sapscript-texts';
-
-/** The units the result is stored in: one text, each. */
-const UNITS = {
-  texts: {
-    list: true,
-    unit: (text) => \`\${text.object} \${text.name} \${text.id} \${text.language ?? '*'}\`,
-    holds: (text) => \`text \${text.object} \${text.name} \${text.id}\${text.language === undefined ? '' : \`, language \${text.language}\`}: \${text.lines === undefined ? \`missing, \${oneLine(text.missing ?? 'not read')}\` : \`\${text.lines.length} lines\`}\`,
+/** The tools this script calls, by what it does with them: the one place core and compact differ. */
+const TOOLS = {
+  sql: (statement, rows) => ['HandlerGetData', { sql_query: statement, max_rows: rows, detail: 'medium' }],
+  create: (className, pkg, description) => ['HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, final: true }],
+  /** Writes the class's source under a lock it takes and releases (HandlerUpdate takes a lock handle). */
+  write: async (className, source) => {
+    const locked = await call(['HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className }]);
+    const unlock = ['HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: locked.lock_handle }];
+    let failure;
+    try {
+      await call(['HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: locked.lock_handle }]);
+    } catch (error) {
+      failure = error;
+    }
+    try {
+      await call(unlock);
+    } catch (error) {
+      // A failed write is told before a failed release.
+      if (failure === undefined) throw error;
+    }
+    if (failure !== undefined) throw failure;
   },
+  activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
+  run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
+  remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
 };
 
-/**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
- */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
-  };
-}
+/** The SQL read, as the answer names it. */
+const SQL_TOOL = 'HandlerGetData';
 
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
+// ---- calls -----------------------------------------------------------------
 
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
+function textOf(answer) {
+  return answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
 }
 
 /** \`text\` on one line: its line breaks as blanks. */
 function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
+  return String(text).split('\\r').join(' ').split('\\n').join(' ').trim();
 }
+
+/** The words of an error. */
+function wordsOf(error) {
+  return oneLine(error?.message ?? error);
+}
+
+/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
+async function call([tool, input], key) {
+  const answer = await mcp.call(tool, input, { session: key ?? 0 });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
+    return structured.data;
+  }
+  const text = textOf(answer);
+  return text.startsWith('{') ? JSON.parse(text) : { output: text };
+}
+
+// ---- the request ---------------------------------------------------------------
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
 function literalText(text, most) {
@@ -41685,57 +42863,69 @@ for (const [at, each] of (args.texts ?? []).entries()) {
   if (!keys.some((key) => key.object === object && key.name === name && key.id === id && key.language === language)) keys.push({ object, name, id, language });
 }
 if (keys.length === 0) throw new Error('texts must name a text, at least one');
-/** Whether every text is named by its full key: then no header is looked up. */
-const exact = keys.every((key) => key.language !== undefined && !key.name.includes('*'));
 
-/**
- * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
- * tells it. Without the permission no class is created.
- */
+/** Whether a key names one text: its whole key, language included, no pattern. */
+const whole = (key) => key.language !== undefined && !key.name.includes('*');
+
+/** Where and under which name a temporary class may be created: the server's rule (\`mcp.temporaryObjects\`). */
 const temporary = mcp.temporaryObjects;
 
-/** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
-
-/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+/** Whether the run can call \`module\`: an RFC connection, and the module on the operator's allow list. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The module that reads the lines over RFC. */
+const READER = 'RFC_READ_TEXT';
+
+/** How each route is opened, as an unread fact says it. */
+const HOW = {
+  sql: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow STXH)',
+  temporary: 'start the server with --allow-temporary-objects',
+};
+
+/** How the RFC route of \`module\` is opened, as an unread fact says it. */
+function rfcHow(module) {
+  return mcp.rfc.connected ? \`\${module} on the RFC destination's allow list\` : \`an RFC destination with \${module} on its allow list\`;
+}
+
+/** Why the RFC route of \`module\` is closed, in words. */
+function rfcWhy(module) {
+  return mcp.rfc.connected ? \`\${module} is not on the RFC destination's allow list\` : \`the run's connection is no RFC one, so \${module} cannot be called\`;
+}
 
 /** The error of a read with no way here: what it needs, and each way it could take. */
 function lacking(need, ways) {
   return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
 }
 
-// ---- calls -----------------------------------------------------------------
-
-function textOf(answer) {
-  return answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-}
-
-/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
-async function call(tool, input, key) {
-  const answer = await mcp.call(tool, input, { session: key ?? 0 });
-  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
-    return structured.data;
-  }
-  const text = textOf(answer);
-  return text.startsWith('{') ? JSON.parse(text) : { output: text };
-}
+// ---- the SQL read ----------------------------------------------------------------
 
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
-/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+/**
+ * Whether an SQL read's error says the server serves no SQL read at all:
+ * the tool is not in the run's tools, or SAP has no data preview (its
+ * endpoint answers 404, as a release without it does). A read the server
+ * serves and refuses — a table outside the operator's lists, SAP's
+ * authority — is no such answer.
+ */
+function notServed(answer, text) {
+  if (text.includes(\`Tool \${SQL_TOOL} not found\`)) return true;
+  if (!text.startsWith('{')) return false;
+  let error;
+  try {
+    error = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  return error?.status === 404 && String(error?.request?.url ?? '').includes('/datapreview/');
+}
+
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal (\`notServed\` where the server serves no SQL read). */
 function tableOf(answer) {
   const text = textOf(answer);
-  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
-  if (answer.isError) return refused(text);
+  const refused = (words) => ({ refused: oneLine(words) });
+  if (answer.isError) return notServed(answer, text) ? { ...refused(text), notServed: true } : refused(text);
   const structured = answer.structuredContent?.answer;
   if (structured !== undefined && structured.kind !== 'unstructured') {
     return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
@@ -41757,9 +42947,12 @@ async function sqlRows(sql, expected, key, what) {
   let highest;
   let best;
   for (;;) {
-    const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
+    const [tool, input] = TOOLS.sql(sql, rows);
+    const answer = await mcp.call(tool, input, { session: key ?? 0 });
     const table = tableOf(answer);
-    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    if (table.refused !== undefined && best === undefined) {
+      return { refused: \`\${what}: the read was refused: \${table.refused}\`, ...(table.notServed ? { notServed: table.refused } : {}) };
+    }
     const listed = table.rows ?? [];
     const fewer = best !== undefined && listed.length < best.length;
     if (!fewer) best = listed;
@@ -41781,71 +42974,138 @@ function cell(row, name) {
   return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
 }
 
-// ---- the helper class --------------------------------------------------------
+// ---- RFC_READ_TABLE, where the server serves no SQL read --------------------
 
-/** A helper class name that says what it is, unlikely to meet another's: 8 hex digits. */
-function helperName(kind) {
-  let suffix = '';
-  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
+/** The function module that reads a table where the server serves no SQL read. */
+const READ_TABLE = 'RFC_READ_TABLE';
+
+/** The longest line of RFC_READ_TABLE's condition (OPTIONS, RFC_DB_OPT-TEXT). */
+const OPTION_WIDTH = 72;
+
+/** The fields that tell a row of each table from the others: what the parts of a split read are joined on. */
+const ROW_KEYS = { STXH: ['TDOBJECT', 'TDNAME', 'TDID', 'TDSPRAS'] };
+
+/**
+ * A condition as RFC_READ_TABLE's lines: its words, a quoted literal one
+ * word, packed into lines of at most OPTION_WIDTH; undefined where one
+ * word is longer than a line.
+ */
+function optionLines(condition) {
+  const words = [];
+  let word = '';
+  let quoted = false;
+  for (const character of condition) {
+    if (character === "'") quoted = !quoted;
+    if (character === ' ' && !quoted) {
+      if (word !== '') words.push(word);
+      word = '';
+    } else {
+      word += character;
+    }
+  }
+  if (word !== '') words.push(word);
+  const lines = [];
+  let line = '';
+  for (const each of words) {
+    if (each.length > OPTION_WIDTH) return undefined;
+    if (line === '') line = each;
+    else if (line.length + 1 + each.length <= OPTION_WIDTH) line += \` \${each}\`;
+    else {
+      lines.push(line);
+      line = each;
+    }
+  }
+  if (line !== '') lines.push(line);
+  return lines;
+}
+
+/** A row RFC_READ_TABLE answered, cut by its FIELDS (offset and length): a record of field names. */
+function recordOf(wa, fields) {
+  const record = {};
+  for (const field of fields) {
+    const offset = Number(field.OFFSET);
+    record[String(field.FIELDNAME).trim()] = String(wa ?? '').slice(offset, offset + Number(field.LENGTH));
+  }
+  return record;
+}
+
+/** One call of RFC_READ_TABLE: its outputs, or \`thrown\` with what the call rejected with. */
+async function readTableCall(table, fields, options) {
+  try {
+    return {
+      outputs: await mcp.rfcCall(READ_TABLE, {
+        QUERY_TABLE: table,
+        FIELDS: fields.map((field) => ({ FIELDNAME: field })),
+        OPTIONS: options.map((line) => ({ TEXT: line })),
+      }),
+    };
+  } catch (thrown) {
+    return { thrown };
+  }
 }
 
 /**
- * Creates the class \`className\` with \`source\` (written under the lock it
- * takes and releases), activates and runs it, and hands its console output
- * to \`read\`; releases a lock still held and deletes the class at the end,
- * also when a step failed. It answers what \`read\` made of the output and
- * the facts of the class: its name and whether it was deleted, with the
- * words of a deletion that failed. A failed step is an error, which says
- * whether the class was deleted, and names it when it was not.
+ * The rows of \`read.table\` that meet \`read.where\`, its \`read.fields\`, read
+ * with RFC_READ_TABLE, the condition in lines of 72. A row wider than the
+ * module answers (512 characters: it raises DATA_BUFFER_EXCEEDED) is read
+ * in parts, each the row's key and one field, joined on the key; a row a
+ * part lacks (the table changed between the parts) is left out and said
+ * in \`incomplete\`. What it cannot ask or SAP refuses is \`refused\` with the
+ * words.
  */
-async function inHelperClass(className, source, description, read) {
-  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
-  let created = false;
-  let failure;
-  let result;
-  let lockHandle;
-  try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
-    created = true;
-    const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
-    lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
-    lockHandle = undefined;
-    await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
-    result = read(String(ran.output ?? ''));
-  } catch (error) {
-    failure = error;
-  }
-  // A lock still held is released before the class is deleted.
-  if (lockHandle !== undefined) {
-    try {
-      await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
-    } catch {
-      // The delete below says whether the class could go.
+async function rowsByReadTable(read, what) {
+  const options = read.where === undefined ? undefined : optionLines(read.where);
+  if (options === undefined) return { refused: \`\${what}: a word of the condition is longer than a line of \${READ_TABLE} (\${OPTION_WIDTH} characters)\`, how: 'a pattern of fewer characters' };
+  const refusedBy = (thrown) => ({ refused: \`\${what}: \${READ_TABLE} refused the read: \${oneLine(thrown?.message ?? thrown)}\`, how: \`what \${READ_TABLE}'s refusal names, changed in SAP\` });
+  const whole = await readTableCall(read.table, read.fields, options);
+  if (whole.outputs !== undefined) return { rows: (whole.outputs.DATA ?? []).map((row) => recordOf(row.WA, whole.outputs.FIELDS ?? [])) };
+  if (whole.thrown?.key !== 'DATA_BUFFER_EXCEEDED') return refusedBy(whole.thrown);
+  const rowKeys = ROW_KEYS[read.table];
+  const parts = read.fields.filter((field) => !rowKeys.includes(field)).map((field) => [...rowKeys, field]);
+  const joined = new Map();
+  const seen = new Map();
+  for (const part of parts) {
+    const answered = await readTableCall(read.table, part, options);
+    if (answered.outputs === undefined) return refusedBy(answered.thrown);
+    for (const row of answered.outputs.DATA ?? []) {
+      const record = recordOf(row.WA, answered.outputs.FIELDS ?? []);
+      const key = rowKeys.map((field) => record[field].trim()).join('\\n');
+      joined.set(key, { ...(joined.get(key) ?? {}), ...record });
+      seen.set(key, (seen.get(key) ?? 0) + 1);
     }
   }
-  // The class goes, whatever happened above.
-  let deleteFailure;
-  if (created) {
-    try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
-    } catch (error) {
-      deleteFailure = error;
-    }
-  }
-  if (failure !== undefined) {
-    const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
-    throw new Error(\`\${failure?.message ?? failure}\${left}\`);
-  }
-  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+  const complete = [...joined.keys()].filter((key) => seen.get(key) === parts.length);
+  const left = joined.size - complete.length;
+  const rows = complete.map((key) => joined.get(key));
+  if (left === 0) return { rows };
+  return { rows, incomplete: \`\${what}: \${left} \${left === 1 ? 'row was' : 'rows were'} missing from a part of the read, split for \${READ_TABLE}, and \${left === 1 ? 'was' : 'were'} left out: the table changed between the parts\` };
 }
 
-/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
-function deletion(failure) {
-  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
+/** The SQL read's words where the server serves none: then the table is read with RFC_READ_TABLE. */
+let sqlNotServed;
+
+/** The route the table was read by: the SQL read, or RFC_READ_TABLE where the server serves none. */
+const tableRoute = () => (sqlNotServed === undefined ? 'sql' : 'rfc-table');
+
+/**
+ * The rows of one table read: by the SQL read (\`read.sql\`), and where the
+ * server serves none, with RFC_READ_TABLE (\`read.table\`, \`read.fields\`,
+ * \`read.where\`) where the allow list holds it. \`refused\` with the words
+ * where neither reads it, \`how\` saying what opens a route.
+ */
+async function tableRows(read, expected, key, what) {
+  if (sqlNotServed === undefined) {
+    const answered = await sqlRows(read.sql, expected, key, what);
+    if (answered.notServed === undefined) return answered.refused === undefined ? answered : { ...answered, how: HOW.sql };
+    sqlNotServed = answered.notServed;
+  }
+  if (!callable(READ_TABLE)) {
+    return {
+      refused: \`\${what}: the server serves no SQL read (\${sqlNotServed}), and \${rfcWhy(READ_TABLE)}\`,
+      how: mcp.rfc.connected ? \`\${READ_TABLE} on the RFC destination's allow list\` : \`start the server with --enable-data-tools on a release with the data preview, or an RFC destination with \${READ_TABLE} on its allow list\`,
+    };
+  }
+  return rowsByReadTable(read, what);
 }
 
 // ---- the texts -----------------------------------------------------------------
@@ -41881,12 +43141,12 @@ function likePattern(column, value) {
 }
 
 /**
- * The header table's condition, the same in the SQL read and in ABAP SQL,
- * as its parts: joined with blanks it is one condition, and in the helper
- * class each part is a line of its own.
+ * The header table's condition for \`of\`, the same in the SQL read, in
+ * RFC_READ_TABLE and in ABAP SQL, as its parts: joined with blanks it is
+ * one condition, and in the temporary class each part is a line of its own.
  */
-function conditionParts() {
-  return keys.map((key, at) => {
+function conditionParts(of) {
+  return of.map((key, at) => {
     const name = key.name.includes('*') ? likePattern('tdname', key.name) : \`tdname = \${literal(key.name)}\`;
     const language = key.language === undefined ? '' : \` AND tdspras = \${literal(key.language)}\`;
     return \`\${at === 0 ? '' : 'OR '}( tdobject = \${literal(key.object)} AND \${name} AND tdid = \${literal(key.id)}\${language} )\`;
@@ -41898,32 +43158,183 @@ function wanted(text) {
   return keys.some((key) => key.object === text.object && key.id === text.id && (key.language === undefined || key.language === text.language) && matches(key.name, text.name));
 }
 
+/** A text's key as one string: what tells texts apart. */
+const keyOf = (text) => \`\${text.object}\\n\${text.name}\\n\${text.id}\\n\${text.language}\`;
+
+/** A text or a key as the summary names it: OBJECT NAME ID LANGUAGE, * for every language. */
+const named = (text) => \`\${text.object} \${text.name} \${text.id} \${text.language ?? '*'}\`;
+
 /** An ITF line as answered: the paragraph format in two characters, a blank, the text. */
 function itfLine(format, text) {
   return \`\${String(format ?? '').padEnd(2)} \${String(text ?? '')}\`.trimEnd();
 }
 
-/** \`YYYYMMDD\` as \`YYYY-MM-DD\`. */
+/** \`YYYYMMDD\` as \`YYYY-MM-DD\`; nothing for an initial date. */
 function dayOf(date) {
   const day = String(date ?? '').trim();
+  if (day === '' || day === '00000000') return undefined;
   return day.length === 8 ? \`\${day.slice(0, 4)}-\${day.slice(4, 6)}-\${day.slice(6)}\` : day;
+}
+
+/** A text's title, style, form, creation and last change, each where it has one. */
+function headerFacts(title, style, form, createdOn, createdBy, changedOn, changedBy) {
+  const facts = {};
+  const put = (field, value) => {
+    if (value !== undefined && value !== '') facts[field] = value;
+  };
+  put('title', String(title ?? '').trim());
+  put('style', String(style ?? '').trim());
+  put('form', String(form ?? '').trim());
+  put('created_on', dayOf(createdOn));
+  put('created_by', String(createdBy ?? '').trim());
+  put('changed_on', dayOf(changedOn));
+  put('changed_by', String(changedBy ?? '').trim());
+  return facts;
+}
+
+/** The columns of STXH this script reads. */
+const HEADER_COLUMNS = 'tdobject, tdname, tdid, tdspras, tdtitle, tdstyle, tdform, tdfdate, tdfuser, tdldate, tdluser, tdtxtlines';
+
+/** A text from a row of STXH (by the SQL read or RFC_READ_TABLE): its key, its header, and how many lines STXH counts. */
+function textOfRow(row) {
+  const text = { object: cell(row, 'TDOBJECT').trim(), name: cell(row, 'TDNAME'), id: cell(row, 'TDID').trim(), language: cell(row, 'TDSPRAS').trim() };
+  const counted = cell(row, 'TDTXTLINES').trim();
+  return {
+    ...text,
+    header: headerFacts(cell(row, 'TDTITLE'), cell(row, 'TDSTYLE'), cell(row, 'TDFORM'), cell(row, 'TDFDATE'), cell(row, 'TDFUSER'), cell(row, 'TDLDATE'), cell(row, 'TDLUSER')),
+    ...(counted === '' ? {} : { counted: Number(counted) }),
+  };
+}
+
+/**
+ * The lines of each of \`listed\`, read with one call of RFC_READ_TEXT over
+ * the run's RFC conversation: \`lines\` by text key; \`words\` the module's
+ * messages about each text it answered no line of; \`failed\` the words where
+ * the call itself failed.
+ */
+async function linesByRfc(listed) {
+  let outputs;
+  try {
+    outputs = await mcp.rfcCall(READER, {
+      TEXT_LINES: listed.map((text) => ({ TDOBJECT: text.object, TDNAME: text.name, TDID: text.id, TDSPRAS: text.language })),
+    });
+  } catch (thrown) {
+    return { failed: \`\${READER} failed: \${wordsOf(thrown)}\` };
+  }
+  const plain = (value) => String(value ?? '').trim();
+  const lines = new Map();
+  const words = new Map();
+  for (const text of listed) {
+    const found = (outputs.TEXT_LINES ?? [])
+      .filter((line) => plain(line.TDOBJECT) === text.object && String(line.TDNAME ?? '').trimEnd() === text.name && plain(line.TDID) === text.id && plain(line.TDSPRAS) === text.language)
+      .sort((first, second) => Number(plain(first.COUNTER)) - Number(plain(second.COUNTER)));
+    if (found.length > 0) {
+      lines.set(keyOf(text), found.map((line) => itfLine(plain(line.TDFORMAT), String(line.TDLINE ?? ''))));
+      continue;
+    }
+    // The module's messages about this text: those naming it in PARAMETER, and those naming none.
+    const said = (outputs.MESSAGES ?? [])
+      .filter((message) => plain(message.PARAMETER) === '' || String(message.PARAMETER ?? '').trimEnd() === text.name)
+      .map((message) => plain(message.MESSAGE))
+      .filter((message) => message !== '');
+    words.set(keyOf(text), said.length === 0 ? \`\${READER} answered no line of it\` : \`\${READER} answered no line of it: \${said.join('; ')}\`);
+  }
+  return { lines, words };
+}
+
+// ---- the temporary class ------------------------------------------------------------
+
+/** A class name that says what it is, unlikely to meet another's: 8 hex digits. */
+function className(kind) {
+  let suffix = '';
+  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
+}
+
+/**
+ * Creates the class \`name\` with \`source\`, activates and runs it, and
+ * answers its console output; deletes the class at the end, also when a
+ * step failed. It answers \`{ output, helper }\` or \`{ failed, helper }\`,
+ * \`failed\` the words of the failed step and of what became of the class.
+ */
+async function inClass(name, source, description) {
+  let created = false;
+  let createFailed = false;
+  let failure;
+  let output;
+  try {
+    try {
+      await call(TOOLS.create(name, temporary.package, description));
+    } catch (error) {
+      // A create may have written the class and still answered an error: the delete below is tried all the same.
+      createFailed = true;
+      throw error;
+    }
+    created = true;
+    await TOOLS.write(name, source);
+    await call(TOOLS.activate(name));
+    const ran = await call(TOOLS.run(name));
+    output = String(ran.output ?? '');
+  } catch (error) {
+    failure = error;
+  }
+  // The class goes, whatever happened above.
+  let deleteFailure;
+  if (created || createFailed) {
+    try {
+      await call(TOOLS.remove(name));
+    } catch (error) {
+      deleteFailure = error;
+    }
+  }
+  const deleteWords = deleteFailure === undefined ? undefined : created ? wordsOf(deleteFailure) : \`after the failed create: \${wordsOf(deleteFailure)}\`;
+  const helper = created || createFailed ? { class_name: name, ...(deleteWords === undefined ? { deleted: true } : { deleted: false, delete_failed: deleteWords }) } : {};
+  if (failure !== undefined) {
+    const left = deleteWords === undefined ? \`; the temporary class \${name} was deleted\` : \`; the temporary class \${name} could not be deleted: \${deleteWords}\`;
+    return { failed: \`the temporary class failed: \${wordsOf(failure)}\${left}\`, failure: wordsOf(failure), createRefused: createFailed, helper };
+  }
+  return { output, helper };
 }
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RST:';
 
 /**
- * The helper class: the texts \`listed\` (or, with none, those its own SELECT
- * of STXH finds), each read with READ_TEXT and written as
- * \`X<subrc>;<object>;<id>;<language>;<changed on>;<changed by>;<name>\`, its
- * title (\`H\`) and its lines (\`L\`).
+ * The class. Where \`selectFor\` names keys (those no table read gave the
+ * headers of), it selects their rows of STXH and writes each as
+ * \`R<object>;<id>;<language>;<created on>;<created by>;<changed on>;<changed by>;<lines counted>;<name>\`
+ * and its title (\`T\`); with \`linesOfRows\`, it reads each row STXH counts a
+ * line of with READ_TEXT too, but those \`done\` names (their lines read
+ * before). It reads the texts \`listed\` with READ_TEXT.
+ * Each text READ_TEXT reads is written as
+ * \`X<subrc>;<object>;<id>;<language>;<created on>;<created by>;<changed on>;<changed by>;<name>\`,
+ * its title (\`H\`) and its lines (\`L\`).
  */
-function helperSource(className, listed) {
-  const lower = className.toLowerCase();
-  const fill =
-    listed === undefined
-      ? ['    SELECT tdobject, tdname, tdid, tdspras FROM stxh', '      WHERE', ...conditionParts().map((part) => \`        \${part}\`), '      INTO CORRESPONDING FIELDS OF TABLE @texts.']
-      : listed.map((text) => \`    APPEND VALUE #( tdobject = \${literal(text.object)} tdid = \${literal(text.id)} tdspras = \${literal(text.language)}\\n      tdname = \${literal(text.name)} ) TO texts.\`);
+function classSource(name, { listed, selectFor, linesOfRows, done = [] }) {
+  const lower = name.toLowerCase();
+  const appendTo = (table) => (text) => \`    APPEND VALUE #( tdobject = \${literal(text.object)} tdid = \${literal(text.id)} tdspras = \${literal(text.language)}\\n      tdname = \${literal(text.name)} ) TO \${table}.\`;
+  const append = [...listed.map(appendTo('texts')), ...done.map(appendTo('done'))];
+  const select =
+    selectFor.length === 0
+      ? []
+      : [
+          '    SELECT * FROM stxh',
+          '      WHERE',
+          ...conditionParts(selectFor).map((part) => \`        \${part}\`),
+          '      INTO TABLE @rows.',
+          '    LOOP AT rows INTO row.',
+          \`      out->write( |\${MARK}R{ row-tdobject };{ row-tdid };{ row-tdspras };{ row-tdfdate };{ row-tdfuser };{ row-tdldate };{ row-tdluser };{ row-tdstyle };{ row-tdform };{ row-tdtxtlines };{ row-tdname }| ).\`,
+          \`      out->write( |\${MARK}T{ row-tdtitle }| ).\`,
+          ...(linesOfRows
+            ? [
+                '      IF row-tdtxtlines <> 0 AND NOT line_exists( done[ tdobject = row-tdobject tdname = row-tdname tdid = row-tdid tdspras = row-tdspras ] )',
+                '          AND NOT line_exists( texts[ tdobject = row-tdobject tdname = row-tdname tdid = row-tdid tdspras = row-tdspras ] ).',
+                '        APPEND row TO texts.',
+                '      ENDIF.',
+              ]
+            : []),
+          '    ENDLOOP.',
+        ];
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -41932,12 +43343,16 @@ function helperSource(className, listed) {
     '',
     \`CLASS \${lower} IMPLEMENTATION.\`,
     '  METHOD if_oo_adt_classrun~main.',
+    '    DATA rows TYPE STANDARD TABLE OF stxh WITH DEFAULT KEY.',
+    '    DATA row TYPE stxh.',
     '    DATA texts TYPE STANDARD TABLE OF stxh WITH DEFAULT KEY.',
+    '    DATA done TYPE STANDARD TABLE OF stxh WITH DEFAULT KEY.',
     '    DATA text TYPE stxh.',
     '    DATA header TYPE thead.',
     '    DATA lines TYPE STANDARD TABLE OF tline WITH DEFAULT KEY.',
     '    DATA line TYPE tline.',
-    ...fill,
+    ...append,
+    ...select,
     '    LOOP AT texts INTO text.',
     '      CLEAR: header, lines.',
     "      CALL FUNCTION 'READ_TEXT'",
@@ -41946,7 +43361,7 @@ function helperSource(className, listed) {
     '        TABLES lines = lines',
     '        EXCEPTIONS id = 1 language = 2 name = 3 not_found = 4 object = 5 reference_check = 6',
     '                   wrong_access_to_archive = 7 OTHERS = 8.',
-    \`      out->write( |\${MARK}X{ sy-subrc };{ text-tdobject };{ text-tdid };{ text-tdspras };{ header-tdldate };{ header-tdluser };{ text-tdname }| ).\`,
+    \`      out->write( |\${MARK}X{ sy-subrc };{ text-tdobject };{ text-tdid };{ text-tdspras };{ header-tdfdate };{ header-tdfuser };{ header-tdldate };{ header-tdluser };{ text-tdname }| ).\`,
     \`      out->write( |\${MARK}H{ header-tdtitle }| ).\`,
     '      LOOP AT lines INTO line.',
     \`        out->write( |\${MARK}L{ line-tdformat WIDTH = 2 }{ line-tdline }| ).\`,
@@ -41970,674 +43385,14 @@ const REFUSALS = {
   8: 'READ_TEXT failed',
 };
 
-/** The texts the class wrote, in its order; no end mark is an error. */
-function readOutput(output) {
-  const texts = [];
-  let current;
-  let ended = false;
-  for (const raw of output.split('\\n')) {
-    const at = raw.indexOf(MARK);
-    if (at === -1) continue;
-    const rest = raw.slice(at + MARK.length);
-    if (rest.startsWith('END')) {
-      ended = true;
-    } else if (rest.startsWith('X')) {
-      const fields = rest.slice(1).split(';');
-      const text = (at) => String(fields[at] ?? '').trim();
-      const key = { object: text(1), name: fields.slice(6).join(';').trimEnd(), id: text(2), language: text(3) };
-      if (text(0) === '0') {
-        current = { ...key, lines: [] };
-        if (text(4) !== '' && text(4) !== '00000000') current.changed_on = dayOf(text(4));
-        if (text(5) !== '') current.changed_by = text(5);
-      } else {
-        current = { ...key, missing: REFUSALS[Number(text(0))] ?? \`READ_TEXT answered sy-subrc \${text(0)}\` };
-      }
-      texts.push(current);
-    } else if (rest.startsWith('H') && current?.lines !== undefined) {
-      const title = rest.slice(1).trimEnd();
-      if (title !== '') current.title = title;
-    } else if (rest.startsWith('L') && current?.lines !== undefined) {
-      current.lines.push(itfLine(rest.slice(1, 3).trimEnd(), rest.slice(3)));
-    }
-  }
-  if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  // The keys of the answer in a fixed order: the title and change after the key.
-  return texts.map((text) => {
-    if (text.lines === undefined) return text;
-    const { lines, ...head } = text;
-    return { ...head, lines };
-  });
-}
-
-/** The module that reads texts over RFC where allowed: lines only, no header. */
-const READER = 'RFC_READ_TEXT';
-
 /**
- * The texts \`listed\`, each with its lines, read with one call of the module
- * over the run's RFC conversation; a text it answers no line of is missing,
- * with the module's message where it sent one.
- */
-async function textsByRfc(listed) {
-  const outputs = await mcp.rfcCall(READER, {
-    TEXT_LINES: listed.map((text) => ({ TDOBJECT: text.object, TDNAME: text.name, TDID: text.id, TDSPRAS: text.language })),
-  });
-  const plain = (value) => String(value ?? '').trim();
-  return listed.map((text) => {
-    // The module's messages about this text: those naming it in PARAMETER, and those naming none.
-    const words = (outputs.MESSAGES ?? [])
-      .filter((message) => plain(message.PARAMETER) === '' || String(message.PARAMETER ?? '').trimEnd() === text.name)
-      .map((message) => plain(message.MESSAGE))
-      .filter((message) => message !== '');
-    const lines = (outputs.TEXT_LINES ?? [])
-      .filter((line) => plain(line.TDOBJECT) === text.object && String(line.TDNAME ?? '').trimEnd() === text.name && plain(line.TDID) === text.id && plain(line.TDSPRAS) === text.language)
-      .sort((first, second) => Number(plain(first.COUNTER)) - Number(plain(second.COUNTER)));
-    if (lines.length === 0) return { ...text, missing: words.length === 0 ? \`\${READER} answered no line of it\` : \`\${READER} answered no line of it: \${words.join('; ')}\` };
-    return { ...text, lines: lines.map((line) => itfLine(plain(line.TDFORMAT), String(line.TDLINE ?? ''))) };
-  });
-}
-
-/** The texts found, and each text asked for by its full key that was not found, as missing. */
-function withMissing(texts, incomplete) {
-  const absent = keys
-    .filter((key) => key.language !== undefined && !key.name.includes('*'))
-    .filter((key) => !texts.some((text) => text.object === key.object && text.name === key.name && text.id === key.id && text.language === key.language))
-    .map((key) => ({ ...key, missing: incomplete === undefined ? 'no such text' : \`not found, but \${incomplete}\` }));
-  return [...texts, ...absent];
-}
-
-if (exact && callable(READER)) return stored({ texts: await textsByRfc(keys), route: 'rfc' });
-if (exact) {
-  if (!temporary.allowed) throw lacking('the texts', [\`\${READER} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
-  const className = helperName('RST');
-  const { result: texts, helper } = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
-  return stored({ texts, route: 'helper-class', ...helper });
-}
-const read = await sqlRows(\`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE \${conditionParts().join(' ')}\`, keys.length, 0, 'the text headers (STXH)');
-const className = helperName('RST');
-if (read.refused !== undefined) {
-  if (!temporary.allowed) throw lacking('the text headers (STXH)', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);
-  const { result: texts, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
-  return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', ...helper });
-}
-const short = read.incomplete === undefined ? {} : { incomplete: [read.incomplete] };
-const listed = read.rows
-  .map((row) => ({ object: cell(row, 'TDOBJECT'), name: cell(row, 'TDNAME'), id: cell(row, 'TDID'), language: cell(row, 'TDSPRAS') }))
-  .filter(wanted);
-if (listed.length === 0) return stored({ texts: withMissing([], read.incomplete), route: 'sql', ...short });
-if (callable(READER)) return stored({ texts: withMissing(await textsByRfc(listed), read.incomplete), route: 'sql+rfc', ...short });
-if (!temporary.allowed) throw lacking('the texts', [\`\${READER} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
-const { result: texts, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
-return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-class', ...short, ...helper });
-`,
-  },
-  {
-    group: 'workaround',
-    set: 'compact',
-    name: 'read-screens',
-    code: `/**
- * @script read-screens
- * @description Reads the screens of programs, which ADT does not serve: their list, titles and
- * field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.
- * @input {
- *   "type": "object",
- *   "description": "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
- *   "properties": {
- *     "programs": {"type": "array", "items": {"type": "string"}, "description": "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
- *     "screens": {"type": "array", "items": {"type": "string"}, "description": "The screen numbers to read of each program, up to four digits each (absent: every screen of each program)."}
- *   },
- *   "required": ["programs"]
- * }
- * @output {
- *   "type": "object",
- *   "description": "The result, JSON { screens: [{ program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }], absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }: each screen with its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the helper class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, as the module gives them; their texts in the logon language) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read; absent names each program, or program and screen, asked for with no screen found; gaps names what was not read for every screen and what it needs; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each screen a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class, absent, gaps) are answered beside.",
- *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "gaps": {"type": "array"},
- *     "route": {"type": "string"},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"}
- *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored"]
- * }
- * @purpose Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
- * @calls [HandlerGetData]
- * @calls WriteResource
- * @route sql+helper-class: tool HandlerGetData, temporary-class
- * @route sql: tool HandlerGetData
- * @route helper-class: temporary-class
- * @kind onprem
- * @tables D020S, D020T, D021T
- * @set compact
- * @group workaround
- */
-
-// ---- the answer ------------------------------------------------------------
-
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-screens';
-
-/** The units the result is stored in: one screen, each. */
-const UNITS = {
-  screens: {
-    list: true,
-    unit: (screen) => \`\${screen.program} \${screen.screen}\`,
-    holds: (screen) =>
-      \`screen \${screen.screen} of \${screen.program}: \${Object.keys(screen.field_texts).length} field texts\${screen.fields === undefined ? '' : \`, \${screen.fields.length} fields, \${screen.flow_logic.length} flow logic lines\`}\${screen.unread === undefined ? '' : \`, not read: \${oneLine(screen.unread)}\`}\`,
-  },
-};
-
-
-/**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
- */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
-  };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
-}
-
-
-/** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, at most \`most\`, and is not empty. */
-function plainName(text, most) {
-  if (text === '' || text.length > most) return false;
-  for (const character of text) {
-    const letter = character >= 'A' && character <= 'Z';
-    const digit = character >= '0' && character <= '9';
-    if (!letter && !digit && character !== '_' && character !== '/') return false;
-  }
-  return true;
-}
-
-/** Whether \`text\` holds only digits, one to four. */
-function screenNumber(text) {
-  if (text === '' || text.length > 4) return false;
-  for (const character of text) {
-    if (character < '0' || character > '9') return false;
-  }
-  return true;
-}
-
-const programs = [];
-for (const [at, each] of (args.programs ?? []).entries()) {
-  const name = String(each ?? '').trim().toUpperCase();
-  if (!plainName(name, 40)) throw new Error(\`programs[\${at}] must be a program name: letters, digits, _ and /, at most 40\`);
-  // A program asked for twice is read once.
-  if (!programs.includes(name)) programs.push(name);
-}
-if (programs.length === 0) throw new Error('programs must name a program, at least one');
-const numbers = [];
-for (const [at, each] of (args.screens ?? []).entries()) {
-  const number = String(each ?? '').trim();
-  if (!screenNumber(number)) throw new Error(\`screens[\${at}] must be a screen number: one to four digits\`);
-  const padded = number.padStart(4, '0');
-  if (!numbers.includes(padded)) numbers.push(padded);
-}
-
-/**
- * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
- * tells it. Without the permission no class is created.
- */
-const temporary = mcp.temporaryObjects;
-
-/** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
-
-/** The error of a read with no way here: what it needs, and each way it could take. */
-function lacking(need, ways) {
-  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
-}
-
-/** The run's bound of calls in flight: the session keys its reads spread over. */
-const parallel = mcp.parallelCalls;
-
-// ---- calls -----------------------------------------------------------------
-
-function textOf(answer) {
-  return answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-}
-
-/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
-async function call(tool, input, key) {
-  const answer = await mcp.call(tool, input, { session: key ?? 0 });
-  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
-    return structured.data;
-  }
-  const text = textOf(answer);
-  return text.startsWith('{') ? JSON.parse(text) : { output: text };
-}
-
-/** The largest row count SAP's SQL read accepts. */
-const MOST_ROWS = 2147483646;
-
-/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
-function tableOf(answer) {
-  const text = textOf(answer);
-  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
-  if (answer.isError) return refused(text);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
-  }
-  return text.startsWith('{') ? JSON.parse(text) : refused(text);
-}
-
-/**
- * The rows of an SQL read, or \`refused\` with the words where the server
- * serves no SQL read or its first answer is an error. It asks for \`expected\`
- * rows and, when there are more than came, reads once more for all of them.
- * What came is kept: a later read that is refused or brings fewer rows
- * takes nothing away, and a count SAP gave holds whatever a later read
- * counts. The rows are all there are only when a read shows it; where none
- * does, \`incomplete\` says so, \`what\` naming what was read.
- */
-async function sqlRows(sql, expected, key, what) {
-  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
-  let highest;
-  let best;
-  for (;;) {
-    const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    const table = tableOf(answer);
-    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
-    const listed = table.rows ?? [];
-    const fewer = best !== undefined && listed.length < best.length;
-    if (!fewer) best = listed;
-    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
-    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
-    if (shown || highest === best.length) return { rows: best };
-    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (table.refused !== undefined || fewer || all <= rows) {
-      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
-      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
-      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
-    }
-    rows = all;
-  }
-}
-
-/** A field of an SQL row, as text without its trailing blanks. */
-function cell(row, name) {
-  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
-}
-
-// ---- the helper class --------------------------------------------------------
-
-/** A helper class name that says what it is, unlikely to meet another's: 8 hex digits. */
-function helperName(kind) {
-  let suffix = '';
-  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
-}
-
-/**
- * Creates the class \`className\` with \`source\` (written under the lock it
- * takes and releases), activates and runs it, and hands its console output
- * to \`read\`; releases a lock still held and deletes the class at the end,
- * also when a step failed. It answers what \`read\` made of the output and
- * the facts of the class: its name and whether it was deleted, with the
- * words of a deletion that failed. A failed step is an error, which says
- * whether the class was deleted, and names it when it was not.
- */
-async function inHelperClass(className, source, description, read) {
-  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
-  let created = false;
-  let failure;
-  let result;
-  let lockHandle;
-  try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
-    created = true;
-    const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
-    lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
-    lockHandle = undefined;
-    await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
-    result = read(String(ran.output ?? ''));
-  } catch (error) {
-    failure = error;
-  }
-  // A lock still held is released before the class is deleted.
-  if (lockHandle !== undefined) {
-    try {
-      await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
-    } catch {
-      // The delete below says whether the class could go.
-    }
-  }
-  // The class goes, whatever happened above.
-  let deleteFailure;
-  if (created) {
-    try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
-    } catch (error) {
-      deleteFailure = error;
-    }
-  }
-  if (failure !== undefined) {
-    const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
-    throw new Error(\`\${failure?.message ?? failure}\${left}\`);
-  }
-  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
-}
-
-/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
-function deletion(failure) {
-  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
-}
-
-// ---- the screens -----------------------------------------------------------------
-
-/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
-const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
-
-/** A list of values as SQL writes it, in pieces of a line each. */
-function listParts(values) {
-  return values.map((value, at) => \`\${literal(value)}\${at === values.length - 1 ? '' : ','}\`);
-}
-
-/**
- * The condition on the screen tables, the same in the SQL read and in ABAP
- * SQL, as its parts (each a line of its own in the helper class): the
- * programs, and the screen numbers where some are asked for; \`column\` is
- * the table's column of the screen number.
- */
-function conditionParts(column) {
-  const parts = ['prog IN (', ...listParts(programs), ')'];
-  return numbers.length === 0 ? parts : [...parts, \`AND \${column} IN (\`, ...listParts(numbers), ')'];
-}
-
-const LIST = 'SELECT prog, dnum, type FROM d020s';
-const TITLES = 'SELECT prog, dynr, lang, dtxt FROM d020t';
-const TEXTS = 'SELECT prog, dynr, lang, fldn, dtxt FROM d021t';
-
-/** RPY_DYNPRO_READ's exceptions, by sy-subrc. */
-const REFUSALS = {
-  1: 'RPY_DYNPRO_READ cancelled the read',
-  2: 'RPY_DYNPRO_READ found no such screen',
-  3: 'RPY_DYNPRO_READ refused it: no authorization',
-  4: 'RPY_DYNPRO_READ failed',
-};
-
-/** What the screens need where they were read without the helper class. */
-const HELPER_GAP = \`the header, containers, fields and flow logic of each screen: RPY_DYNPRO_READ is called inside \${HELPER_WAY}\`;
-
-/** A read's rows by the key of a screen (\`<program> <screen>\`), in the order they came. */
-function byScreen(rows, column) {
-  const grouped = new Map();
-  for (const row of rows) {
-    const key = \`\${cell(row, 'PROG')} \${cell(row, column)}\`;
-    if (!grouped.has(key)) grouped.set(key, []);
-    grouped.get(key).push(row);
-  }
-  return grouped;
-}
-
-/**
- * The screens as answered, from the list rows (D020S), the title rows
- * (D020T) and the field text rows (D021T), and where the helper class read
- * them, its screens by their key; ordered by program as asked, then by
- * screen number.
- */
-function screensOf(listed, titleRows, textRows, read) {
-  const titles = byScreen(titleRows, 'DYNR');
-  const texts = byScreen(textRows, 'DYNR');
-  const screens = listed.map((row) => {
-    const program = cell(row, 'PROG');
-    const screen = cell(row, 'DNUM');
-    const key = \`\${program} \${screen}\`;
-    const answer = { program, screen, type: cell(row, 'TYPE'), titles: {}, field_texts: {} };
-    for (const title of titles.get(key) ?? []) answer.titles[cell(title, 'LANG')] = cell(title, 'DTXT');
-    const fieldTexts = [...(texts.get(key) ?? [])].sort((first, second) => cell(first, 'FLDN').localeCompare(cell(second, 'FLDN')));
-    for (const text of fieldTexts) {
-      const field = cell(text, 'FLDN');
-      if (answer.field_texts[field] === undefined) answer.field_texts[field] = {};
-      answer.field_texts[field][cell(text, 'LANG')] = cell(text, 'DTXT');
-    }
-    const found = read?.get(key);
-    if (found === undefined) return answer;
-    if (found.unread !== undefined) return { ...answer, unread: found.unread };
-    const header = { ...(found.header ?? {}) };
-    delete header.program;
-    delete header.screen;
-    return {
-      ...answer,
-      // D020S may hold no type: the header's is the screen's.
-      type: answer.type === '' ? String(header.type ?? '') : answer.type,
-      header,
-      containers: found.containers,
-      fields: found.fields,
-      flow_logic: found.flow,
-      ...(found.params.length === 0 ? {} : { params: found.params }),
-    };
-  });
-  const rank = (program) => programs.indexOf(program);
-  return screens.sort((first, second) => rank(first.program) - rank(second.program) || first.screen.localeCompare(second.screen));
-}
-
-/** Each program, or program and screen number, asked for with no screen among \`screens\`. */
-function absentOf(screens) {
-  const absent = [];
-  for (const program of programs) {
-    const found = screens.filter((screen) => screen.program === program);
-    if (found.length === 0) absent.push(program);
-    else for (const number of numbers) if (!found.some((screen) => screen.screen === number)) absent.push(\`\${program} \${number}\`);
-  }
-  return absent.length === 0 ? {} : { absent };
-}
-
-/** The marker before each line the class writes: lines are told from the run's own text by it. */
-const MARK = 'RSC:';
-
-/**
- * The helper class: RPY_DYNPRO_READ for each screen of \`listed\` (or, with
- * none, of its own SELECT of D020S, written with the titles of D020T as
- * \`T\` and the field texts of D021T as \`X\`), each screen written as
- * \`S<subrc>;<program>;<screen>;<type>\`, then its header (\`H\`), containers
- * (\`C\`), fields (\`F\`) and params (\`P\`), each a row whose elementary
- * components that hold a value follow as \`V<NAME>=<value>\`, and its flow
- * logic, a source line each (\`L\`).
- */
-function helperSource(className, listed) {
-  const lower = className.toLowerCase();
-  const where = (column) => conditionParts(column).map((part) => \`        \${part}\`);
-  const fill =
-    listed === undefined
-      ? [
-          \`    \${LIST}\`,
-          '      WHERE',
-          ...where('dnum'),
-          '      INTO CORRESPONDING FIELDS OF TABLE @screens.',
-          \`    \${TITLES}\`,
-          '      WHERE',
-          ...where('dynr'),
-          '      INTO TABLE @DATA(titles).',
-          '    LOOP AT titles INTO DATA(title).',
-          \`      out->write( |\${MARK}T{ title-prog };{ title-dynr };{ title-lang };{ title-dtxt }| ).\`,
-          '    ENDLOOP.',
-          \`    \${TEXTS}\`,
-          '      WHERE',
-          ...where('dynr'),
-          '      INTO TABLE @DATA(texts).',
-          '    LOOP AT texts INTO DATA(text).',
-          \`      out->write( |\${MARK}X{ text-prog };{ text-dynr };{ text-lang };{ text-fldn };{ text-dtxt }| ).\`,
-          '    ENDLOOP.',
-        ]
-      : listed.map((screen) => \`    APPEND VALUE #( prog = \${literal(screen.program)} dnum = \${literal(screen.screen)} ) TO screens.\`);
-  return [
-    \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
-    '  PUBLIC SECTION.',
-    '    INTERFACES if_oo_adt_classrun.',
-    '  PRIVATE SECTION.',
-    '    METHODS dump IMPORTING tag TYPE string row TYPE any out TYPE REF TO if_oo_adt_classrun_out.',
-    'ENDCLASS.',
-    '',
-    \`CLASS \${lower} IMPLEMENTATION.\`,
-    '  METHOD dump.',
-    \`    out->write( |\${MARK}{ tag }| ).\`,
-    '    DATA(description) = CAST cl_abap_structdescr( cl_abap_typedescr=>describe_by_data( row ) ).',
-    '    LOOP AT description->components INTO DATA(component).',
-    '      ASSIGN COMPONENT component-name OF STRUCTURE row TO FIELD-SYMBOL(<value>).',
-    '      IF sy-subrc = 0 AND <value> IS NOT INITIAL',
-    '         AND cl_abap_typedescr=>describe_by_data( <value> )->kind = cl_abap_typedescr=>kind_elem.',
-    \`        out->write( |\${MARK}V{ component-name }={ <value> }| ).\`,
-    '      ENDIF.',
-    '    ENDLOOP.',
-    '  ENDMETHOD.',
-    '',
-    '  METHOD if_oo_adt_classrun~main.',
-    '    DATA screens TYPE STANDARD TABLE OF d020s WITH DEFAULT KEY.',
-    '    DATA header TYPE rpy_dyhead.',
-    '    DATA containers TYPE dycatt_tab.',
-    '    DATA fields TYPE dyfatc_tab.',
-    '    DATA flow TYPE STANDARD TABLE OF rpy_dyflow WITH DEFAULT KEY.',
-    '    DATA params TYPE STANDARD TABLE OF rpy_dypara WITH DEFAULT KEY.',
-    ...fill,
-    '    LOOP AT screens INTO DATA(screen).',
-    '      CLEAR: header, containers, fields, flow, params.',
-    "      CALL FUNCTION 'RPY_DYNPRO_READ'",
-    '        EXPORTING progname = screen-prog dynnr = screen-dnum',
-    '        IMPORTING header = header',
-    '        TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
-    '        EXCEPTIONS cancelled = 1 not_found = 2 permission_error = 3 OTHERS = 4.',
-    '      DATA(subrc) = sy-subrc.',
-    \`      out->write( |\${MARK}S{ subrc };{ screen-prog };{ screen-dnum };{ screen-type }| ).\`,
-    '      IF subrc = 0.',
-    '        dump( tag = \`H\` row = header out = out ).',
-    '        LOOP AT containers INTO DATA(container).',
-    '          dump( tag = \`C\` row = container out = out ).',
-    '        ENDLOOP.',
-    '        LOOP AT fields INTO DATA(field).',
-    '          dump( tag = \`F\` row = field out = out ).',
-    '        ENDLOOP.',
-    '        LOOP AT flow INTO DATA(line).',
-    \`          out->write( |\${MARK}L{ line-line }| ).\`,
-    '        ENDLOOP.',
-    '        LOOP AT params INTO DATA(param).',
-    '          dump( tag = \`P\` row = param out = out ).',
-    '        ENDLOOP.',
-    '      ENDIF.',
-    '    ENDLOOP.',
-    \`    out->write( |\${MARK}END| ).\`,
-    '  ENDMETHOD.',
-    'ENDCLASS.',
-  ].join('\\n');
-}
-
-/**
- * What the class wrote: its screens by their key (\`<program> <screen>\`),
- * each \`{ header, containers, fields, flow, params }\` or \`{ unread }\`; the
- * list rows of the screens (D020S); and, where it selected them, the title
- * and field text rows. No end mark is an error.
+ * What the class wrote: \`rows\`, the rows of STXH it selected, each a record
+ * as the table reads give one; \`texts\`, those READ_TEXT read, in its order,
+ * each \`{ object, name, id, language, lines }\` or \`{ …, refused }\`. No end
+ * mark is an error.
  */
 function readOutput(output) {
-  const read = new Map();
-  const listed = [];
-  const titles = [];
+  const rows = [];
   const texts = [];
   let current;
   let row;
@@ -42646,77 +43401,516 @@ function readOutput(output) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
     const rest = raw.slice(at + MARK.length);
-    const tag = rest.slice(0, 1);
-    const fields = rest.slice(1).split(';');
-    const from = (first) => fields.slice(first).join(';').trimEnd();
-    const field = (index) => String(fields[index] ?? '').trim();
-    const reading = current !== undefined && current.unread === undefined;
     if (rest.startsWith('END')) {
       ended = true;
-    } else if (tag === 'S') {
-      const subrc = field(0);
-      listed.push({ PROG: field(1), DNUM: field(2), TYPE: from(3) });
-      current = subrc === '0' ? { containers: [], fields: [], flow: [], params: [] } : { unread: \`the header, containers, fields and flow logic: \${REFUSALS[Number(subrc)] ?? \`RPY_DYNPRO_READ answered sy-subrc \${subrc}\`}\` };
-      read.set(\`\${field(1)} \${field(2)}\`, current);
-      row = undefined;
-    } else if (tag === 'H' && reading) {
-      row = {};
-      current.header = row;
-    } else if ((tag === 'C' || tag === 'F' || tag === 'P') && reading) {
-      row = {};
-      if (tag === 'C') current.containers.push(row);
-      else if (tag === 'F') current.fields.push(row);
-      else current.params.push(row);
-    } else if (tag === 'V' && row !== undefined) {
-      const named = rest.slice(1);
-      const equals = named.indexOf('=');
-      if (equals > 0) row[named.slice(0, equals).toLowerCase()] = named.slice(equals + 1).trimEnd();
-    } else if (tag === 'L' && reading) {
-      current.flow.push(rest.slice(1).trimEnd());
-    } else if (tag === 'T') {
-      titles.push({ PROG: field(0), DYNR: field(1), LANG: field(2), DTXT: from(3) });
-    } else if (tag === 'X') {
-      texts.push({ PROG: field(0), DYNR: field(1), LANG: field(2), FLDN: field(3), DTXT: from(4) });
+    } else if (rest.startsWith('R')) {
+      const fields = rest.slice(1).split(';');
+      const field = (index) => String(fields[index] ?? '');
+      row = {
+        TDOBJECT: field(0),
+        TDID: field(1),
+        TDSPRAS: field(2),
+        TDFDATE: field(3),
+        TDFUSER: field(4),
+        TDLDATE: field(5),
+        TDLUSER: field(6),
+        TDSTYLE: field(7),
+        TDFORM: field(8),
+        TDTXTLINES: field(9),
+        TDNAME: fields.slice(10).join(';').trimEnd(),
+        TDTITLE: '',
+      };
+      rows.push(row);
+    } else if (rest.startsWith('T') && row !== undefined) {
+      row.TDTITLE = rest.slice(1);
+    } else if (rest.startsWith('X')) {
+      const fields = rest.slice(1).split(';');
+      const field = (index) => String(fields[index] ?? '').trim();
+      const key = { object: field(1), name: fields.slice(8).join(';').trimEnd(), id: field(2), language: field(3) };
+      current = field(0) === '0' ? { ...key, lines: [] } : { ...key, refused: REFUSALS[Number(field(0))] ?? \`READ_TEXT answered sy-subrc \${field(0)}\` };
+      texts.push(current);
+    } else if (rest.startsWith('L') && current?.lines !== undefined) {
+      current.lines.push(itfLine(rest.slice(1, 3).trimEnd(), rest.slice(3)));
     }
   }
-  if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return { read, listed, titles, texts };
+  if (!ended) throw new Error('the temporary class wrote no end mark: its output is incomplete');
+  return { rows, texts };
 }
 
-/** The screens by SQL: the list, the titles and the field texts side by side; undefined where the server reads no SQL. */
-async function bySql() {
-  const where = (column) => conditionParts(column).join(' ');
-  const per = programs.length * Math.max(numbers.length, 20);
-  const [listed, titles, texts] = await Promise.all([
-    sqlRows(\`\${LIST} WHERE \${where('dnum')}\`, per, 0, 'the screens (D020S)'),
-    sqlRows(\`\${TITLES} WHERE \${where('dynr')}\`, per * 2, 1 % parallel, 'the screen titles (D020T)'),
-    sqlRows(\`\${TEXTS} WHERE \${where('dynr')}\`, per * 20, 2 % parallel, 'the field texts (D021T)'),
-  ]);
-  if (listed.refused !== undefined) return undefined;
-  const gaps = [titles.refused, texts.refused].filter((each) => each !== undefined);
-  const incomplete = [listed.incomplete, titles.incomplete, texts.incomplete].filter((each) => each !== undefined);
-  return { listed: listed.rows, titles: titles.rows ?? [], texts: texts.rows ?? [], gaps, incomplete, whole: listed.incomplete === undefined };
+// ---- a form's layout ---------------------------------------------------------------
+
+/**
+ * The clauses of a control command (\`/:\`): split at each \`;\` outside
+ * quotes, each clause its words; a quoted word is its text, quotes taken
+ * away (what follows a closing quote joins it: \`'0.5'CM\` is \`0.5CM\`).
+ */
+function clausesOf(command) {
+  const clauses = [];
+  let words = [];
+  let word = '';
+  let quoted = false;
+  let inQuote = false;
+  const endWord = () => {
+    if (word !== '' || quoted) words.push(word);
+    word = '';
+    quoted = false;
+  };
+  const endClause = () => {
+    endWord();
+    if (words.length > 0) clauses.push(words);
+    words = [];
+  };
+  for (const char of command) {
+    if (inQuote) {
+      if (char === "'") inQuote = false;
+      else word += char;
+    } else if (char === "'") {
+      inQuote = true;
+      quoted = true;
+    } else if (char === ';') {
+      endClause();
+    } else if (char === ' ' || char === '\\t') {
+      endWord();
+    } else {
+      word += char;
+    }
+  }
+  endClause();
+  return clauses;
 }
 
-const className = helperName('RSC');
-const description = 'Temporary: reads screens';
-const sql = await bySql();
-if (sql === undefined) {
-  if (!temporary.allowed) throw lacking('the screens (D020S)', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);
-  const { result, helper } = await inHelperClass(className, helperSource(className, undefined), description, readOutput);
-  const screens = screensOf(result.listed, result.titles, result.texts, result.read);
-  return stored({ screens, ...absentOf(screens), route: 'helper-class', ...helper });
+/** The units a measure of a form's layout is given in. */
+const UNITS = ['CM', 'MM', 'IN', 'PT', 'TW', 'CH', 'LN'];
+
+/** \`words\` as measures: each a number with the unit that follows it, where one does. */
+function measuresOf(words) {
+  const measures = [];
+  for (let at = 0; at < words.length; at += 1) {
+    const unit = words[at + 1];
+    if (unit !== undefined && UNITS.includes(unit)) {
+      measures.push(\`\${words[at]} \${unit}\`);
+      at += 1;
+    } else {
+      measures.push(words[at]);
+    }
+  }
+  return measures;
 }
-const short = sql.incomplete.length === 0 ? {} : { incomplete: sql.incomplete };
-const listed = screensOf(sql.listed, sql.titles, sql.texts, undefined);
-const absent = sql.whole ? absentOf(listed) : {};
-if (listed.length === 0 || !temporary.allowed) {
-  const gaps = [...sql.gaps, ...(listed.length === 0 ? [] : [HELPER_GAP])];
-  return stored({ screens: listed, ...absent, ...(gaps.length === 0 ? {} : { gaps }), route: 'sql', ...short });
+
+/** \`entry\` without the fields that have no value. */
+function given(entry) {
+  const kept = {};
+  for (const [field, value] of Object.entries(entry)) if (value !== undefined) kept[field] = value;
+  return kept;
 }
-const { result, helper } = await inHelperClass(className, helperSource(className, listed), description, readOutput);
-const screens = screensOf(sql.listed, sql.titles, sql.texts, result.read);
-return stored({ screens, ...absent, ...(sql.gaps.length === 0 ? {} : { gaps: sql.gaps }), route: 'sql+helper-class', ...short, ...helper });
+
+/**
+ * A form's pages and windows, read from the control commands (\`/:\`) of its
+ * lines: \`windows\`, each \`{ name, type?, paragraph?, description? }\`
+ * (\`WINDOW <name> TYPE …; PARAGRAPH …; TEXT '…'\`; the window MAIN is of
+ * type MAIN), and \`pages\`, each \`{ name, next?, description?, windows }\`
+ * (\`PAGE <name> NEXT …; TEXT '…'\`), \`windows\` those the page places
+ * (\`PAGE <page> MAIN <n> <left> <top> <width> <height>\`, \`PAGE <page>
+ * WINDOW <name> <left> <top> <width> <height>\`), each \`{ window, index?,
+ * left, top, width, height }\`. A definition given in several commands is
+ * one entry. Nothing where the lines define none.
+ */
+function formLayout(lines) {
+  const windows = new Map();
+  const pages = new Map();
+  const windowOf = (name) => {
+    if (!windows.has(name)) windows.set(name, { name });
+    return windows.get(name);
+  };
+  const pageOf = (name) => {
+    if (!pages.has(name)) pages.set(name, { name, placed: [] });
+    return pages.get(name);
+  };
+  for (const line of lines) {
+    if (!line.startsWith('/:')) continue;
+    const [first, ...rest] = clausesOf(line.slice(2));
+    if (first === undefined || first.length < 2) continue;
+    const [keyword, name, ...more] = first;
+    const options = [more, ...rest].filter((clause) => clause.length > 0);
+    if (keyword === 'WINDOW') {
+      const defined = windowOf(name);
+      for (const [option, value] of options) {
+        if (value === undefined) continue;
+        if (option === 'TYPE') defined.type = value;
+        else if (option === 'PARAGRAPH') defined.paragraph = value;
+        else if (option === 'TEXT') defined.description = value;
+      }
+    } else if (keyword === 'PAGE') {
+      const page = pageOf(name);
+      const [what, ...args] = more;
+      if (what === 'MAIN' || what === 'WINDOW') {
+        const [label, ...sizes] = args;
+        const [left, top, width, height] = measuresOf(sizes);
+        page.placed.push(given(what === 'MAIN' ? { window: 'MAIN', index: label, left, top, width, height } : { window: label, left, top, width, height }));
+        continue;
+      }
+      for (const [option, value] of options) {
+        if (value === undefined) continue;
+        if (option === 'NEXT') page.next = value;
+        else if (option === 'TEXT') page.description = value;
+      }
+    }
+  }
+  const main = windows.get('MAIN');
+  if (main !== undefined && main.type === undefined) main.type = 'MAIN';
+  const layout = {};
+  if (pages.size > 0) layout.pages = [...pages.values()].map(({ placed, ...page }) => ({ ...page, windows: placed }));
+  if (windows.size > 0) layout.windows = [...windows.values()];
+  return layout;
+}
+
+// ---- the answer ------------------------------------------------------------------
+
+/** What each route gave, in the order they gave it: \`{ route, gave, texts }\`. */
+const routes = [];
+
+/** Records that \`route\` gave \`what\` for \`count\` texts; nothing for none. */
+function gave(route, what, count) {
+  if (count > 0) routes.push({ route, gave: what, texts: count });
+}
+
+/** What was not read, said first: \`{ what, texts?, why, how }\`. */
+const unread = [];
+
+/** How the texts beyond those read are got: the call again, for fewer of them. */
+const INCOMPLETE_HOW = 'the call again, for fewer texts (a narrower pattern or fewer keys)';
+
+/** How an entry no closed route explains is got: every route open here was tried, and what each answered is in \`why\`. */
+const TRIED_HOW = 'every route open here was tried: what each answered, in why, is what to change';
+
+/** Each text asked for by its whole key that was not found: \`{ object, name, id, language, why }\`. */
+const absent = [];
+
+/** Each \`what\` not read of \`texts\`, grouped by why and how: one entry per reason. */
+function unreadOf(what, texts) {
+  const byWhy = new Map();
+  for (const text of texts) {
+    const key = \`\${text.why}\\n\${text.how ?? ''}\`;
+    byWhy.set(key, [...(byWhy.get(key) ?? []), text]);
+  }
+  for (const members of byWhy.values()) {
+    const [first] = members;
+    unread.push({ what, texts: members.map(named), why: first.why, how: first.how ?? TRIED_HOW });
+  }
+}
+
+/** \`ways\` that open a route, joined: those given. */
+const orWays = (...ways) => ways.filter((way) => way !== undefined).join(', or ');
+
+/** Why the class read nothing for a text: the server allows no temporary objects. */
+const NO_CLASS = 'the server allows no temporary objects';
+
+/** Why no class runs where the system has no IF_OO_ADT_CLASSRUN: the route is not served there. */
+const NO_CLASS_RUN = 'the system has no IF_OO_ADT_CLASSRUN (SEOCLASS), so no temporary class can run on it: the temporary-class route is not served here';
+
+/** How a route the system does not serve is replaced: by the other routes. */
+const NOT_SERVED_HOW = 'none on this system: the headers by the SQL read or RFC_READ_TABLE, the lines by RFC_READ_TEXT';
+
+/** Why no class is created where the system's ADT has no handler for the content type the server's class creation sends: a defect of the server's class tools. */
+const CLASS_TOOL_DEFECT = "the server's class creation sent a content type this system's ADT does not accept (ExceptionContentHandlerNotFound): a defect of the server's class tools on this release, so no temporary class is created";
+
+/** How the temporary-class route is opened where the server's class tools are at fault. */
+const CLASS_TOOL_HOW = "only a fix of the server's class tools for this release opens this route here (no option opens it)";
+
+/** What is known of whether a temporary class can run: undefined until asked; then \`{ runs: true }\` or \`{ why, how, toolDefect? }\`. */
+let classRun;
+
+/**
+ * Whether a temporary class can run here: the server allows temporary
+ * objects, and the system has IF_OO_ADT_CLASSRUN, which the class
+ * implements (read once, from SEOCLASS, by the table read; where no table
+ * read serves SEOCLASS it is taken to run; only a create the system's ADT
+ * has no handler for tells it after).
+ */
+async function classRuns() {
+  if (!temporary.allowed) return false;
+  if (classRun === undefined) {
+    const read = await tableRows(
+      { sql: "SELECT clsname FROM seoclass WHERE clsname = 'IF_OO_ADT_CLASSRUN'", table: 'SEOCLASS', fields: ['CLSNAME'], where: "CLSNAME = 'IF_OO_ADT_CLASSRUN'" },
+      1,
+      0,
+      'the class-run interface (SEOCLASS)',
+    );
+    classRun = read.refused !== undefined || read.rows.length > 0 ? { runs: true } : { why: NO_CLASS_RUN, how: NOT_SERVED_HOW };
+  }
+  return classRun.runs === true;
+}
+
+/** Why no temporary class reads here, or undefined where one may. */
+const classWhy = () => (temporary.allowed ? classRun?.why : NO_CLASS);
+
+/** How the temporary-class route is opened: an option, or a fix of the server's class tools. */
+const classHow = () => (temporary.allowed ? (classRun?.toolDefect === true ? CLASS_TOOL_HOW : undefined) : HOW.temporary);
+
+/** The words of a class that ran and left a text it was asked for unread: a defect of the class. */
+const CLASS_DEFECT = 'the temporary class ran and wrote nothing of it: a defect of the class';
+
+// ---- the run ----------------------------------------------------------------
+
+const WHAT = 'the text headers (STXH)';
+const exact = keys.filter(whole);
+// RFC_READ_TABLE takes a condition in lines of 72: a key whose literal is longer is left out of
+// its read (the others are read), and goes where no table read gave the headers.
+const fitting = keys.filter((key) => optionLines(conditionParts([key])[0]) !== undefined);
+const headerRead = await tableRows(
+  {
+    sql: \`SELECT \${HEADER_COLUMNS} FROM stxh WHERE \${conditionParts(keys).join(' ')}\`,
+    table: 'STXH',
+    fields: HEADER_COLUMNS.split(', ').map((column) => column.toUpperCase()),
+    where: fitting.length === 0 ? undefined : conditionParts(fitting).join(' '),
+  },
+  keys.length,
+  0,
+  WHAT,
+);
+if (headerRead.refused !== undefined && !temporary.allowed && (!callable(READER) || exact.length === 0)) {
+  const ways = [
+    \`the SQL read (\${SQL_TOOL}: start the server with --enable-data-tools; \${headerRead.refused})\`,
+    \`\${READ_TABLE} over RFC where the server serves no SQL read (an RFC destination with it on the allow list)\`,
+    ...(exact.length === 0 ? [] : [\`\${READER} over RFC for a text named by its whole key (an RFC destination with it on the allow list)\`]),
+    'a temporary class (start the server with --allow-temporary-objects)',
+  ];
+  throw lacking('the texts', ways);
+}
+
+/** The texts found, by key, each \`{ object, name, id, language, header?, counted?, headerUnread?, lines?, linesUnread? }\`. */
+const found = new Map();
+/** Why each text's lines were not read by the routes tried: by key. */
+const notByRfc = new Map();
+/** Keys of the texts READ_TEXT in a temporary class was asked for: none is asked twice. */
+const byClassTried = new Set();
+/** What became of the temporary class, where one was created. */
+let helper = {};
+
+/** Adds \`rows\` of STXH to the texts found, \`route\` the route that read them. */
+function takeRows(rows, route) {
+  let count = 0;
+  for (const row of rows) {
+    const text = textOfRow(row);
+    const held = found.get(keyOf(text));
+    if (!wanted(text) || (held !== undefined && held.headerUnread === undefined)) continue;
+    // A whole key read by its lines before keeps them; its header and count are the row's.
+    found.set(keyOf(text), held === undefined ? text : { ...held, header: text.header, counted: text.counted, headerUnread: undefined });
+    count += 1;
+  }
+  gave(route, 'the headers (STXH)', count);
+}
+
+/** Each of \`of\` (whole keys) not found among the rows read: absent, \`why\` saying so. */
+function absentOf(of, why) {
+  for (const key of of) {
+    if (!found.has(keyOf(key))) absent.push({ ...key, why });
+  }
+}
+
+/** Adds what READ_TEXT in a class answered for \`texts\` (its \`written\` texts): lines, a missing text, or why not. */
+function takeClassTexts(written) {
+  let count = 0;
+  for (const text of written) {
+    const key = keyOf(text);
+    const asked = found.get(key);
+    if (asked === undefined || asked.lines !== undefined) continue;
+    if (text.lines !== undefined) {
+      found.set(key, { ...asked, lines: text.lines });
+      count += 1;
+    } else if (asked.headerUnread !== undefined && text.refused === REFUSALS[4]) {
+      found.delete(key);
+      absent.push({ object: asked.object, name: asked.name, id: asked.id, language: asked.language, why: REFUSALS[4] });
+    } else {
+      const said = \`READ_TEXT in the temporary class: \${text.refused}\`;
+      notByRfc.set(key, notByRfc.has(key) ? \`\${notByRfc.get(key)}; \${said}\` : said);
+    }
+  }
+  gave('temporary-class', 'the lines (READ_TEXT)', count);
+}
+
+/** Runs one temporary class of \`parts\`: what it wrote, or \`failed\` with the words. */
+async function runClass(parts) {
+  const name = className('RST');
+  const ran = await inClass(name, classSource(name, parts), 'Temporary: reads SAPscript texts');
+  // A create the system's ADT has no handler for wrote nothing: the server's class tools sent what this release does not accept.
+  const noCreation = ran.createRefused === true && ran.failure.includes('ExceptionContentHandlerNotFound');
+  if (!noCreation) helper = ran.helper;
+  if (ran.failed !== undefined) {
+    // A create the system's ADT has no handler for is the class tools' defect: no other class is tried. Any other failure is the class's.
+    if (noCreation) classRun = { why: \`\${CLASS_TOOL_DEFECT} (\${ran.failure})\`, how: CLASS_TOOL_HOW, toolDefect: true };
+    return { failed: ran.failed };
+  }
+  try {
+    return readOutput(ran.output);
+  } catch (error) {
+    return { failed: wordsOf(error) };
+  }
+}
+
+// 1. The headers by the table read. A key it gave none of waits for the class; a whole key is
+// read by its lines meanwhile.
+/** The keys no table read gave the headers of, and why. */
+let headerless = [];
+let noHeader;
+if (headerRead.refused === undefined) {
+  if (headerRead.incomplete !== undefined) unread.push({ what: 'texts beyond those read', why: headerRead.incomplete, how: INCOMPLETE_HOW });
+  takeRows(headerRead.rows, tableRoute());
+  if (tableRoute() === 'rfc-table') {
+    headerless = keys.filter((key) => !fitting.includes(key));
+    noHeader = {
+      why: \`\${WHAT}: its condition is longer than a line of \${READ_TABLE} (\${OPTION_WIDTH} characters)\`,
+      how: \`a pattern of fewer characters, or the SQL read on a release with the data preview (\${HOW.sql})\`,
+    };
+  }
+  absentOf(
+    exact.filter((key) => !headerless.includes(key)),
+    headerRead.incomplete === undefined ? 'no such text' : \`not found, but \${headerRead.incomplete}\`,
+  );
+} else {
+  headerless = keys;
+  noHeader = { why: headerRead.refused, how: headerRead.how };
+}
+for (const key of headerless.filter(whole)) {
+  if (!found.has(keyOf(key))) found.set(keyOf(key), { ...key, headerUnread: noHeader });
+}
+
+/** Answers empty each text STXH counts no line of: it has none, no route is asked. */
+function settleEmpty() {
+  for (const text of found.values()) {
+    if (text.lines === undefined && text.counted === 0) text.lines = [];
+  }
+}
+
+// 2. A text STXH counts no line of has none.
+settleEmpty();
+
+// 3. The lines: RFC_READ_TEXT for every text, where it can be called.
+const lineless = () => [...found.values()].filter((text) => text.lines === undefined);
+if (lineless().length > 0 && callable(READER)) {
+  const pending = lineless();
+  const read = await linesByRfc(pending);
+  let count = 0;
+  for (const text of pending) {
+    const lines = read.lines?.get(keyOf(text));
+    if (lines === undefined) {
+      notByRfc.set(keyOf(text), read.failed ?? read.words.get(keyOf(text)));
+    } else {
+      found.set(keyOf(text), { ...text, lines });
+      count += 1;
+    }
+  }
+  gave('rfc', \`the lines (\${READER})\`, count);
+}
+
+// 4. The temporary class, last, where the server allows one and the system can run it: the
+// headers no table read gave (its own read of STXH), and with READ_TEXT the lines no route
+// before read. One class for all of it.
+const forClass = lineless().filter((text) => text.headerUnread === undefined);
+const lined = [...found.values()].filter((text) => text.headerUnread !== undefined && text.lines !== undefined);
+if ((headerless.length > 0 || forClass.length > 0) && (await classRuns())) {
+  for (const text of forClass) byClassTried.add(keyOf(text));
+  const written = await runClass({ listed: forClass, selectFor: headerless, linesOfRows: true, done: lined });
+  if (written.failed === undefined) {
+    if (headerless.length > 0) {
+      takeRows(written.rows, 'temporary-class');
+      for (const row of written.rows) {
+        const text = textOfRow(row);
+        if (text.counted !== 0 && found.get(keyOf(text))?.lines === undefined) byClassTried.add(keyOf(text));
+      }
+      // A whole key STXH lacks is absent.
+      for (const key of headerless.filter(whole)) {
+        if (found.get(keyOf(key))?.headerUnread !== undefined) {
+          found.delete(keyOf(key));
+          absent.push({ ...key, why: 'no such text' });
+        }
+      }
+      settleEmpty();
+      headerless = [];
+    }
+    takeClassTexts(written.texts);
+    for (const key of byClassTried) {
+      if (found.has(key) && found.get(key)?.lines === undefined && !written.texts.some((each) => keyOf(each) === key)) {
+        notByRfc.set(key, notByRfc.has(key) ? \`\${notByRfc.get(key)}; \${CLASS_DEFECT}\` : CLASS_DEFECT);
+      }
+    }
+  } else if (classRun?.why === undefined) {
+    // The class failed: the headers it was to read carry its words; the lines it was to read too.
+    if (noHeader !== undefined) noHeader = { why: \`\${noHeader.why}; \${written.failed}\`, how: noHeader.how };
+    for (const text of found.values()) {
+      if (text.headerUnread !== undefined) text.headerUnread = noHeader;
+    }
+    for (const text of forClass) {
+      const key = keyOf(text);
+      notByRfc.set(key, notByRfc.has(key) ? \`\${notByRfc.get(key)}; \${written.failed}\` : written.failed);
+    }
+  }
+}
+
+/** Why a header was not read, and how to get it, the class's part included. */
+const headerWhy = (why) => (classWhy() === undefined || why === undefined ? why : { why: \`\${why.why}; \${classWhy()}\`, how: orWays(why.how, classHow()) || undefined });
+if (headerless.length > 0) {
+  // No route gave their headers: a pattern stays unread; a whole key keeps the lines read.
+  unreadOf(
+    'the texts a pattern or a missing language names',
+    headerless.filter((key) => !whole(key)).map((key) => ({ ...key, ...headerWhy(noHeader) })),
+  );
+}
+
+/** How the lines are got where no route read them: the routes closed here. */
+const LINES_HOW = orWays(callable(READER) ? undefined : rfcHow(READER), classHow()) || undefined;
+
+// What no route read.
+const linesLeft = [];
+for (const text of lineless()) {
+  const before = notByRfc.get(keyOf(text));
+  const closed = [...(callable(READER) ? [] : [rfcWhy(READER)]), ...(classWhy() === undefined ? [] : [classWhy()])].join('; ');
+  const why = [before, closed].filter((part) => part !== undefined && part !== '').join('; ');
+  if (text.headerUnread !== undefined) {
+    // Neither its header nor its lines were read: it is said, not listed.
+    found.delete(keyOf(text));
+    linesLeft.push({ ...text, why: \`\${text.headerUnread.why}; \${why}\`, how: orWays(text.headerUnread.how, LINES_HOW) || undefined, whole: true });
+  } else {
+    found.set(keyOf(text), { ...text, linesUnread: why });
+    linesLeft.push({ ...text, why, ...(LINES_HOW === undefined ? {} : { how: LINES_HOW }) });
+  }
+}
+unreadOf(
+  'the lines',
+  linesLeft.filter((text) => !text.whole),
+);
+unreadOf(
+  'the text',
+  linesLeft.filter((text) => text.whole),
+);
+unreadOf(
+  'the title, creation and last change',
+  [...found.values()].filter((text) => text.headerUnread !== undefined).map((text) => ({ ...text, ...headerWhy(text.headerUnread) })),
+);
+
+// Where no class can run, that is said first: the route not served here, or the server's class tools at fault.
+if (classRun?.why !== undefined) unread.unshift({ what: 'the temporary-class route', why: classRun.why, how: classRun.how });
+
+/** A text as the answer carries it: its key, its header, its lines or why they were not read. */
+function answerOf(text) {
+  const head = { object: text.object, name: text.name, id: text.id, language: text.language, ...(text.header ?? {}) };
+  if (text.lines === undefined) return { ...head, lines_unread: text.linesUnread };
+  return { ...head, ...(text.object === 'FORM' ? formLayout(text.lines) : {}), lines: text.lines };
+}
+
+
+const data = [...found.values()]
+  .sort((first, second) => (keyOf(first) < keyOf(second) ? -1 : keyOf(first) > keyOf(second) ? 1 : 0))
+  .map(answerOf);
+const summary = {
+  ...(unread.length > 0 ? { unread } : {}),
+  texts: data.length,
+  lines: data.reduce((sum, text) => sum + (text.lines?.length ?? 0), 0),
+  ...(absent.length > 0 ? { absent } : {}),
+  routes,
+  ...helper,
+};
+return { summary, data };
 `,
   },
   {
@@ -44252,6 +45446,790 @@ const deletion = deleteFailure === undefined ? { deleted: true } : { deleted: fa
 return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), route: 'helper-class', class_name: className, ...deletion });
 `,
   },
+  {
+    group: 'workaround',
+    set: 'compact',
+    name: 'screens',
+    code: `/**
+ * @script screens
+ * @description Reads and writes the screens (dynpros) of programs, which ADT does not serve;
+ * returns { summary, data }, what was not read said first in the summary.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+ *   "properties": {
+ *     "action": {"type": "string", "enum": ["read", "write"], "description": "read: read screens; write: write one screen."},
+ *     "programs": {"type": "array", "items": {"type": "string"}, "description": "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
+ *     "screens": {"type": "array", "items": {"type": "string"}, "description": "read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program)."},
+ *     "screen": {"type": "object", "description": "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.", "properties": {"program": {"type": "string"}, "screen": {"type": "string"}, "header": {"type": "object"}, "containers": {"type": "array", "items": {"type": "object"}}, "fields": {"type": "array", "items": {"type": "object"}}, "flow_logic": {"type": "array", "items": {"type": "string"}}, "params": {"type": "array", "items": {"type": "object"}}}, "required": ["program", "screen", "header", "containers", "fields", "flow_logic"]},
+ *     "transport": {"type": "string", "description": "write: the transport request the change is recorded in, where the program's package needs one."}
+ *   },
+ *   "required": ["action"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+ *   "properties": {
+ *     "summary": {"type": "object"},
+ *     "data": {"type": "array"}
+ *   },
+ *   "required": ["summary", "data"]
+ * }
+ * @purpose Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.
+ * @calls [HandlerGetData]
+ * @calls [HandlerCreate]
+ * @calls [HandlerLock]
+ * @calls [HandlerUpdate]
+ * @calls [HandlerActivate]
+ * @calls [HandlerProfileRun]
+ * @calls [HandlerDelete]
+ * @route sql: tool HandlerGetData; when read: the screens, their types, titles and element texts
+ * @route temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
+ * @route write: temporary-class writes; when write: one screen written, generated and read back
+ * @kind onprem
+ * @tables D020S, D020T, D021T
+ * @set compact
+ * @group workaround
+ */
+
+// ---- the tools of this set ---------------------------------------------------
+
+/** The tools this script calls, by what it does with them: the one place core and compact differ. */
+const TOOLS = {
+  sql: (statement, rows) => ['HandlerGetData', { sql_query: statement, max_rows: rows, detail: 'medium' }],
+  create: (className, pkg, description) => ['HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, final: true }],
+  /** Writes the class's source under a lock it takes and releases (HandlerUpdate takes a lock handle). */
+  write: async (className, source) => {
+    const locked = await call(['HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className }]);
+    const unlock = ['HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: locked.lock_handle }];
+    let failure;
+    try {
+      await call(['HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: locked.lock_handle }]);
+    } catch (error) {
+      failure = error;
+    }
+    try {
+      await call(unlock);
+    } catch (error) {
+      // A failed write is told before a failed release.
+      if (failure === undefined) throw error;
+    }
+    if (failure !== undefined) throw failure;
+  },
+  activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
+  run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
+  remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
+};
+
+/** The SQL read, as the answer names it. */
+const SQL_TOOL = 'HandlerGetData';
+
+// ---- calls -----------------------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ').trim();
+}
+
+/** The words of an error. */
+function wordsOf(error) {
+  return oneLine(error?.message ?? error);
+}
+
+/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
+async function call([tool, input], key) {
+  const answer = await mcp.call(tool, input, { session: key ?? 0 });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
+    return structured.data;
+  }
+  const text = textOf(answer);
+  return text.startsWith('{') ? JSON.parse(text) : { output: text };
+}
+
+// ---- the request ---------------------------------------------------------------
+
+/** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, at most \`most\`, and is not empty. */
+function plainName(text, most) {
+  if (text === '' || text.length > most) return false;
+  for (const character of text) {
+    const letter = character >= 'A' && character <= 'Z';
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && character !== '_' && character !== '/') return false;
+  }
+  return true;
+}
+
+/** Whether \`text\` holds only digits, one to four. */
+function screenNumber(text) {
+  if (text === '' || text.length > 4) return false;
+  for (const character of text) {
+    if (character < '0' || character > '9') return false;
+  }
+  return true;
+}
+
+/** Whether \`text\` is a component name of SAP's screen structures: letters, digits and \`_\`, a letter first. */
+function componentName(text) {
+  if (text === '' || text.length > 30) return false;
+  for (const [at, character] of [...text].entries()) {
+    const letter = (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z');
+    const digit = character >= '0' && character <= '9';
+    if (at === 0 ? !letter : !letter && !digit && character !== '_') return false;
+  }
+  return true;
+}
+
+/** A program name of the request, upper case, or the error naming \`where\`. */
+function programOf(each, where) {
+  const name = String(each ?? '').trim().toUpperCase();
+  if (!plainName(name, 40)) throw new Error(\`\${where} must be a program name: letters, digits, _ and /, at most 40\`);
+  return name;
+}
+
+/** A screen number of the request, four digits, or the error naming \`where\`. */
+function numberOf(each, where) {
+  const number = String(each ?? '').trim();
+  if (!screenNumber(number)) throw new Error(\`\${where} must be a screen number: one to four digits\`);
+  return number.padStart(4, '0');
+}
+
+const action = args.action;
+if (action !== 'read' && action !== 'write') throw new Error('action must be read or write');
+
+/** Where and under which name a temporary class may be created: the server's rule (\`mcp.temporaryObjects\`). */
+const temporary = mcp.temporaryObjects;
+
+const parallel = mcp.parallelCalls;
+
+/** How each route is opened, as an unread fact says it. */
+const HOW = {
+  sql: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow D020S, D020T and D021T)',
+  temporary: 'start the server with --allow-temporary-objects',
+};
+
+/** Why the class route is not there, in words. */
+const NO_CLASS = 'a temporary class is the one way to RPY_DYNPRO_READ and RPY_DYNPRO_INSERT, which are not RFC-enabled, and the server allows no temporary objects';
+
+// ---- the SQL read ----------------------------------------------------------------
+
+/** The largest row count SAP's SQL read accepts. */
+const MOST_ROWS = 2147483646;
+
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: oneLine(words) });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
+/**
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when SAP counts more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows takes
+ * nothing away. Where no read shows the rows are all there are,
+ * \`incomplete\` says so, \`what\` naming what was read.
+ */
+async function sqlRows(statement, expected, key, what) {
+  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
+  for (;;) {
+    const [tool, input] = TOOLS.sql(statement, rows);
+    const table = tableOf(await mcp.call(tool, input, { session: key }));
+    if (table.refused !== undefined && best === undefined) return { refused: table.refused };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
+    }
+    rows = all;
+  }
+}
+
+/** A field of an SQL row, as text without its trailing blanks. */
+function cell(row, name) {
+  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
+}
+
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
+/** \`text\` as an ABAP string literal in pieces of at most 60 characters joined by &&, each on a line of its own after \`indent\`. */
+function stringLiteral(text, indent) {
+  const value = String(text);
+  if (value === '') return '\`\`';
+  const pieces = [];
+  for (let at = 0; at < value.length; at += 60) pieces.push(\`\\\`\${value.slice(at, at + 60).split('\`').join('\`\`')}\\\`\`);
+  return pieces.join(\`\\n\${indent}&& \`);
+}
+
+// ---- the temporary class ------------------------------------------------------------
+
+/** A class name that says what it is, unlikely to meet another's: 8 hex digits. */
+function className(kind) {
+  let suffix = '';
+  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
+}
+
+/**
+ * Creates the class \`name\` with \`source\`, activates and runs it, and
+ * answers its console output; deletes the class at the end, also when a
+ * step failed. It answers \`{ output, helper }\` or \`{ failed, helper }\`,
+ * \`failed\` the words of the failed step and of what became of the class.
+ */
+async function inClass(name, source, description) {
+  let created = false;
+  let createFailed = false;
+  let failure;
+  let output;
+  try {
+    try {
+      await call(TOOLS.create(name, temporary.package, description));
+    } catch (error) {
+      // A create may have written the class and still answered an error: the delete below is tried all the same.
+      createFailed = true;
+      throw error;
+    }
+    created = true;
+    await TOOLS.write(name, source);
+    await call(TOOLS.activate(name));
+    const ran = await call(TOOLS.run(name));
+    output = String(ran.output ?? '');
+  } catch (error) {
+    failure = error;
+  }
+  // The class goes, whatever happened above.
+  let deleteFailure;
+  if (created || createFailed) {
+    try {
+      await call(TOOLS.remove(name));
+    } catch (error) {
+      deleteFailure = error;
+    }
+  }
+  const deleteWords = deleteFailure === undefined ? undefined : created ? wordsOf(deleteFailure) : \`after the failed create: \${wordsOf(deleteFailure)}\`;
+  const helper = created || createFailed ? { class_name: name, ...(deleteWords === undefined ? { deleted: true } : { deleted: false, delete_failed: deleteWords }) } : {};
+  if (failure !== undefined) {
+    const left = deleteWords === undefined ? \`; the temporary class \${name} was deleted\` : \`; the temporary class \${name} could not be deleted: \${deleteWords}\`;
+    return { failed: \`the temporary class failed: \${wordsOf(failure)}\${left}\`, helper };
+  }
+  return { output, helper };
+}
+
+/** The marker before each line the class writes: lines are told from the run's own text by it. */
+const MARK = 'RSC:';
+
+/** RPY_DYNPRO_READ's exceptions, by sy-subrc. */
+const READ_REFUSALS = {
+  1: 'RPY_DYNPRO_READ raised CANCELLED',
+  2: 'RPY_DYNPRO_READ raised NOT_FOUND: no such screen',
+  3: 'RPY_DYNPRO_READ raised PERMISSION_ERROR: no authorization',
+  4: 'RPY_DYNPRO_READ raised OTHERS',
+};
+
+/** The class's methods shared by read and write: \`dump\` writes a row's elementary components that hold a value; \`read_screen\` reads one screen with RPY_DYNPRO_READ and dumps it. */
+const SHARED_DEFINITIONS = [
+  '    METHODS dump IMPORTING tag TYPE string row TYPE any.',
+  '    METHODS read_screen IMPORTING program TYPE d020s-prog number TYPE d020s-dnum kind TYPE d020s-type.',
+  '    DATA out TYPE REF TO if_oo_adt_classrun_out.',
+];
+
+const SHARED_METHODS = [
+  '  METHOD dump.',
+  \`    out->write( |\${MARK}{ tag }| ).\`,
+  '    DATA(description) = CAST cl_abap_structdescr( cl_abap_typedescr=>describe_by_data( row ) ).',
+  '    LOOP AT description->components INTO DATA(component).',
+  '      ASSIGN COMPONENT component-name OF STRUCTURE row TO FIELD-SYMBOL(<value>).',
+  '      IF sy-subrc = 0 AND <value> IS NOT INITIAL',
+  '         AND cl_abap_typedescr=>describe_by_data( <value> )->kind = cl_abap_typedescr=>kind_elem.',
+  \`        out->write( |\${MARK}V{ component-name }={ <value> }| ).\`,
+  '      ENDIF.',
+  '    ENDLOOP.',
+  '  ENDMETHOD.',
+  '',
+  '  METHOD read_screen.',
+  '    DATA header TYPE rpy_dyhead.',
+  '    DATA containers TYPE dycatt_tab.',
+  '    DATA fields TYPE dyfatc_tab.',
+  '    DATA flow TYPE STANDARD TABLE OF rpy_dyflow WITH DEFAULT KEY.',
+  '    DATA params TYPE STANDARD TABLE OF rpy_dypara WITH DEFAULT KEY.',
+  "    CALL FUNCTION 'RPY_DYNPRO_READ'",
+  '      EXPORTING progname = program dynnr = number',
+  '      IMPORTING header = header',
+  '      TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
+  '      EXCEPTIONS cancelled = 1 not_found = 2 permission_error = 3 OTHERS = 4.',
+  '    DATA(subrc) = sy-subrc.',
+  \`    out->write( |\${MARK}S{ subrc };{ program };{ number };{ kind }| ).\`,
+  '    IF subrc <> 0.',
+  '      RETURN.',
+  '    ENDIF.',
+  '    dump( tag = \`H\` row = header ).',
+  '    LOOP AT containers INTO DATA(container).',
+  '      dump( tag = \`C\` row = container ).',
+  '    ENDLOOP.',
+  '    LOOP AT fields INTO DATA(field).',
+  '      dump( tag = \`F\` row = field ).',
+  '    ENDLOOP.',
+  '    LOOP AT flow INTO DATA(line).',
+  \`      out->write( |\${MARK}L{ line-line }| ).\`,
+  '    ENDLOOP.',
+  '    LOOP AT params INTO DATA(param).',
+  '      dump( tag = \`P\` row = param ).',
+  '    ENDLOOP.',
+  '  ENDMETHOD.',
+];
+
+/**
+ * What the class wrote: its screens by their key (\`<program> <screen>\`),
+ * each \`{ header, containers, fields, flow, params }\` or \`{ unread }\`; the
+ * list rows (D020S), title rows and field text rows it selected; for a
+ * write, its outcome (\`W\`, \`M\`, \`U\`, \`E\` lines). No end mark is an error.
+ */
+function readOutput(output) {
+  const read = new Map();
+  const listed = [];
+  const titles = [];
+  const texts = [];
+  const write = { unknown: [] };
+  let current;
+  let row;
+  let ended = false;
+  for (const raw of output.split('\\n')) {
+    const at = raw.indexOf(MARK);
+    if (at === -1) continue;
+    const rest = raw.slice(at + MARK.length);
+    const tag = rest.slice(0, 1);
+    const fields = rest.slice(1).split(';');
+    const from = (first) => fields.slice(first).join(';').trimEnd();
+    const field = (index) => String(fields[index] ?? '').trim();
+    const reading = current !== undefined && current.unread === undefined;
+    if (rest.startsWith('END')) {
+      ended = true;
+    } else if (tag === 'S') {
+      const subrc = field(0);
+      listed.push({ PROG: field(1), DNUM: field(2), TYPE: from(3) });
+      current = subrc === '0' ? { containers: [], fields: [], flow: [], params: [] } : { unread: \`the header, containers, fields and flow logic: \${READ_REFUSALS[Number(subrc)] ?? \`RPY_DYNPRO_READ answered sy-subrc \${subrc}\`}\` };
+      read.set(\`\${field(1)} \${field(2)}\`, current);
+      row = undefined;
+    } else if (tag === 'H' && reading) {
+      row = {};
+      current.header = row;
+    } else if ((tag === 'C' || tag === 'F' || tag === 'P') && reading) {
+      row = {};
+      if (tag === 'C') current.containers.push(row);
+      else if (tag === 'F') current.fields.push(row);
+      else current.params.push(row);
+    } else if (tag === 'V' && row !== undefined) {
+      const named = rest.slice(1);
+      const equals = named.indexOf('=');
+      if (equals > 0) row[named.slice(0, equals).toLowerCase()] = named.slice(equals + 1).trimEnd();
+    } else if (tag === 'L' && reading) {
+      current.flow.push(rest.slice(1).trimEnd());
+    } else if (tag === 'T') {
+      titles.push({ PROG: field(0), DYNR: field(1), LANG: field(2), DTXT: from(3) });
+    } else if (tag === 'X') {
+      texts.push({ PROG: field(0), DYNR: field(1), LANG: field(2), FLDN: field(3), DTXT: from(4) });
+    } else if (tag === 'E') {
+      write.existed = field(0) === 'X';
+    } else if (tag === 'U') {
+      write.unknown.push(\`\${field(0)} \${field(1)}\`);
+    } else if (tag === 'W') {
+      write.subrc = field(0);
+    } else if (tag === 'M') {
+      write.message = { id: field(0), number: field(1), text: from(2) };
+    }
+  }
+  if (!ended) throw new Error('the temporary class wrote no end mark: its output is incomplete');
+  return { read, listed, titles, texts, write };
+}
+
+/**
+ * The screens as answered, from the list rows (D020S), the title rows
+ * (D020T) and the field text rows (D021T), and where the class read them,
+ * its screens by their key; ordered by program as \`order\` names them, then
+ * by screen number.
+ */
+function screensOf(listed, titleRows, textRows, read, order) {
+  const byScreen = (rows) => {
+    const grouped = new Map();
+    for (const row of rows) {
+      const key = \`\${cell(row, 'PROG')} \${cell(row, 'DYNR')}\`;
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key).push(row);
+    }
+    return grouped;
+  };
+  const titles = byScreen(titleRows);
+  const texts = byScreen(textRows);
+  const screens = listed.map((row) => {
+    const program = cell(row, 'PROG');
+    const screen = cell(row, 'DNUM');
+    const key = \`\${program} \${screen}\`;
+    const answer = { program, screen, type: cell(row, 'TYPE'), titles: {}, field_texts: {} };
+    for (const title of titles.get(key) ?? []) answer.titles[cell(title, 'LANG')] = cell(title, 'DTXT');
+    const fieldTexts = [...(texts.get(key) ?? [])].sort((first, second) => cell(first, 'FLDN').localeCompare(cell(second, 'FLDN')));
+    for (const text of fieldTexts) {
+      const field = cell(text, 'FLDN');
+      if (answer.field_texts[field] === undefined) answer.field_texts[field] = {};
+      answer.field_texts[field][cell(text, 'LANG')] = cell(text, 'DTXT');
+    }
+    const found = read?.get(key);
+    if (found === undefined) return answer;
+    if (found.unread !== undefined) return { ...answer, unread: found.unread };
+    const header = { ...(found.header ?? {}) };
+    delete header.program;
+    delete header.screen;
+    return {
+      ...answer,
+      // D020S holds a blank for a normal screen: the header's type is the screen's.
+      type: answer.type === '' ? String(header.type ?? '') : answer.type,
+      header,
+      containers: found.containers,
+      fields: found.fields,
+      flow_logic: found.flow,
+      ...(found.params.length === 0 ? {} : { params: found.params }),
+    };
+  });
+  const rank = (program) => order.indexOf(program);
+  return screens.sort((first, second) => rank(first.program) - rank(second.program) || first.screen.localeCompare(second.screen));
+}
+
+// ---- read ---------------------------------------------------------------------
+
+const LIST = 'SELECT prog, dnum, type FROM d020s';
+const TITLES = 'SELECT prog, dynr, lang, dtxt FROM d020t';
+const TEXTS = 'SELECT prog, dynr, lang, fldn, dtxt FROM d021t';
+
+/** The read: the screens by SQL and by the class, each for what the other leaves. */
+async function readScreens() {
+  const programs = [];
+  for (const [at, each] of (args.programs ?? []).entries()) {
+    const name = programOf(each, \`programs[\${at}]\`);
+    if (!programs.includes(name)) programs.push(name);
+  }
+  if (programs.length === 0) throw new Error('read: programs must name a program, at least one');
+  const numbers = [];
+  for (const [at, each] of (args.screens ?? []).entries()) {
+    const number = numberOf(each, \`screens[\${at}]\`);
+    if (!numbers.includes(number)) numbers.push(number);
+  }
+
+  /** The condition on a screen table, as its parts, each a line of its own in the class: \`column\` is the table's column of the screen number. */
+  const conditionParts = (column) => {
+    const list = (values) => values.map((value, at) => \`\${literal(value)}\${at === values.length - 1 ? '' : ','}\`);
+    const parts = ['prog IN (', ...list(programs), ')'];
+    return numbers.length === 0 ? parts : [...parts, \`AND \${column} IN (\`, ...list(numbers), ')'];
+  };
+
+  // Route 1: the screen tables by SQL, side by side.
+  const where = (column) => conditionParts(column).join(' ');
+  const per = programs.length * Math.max(numbers.length, 20);
+  const [listRead, titleRead, textRead] = await Promise.all([
+    sqlRows(\`\${LIST} WHERE \${where('dnum')}\`, per, 0, 'the screens (D020S)'),
+    sqlRows(\`\${TITLES} WHERE \${where('dynr')}\`, per * 2, 1 % parallel, 'the screen titles (D020T)'),
+    sqlRows(\`\${TEXTS} WHERE \${where('dynr')}\`, per * 20, 2 % parallel, 'the field texts (D021T)'),
+  ]);
+  const unread = [];
+  const tableGap = (read, what) => {
+    if (read.incomplete !== undefined) unread.push({ what: \`part of \${what}\`, why: read.incomplete });
+  };
+  tableGap(listRead, 'the screens');
+  tableGap(titleRead, 'the titles');
+  tableGap(textRead, 'the field texts');
+
+  // Route 2: one class for the details, and for each table the SQL read did not give.
+  let listed = listRead.rows;
+  let titles = titleRead.rows;
+  let texts = textRead.rows;
+  let read;
+  let helper = {};
+  const wanted = listed === undefined || listed.length > 0;
+  if (temporary.allowed && wanted) {
+    const name = className('RSC');
+    const lower = name.toLowerCase();
+    const whereLines = (column) => conditionParts(column).map((part) => \`        \${part}\`);
+    const fill = [];
+    if (listed === undefined) {
+      fill.push(\`    \${LIST}\`, '      WHERE', ...whereLines('dnum'), '      INTO CORRESPONDING FIELDS OF TABLE @screens.');
+    } else {
+      fill.push(...listed.map((row) => \`    APPEND VALUE #( prog = \${literal(cell(row, 'PROG'))} dnum = \${literal(cell(row, 'DNUM'))} type = \${literal(cell(row, 'TYPE'))} ) TO screens.\`));
+    }
+    if (titles === undefined) {
+      fill.push(\`    \${TITLES}\`, '      WHERE', ...whereLines('dynr'), '      INTO TABLE @DATA(titles).', '    LOOP AT titles INTO DATA(title).', \`      out->write( |\${MARK}T{ title-prog };{ title-dynr };{ title-lang };{ title-dtxt }| ).\`, '    ENDLOOP.');
+    }
+    if (texts === undefined) {
+      fill.push(\`    \${TEXTS}\`, '      WHERE', ...whereLines('dynr'), '      INTO TABLE @DATA(texts).', '    LOOP AT texts INTO DATA(text).', \`      out->write( |\${MARK}X{ text-prog };{ text-dynr };{ text-lang };{ text-fldn };{ text-dtxt }| ).\`, '    ENDLOOP.');
+    }
+    const source = [
+      \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
+      '  PUBLIC SECTION.',
+      '    INTERFACES if_oo_adt_classrun.',
+      '  PRIVATE SECTION.',
+      ...SHARED_DEFINITIONS,
+      'ENDCLASS.',
+      '',
+      \`CLASS \${lower} IMPLEMENTATION.\`,
+      ...SHARED_METHODS,
+      '',
+      '  METHOD if_oo_adt_classrun~main.',
+      '    me->out = out.',
+      '    DATA screens TYPE STANDARD TABLE OF d020s WITH DEFAULT KEY.',
+      ...fill,
+      '    LOOP AT screens INTO DATA(screen).',
+      '      read_screen( program = screen-prog number = screen-dnum kind = screen-type ).',
+      '    ENDLOOP.',
+      \`    out->write( |\${MARK}END| ).\`,
+      '  ENDMETHOD.',
+      'ENDCLASS.',
+    ].join('\\n');
+    const ran = await inClass(name, source, 'Temporary: reads screens');
+    helper = ran.helper;
+    if (ran.failed !== undefined) {
+      unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: ran.failed });
+    } else {
+      let result;
+      try {
+        result = readOutput(ran.output);
+      } catch (error) {
+        const left = ran.helper.deleted ? \`the temporary class \${name} was deleted\` : \`the temporary class \${name} could not be deleted: \${ran.helper.delete_failed}\`;
+        unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: \`\${wordsOf(error)}; \${left}\` });
+      }
+      if (result !== undefined) {
+        read = result.read;
+        if (listed === undefined) listed = result.listed;
+        if (titles === undefined) titles = result.titles;
+        if (texts === undefined) texts = result.texts;
+      }
+    }
+  } else if (wanted) {
+    unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: NO_CLASS, how: HOW.temporary });
+  }
+  const refused = (what, sqlRead) => ({ what, why: \`\${SQL_TOOL}: \${sqlRead.refused}\`, ...(temporary.allowed ? {} : { how: HOW.sql }) });
+  if (listed === undefined) {
+    unread.unshift(refused('the screens: their list, types, titles and field texts', listRead));
+    return { summary: { unread, screens: [], ...helper }, data: [] };
+  }
+  if (titles === undefined) unread.unshift(refused('the titles of every screen', titleRead));
+  if (texts === undefined) unread.unshift(refused('the field texts of every screen', textRead));
+
+  const screens = screensOf(listed, titles ?? [], texts ?? [], read, programs);
+  for (const screen of screens) {
+    if (screen.unread !== undefined) unread.push({ what: \`the header, containers, fields and flow logic of \${screen.program} \${screen.screen}\`, why: screen.unread });
+  }
+  const absent = [];
+  if (listRead.incomplete === undefined) {
+    for (const program of programs) {
+      const found = screens.filter((screen) => screen.program === program);
+      if (found.length === 0) absent.push(program);
+      else for (const number of numbers) if (!found.some((screen) => screen.screen === number)) absent.push(\`\${program} \${number}\`);
+    }
+  }
+  const sqlGave = listRead.rows !== undefined;
+  const summaryScreens = screens.map((screen) => ({
+    program: screen.program,
+    screen: screen.screen,
+    type: screen.type,
+    field_texts: Object.keys(screen.field_texts).length,
+    ...(screen.fields === undefined ? {} : { fields: screen.fields.length, flow_lines: screen.flow_logic.length }),
+    routes: [...(sqlGave ? ['sql'] : []), ...(screen.fields !== undefined || !sqlGave ? ['temporary-class'] : [])],
+  }));
+  return {
+    summary: {
+      ...(unread.length > 0 ? { unread } : {}),
+      screens: summaryScreens,
+      ...(absent.length > 0 ? { absent } : {}),
+      ...helper,
+    },
+    data: screens,
+  };
+}
+
+// ---- write --------------------------------------------------------------------
+
+/** RPY_DYNPRO_INSERT's exceptions, by sy-subrc. */
+const INSERT_EXCEPTIONS = {
+  1: 'CANCELLED',
+  2: 'ALREADY_EXISTS',
+  3: 'PROGRAM_NOT_EXISTS',
+  4: 'NOT_EXECUTED',
+  5: 'MISSING_REQUIRED_FIELD',
+  6: 'ILLEGAL_FIELD_VALUE',
+  7: 'FIELD_NOT_ALLOWED',
+  8: 'NOT_GENERATED',
+  9: 'ILLEGAL_FIELD_POSITION',
+  10: 'OTHERS',
+};
+
+/** The components of one row of the screen (\`what\` names it), each \`[NAME, value]\`, or the error naming the row. */
+function componentsOf(row, what) {
+  if (row === null || typeof row !== 'object' || Array.isArray(row)) throw new Error(\`write: \${what} must be an object of components\`);
+  const components = [];
+  for (const [name, value] of Object.entries(row)) {
+    if (!componentName(name)) throw new Error(\`write: \${what} names \${JSON.stringify(name)}, which is no component name\`);
+    if (typeof value !== 'string' && !(typeof value === 'number' && Number.isFinite(value)) && typeof value !== 'boolean') {
+      throw new Error(\`write: \${what}.\${name} must be a text, a number or a boolean\`);
+    }
+    const text = value === true ? 'X' : value === false ? '' : String(value);
+    components.push([name.toUpperCase(), text]);
+  }
+  return components;
+}
+
+/** The rows of a list of the screen (\`what\` names it), or the error naming it. */
+function rowsOf(list, what) {
+  if (!Array.isArray(list)) throw new Error(\`write: \${what} must be a list\`);
+  return list.map((row, at) => componentsOf(row, \`\${what}[\${at}]\`));
+}
+
+/** The write: one screen inserted by RPY_DYNPRO_INSERT, generated, and read back. */
+async function writeScreen() {
+  const given = args.screen;
+  if (given === null || typeof given !== 'object' || Array.isArray(given)) throw new Error('write: screen must be the screen, as read answers it');
+  const program = programOf(given.program, 'screen.program');
+  const number = numberOf(given.screen, 'screen.screen');
+  // The header's program and screen are the screen's own.
+  const header = componentsOf(given.header, 'screen.header').filter(([name]) => name !== 'PROGRAM' && name !== 'SCREEN');
+  const containers = rowsOf(given.containers, 'screen.containers');
+  const fields = rowsOf(given.fields, 'screen.fields');
+  const params = given.params === undefined ? [] : rowsOf(given.params, 'screen.params');
+  if (!Array.isArray(given.flow_logic) || given.flow_logic.some((line) => typeof line !== 'string')) throw new Error('write: screen.flow_logic must be its source lines, each a text');
+  // A flow logic line is RPY_DYFLOW-LINE, 72 characters.
+  const long = given.flow_logic.findIndex((line) => line.length > 72);
+  if (long !== -1) throw new Error(\`write: screen.flow_logic[\${long}] is longer than a flow logic line takes (72 characters)\`);
+  let transport = '';
+  if (args.transport !== undefined) {
+    transport = String(args.transport).trim().toUpperCase();
+    if (!plainName(transport, 20)) throw new Error('transport must be a transport request: letters and digits, at most 20');
+  }
+  if (!temporary.allowed) throw new Error(\`write: \${NO_CLASS}; nothing was written (\${HOW.temporary})\`);
+
+  const name = className('WSC');
+  const lower = name.toLowerCase();
+  const indent = '          ';
+  const puts = (tag, target, components) => components.map(([component, value]) => \`      put( EXPORTING tag = \\\`\${tag}\\\` name = \\\`\${component}\\\` value = \${stringLiteral(value, indent)} CHANGING row = \${target} ).\`);
+  const fill = [
+    ...puts('H', 'header', [['PROGRAM', program], ['SCREEN', number], ...header]),
+    ...containers.flatMap((row) => ['      APPEND INITIAL LINE TO containers ASSIGNING <container>.', ...puts('C', '<container>', row)]),
+    ...fields.flatMap((row) => ['      APPEND INITIAL LINE TO fields ASSIGNING <field>.', ...puts('F', '<field>', row)]),
+    ...params.flatMap((row) => ['      APPEND INITIAL LINE TO params ASSIGNING <param>.', ...puts('P', '<param>', row)]),
+    ...given.flow_logic.map((line) => \`      APPEND VALUE #( line = \${stringLiteral(line, indent)} ) TO flow.\`),
+  ];
+  const source = [
+    \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
+    '  PUBLIC SECTION.',
+    '    INTERFACES if_oo_adt_classrun.',
+    '  PRIVATE SECTION.',
+    ...SHARED_DEFINITIONS,
+    '    METHODS put IMPORTING tag TYPE string name TYPE string value TYPE string CHANGING row TYPE any.',
+    '    DATA unknown TYPE abap_bool.',
+    'ENDCLASS.',
+    '',
+    \`CLASS \${lower} IMPLEMENTATION.\`,
+    ...SHARED_METHODS,
+    '',
+    '  METHOD put.',
+    '    ASSIGN COMPONENT name OF STRUCTURE row TO FIELD-SYMBOL(<value>).',
+    '    IF sy-subrc <> 0.',
+    \`      out->write( |\${MARK}U{ tag };{ name }| ).\`,
+    '      unknown = abap_true.',
+    '      RETURN.',
+    '    ENDIF.',
+    '    <value> = value.',
+    '  ENDMETHOD.',
+    '',
+    '  METHOD if_oo_adt_classrun~main.',
+    '    me->out = out.',
+    '    DATA header TYPE rpy_dyhead.',
+    '    DATA containers TYPE dycatt_tab.',
+    '    DATA fields TYPE dyfatc_tab.',
+    '    DATA flow TYPE STANDARD TABLE OF rpy_dyflow WITH DEFAULT KEY.',
+    '    DATA params TYPE STANDARD TABLE OF rpy_dypara WITH DEFAULT KEY.',
+    '    FIELD-SYMBOLS <container> LIKE LINE OF containers.',
+    '    FIELD-SYMBOLS <field> LIKE LINE OF fields.',
+    '    FIELD-SYMBOLS <param> LIKE LINE OF params.',
+    '    DATA exists TYPE c LENGTH 1.',
+    \`    SELECT SINGLE @abap_true FROM d020s WHERE prog = \${literal(program)} AND dnum = \${literal(number)} INTO @exists.\`,
+    \`    out->write( |\${MARK}E{ exists }| ).\`,
+    ...fill,
+    '    IF unknown = abap_false.',
+    "      CALL FUNCTION 'RPY_DYNPRO_INSERT'",
+    // An existing screen is replaced: its existence checks would refuse it (ALREADY_EXISTS).
+    \`        EXPORTING header = header suppress_exist_checks = exists corrnum = \${literal(transport)}\`,
+    '        TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
+    '        EXCEPTIONS cancelled = 1 already_exists = 2 program_not_exists = 3 not_executed = 4',
+    '          missing_required_field = 5 illegal_field_value = 6 field_not_allowed = 7',
+    '          not_generated = 8 illegal_field_position = 9 OTHERS = 10.',
+    '      DATA(subrc) = sy-subrc.',
+    \`      out->write( |\${MARK}W{ subrc }| ).\`,
+    '      IF subrc <> 0 AND sy-msgid IS NOT INITIAL.',
+    "        MESSAGE ID sy-msgid TYPE 'S' NUMBER sy-msgno WITH sy-msgv1 sy-msgv2 sy-msgv3 sy-msgv4 INTO DATA(words).",
+    \`        out->write( |\${MARK}M{ sy-msgid };{ sy-msgno };{ words }| ).\`,
+    '      ENDIF.',
+    '      IF subrc = 0.',
+    \`        read_screen( program = \${literal(program)} number = \${literal(number)} kind = space ).\`,
+    '      ENDIF.',
+    '    ENDIF.',
+    \`    out->write( |\${MARK}END| ).\`,
+    '  ENDMETHOD.',
+    'ENDCLASS.',
+  ].join('\\n');
+  const ran = await inClass(name, source, 'Temporary: writes a screen');
+  if (ran.failed !== undefined) throw new Error(\`write of \${program} \${number}: nothing was written: \${ran.failed}\`);
+  const left = ran.helper.deleted ? \`the temporary class \${name} was deleted\` : \`the temporary class \${name} could not be deleted: \${ran.helper.delete_failed}\`;
+  let result;
+  try {
+    result = readOutput(ran.output);
+  } catch (error) {
+    throw new Error(\`write of \${program} \${number}: \${wordsOf(error)}, whether it was written is not known: read the screen; \${left}\`);
+  }
+  if (result.write.unknown.length > 0) {
+    throw new Error(\`write of \${program} \${number}: nothing was written: these components are none of SAP's screen structures (H header, C container, F field, P param): \${result.write.unknown.join(', ')}; \${left}\`);
+  }
+  if (result.write.subrc !== '0') {
+    const exception = INSERT_EXCEPTIONS[Number(result.write.subrc)] ?? \`sy-subrc \${result.write.subrc}\`;
+    const message = result.write.message === undefined ? '' : \`: \${result.write.message.id} \${result.write.message.number} \${result.write.message.text}\`;
+    throw new Error(\`write of \${program} \${number}: RPY_DYNPRO_INSERT raised \${exception}\${message}; \${left}\`);
+  }
+  // The class reads the screen back with RPY_DYNPRO_READ alone: its titles and field texts are not read again.
+  const screens = screensOf(result.listed, [], [], result.read, [program]).map(({ titles, field_texts, ...screen }) => screen);
+  const back = screens[0];
+  const summary = {
+    written: { program, screen: number, created: result.write.existed !== true },
+    ...(transport === '' ? {} : { transport }),
+    generated: true,
+    ...(back === undefined || back.unread !== undefined ? { unread: [{ what: 'the screen as SAP holds it after the write', why: back?.unread ?? 'the class read nothing back' }] } : { fields: back.fields.length, flow_lines: back.flow_logic.length }),
+    ...ran.helper,
+  };
+  return { summary, data: screens };
+}
+
+return action === 'read' ? readScreens() : writeScreen();
+`,
+  },
 ];
 
 export const SHIPPED_USE_TEXTS: readonly ShippedUseText[] = [
@@ -44492,9 +46470,12 @@ active version, in SAP's ITF.
 
 ## background-jobs
 
-Answers: background jobs (SM37) — lists them and reads their logs, and over RFC, through the XBP
-interface, also reads, starts, stops, copies and deletes them. Job control is bound by the RFC
-allow list, module by module, whatever the server's set.
+Answers: background jobs (SM37) — lists them, reads their status and their logs, from SAP's
+tables first (by the SQL read, or by RFC_READ_TABLE where the release lacks the data preview) and over
+RFC for what they leave open, and over RFC, through the XBP interface, also reads, starts, stops,
+copies and deletes them, taking the XMI logon where the allow list holds it; its summary names
+first what is left unread. Job control is bound by the RFC allow list, module by module, whatever
+the server's set.
 
 ## read-application-logs
 
@@ -44517,12 +46498,16 @@ its keys. A request is read with its tasks.
 ## read-sapscript-texts
 
 Answers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —
-whose lines SAP stores compressed.
+by key or by name pattern: each text's title, style, form, creation and last change, and its lines,
+which SAP stores compressed; for a form, its pages and windows read from its definition. What stayed unread comes first in the answer, with how to get it.
 
-## read-screens
+## screens
 
-Answers: the screens (dynpros) of programs — their list, titles and field texts, their header,
-containers, fields and flow logic.
+Answers: the screens (dynpros) of programs, which only this script serves — \`read\`: their list,
+titles and element texts, their header, containers, elements and flow logic; \`write\`: one screen
+written in the shape \`read\` answers it (a new number creates it), generated, and read back. What
+stayed unread comes first in the answer, with how to get it. A write changes the program: give the
+transport request where its package needs one.
 
 ## read-modifications
 

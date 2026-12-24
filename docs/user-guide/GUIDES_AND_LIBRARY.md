@@ -1098,7 +1098,7 @@ serves it); `read-version-history`, the executable form of the version-history w
 `read-application-logs` and `background-jobs` (named by `workaround/logs`), `read-documentation` and
 `read-sapscript-texts` (`workaround/texts`), `read-field-catalog` (`workaround/field-catalog`) and
 `read-transport-keys` (`workaround/transport-keys`), each named by its workaround where the library
-serves it; `read-screens`, the screens of programs; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; and `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
+serves it; `screens`, which reads the screens of programs and writes one; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; and `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
 (`[CreateClass]` …, compact `[HandlerCreate]` …), a script that reads table rows uses the SQL read
 where it is served (`[GetSqlQuery]`, compact `[HandlerGetData]`), one that needs a function module
 calls it over RFC where the operator allows it (`@rfc [MODULE]`), and a helper class is created only
@@ -1296,15 +1296,46 @@ then). `route` is `sql` or `helper-class`.
 Answers: background jobs (SM37), which ADT does not serve: lists them and reads their logs and,
 over RFC, also reads, starts, stops, copies and deletes them. `action` names what is done.
 
-**Over RFC**, with the XBP modules an action needs on the server's allow list (`mcp.rfc`), every
-action goes through the XBP interface (`BAPI_XBP_*`, as the external user `MCP-ABAP-ADT`):
+**`list`, `log` and `status`** go by the routes in this order, each only for what the ones before
+it did not give; a route refused for one job leaves the others read:
+
+1. **`sql`**, the SQL read (`--enable-data-tools`): the jobs from the job table `TBTCO` (by
+   `name`, a `*` pattern, start dates, user and status, or as named in `jobs`), then each job's log
+   from the job log table `TBTCO` names (`JOBLOG` `DB<n>`: `TBTCJOBLOG<n>`), by job name and
+   count, in line order, the reads spread over the run's parallel calls. Each text is built from
+   `T100` as `BP_JOBLOG_READ` builds it (`&1` to `&4` by number, each other `&` the next
+   variable), in `language` (default `E`: a script cannot know the logon language). A stored line
+   that names no message is answered as `BP_JOBLOG_READ` answers it, no message and no text, with
+   `blank` saying so; a line whose text cannot be built keeps its `variables` and says why in
+   `unread`. A log `TBTCO` marks trivial (`TRIV`), or a job `TBTCO` names no log for, has no
+   stored line (`log: []`, `empty`). `status` reads each job's `STATUS` from `TBTCO`.
+2. **`rfc-table`**, where the server serves no SQL read at all — the SQL read tool is not among
+   the run's tools, or the release has no data preview (`/sap/bc/adt/datapreview/freestyle`
+   answers 404, as on SAP 7.40) — and the run's RFC destination allows `RFC_READ_TABLE`: the same
+   tables, one per call, the rows joined by the script. The module's limits are kept: a row holds
+   at most 512 characters (where the module refuses a row as wider, `DATA_BUFFER_EXCEEDED`, the
+   fields are read in parts, each the row's key and one field, and joined on the key; a row a part
+   lacks, the table changed between the parts, is left out and named in `unread`), a
+   condition line at most 72 (the condition goes in lines, a literal whole on one). A read the
+   server serves and refuses — a table outside the operator's table lists, SAP's authority — does
+   not fall to `RFC_READ_TABLE`: the operator's lists keep their say.
+3. **`rfc`**, the XBP interface (`BAPI_XBP_*`, as the external user `MCP-ABAP-ADT`) where the
+   run's RFC destination allows the module: the jobs by `BAPI_XBP_JOB_SELECT` where the SQL read
+   is refused (its `JOB_HEAD`, `BAPIXMJOB`, holds the same header fields, the client
+   `AUTHCKMAN` among them); and by `BAPI_XBP_JOB_JOBLOG_READ` each log the tables did not give —
+   a log kept in TemSe (any other `JOBLOG`), a log whose table the SQL read refused, every log
+   where the jobs came over RFC —, its texts as SAP built them in the logon language. A log asked
+   for by name and count is read this way even where neither route gives the jobs; their status,
+   start, end, user and client are then named in `unread`. `status` takes
+   `BAPI_XBP_JOB_STATUS_GET` where `TBTCO` is refused (`rfc-read`).
+
+Where no route gives the jobs, the script says what it needs and reads nothing.
+
+**The other actions** go over RFC alone, with the XBP module each needs on the allow list:
 
 | `action` | Module | Writes |
 | --- | --- | --- |
-| `list` | `BAPI_XBP_JOB_SELECT` | no |
-| `log` | `BAPI_XBP_JOB_JOBLOG_READ` (by `name`, `BAPI_XBP_JOB_SELECT` first): a log in TemSe too, each text as SAP built it | no |
 | `read` | `BAPI_XBP_JOB_READ`: the header and the steps | no |
-| `status` | `BAPI_XBP_JOB_STATUS_GET` | no |
 | `spool` | `BAPI_XBP_JOB_SPOOLLIST_READ_20`: the plain list of one step | no |
 | `create` | `BAPI_XBP_JOB_OPEN`, `BAPI_XBP_JOB_ADD_ABAP_STEP`, `BAPI_XBP_JOB_CLOSE`: a scheduled job of one ABAP step | yes |
 | `start` | `BAPI_XBP_JOB_START_IMMEDIATELY` or `BAPI_XBP_JOB_START_ASAP` (`when`) | yes |
@@ -1316,28 +1347,26 @@ action goes through the XBP interface (`BAPI_XBP_*`, as the external user `MCP-A
 Job control is not a development object, so the server's set (`ro` or `rw`) does not bound it:
 a writing action runs wherever its modules are on the allow list. Where `create` cannot add the
 step or close the job, the job it opened is deleted again (`BAPI_XBP_JOB_DELETE`, where allowed),
-and the error says so. A system without the default XBP logon answers `XM/028`: with
-`BAPI_XMI_LOGON` allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end
-(`BAPI_XMI_LOGOFF`), and `logon` says so; else `XM/028` is the error, naming `BAPI_XMI_LOGON`. A
-call SAP refuses fails a writing action, `read` and `spool` with SAP's message; for `log` and
-`status` the job is `missing` with it.
+and the error says so.
 
-**Without the XBP modules**, `list` and `log` are a plain table read with the SQL read
-(`--enable-data-tools`; without it the script says so and reads nothing): the jobs from the job
-table `TBTCO`, then each job's log from the job log table `TBTCO` names (`JOBLOG` `DB<n>`:
-`TBTCJOBLOG<n>`), by job name and count, in line order. Each text is built from `T100` as
-`BP_JOBLOG_READ` builds it (`&1` to `&4` by number, each other `&` the next variable), in English
-(`language: 'E'`: a script cannot know the logon language). A stored line that names no message is
-answered as `BP_JOBLOG_READ` answers it, no message and no text, with `blank` saying so; a line
-whose text cannot be built keeps its `variables` and says why in `unread`. A log `TBTCO` marks
-trivial (`TRIV`) has no stored line (`log: []`, `empty`); a job for which `TBTCO` names none is
-`missing`. A log kept in TemSe (any other `JOBLOG`) is not in a table: the job is `missing` with
-words naming the way to it, this action over RFC. The other actions have no way without RFC and
-say so. `route` is `rfc` or `sql`.
+**The XMI logon.** A system without the default XBP logon answers `XM/028` ("Not logged on in
+interface XBP"). With both `BAPI_XMI_LOGON` and `BAPI_XMI_LOGOFF` on the allow list the run logs
+on to XBP 3.0 once (`BAPI_XMI_LOGON`: `EXTCOMPANY` and `EXTPRODUCT` `MCP-ABAP-ADT`, `INTERFACE`
+`XBP`, `VERSION` `3.0`), repeats the call, and logs off at its end, also after a failed step
+(`BAPI_XMI_LOGOFF`: `INTERFACE` `XBP`); `logon` in the summary says so. Both modules write (an
+XMI logon is recorded), so `--init-conf` lists them `(w)`, commented. Without both, `list`, `log`
+and `status` name first in `unread` that reading jobs over XBP needs the XMI logon and the two
+modules to allow — the jobs a table route gives are still answered — and `read`, `spool` and the
+writing actions fail with SAP's message and those words. A call SAP refuses otherwise fails a
+writing action, `read` and `spool` with SAP's message; for `log` the job's `log_unread` holds it,
+for `status` the job is `absent` with it.
 
 - **`action`** (required): `list`, `log`, `read`, `status`, `spool`; `create`, `start`, `abort`,
   `deschedule`, `delete`, `copy`.
 - **`jobs`** (`list`, `log`, `status`): each `{ name, count }`, as SM37 shows them.
+- **The allow list** (`rfc.allow`, listed by `--init-conf` under the script): `RFC_READ_TABLE`
+  (optional, the `rfc-table` route), the XBP read modules, the writing ones `(w)`, and
+  `BAPI_XMI_LOGON` / `BAPI_XMI_LOGOFF` `(w)`.
 - **`name`**: for `list` and `log` a job name or a pattern with `*` (a `_` or a `%` in it is
   itself; give `jobs` or `name`); for an action on one job its name, with **`count`** (8 digits);
   for `create` the new job's name.
@@ -1346,21 +1375,30 @@ say so. `route` is `rfc` or `sql`.
   ready, `R` active, `F` finished, `A` cancelled).
 - **`step`** (`spool`, required; `copy`: the one step copied), **`first_page`**, **`last_page`**
   (`spool`).
+- **`language`** (`log`): the language of the texts built from `T100` for a log read from its
+  table, one letter (default `E`).
 - **`program`** (`create`, required), **`variant`**, **`user`** (the step's user),
-  **`language`**, **`job_class`** (`A`, `B`, `C`), **`target_server`** (`create`, `start`).
+  **`language`** (the step's), **`job_class`** (`A`, `B`, `C`), **`target_server`** (`create`,
+  `start`).
 - **`when`** (`start`, required): `immediately` (refused where no work process is free) or `asap`.
 - **`target_name`** (`copy`): the copy's name.
 - Examples: `{ action: 'log', name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }`;
   `{ action: 'start', name: 'Z_NIGHTLY', count: '12345678', when: 'asap' }`.
 
-Every answer is stored by the library's contract: `list`, `log` and `status` job by job — each job
-`{ name, count, status, started?, ended?, user, client }`, with `log` for `log` (each line `{ time,
-type, message, text }`, the message as `ID/number`), or `missing` with the reason; a job asked for
-in `jobs` that is not there is `{ name, count, missing }` —, `read` as one `definition` (`{ name,
-count, header, steps }`, their empty fields left out), `spool` as one `spool` (`{ name, count, step,
-lines }`). A writing action stores its index alone and answers beside it `{ job, done }`, `create`
-also `step`, `copy` also `copy` (the new job's `{ name, count }`). It returns `{ action, route,
-logon?, language?, incomplete?, … }` beside the index.
+It returns `{ summary, data }` and writes no resource of its own: the run's answer handler
+places `data` by size. `summary` holds `unread?` first — each `{ what, jobs?, why, how? }`: what
+was not read, the jobs it concerns (`NAME COUNT`), why, and how to get it (the option or the allow
+list entry that opens a route) —, then `action`; for `list`, `log` and `status` `jobs` (how many
+are in `data`), `statuses` (how many in each), `absent` (each job asked for by name and count that
+was not found, `{ name, count, why }`), for `log` `lines` and `language`; for the other actions
+`job` and `steps` (`read`), `step` and `lines` (`spool`), `done`, `step` (`create`) or `copy`
+(`copy`, the new job's `{ name, count }`); `routes`, each `{ route, gave, jobs? }` (`sql`, `rfc`,
+`rfc-read` for `read`, `status` and `spool`, `rfc-write` for the writing actions); `logon?`.
+`data`: for `list` and `log` each job `{ name, count, status, started?, ended?, user, client, log?,
+empty?, log_unread? }` (each log line `{ time, type, message, text }`, the message as
+`ID/number`); for `status` each `{ name, count, status }`; for `read` one `{ name, count, header,
+steps }`, their empty fields left out; for `spool` one `{ name, count, step, lines }`; for a writing
+action none.
 
 #### read-application-logs
 
@@ -1460,48 +1498,113 @@ each key `{ task?, pgmid, object, name, master_type, master_name, view?, functio
 Answers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —
 which ADT does not serve: their lines are stored compressed.
 
-Each text's lines are read with `RFC_READ_TEXT` over RFC where allowed (route `rfc` or `sql+rfc`,
-no class; no title or change then), else with `READ_TEXT`, its header too, inside a temporary class
-(the server's prefix, `RST_` and 8 hex digits), deleted at the end, also when a step failed. A
-text named with a `*` pattern, or without its language, is first looked up in the text headers
-(`STXH`) with the SQL read where it is served (no class is created when none matches), else by the
-helper class itself.
+Each text goes by the routes in this order, each only for what the ones before it did not give; a
+route refused for one text leaves the others read:
+
+1. **The headers** — the texts a `*` pattern or a missing language names, and each text's title,
+   creation and last change — from the text header table `STXH`: by the SQL read where it is
+   served (`--enable-data-tools`; route `sql`), one read for every text; where the server serves
+   no SQL read at all (the SQL read tool is not among the run's tools, or the release has no data
+   preview, as on SAP 7.40), by `RFC_READ_TABLE` where the run's RFC destination allows it (route
+   `rfc-table`), with the module's limits kept as in [background-jobs](#background-jobs) (a row of
+   at most 512 characters, the fields in parts joined on the key where it refuses one; condition
+   lines of at most 72: a key whose condition is longer is left out of that read, the others
+   read). A read the server serves and refuses does not fall to `RFC_READ_TABLE`. Where no table
+   read gives a key's headers, the temporary class (step 3) selects `STXH` for it. A text `STXH`
+   counts no line of is answered with none, no route asked.
+2. **The lines** by `RFC_READ_TEXT`, one call for every text, wherever the RFC destination allows
+   it (route `rfc`), before any temporary class. The module answers lines only (`TEXT_LINES`:
+   object, name, ID, language, counter, paragraph format, line): the header comes from step 1.
+3. **The temporary class** (route `temporary-class`, only with `--allow-temporary-objects`), in
+   the server's prefix, `RST_` and 8 hex digits, deleted at the end, also when a step failed: it
+   selects `STXH` for the keys no table read gave the headers of (reading their lines with
+   `READ_TEXT` in the same class where `RFC_READ_TEXT` is not allowed), and reads with `READ_TEXT`
+   the lines of each text `RFC_READ_TEXT` answered no line of, or of every text where it is not
+   allowed. After a class that failed no other is created. A text the class ran and wrote nothing
+   of is named in `unread` as a defect of the class. Where the system has no
+   `IF_OO_ADT_CLASSRUN` (read in `SEOCLASS`; on SAP 7.40, say), the route is not served: no class is
+   created, and `unread` names it first with why. Where its ADT answers the class creation
+   `ExceptionContentHandlerNotFound` (the server's class creation sent a content type that release
+   does not accept), no other class is created, and `unread` names first the server's class tools
+   at fault, `how` a fix of those tools. Any other failure of the class, its run included, is the
+   class's: the texts it was to read carry its words.
+
+Where no route gives the headers, a text named by its whole key is read by its lines alone, its
+title, creation and change named in `unread`; a pattern is named in `unread`. Where no route reads
+anything, the script says what it needs and reads nothing. `--init-conf` lists `RFC_READ_TABLE`
+and `RFC_READ_TEXT` (optional) under the script.
 
 - **`texts`**: each `{ object, name, id, language? }` — the text object (`TEXT` for a standard
   text), the text name (a `*` pattern finds every matching one; a `_` or a `%` in it is itself), the text ID (`ST` for a standard
   text) and a one-letter SAP language key (absent: every language).
 - Example: `{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }`.
 
-It returns `{ texts, route, class_name?, deleted?, delete_failed?, incomplete? }`: each text `{ object, name, id, language,
-title?, changed_by?, changed_on?, lines }`, each line its paragraph format (two characters) and its
-text; or, for a text asked for by its full key, `{ …, missing }`.
+It returns `{ summary, data }`. `summary`: `unread` first, only where something was not read —
+each `{ what, texts?, why, how }` (`how` the option, the allow list entry or the change that opens a route) —;
+then `texts` and `lines` (the counts in `data`), `absent` (each text asked for by its whole key that
+a header read, or `READ_TEXT`, found missing, with why), `routes` (each `{ route, gave, texts }`) and, where a class was created,
+`class_name`, `deleted` and `delete_failed?`. `data`: each text found `{ object, name, id, language,
+title?, style?, form?, created_on?, created_by?, changed_on?, changed_by?, pages?, windows?, lines }`,
+sorted by its key, its header (title, style, form, creation and change) `STXH`'s on every route, each
+line its paragraph format (two characters) and its text; for a form (object `FORM`), `pages` (each
+`{ name, next?, description?, windows }`, `windows` those the page places, each `{ window, index?,
+left, top, width, height }`) and `windows` (each `{ name, type?, paragraph?, description? }`, the
+window `MAIN` of type `MAIN`), read from its control commands (`/: PAGE`, `/: WINDOW`), a definition
+given in several commands one entry, the lines kept as they are; a text whose lines were not read carries
+`lines_unread` instead. The script writes no resource of its own: the run's answer handler places
+`data` by size.
 
-#### read-screens
+#### screens
 
-Answers: the screens (dynpros) of programs — their list, titles and field texts, their header,
-containers, fields and flow logic — which ADT does not serve.
+Answers: the screens (dynpros) of programs, which ADT does not serve: `action: 'read'` reads them,
+`action: 'write'` writes one.
 
-The list (`D020S`), the titles (`D020T`) and the field texts (`D021T`), in every language, are read
-with the SQL read where it is served, side by side, and create nothing. The header, the containers,
-the fields and the flow logic come from `RPY_DYNPRO_READ`, which takes no RFC call, so it runs for
-each screen inside a temporary class (the server's prefix, `RSC_` and 8 hex digits), deleted at the
-end, also when a step failed. Without `--allow-temporary-objects` the list, titles and field texts
-are answered and `gaps` names the parameter the rest needs; without the SQL read the helper class
-selects the three tables itself; without either, the script says what it lacks and creates nothing.
+**read.** Each case goes by the routes in order, each only for what the ones before it leave open,
+and a route refused for one table leaves the others read:
+
+1. **SQL** (`--enable-data-tools`): the list (`D020S`), the titles (`D020T`) and the field texts
+   (`D021T`), in every language, one read per table, side by side;
+2. **a temporary class** (`--allow-temporary-objects`): the header, the containers, the fields, the
+   flow logic and the params from `RPY_DYNPRO_READ`, which is not RFC-enabled, in one class for
+   every screen (the server's prefix, `RSC_` and 8 hex digits), which also selects the screen
+   tables the SQL read did not give; deleted at the end, also when a step failed.
+
+What was not read comes first in the summary's `unread`, each `{ what, why, how? }`, `how` the
+option that opens the route.
 
 - **`programs`**: the programs whose screens are read — a report, a module pool, or a function
   group's main program (`SAPL` and the group's name).
 - **`screens`** (optional): the screen numbers to read of each program; absent, every screen.
-- Example: `{ programs: ['ZMY_MODULE_POOL'], screens: ['0100'] }`.
+- Example: `{ action: 'read', programs: ['ZMY_MODULE_POOL'], screens: ['0100'] }`.
 
-It returns `{ screens, absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }`:
-each screen `{ program, screen, type, titles, field_texts, header?, containers?, fields?,
-flow_logic?, params?, unread? }` — `type` from `D020S`, else from the header (`N` normal, `M` modal dialog box, `I`
-subscreen, `S` selection screen); `titles` by language, `{ E: … }`; `field_texts` by element and
-language, `{ ELEMENT: { E: … } }`; `header`, `containers`, `fields` and `params` with SAP's
-component names in lower case, as the module gives them, their texts in the logon language;
-`flow_logic` its source lines; `unread` why the module did not read that screen. `absent` names
-each program, or program and screen number, asked for with no screen found.
+It returns `{ summary, data }`: `summary` holds `unread?`, `screens` (each `{ program, screen, type,
+field_texts, fields?, flow_lines?, routes }`, the counts of what `data` holds), `absent?` and the
+temporary class (`class_name`, `deleted`, `delete_failed?`); `data` each screen `{ program, screen,
+type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }` — `type`
+from `D020S`, else from the header (`N` normal, `M` modal dialog box, `I` subscreen, `S` selection
+screen); `titles` by language, `{ E: … }`; `field_texts` by element and language; the header,
+containers, fields and params with SAP's component names in lower case, a component left out where
+it is initial; `flow_logic` its source lines.
+
+**write** changes the system through a temporary class (`(w)`): one screen, given in the shape
+`read` answers it in `data` (`program`, `screen`, `header`, `containers`, `fields`, `flow_logic`,
+`params`), is written by `RPY_DYNPRO_INSERT` inside a temporary class (the server's prefix, `WSC_` and
+8 hex digits), only where the server allows temporary objects. A screen number the program does not
+have creates the screen; one it has is replaced. `RPY_DYNPRO_INSERT` takes and releases the
+screen's lock itself (`RS_ACCESS_PERMISSION`), records the change in the transport request given
+(`RS_CORR_INSERT`; none for a local package), generates the screen (`GENERATE DYNPRO`) and
+commits; the same class reads it back with `RPY_DYNPRO_READ`. SAP's refusal — its exception and its
+message — is the run's error as SAP gives it; nothing is retried.
+
+- **`screen`**: the screen, as `read` answers it; `type`, `titles` and `field_texts` are not
+  written: SAP takes them from the header and the fields.
+- **`transport`** (optional): the transport request, where the program's package needs one.
+- Example: `{ action: 'write', screen: { program: 'ZMY_PROGRAM', screen: '0100', header: { … },
+  containers: [ … ], fields: [ … ], flow_logic: ['PROCESS BEFORE OUTPUT.', 'PROCESS AFTER INPUT.'] } }`.
+
+It returns `{ summary, data }`: `summary` `{ written: { program, screen, created }, transport?,
+generated, fields, flow_lines, class_name, deleted, delete_failed? }`; `data` the screen as SAP holds
+it after the write, read back in the read's shape without titles and field texts.
 
 #### read-modifications
 

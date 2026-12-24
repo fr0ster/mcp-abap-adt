@@ -146,6 +146,12 @@ export { handlerDebugStepDefinition } from './debug/handleHandlerDebugStep.js';
 export type { HeldLockAnswer, NotUnlockedAnswer } from './lockAnswers.js';
 export { handlerSessionDefinition } from './longSession/handleHandlerSession.js';
 export {
+  LONG_TEXT_KIND_NAMES,
+  LONG_TEXT_KINDS,
+  type LongTextKind,
+  presetObject,
+} from './longTextKinds.js';
+export {
   either,
   exampleCodes,
   type Left,

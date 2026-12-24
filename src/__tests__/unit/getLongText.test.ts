@@ -309,6 +309,97 @@ describe('on the server, GetLongText is refused first where the free-style read 
   });
 });
 
+describe('GetLongText takes the kind of text, the text object a preset kind fixes', () => {
+  const f = fixture('TEXT_HG-E_ST_E.json');
+  const bodiesOf = async (args: Record<string, unknown>) => {
+    const via = textConnection([headerRow('HG-E')], lineRows(f, 'HG-E'));
+    const answered = await handleGetLongText(
+      via.context,
+      TOOL_DEFINITION.inputSchema.parse(args),
+    );
+    assert.notEqual(answered.isError, true, JSON.stringify(answered));
+    return via.bodies;
+  };
+
+  for (const [kind, object] of [
+    ['FORM', 'FORM'],
+    ['STYLE', 'STYLE'],
+    ['STANDARD_TEXT', 'TEXT'],
+  ] as const) {
+    it(`${kind}: reads ${object}, the same requests as object ${object}`, async () => {
+      const byKind = await bodiesOf({ kind, name: 'HG-E', language: 'E' });
+      const byObject = await bodiesOf({ object, name: 'HG-E', language: 'E' });
+      assert.deepEqual(byKind, byObject);
+      assert.ok(byKind.every((b) => b.includes(`TDOBJECT = '${object}'`)));
+    });
+  }
+
+  it('LONG_TEXT: the object given; no kind reads as before', async () => {
+    const withKind = await bodiesOf({
+      kind: 'LONG_TEXT',
+      object: 'vbbk',
+      name: 'HG-E',
+    });
+    const without = await bodiesOf({ object: 'VBBK', name: 'HG-E' });
+    assert.deepEqual(withKind, without);
+    assert.ok(withKind.every((b) => b.includes("TDOBJECT = 'VBBK'")));
+  });
+
+  it('refused by its schema: an object beside a preset kind, no object beside LONG_TEXT or without a kind, an unknown kind', () => {
+    for (const args of [
+      { kind: 'FORM', object: 'VBBK', name: 'X' },
+      { kind: 'STYLE', object: 'STYLE', name: 'X' },
+      { kind: 'STANDARD_TEXT', object: 'TEXT', name: 'X' },
+      { kind: 'LONG_TEXT', name: 'X' },
+      { name: 'X' },
+      { kind: 'TEXT', name: 'X' },
+    ]) {
+      assert.equal(
+        TOOL_DEFINITION.inputSchema.safeParse(args).success,
+        false,
+        JSON.stringify(args),
+      );
+    }
+  });
+});
+
+describe('on the server, GetLongText sends nothing for an object beside a preset kind', () => {
+  afterEach(() => {
+    mock.restoreAll();
+    resetProcessLatchForTests();
+  });
+
+  for (const kind of ['FORM', 'STYLE', 'STANDARD_TEXT'] as const) {
+    it(`${kind} with an object: refused, no request sent`, async () => {
+      process.env.SAP_SYSTEM_TYPE = 'onprem';
+      const sent: InnerRequest[] = [];
+      const s = await batchStand({
+        tools: ['GetLongText'],
+        part: (inner) => {
+          sent.push(inner);
+          return { status: 200, body: '' };
+        },
+      });
+      const answer = await s.call('GetLongText', {
+        kind,
+        object: 'VBBK',
+        name: 'ANY',
+      });
+      assert.equal(answer.isError, true);
+      const text = (answer.content ?? []).map((p) => p.text ?? '').join('\n');
+      assert.ok(text.includes('object goes with kind LONG_TEXT'), text);
+      assert.equal(
+        sent.some((r) => r.url.startsWith(FREESTYLE)) ||
+          s.built
+            .flatMap((fake) => fake.envelopes)
+            .some((e) => e.parts.some((p) => p.url.startsWith(FREESTYLE))),
+        false,
+      );
+      await s.close();
+    });
+  }
+});
+
 describe('compact HandlerGet reads SAPscript texts as GetLongText does', () => {
   const schema = schemaOn(HANDLER_GET, 'onprem');
   const f = fixture('TEXT_HG-E_ST_E.json');

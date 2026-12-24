@@ -2053,6 +2053,9 @@
     "keywords": [
       "long text",
       "SAPscript",
+      "SAPscript form",
+      "SAPscript style",
+      "document text",
       "SO10",
       "standard text",
       "form",
@@ -2065,7 +2068,7 @@
       "text lines",
       "TDNAME"
     ],
-    "semantic": "Read the lines of SAPscript texts — forms, styles, standard texts and document long texts — with their headers, by name or pattern."
+    "semantic": "Read the lines of SAPscript texts — forms, styles, standard texts and document long texts — with their headers, by kind of text or object, name or pattern."
   },
   "GetMainPrograms": {
     "keywords": [

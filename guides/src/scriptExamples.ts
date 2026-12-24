@@ -36,6 +36,9 @@ export const SCRIPT_EXAMPLES: Readonly<Record<string, Example>> = {
       { address: { type: 'PROG/PU', name: 'GET_DATA' } },
     ],
   },
+  // A kind of SAPscript text, or its text object: the object is required
+  // only without a kind of its own.
+  GetLongText: { kind: 'FORM', name: 'ZDEMO', id: 'DEF' },
   // A word or a topic: exactly one.
   GetAbapKeywordDocumentation: { query: 'SELECT' },
   // A script by its URI or as text: exactly one.

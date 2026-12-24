@@ -30,8 +30,8 @@
       },
       {
         "name": "GetLongText",
-        "description": "[read-only] Reads SAPscript texts by object, name or pattern, ID and language, each with its header; a text the decoder refuses comes first, with its key and reason.",
-        "schema": "7128441719a0dca7dc657647813599c83b0059d3ac0ea70bc82ba2345ee6d072"
+        "description": "[read-only] Reads SAPscript texts by kind or object, name or pattern, ID and language, each with its header; a text it cannot decode comes first, with its key and reason.",
+        "schema": "1db012aaa7c0f5600b8822cbb69763ea226fafb6c20d945553bf108d9a3b9723"
       },
       {
         "name": "GetEnhancements",

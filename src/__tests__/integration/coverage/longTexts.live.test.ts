@@ -135,6 +135,58 @@ liveSuite(['onprem'], 'SAPscript texts read from their tables', () => {
     }
   });
 
+  /** Every text answered is of `object`; SAP's own forms, styles and standard texts are there. */
+  function onlyOf(
+    step: string,
+    raw: Parameters<typeof succeeded>[1],
+    object: string,
+    some: boolean,
+  ) {
+    const answer = succeeded(step, raw);
+    const texts = member(payloadOf(answer), 'texts');
+    assert.ok(Array.isArray(texts), answer.text.slice(0, 500));
+    if (some) assert.ok(texts.length > 0, answer.text.slice(0, 500));
+    for (const text of texts) {
+      assert.equal(member(text, 'object'), object, answer.text.slice(0, 500));
+    }
+  }
+
+  it('GetLongText kind FORM reads text object FORM alone', async () => {
+    const raw = await liveCall('GetLongText', {
+      kind: 'FORM',
+      name: '*',
+      id: 'DEF',
+      language: 'E',
+    });
+    onlyOf('GetLongText kind FORM', raw, 'FORM', true);
+  });
+
+  it('GetLongText kind STYLE reads text object STYLE alone', async () => {
+    const raw = await liveCall('GetLongText', { kind: 'STYLE', name: '*' });
+    onlyOf('GetLongText kind STYLE', raw, 'STYLE', true);
+  });
+
+  it('GetLongText kind STANDARD_TEXT reads text object TEXT alone', async () => {
+    const raw = await liveCall('GetLongText', {
+      kind: 'STANDARD_TEXT',
+      name: '*',
+      id: 'ST',
+      language: 'E',
+    });
+    onlyOf('GetLongText kind STANDARD_TEXT', raw, 'TEXT', true);
+  });
+
+  it('GetLongText kind LONG_TEXT reads the object given alone', async () => {
+    // A name that selects nothing: the case proves the route, not a
+    // document's content, which no committed fixture holds.
+    const raw = await liveCall('GetLongText', {
+      kind: 'LONG_TEXT',
+      object: 'VBBK',
+      name: 'ZMCP_NO_SUCH_TEXT_*',
+    });
+    onlyOf('GetLongText kind LONG_TEXT', raw, 'VBBK', false);
+  });
+
   it('a name pattern selects the texts it matches and no other', async () => {
     const raw = await liveCall('GetLongText', {
       object: 'TEXT',

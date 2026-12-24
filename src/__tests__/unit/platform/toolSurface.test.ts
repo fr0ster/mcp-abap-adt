@@ -215,6 +215,14 @@ describe('the MCP tool surface', () => {
           relaxed: ['object_name', 'object_type'],
           added: ['detail', 'objects'],
         },
+        // 26.6.0, decided by the owner (2026-12-24): `kind`, the kind of
+        // SAPscript text; FORM, STYLE and STANDARD_TEXT name their own text
+        // object, so `object` is required only without one, or with
+        // LONG_TEXT.
+        'readonly/GetLongText': {
+          relaxed: ['object'],
+          added: ['kind'],
+        },
         // `container` names whose text elements PROG/PX is (optional: required
         // with PROG/PX alone, the code it arrived with).
         // 24.2.1: `in_object`, the code lines of one using object's

@@ -125,7 +125,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       {
         tool: 'GetLongText',
         args: {
-          object: 'FORM',
+          kind: 'FORM',
           name: 'ZDEMO',
           id: 'DEF',
         },

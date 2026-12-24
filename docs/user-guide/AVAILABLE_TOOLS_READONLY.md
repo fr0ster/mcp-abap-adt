@@ -2533,15 +2533,16 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlongtext-read-only-system"></a>
 #### GetLongText (Read-Only / System)
-**Description:** [read-only] Reads SAPscript texts by object, name or pattern, ID and language, each with its header; a text the decoder refuses comes first, with its key and reason.
+**Description:** [read-only] Reads SAPscript texts by kind or object, name or pattern, ID and language, each with its header; a text it cannot decode comes first, with its key and reason.
 
 **Source:** `src/handlers/system/readonly/handleGetLongText.ts`
 
 **Parameters:**
 - `id` (string, optional) - Text ID (TDID): for a form DEF its definition and TXT its texts, ST for a standard text. Not given: every ID.
+- `kind` (string, optional, one of: `FORM`, `STYLE`, `STANDARD_TEXT`, `LONG_TEXT`) - Kind of text: FORM a form (SE71), STYLE a style (SE72), STANDARD_TEXT a standard text (SO10), each reading its own text object, with no object given; LONG_TEXT any other text object, given as object. Not given: object names the text object.
 - `language` (string, optional) - SAP's one-character language key (TDSPRAS) as stored. Not given: every language.
 - `name` (string, required) - Text name (TDNAME), or a pattern with * for any characters.
-- `object` (string, required) - Text object (TDOBJECT), whole: FORM for a form, STYLE for a style, TEXT for a standard text, or the object of a document text.
+- `object` (string, optional) - Text object (TDOBJECT), whole: FORM for a form, STYLE for a style, TEXT for a standard text, or the object of a document text. Required without kind and with kind LONG_TEXT; not given with FORM, STYLE or STANDARD_TEXT.
 
 ---
 

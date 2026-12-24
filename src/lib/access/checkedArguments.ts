@@ -110,6 +110,54 @@ export const TYPE_TABLES: ReadonlyMap<string, TypeTables> = new Map([
   ],
 ]);
 
+/**
+ * A table of a tool's fixed or type tables that the call reads only when one
+ * of its arguments says so: checked then, and only then (owner, 2026-12-24:
+ * the table lists check what the call reads).
+ */
+interface ConditionalTable {
+  readonly table: string;
+  readonly argument: string;
+  /** `given`: read when the argument holds a value; `unless-false`: read unless it is `false`. */
+  readonly read: 'given' | 'unless-false';
+}
+
+/**
+ * The application-log read reads `T100` only with a language and `BALDAT`
+ * unless its messages are declined; compact `HandlerGet` the same under its
+ * own argument names.
+ */
+export const CONDITIONAL_TABLES: ReadonlyMap<
+  string,
+  readonly ConditionalTable[]
+> = new Map([
+  [
+    'GetApplicationLog',
+    [
+      { table: 'T100', argument: 'language', read: 'given' },
+      { table: 'BALDAT', argument: 'messages', read: 'unless-false' },
+    ],
+  ],
+  [
+    'HandlerGet',
+    [
+      { table: 'T100', argument: 'log_language', read: 'given' },
+      { table: 'BALDAT', argument: 'log_messages', read: 'unless-false' },
+    ],
+  ],
+]);
+
+/** Whether the call of `tool` with `args` reads `table`: unless a condition of it says otherwise. */
+function reads(tool: string, args: ToolArgs, table: string): boolean {
+  const condition = CONDITIONAL_TABLES.get(tool)?.find(
+    (entry) => entry.table === table,
+  );
+  if (condition === undefined) return true;
+  return condition.read === 'given'
+    ? named(args, condition.argument) !== undefined
+    : args[condition.argument] !== false;
+}
+
 /** The argument a fixed table is named under in a refusal. */
 export const FIXED_TABLES_ARGUMENT = 'tables read';
 
@@ -522,10 +570,12 @@ export function accessCallOf(
     ...(checked.table === undefined || queries.length > 0
       ? []
       : namedValues(args, [checked.table])),
-    ...[...checked.fixedTables, ...typeTables].map((value) => ({
-      argument: FIXED_TABLES_ARGUMENT,
-      value,
-    })),
+    ...[...checked.fixedTables, ...typeTables]
+      .filter((value) => reads(tool, args, value))
+      .map((value) => ({
+        argument: FIXED_TABLES_ARGUMENT,
+        value,
+      })),
   ];
   if (
     packages.length === 0 &&

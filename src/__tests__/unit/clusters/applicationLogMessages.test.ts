@@ -13,9 +13,14 @@ import { describe, it } from 'node:test';
 import {
   applicationLogMessages,
   LOG_REFUSAL_WORDS,
+  messageTableMessages,
   messageText,
 } from '../../../lib/clusters/applicationLogMessages';
-import type { ClusterRow } from '../../../lib/clusters/exportCluster';
+import {
+  type ClusterObject,
+  type ClusterRow,
+  decodedCluster,
+} from '../../../lib/clusters/exportCluster';
 import { repositoryRoot } from '../../helpers/repoRoot';
 
 /** A committed `BALDAT` fixture: its rows by block and the messages the BAPI gave. */
@@ -140,6 +145,90 @@ describe('the application-log view refuses what it does not read', () => {
       ]),
     );
     assert.equal(!read.ok && read.reason, 'message-number-repeated');
+  });
+
+  describe('a table of a shape not measured, made from a measured one', () => {
+    // The measured T_1300 of the one-block log, decoded; each case changes
+    // the one thing its refusal is about.
+    const measured = (() => {
+      const [rows] = blocksOf(
+        fixture('BALDAT_00000000000013235115.json'),
+      ).values();
+      const cluster = decodedCluster(rows ?? []);
+      assert.ok(cluster.ok);
+      const table = cluster.value.objects.find(
+        (object) => object.name.startsWith('T_') && object.rows.length > 0,
+      );
+      assert.ok(table !== undefined);
+      return { table, version: cluster.value.version };
+    })();
+    const refusalOf = (table: ClusterObject) => {
+      const read = messageTableMessages(table, measured.version);
+      return read.ok ? 'read' : `${read.reason} ${read.object}`;
+    };
+
+    it('the measured table itself is read', () => {
+      assert.equal(refusalOf(measured.table), 'read');
+      assert.equal(measured.table.name, 'T_1300');
+    });
+
+    it('parameters holding rows: parameters-not-measured', () => {
+      assert.equal(
+        refusalOf({ ...measured.table, name: 'T_PAR1' }),
+        'parameters-not-measured T_PAR1',
+      );
+      assert.equal(
+        refusalOf({ ...measured.table, name: 'T_PAR2' }),
+        'parameters-not-measured T_PAR2',
+      );
+    });
+
+    it('a source or parameters segment holding rows: message-segment-not-measured', () => {
+      assert.equal(
+        refusalOf({ ...measured.table, name: 'T_1310' }),
+        'message-segment-not-measured T_1310',
+      );
+      assert.equal(
+        refusalOf({ ...measured.table, name: 'T_1301' }),
+        'message-segment-not-measured T_1301',
+      );
+    });
+
+    it('a name no message table has, or an object that is no table: message-table-not-measured', () => {
+      assert.equal(
+        refusalOf({ ...measured.table, name: 'T_9300' }),
+        'message-table-not-measured T_9300',
+      );
+      assert.equal(
+        refusalOf({ ...measured.table, name: 'T_MSGS' }),
+        'message-table-not-measured T_MSGS',
+      );
+      assert.equal(
+        refusalOf({ ...measured.table, kind: 'deep-table' }),
+        'message-table-not-measured T_1300',
+      );
+    });
+
+    it('fields other than the layout of its name: message-layout-not-measured', () => {
+      assert.equal(
+        refusalOf({
+          ...measured.table,
+          fields: measured.table.fields.slice(0, -1),
+        }),
+        'message-layout-not-measured T_1300',
+      );
+      // The layout of another context length under this name.
+      assert.equal(
+        refusalOf({ ...measured.table, name: 'T_1100' }),
+        'message-layout-not-measured T_1100',
+      );
+    });
+
+    it('an empty table of any of these is not read and refuses nothing', () => {
+      for (const name of ['T_PAR1', 'T_1310', 'T_9300']) {
+        assert.equal(refusalOf({ ...measured.table, name, rows: [] }), 'read');
+      }
+    });
   });
 
   it('every own refusal has its words', () => {

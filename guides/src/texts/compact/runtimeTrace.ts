@@ -4,9 +4,9 @@ run without a profiler id runs it plainly, a run with the profiler id a schedule
 A trace is read in views (hit list, statements, database accesses), each ranked.
 
 When something failed: the short dumps are listed, and one is read by its id. \`HandlerGet\` with object_type
-APPLICATION_LOG reads application logs (SLG1) by log_object, log_subobject, log_external_id, log_program,
-log_user or the log_date_ range: each header and its messages, their texts from T100 in log_language;
-log_messages false lists the headers alone.
+APPLICATION_LOG reads the application logs (SLG1) a run wrote: each header and its messages, with their texts
+in a language asked for; a log it cannot decode is named first. Where a selection may hold many logs, list
+the headers first.
 
 Pitfalls: a run executes code on the system.
 `;

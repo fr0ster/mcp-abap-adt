@@ -27,7 +27,7 @@
  */
 import * as z from 'zod';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
-import { answer } from '../../../lib/answer';
+import { answer, answerFailure, answerPayload } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import {
   applicationLogMessages,
@@ -39,8 +39,8 @@ import {
 import type { ClusterRow } from '../../../lib/clusters/exportCluster';
 import { purpose, toolDescription } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import type { JsonValue } from '../../../lib/json';
 import { analyseException } from '../../../lib/readings';
-import type { AdtReading } from '../../../lib/strategies/reading';
 import { ourUtils } from '../../../lib/strategies/resultSets';
 import type { SqlPreview } from '../../../lib/strategies/sqlPreview';
 import { LARGEST_ROW_COUNT, matchesPattern } from './handleGetLongText';
@@ -97,6 +97,22 @@ function isDate(value: string): boolean {
   return true;
 }
 
+/** Whether `value` holds no control character (CR, LF, tab, …): a statement line is never split by a value. */
+function printable(value: string): boolean {
+  for (const char of value) {
+    const code = char.charCodeAt(0);
+    if (code < 0x20 || code === 0x7f) return false;
+  }
+  return true;
+}
+
+/** A selecting text: no control character. */
+const textField = (words: string) =>
+  z
+    .string()
+    .refine(printable, { message: `${words} holds no control character` })
+    .optional();
+
 const dateField = (words: string) =>
   z
     .string()
@@ -104,6 +120,9 @@ const dateField = (words: string) =>
       message: `${words} is a date as YYYYMMDD`,
     })
     .optional();
+
+const LANGUAGE_WORDS =
+  "language is SAP's one-character key as T100 stores it (E, D, 1, …), not an ISO code such as EN";
 
 const NO_CRITERION =
   'at least one of log_number, object, subobject, external_id, program, transaction, user, date_from or date_to is required';
@@ -119,34 +138,27 @@ export const TOOL_DEFINITION = {
   }),
   inputSchema: z
     .object({
-      log_number: z
-        .string()
-        .optional()
-        .describe('Log number (LOGNUMBER), 20 digits.'),
-      object: z
-        .string()
-        .optional()
-        .describe('Log object (SLG0), or a pattern with * for any characters.'),
-      subobject: z
-        .string()
-        .optional()
-        .describe('Subobject, or a pattern with *.'),
-      external_id: z
-        .string()
-        .optional()
-        .describe('External ID (EXTNUMBER), or a pattern with *.'),
-      program: z
-        .string()
-        .optional()
-        .describe('Program that wrote the log (ALPROG), or a pattern with *.'),
-      transaction: z
-        .string()
-        .optional()
-        .describe('Transaction code (ALTCODE), or a pattern with *.'),
-      user: z
-        .string()
-        .optional()
-        .describe('User who wrote the log (ALUSER), or a pattern with *.'),
+      log_number: textField('log_number').describe(
+        'Log number (LOGNUMBER), 20 digits.',
+      ),
+      object: textField('object').describe(
+        'Log object (SLG0), or a pattern with * for any characters.',
+      ),
+      subobject: textField('subobject').describe(
+        'Subobject, or a pattern with *.',
+      ),
+      external_id: textField('external_id').describe(
+        'External ID (EXTNUMBER), or a pattern with *.',
+      ),
+      program: textField('program').describe(
+        'Program that wrote the log (ALPROG), or a pattern with *.',
+      ),
+      transaction: textField('transaction').describe(
+        'Transaction code (ALTCODE), or a pattern with *.',
+      ),
+      user: textField('user').describe(
+        'User who wrote the log (ALUSER), or a pattern with *.',
+      ),
       date_from: dateField('date_from').describe(
         'Logs written on or after this date (ALDATE), YYYYMMDD.',
       ),
@@ -155,9 +167,12 @@ export const TOOL_DEFINITION = {
       ),
       language: z
         .string()
+        .refine((value) => [...value.trim()].length === 1 && printable(value), {
+          message: LANGUAGE_WORDS,
+        })
         .optional()
         .describe(
-          "SAP's one-character language key of the message texts (T100), as stored. Not given: no texts, T100 not read.",
+          "SAP's one-character language key of the message texts (T100-SPRSL, CHAR 1), as stored: E, D, 1, …; not an ISO code such as EN. Not given: no texts, T100 not read.",
         ),
       messages: z
         .boolean()
@@ -328,17 +343,54 @@ export interface ApplicationLog {
   readonly messages?: readonly AnsweredMessage[] | undefined;
 }
 
-/** A log not read: its number, the reason, its words and the table it is about. */
-export interface UnreadLog {
-  readonly log_number: string;
-  readonly reason: LogMessageRefusal;
-  readonly words: string;
-  readonly table?: string | undefined;
+/** Why a log's messages are not answered: the decoder's reasons and the header's. */
+export type UnreadReason = LogMessageRefusal | HeaderRefusal;
+
+/** The refusals the header decides: its count against what is stored. */
+type HeaderRefusal = 'messages-not-stored' | 'message-count-differs';
+
+const HEADER_REFUSAL_WORDS: Readonly<Record<HeaderRefusal, string>> = {
+  'messages-not-stored':
+    'the header counts messages, but BALDAT holds no rows for this log: they were not stored or are no longer (the tables do not say which)',
+  'message-count-differs':
+    'the messages decoded are not as many as the header counts (MSG_CNT_AL): a block of the log is missing, or one more is stored',
+};
+
+function wordsOf(reason: UnreadReason): string {
+  return reason === 'messages-not-stored' || reason === 'message-count-differs'
+    ? HEADER_REFUSAL_WORDS[reason]
+    : LOG_REFUSAL_WORDS[reason];
 }
 
-/** The answer: the logs not read first, then the logs. */
+/** A log not read: its number, the reason, its words, the table it is about and, for a count that differs, both counts. */
+export interface UnreadLog {
+  readonly log_number: string;
+  readonly reason: UnreadReason;
+  readonly words: string;
+  readonly table?: string | undefined;
+  readonly counted?:
+    | { readonly header: number; readonly decoded: number }
+    | undefined;
+}
+
+/** A read that failed after the headers: its table, what the answer lacks for it, and SAP's answer as a failure reads it. */
+export interface FailedRead {
+  readonly table: 'BALDAT' | 'T100';
+  readonly words: string;
+  readonly error: JsonValue;
+}
+
+/** What a failed read leaves out of the answer. */
+const FAILED_WORDS: Readonly<Record<FailedRead['table'], string>> = {
+  BALDAT:
+    "the BALDAT read failed: the logs' headers are answered, their messages are not",
+  T100: 'the T100 read failed: the messages are answered without texts',
+};
+
+/** The answer: what is not read first, then the logs. */
 export interface ApplicationLogAnswer {
   readonly unread?: readonly UnreadLog[] | undefined;
+  readonly failed?: readonly FailedRead[] | undefined;
   /** When SAP answered fewer rows than a selection holds: which read, of how many. */
   readonly incomplete?: string | undefined;
   readonly logs: readonly ApplicationLog[];
@@ -365,10 +417,10 @@ function selectedHeaders(selection: Selection, headers: SqlPreview) {
 
 /** Each log handle's `BALDAT` rows, by block. */
 function rowsByHandle(
-  rows: SqlPreview | undefined,
+  rows: SqlPreview,
 ): Map<string, Map<string, ClusterRow[]>> {
   const byHandle = new Map<string, Map<string, ClusterRow[]>>();
-  for (const row of rows?.rows ?? []) {
+  for (const row of rows.rows) {
     const handle = cell(row, 'LOG_HANDLE');
     const blocks = byHandle.get(handle) ?? new Map<string, ClusterRow[]>();
     const block = cell(row, 'BLOCK');
@@ -384,45 +436,67 @@ function rowsByHandle(
   return byHandle;
 }
 
-/** The decoded messages of each selected log, or why a log's are not read. */
-type Decoded = ReadonlyMap<
-  string,
+/** A log's decoded messages, or why they are not answered. */
+type DecodedLog =
   | { readonly ok: true; readonly messages: readonly LogMessage[] }
   | {
       readonly ok: false;
-      readonly reason: LogMessageRefusal;
+      readonly reason: UnreadReason;
       readonly table?: string | undefined;
-    }
->;
+      readonly counted?:
+        | { readonly header: number; readonly decoded: number }
+        | undefined;
+    };
 
-/** The messages of every selected log, by log number; a log without messages (`MSG_CNT_AL` 0) has none to read. */
+/** The messages of every selected log, by log number. */
+type Decoded = ReadonlyMap<string, DecodedLog>;
+
+/**
+ * One log's messages from its blocks, held to its header's count
+ * (`MSG_CNT_AL`; measured 2026-12-24 equal to the messages stored, for logs
+ * of 3 and 405 messages): no rows where the header counts none is a log
+ * without messages; no rows where it counts some, or a count that differs,
+ * is named with its reason.
+ */
+function decodedLog(
+  header: PreviewRow,
+  blocks: ReadonlyMap<string, readonly ClusterRow[]> | undefined,
+): DecodedLog {
+  const counted = count(header, 'MSG_CNT_AL');
+  if (blocks === undefined) {
+    return counted === 0
+      ? { ok: true, messages: [] }
+      : { ok: false, reason: 'messages-not-stored' };
+  }
+  const read = applicationLogMessages(blocks);
+  if (!read.ok) {
+    return {
+      ok: false,
+      reason: read.reason,
+      ...(read.object === undefined ? {} : { table: read.object }),
+    };
+  }
+  if (typeof counted === 'number' && counted !== read.value.length) {
+    return {
+      ok: false,
+      reason: 'message-count-differs',
+      counted: { header: counted, decoded: read.value.length },
+    };
+  }
+  return { ok: true, messages: read.value };
+}
+
+/** The messages of every selected log, decoded once. */
 function decodedLogs(
   headers: readonly PreviewRow[],
-  rows: SqlPreview | undefined,
+  rows: SqlPreview,
 ): Decoded {
   const byHandle = rowsByHandle(rows);
-  const decoded = new Map<
-    string,
-    | { ok: true; messages: readonly LogMessage[] }
-    | { ok: false; reason: LogMessageRefusal; table?: string | undefined }
-  >();
+  const decoded = new Map<string, DecodedLog>();
   for (const header of headers) {
-    const blocks = byHandle.get(cell(header, 'LOG_HANDLE'));
-    const number = cell(header, 'LOGNUMBER');
-    if (blocks === undefined && count(header, 'MSG_CNT_AL') === 0) {
-      decoded.set(number, { ok: true, messages: [] });
-      continue;
-    }
-    const read = applicationLogMessages(blocks ?? new Map());
     decoded.set(
-      number,
-      read.ok
-        ? { ok: true, messages: read.value }
-        : {
-            ok: false,
-            reason: read.reason,
-            ...(read.object === undefined ? {} : { table: read.object }),
-          },
+      cell(header, 'LOGNUMBER'),
+      decodedLog(header, byHandle.get(cell(header, 'LOG_HANDLE'))),
     );
   }
   return decoded;
@@ -445,33 +519,53 @@ export function messageKeys(
   return keys;
 }
 
+const textKey = (messageClass: string, number: string) =>
+  `${messageClass}\u0000${number}`;
+
 /** The short text of each class and number `T100` answered. */
-function textsOf(texts: SqlPreview | undefined): Map<string, string> {
+function textsOf(texts: SqlPreview): Map<string, string> {
   const byKey = new Map<string, string>();
-  for (const row of texts?.rows ?? []) {
+  for (const row of texts.rows) {
     byKey.set(
-      `${cell(row, 'ARBGB')}\u0000${cell(row, 'MSGNR')}`,
+      textKey(cell(row, 'ARBGB'), cell(row, 'MSGNR')),
       cell(row, 'TEXT'),
     );
   }
   return byKey;
 }
 
+/**
+ * A message's text: its `T100` short text filled with its variables; with
+ * none in the language asked, what `MESSAGE` shows for a message `T100` does
+ * not hold — type, class and number in upper case, joined by colons (ABAP
+ * keyword documentation, `MESSAGE` msg; not measured: the BAPI's `MESSAGE`
+ * was empty for a language without texts, 2026-12-24). No text where no
+ * texts were read, or the message names no class.
+ */
+function textOf(
+  message: LogMessage,
+  texts: ReadonlyMap<string, string> | undefined,
+): string | undefined {
+  if (texts === undefined || message.messageClass === '') return undefined;
+  const short = texts.get(textKey(message.messageClass, message.messageNumber));
+  return short === undefined
+    ? [message.type, message.messageClass, message.messageNumber]
+        .join(':')
+        .toUpperCase()
+    : messageText(short, message.variables);
+}
+
 function answered(
   message: LogMessage,
   texts: ReadonlyMap<string, string> | undefined,
 ): AnsweredMessage {
-  const short = texts?.get(
-    `${message.messageClass}\u0000${message.messageNumber}`,
-  );
+  const text = textOf(message, texts);
   return {
     number: message.number,
     type: message.type,
     id: message.messageClass,
     msgno: message.messageNumber,
-    ...(short === undefined
-      ? {}
-      : { text: messageText(short, message.variables) }),
+    ...(text === undefined ? {} : { text }),
     variables: message.variables,
     level: message.detailLevel,
     problem_class: message.problemClass,
@@ -482,22 +576,32 @@ function answered(
   };
 }
 
+/** What was read: the headers always, then what the chain got to. */
+export interface ApplicationLogReads {
+  readonly headers: SqlPreview;
+  /** The `BALDAT` rows and their decoding, when read. */
+  readonly rows?:
+    | { readonly preview: SqlPreview; readonly decoded: Decoded }
+    | undefined;
+  /** The `T100` rows, when read. */
+  readonly texts?: SqlPreview | undefined;
+  /** The reads that failed after the headers. */
+  readonly failed?: readonly FailedRead[] | undefined;
+}
+
 /**
- * The answer from the `BALHDR` rows and, as read, the `BALDAT` and `T100`
- * rows: the headers held to the patterns, each log's clusters decoded, a
- * log that cannot be decoded named unread.
+ * The answer from what was read: the headers held to the patterns, each
+ * log's decoded messages; a log not read and a read that failed named first,
+ * with their reasons.
  */
 export function applicationLogAnswer(
   selection: Selection,
-  headers: SqlPreview,
-  rows: SqlPreview | undefined,
-  texts: SqlPreview | undefined,
+  reads: ApplicationLogReads,
 ): ApplicationLogAnswer {
-  const chosen = selectedHeaders(selection, headers);
-  const decoded = selection.messages
-    ? decodedLogs(chosen, rows)
-    : new Map<never, never>();
-  const byKey = texts === undefined ? undefined : textsOf(texts);
+  const chosen = selectedHeaders(selection, reads.headers);
+  const decoded: Decoded = reads.rows?.decoded ?? new Map<never, never>();
+  const byKey = reads.texts === undefined ? undefined : textsOf(reads.texts);
+  const baldatFailed = (reads.failed ?? []).some((f) => f.table === 'BALDAT');
   const logs: ApplicationLog[] = [];
   const unread: UnreadLog[] = [];
   for (const header of chosen) {
@@ -507,8 +611,9 @@ export function applicationLogAnswer(
       unread.push({
         log_number: number,
         reason: read.reason,
-        words: LOG_REFUSAL_WORDS[read.reason],
+        words: wordsOf(read.reason),
         ...(read.table === undefined ? {} : { table: read.table }),
+        ...(read.counted === undefined ? {} : { counted: read.counted }),
       });
       continue;
     }
@@ -530,18 +635,26 @@ export function applicationLogAnswer(
         info: count(header, 'MSG_CNT_I'),
         success: count(header, 'MSG_CNT_S'),
       },
-      ...(read === undefined
-        ? {}
-        : { messages: read.messages.map((m) => answered(m, byKey)) }),
+      ...(read !== undefined
+        ? { messages: read.messages.map((m) => answered(m, byKey)) }
+        : // A log the header counts no messages of has none to read, BALDAT
+          // read or not; one whose BALDAT read failed is answered without.
+          selection.messages &&
+            !baldatFailed &&
+            count(header, 'MSG_CNT_AL') === 0
+          ? { messages: [] }
+          : {}),
     });
   }
   const cuts = [
-    cutOf('BALHDR', headers),
-    ...(rows === undefined ? [] : [cutOf('BALDAT', rows)]),
-    ...(texts === undefined ? [] : [cutOf('T100', texts)]),
+    cutOf('BALHDR', reads.headers),
+    ...(reads.rows === undefined ? [] : [cutOf('BALDAT', reads.rows.preview)]),
+    ...(reads.texts === undefined ? [] : [cutOf('T100', reads.texts)]),
   ].filter((cut): cut is string => cut !== undefined);
+  const failed = reads.failed ?? [];
   return {
     ...(unread.length === 0 ? {} : { unread }),
+    ...(failed.length === 0 ? {} : { failed }),
     ...(cuts.length === 0 ? {} : { incomplete: cuts.join('; ') }),
     logs,
   };
@@ -621,53 +734,55 @@ export async function handleGetApplicationLog(
           { headers, analyse: analyseException },
         ),
     );
-  // Each read's reading, kept for the projection of the last one.
-  let headers: AdtReading<SqlPreview> | undefined;
-  let rows: AdtReading<SqlPreview> | undefined;
-  let last: 'headers' | 'rows' | 'texts' = 'headers';
+  const ctx = { tool: 'GetApplicationLog', detail: 'full' } as const;
+  // What the chain read after the headers, for the projection: each log
+  // decoded once, a later read's failure kept beside what was read.
+  let rows: ApplicationLogReads['rows'];
+  let texts: SqlPreview | undefined;
+  const failed: FailedRead[] = [];
+  const failure = (
+    table: FailedRead['table'],
+    error: Parameters<typeof answerFailure>[0],
+  ) => {
+    failed.push({
+      table,
+      words: FAILED_WORDS[table],
+      error: answerPayload(answerFailure(error, ctx)),
+    });
+  };
   return answer(
-    { tool: 'GetApplicationLog', detail: 'full' },
+    ctx,
     async () => {
       const head = await read(headerQuery(selection));
       if (!head.ok) return head;
-      headers = head.getResult().value;
-      const chosen = selectedHeaders(selection, headers.value);
+      const chosen = selectedHeaders(selection, head.getResult().value.value);
       if (chosen.length === 0 || !selection.messages) return head;
       // A log without messages (`MSG_CNT_AL` 0) has no BALDAT rows to read.
-      const any = chosen.some((row) => count(row, 'MSG_CNT_AL') !== 0);
-      if (!any) return head;
-      last = 'rows';
+      if (!chosen.some((row) => count(row, 'MSG_CNT_AL') !== 0)) return head;
       const data = await read(messagesQuery(selection));
-      if (!data.ok || selection.language === undefined) return data;
-      rows = data.getResult().value;
-      const keys = messageKeys(decodedLogs(chosen, rows.value));
-      if (keys.size === 0) return data;
-      last = 'texts';
-      return read(textsQuery(selection.language, keys));
-    },
-    (reading) => {
-      if (headers === undefined || last === 'headers') {
-        return applicationLogAnswer(
-          selection,
-          reading.value,
-          undefined,
-          undefined,
-        );
+      if (!data.ok) {
+        failure('BALDAT', data.getError());
+        return head;
       }
-      if (last === 'rows' || rows === undefined) {
-        return applicationLogAnswer(
-          selection,
-          headers.value,
-          reading.value,
-          undefined,
-        );
+      const preview = data.getResult().value.value;
+      rows = { preview, decoded: decodedLogs(chosen, preview) };
+      if (selection.language === undefined) return head;
+      const keys = messageKeys(rows.decoded);
+      if (keys.size === 0) return head;
+      const text = await read(textsQuery(selection.language, keys));
+      if (!text.ok) {
+        failure('T100', text.getError());
+        return head;
       }
-      return applicationLogAnswer(
-        selection,
-        headers.value,
-        rows.value,
-        reading.value,
-      );
+      texts = text.getResult().value.value;
+      return head;
     },
+    (reading) =>
+      applicationLogAnswer(selection, {
+        headers: reading.value,
+        rows,
+        texts,
+        failed,
+      }),
   );
 }

@@ -27,7 +27,10 @@ import {
   accessCallOf,
   checkedArgumentsOf,
 } from '../../lib/access/checkedArguments';
-import { requestsAndTables } from '../../lib/access/listedAccessChecks';
+import {
+  listedAccessChecks,
+  requestsAndTables,
+} from '../../lib/access/listedAccessChecks';
 import { resetProcessLatchForTests } from '../../lib/activeTools';
 import { capabilityNotServedWords } from '../../lib/capabilities/capabilityCheck';
 import type { HandlerContext } from '../../lib/handlers/interfaces';
@@ -129,6 +132,7 @@ function logConnection(
   headers: readonly PreviewRow[],
   data: readonly PreviewRow[],
   texts: readonly PreviewRow[] = [],
+  failing?: 'BALDAT' | 'T100',
 ) {
   const bodies: string[] = [];
   const connection: IAbapConnection = {
@@ -147,11 +151,27 @@ function logConnection(
       if (options.url.startsWith(FREESTYLE)) {
         const sent = String(options.data);
         bodies.push(sent);
-        body = sent.includes('FROM BALDAT')
-          ? previewXml(DATA_COLUMNS, data)
+        const table = sent.includes('FROM BALDAT')
+          ? 'BALDAT'
           : sent.includes('FROM T100')
-            ? previewXml(TEXT_COLUMNS, texts)
-            : previewXml(HEADER_COLUMNS, headers);
+            ? 'T100'
+            : 'BALHDR';
+        if (table === failing) {
+          throw Object.assign(new Error('Request failed with status 500'), {
+            response: {
+              status: 500,
+              statusText: 'Internal Server Error',
+              data: '<html><body>Server error</body></html>',
+              headers: { 'content-type': 'text/html' },
+            },
+          });
+        }
+        body =
+          table === 'BALDAT'
+            ? previewXml(DATA_COLUMNS, data)
+            : table === 'T100'
+              ? previewXml(TEXT_COLUMNS, texts)
+              : previewXml(HEADER_COLUMNS, headers);
       }
       // The body is text; `T` is the caller's view of it, which a replay
       // does not narrow — the assertion every fake connection makes.
@@ -233,7 +253,8 @@ describe('GetApplicationLog reads BALHDR, BALDAT joined on the handle, then T100
     );
     const [first, second, third] = log.messages;
     assert.equal(first.text, 'Run 1 started');
-    assert.equal(second.text, undefined);
+    // No T100 text in the language: what MESSAGE shows, type, class and number.
+    assert.equal(second.text, 'S:SWF_RUN_SERVICES:055');
     assert.equal(third.text, '/WF/JOBS WIM_ACTION (1)');
     assert.equal(first.context.structure, 'SWF_APP_LOG_CONTEXT_S');
   });
@@ -311,12 +332,73 @@ describe('GetApplicationLog reads BALHDR, BALDAT joined on the handle, then T100
     );
   });
 
-  it('a log with messages and no rows is named unread', async () => {
+  it('a log the header counts messages of and BALDAT holds none for: named, messages-not-stored', async () => {
     const { context } = logConnection([headerRow(SMALL)], []);
     const payload = payloadOf(
       await handleGetApplicationLog(context, parse({ object: 'ZOBJ' })),
     );
-    assert.equal(payload.unread[0].reason, 'no-rows');
+    assert.equal(payload.unread[0].reason, 'messages-not-stored');
+    assert.ok(payload.unread[0].words.includes('BALDAT holds no rows'));
+    assert.deepEqual(payload.logs, []);
+  });
+
+  it('a log whose decoded messages are not as many as MSG_CNT_AL: named with both counts', async () => {
+    const { context } = logConnection(
+      [headerRow(SMALL, { MSG_CNT_AL: '000004' })],
+      dataRows(SMALL),
+    );
+    const payload = payloadOf(
+      await handleGetApplicationLog(context, parse({ object: 'ZOBJ' })),
+    );
+    assert.equal(payload.unread[0].reason, 'message-count-differs');
+    assert.deepEqual(payload.unread[0].counted, { header: 4, decoded: 3 });
+    assert.deepEqual(payload.logs, []);
+  });
+
+  it('a failed BALDAT read: the headers answered, the failure named first', async () => {
+    const { context, bodies } = logConnection(
+      [headerRow(SMALL)],
+      dataRows(SMALL),
+      [],
+      'BALDAT',
+    );
+    const answered = await handleGetApplicationLog(
+      context,
+      parse({ object: 'ZOBJ', language: 'E' }),
+    );
+    assert.notEqual(answered.isError, true, JSON.stringify(answered));
+    const payload = payloadOf(answered);
+    assert.equal(bodies.length, 2);
+    assert.deepEqual(Object.keys(payload)[0], 'failed');
+    assert.equal(payload.failed[0].table, 'BALDAT');
+    assert.ok(payload.failed[0].words.includes('their messages are not'));
+    assert.equal(typeof payload.failed[0].error, 'object');
+    assert.equal(payload.logs[0].log_number, SMALL.lognumber);
+    assert.equal(payload.logs[0].messages, undefined);
+  });
+
+  it('a failed T100 read: the messages answered without texts, the failure named first', async () => {
+    const { context, bodies } = logConnection(
+      [headerRow(SMALL)],
+      dataRows(SMALL),
+      [],
+      'T100',
+    );
+    const payload = payloadOf(
+      await handleGetApplicationLog(
+        context,
+        parse({ object: 'ZOBJ', language: 'E' }),
+      ),
+    );
+    assert.equal(bodies.length, 3);
+    assert.deepEqual(Object.keys(payload)[0], 'failed');
+    assert.equal(payload.failed[0].table, 'T100');
+    assert.equal(payload.logs[0].messages.length, 3);
+    assert.ok(
+      payload.logs[0].messages.every(
+        (m: { text?: string }) => m.text === undefined,
+      ),
+    );
   });
 
   it("a pattern goes as LIKE, and an object only LIKE's `_` matched is dropped", async () => {
@@ -371,23 +453,50 @@ describe('GetApplicationLog reads BALHDR, BALDAT joined on the handle, then T100
       'date_from is a date as YYYYMMDD',
     );
     assert.equal(refusal({ user: 'X' }), undefined);
+    assert.equal(
+      refusal({ object: 'ZOBJ\r\n* x' }),
+      'object holds no control character',
+    );
+    assert.equal(
+      refusal({ external_id: 'a\tb' }),
+      'external_id holds no control character',
+    );
+    assert.ok(
+      refusal({ object: 'ZOBJ', language: 'EN' })?.includes('not an ISO code'),
+    );
+    assert.equal(refusal({ object: 'ZOBJ', language: 'E' }), undefined);
   });
 });
 
 describe('the table lists speak for the tables GetApplicationLog reads', () => {
   const checked = checkedArgumentsOf(TOOL_DEFINITION, new Set());
-  const call = (() => {
+  const callOf = (args: Record<string, unknown>) => {
     assert.ok(checked !== undefined);
-    const made = accessCallOf('GetApplicationLog', checked, { object: 'X' });
+    const made = accessCallOf('GetApplicationLog', checked, args);
     assert.ok(made !== undefined);
     return made;
-  })();
+  };
+  const call = callOf({ object: 'X', language: 'E' });
 
-  it('BALHDR, BALDAT and T100 are named whatever the arguments', () => {
-    assert.deepEqual(
-      call.tables.map((t) => t.value),
-      ['BALHDR', 'BALDAT', 'T100'],
-    );
+  it('only the tables the call reads: T100 with a language, BALDAT unless its messages are declined', () => {
+    const tablesOf = (args: Record<string, unknown>) =>
+      callOf(args).tables.map((t) => t.value);
+    assert.deepEqual(tablesOf({ object: 'X', language: 'E' }), [
+      'BALHDR',
+      'BALDAT',
+      'T100',
+    ]);
+    assert.deepEqual(tablesOf({ object: 'X' }), ['BALHDR', 'BALDAT']);
+    assert.deepEqual(tablesOf({ object: 'X', language: ' ' }), [
+      'BALHDR',
+      'BALDAT',
+    ]);
+    assert.deepEqual(tablesOf({ object: 'X', messages: false }), ['BALHDR']);
+    assert.deepEqual(tablesOf({ object: 'X', messages: true, language: 'E' }), [
+      'BALHDR',
+      'BALDAT',
+      'T100',
+    ]);
   });
 
   it('a denied BALDAT refuses the call; a list allowing only two of the three too', async () => {
@@ -409,6 +518,78 @@ describe('the table lists speak for the tables GetApplicationLog reads', () => {
     });
     assert.equal(all.allowed, true);
   });
+});
+
+describe('on the server, a denied T100 refuses only the calls that read it', () => {
+  afterEach(() => {
+    mock.restoreAll();
+    resetProcessLatchForTests();
+  });
+  const textOf = (answer: { content?: Array<{ text?: string }> }) =>
+    (answer.content ?? []).map((p) => p.text ?? '').join('\n');
+  const CASES = [
+    {
+      tool: 'GetApplicationLog',
+      without: { object: 'ZOBJ' },
+      with: { object: 'ZOBJ', language: 'E' },
+    },
+    {
+      tool: 'HandlerGet',
+      without: { object_type: 'APPLICATION_LOG', log_object: 'ZOBJ' },
+      with: {
+        object_type: 'APPLICATION_LOG',
+        log_object: 'ZOBJ',
+        log_language: 'E',
+      },
+    },
+  ] as const;
+
+  for (const c of CASES) {
+    for (const asked of ['without', 'with'] as const) {
+      it(`${c.tool} ${asked} a language: ${asked === 'with' ? 'refused, nothing sent' : 'served'}`, async () => {
+        process.env.SAP_SYSTEM_TYPE = 'onprem';
+        const sent: InnerRequest[] = [];
+        const s = await batchStand({
+          tools: [c.tool],
+          accessChecks: listedAccessChecks({
+            deniedTables: [parseTableEntry('T100', 'denied-tables')],
+          }),
+          part: (inner) => {
+            sent.push(inner);
+            return { status: 200, body: '' };
+          },
+        });
+        const answer = await s.call(c.tool, c[asked]);
+        const previewed =
+          sent.some((r) => r.url.startsWith(FREESTYLE)) ||
+          s.built
+            .flatMap((fake) => fake.envelopes)
+            .some((e) => e.parts.some((p) => p.url.startsWith(FREESTYLE)));
+        if (asked === 'with') {
+          assert.equal(answer.isError, true, textOf(answer));
+          assert.ok(
+            textOf(answer).includes('table_not_allowed'),
+            textOf(answer),
+          );
+          assert.ok(textOf(answer).includes('T100'), textOf(answer));
+          assert.equal(previewed, false);
+        } else {
+          // Past the table lists: the core call reads the preview; the
+          // compact one, a background read, needs a session this stand has
+          // not — either way no table refusal.
+          assert.equal(
+            textOf(answer).includes('table_not_allowed'),
+            false,
+            textOf(answer),
+          );
+          if (c.tool === 'GetApplicationLog') {
+            assert.equal(previewed, true, textOf(answer));
+          }
+        }
+        await s.close();
+      });
+    }
+  }
 });
 
 describe('on the server, GetApplicationLog is refused first where the free-style read is not served', () => {

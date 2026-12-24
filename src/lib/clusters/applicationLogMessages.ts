@@ -219,8 +219,14 @@ function refusedAbout<T>(
   return { ok: false, reason, object };
 }
 
-/** The messages of one table, or why they are not read. */
-function tableMessages(
+/**
+ * The messages of one table of a log's cluster, or why they are not read:
+ * an empty table and `T_MHDR` hold none to read; a table that is not a
+ * message table, parameters holding rows, a source or parameters segment
+ * holding rows, and fields other than the layout measured for the name are
+ * refused, named.
+ */
+export function messageTableMessages(
   table: ClusterObject,
   version: 5 | 6,
 ): Decoded<LogMessage[], LogMessageRefusal> {
@@ -280,7 +286,7 @@ export function applicationLogMessages(
     const cluster = decodedCluster(rows);
     if (!cluster.ok) return cluster;
     for (const table of cluster.value.objects) {
-      const read = tableMessages(table, cluster.value.version);
+      const read = messageTableMessages(table, cluster.value.version);
       if (!read.ok) return read;
       messages.push(...read.value);
     }

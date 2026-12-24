@@ -36,7 +36,7 @@
       {
         "name": "GetApplicationLog",
         "description": "[read-only] Reads application logs (SLG1) — each header and its messages, texts in a language asked for; an undecodable log comes first, with its number and reason.",
-        "schema": "cb0097327f7dd8a25d641186e4de492014713e4094906e6de5961898e0234db7"
+        "schema": "454dbc20555a3e5fe622c9338754f82c32dfb611849aadcc34e1b77b47248fcf"
       },
       {
         "name": "GetEnhancements",

@@ -2557,7 +2557,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `date_from` (string, optional) - Logs written on or after this date (ALDATE), YYYYMMDD.
 - `date_to` (string, optional) - Logs written on or before this date (ALDATE), YYYYMMDD.
 - `external_id` (string, optional) - External ID (EXTNUMBER), or a pattern with *.
-- `language` (string, optional) - SAP's one-character language key of the message texts (T100), as stored. Not given: no texts, T100 not read.
+- `language` (string, optional) - SAP's one-character language key of the message texts (T100-SPRSL, CHAR 1), as stored: E, D, 1, …; not an ISO code such as EN. Not given: no texts, T100 not read.
 - `log_number` (string, optional) - Log number (LOGNUMBER), 20 digits.
 - `messages` (boolean, optional) - Default true: each log with its messages. false: the headers alone, BALDAT not read.
 - `object` (string, optional) - Log object (SLG0), or a pattern with * for any characters.

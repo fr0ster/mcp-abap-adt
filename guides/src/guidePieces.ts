@@ -521,7 +521,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Run a class or report, profiler traces and short dumps.',
         group: 'runtime-trace',
-        head: '# Runs, profiler traces and dumps\n\nRun a class (its console output) or a program. A run with `profile: true` schedules its trace\nitself; trace parameters of your own are created apart. A trace is read in ranked views (hit list,\nstatements, database accesses), small next to its raw data, which grows with the run.\n\nWhen something failed: the feeds list the short dumps, the system messages and the SAP Gateway error\nlog for OData calls; a short dump is read by its id. `GetApplicationLog` reads application logs (SLG1)\nby object, subobject, external ID, program, user or date: each header and its messages, their texts from\nT100 in a language asked for; messages false lists the headers alone.\n\nPitfalls: a run executes code on the system.\n',
+        head: '# Runs, profiler traces and dumps\n\nRun a class (its console output) or a program. A run with `profile: true` schedules its trace\nitself; trace parameters of your own are created apart. A trace is read in ranked views (hit list,\nstatements, database accesses), small next to its raw data, which grows with the run.\n\nWhen something failed: the feeds list the short dumps, the system messages and the SAP Gateway error\nlog for OData calls; a short dump is read by its id. `GetApplicationLog` reads the application logs (SLG1)\na run wrote: each header and its messages, with their texts in a language asked for; a log it cannot decode\nis named first. Where a selection may hold many logs, list the headers first.\n\nPitfalls: a run executes code on the system.\n',
         extras: [],
         entries: [
           { tool: 'RuntimeCreateProfilerTraceParameters' },
@@ -1419,6 +1419,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetAbapKeywordDocumentation', beside: true },
           { tool: 'GetTextElements' },
           { tool: 'GetLongText' },
+          { tool: 'GetApplicationLog' },
           { tool: 'GetSourcePart' },
           { tool: 'GetClass' },
           { tool: 'GetLocalDefinitions' },
@@ -8044,7 +8045,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Run a class or report, profiler traces and short dumps.',
         group: 'runtime-trace',
-        head: '# Runs, profiler traces and dumps\n\nRun a class that implements `if_oo_adt_classrun` (its console output comes back) or a report: the\nrun without a profiler id runs it plainly, a run with the profiler id a schedule answered is traced.\nA trace is read in views (hit list, statements, database accesses), each ranked.\n\nWhen something failed: the short dumps are listed, and one is read by its id. `HandlerGet` with object_type\nAPPLICATION_LOG reads application logs (SLG1) by log_object, log_subobject, log_external_id, log_program,\nlog_user or the log_date_ range: each header and its messages, their texts from T100 in log_language;\nlog_messages false lists the headers alone.\n\nPitfalls: a run executes code on the system.\n',
+        head: '# Runs, profiler traces and dumps\n\nRun a class that implements `if_oo_adt_classrun` (its console output comes back) or a report: the\nrun without a profiler id runs it plainly, a run with the profiler id a schedule answered is traced.\nA trace is read in views (hit list, statements, database accesses), each ranked.\n\nWhen something failed: the short dumps are listed, and one is read by its id. `HandlerGet` with object_type\nAPPLICATION_LOG reads the application logs (SLG1) a run wrote: each header and its messages, with their texts\nin a language asked for; a log it cannot decode is named first. Where a selection may hold many logs, list\nthe headers first.\n\nPitfalls: a run executes code on the system.\n',
         extras: [],
         entries: [
           { tool: 'HandlerProfileRun' },
@@ -9150,6 +9151,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerGet', value: 'STYLE' },
           { tool: 'HandlerGet', value: 'STANDARD_TEXT' },
           { tool: 'HandlerGet', value: 'LONG_TEXT' },
+          { tool: 'HandlerGet', value: 'APPLICATION_LOG' },
           { tool: 'HandlerGet', value: 'FUNCTION_GROUP_TEXT_ELEMENTS' },
           { tool: 'HandlerGetPartial', value: 'CLASS' },
           { tool: 'HandlerGet', value: 'CLASS' },

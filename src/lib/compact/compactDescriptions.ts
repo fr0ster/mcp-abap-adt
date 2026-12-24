@@ -215,7 +215,7 @@ const READ_TOKENS: Tokens<ReadMember> = {
   STANDARD_TEXT: 'STANDARD_TEXT(text_name*)',
   LONG_TEXT: 'LONG_TEXT(text_object*, text_name*)',
   APPLICATION_LOG:
-    'APPLICATION_LOG(log_object* or log_number* or another criterion)',
+    'APPLICATION_LOG(log_object* or log_number*; or log_subobject, log_external_id, log_program, log_transaction, log_user, log_date_from, log_date_to; one at least)',
 };
 
 /** A HandlerGet member with the arguments it takes, as the description names it. */

@@ -351,6 +351,14 @@ export const READING_BY_SLOT = {
   // so an update still has its status. No tool serves the type yet.
   layout: verbatim,
   layoutUpdated: verbatim,
+
+  // Arrived with adt-clients 49.6.0 on the same set (2026-12-25):
+  // `readSchema` runs the form's `downloadxsd` action and answers its
+  // `actions:actionResult` whole, like `layout`'s — `verbatim`. The set's
+  // other two new slots, `updated` (the source write) and `metadataUpdated`
+  // (the metadata write), are the shared ones above (`statusOnly`), read as
+  // every other set's. No tool serves the type yet.
+  schema: verbatim,
 } satisfies Record<string, IResultStrategy<TableReading>>;
 
 /**

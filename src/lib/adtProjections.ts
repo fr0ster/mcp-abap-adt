@@ -1290,11 +1290,14 @@ export const LONG_TEXT_READS =
 export type LongTextRead = (typeof LONG_TEXT_READS)[number];
 
 /**
- * HandlerGet's other read no ADT API serves: application logs, read from
- * `BALHDR` / `BALDAT` / `T100` as `GetApplicationLog` reads them.
+ * HandlerGet's other reads no ADT API serves: application logs, read from
+ * `BALHDR` / `BALDAT` / `T100` as `GetApplicationLog` reads them, and
+ * program variants, from `VARID` / `VARIT` / `VARI` as `GetProgramVariant`
+ * reads them.
  */
 export const TABLE_READS = [
   'APPLICATION_LOG',
+  'PROGRAM_VARIANT',
 ] as const satisfies readonly CompactObjectType[];
 
 /** One of {@link TABLE_READS}. */

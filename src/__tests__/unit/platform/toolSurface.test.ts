@@ -720,6 +720,10 @@ describe('the MCP tool surface', () => {
   // BALDAT and T100 through the data preview, the messages decoded here),
   // in the readonly group (no data tool, as GetLongText); its row was added
   // to the fixture, nothing else moved.
+  // 26.6.0: GetProgramVariant arrived (program variants read from VARID,
+  // VARIT and VARI through the data preview, the values decoded here), in
+  // the readonly group (no data tool, as GetLongText); its row was added to
+  // the fixture, nothing else moved.
   it('adds tools only deliberately', () => {
     const arrived = [...read(current).keys()].filter(
       (tool) => !read(frozen).has(tool),

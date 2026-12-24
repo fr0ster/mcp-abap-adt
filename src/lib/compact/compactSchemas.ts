@@ -616,6 +616,7 @@ const BACKGROUND_READS = [
   // The SAPscript text kinds, from the one mapping.
   ...LONG_TEXT_KIND_NAMES,
   'APPLICATION_LOG',
+  'PROGRAM_VARIANT',
 ] as const;
 
 /** HandlerGet's `background`, listing the read types left. */
@@ -766,6 +767,23 @@ const GET_PROPERTIES = {
     .optional()
     .describe(
       'Default true: each log with its messages. false: the headers alone.',
+    ),
+  // Program variants (PROGRAM_VARIANT): GetProgramVariant's selection, the same read; the program is program_name.
+  variant_name: z
+    .string()
+    .optional()
+    .describe('Variant name, or a pattern with *. Not given: every variant.'),
+  variant_language: z
+    .string()
+    .optional()
+    .describe(
+      "SAP's one-character language key of the variant texts (VARIT). Not given: no texts.",
+    ),
+  variant_values: z
+    .boolean()
+    .optional()
+    .describe(
+      'Default true: each variant with its values. false: the headers alone.',
     ),
   type_group_name: z
     .string()
@@ -1084,6 +1102,12 @@ export const COMPACT_READ_TAKES = takesOf<
       'log_date_to',
       'log_language',
       'log_messages',
+    ],
+    PROGRAM_VARIANT: [
+      'program_name',
+      'variant_name',
+      'variant_language',
+      'variant_values',
     ],
   },
 });

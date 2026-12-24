@@ -62,6 +62,7 @@ import { TOOL_DEFINITION as GetInactiveObjects } from '../../handlers/system/rea
 import { TOOL_DEFINITION as GetLongText } from '../../handlers/system/readonly/handleGetLongText.js';
 import { TOOL_DEFINITION as GetObjectOutline } from '../../handlers/system/readonly/handleGetObjectOutline.js';
 import { TOOL_DEFINITION as GetObjectStructure } from '../../handlers/system/readonly/handleGetObjectStructure.js';
+import { TOOL_DEFINITION as GetProgramVariant } from '../../handlers/system/readonly/handleGetProgramVariant.js';
 import { TOOL_DEFINITION as GetServiceBindingPreviewUrl } from '../../handlers/system/readonly/handleGetServiceBindingPreviewUrl.js';
 import { TOOL_DEFINITION as GetSqlQuery } from '../../handlers/system/readonly/handleGetSqlQuery.js';
 import { TOOL_DEFINITION as GetTransaction } from '../../handlers/system/readonly/handleGetTransaction.js';
@@ -157,6 +158,7 @@ export const READ_DEFINITIONS = {
   GetTableContents,
   GetLongText,
   GetApplicationLog,
+  GetProgramVariant,
   SearchSource,
   GetPackageTree,
   ListTransports,

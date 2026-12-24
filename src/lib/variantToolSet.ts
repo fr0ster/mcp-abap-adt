@@ -378,6 +378,7 @@ export const TOOLS_WITHOUT_NEED: ReadonlySet<string> = new Set([
   'GetSqlQuery',
   'GetLongText',
   'GetApplicationLog',
+  'GetProgramVariant',
   'GetWhereUsed',
   'GetObjectInfo',
   'GetInactiveObjects',

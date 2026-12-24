@@ -111,6 +111,8 @@ const OBJECT_TYPE_NEEDS: { readonly [T in CompactObjectType]: Needs } = {
   LONG_TEXT: FREESTYLE,
   // Read from BALHDR/BALDAT/T100 through the data preview, as GetApplicationLog does.
   APPLICATION_LOG: FREESTYLE,
+  // Read from VARID/VARIT/VARI through the data preview, as GetProgramVariant does.
+  PROGRAM_VARIANT: FREESTYLE,
 };
 
 /**
@@ -413,6 +415,7 @@ export const SERVED_TOOLS = [
   'GetPackageTree',
   'GetProgram',
   'GetProgramMain',
+  'GetProgramVariant',
   'GetProgramVersionDiff',
   'GetProgramVersions',
   'GetProgramVersionSource',
@@ -796,6 +799,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   GetPackageTree: NOTHING,
   GetProgram: NOTHING,
   GetProgramMain: NOTHING,
+  GetProgramVariant: FREESTYLE,
   GetProgramVersionDiff: NOTHING,
   GetProgramVersions: NOTHING,
   GetProgramVersionSource: NOTHING,

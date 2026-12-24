@@ -1,6 +1,8 @@
 /** The handwritten text of a compact tool hint: what is particular to its group. */
 export const programIncludeText = `Object types: \`PROGRAM\`, \`INCLUDE\`, and a program's text elements \`PROGRAM_TEXT_ELEMENTS\` (text
-symbols, selection texts, headings), kept in the program's original language.
+symbols, selection texts, headings), kept in the program's original language. \`PROGRAM_VARIANT\` reads a
+program's variants (the selection-screen values a run or a job starts with): each header and its
+parameter and select-option values; a variant it cannot decode is named first.
 
 A program is often split into includes, and an include can belong to several programs. Know a
 program's structure before you read it. The lists and outline show its includes and the names and

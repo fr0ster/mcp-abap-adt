@@ -128,6 +128,7 @@ export const compactWriteRouterMap: CompactRouterMap = {
   STANDARD_TEXT: {},
   LONG_TEXT: {},
   APPLICATION_LOG: {},
+  PROGRAM_VARIANT: {},
   PACKAGE: {
     create,
     update,

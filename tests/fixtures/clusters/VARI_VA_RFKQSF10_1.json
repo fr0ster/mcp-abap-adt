@@ -1,0 +1,391 @@
+{
+  "note": "VARI rows (RELID VA) of one variant as the data preview answered them (on premise, 2026-12-24): CLUSTD as hex of the whole 2886-byte field. expected: RS_VARIANT_CONTENTS_RFC VALUTABL (MOVE_OR_WRITE M), blanks stripped; an empty select-option is one S row of blanks. Scrubbed: the vendor key of S_LIFNR (LOW) is replaced by VENDOR01, of the same length, and the cluster re-encoded with it (inflated, the value replaced, raw DEFLATE again); the live test compares that cell by its length alone. No system name, user or host.",
+  "table": "VARI",
+  "relid": "VA",
+  "report": "RFKQSF10",
+  "variant": "1",
+  "scrubbed": [
+    {
+      "SELNAME": "S_LIFNR",
+      "field": "LOW",
+      "value": "VENDOR01"
+    }
+  ],
+  "rows": [
+    {
+      "SRTF2": "0",
+      "CLUSTR": "781",
+      "CLUSTD": "FF0602010202800034313033000000008D0F0000121F9D02D45E2DBD69C44078A0098D5084728850C5694FA82794B412558FBCA1105E0B84F412552D7D286D0E7DFCA94AED2F08CB1FEBA19F676C01C1BB1836596B776CCB33DFCC78C6E34D907A92EA734896A7441DAAD0988674A7D679344FF0FCA9FA3CB5730CC1D1A41E95E90D739D7AB4D9E64F326AF5447D8EA2E45C934F3568F147D6FF1685851C0879AEC95F591218B90BD1D58BC418B3FC115D519FB5F5861896A84A5E48D31E4846481D435E1962A6D4851FD63DB78D4F595C46AFBD075F076A2F774A3C5C08E52B636D15386368D9455F3C5CB079F85413F170213072172E186DE8D5A2FAA362F8682520C5C39844625C03E1121835C4CA3ED1E8628760F840F063D89173C09088178C9C0D23AD8960E40223D7D18E32676DBCFDC86CC5E8700E8F3446C6866188606402235763E41D30AA403118F97B189C9D279A08463E30729D31C6B131B20E186DCE14C1C8DA7C75A4896064032D37A18E946C0B3B3AE0C839A3F3E571E8686305D1A6AC7C4C1B1BA838259C84C3101B536263CA66A32B868A86067AFD3DFCE81AD7434659E6CE6E71BD522F52E1183EEFE67AAD286ED14BD5CA2E3C7CA1F52ADAF47AA689E8550C8C5CC73899701EC48B93FA168C2967F5D2BF759B1D9E2682510F8CDC4542B043EF4CAAEE57D802E5DD93335A6FDAD7E9501D1B3A5F7D48589E09699B8E7A94141DD38191BB4824D5FE1F87DED2FA401871A6D4807367D6EAE758DF39FA5BF85B783B90A0F8FB03FA4533FA8A36A35BFA413F41D5CC77FAC6F31F30BAA54F3832EA987B87FE0DE88CBED07BFA8CD98FF40F638F8C9CD57B4F840E3DF652C7F9B6E4EBBA54C349D6D899EF8A3DD6C5EEBAF3C92EB6B8D7BE9771F950EB7CAED363E8B85F2EF0999D6F218E4638AD5FA3BDE2735BBD667C4E2FE825BEF3D59A1EAACD8355F40884F8F53CDA8607BBED8622C4B9EBF29E15A4CE4E749CF52069B5DE6EFC8E387976C037E436BD8DE1D968844B3E0D9A7BEEDDB65C9FC21B17D8BB0A7C32B1E5DEA19DAB89785215CBC291B273C8FF6069E38FD785C7DF99A78A98373C07FF01"
+    }
+  ],
+  "expected": [
+    {
+      "SELNAME": "ALCUR",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "ARCHOBJ",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "ARCH_SEL",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "ARUSETYP",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "READ",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "AUTBEXNO",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "AUTH_BUK",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "AUTH_LDR",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BRDKUNNR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BRKLIFNR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BRSSAKNR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_AWKEY",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_AWSYS",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_AWTYP",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_BELNR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_BLART",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_BLDAT",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_BUDAT",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_BUKRS",
+      "KIND": "S",
+      "SIGN": "I",
+      "OPTION": "EQ",
+      "LOW": "WT01",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_CPUDT",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_GJAHR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_LDGRP",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_RLDNR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_SEQ",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_USNAM",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_VATDT",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "BR_XBLNR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "EXCDT",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "00000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "GR_BSTAT",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "P_THRES",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "0.00",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "P_TITLE",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "Quellensteuermeldung Frankreich für Quel",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "P_TOTAL",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SELNEWGL",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SELYREND",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "STATISTK",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "S_AUGDT",
+      "KIND": "S",
+      "SIGN": "I",
+      "OPTION": "BT",
+      "LOW": "19970101",
+      "HIGH": "19971231"
+    },
+    {
+      "SELNAME": "S_BELNR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "S_BLART",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "S_KUNNR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "S_LIFNR",
+      "KIND": "S",
+      "SIGN": "I",
+      "OPTION": "EQ",
+      "LOW": "VENDOR01",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "S_QSSKZ",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "S_WITHT",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "XEMUCNV",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "XHANA",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "XUSEAR",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "XUSEAS",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "XUSEDB",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    }
+  ]
+}

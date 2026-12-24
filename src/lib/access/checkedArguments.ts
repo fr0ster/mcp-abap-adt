@@ -78,6 +78,7 @@ export const TABLE_ARGUMENTS: ReadonlyMap<string, string> = new Map([
 export const FIXED_TABLES: ReadonlyMap<string, readonly string[]> = new Map([
   ['GetLongText', ['STXH', 'STXL']],
   ['GetApplicationLog', ['BALHDR', 'BALDAT', 'T100']],
+  ['GetProgramVariant', ['VARID', 'VARIT', 'VARI']],
 ]);
 
 /** The tables one argument's values read: each value with its tables. */
@@ -90,7 +91,8 @@ export interface TypeTables {
  * The tools that read fixed tables for some values of one argument, and the
  * tables each value reads: `HandlerGet`'s SAPscript text types read `STXH`
  * and `STXL`, as `GetLongText` does; its application logs `BALHDR`,
- * `BALDAT` and `T100`, as `GetApplicationLog` does.
+ * `BALDAT` and `T100`, as `GetApplicationLog` does; its program variants
+ * `VARID`, `VARIT` and `VARI`, as `GetProgramVariant` does.
  */
 export const TYPE_TABLES: ReadonlyMap<string, TypeTables> = new Map([
   [
@@ -105,6 +107,7 @@ export const TYPE_TABLES: ReadonlyMap<string, TypeTables> = new Map([
         ),
         // The core tool's own list, so the two never differ.
         ['APPLICATION_LOG', FIXED_TABLES.get('GetApplicationLog') ?? []],
+        ['PROGRAM_VARIANT', FIXED_TABLES.get('GetProgramVariant') ?? []],
       ]),
     },
   ],
@@ -130,10 +133,17 @@ const APPLICATION_LOG_TYPE = {
   value: 'APPLICATION_LOG',
 } as const;
 
+/** `HandlerGet`'s program variants: the type its variant conditions hold for. */
+const PROGRAM_VARIANT_TYPE = {
+  argument: 'object_type',
+  value: 'PROGRAM_VARIANT',
+} as const;
+
 /**
  * The application-log read reads `T100` only with a language and `BALDAT`
- * unless its messages are declined; compact `HandlerGet` the same under its
- * own argument names.
+ * unless its messages are declined; the variant read `VARIT` only with a
+ * language and `VARI` unless its values are declined; compact `HandlerGet`
+ * the same under its own argument names.
  */
 export const CONDITIONAL_TABLES: ReadonlyMap<
   string,
@@ -144,6 +154,13 @@ export const CONDITIONAL_TABLES: ReadonlyMap<
     [
       { table: 'T100', argument: 'language', read: 'given' },
       { table: 'BALDAT', argument: 'messages', read: 'unless-false' },
+    ],
+  ],
+  [
+    'GetProgramVariant',
+    [
+      { table: 'VARIT', argument: 'language', read: 'given' },
+      { table: 'VARI', argument: 'values', read: 'unless-false' },
     ],
   ],
   [
@@ -159,6 +176,18 @@ export const CONDITIONAL_TABLES: ReadonlyMap<
         table: 'BALDAT',
         of: APPLICATION_LOG_TYPE,
         argument: 'log_messages',
+        read: 'unless-false',
+      },
+      {
+        table: 'VARIT',
+        of: PROGRAM_VARIANT_TYPE,
+        argument: 'variant_language',
+        read: 'given',
+      },
+      {
+        table: 'VARI',
+        of: PROGRAM_VARIANT_TYPE,
+        argument: 'variant_values',
         read: 'unless-false',
       },
     ],

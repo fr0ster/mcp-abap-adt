@@ -1010,6 +1010,10 @@ text object included; `STXH` and `STXL` stay under `--denied-tables` / `--allowe
 logs (SLG1) the same way — the headers from `BALHDR`, the messages from the `BALDAT` cluster it
 decodes itself, their texts from `T100`; a log it cannot decode is named first, with its number and
 the reason — and is no data tool either: `BALHDR`, `BALDAT` and `T100` stay under the table lists.
+`GetProgramVariant` (compact: `HandlerGet` with `object_type` `PROGRAM_VARIANT`) reads a program's
+variants the same way — the headers from `VARID`, their texts from `VARIT`, the values from the
+`VARI` cluster it decodes itself; a variant it cannot decode is named first, with the reason — and
+is no data tool either: `VARID`, `VARIT` and `VARI` stay under the table lists.
 From 24.0.0 every binary, under either set, over stdio and Streamable HTTP,
 leaves the data tools out unless it is started with the flag, in any of its three forms (the CLI
 wins over the environment, which wins over the configuration file):

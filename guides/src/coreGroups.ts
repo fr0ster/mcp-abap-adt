@@ -89,6 +89,7 @@ export const CORE_GROUP_TOOLS: Readonly<Record<ToolGroup, readonly string[]>> =
       'ListProgramEvents',
       'ListProgramForms',
       'GetProgramMain',
+      'GetProgramVariant',
       'GetEventBody',
       'GetFormBody',
       ...SOURCE_PARTS,

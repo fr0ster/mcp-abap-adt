@@ -1,0 +1,616 @@
+{
+  "note": "VARI rows (RELID VA) of one variant as the data preview answered them (on premise, 2026-12-24): CLUSTD as hex of the whole 2886-byte field. expected: RS_VARIANT_CONTENTS_RFC VALUTABL (MOVE_OR_WRITE M), blanks stripped; an empty select-option is one S row of blanks. A function-group screen of 75 elements: parameters of type D, T and C. No system name, user or host.",
+  "table": "VARI",
+  "relid": "VA",
+  "report": "/SCWM/SAPLUI_DLV_PRD",
+  "variant": "24111804453270",
+  "rows": [
+    {
+      "SRTF2": "0",
+      "CLUSTR": "864",
+      "CLUSTD": "FF0602010202800034313033000000006F190000121F9D02ADC56A76D38881F084A46984A20AA10A71AA72E8A127D472E0D40BB09B404B961518DA9EF2263C441E8243A5F609FAF36A9D1F7BB354C6367676579AD904FBFBEC6FC663EF9E015D2D322FC1729530870718C30AA630835FF89FD60DFC3EE3DF7CBD26B00455EFC5DD3A64AEEAADCD25BDA6C895C12D5AEAD7790F87F749280A477004E59CDA5E93F1A0A86A2CD7D108661CFF2170BB3E190FC206D67A0CFD1BB0DFF598BCA8A3984BD0328C8A258A0EFE8CE3F880CFA7C531C3FB832B8EDCD6A79FA0285481F53B9CF109E3706402B7F545C1A0285F1482C7347C166D86C9DA0C9F459B618836DCA74DC689B6C69AA1E01BA3B5A3FACFEDFD83562C558DA7BC8D59F3827064CD07233CE5473CC29131B0901D320E04855527BD0E0B4A6A1D26945A1D3ECCAA13102A3D0E10CE5F51BB473297075DF5B5668431FA027E48DBEFFC434BDC85B85BED7E4A933FA031FF86E153955D24E00FC8587763C19FF22EBED20C031BC36BED8461400C8CAA198EAF3C61C820479569A7108EB68D43FFD5128E3671306E30C71DCE218D835573722C51AD026D7C347A64BC1C54A584A367E3B8D24E387AC4C1B8C15A95C8D0743CA85A6F31B79AE59837CEA138AF668D726C30AB9A8EC717D4A9798E2251AB828CA31AE6380B536D0B1BFE5BED04BF207CC60CACB639AFF0E6AA6D8EE8AA8A424CB5E567E70C56B8BEE3F17D0AD16E9B2528B425E35068C6ABC1D4D8AD8DE19D76C2B02506460D54E813D039B0B9087CAEE5680CBE4FA105AA33AE6210A3509B8C83E19E67B04958C75D328E5A718F799AE193C9D4AE8DE3523BE1E81207E3D6E3E0E058723DCA93CE3623328E5897381393AB231B7E5F3BC11F113E6306E65289E829D5C23FFE3269FCBE6A51A2FA29E7A53D1947A60ABE590B7B1B43A99D30EC89815135C3848C7306EBEA8431B1E1BFD14EF02784CF981A7F47C691A5F4056DC1A73EE1D8D9383E6A271C3BE260DC7AC570CC61C52B3ABE5EF0B3F5EB91C14FA9D7BE18AFD0E778BE8F8F31B33962406755DAD7CC7B56F4AE13C091B2378770D0FB700A478856AAF64EDA9456C491320F5F56AD93B38AD91CAB8EBEC099CA14FD5EED9881427D16D549266697F6C55AF17B7B0E5F5363ED98C596CFC4293A71B575CCC2304C12AAB8EFDB80E13019FB68E338BAD75DFC0300"
+    }
+  ],
+  "expected": [
+    {
+      "SELNAME": "PI_ARCH",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_BOTH",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_CRDFR",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "00000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_CRDTO",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "00000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_CRTFR",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_CRTTO",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_CRUSR",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DB",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DBO_I",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DD1FR",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "00000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DD1TC",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DD1TO",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "00000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DD1TT",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DD2FR",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "00000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DD2TC",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DD2TO",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "00000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DD2TT",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DSHTY",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DSITY",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DT1FR",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DT1TO",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DT2FR",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_DT2TO",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_TUDFR",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "00000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_TUDTO",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "00000000",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_TUTFR",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "PI_TUTTO",
+      "KIND": "P",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_ASN",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_BOL",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_CARR",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_DEU_I",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_DGR_I",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_DOCNO",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_DOCTY",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_DPT_I",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_DSHVA",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_DSIVA",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_DTR_H",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_DUN_I",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_DWA_I",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_DWN_H",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_EAN",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_ECN",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_ENTI",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_ERP",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_FRD",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_HUNO",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_JIT",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_KAN",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_LOAD",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_MANU",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_MEDIP",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_OWNER",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_PMO",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_POI",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_PPO",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_PRO",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_PROD",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_PSA",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_RCLOC",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_RMA",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_RO",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_RSEG",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_SHFRL",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_SHFRP",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_SHTFP",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_SHTOL",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_SHTOP",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_SSEG",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_TCD",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_TPLT",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_TU_EX",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_VEND",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_VENDB",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    },
+    {
+      "SELNAME": "SI_VENDP",
+      "KIND": "S",
+      "SIGN": "",
+      "OPTION": "",
+      "LOW": "",
+      "HIGH": ""
+    }
+  ]
+}

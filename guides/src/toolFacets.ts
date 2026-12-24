@@ -95,6 +95,7 @@ export const OBJECT_TYPES: Readonly<Record<string, string>> = {
   STANDARD_TEXT: 'text',
   LONG_TEXT: 'text',
   APPLICATION_LOG: 'log',
+  PROGRAM_VARIANT: 'program',
   BEHAVIOR_DEFINITION: 'rap',
   BEHAVIOR_IMPLEMENTATION: 'rap',
   SERVICE_DEFINITION: 'rap',

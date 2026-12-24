@@ -40,7 +40,8 @@ export type CompactObjectType =
   | 'STYLE'
   | 'STANDARD_TEXT'
   | 'LONG_TEXT'
-  | 'APPLICATION_LOG';
+  | 'APPLICATION_LOG'
+  | 'PROGRAM_VARIANT';
 
 export const COMPACT_OBJECT_TYPES: CompactObjectType[] = [
   'PACKAGE',
@@ -85,6 +86,7 @@ export const COMPACT_OBJECT_TYPES: CompactObjectType[] = [
   'STANDARD_TEXT',
   'LONG_TEXT',
   'APPLICATION_LOG',
+  'PROGRAM_VARIANT',
 ];
 
 /** The class and its numbered messages are edited by the server's own workflow. */

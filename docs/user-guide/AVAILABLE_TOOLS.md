@@ -4,8 +4,8 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 393
-- Read-only tools: 152
+- Total tools: 394
+- Read-only tools: 153
 - High-level tools: 206
 - Debug tools: 33
 - Session tools: 2
@@ -195,6 +195,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetObjectNodeFromCache](#getobjectnodefromcache-read-only-system)
     - [GetObjectOutline](#getobjectoutline-read-only-system)
     - [GetObjectStructure](#getobjectstructure-read-only-system)
+    - [GetProgramVariant](#getprogramvariant-read-only-system)
     - [GetServiceBindingPreviewUrl](#getservicebindingpreviewurl-read-only-system)
     - [GetSqlQuery](#getsqlquery-read-only-system)
     - [GetTransaction](#gettransaction-read-only-system)
@@ -2407,6 +2408,20 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `objectname` (string, required) - ADT object name (e.g. /CBY/ACQ_DDL)
 - `objecttype` (string, required) - ADT object type (e.g. DDLS/DF)
+
+---
+
+<a id="getprogramvariant-read-only-system"></a>
+#### GetProgramVariant (Read-Only / System)
+**Description:** [read-only] Reads a program's selection-screen variants — each header and its parameter and select-option values; an undecodable variant comes first, with the reason.
+
+**Source:** `src/handlers/system/readonly/handleGetProgramVariant.ts`
+
+**Parameters:**
+- `language` (string, optional) - SAP's one-character language key of the variant texts (VARIT), as stored: E, D, 1, …. Not given: no texts, VARIT not read.
+- `program` (string, required) - Program (REPORT) whose variants are read.
+- `values` (boolean, optional) - Default true: each variant with its values. false: the headers alone, VARI not read.
+- `variant` (string, optional) - Variant name, or a pattern with *. Not given: every variant.
 
 ---
 

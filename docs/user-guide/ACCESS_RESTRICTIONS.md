@@ -575,7 +575,10 @@ read and `sql_query`), served only with `--enable-data-tools`, and to the SAPscr
 either refuses the read before anything is sent; and to the application-log read (`GetApplicationLog`,
 compact `HandlerGet` with `object_type` `APPLICATION_LOG`), served without the flag: it reads
 `BALHDR`, `BALDAT` unless its messages are declined (`messages` / `log_messages` false), and `T100`
-only with a language (`language` / `log_language`). A list that refuses a table the call reads
+only with a language (`language` / `log_language`); and to the program-variant read
+(`GetProgramVariant`, compact `HandlerGet` with `object_type` `PROGRAM_VARIANT`), served without
+the flag: it reads `VARID`, `VARI` unless its values are declined (`values` / `variant_values`
+false), and `VARIT` only with a language (`language` / `variant_language`). A list that refuses a table the call reads
 refuses the read before anything is sent; a table the call does not read is not checked. Either a list of tables whose data
 cannot be read, or a list of the only tables whose data can be: never both. Entries are exact
 names or prefixes, matched in any case. While either list is configured, a table argument must be

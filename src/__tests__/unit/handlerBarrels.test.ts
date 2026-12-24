@@ -157,8 +157,9 @@ describe("lib's read and write handler barrels", () => {
     // The Gateway error log's read, for `HandlerFeed` `view` of a Gateway
     // error (113). 26.6.0: the long-text read, for `HandlerGet` `FORM`,
     // `STYLE`, `STANDARD_TEXT` and `LONG_TEXT` (114). The application-log
-    // read, for `HandlerGet` `APPLICATION_LOG` (115).
-    assert.equal(read.length, 115);
+    // read, for `HandlerGet` `APPLICATION_LOG` (115). The program-variant
+    // read, for `HandlerGet` `PROGRAM_VARIANT` (116).
+    assert.equal(read.length, 116);
     // 78 handlers plus TYPE_TO_FAMILY, the activation family map. 15.0.0
     // added the eight unit-test tools per carrier (report, function group,
     // module, CDS run) and the compact facade's run start. 19.0.0 deleted the

@@ -41,6 +41,8 @@ export const SCRIPT_EXAMPLES: Readonly<Record<string, Example>> = {
   GetLongText: { kind: 'FORM', name: 'ZDEMO', id: 'DEF' },
   // At least one selection criterion.
   GetApplicationLog: { object: 'ZDEMO', date_from: '20260101' },
+  // A program is required; a variant name or pattern is not.
+  GetProgramVariant: { program: 'ZDEMO', variant: 'SAP*' },
   // A word or a topic: exactly one.
   GetAbapKeywordDocumentation: { query: 'SELECT' },
   // A script by its URI or as text: exactly one.

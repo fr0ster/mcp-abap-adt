@@ -10,7 +10,9 @@ To change: write the program or the include, check, then activate the related ob
 one activation. An include is checked and activated in the context of a main program: the same
 include can be fine in one report and show errors in another, so check it in the context of the
 report that matters. Text elements (text symbols, selection texts, headings) are read and written
-on their own, in the program's original language.
+on their own, in the program's original language. \`GetProgramVariant\` reads a program's variants
+(the selection-screen values a run or a job starts with): each header and its parameter and
+select-option values; a variant it cannot decode is named first.
 
 On a cloud system classic ABAP is not released: programs and includes can be read there, but not
 created.

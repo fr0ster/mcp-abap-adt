@@ -216,6 +216,7 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'GetSqlQuery',
   'GetLongText',
   'GetApplicationLog',
+  'GetProgramVariant',
   'GetStructure',
   'GetStructureVersionDiff',
   'GetStructureVersionSource',

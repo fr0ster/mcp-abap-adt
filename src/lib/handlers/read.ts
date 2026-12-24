@@ -115,6 +115,7 @@ export { handleGetInactiveObjects } from '../../handlers/system/readonly/handleG
 export { handleGetLongText } from '../../handlers/system/readonly/handleGetLongText.js';
 export { handleGetObjectOutline } from '../../handlers/system/readonly/handleGetObjectOutline.js';
 export { handleGetObjectStructure } from '../../handlers/system/readonly/handleGetObjectStructure.js';
+export { handleGetProgramVariant } from '../../handlers/system/readonly/handleGetProgramVariant.js';
 export { handleGetServiceBindingPreviewUrl } from '../../handlers/system/readonly/handleGetServiceBindingPreviewUrl.js';
 export { handleGetSqlQuery } from '../../handlers/system/readonly/handleGetSqlQuery.js';
 export { handleGetTransaction } from '../../handlers/system/readonly/handleGetTransaction.js';

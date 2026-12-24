@@ -139,6 +139,12 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
+        tool: 'GetProgramVariant',
+        args: { program: 'ZDEMO', language: 'E' },
+        when: "a program's variants, the values it is run with, on premise where the free-style data preview is served",
+        system: 'onprem',
+      },
+      {
         tool: 'GetSourcePart',
         args: {
           object_type: CLASS,
@@ -434,6 +440,16 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           log_language: 'E',
         },
         when: 'the application logs it writes (SLG1), on premise where the free-style data preview is served',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'PROGRAM_VARIANT',
+          program_name: 'ZDEMO',
+          variant_language: 'E',
+        },
+        when: "a program's variants, the values it is run with, on premise where the free-style data preview is served",
         system: 'onprem',
       },
       {

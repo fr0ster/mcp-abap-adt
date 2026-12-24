@@ -224,6 +224,10 @@ import {
   handleGetLongText,
 } from '../../../handlers/system/readonly/handleGetLongText';
 import {
+  TOOL_DEFINITION as GetProgramVariant_Tool,
+  handleGetProgramVariant,
+} from '../../../handlers/system/readonly/handleGetProgramVariant';
+import {
   TOOL_DEFINITION as CheckTable_Tool,
   handleCheckTable,
 } from '../../../handlers/table/high/handleCheckTable';
@@ -335,6 +339,7 @@ export class ReadOnlyHandlersGroup extends BaseHandlerGroup {
       defineTool(GetLongText_Tool, handleGetLongText),
       // Application logs: no data tool, support data (owner's rule for long texts, 2026-12-24).
       defineTool(GetApplicationLog_Tool, handleGetApplicationLog),
+      defineTool(GetProgramVariant_Tool, handleGetProgramVariant),
       defineTool(GetEnhancements_Tool, handleGetEnhancements),
       defineTool(GetEnhancementSpot_Tool, handleGetEnhancementSpot),
       defineTool(GetEnhancementImpl_Tool, handleGetEnhancementImpl),

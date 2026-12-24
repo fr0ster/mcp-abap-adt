@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt --set ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set itself; the profile `full` shows the model all of them, `tiny` its scripts. `mcp-abap-adt-http --set ro` serves them without `ListLeftoverSessions` and `LogoffLeftoverSession`, which are stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here creates, changes, activates, deletes or transports a development object; the class, program and unit-test runs, profiling and the debugger are here, and what a program writes when it runs is the program's, under the SAP user's authorizations. The leftover-session logoff only tells SAP to end a session, and SAP frees its locks. No resume tool; the background-run tools serve the long tools called with `background: true`; without it a long tool answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt --set rw` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 201
+- Total tools: 202
 
 ## Structured answers
 
@@ -213,6 +213,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
   - [System](#read-only-system)
     - [GetLongText](#getlongtext-read-only-system)
     - [GetApplicationLog](#getapplicationlog-read-only-system)
+    - [GetProgramVariant](#getprogramvariant-read-only-system)
     - [GetServiceBindingPreviewUrl](#getservicebindingpreviewurl-read-only-system)
     - [GetTypeInfo](#gettypeinfo-read-only-system)
     - [GetTransaction](#gettransaction-read-only-system)
@@ -2565,6 +2566,20 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `subobject` (string, optional) - Subobject, or a pattern with *.
 - `transaction` (string, optional) - Transaction code (ALTCODE), or a pattern with *.
 - `user` (string, optional) - User who wrote the log (ALUSER), or a pattern with *.
+
+---
+
+<a id="getprogramvariant-read-only-system"></a>
+#### GetProgramVariant (Read-Only / System)
+**Description:** [read-only] Reads a program's selection-screen variants — each header and its parameter and select-option values; an undecodable variant comes first, with the reason.
+
+**Source:** `src/handlers/system/readonly/handleGetProgramVariant.ts`
+
+**Parameters:**
+- `language` (string, optional) - SAP's one-character language key of the variant texts (VARIT), as stored: E, D, 1, …. Not given: no texts, VARIT not read.
+- `program` (string, required) - Program (REPORT) whose variants are read.
+- `values` (boolean, optional) - Default true: each variant with its values. false: the headers alone, VARI not read.
+- `variant` (string, optional) - Variant name, or a pattern with *. Not given: every variant.
 
 ---
 

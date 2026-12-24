@@ -29,6 +29,7 @@ import {
   implementationMetadataDefinition,
   implementationSourceDefinition,
   longTextArgsOf,
+  programVariantArgsOf,
   spotArgsOf,
   textElementsArgsOf,
   textObjectOf,
@@ -140,6 +141,8 @@ export const SOURCE_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
     LONG_TEXT: longTextRead('LONG_TEXT'),
     APPLICATION_LOG: (args, variant, ctx) =>
       of(D.GetApplicationLog)(applicationLogArgsOf(args), variant, ctx),
+    PROGRAM_VARIANT: (args, variant, ctx) =>
+      of(D.GetProgramVariant)(programVariantArgsOf(args), variant, ctx),
     FUNCTION_MODULE: of(D.GetFunctionModule),
     BEHAVIOR_DEFINITION: of(D.GetBehaviorDefinition),
     BEHAVIOR_IMPLEMENTATION: of(D.GetBehaviorImplementation),

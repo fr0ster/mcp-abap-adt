@@ -307,6 +307,8 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'GetLongText',
     // Application logs: decoded messages, nothing else reads them.
     'GetApplicationLog',
+    // Program variants: decoded values, nothing else reads them.
+    'GetProgramVariant',
     // Creating.
     'CreateClass',
     'CreateInterface',

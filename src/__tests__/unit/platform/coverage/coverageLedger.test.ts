@@ -130,7 +130,8 @@ describe('the coverage ledger guard', () => {
     // one fewer.
     // GetLongText (26.6.0): one more.
     // GetApplicationLog (26.6.0): one more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 376);
+    // GetProgramVariant (26.6.0): one more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 377);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 
@@ -208,6 +209,12 @@ describe('the coverage ledger guard', () => {
           'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first',
       },
       {
+        key: 'GetProgramVariant',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves VARID, VARIT and VARI is measured there first',
+      },
+      {
         key: 'HandlerAbapGitGet#checks',
         kind: 'onprem',
         reason:
@@ -230,6 +237,12 @@ describe('the coverage ledger guard', () => {
         kind: 'cloud',
         reason:
           'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first',
+      },
+      {
+        key: 'HandlerGet#PROGRAM_VARIANT#source',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves VARID, VARIT and VARI is measured there first',
       },
       {
         key: 'HandlerGet#STANDARD_TEXT#source',

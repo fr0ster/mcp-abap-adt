@@ -95,7 +95,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Programs and includes (PROG): read, change, check, activate, text elements.',
         group: 'program-include',
-        head: "# Programs and includes\n\nA program is often split into includes, and an include can belong to several programs. Know a\nprogram's structure before you read it. The lists and outline show its includes and the names and\nlines of its events, forms and dialog modules. Read a single unit by name when that answers the\nquestion. Read the whole program or include when you need all of it. If you do not know which\nunit holds the text, search the program and its includes, then read around the matching lines.\nEach include is an object of its own.\n\nTo change: write the program or the include, check, then activate the related objects together, in\none activation. An include is checked and activated in the context of a main program: the same\ninclude can be fine in one report and show errors in another, so check it in the context of the\nreport that matters. Text elements (text symbols, selection texts, headings) are read and written\non their own, in the program's original language.\n\nOn a cloud system classic ABAP is not released: programs and includes can be read there, but not\ncreated.\n\nPitfalls: an include can be included in several reports; a change to it affects all of them.\n",
+        head: "# Programs and includes\n\nA program is often split into includes, and an include can belong to several programs. Know a\nprogram's structure before you read it. The lists and outline show its includes and the names and\nlines of its events, forms and dialog modules. Read a single unit by name when that answers the\nquestion. Read the whole program or include when you need all of it. If you do not know which\nunit holds the text, search the program and its includes, then read around the matching lines.\nEach include is an object of its own.\n\nTo change: write the program or the include, check, then activate the related objects together, in\none activation. An include is checked and activated in the context of a main program: the same\ninclude can be fine in one report and show errors in another, so check it in the context of the\nreport that matters. Text elements (text symbols, selection texts, headings) are read and written\non their own, in the program's original language. `GetProgramVariant` reads a program's variants\n(the selection-screen values a run or a job starts with): each header and its parameter and\nselect-option values; a variant it cannot decode is named first.\n\nOn a cloud system classic ABAP is not released: programs and includes can be read there, but not\ncreated.\n\nPitfalls: an include can be included in several reports; a change to it affects all of them.\n",
         extras: [],
         entries: [
           { tool: 'GetProgram' },
@@ -105,6 +105,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'ListProgramEvents' },
           { tool: 'ListProgramForms' },
           { tool: 'GetProgramMain' },
+          { tool: 'GetProgramVariant' },
           { tool: 'GetEventBody' },
           { tool: 'GetFormBody' },
           { tool: 'GetObjectOutline' },
@@ -1420,6 +1421,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetTextElements' },
           { tool: 'GetLongText' },
           { tool: 'GetApplicationLog' },
+          { tool: 'GetProgramVariant' },
           { tool: 'GetSourcePart' },
           { tool: 'GetClass' },
           { tool: 'GetLocalDefinitions' },
@@ -2530,6 +2532,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'RuntimeListFeeds' },
           { tool: 'RuntimeGetDumpById' },
           { tool: 'GetApplicationLog' },
+          { tool: 'GetProgramVariant' },
           { tool: 'SearchObject' },
           { tool: 'GetObjectOutline' },
           { tool: 'GetSourcePart' },
@@ -3702,6 +3705,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             property: 'start_line',
           },
         ],
+      },
+      GetProgramVariant: {
+        groups: ['program-include'],
+        actions: ['read'],
+        objects: ['program'],
+        call: "mcp.call('GetProgramVariant', { program: 'ZDEMO', variant: 'SAP*' })",
       },
       GetEventBody: {
         groups: ['program-include'],
@@ -7338,7 +7347,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Programs and includes (PROG): read, change, check, activate, text elements.',
         group: 'program-include',
-        head: "# Programs and includes\n\nObject types: `PROGRAM`, `INCLUDE`, and a program's text elements `PROGRAM_TEXT_ELEMENTS` (text\nsymbols, selection texts, headings), kept in the program's original language.\n\nA program is often split into includes, and an include can belong to several programs. Know a\nprogram's structure before you read it. The lists and outline show its includes and the names and\nlines of its events, forms and dialog modules. Read a single unit by name when that answers the\nquestion. Read the whole program or include when you need all of it. If you do not know which\nunit holds the text, search the program and its includes, then read around the matching lines.\nEach include is an object of its own.\n\nAn include is locked, written and activated as `INCLUDE`; activate it together with its program, in one\nactivation. An include is checked in the context of a main program: the same include can be fine in\none report and show errors in another, so check it in the context of the report that matters.\n\nOn a cloud system classic ABAP is not released: programs and includes can be read there, but not\ncreated.\n\nPitfalls: an include can be included in several reports; a change to it affects all of them.\n",
+        head: "# Programs and includes\n\nObject types: `PROGRAM`, `INCLUDE`, and a program's text elements `PROGRAM_TEXT_ELEMENTS` (text\nsymbols, selection texts, headings), kept in the program's original language. `PROGRAM_VARIANT` reads a\nprogram's variants (the selection-screen values a run or a job starts with): each header and its\nparameter and select-option values; a variant it cannot decode is named first.\n\nA program is often split into includes, and an include can belong to several programs. Know a\nprogram's structure before you read it. The lists and outline show its includes and the names and\nlines of its events, forms and dialog modules. Read a single unit by name when that answers the\nquestion. Read the whole program or include when you need all of it. If you do not know which\nunit holds the text, search the program and its includes, then read around the matching lines.\nEach include is an object of its own.\n\nAn include is locked, written and activated as `INCLUDE`; activate it together with its program, in one\nactivation. An include is checked in the context of a main program: the same include can be fine in\none report and show errors in another, so check it in the context of the report that matters.\n\nOn a cloud system classic ABAP is not released: programs and includes can be read there, but not\ncreated.\n\nPitfalls: an include can be included in several reports; a change to it affects all of them.\n",
         extras: [],
         entries: [
           {
@@ -7395,6 +7404,11 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             tool: 'HandlerDelete',
             field: 'object_type',
             values: ['PROGRAM', 'INCLUDE', 'PROGRAM_TEXT_ELEMENTS'],
+          },
+          {
+            tool: 'HandlerGet',
+            field: 'object_type',
+            values: ['PROGRAM_VARIANT'],
           },
           {
             tool: 'HandlerRepository',
@@ -9152,6 +9166,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerGet', value: 'STANDARD_TEXT' },
           { tool: 'HandlerGet', value: 'LONG_TEXT' },
           { tool: 'HandlerGet', value: 'APPLICATION_LOG' },
+          { tool: 'HandlerGet', value: 'PROGRAM_VARIANT' },
           { tool: 'HandlerGet', value: 'FUNCTION_GROUP_TEXT_ELEMENTS' },
           { tool: 'HandlerGetPartial', value: 'CLASS' },
           { tool: 'HandlerGet', value: 'CLASS' },
@@ -10305,6 +10320,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerFeed', value: 'list' },
           { tool: 'HandlerFeed', value: 'view' },
           { tool: 'HandlerGet', value: 'APPLICATION_LOG' },
+          { tool: 'HandlerGet', value: 'PROGRAM_VARIANT' },
           { tool: 'HandlerSystem', value: 'search_object' },
           { tool: 'HandlerGetPartial', value: 'CLASS' },
           { tool: 'HandlerGet', value: 'CLASS' },
@@ -11276,6 +11292,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           PROGRAM: 'program',
           INCLUDE: 'include',
           PROGRAM_TEXT_ELEMENTS: 'program',
+          PROGRAM_VARIANT: 'program',
           FUNCTION_GROUP: 'function',
           FUNCTION_MODULE: 'function',
           FUNCTION_INCLUDE: 'function',

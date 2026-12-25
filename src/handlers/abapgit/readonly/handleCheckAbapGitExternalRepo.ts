@@ -44,10 +44,10 @@ export async function handleCheckAbapGitExternalRepo(
   const format = listAnswerAt(EXTERNAL_REPO_ANSWERS, levelOf(args));
   return answer(
     { tool: 'CheckAbapGitExternalRepo', detail: detailOf(args) },
-    async () => {
+    async (keeper) => {
       const { url, credentials } = admittedUrl(admissionOf(context));
       return abapGitClientOf(
-        context.connection,
+        keeper.keep(context.connection, credentials),
         context.logger,
       ).checkExternalRepo(
         { url },

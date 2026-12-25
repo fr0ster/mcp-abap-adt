@@ -301,6 +301,13 @@
     "why": "a script run's connection source, by the connections the run owns (spec \u00a76.3)"
   },
   {
+    "file": "src/lib/scriptRuns/identity.ts",
+    "function": "ConnectionUsers.users",
+    "site": "WeakMap<IAbapConnection, Promise<string | undefined>>",
+    "end": "none needed: keyed weakly, holds the SAP user's name read for a connection, not the connection; a failed read deletes its entry, and the connection gone takes its entry with it",
+    "why": "the SAP user of each connection an instance holds, read once (sapUserOf) for a script run's start and its own connections"
+  },
+  {
     "file": "src/lib/scriptRuns/runConnections.ts",
     "function": "runConnectionSource",
     "site": "openFreshConnection",

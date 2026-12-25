@@ -53,11 +53,11 @@ export async function handleGetAbapGitModifiedObjects(
   const format = listAnswerAt(MODIFIED_OBJECTS_ANSWERS, levelOf(args));
   return answer(
     { tool: 'GetAbapGitModifiedObjects', detail: detailOf(args) },
-    async () => {
+    async (keeper) => {
       const admission = admissionOf(context);
       const repo = admittedRepo(admission);
       return abapGitClientOf(
-        context.connection,
+        keeper.keep(context.connection, admission.credentials),
         context.logger,
       ).getModifiedObjects(
         { key: repo.key },

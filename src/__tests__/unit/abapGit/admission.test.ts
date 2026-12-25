@@ -22,6 +22,7 @@ import {
   type AbapGitRestrictionSignal,
   type AdmissionContext,
   admitAbapGitCall,
+  LIST_REFUSED_STEP,
   NO_ABAPGIT_RESTRICTIONS,
 } from '../../../lib/abapGit/admission';
 import { parseApprovedEndpoints } from '../../../lib/abapGit/approvedEndpoints';
@@ -31,6 +32,7 @@ import type {
 } from '../../../lib/access/accessChecks';
 import { serverRefusalOf } from '../../../lib/auth/serverRefusal';
 import type { ToolArgs } from '../../../lib/handlers/interfaces';
+import { return_error } from '../../../lib/utils';
 import { repositoryRoot } from '../../helpers/repoRoot';
 
 const ATOM = 'xmlns:atom="http://www.w3.org/2005/Atom"';
@@ -92,7 +94,12 @@ interface Sent {
 }
 
 /** A connection answering R1 with `document` (`status`), recording every request. */
-function sapWith(document: string, status = 200) {
+function sapWith(
+  document: string,
+  status = 200,
+  refusalBody = '',
+  refusalType = 'text/plain; charset=utf-8',
+) {
   const sent: Sent[] = [];
   const connection: IAbapConnection = {
     async connect() {},
@@ -116,7 +123,12 @@ function sapWith(document: string, status = 200) {
       });
       if (status >= 400) {
         throw Object.assign(new Error(`status ${status}`), {
-          response: { status, statusText: '', headers: {}, data: '' },
+          response: {
+            status,
+            statusText: '',
+            headers: { 'Content-Type': refusalType },
+            data: refusalBody,
+          },
         });
       }
       // A recorded body is text; `T` is the caller's view of it.
@@ -384,7 +396,7 @@ describe('the steps after: availability, one R1, the package, the pairing, the b
         { repository_key: KEY },
       ],
       ['blank url', sapWith(r1({ url: '' })), { repository_key: KEY }],
-      ['unreadable', sapWith('', 500), { repository_key: KEY }],
+      ['unreadable', sapWith('<not-r1/>'), { repository_key: KEY }],
     ] as const) {
       const { context } = contextOf(sap.connection);
       assert.equal(
@@ -393,6 +405,99 @@ describe('the steps after: availability, one R1, the package, the pairing, the b
         label,
       );
       assert.equal(sap.sent.length, 1, label);
+    }
+  });
+
+  it("SAP refuses the list read (no abapGit service): every keyed tool and action answers SAP's status and text, not an unknown key", async () => {
+    const sapText =
+      'No application class found for URI: /sap/bc/adt/abapgit/repos';
+    const keyed: ReadonlyArray<readonly [string, ToolArgs]> = [
+      ['GetAbapGitStaging', { repository_key: KEY }],
+      ['CheckAbapGitRepo', { repository_key: KEY }],
+      ['GetAbapGitFile', { repository_key: KEY, filename: 'x.abap' }],
+      ['UnlinkAbapGitRepo', { repository_key: KEY }],
+      ['PullAbapGitRepo', { repository_key: KEY }],
+      ['PushAbapGitRepo', { repository_key: KEY }],
+      ['GetAbapGitModifiedObjects', { repository_key: KEY }],
+      ['SwitchAbapGitBranch', { repository_key: KEY, branch: 'main' }],
+      ['GetAbapGitErrorLog', { repository_key: KEY, app_log_key: 'A1' }],
+      ...(
+        ['modified_objects', 'staging', 'checks', 'file', 'error_log'] as const
+      ).map(
+        (action) =>
+          ['HandlerAbapGitGet', { action, repository_key: KEY }] as const,
+      ),
+      ...(['unlink', 'pull', 'push', 'switch_branch'] as const).map(
+        (action) =>
+          ['HandlerAbapGit', { action, repository_key: KEY }] as const,
+      ),
+    ];
+    for (const [tool, args] of keyed) {
+      const label = `${tool} ${String(args.action ?? '')}`;
+      const sap = sapWith('', 404, sapText);
+      const verdict = await admit(
+        tool,
+        args,
+        contextOf(sap.connection).context,
+      );
+      assert.ok('refused' in verdict, label);
+      assert.equal(serverRefusalOf(verdict.refused), undefined, label);
+      const answer = JSON.parse(
+        return_error(verdict.refused).content[0]?.text ?? '',
+      );
+      assert.deepEqual(
+        answer,
+        {
+          message: 'SAP refused the abapGit request.',
+          facts: { status: 404 },
+          sap_text: sapText,
+          step: LIST_REFUSED_STEP,
+        },
+        label,
+      );
+      assert.equal(sap.sent.length, 1, label);
+    }
+  });
+
+  it('SAP refuses the list read with an exc:exception: its status is answered, not its words', async () => {
+    const sap = sapWith(
+      '',
+      403,
+      '<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="ExceptionNotAuthorized"/><message lang="EN">No authorization for abapGit</message><localizedMessage lang="EN">No authorization for abapGit</localizedMessage></exc:exception>',
+      'application/xml',
+    );
+    const verdict = await admit(
+      'PushAbapGitRepo',
+      { repository_key: KEY },
+      contextOf(sap.connection).context,
+    );
+    assert.ok('refused' in verdict);
+    const answer = JSON.parse(
+      return_error(verdict.refused).content[0]?.text ?? '',
+    );
+    assert.equal(answer.facts.status, 403);
+    assert.equal(answer.step, LIST_REFUSED_STEP);
+    assert.equal('sap_text' in answer, false);
+  });
+
+  it('SAP refuses the list read with an HTML or a JSON body: its status is answered, never the body', async () => {
+    for (const [type, body] of [
+      ['text/html; charset=utf-8', '<html><body>Not found</body></html>'],
+      ['application/json', '{"error":"not found"}'],
+    ] as const) {
+      const sap = sapWith('', 404, body, type);
+      const verdict = await admit(
+        'PushAbapGitRepo',
+        { repository_key: KEY },
+        contextOf(sap.connection).context,
+      );
+      assert.ok('refused' in verdict, type);
+      const answer = JSON.parse(
+        return_error(verdict.refused).content[0]?.text ?? '',
+      );
+      assert.equal(answer.facts.status, 404, type);
+      assert.equal(answer.step, LIST_REFUSED_STEP, type);
+      assert.equal('sap_text' in answer, false, type);
     }
   });
 

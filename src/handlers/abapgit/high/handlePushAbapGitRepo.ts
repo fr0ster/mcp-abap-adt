@@ -92,10 +92,13 @@ export async function handlePushAbapGitRepo(
 ) {
   return answer(
     { tool: 'PushAbapGitRepo', detail: 'terse' },
-    async () => {
+    async (keeper) => {
       const admission = admissionOf(context);
       const repo = admittedRepo(admission);
-      return abapGitClientOf(context.connection, context.logger).push(
+      return abapGitClientOf(
+        keeper.keep(context.connection, admission.credentials),
+        context.logger,
+      ).push(
         {
           key: repo.key,
           staged: args.objects.map(stagedOf),

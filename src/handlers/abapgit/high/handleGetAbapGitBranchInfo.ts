@@ -53,9 +53,12 @@ export async function handleGetAbapGitBranchInfo(
   const format = listAnswerAt(BRANCH_INFO_ANSWERS, levelOf(args));
   return answer(
     { tool: 'GetAbapGitBranchInfo', detail: detailOf(args) },
-    async () => {
+    async (keeper) => {
       const { url, credentials } = admittedUrl(admissionOf(context));
-      return abapGitClientOf(context.connection, context.logger).getBranchInfo(
+      return abapGitClientOf(
+        keeper.keep(context.connection, credentials),
+        context.logger,
+      ).getBranchInfo(
         { url, branch: args.branch, package: args.package_name },
         {
           ...(credentials !== null ? { credentials } : {}),

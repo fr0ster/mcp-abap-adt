@@ -45,10 +45,13 @@ export async function handleGetAbapGitStaging(
   const format = listAnswerAt(STAGING_ANSWERS, levelOf(args));
   return answer(
     { tool: 'GetAbapGitStaging', detail: detailOf(args) },
-    async () => {
+    async (keeper) => {
       const admission = admissionOf(context);
       const repo = admittedRepo(admission);
-      return abapGitClientOf(context.connection, context.logger).getStaging(
+      return abapGitClientOf(
+        keeper.keep(context.connection, admission.credentials),
+        context.logger,
+      ).getStaging(
         { key: repo.key },
         { ...credentialOption(admission), analyse: abapGitVerdict },
       );

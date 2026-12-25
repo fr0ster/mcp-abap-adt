@@ -1,6 +1,6 @@
 /**
  * What the data tools send to the freestyle data preview, and what they
- * answer when SAP refuses `ORDER BY`.
+ * answer when SAP refuses a statement holding `ORDER BY`.
  *
  * Replayed over a connection that records each request and answers it —
  * real adt-clients code (`getSqlQuery`, `wrapSqlLines`), no SAP — so what is
@@ -11,10 +11,9 @@
  *   was refused "Literals across more than one line are not allowed"
  *   (measured on premise, 2026-12-23, posted directly, not through the tool).
  *   Each line sent is at most 255, and a literal is never split.
- * - **`ORDER BY` refused for the `INTO` the preview appends**
- *   (`sqlOrderBy.ts`): the answer opens with `hint`, the fixed words, and
- *   keeps SAP's own answer; another refusal, or an `ORDER BY` only inside a
- *   literal, gets no hint, and a statement SAP sorted is answered as it is.
+ * - **`ORDER BY` refused for the `INTO` the preview appends** is answered
+ *   as SAP gives it: no words of this server's, one request, the statement
+ *   sent as given; a statement SAP sorted is answered as it is.
  */
 
 import assert from 'node:assert/strict';
@@ -26,10 +25,6 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { handleHandlerGetData } from '../../../compact-readonly-entries/src/handlers/handleHandlerGetData';
 import { handleGetSqlQuery } from '../../handlers/system/readonly/handleGetSqlQuery';
-import {
-  hasOrderBy,
-  ORDER_BY_WORDS,
-} from '../../handlers/system/readonly/sqlOrderBy';
 import type { HandlerContext } from '../../lib/handlers/interfaces';
 import { declareSystemKind } from '../../lib/systemKind';
 import { corpusBody } from '../helpers/adtCorpus';
@@ -42,10 +37,6 @@ const PREVIEW = corpusBody(
 /** SAP's measured refusal of a statement holding `ORDER BY` (2026-12-23). */
 const INTO_REFUSAL =
   '<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="http://www.sap.com/adt/wda/dataPreview"/><type id="ExceptionDataPreviewGeneral"/><message lang="EN">"INTO" is invalid here (due to grammar).</message><localizedMessage lang="EN">"INTO" is invalid here (due to grammar).</localizedMessage><properties><entry key="T100KEY-ID">ADT_DATAPREVIEW_MSG</entry><entry key="T100KEY-NO">004</entry><entry key="T100KEY-V1">"INTO" is invalid here (due to grammar).</entry></properties></exc:exception>';
-
-/** Another refusal of the same endpoint, naming no `INTO`. */
-const OTHER_REFUSAL =
-  '<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="http://www.sap.com/adt/wda/dataPreview"/><type id="ExceptionDataPreviewGeneral"/><message lang="EN">"ZNOFIELD" is unknown.</message><localizedMessage lang="EN">"ZNOFIELD" is unknown.</localizedMessage></exc:exception>';
 
 /** A connection answering the preview `200` with `PREVIEW`, or refusing it `400` with `refusal`. */
 function previewConnection(refusal?: string) {
@@ -149,27 +140,6 @@ describe('a long line goes out wrapped, a literal whole', () => {
   }
 });
 
-describe('hasOrderBy', () => {
-  const cases: ReadonlyArray<readonly [string, boolean]> = [
-    ['SELECT * FROM T000 ORDER BY MANDT', true],
-    ['select * from t000 order\r\n  by mandt', true],
-    ['SELECT * FROM T000 ORDER BY PRIMARY KEY', true],
-    ["SELECT * FROM T000 WHERE MTEXT = 'ORDER BY'", false],
-    ["SELECT * FROM T000 WHERE MTEXT = 'it''s ORDER BY'", false],
-    ['SELECT * FROM T000 WHERE MTEXT = `ORDER BY`', false],
-    ['SELECT * FROM T000 " ORDER BY MANDT', false],
-    ['SELECT * FROM T000\n* ORDER BY MANDT\nWHERE MANDT = 000', false],
-    ['SELECT * FROM ZORDER BY_X', false],
-    ['SELECT ORDER, BY FROM ZT', false],
-    ['SELECT * FROM T000', false],
-  ];
-  for (const [statement, expected] of cases) {
-    it(`${JSON.stringify(statement)} → ${expected}`, () => {
-      assert.equal(hasOrderBy(statement), expected);
-    });
-  }
-});
-
 describe('ORDER BY refused for the INTO the preview appends', () => {
   const ordered = 'SELECT MANDT, MTEXT FROM T000 ORDER BY MANDT';
 
@@ -188,14 +158,14 @@ describe('ORDER BY refused for the INTO the preview appends', () => {
         } as never),
     ],
   ] as const) {
-    it(`${tool}: the answer opens with the fixed words and keeps SAP's`, async () => {
+    it(`${tool}: SAP's refusal is answered as SAP gives it`, async () => {
       const { connection, bodies } = previewConnection(INTO_REFUSAL);
       const answered = await call(contextOver(connection), ordered);
       assert.equal(answered.isError, true);
       assert.equal(bodies.length, 1, 'one request, nothing resent');
+      assert.equal(bodies[0], ordered);
       const payload = payloadOf(answered);
-      assert.equal(Object.keys(payload)[0], 'hint');
-      assert.equal(payload.hint, ORDER_BY_WORDS);
+      assert.equal(payload.hint, undefined);
       assert.equal(payload.status, 400);
       assert.equal(
         payload.messages[0].text,
@@ -204,33 +174,11 @@ describe('ORDER BY refused for the INTO the preview appends', () => {
       assert.equal(payload.raw_body, INTO_REFUSAL);
     });
 
-    it(`${tool}: another refusal of an ORDER BY statement gets no hint`, async () => {
-      const { connection } = previewConnection(OTHER_REFUSAL);
-      const payload = payloadOf(await call(contextOver(connection), ordered));
-      assert.equal(payload.hint, undefined);
-      assert.equal(payload.status, 400);
-    });
-
-    it(`${tool}: the INTO refusal of a statement without ORDER BY gets no hint`, async () => {
-      const { connection } = previewConnection(INTO_REFUSAL);
-      const payload = payloadOf(
-        await call(
-          contextOver(connection),
-          "SELECT MANDT FROM T000 WHERE MTEXT = 'ORDER BY'",
-        ),
-      );
-      assert.equal(payload.hint, undefined);
-    });
-
     it(`${tool}: a sorted answer is answered as it is`, async () => {
       const { connection, bodies } = previewConnection();
       const answered = await call(contextOver(connection), ordered);
       assert.equal(answered.isError, false);
       assert.equal(bodies[0], ordered);
-      assert.equal(
-        JSON.stringify(answered).includes(ORDER_BY_WORDS.slice(0, 40)),
-        false,
-      );
     });
   }
 });

@@ -51,11 +51,12 @@ export async function handleListAbapGitRepos(
   const format = listAnswerAt(REPOS_ANSWERS, levelOf(args));
   return answer(
     { tool: 'ListAbapGitRepos', detail: detailOf(args) },
-    async () => {
+    async (keeper) => {
       admissionOf(context);
-      return abapGitClientOf(context.connection, context.logger).listReposQuiet(
-        { analyse: abapGitVerdict },
-      );
+      return abapGitClientOf(
+        keeper.keep(context.connection, null),
+        context.logger,
+      ).listReposQuiet({ analyse: abapGitVerdict });
     },
     (value) =>
       format({

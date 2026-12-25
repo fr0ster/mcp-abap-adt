@@ -15,8 +15,9 @@
  * where the system's discovery lists the data preview without
  * `datapreview/freestyle` (`toolNeeds.ts`).
  *
- * The preview refuses `ORDER BY` (`sqlOrderBy.ts`), so the rows are sorted
- * here. A variant pattern's `*` is sent as `LIKE`'s `%` and the rows SAP
+ * The preview may refuse `ORDER BY` (it appends its own `INTO` after the
+ * statement, which some releases refuse there), so the rows are sorted here.
+ * A variant pattern's `*` is sent as `LIKE`'s `%` and the rows SAP
  * answers are then held to the pattern here. A variant whose values cannot
  * be decoded is named unread with the reason, first in the answer; a read
  * that fails after the headers leaves what was read and is named first.

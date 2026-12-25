@@ -5,9 +5,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  type DeniedEntry,
+  LEFT,
+  type LeftName,
   parseAllowedEntry,
   parseDeniedEntry,
+  parseDeniedEntryIn,
   parseScriptOnlyEntry,
+  refusedUnderFamily,
 } from '../../../lib/access/deniedActions';
 import { toolProfileOf } from '../../../lib/access/toolProfile';
 import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
@@ -218,6 +223,18 @@ describe('parseScriptOnlyEntry', () => {
   });
 });
 
+/** The entry a row's old name reads as, built by hand: a row of family all refuses at the parse. */
+function entryNamed(old: string): DeniedEntry {
+  const [tool = '', value] = old.split('.');
+  return {
+    text: old,
+    tool,
+    toolIsPrefix: false,
+    value,
+    valueIsPrefix: false,
+  };
+}
+
 describe('an entry that names what moved to another tool', () => {
   const MOVED = [
     ['HandlerTransportCreate', 'HandlerTransport.create_request'],
@@ -277,18 +294,41 @@ describe('an entry that names what moved to another tool', () => {
     }
   }
 
-  it('stops a start, and a profile of its own', () => {
-    for (const [old, now] of [...MOVED, ...REMOVED]) {
+  it('stops a start, and a profile of its own, for every shipped row', () => {
+    for (const row of LEFT) {
+      const old = row.old;
+      const now = row.now.join(row.kind === 'removed' ? '; ' : ', ');
       const stopped = (read: () => void) =>
         assert.throws(read, (error: Error) => error.message.includes(now));
-      stopped(() => readAccessRestrictions([`--deny-actions=${old}`], {}));
-      stopped(() => readAccessRestrictions([`--allow-actions=${old}`], {}));
-      stopped(() =>
-        readAccessRestrictions([], { MCP_SCRIPT_ONLY_ACTIONS: old }),
-      );
-      stopped(() =>
-        toolProfileOf('mine', { allow: [old] }, 'profiles.mine.allow-actions'),
-      );
+      if (row.family === 'all') {
+        stopped(() => readAccessRestrictions([`--deny-actions=${old}`], {}));
+        stopped(() => readAccessRestrictions([`--allow-actions=${old}`], {}));
+        stopped(() =>
+          readAccessRestrictions([], { MCP_SCRIPT_ONLY_ACTIONS: old }),
+        );
+        stopped(() =>
+          toolProfileOf(
+            'mine',
+            { allow: [old] },
+            'profiles.mine.allow-actions',
+          ),
+        );
+        for (const family of ['core', 'compact'] as const) {
+          assert.equal(
+            refusedUnderFamily(
+              [{ form: ROW, entries: [entryNamed(old)] }],
+              family,
+            ),
+            undefined,
+          );
+        }
+      } else {
+        const entry = parseDeniedEntry(old, ROW);
+        const lists = [{ form: ROW, entries: [entry] }];
+        assert.equal(refusedUnderFamily(lists, 'core'), undefined);
+        const refusal = refusedUnderFamily(lists, 'compact');
+        assert.ok(refusal?.words.includes(now), refusal?.words);
+      }
     }
   });
 
@@ -368,5 +408,94 @@ describe('a pair on a name that left is refused like the one-value form', () => 
         error instanceof ParameterRefusal &&
         error.words.includes('write HandlerTransport.create_request'),
     );
+  });
+});
+
+// No shipped row is compact-scoped or many-way yet, so these tests build the
+// table they run over, through the module's own row type.
+describe('a name that left, scoped to the family and to several actions', () => {
+  const TABLE: readonly LeftName[] = [
+    {
+      old: 'HandlerOldRead',
+      now: ['HandlerNew.read', 'HandlerNew.list'],
+      family: 'all',
+      kind: 'moved',
+    },
+    {
+      old: 'ReadThing',
+      now: ['HandlerThing.read'],
+      family: 'compact',
+      kind: 'moved',
+    },
+    {
+      old: 'GoneThing',
+      now: ['HandlerThing.list tells it'],
+      family: 'compact',
+      kind: 'removed',
+    },
+  ];
+
+  const listed = (entries: readonly DeniedEntry[]) => [
+    { form: 'allow-actions', entries },
+  ];
+
+  it('the refusal names the list the entry stands in', () => {
+    const refusal = refusedUnderFamily(
+      listed([parseDeniedEntryIn('ReadThing', ROW, TABLE)]),
+      'compact',
+      TABLE,
+    );
+    assert.ok(
+      refusal?.words.startsWith('Invalid allow-actions entry "ReadThing": '),
+      refusal?.words,
+    );
+  });
+
+  it('a row of family all is refused at the parse and is no business of the start check', () => {
+    const all: readonly LeftName[] = [
+      { old: 'OldAll', now: ['HandlerX.go'], family: 'all', kind: 'moved' },
+    ];
+    for (const family of ['core', 'compact'] as const) {
+      assert.throws(() => parseDeniedEntryIn('OldAll', ROW, all));
+      assert.equal(
+        refusedUnderFamily(listed([entryNamed('OldAll')]), family, all),
+        undefined,
+      );
+    }
+  });
+
+  it('one name refuses with every replacement', () => {
+    assert.throws(
+      () => parseDeniedEntryIn('HandlerOldRead', ROW, TABLE),
+      (error: unknown) =>
+        error instanceof ParameterRefusal &&
+        error.words.includes('write one of HandlerNew.read, HandlerNew.list'),
+    );
+  });
+
+  it('a compact-scoped row is no refusal of the parse', () => {
+    assert.equal(parseDeniedEntryIn('ReadThing', ROW, TABLE).text, 'ReadThing');
+    assert.equal(parseDeniedEntryIn('GoneThing', ROW, TABLE).text, 'GoneThing');
+  });
+
+  it('a compact-scoped row refuses under compact, naming the replacement', () => {
+    const entries = [parseDeniedEntryIn('ReadThing', ROW, TABLE)];
+    const refusal = refusedUnderFamily(listed(entries), 'compact', TABLE);
+    assert.ok(refusal instanceof ParameterRefusal);
+    assert.ok(refusal.words.includes('write HandlerThing.read'), refusal.words);
+    const gone = refusedUnderFamily(
+      listed([parseDeniedEntryIn('GoneThing', ROW, TABLE)]),
+      'compact',
+      TABLE,
+    );
+    assert.ok(gone?.words.includes('GoneThing was removed in 26.6.0'));
+  });
+
+  it('the same name is a valid core tool under core', () => {
+    const entries = [
+      parseDeniedEntryIn('ReadThing', ROW, TABLE),
+      parseDeniedEntryIn('GoneThing', ROW, TABLE),
+    ];
+    assert.equal(refusedUnderFamily(listed(entries), 'core', TABLE), undefined);
   });
 });

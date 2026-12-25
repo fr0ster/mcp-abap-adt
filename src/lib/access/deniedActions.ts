@@ -11,6 +11,7 @@
  * regular expression.
  */
 import { ParameterRefusal } from '../config/authParameters.js';
+import type { BinaryFamily } from '../config/binaries.js';
 import { isScriptRunTool } from '../scriptRuns/tools.js';
 
 /** One parsed deny entry. */
@@ -38,62 +39,163 @@ export interface DeniedEntry {
 export const UNLOCK_TOOL = 'HandlerUnlock';
 
 /**
- * The tools, and the values of a tool, that left for an action of another
- * one: each with the entry that names it now. An entry of any restriction
- * list that still names one stops the start with that entry, so no list
- * goes on without what it stated. A later rename is one more line.
+ * A name that left. `family` says where it is refused: `all`, by every
+ * start; `compact`, only by a compact start (under core the same name is
+ * a valid tool). `kind`: `moved` names where it went (`now`, one entry or
+ * several); `removed` names what reads the same facts now (`now` is those
+ * words, one string).
  */
-const MOVED: ReadonlyMap<string, string> = new Map([
-  ['HandlerTransportCreate', 'HandlerTransport.create_request'],
-  ['HandlerTransportMoveObjects', 'HandlerTransport.move_objects'],
-  ['HandlerTransportSortAndCompress', 'HandlerTransport.sort_and_compress'],
-  ['HandlerCreate.TRANSPORT', 'HandlerTransport.create_request'],
-  ['HandlerDumpList', 'HandlerFeed.list'],
-  ['HandlerDumpView', 'HandlerFeed.view'],
-]);
-
-/**
- * The tools, and the values of a tool, removed with nothing in their
- * place: each with what reads the same facts now. An entry of any
- * restriction list that names one exactly stops the start with those
- * words, so no list goes on without what it stated.
- */
-const REMOVED: ReadonlyMap<string, string> = new Map([
-  [
-    'GetIncludesList',
-    "GetObjectOutline lists a program's includes (elements of type PROG/I), then GetInclude or GetSourcePart reads one",
-  ],
-  [
-    'HandlerRepository.include_tree',
-    "HandlerGetPartial lists a program's includes in its outline (elements of type PROG/I), then reads one",
-  ],
-]);
-
-/** What reads the facts of the removed tool or value `entry` names exactly, else `undefined`. */
-function removedFor(entry: DeniedEntry): readonly [string, string] | undefined {
-  if (entry.toolIsPrefix || entry.valueIsPrefix) return undefined;
-  const named =
-    entry.value === undefined ? entry.tool : `${entry.tool}.${entry.value}`;
-  const instead = REMOVED.get(named);
-  return instead === undefined ? undefined : [named, instead];
+export interface LeftName {
+  readonly old: string;
+  readonly now: readonly string[];
+  readonly family: 'compact' | 'all';
+  readonly kind: 'moved' | 'removed';
 }
 
 /**
- * Where what `entry` names went, when it names something that left: the
- * name itself, or a prefix that covers it and not the tool it went to
- * (`HandlerTransport*` still covers `HandlerTransport`). A value prefix is
- * left alone: what it covered was served under another name beside it.
+ * The tools, and the values of a tool, that left for an action of another
+ * one, or left with nothing in their place. An entry of any restriction
+ * list that still names one stops the start with that entry, so no list
+ * goes on without what it stated. A moved name is matched by prefix too;
+ * a removed one only exactly. A later rename is one more line.
  */
-function movedTo(entry: DeniedEntry): readonly [string, string] | undefined {
-  for (const [old, now] of MOVED) {
-    const [tool = '', value] = old.split('.');
-    const [nowTool = ''] = now.split('.');
-    const named =
-      value === undefined
-        ? namesText(entry.tool, entry.toolIsPrefix, tool) &&
-          !(entry.toolIsPrefix && namesText(entry.tool, true, nowTool))
-        : entry.tool === tool && !entry.valueIsPrefix && entry.value === value;
-    if (named) return [old, now];
+export const LEFT: readonly LeftName[] = [
+  {
+    old: 'HandlerTransportCreate',
+    now: ['HandlerTransport.create_request'],
+    family: 'all',
+    kind: 'moved',
+  },
+  {
+    old: 'HandlerTransportMoveObjects',
+    now: ['HandlerTransport.move_objects'],
+    family: 'all',
+    kind: 'moved',
+  },
+  {
+    old: 'HandlerTransportSortAndCompress',
+    now: ['HandlerTransport.sort_and_compress'],
+    family: 'all',
+    kind: 'moved',
+  },
+  {
+    old: 'HandlerCreate.TRANSPORT',
+    now: ['HandlerTransport.create_request'],
+    family: 'all',
+    kind: 'moved',
+  },
+  {
+    old: 'HandlerDumpList',
+    now: ['HandlerFeed.list'],
+    family: 'all',
+    kind: 'moved',
+  },
+  {
+    old: 'HandlerDumpView',
+    now: ['HandlerFeed.view'],
+    family: 'all',
+    kind: 'moved',
+  },
+  {
+    old: 'GetIncludesList',
+    now: [
+      "GetObjectOutline lists a program's includes (elements of type PROG/I), then GetInclude or GetSourcePart reads one",
+    ],
+    family: 'all',
+    kind: 'removed',
+  },
+  {
+    old: 'HandlerRepository.include_tree',
+    now: [
+      "HandlerGetPartial lists a program's includes in its outline (elements of type PROG/I), then reads one",
+    ],
+    family: 'all',
+    kind: 'removed',
+  },
+];
+
+/** The row `entry` names exactly, when the row is a removed one. */
+function removedFor(
+  entry: DeniedEntry,
+  table: readonly LeftName[],
+  families: readonly LeftName['family'][],
+): LeftName | undefined {
+  if (entry.toolIsPrefix || entry.valueIsPrefix) return undefined;
+  const named =
+    entry.value === undefined ? entry.tool : `${entry.tool}.${entry.value}`;
+  return table.find(
+    (row) =>
+      row.kind === 'removed' &&
+      families.includes(row.family) &&
+      row.old === named,
+  );
+}
+
+/**
+ * The moved row `entry` names: the name itself, or a prefix that covers it
+ * and not the tool it went to (`HandlerTransport*` still covers
+ * `HandlerTransport`). A value prefix is left alone: what it covered was
+ * served under another name beside it. Of several replacements, one
+ * covered tool covers the row.
+ */
+function movedTo(
+  entry: DeniedEntry,
+  table: readonly LeftName[],
+  families: readonly LeftName['family'][],
+): LeftName | undefined {
+  return table.find((row) => {
+    if (row.kind !== 'moved' || !families.includes(row.family)) return false;
+    const [tool = '', value] = row.old.split('.');
+    const nowTools = row.now.map((now) => now.split('.')[0] ?? '');
+    return value === undefined
+      ? namesText(entry.tool, entry.toolIsPrefix, tool) &&
+          !(
+            entry.toolIsPrefix &&
+            nowTools.some((nowTool) => namesText(entry.tool, true, nowTool))
+          )
+      : entry.tool === tool && !entry.valueIsPrefix && entry.value === value;
+  });
+}
+
+/** The words that refuse `entry` for the row it names. */
+function leftWords(row: LeftName): string {
+  if (row.kind === 'removed') {
+    return `${row.old} was removed in 26.6.0: ${row.now.join('; ')}`;
+  }
+  const [only, ...more] = row.now;
+  if (only !== undefined && more.length === 0) {
+    const [tool = '', action = ''] = only.split('.');
+    return `${row.old} is ${tool}'s action ${action} since 26.6.0: write ${only}`;
+  }
+  return `${row.old} moved since 26.6.0: write one of ${row.now.join(', ')}`;
+}
+
+/** A list of entries a start holds, and where it stands (the form that names it). */
+export interface NamedEntries {
+  readonly form: string;
+  readonly entries: readonly DeniedEntry[];
+}
+
+/**
+ * The first entry of `lists` that names a name left for a compact start
+ * (a row of family `compact`), as its refusal naming the list it stands
+ * in; `undefined` for core, under which the name is a valid tool. Entries
+ * that name a row of family `all` never get here: parsing refused them.
+ * Called where the set kind is known, at the start.
+ */
+export function refusedUnderFamily(
+  lists: readonly NamedEntries[],
+  family: BinaryFamily,
+  table: readonly LeftName[] = LEFT,
+): ParameterRefusal | undefined {
+  if (family !== 'compact') return undefined;
+  for (const { form, entries } of lists) {
+    for (const entry of entries) {
+      const row =
+        removedFor(entry, table, ['compact']) ??
+        movedTo(entry, table, ['compact']);
+      if (row !== undefined) return refused(form, entry.text, leftWords(row));
+    }
   }
   return undefined;
 }
@@ -157,21 +259,24 @@ function withoutStar(text: string): { body: string; prefix: boolean } {
  * `ParameterRefusal` naming that form for a malformed one.
  */
 export function parseDeniedEntry(text: string, name: string): DeniedEntry {
+  return parseDeniedEntryIn(text, name, LEFT);
+}
+
+/**
+ * {@link parseDeniedEntry} over `table`: the rows of family `all` refuse
+ * here, those of family `compact` only at a compact start
+ * (`refusedUnderFamily`).
+ */
+export function parseDeniedEntryIn(
+  text: string,
+  name: string,
+  table: readonly LeftName[],
+): DeniedEntry {
   const entry = entryOf(text, name);
-  const removed = removedFor(entry);
-  if (removed !== undefined) {
-    const [old, instead] = removed;
-    throw refused(name, text, `${old} was removed in 26.6.0: ${instead}`);
-  }
-  const moved = movedTo(entry);
-  if (moved === undefined) return entry;
-  const [old, now] = moved;
-  const [tool = '', action = ''] = now.split('.');
-  throw refused(
-    name,
-    text,
-    `${old} is ${tool}'s action ${action} since 26.6.0: write ${now}`,
-  );
+  const row =
+    removedFor(entry, table, ['all']) ?? movedTo(entry, table, ['all']);
+  if (row === undefined) return entry;
+  throw refused(name, text, leftWords(row));
 }
 
 /** One entry read by the grammar alone. */

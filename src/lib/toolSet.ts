@@ -66,6 +66,7 @@ import { COMPACT_READ_ONLY_TOOL_NAMES } from './access/compactReadOnlyTools';
 import {
   type DeniedActions,
   namesText,
+  refusedUnderFamily,
   type ToolActionPolicy,
 } from './access/deniedActions';
 import { NarrowedHandlerGroup } from './access/NarrowedHandlerGroup.js';
@@ -300,6 +301,34 @@ export interface ToolSets {
 /** The family `set` is of. */
 const familyOf = (set: ToolSet): BinaryFamily =>
   set.kind === 'compact' || set.kind === 'compact-ro' ? 'compact' : 'core';
+
+/**
+ * Stops a start whose lists, or whose profile's grants, still name what
+ * left the compact family (`LEFT`, a row of family `compact`): under core
+ * the same name is a valid tool, so only a compact start refuses it.
+ */
+function refuseLeftNames(
+  toolSet: ToolSet,
+  restrictions: AccessRestrictions,
+  options: ToolAccessOptions | undefined,
+): void {
+  const refusal = refusedUnderFamily(
+    [
+      { form: 'deny-actions', entries: restrictions.deniedActions },
+      { form: 'allow-actions', entries: restrictions.allowedActions ?? [] },
+      {
+        form: 'script-only-actions',
+        entries: restrictions.scriptOnlyActions ?? [],
+      },
+      {
+        form: `profile ${options?.profile?.name ?? ''}`,
+        entries: options?.profile?.allowed ?? [],
+      },
+    ],
+    familyOf(toolSet),
+  );
+  if (refusal !== undefined) throw refusal;
+}
 
 /** The set `set` is: what it may change on the system. */
 export function toolSetNameOf(set: ToolSet): ToolSetName {
@@ -991,6 +1020,7 @@ export function restrictedStart(
   systemType?: string | undefined,
   profileSwitch = false,
 ): RestrictedStart {
+  refuseLeftNames(toolSet, restrictions, options);
   const access = toolAccess(restrictions.deniedActions, restrictions, options);
   const groups = [
     ...toolSet.groups(noConnectionContext(), transport, served),
@@ -1458,6 +1488,7 @@ export function setProviderView(
   restrictions: AccessRestrictions = { deniedActions: [], lists: {} },
   profile?: ToolAccessOptions,
 ): ProviderView {
+  refuseLeftNames(toolSet, restrictions, profile);
   const access = toolAccess(restrictions.deniedActions, restrictions, profile);
   const systemKind = statedSystemKind(host.systemType);
   const groups = [

@@ -30,7 +30,6 @@ import { handleGetATCResult } from '../../../handlers/atc/high/handleGetATCResul
 import { handleGetEnhancements } from '../../../handlers/enhancement/readonly/handleGetEnhancements';
 import { handleListFunctionGroupIncludes } from '../../../handlers/function_include/readonly/handleListFunctionGroupIncludes';
 import { handleListFunctionModules } from '../../../handlers/function_include/readonly/handleListFunctionModules';
-import { handleGetIncludesList } from '../../../handlers/include/readonly/handleGetIncludesList';
 import { handleGetMainPrograms } from '../../../handlers/include/readonly/handleGetMainPrograms';
 import { handleGetPackage } from '../../../handlers/package/high/handleGetPackage';
 import {
@@ -366,38 +365,6 @@ for (const [tool, handler] of [
       ),
     );
 }
-
-CASES['GetIncludesList a program, one include read, one refused'] = async (
-  detail,
-) =>
-  answeredOf(
-    await handleGetIncludesList(
-      sequential([
-        { data: 'REPORT zprog.\nINCLUDE zinc_a.\nINCLUDE zinc_b.\n' },
-        { data: 'INCLUDE zinc_c.\n' },
-        REFUSED,
-        { data: '* leaf\n' },
-      ]) as never,
-      { object_name: 'ZPROG', object_type: 'PROG/P', detail } as never,
-    ),
-  );
-CASES['GetIncludesList two programs, one refused'] = async (detail) =>
-  answeredOf(
-    await handleGetIncludesList(
-      sequential([
-        { data: 'REPORT zprog.\nINCLUDE zinc_a.\n' },
-        { data: '* leaf\n' },
-        REFUSED,
-      ]) as never,
-      {
-        objects: [
-          { object_name: 'ZPROG', object_type: 'PROG/P' },
-          { object_name: 'ZGONE', object_type: 'PROG/P' },
-        ],
-        detail,
-      } as never,
-    ),
-  );
 
 const STRUCTURE = (name: string, ...includes: string[]) =>
   `@EndUserText.label : '${name}'\ndefine structure ${name} {\n  a : abap.char(1);\n${includes

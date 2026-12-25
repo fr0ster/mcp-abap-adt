@@ -2103,16 +2103,6 @@
     ],
     "semantic": "Read the source code or the metadata of an ABAP include program by its name."
   },
-  "GetIncludesList": {
-    "keywords": [
-      "includes",
-      "include list",
-      "includes of a program",
-      "program structure",
-      "include tree"
-    ],
-    "semantic": "List all includes that a program, include, function group or class is made of."
-  },
   "GetLongText": {
     "keywords": [
       "long text",
@@ -2433,7 +2423,8 @@
       "forms",
       "source position",
       "line numbers",
-      "visibility"
+      "visibility",
+      "includes of a program"
     ],
     "semantic": "List what a class, interface, program or function group defines — its methods, attributes, types, events, forms or modules; for a class or an interface, with their visibility and the source lines each occupies."
   },
@@ -5358,9 +5349,6 @@
       "object_list": [
         "composite object contents"
       ],
-      "include_tree": [
-        "recursive includes"
-      ],
       "structures": [
         "structure appends"
       ],
@@ -5390,10 +5378,6 @@
         {
           "member": "object_list",
           "text": "recursively list composite object contents"
-        },
-        {
-          "member": "include_tree",
-          "text": "walk source includes"
         },
         {
           "member": "structures",

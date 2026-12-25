@@ -169,7 +169,6 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
     ['adt_types', 'GetAdtTypes'],
     ['describe', 'DescribeByList'],
     ['object_list', 'GetObjectsList'],
-    ['include_tree', 'GetIncludesList'],
     ['structures', 'GetStructuresList'],
   ].map(([action = '', target = '']) => ({
     target,
@@ -828,9 +827,6 @@ const CALLS: Readonly<Record<string, Readonly<Record<string, ArgumentValue>>>> =
       package_name: 'ZPKG',
     },
     'GetObjectsList two parents, one refused @terse': {
-      objects: ['ZPROG', 'ZGONE'],
-    },
-    'GetIncludesList two programs, one refused @terse': {
       objects: ['ZPROG', 'ZGONE'],
     },
     'GetStructuresList two structures, one refused @terse': {

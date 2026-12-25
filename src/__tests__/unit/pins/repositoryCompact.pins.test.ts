@@ -32,9 +32,6 @@ const TRANSACTION = {
   status: 200,
   data: '<?xml version="1.0" encoding="utf-8"?><opr:objectProperties xmlns:opr="http://www.sap.com/adt/objectproperties"><opr:object text="Object Navigator" name="SE80" package="SEU" type="TRAN/T" expandable="true"/><opr:property facet="PACKAGE" name="SEU" displayName="Package" text="Development Environment"/><opr:property facet="TYPE" name="TRAN/T" displayName="Type"/></opr:objectProperties>',
 };
-/** A program and the include it names. */
-const PROGRAM = { status: 200, data: 'REPORT zpin.\nINCLUDE zpin_top.\n' };
-const INCLUDE = { status: 200, data: '* include ZPIN_TOP' };
 /** The batch endpoint SAP does not have. */
 const NO_BATCH = { status: 404, data: '' };
 
@@ -278,41 +275,6 @@ describe('onprem', () => {
               'application/vnd.sap.as+xml; charset=UTF-8; dataname=null',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><DATA><TV_NODEKEY>3</TV_NODEKEY></DATA></asx:values></asx:abap>',
-        },
-      ],
-    },
-    {
-      tool: 'HandlerRepository',
-      variant: 'onprem',
-      stand: 'recording',
-      args: {
-        action: 'include_tree',
-        object_type: 'PROG/P',
-        object_name: 'ZPIN',
-      },
-      answers: [NO_BATCH, PROGRAM, INCLUDE],
-      expected: [
-        {
-          method: 'POST',
-          url: '/sap/bc/adt/communication/batch',
-          headers: {
-            'Content-Type':
-              'multipart/mixed; boundary=batch_cebd4569-61d3-4e6d-a7b3-922ff26d9aad',
-            Accept: 'multipart/mixed',
-          },
-          body: '--batch_cebd4569-61d3-4e6d-a7b3-922ff26d9aad\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/programs/programs/zpin/source/main?version=active HTTP/1.1\r\nAccept: text/plain\r\n\r\n\r\n\r\n--batch_cebd4569-61d3-4e6d-a7b3-922ff26d9aad--\r\n',
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/programs/programs/zpin/source/main?version=active',
-          headers: { Accept: 'text/plain' },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/programs/includes/zpin_top/source/main?version=active',
-          headers: { Accept: 'text/plain' },
-          body: undefined,
         },
       ],
     },
@@ -754,41 +716,6 @@ describe('cloud', () => {
               'application/vnd.sap.as+xml; charset=UTF-8; dataname=null',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><DATA><TV_NODEKEY>3</TV_NODEKEY></DATA></asx:values></asx:abap>',
-        },
-      ],
-    },
-    {
-      tool: 'HandlerRepository',
-      variant: 'cloud',
-      stand: 'recording',
-      args: {
-        action: 'include_tree',
-        object_type: 'PROG/P',
-        object_name: 'ZPIN',
-      },
-      answers: [NO_BATCH, PROGRAM, INCLUDE],
-      expected: [
-        {
-          method: 'POST',
-          url: '/sap/bc/adt/communication/batch',
-          headers: {
-            'Content-Type':
-              'multipart/mixed; boundary=batch_ec34b9b8-6aec-4323-a701-ef7b3e8812b1',
-            Accept: 'multipart/mixed',
-          },
-          body: '--batch_ec34b9b8-6aec-4323-a701-ef7b3e8812b1\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/programs/programs/zpin/source/main?version=active HTTP/1.1\r\nAccept: text/plain\r\n\r\n\r\n\r\n--batch_ec34b9b8-6aec-4323-a701-ef7b3e8812b1--\r\n',
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/programs/programs/zpin/source/main?version=active',
-          headers: { Accept: 'text/plain' },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/programs/includes/zpin_top/source/main?version=active',
-          headers: { Accept: 'text/plain' },
-          body: undefined,
         },
       ],
     },

@@ -529,7 +529,7 @@ measured on a system.
 ## A system without the communication batch
 
 The tools that read several independent things inside one call (the package walks,
-`GetObjectInfo`, `SearchSource`, `GetIncludesList`, `GetStructuresList`, `GetEnhancements`,
+`GetObjectInfo`, `SearchSource`, `GetStructuresList`, `GetEnhancements`,
 `DescribeByList`, `GetWhereUsed`, `RuntimeListFeeds`, and the function module group checks of a
 group activation — `ActivateObjects`, `HandlerActivate` with `objects`)
 send them in envelopes to `/sap/bc/adt/communication/batch`.

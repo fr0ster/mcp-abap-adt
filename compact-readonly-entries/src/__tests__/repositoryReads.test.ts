@@ -92,13 +92,6 @@ const REPOSITORY_CASES = [
     },
   ],
   [
-    'include_tree',
-    'GetIncludesList',
-    {
-      objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }],
-    },
-  ],
-  [
     'structures',
     'GetStructuresList',
     {
@@ -605,15 +598,6 @@ describe('Compact repository and version reads', () => {
             objects: [{ name: 'ZDEMO', object_name: 'OTHER' }],
           },
           /object_name.*does not apply/,
-        ],
-        [
-          {
-            action: 'include_tree',
-            object_type: 'PROG/P',
-            object_name: 'ZDEMO',
-            detailed: true,
-          },
-          /detailed.*does not apply/,
         ],
         [
           { action: 'adt_types', validate_type: 'CLAS' },

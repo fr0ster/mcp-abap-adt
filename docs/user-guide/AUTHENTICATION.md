@@ -571,9 +571,8 @@ it arose. A tool never rewrites it:
 **Several failures in one answer.** Each is an entry in the shape above, with its step — never
 folded into one text:
 
-- a tool that reads a list of items — `DescribeByList`, `GetIncludesList` — does not end the call at the first refusal: each item that failed carries
-  its failure (`{ name, error }` for `DescribeByList`, `unreadable` beside the tree for
-  `GetIncludesList`) beside the other items' results, and the rest are read on;
+- a tool that reads a list of items — `DescribeByList` — does not end the call at the first refusal: each item that failed carries
+  its failure (`{ name, error }`) beside the other items' results, and the rest are read on;
   `SearchSource` skips what it cannot read — a source, an object, a refused mask search, a
   package whose root is refused or missing, and below the root a refused type node or
   subpackage with everything under it — with no entry, and reads the rest on (its `scanned`

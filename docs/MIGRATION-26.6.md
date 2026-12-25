@@ -1,6 +1,6 @@
 # Migrating to 26.6.0
 
-Eight changes in 26.6.0 can break what you have. The first one touches every installation:
+Nine changes in 26.6.0 can break what you have. The first one touches every installation:
 
 - **What a start serves is chosen by two parameters**, `--set` and `--profile`, and a start without them serves less
   than before. `--set rw --profile full` gives every former tool back: see
@@ -21,6 +21,8 @@ Eight changes in 26.6.0 can break what you have. The first one touches every ins
   `--allow-temporary-objects`. See [Workaround scripts and temporary objects](#workaround-scripts-and-temporary-objects-changed).
 - **`GetWhereUsed` refuses the main type `MSAG`**: it now names a message class and a message. Send `MSAG/N` for a
   class. See [Where-used of a message](#where-used-of-a-message-changed).
+- **`GetIncludesList` and compact `HandlerRepository` `include_tree` are removed**: a program's includes are its
+  outline's elements of type `PROG/I`. See [The includes of a program](#the-includes-of-a-program-removed-tools).
 
 The release also adds the MCP 2026-07-28 era. If an access list or a profile of yours names a
 compact transport tool, see [Compact transport writes](#compact-transport-writes-under-one-name), and if one names
@@ -491,6 +493,19 @@ An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script
 file) stops the start, and the message gives the new entry. So does a prefix that covered the old names alone, such as
 `HandlerDump*`; `HandlerFeed*` covers both actions. Under the profile `tiny` the lists speak for scripts alone, and an
 old name stops the start there too.
+
+## The includes of a program (removed tools)
+
+`GetIncludesList` and the `include_tree` action of compact `HandlerRepository` are gone. A program's includes are the
+elements of type `PROG/I` in its outline; read each one on its own.
+
+| Old call | Now | Access entry |
+| --- | --- | --- |
+| `GetIncludesList` | `GetObjectOutline` with `element_types: ["PROG/I"]`, then `GetInclude` or `GetSourcePart` per include | `GetObjectOutline`, `GetInclude`, `GetSourcePart` |
+| `HandlerRepository` with `action: "include_tree"` | `HandlerGetPartial` with `element_types: ["PROG/I"]`, then `HandlerGet` `INCLUDE` per include | `HandlerGetPartial`, `HandlerGet.INCLUDE` |
+
+An access entry naming either (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
+file) stops the start, and the message names what to use instead.
 
 ## Where-used of a message (changed)
 

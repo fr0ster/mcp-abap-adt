@@ -326,28 +326,23 @@ function linesOf(step: string, read: unknown): string[] {
   return lines;
 }
 
-/** The includes `GetIncludesList` names for a program, depth first, upper case. */
+/** The includes the outline of a program names (elements of type `PROG/I`), upper case, in its order. */
 export async function includesOf(
   facts: ScriptServer,
   program: string,
 ): Promise<string[]> {
   const read = answered(
-    `GetIncludesList ${program}`,
-    await call(facts, 'GetIncludesList', {
+    `GetObjectOutline ${program}`,
+    await call(facts, 'GetObjectOutline', {
       object_name: program,
       object_type: 'PROG/P',
-      detail: 'medium',
+      view: 'parts',
+      element_types: ['PROG/I'],
     }),
   );
-  const names: string[] = [];
-  const walk = (node: unknown): void => {
-    for (const child of (member(node, 'children') as unknown[]) ?? []) {
-      names.push(text(child, 'name').toUpperCase());
-      walk(child);
-    }
-  };
-  walk(member(read, 'tree'));
-  return names;
+  return ((member(read, 'elements') as unknown[]) ?? []).map((element) =>
+    text(element, 'name').toUpperCase(),
+  );
 }
 
 /** The program's main source and each of its includes, read whole with `GetProgram` / `GetInclude`. */

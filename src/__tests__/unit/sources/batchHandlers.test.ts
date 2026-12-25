@@ -115,7 +115,6 @@ const LONG_BY_REQUESTS: Readonly<
   GetPackageTree: 'chained',
   GetObjectsList: 'chained',
   GetStructuresList: 'chained',
-  GetIncludesList: 'chained',
   GetObjectInfo: 'chained',
   DescribeByList: 'chained',
   SearchSource: 'chained',

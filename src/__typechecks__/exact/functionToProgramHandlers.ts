@@ -101,10 +101,6 @@ import {
   handleActivateInclude as H23,
 } from '../../handlers/include/low/handleActivateInclude';
 import {
-  TOOL_DEFINITION as D24,
-  handleGetIncludesList as H24,
-} from '../../handlers/include/readonly/handleGetIncludesList';
-import {
   TOOL_DEFINITION as D25,
   handleGetMainPrograms as H25,
 } from '../../handlers/include/readonly/handleGetMainPrograms';
@@ -259,7 +255,6 @@ export const pairings = [
   defineTool(D21, H21),
   defineTool(D22, H22),
   defineTool(D23, H23),
-  defineTool(D24, H24),
   defineTool(D25, H25),
   defineTool(D26, H26),
   defineTool(D27, H27),

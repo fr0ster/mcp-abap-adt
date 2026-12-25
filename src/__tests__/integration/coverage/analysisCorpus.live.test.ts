@@ -12,7 +12,7 @@
  * program and three includes in `ZZAA_PRINT_FORMS`) with `depth: 1`; the
  * excerpt takes `pattern: SELECT`. Each fact is checked against a direct
  * read of a core server with the data tools: the includes
- * (`GetIncludesList`), the sources (`GetProgram`, `GetInclude`), the
+ * (`GetObjectOutline`'s `PROG/I` elements), the sources (`GetProgram`, `GetInclude`), the
  * function groups of the modules called (TFDIR) and what each enhancement
  * implementation hooks (ENHOBJ) — never against numbers of an earlier run.
  *
@@ -218,7 +218,7 @@ function chainCases(
 
   // ---- corpus
 
-  it(`${binary}, corpus: the root's includes are GetIncludesList's`, async () => {
+  it(`${binary}, corpus: the root's includes are its outline's`, async () => {
     const ran = await run();
     if (ran === undefined) return;
     const root = listOf(

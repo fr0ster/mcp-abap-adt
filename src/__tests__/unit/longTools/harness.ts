@@ -67,10 +67,6 @@ export const LONG_TOOL_ARGS: Record<string, Record<string, unknown>> = {
     parent_type: 'PROG/P',
   },
   GetStructuresList: { structure_name: 'PLACEHOLDER_STRUCTURE' },
-  GetIncludesList: {
-    object_name: 'PLACEHOLDER_PROGRAM',
-    object_type: 'PROG/P',
-  },
   RuntimeListFeeds: { feed_type: 'dumps' },
   GetAbapKeywordDocumentation: { query: 'placeholder' },
   ListTransports: {},

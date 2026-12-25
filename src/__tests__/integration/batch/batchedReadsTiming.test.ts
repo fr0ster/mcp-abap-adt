@@ -28,8 +28,7 @@
  * Tools of Tasks 23 and 24, per package: GetPackageContents, GetPackageTree,
  * GetObjectsList, GetObjectInfo, compact HandlerGet part `contents`,
  * SearchSource. Tools of Tasks 25–27, on the config's shared objects
- * (`shared_dependencies`, those served on the system): GetIncludesList (two
- * function groups), GetStructuresList (two structures), GetEnhancements (two
+ * (`shared_dependencies`, those served on the system): GetStructuresList (two structures), GetEnhancements (two
  * classes), DescribeByList (a class, a table and a structure), GetWhereUsed (two tables), RuntimeListFeeds (dumps and system messages of a fixed past day).
  *
  * Run (HTTP): npm run test:integration -- src/__tests__/integration/batch/batchedReadsTiming.test.ts
@@ -42,7 +41,6 @@ import { before, describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { handleHandlerGet } from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import { handleGetEnhancements } from '../../../handlers/enhancement/readonly/handleGetEnhancements';
-import { handleGetIncludesList } from '../../../handlers/include/readonly/handleGetIncludesList';
 import type { HandlerContext } from '../../../handlers/interfaces';
 import { handleGetPackageContents } from '../../../handlers/package/readonly/handleGetPackageContents';
 import { handleGetObjectsList } from '../../../handlers/search/readonly/handleGetObjectsList';
@@ -295,21 +293,6 @@ function two(kind: string): string[] | string {
 }
 
 const SHARED_CASES: SharedCase[] = [
-  {
-    tool: 'GetIncludesList',
-    prepare: () => {
-      const groups = two('function_groups');
-      if (typeof groups === 'string') return groups;
-      return (context) =>
-        handleGetIncludesList(context, {
-          detail: 'full',
-          objects: groups.map((name) => ({
-            object_name: name,
-            object_type: 'FUGR/F',
-          })),
-        });
-    },
-  },
   {
     tool: 'GetStructuresList',
     prepare: () => {

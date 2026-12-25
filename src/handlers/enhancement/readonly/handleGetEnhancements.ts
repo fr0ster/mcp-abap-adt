@@ -1398,7 +1398,7 @@ async function enhancementsOf(
 
     // Simplified nested processing - no recursion, just flat list
     const processNestedIncludes = async () => {
-      // Get flat list of all includes using the optimized GetIncludesList logic
+      // Get flat list of the object's nested includes
       let includesList = await getIncludesListInternal(
         context,
         objectName,

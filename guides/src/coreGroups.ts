@@ -84,7 +84,6 @@ export const CORE_GROUP_TOOLS: Readonly<Record<ToolGroup, readonly string[]>> =
     'program-include': [
       'GetProgram',
       'GetInclude',
-      'GetIncludesList',
       'GetMainPrograms',
       'ListProgramEvents',
       'ListProgramForms',

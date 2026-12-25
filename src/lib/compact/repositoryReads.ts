@@ -48,11 +48,6 @@ const REPOSITORY_TARGETS = {
     purpose: 'List every object inside a program, class or function group.',
     requires: 'Give parent_type and parent_name, or objects with those fields.',
   },
-  include_tree: {
-    definition: D.GetIncludesList,
-    purpose: 'Walk the nested source includes of repository objects.',
-    requires: 'Give object_type and object_name, or objects with those fields.',
-  },
   structures: {
     definition: D.GetStructuresList,
     purpose: 'Find which DDIC structures are nested or appended.',
@@ -93,7 +88,6 @@ const REPOSITORY_ACTIONS = [
   'adt_types',
   'describe',
   'object_list',
-  'include_tree',
   'structures',
   'type_info',
 ] as const satisfies readonly RepositoryAction[];
@@ -109,7 +103,6 @@ const OBJECT_ITEM_FIELDS: Partial<
 > = {
   describe: ['name', 'type'],
   object_list: ['parent_type', 'parent_name'],
-  include_tree: ['object_type', 'object_name'],
 };
 
 /** The selected core schema supplies defaults, after arguments are routed. */
@@ -434,7 +427,7 @@ export function repositoryDefinitionFor(
     ...readStatement(
       actions,
       REPOSITORY_TARGETS,
-      'Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects, nested includes and DDIC types.',
+      'Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects and DDIC types.',
     ),
     inputSchema: readSchema(variant, actions, REPOSITORY_TARGETS, {
       fields: { objects },

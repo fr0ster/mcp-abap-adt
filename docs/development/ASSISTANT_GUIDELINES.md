@@ -68,7 +68,7 @@ This project has specific rules in `.clinerules/` directory:
 
 ### 01. Fundamental Rule
 
-- **No assumptions about object existence** unless explicitly present in retrieved code or listed by GetIncludesList
+- **No assumptions about object existence** unless explicitly present in retrieved code or listed by GetObjectOutline
 - **No reliance on unspecified standards** (SAP, ABAP, documentation standards) unless explicitly specified
 - **Context over abstract standards** - never ignore user's context in favor of abstract standards
 - **Clarification requirement** - always ask for clarification if language, format, structure are not specified
@@ -77,7 +77,7 @@ This project has specific rules in `.clinerules/` directory:
 ### When Working with ABAP Objects
 
 - Only access objects explicitly present in retrieved code
-- Use GetIncludesList (or equivalent) to discover dependencies
+- Use GetObjectOutline (a program's includes are its elements of type `PROG/I`), then read each element, to discover dependencies
 - Never assume existence of includes, classes, functions, or structures
 - Always confirm assumptions with the user before acting
 

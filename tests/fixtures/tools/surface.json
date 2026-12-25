@@ -43,12 +43,6 @@
   },
   {
     "group": "readonly",
-    "name": "GetIncludesList",
-    "inputs": "object_name*, object_type*, detailed, timeout",
-    "available_in": "cloud, onprem"
-  },
-  {
-    "group": "readonly",
     "name": "GetMainPrograms",
     "inputs": "include_name*",
     "available_in": "onprem"

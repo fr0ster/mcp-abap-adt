@@ -150,28 +150,6 @@ liveSuite(['onprem', 'cloud'], 'HandlerRepository answers as core', () => {
     names(text, 'ZCL_MCP_SHARED_CLS');
   });
 
-  it('include_tree answers what GetIncludesList answers', async () => {
-    const asked = { object_type: 'FUGR/F', object_name: 'ZMCP_SHR_FGRP' };
-    const read = await liveCall('HandlerRepository', {
-      action: 'include_tree',
-      object_type: 'FUGR/F',
-      object_name: 'ZMCP_SHR_FGRP',
-    });
-    const text = same(
-      'include_tree',
-      read,
-      await livePrepare('GetIncludesList', asked),
-    );
-    names(
-      text,
-      configured(
-        'read_function_include_readonly',
-        'read_top_include',
-        'include_name',
-      ),
-    );
-  });
-
   it('structures answers what GetStructuresList answers', async () => {
     const param = (name: string) =>
       configured(

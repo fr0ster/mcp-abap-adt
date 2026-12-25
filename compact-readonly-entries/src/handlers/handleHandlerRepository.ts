@@ -13,7 +13,6 @@ import {
   handleDescribeByList,
   handleGetAdtTypes,
   handleGetInactiveObjects,
-  handleGetIncludesList,
   handleGetObjectsList,
   handleGetStructuresList,
   handleGetTransaction,
@@ -27,7 +26,6 @@ const TARGETS = {
   adt_types: defineTool(D.GetAdtTypes, handleGetAdtTypes),
   describe: defineTool(D.DescribeByList, handleDescribeByList),
   object_list: defineTool(D.GetObjectsList, handleGetObjectsList),
-  include_tree: defineTool(D.GetIncludesList, handleGetIncludesList),
   structures: defineTool(D.GetStructuresList, handleGetStructuresList),
   type_info: defineTool(D.GetTypeInfo, handleGetTypeInfo),
 } as const satisfies Readonly<Record<RepositoryAction, HandlerEntry>>;

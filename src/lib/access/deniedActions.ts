@@ -43,6 +43,32 @@ const MOVED: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * The tools, and the values of a tool, removed with nothing in their
+ * place: each with what reads the same facts now. An entry of any
+ * restriction list that names one exactly stops the start with those
+ * words, so no list goes on without what it stated.
+ */
+const REMOVED: ReadonlyMap<string, string> = new Map([
+  [
+    'GetIncludesList',
+    "GetObjectOutline lists a program's includes (elements of type PROG/I), then GetInclude or GetSourcePart reads one",
+  ],
+  [
+    'HandlerRepository.include_tree',
+    "HandlerGetPartial lists a program's includes in its outline (elements of type PROG/I), then reads one",
+  ],
+]);
+
+/** What reads the facts of the removed tool or value `entry` names exactly, else `undefined`. */
+function removedFor(entry: DeniedEntry): readonly [string, string] | undefined {
+  if (entry.toolIsPrefix || entry.valueIsPrefix) return undefined;
+  const named =
+    entry.value === undefined ? entry.tool : `${entry.tool}.${entry.value}`;
+  const instead = REMOVED.get(named);
+  return instead === undefined ? undefined : [named, instead];
+}
+
+/**
  * Where what `entry` names went, when it names something that left: the
  * name itself, or a prefix that covers it and not the tool it went to
  * (`HandlerTransport*` still covers `HandlerTransport`). A value prefix is
@@ -122,6 +148,11 @@ function withoutStar(text: string): { body: string; prefix: boolean } {
  */
 export function parseDeniedEntry(text: string, name: string): DeniedEntry {
   const entry = entryOf(text, name);
+  const removed = removedFor(entry);
+  if (removed !== undefined) {
+    const [old, instead] = removed;
+    throw refused(name, text, `${old} was removed in 26.6.0: ${instead}`);
+  }
   const moved = movedTo(entry);
   if (moved === undefined) return entry;
   const [old, now] = moved;

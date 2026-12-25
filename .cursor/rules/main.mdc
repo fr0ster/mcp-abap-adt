@@ -23,7 +23,7 @@ Direct communication with the user must follow the language used by the user in 
 - Log messages: English only
 
 ## Fundamental Cline Rules
-- No assumptions about object existence unless explicitly present in retrieved code or listed by GetIncludesList
+- No assumptions about object existence unless explicitly present in retrieved code or listed by GetObjectOutline
 - No reliance on unspecified standards (SAP, ABAP, documentation standards) unless explicitly specified
 - Context over abstract standards - never ignore user's context in favor of abstract standards
 - Clarification requirement - always ask for clarification if language, format, structure are not specified

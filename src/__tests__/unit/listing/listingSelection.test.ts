@@ -125,7 +125,6 @@ type Besides = (args: Readonly<Record<string, Value>>) => Record<string, Value>;
 /** A full tool's arguments its schema's rules ask for beyond the required ones. */
 const BESIDES: Readonly<Record<string, Besides>> = {
   GetAbapKeywordDocumentation: () => ({ query: 'loop' }),
-  GetIncludesList: (args) => (states(args, 'objects') ? {} : ONE_OBJECT),
   GetObjectInfo: (args) =>
     states(args, 'objects') ? {} : { parent_type: 'PROG/P', parent_name: 'ZX' },
   GetObjectsList: (args) =>
@@ -166,8 +165,6 @@ const ACTION_BESIDES: Readonly<
       states(args, 'objects')
         ? { objects: [{ parent_type: 'PROG/P', parent_name: 'ZX' }] }
         : { parent_type: 'PROG/P', parent_name: 'ZX' },
-    include_tree: (args) =>
-      states(args, 'objects') ? { objects: [ONE_OBJECT] } : ONE_OBJECT,
     structures: (args) =>
       states(args, 'structure_names') ? {} : { structure_name: 'ZX' },
     type_info: () => ({ type_name: 'ZX' }),

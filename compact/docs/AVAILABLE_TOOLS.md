@@ -326,29 +326,27 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects, nested includes (PROG) and DDIC types. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
+**Description:** [read-only] Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects and DDIC types. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `action` (required) — inactive_objects: List the system’s inactive repository objects. transaction: Read the properties of a transaction code (TCODE). Give transaction_name. adt_types: Discover ADT repository type codes. describe: Describe repository objects by their known names. Give objects, each with name and optional type. object_list: List every object inside a program, class or function group. Give parent_type and parent_name, or objects with those fields. include_tree: Walk the nested source includes of repository objects. Give object_type and object_name, or objects with those fields. structures: Find which DDIC structures are nested or appended. Give structure_name or structure_names. type_info: Look up a type when the DDIC kind is unknown. Give type_name.
-- `detail` — inactive_objects, transaction, adt_types, describe, object_list, include_tree, structures: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `action` (required) — inactive_objects: List the system’s inactive repository objects. transaction: Read the properties of a transaction code (TCODE). Give transaction_name. adt_types: Discover ADT repository type codes. describe: Describe repository objects by their known names. Give objects, each with name and optional type. object_list: List every object inside a program, class or function group. Give parent_type and parent_name, or objects with those fields. structures: Find which DDIC structures are nested or appended. Give structure_name or structure_names. type_info: Look up a type when the DDIC kind is unknown. Give type_name.
+- `detail` — inactive_objects, transaction, adt_types, describe, object_list, structures: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `transaction_name` — transaction: Name of the ABAP transaction
 - `max_item_count` — adt_types: Most object types to read. Absent: SAP gives at most 100; the largest count it accepts is 2147483647.
-- `objects` — describe: entries with name, type. object_list: entries with parent_type, parent_name. include_tree: entries with object_type, object_name.
+- `objects` — describe: entries with name, type. object_list: entries with parent_type, parent_name.
 - `parent_name` — object_list: Parent object name. Give with parent_type, or use objects.
 - `parent_type` — object_list: [read-only] Parent object type (e.g. PROG/P, FUGR)
 - `with_short_descriptions` — object_list: [read-only] With detail medium or full: read each object's description from its metadata (default: true)
-- `object_name` — include_tree: Name of the ABAP program or include (with object_type; or give objects)
-- `object_type` — include_tree: [read-only] ADT object type of the parent. Supported: PROG/P, PROG/I, FUGR/F, CLAS/OC. A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS).
 - `structure_name` — structures: Structure name (or give structure_names).
 - `structure_names` — structures: Several structure names, read together (give this or structure_name).
 - `version` — structures: "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 - `include_extensions` — structures: [read-only] Also find extension (append) structures via where-used (objects that `extend type <this> with …`). Default true. Set false to skip the (slower) where-used lookups and return includes only.
 - `type_name` — type_info: Name of the ABAP type
 - `include_structure_fallback` — type_info: When true (default), the name is also read as a DDIC structure; false leaves the structure read out.
-- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. Applies only to describe, object_list, include_tree, structures.
+- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. Applies only to describe, object_list, structures.
 
 ### HandlerVersionHistory
 

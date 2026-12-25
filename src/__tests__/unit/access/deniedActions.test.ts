@@ -169,8 +169,32 @@ describe('an entry that names what moved to another tool', () => {
     }
   }
 
+  // 26.6.0: removed with nothing in their place; an exact entry names what reads the facts now.
+  const REMOVED = [
+    ['GetIncludesList', 'GetObjectOutline'],
+    ['HandlerRepository.include_tree', 'HandlerGetPartial'],
+  ] as const;
+  for (const [old, instead] of REMOVED) {
+    for (const [form, parse] of LISTS) {
+      it(`${form} ${old} is refused as removed, naming ${instead}`, () => {
+        assert.throws(
+          () => parse(old, form),
+          (error: Error) => {
+            assert.ok(
+              error.message.startsWith(
+                `Invalid ${form} entry "${old}": ${old} was removed in 26.6.0: ${instead} `,
+              ),
+              error.message,
+            );
+            return true;
+          },
+        );
+      });
+    }
+  }
+
   it('stops a start, and a profile of its own', () => {
-    for (const [old, now] of MOVED) {
+    for (const [old, now] of [...MOVED, ...REMOVED]) {
       const stopped = (read: () => void) =>
         assert.throws(read, (error: Error) => error.message.includes(now));
       stopped(() => readAccessRestrictions([`--deny-actions=${old}`], {}));

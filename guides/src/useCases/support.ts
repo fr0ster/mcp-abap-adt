@@ -106,10 +106,6 @@ const COMPACT_CODE: readonly UseCaseCall[] = [
 /** The same for a report and a function module. */
 const CORE_PROGRAM_CODE: readonly UseCaseCall[] = [
   { tool: 'GetProgram', args: { program_name: 'ZDEMO' } },
-  {
-    tool: 'GetIncludesList',
-    args: { object_type: ADT_CODES.PROGRAM, object_name: 'ZDEMO' },
-  },
   { tool: 'GetInclude', args: { include_name: 'ZDEMO_F01' } },
   { tool: 'GetMainPrograms', args: { include_name: 'ZDEMO_F01' } },
   {
@@ -134,14 +130,6 @@ const COMPACT_PROGRAM_CODE: readonly UseCaseCall[] = [
   {
     tool: 'HandlerGet',
     args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
-  },
-  {
-    tool: 'HandlerRepository',
-    args: {
-      action: 'include_tree',
-      object_type: ADT_CODES.PROGRAM,
-      object_name: 'ZDEMO',
-    },
   },
   {
     tool: 'HandlerGet',

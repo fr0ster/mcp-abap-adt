@@ -19,10 +19,6 @@ import type { AdtUtilityCode } from '@mcp-abap-adt/interfaces-adt';
 import { handleHandlerActivate } from '../../../../compact-modify/src/handlers/handleHandlerActivate';
 import { handleHandlerGet } from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import { handleActivateObjects } from '../../../handlers/common/high/handleActivateObjects';
-import {
-  TOOL_DEFINITION as GetIncludesList,
-  handleGetIncludesList,
-} from '../../../handlers/include/readonly/handleGetIncludesList';
 import { handleGetObjectsByType } from '../../../handlers/search/readonly/handleGetObjectsByType';
 import { handleGetObjectsList } from '../../../handlers/search/readonly/handleGetObjectsList';
 import { handleGetNodeStructure } from '../../../handlers/system/low/handleGetNodeStructure';
@@ -31,8 +27,6 @@ import { handleGetObjectStructure } from '../../../handlers/system/readonly/hand
 import { handleGetWhereUsed } from '../../../handlers/system/readonly/handleGetWhereUsed';
 import {
   ACTIVATION_CODES,
-  INCLUDES_PARENT_MAIN_TYPES,
-  INCLUDES_PARENTS,
   type ProjectionVariant,
   TABLE_CODES,
   WHERE_USED_CODES,
@@ -314,9 +308,7 @@ describe('a main type is read where it names one code, refused where it names se
    * name there (S4c), so `TABL`, `PROG` and `FUGR` are read through the
    * projection like any other main type.
    */
-  const named = ARGUMENTS.filter(
-    (argument) => !argument.tool.startsWith('GetIncludesList'),
-  );
+  const named = ARGUMENTS;
   const namedCases = VARIANTS.flatMap((variant) =>
     named.map((argument) => [argument.tool, variant, argument] as const),
   );
@@ -670,97 +662,4 @@ describe("each projection's main types", () => {
       shared: ['FUGR', 'TABL', 'ENHO'],
     });
   });
-
-  for (const variant of VARIANTS) {
-    it(
-      format(
-        "GetIncludesList's parents, and the main types its enum lists (%s)",
-        variant,
-      ),
-      () => {
-        const read = mainTypesOf(INCLUDES_PARENTS[variant]);
-        assert.deepStrictEqual(read, {
-          one: ['FUGR', 'CLAS'],
-          shared: ['PROG'],
-        });
-        assert.deepStrictEqual(
-          [...INCLUDES_PARENT_MAIN_TYPES[variant]],
-          read.one,
-        );
-      },
-    );
-  }
-});
-
-/**
- * GetIncludesList takes the main types its schema lists (an unambiguous one
- * stands for its code), in upper case. The model's call names them through
- * the tool's schema: a value it does not list (lower case, or a main type two
- * codes share) is refused there, before the handler, and nothing is sent.
- */
-describe('GetIncludesList: a main type at its schema', () => {
-  const entry = defineTool(GetIncludesList, handleGetIncludesList);
-  const SENDS = [
-    [
-      'object_type',
-      (value: string) => ({ object_type: value, object_name: 'ZA' }),
-      ['FUGR', 'FUGR/F'],
-    ],
-    [
-      'objects[].object_type',
-      (value: string) => ({
-        objects: [{ object_type: value, object_name: 'ZA' }],
-      }),
-      ['CLAS', 'CLAS/OC'],
-    ],
-  ] as const;
-  const argument = (
-    tool: string,
-    args: (value: string) => Readonly<Record<string, unknown>>,
-  ): Argument => ({
-    tool,
-    send: (context, value) => entry.call(context, args(value)),
-    one: ['', ''],
-    shared: ['', ''],
-  });
-  const cases = VARIANTS.flatMap((variant) =>
-    SENDS.map(([where, args, one]) => [where, variant, args, one] as const),
-  );
-
-  for (const [where, variant, args, [main, code]] of cases) {
-    it(
-      format(
-        '%s on %s: the main type sends exactly what its code sends',
-        where,
-        variant,
-      ),
-      async () => {
-        const sent = argument(`GetIncludesList.${where}`, args);
-        const byCode = await run(sent, variant, code);
-        const byMain = await run(sent, variant, main);
-        assert.ok(byCode.requests.length > 0);
-        assert.deepStrictEqual(byMain.requests, byCode.requests);
-      },
-    );
-  }
-
-  for (const [where, variant, args, [main]] of cases) {
-    it(
-      format(
-        '%s on %s: lower case and a shared main type are refused at the schema, nothing sent',
-        where,
-        variant,
-      ),
-      async () => {
-        const sent = argument(`GetIncludesList.${where}`, args);
-        for (const value of [main.toLowerCase(), 'PROG', 'prog']) {
-          const { requests, answered } = await run(sent, variant, value);
-          assert.ok(
-            answered.includes('Invalid arguments for tool GetIncludesList: '),
-          );
-          assert.deepStrictEqual(requests, []);
-        }
-      },
-    );
-  }
 });

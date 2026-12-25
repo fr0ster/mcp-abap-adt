@@ -48,10 +48,6 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     'An example of a code no table holds, which an answer may carry and `unknownType` exists for: the comment explains exactly that.',
   ],
   [
-    'guides/src/scriptExamples.ts:CLAS',
-    "A guide's example argument, written as the model writes it: the guides package depends on lib alone, not on the type tables, so the value cannot be typed by them; `scriptCalls.test.ts` runs the example through the tool's registered schema, whose enum lists it.",
-  ],
-  [
     'src/handlers/enhancement/readonly/enhancementAvailability.ts:ENHS/XS',
     'A plain enhancement spot as the repository search answers its type (`adtcore:type`): a type ADT does not expose (measured, the collection answers `500`), so no API serves it and no table holds it; the reader names it and stops. Keyed by what SAP answers, and named so in the comment.',
   ],
@@ -76,20 +72,12 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     'The same words on compact: a class enhancement is not listed, by the type SAP answers for it; no table holds it.',
   ],
   [
-    'src/handlers/include/readonly/handleGetIncludesList.ts:CLAS/I',
-    "The node type GetIncludesList's answer gives a class section (ADT's class include type), read from the class's metadata: no API of the library serves it, so no table holds it; it is the tree's label as answered before.",
-  ],
-  [
     'src/handlers/data_element/high/handleCreateDataElement.ts:CHAR',
     'The ABAP data type a data element defaults to (the DDIC built-in type `CHAR`), not an object type; it is also the search name of characteristics (`CHAR/8B`), which this literal does not mean.',
   ],
   [
     'src/handlers/domain/high/handleCreateDomain.ts:CHAR',
     'The ABAP data type a domain defaults to (the DDIC built-in type `CHAR`), not an object type; it is also the search name of characteristics (`CHAR/8B`), which this literal does not mean.',
-  ],
-  [
-    'src/handlers/include/readonly/handleGetIncludesList.ts:TYPE',
-    'The ABAP keyword `INCLUDE TYPE` (a structure include in a type definition), compared with the word after `INCLUDE`, not an object type; it is also a search name (`TYPE/DG`), which this literal does not mean.',
   ],
   [
     'src/lib/sourceParts/elementTypes.ts:CLAS/OM',

@@ -141,10 +141,6 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'GetIncludesList',
-        args: { object_type: ADT_CODES.PROGRAM, object_name: 'ZDEMO' },
-      },
-      {
         tool: 'GetObjectDraft',
         args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
       },
@@ -451,14 +447,6 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           action: 'where_used',
           object_name: 'ZCL_DEMO',
           object_type: 'class',
-        },
-      },
-      {
-        tool: 'HandlerRepository',
-        args: {
-          action: 'include_tree',
-          object_type: ADT_CODES.PROGRAM,
-          object_name: 'ZDEMO',
         },
       },
       {
@@ -897,8 +885,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'GetIncludesList',
-        args: { object_type: ADT_CODES.PROGRAM, object_name: 'ZDEMO' },
+        tool: 'GetObjectOutline',
+        args: {
+          object_type: ADT_CODES.PROGRAM,
+          object_name: 'ZDEMO',
+          view: 'parts',
+          element_types: [ADT_CODES.INCLUDE],
+        },
       },
       { tool: 'GetInclude', args: { include_name: 'ZDEMO_F01' } },
       {
@@ -1025,11 +1018,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerRepository',
+        tool: 'HandlerGetPartial',
         args: {
-          action: 'include_tree',
-          object_type: ADT_CODES.PROGRAM,
+          object_type: 'PROGRAM',
           object_name: 'ZDEMO',
+          view: 'parts',
+          element_types: [ADT_CODES.INCLUDE],
         },
       },
       {
@@ -1357,8 +1351,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       { tool: 'GetProgram', args: { program_name: 'SAPMDEMO' } },
       {
-        tool: 'GetIncludesList',
-        args: { object_type: ADT_CODES.PROGRAM, object_name: 'SAPMDEMO' },
+        tool: 'GetObjectOutline',
+        args: {
+          object_type: ADT_CODES.PROGRAM,
+          object_name: 'SAPMDEMO',
+          view: 'parts',
+          element_types: [ADT_CODES.INCLUDE],
+        },
       },
       { tool: 'GetInclude', args: { include_name: 'MDEMOF01' } },
       {
@@ -1419,11 +1418,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerRepository',
+        tool: 'HandlerGetPartial',
         args: {
-          action: 'include_tree',
-          object_type: ADT_CODES.PROGRAM,
+          object_type: 'PROGRAM',
           object_name: 'SAPMDEMO',
+          view: 'parts',
+          element_types: [ADT_CODES.INCLUDE],
         },
       },
       {
@@ -1533,8 +1533,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'GetIncludesList',
-        args: { object_type: ADT_CODES.PROGRAM, object_name: 'ZDEMO_PRINT' },
+        tool: 'GetObjectOutline',
+        args: {
+          object_type: ADT_CODES.PROGRAM,
+          object_name: 'ZDEMO_PRINT',
+          view: 'parts',
+          element_types: [ADT_CODES.INCLUDE],
+        },
       },
       { tool: 'GetInclude', args: { include_name: 'ZDEMO_PRINT_F01' } },
       {
@@ -1646,11 +1651,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerRepository',
+        tool: 'HandlerGetPartial',
         args: {
-          action: 'include_tree',
-          object_type: ADT_CODES.PROGRAM,
+          object_type: 'PROGRAM',
           object_name: 'ZDEMO_PRINT',
+          view: 'parts',
+          element_types: [ADT_CODES.INCLUDE],
         },
       },
       {
@@ -1737,8 +1743,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'GetIncludesList',
-        args: { object_type: ADT_CODES.PROGRAM, object_name: 'ZDEMO_PRINT' },
+        tool: 'GetObjectOutline',
+        args: {
+          object_type: ADT_CODES.PROGRAM,
+          object_name: 'ZDEMO_PRINT',
+          view: 'parts',
+          element_types: [ADT_CODES.INCLUDE],
+        },
       },
       { tool: 'GetInclude', args: { include_name: 'ZDEMO_PRINT_F01' } },
       {
@@ -1820,11 +1831,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerRepository',
+        tool: 'HandlerGetPartial',
         args: {
-          action: 'include_tree',
-          object_type: ADT_CODES.PROGRAM,
+          object_type: 'PROGRAM',
           object_name: 'ZDEMO_PRINT',
+          view: 'parts',
+          element_types: [ADT_CODES.INCLUDE],
         },
       },
       {
@@ -2905,8 +2917,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       { tool: 'GetProgram', args: { program_name: 'ZDEMO' } },
       {
-        tool: 'GetIncludesList',
-        args: { object_type: ADT_CODES.PROGRAM, object_name: 'ZDEMO' },
+        tool: 'GetObjectOutline',
+        args: {
+          object_type: ADT_CODES.PROGRAM,
+          object_name: 'ZDEMO',
+          view: 'parts',
+          element_types: [ADT_CODES.INCLUDE],
+        },
       },
       { tool: 'GetInclude', args: { include_name: 'ZDEMO_T99' } },
       {
@@ -3025,11 +3042,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
       },
       {
-        tool: 'HandlerRepository',
+        tool: 'HandlerGetPartial',
         args: {
-          action: 'include_tree',
-          object_type: ADT_CODES.PROGRAM,
+          object_type: 'PROGRAM',
           object_name: 'ZDEMO',
+          view: 'parts',
+          element_types: [ADT_CODES.INCLUDE],
         },
       },
       {

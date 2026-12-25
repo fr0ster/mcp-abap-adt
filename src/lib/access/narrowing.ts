@@ -141,10 +141,19 @@ export interface Narrowing {
    * serves its code.
    */
   codeOf?(variant: ProjectionVariant, value: string): string | undefined;
+  /**
+   * The parts of `type` a second value may name (`Tool.TYPE.part`), where
+   * the tool has them.
+   */
+  parts?(variant: ProjectionVariant, type: string): readonly string[];
+  /**
+   * Whether the tool serves the pair of values `first` and `second` (a type
+   * and an action, or a type and a part) on `variant`.
+   */
   servesPair?(
     variant: ProjectionVariant,
-    type: string,
-    action: string,
+    first: string,
+    second: string,
   ): boolean;
   /**
    * Its definition on `variant` with `values` left, `codes` left when a
@@ -157,7 +166,7 @@ export interface Narrowing {
     codes: readonly string[] | undefined,
     actions?: readonly string[] | undefined,
     allowUnnamed?: boolean,
-    allowsPair?: (type: string, action: string) => boolean,
+    allowsPair?: (first: string, second: string) => boolean,
   ): VariantToolDefinition;
 }
 

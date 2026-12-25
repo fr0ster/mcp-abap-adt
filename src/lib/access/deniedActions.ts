@@ -3,7 +3,11 @@
  * prefix of tool names (`Delete*`), one value of a tool's dispatching
  * argument or one ADT type code (`HandlerDelete.CLASS`,
  * `HandlerActivate.CLAS/OC`), or a prefix of those (`HandlerDebugSession.get*`).
- * Tool names and values are matched exactly, case included. Plain code, no
+ * A second value narrows the first to a pair: an action of a type
+ * (`HandlerLock.unlock.CLASS`) or a part of a type (`HandlerGet.CLASS.source`),
+ * with `*` on the last segment (`HandlerLock.unlock.*`). Segments are split
+ * on `.` only, so a code holding `/` is one value. Tool names and values
+ * are matched exactly, case included. Plain code, no
  * regular expression.
  */
 import { ParameterRefusal } from '../config/authParameters.js';
@@ -19,6 +23,12 @@ export interface DeniedEntry {
   /** The value (or its prefix when `valueIsPrefix`); `undefined` for a tool entry. */
   readonly value: string | undefined;
   readonly valueIsPrefix: boolean;
+  /**
+   * The second value (or its prefix when `secondIsPrefix`) of a two-value
+   * entry; absent from every entry that names fewer.
+   */
+  readonly second?: string;
+  readonly secondIsPrefix?: boolean;
 }
 
 /**
@@ -167,10 +177,17 @@ export function parseDeniedEntry(text: string, name: string): DeniedEntry {
 /** One entry read by the grammar alone. */
 function entryOf(text: string, name: string): DeniedEntry {
   if (text.length === 0) throw refused(name, text, 'an entry is empty');
-  // The tool from the value on the first `.`; a further `.` is not a value
-  // character, so an entry holds at most one.
-  const dot = text.indexOf('.');
-  const toolPart = dot === -1 ? text : text.slice(0, dot);
+  // Segments are split on `.` only: the tool, the value, and a second value;
+  // a code holding `/` is one segment.
+  const segments = text.split('.');
+  if (segments.length > 3) {
+    throw refused(
+      name,
+      text,
+      'an entry holds at most a tool and two values, separated by "."',
+    );
+  }
+  const [toolPart = '', valuePart, secondPart] = segments;
   const tool = withoutStar(toolPart);
   if (tool.body.length === 0 && text !== '*') {
     throw refused(name, text, 'the tool part names no tool');
@@ -182,7 +199,7 @@ function entryOf(text: string, name: string): DeniedEntry {
       'a tool name holds ASCII letters and digits only, and "*" only at its end',
     );
   }
-  if (dot === -1) {
+  if (valuePart === undefined) {
     return {
       text,
       tool: tool.body,
@@ -198,7 +215,7 @@ function entryOf(text: string, name: string): DeniedEntry {
       'a tool prefix ("Tool*") takes no value: name the tool',
     );
   }
-  const value = withoutStar(text.slice(dot + 1));
+  const value = withoutStar(valuePart);
   if (value.body.length === 0) {
     throw refused(name, text, 'the value part names no value');
   }
@@ -207,6 +224,15 @@ function entryOf(text: string, name: string): DeniedEntry {
       name,
       text,
       'a value holds ASCII letters, digits, "_" and "/" only, and "*" only at its end',
+    );
+  }
+  // `*` ends the last segment only: a first value followed by a second
+  // takes none.
+  if (secondPart !== undefined && value.prefix) {
+    throw refused(
+      name,
+      text,
+      'a "*" ends the last segment only: the first value of a two-value entry is exact',
     );
   }
   // 24.0.0: HandlerUnlock is HandlerLock's action unlock. A value entry on
@@ -219,12 +245,35 @@ function entryOf(text: string, name: string): DeniedEntry {
       "HandlerUnlock is HandlerLock's action unlock: deny HandlerLock.unlock for every unlock, or HandlerLock.<TYPE> for both actions on a type",
     );
   }
+  if (secondPart === undefined) {
+    return {
+      text,
+      tool: tool.body,
+      toolIsPrefix: false,
+      value: value.body,
+      valueIsPrefix: value.prefix,
+    };
+  }
+  // The second value may be `*` alone: every second value.
+  const second = withoutStar(secondPart);
+  if (second.body.length === 0 && !second.prefix) {
+    throw refused(name, text, 'the second value names no value');
+  }
+  if (!valueCharacters(second.body)) {
+    throw refused(
+      name,
+      text,
+      'a value holds ASCII letters, digits, "_" and "/" only, and "*" only at its end',
+    );
+  }
   return {
     text,
     tool: tool.body,
     toolIsPrefix: false,
     value: value.body,
-    valueIsPrefix: value.prefix,
+    valueIsPrefix: false,
+    second: second.body,
+    secondIsPrefix: second.prefix,
   };
 }
 
@@ -270,7 +319,11 @@ export function parseScriptOnlyEntry(text: string, name: string): DeniedEntry {
 /** An allow entry names exactly one tool or one of its actions. */
 export function parseAllowedEntry(text: string, name: string): AllowedEntry {
   const entry = parseDeniedEntry(text, name);
-  if (entry.toolIsPrefix || entry.valueIsPrefix) {
+  // The one wildcard a grant takes is `*` on the second value: every second
+  // value of an exact first one.
+  const widened =
+    entry.secondIsPrefix === true && (entry.second ?? '').length > 0;
+  if (entry.toolIsPrefix || entry.valueIsPrefix || widened) {
     throw refused(
       name,
       text,
@@ -287,4 +340,29 @@ export function namesText(
   candidate: string,
 ): boolean {
   return isPrefix ? candidate.startsWith(pattern) : candidate === pattern;
+}
+
+/**
+ * Whether `entry` names the call whose values are `candidates` (a type, an
+ * action, a part): the one-value entry names any of them, the two-value one
+ * a pair of different candidates in either order (an action of a type, a
+ * part of a type).
+ */
+export function namesAmong(
+  entry: DeniedEntry,
+  candidates: readonly string[],
+): boolean {
+  const value = entry.value;
+  if (value === undefined) return false;
+  const second = entry.second;
+  return candidates.some(
+    (name, at) =>
+      namesText(value, entry.valueIsPrefix, name) &&
+      (second === undefined ||
+        candidates.some(
+          (other, to) =>
+            to !== at &&
+            namesText(second, entry.secondIsPrefix === true, other),
+        )),
+  );
 }

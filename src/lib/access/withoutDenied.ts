@@ -28,6 +28,7 @@ import { variantOfEnvironment } from '../variantToolSet.js';
 import {
   type DeniedActions,
   type DeniedEntry,
+  namesAmong,
   namesText,
   type ToolActionPolicy,
   UNLOCK_TOOL,
@@ -86,6 +87,9 @@ function partialDenials(
   const inherited: DeniedEntry[] = [];
   for (const entry of denied) {
     if (entry.tool !== from || entry.toolIsPrefix) continue;
+    // A pair (a part of a type) names no source-part type of its own: it
+    // closes nothing on the partial route.
+    if (entry.second !== undefined) continue;
     if (entry.value === undefined) {
       inherited.push({ ...entry, tool: to });
       continue;
@@ -170,6 +174,7 @@ function leftOf(
       !entries.some(
         (entry) =>
           entry.value !== undefined &&
+          entry.second === undefined &&
           namesText(entry.value, entry.valueIsPrefix, value),
       ),
   );
@@ -258,14 +263,12 @@ function allowsCode(
   );
 }
 
+/**
+ * Whether an entry names the call whose values are `values`: a one-value
+ * entry any of them, a two-value one a pair of them (`namesAmong`).
+ */
 function selects(entries: DeniedActions, values: readonly string[]): boolean {
-  return entries.some((entry) => {
-    const value = entry.value;
-    return (
-      value !== undefined &&
-      values.some((name) => namesText(value, entry.valueIsPrefix, name))
-    );
-  });
+  return entries.some((entry) => namesAmong(entry, values));
 }
 
 function allows(selection: Selection, ...values: string[]): boolean {
@@ -802,6 +805,40 @@ export function underRules(
   });
 }
 
+/**
+ * Whether a two-value `entry` names something of `narrowing` on one of
+ * `variants`: its first value one of the tool's names (a value, a code, an
+ * action), its second another — a name, or a part of the first.
+ */
+function namesPairOf(
+  entry: DeniedEntry,
+  narrowing: Narrowing,
+  variants: readonly ProjectionVariant[],
+): boolean {
+  const value = entry.value;
+  const second = entry.second;
+  if (value === undefined || second === undefined) return false;
+  const seconds = entry.secondIsPrefix === true;
+  return variants.some((variant) => {
+    const types = narrowing.values(variant);
+    const names = [
+      ...types,
+      ...(narrowing.codes?.(variant) ?? []),
+      ...(narrowing.actions ?? []),
+    ];
+    return names.some(
+      (first) =>
+        namesText(value, false, first) &&
+        (names.some(
+          (other) => other !== first && namesText(second, seconds, other),
+        ) ||
+          (narrowing.parts?.(variant, first) ?? []).some((part) =>
+            namesText(second, seconds, part),
+          )),
+    );
+  });
+}
+
 /** Whether `entry` names anything of `tools` (by name) on one of `variants`. */
 function matches(
   entry: DeniedEntry,
@@ -813,6 +850,8 @@ function matches(
   }
   const narrowing = NARROWINGS.get(entry.tool);
   if (narrowing === undefined || !tools.includes(entry.tool)) return false;
+  if (entry.second !== undefined)
+    return namesPairOf(entry, narrowing, variants);
   const actions = narrowing.actions ?? [];
   if (leftOf(actions, [entry]).length < actions.length) return true;
   return variants.some(

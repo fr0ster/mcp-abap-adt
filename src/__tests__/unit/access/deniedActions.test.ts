@@ -64,6 +64,81 @@ describe('parseDeniedEntry', () => {
     assert.equal(entry.value, undefined);
   });
 
+  describe('two values', () => {
+    it('reads Tool.action.TYPE as a pair, nothing else on the entry', () => {
+      assert.deepEqual(parseDeniedEntry('HandlerLock.unlock.CLASS', ROW), {
+        text: 'HandlerLock.unlock.CLASS',
+        tool: 'HandlerLock',
+        toolIsPrefix: false,
+        value: 'unlock',
+        valueIsPrefix: false,
+        second: 'CLASS',
+        secondIsPrefix: false,
+      });
+    });
+
+    it('reads Tool.TYPE.part as a pair', () => {
+      const entry = parseDeniedEntry('HandlerGet.CLASS.source', ROW);
+      assert.equal(entry.value, 'CLASS');
+      assert.equal(entry.second, 'source');
+      assert.equal(entry.secondIsPrefix, false);
+    });
+
+    it('reads a * on the last segment as a prefix, alone as every value', () => {
+      const every = parseDeniedEntry('HandlerLock.unlock.*', ROW);
+      assert.equal(every.second, '');
+      assert.equal(every.secondIsPrefix, true);
+      const some = parseDeniedEntry('HandlerGet.CLASS.so*', ROW);
+      assert.equal(some.second, 'so');
+      assert.equal(some.secondIsPrefix, true);
+      assert.equal(some.valueIsPrefix, false);
+    });
+
+    it('keeps an ADT code holding "/" as one value, in either place', () => {
+      assert.deepEqual(parseDeniedEntry('HandlerActivate.CLAS/OC', ROW), {
+        text: 'HandlerActivate.CLAS/OC',
+        tool: 'HandlerActivate',
+        toolIsPrefix: false,
+        value: 'CLAS/OC',
+        valueIsPrefix: false,
+      });
+      const pair = parseDeniedEntry('HandlerGet.CLAS/OC.source', ROW);
+      assert.equal(pair.value, 'CLAS/OC');
+      assert.equal(pair.second, 'source');
+    });
+
+    it('a one-value entry carries no second key', () => {
+      for (const text of ['HandlerGet.CLASS', 'HandlerGet.CL*', 'HandlerGet']) {
+        const entry = parseDeniedEntry(text, ROW);
+        assert.equal('second' in entry, false);
+        assert.equal('secondIsPrefix' in entry, false);
+      }
+    });
+  });
+
+  describe('every core entry of today parses as before', () => {
+    for (const [text, tool, toolIsPrefix, value, valueIsPrefix] of [
+      ['*', '', true, undefined, false],
+      ['DeleteClass', 'DeleteClass', false, undefined, false],
+      ['Delete*', 'Delete', true, undefined, false],
+      ['HandlerDelete.CLASS', 'HandlerDelete', false, 'CLASS', false],
+      ['HandlerDebugSession.get*', 'HandlerDebugSession', false, 'get', true],
+      ['HandlerActivate.CLAS/OC', 'HandlerActivate', false, 'CLAS/OC', false],
+      ['HandlerGet.DDLS/DF', 'HandlerGet', false, 'DDLS/DF', false],
+      ['HandlerLock.unlock', 'HandlerLock', false, 'unlock', false],
+    ] as const) {
+      it(text, () => {
+        assert.deepEqual(parseDeniedEntry(text, ROW), {
+          text,
+          tool,
+          toolIsPrefix,
+          value,
+          valueIsPrefix,
+        });
+      });
+    }
+  });
+
   for (const text of [
     '',
     '.CLASS',
@@ -72,7 +147,16 @@ describe('parseDeniedEntry', () => {
     'Del*ete',
     '*.CLASS',
     'Delete*.CLASS',
-    'A.B.C',
+    'A.B.C.D',
+    'A.B.C.',
+    'A.B..C',
+    'A.B.',
+    'A.B*.C',
+    'A.*.C',
+    'A*.B.C',
+    'A.B.C*D',
+    'A.B.C D',
+    'HandlerUnlock.CLASS.x',
     'HandlerGet.',
     'HandlerGet.CL*SS',
   ]) {
@@ -230,5 +314,59 @@ describe('an entry that names what moved to another tool', () => {
         (error: Error) => error.message.endsWith(`write ${now}`),
       );
     }
+  });
+});
+
+describe('parseAllowedEntry with two values', () => {
+  it('reads a pair and keeps the second value', () => {
+    const entry = parseAllowedEntry('HandlerGet.CLASS.source', ROW);
+    assert.equal(entry.value, 'CLASS');
+    assert.equal(entry.second, 'source');
+    assert.equal(entry.toolIsPrefix, false);
+    assert.equal(entry.valueIsPrefix, false);
+  });
+
+  it('takes Tool.action.* as every second value', () => {
+    const entry = parseAllowedEntry('HandlerLock.lock.*', ROW);
+    assert.equal(entry.second, '');
+    assert.equal(entry.secondIsPrefix, true);
+  });
+
+  it('refuses a partial prefix on the second value, and any other prefix', () => {
+    for (const text of ['HandlerGet.CLASS.so*', 'HandlerGet.CL*', 'Handler*']) {
+      assert.throws(
+        () => parseAllowedEntry(text, ROW),
+        (error: unknown) =>
+          error instanceof ParameterRefusal &&
+          error.words.startsWith(`Invalid ${ROW} entry "${text}": `),
+      );
+    }
+  });
+
+  it('keeps HandlerActivate.CLAS/OC a one-value grant', () => {
+    const entry = parseAllowedEntry('HandlerActivate.CLAS/OC', ROW);
+    assert.equal(entry.value, 'CLAS/OC');
+    assert.equal('second' in entry, false);
+  });
+});
+
+describe('a pair on a name that left is refused like the one-value form', () => {
+  it('a removed value with a second value is refused as removed', () => {
+    assert.throws(
+      () => parseDeniedEntry('HandlerRepository.include_tree.PROG', ROW),
+      (error: unknown) =>
+        error instanceof ParameterRefusal &&
+        error.words.includes('HandlerRepository.include_tree was removed') &&
+        error.words.includes('HandlerGetPartial'),
+    );
+  });
+
+  it('a moved value with a second value is refused as moved', () => {
+    assert.throws(
+      () => parseDeniedEntry('HandlerCreate.TRANSPORT.x', ROW),
+      (error: unknown) =>
+        error instanceof ParameterRefusal &&
+        error.words.includes('write HandlerTransport.create_request'),
+    );
   });
 });

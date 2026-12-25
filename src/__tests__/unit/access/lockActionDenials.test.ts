@@ -108,3 +108,43 @@ describe('the deny list on HandlerLock’s actions', () => {
     }
   });
 });
+
+function typesOf(entry: HandlerEntry): string[] {
+  const node = listedJson(entry.toolDefinition.inputSchema).properties
+    ?.object_type;
+  if (node === undefined || typeof node === 'boolean') return [];
+  return (node.enum ?? []).map(String);
+}
+
+describe('a denial naming an action and a type (two values)', () => {
+  it('HandlerLock.unlock.CLASS: CLASS leaves, every other type keeps both actions', async () => {
+    const entry = 'HandlerLock.unlock.CLASS';
+    const lock = lockOf(compact(entry));
+    assert.ok(lock !== undefined);
+    assert.equal(typesOf(lock).includes('CLASS'), false);
+    assert.equal(typesOf(lock).includes('PROGRAM'), true);
+    assert.deepEqual([...actionsOf(lock)].sort(), ['lock', 'unlock']);
+    assert.deepEqual(unmatchedEntries(groups(), denied(entry)), []);
+    await refuses(lock, LOCK);
+  });
+
+  it('HandlerLock.unlock.*: the same as HandlerLock.unlock', () => {
+    assert.equal(lockOf(compact('HandlerLock.unlock.*')), undefined);
+  });
+
+  it('a one-value HandlerLock.CLASS covers both actions on the type', () => {
+    const lock = lockOf(compact('HandlerLock.CLASS'));
+    assert.ok(lock !== undefined);
+    assert.equal(typesOf(lock).includes('CLASS'), false);
+    assert.deepEqual([...actionsOf(lock)].sort(), ['lock', 'unlock']);
+  });
+
+  it('a pair naming nothing of the tool is reported unmatched', () => {
+    for (const entry of [
+      'HandlerLock.nothing.CLASS',
+      'HandlerLock.unlock.NOPE',
+    ]) {
+      assert.deepEqual(unmatchedEntries(groups(), denied(entry)), [entry]);
+    }
+  });
+});

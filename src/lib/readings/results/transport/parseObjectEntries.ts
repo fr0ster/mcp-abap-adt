@@ -258,6 +258,21 @@ export function taskEntriesIn(task: ITmElement): ISplitEntries {
   );
 }
 
+/**
+ * A request's own entries read by namespace (`readTransportItem`): the
+ * `abap_object` children of `tm:request` itself, on no task — a released
+ * request and a gCTS request hold their objects there (measured on premise,
+ * 2026-12-25); its tasks' entries and `tm:all_objects` are not its own
+ * children, so none is read twice.
+ */
+export function requestEntriesIn(request: ITmElement): ISplitEntries {
+  return split(
+    tmElements(request, 'abap_object').map((entry) =>
+      entryOf((name) => tmAttributeIn(entry, name), undefined),
+    ),
+  );
+}
+
 /** One `tm:task` element's entries, each with the task's number. */
 function taskEntries(task: unknown): ReadEntry[] {
   return childEntries(task, text(task, 'number'));

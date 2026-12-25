@@ -23,6 +23,7 @@ import {
 import {
   type ITransportIncompleteEntry,
   type ITransportObjectEntry,
+  requestEntriesIn,
   taskEntriesIn,
 } from './parseObjectEntries';
 
@@ -72,6 +73,13 @@ export interface ITransportRequestItem {
   header: ITransportItemHeader;
   /** Its tasks, in document order. */
   tasks: ITransportTaskSummary[];
+  /**
+   * The entries the request holds itself, on no task (a released request's,
+   * a gCTS request's), in document order; its tasks' entries are theirs.
+   */
+  objects: ITransportObjectEntry[];
+  /** Each of its own entries SAP lists without a name or a type; present only when it lists one. */
+  incompleteEntries?: ITransportIncompleteEntry[] | undefined;
 }
 
 /** A task's document, read. */
@@ -191,6 +199,7 @@ export function readTransportItem(
   const [request] = requestsNamed;
   if (request === undefined || marker === 'T') return refuse();
   if (marker === undefined && rootTasks.length > 0) refuse();
+  const own = requestEntriesIn(request);
   return {
     kind: 'request',
     header: headerOf(request, asked),
@@ -200,6 +209,10 @@ export function readTransportItem(
         ? []
         : [{ header, objectCount: tmElements(child, 'abap_object').length }];
     }),
+    objects: own.entries,
+    ...(own.incompleteEntries.length === 0
+      ? {}
+      : { incompleteEntries: own.incompleteEntries }),
   };
 }
 

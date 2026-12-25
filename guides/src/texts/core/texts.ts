@@ -20,8 +20,21 @@ form's JSON; \`generalInformation.dataprovider\` names its data provider), \`met
 document), \`layout\` (the XDP) or \`schema\` (the XSD of the data provider: an unqualified \`schema\`
 whose \`Form\` element holds the provider's leading entity) — of the \`active\` (default) or
 \`inactive\` version. SAP refuses \`inactive\` on a form with no inactive version: the layout read
-answers 422 "The model could not be retrieved from the database". A classic SFP form, its interface
-and its layout are not read or written by any tool: they are changed in SFP.`;
+answers 422 "The model could not be retrieved from the database". Of a classic SFP form (no data
+provider) the \`source\` names its description, the \`metadata\` its package (\`packageRef\`) and
+the \`layout\` is its XDP; its \`schema\` is refused, and no tool reads its interface or its context
+or writes it: those are changed in SFP.`;
+
+/**
+ * Who prints an Adobe form, where its read and the source search are
+ * served: the route measured on premise (2026-12-25).
+ */
+export const adobeFormCallersText = `Who prints a form: a print program names the form to \`FP_FUNCTION_MODULE_NAME\`, gets the name of
+the form's generated function module (\`/1BCDWB/SM…\`) back at run time and calls it through that
+variable, so the where-used list names no caller of the form, and the repository search finds no
+generated module to ask it for.
+\`SearchSource\` for the form's name in its package finds the literal or constant each print program
+names it by, and the call follows a few lines below.`;
 
 /**
  * An Adobe form's writes, where `UpdateAdobeForm` is served: the order SAP

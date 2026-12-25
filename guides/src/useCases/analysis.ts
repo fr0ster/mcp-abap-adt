@@ -32,7 +32,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     name: 'explain-development',
     title: 'Explain a development',
     group: 'analysis',
-    task: 'Explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its implementations, an enhancement (a source code plug-in or a class enhancement), a CDS view, a RAP application or an OData service. Say who uses it, what it reads and writes, its flow and what it calls; of a service, its entities, the views and the behavior behind them, the code that implements it and its URL. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; whether that is active is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which the enhancement tools do not list and which is read by its name.',
+    task: 'Explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its implementations, an enhancement (a source code plug-in or a class enhancement), a CDS view, a RAP application or an OData service. Say who uses it, what it reads and writes, its flow and what it calls; of a service, its entities, the views and the behavior behind them, the code that implements it and its URL. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; whether that is active is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which the enhancement tools do not list and which is read by its name. An Adobe form is read on premise: its description, package and layout; who prints it is found by its name in the source of its package, as each print program names it to FP_FUNCTION_MODULE_NAME.',
     guides: [READING_MUCH],
     arguments: [
       {
@@ -113,6 +113,12 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         args: {
           type_group_name: 'ZDEMO',
         },
+      },
+      {
+        tool: 'GetAdobeForm',
+        args: { adobe_form_name: 'ZDEMO_FORM', part: 'metadata' },
+        when: 'an Adobe form',
+        system: 'onprem',
       },
       CORE_KEYWORD,
       {
@@ -377,6 +383,16 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'TYPE_GROUP',
           type_group_name: 'ZDEMO',
         },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'ADOBE_FORM',
+          adobe_form_name: 'ZDEMO_FORM',
+          part: 'metadata',
+        },
+        when: 'an Adobe form',
+        system: 'onprem',
       },
       COMPACT_KEYWORD,
       {
@@ -700,6 +716,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         args: {
           object_name: 'ZCL_DEMO',
           object_type: 'class',
+          detail: 'full',
         },
       },
       {
@@ -963,6 +980,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           action: 'where_used',
           object_name: 'ZCL_DEMO',
           object_type: 'class',
+          detail: 'full',
         },
       },
       {

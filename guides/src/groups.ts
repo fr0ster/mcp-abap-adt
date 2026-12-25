@@ -20,6 +20,7 @@ import { runtimeTraceText as compactRuntimeTrace } from './texts/compact/runtime
 import { scriptsResourcesText as compactScriptsResources } from './texts/compact/scriptsResources.js';
 import { searchText as compactSearch } from './texts/compact/search.js';
 import {
+  adobeFormCallersText as compactAdobeFormCallers,
   adobeFormReadText as compactAdobeFormRead,
   adobeFormWriteText as compactAdobeFormWrite,
   textsText as compactTexts,
@@ -37,6 +38,7 @@ import { runtimeTraceText as coreRuntimeTrace } from './texts/core/runtimeTrace.
 import { scriptsResourcesText as coreScriptsResources } from './texts/core/scriptsResources.js';
 import { searchText as coreSearch } from './texts/core/search.js';
 import {
+  adobeFormCallersText as coreAdobeFormCallers,
   adobeFormReadText as coreAdobeFormRead,
   adobeFormWriteText as coreAdobeFormWrite,
   textsText as coreTexts,
@@ -162,6 +164,21 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
             core: 'GetAdobeForm',
             compact: 'HandlerGet',
             compactValue: 'ADOBE_FORM',
+          },
+        ],
+      },
+      {
+        text: { core: coreAdobeFormCallers, compact: compactAdobeFormCallers },
+        needs: [
+          {
+            core: 'GetAdobeForm',
+            compact: 'HandlerGet',
+            compactValue: 'ADOBE_FORM',
+          },
+          {
+            core: 'SearchSource',
+            compact: 'HandlerSystem',
+            compactValue: 'search_source',
           },
         ],
       },

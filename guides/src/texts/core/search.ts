@@ -4,6 +4,9 @@ and lines of its units, then read the unit you need by name. Search the ABAP sou
 when you do not know which object, include or unit holds the text.
 
 Where-used lists the objects that use an object: read it before you change a signature or delete.
+Who uses one object, with the line of each use: \`GetWhereUsed\` at \`detail: 'full'\` gives each
+usage an \`object_identifier\`; then \`GetWhereUsed\` with \`object_identifiers\` alone answers the
+users' lines — two calls, no script.
 
 Versions: read an object's versions, then one version's source or the diff of two. A data element,
 a domain, a package, a view, a message class, text elements and a class enhancement have no

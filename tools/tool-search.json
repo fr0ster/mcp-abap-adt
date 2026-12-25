@@ -1546,6 +1546,22 @@
     ],
     "semantic": "Read the ABAP keyword documentation of the connected system: what an ABAP statement or keyword does, as SAP documents it for that release."
   },
+  "GetAdobeForm": {
+    "keywords": [
+      "read Adobe form",
+      "Adobe form",
+      "Adobe Forms",
+      "interactive form",
+      "PDF form",
+      "form layout",
+      "XDP",
+      "form data schema",
+      "XSD",
+      "SFP",
+      "SFPF"
+    ],
+    "semantic": "Read an Adobe form on premise: its source naming its data provider, its metadata, its layout (XDP) or its data schema (XSD)."
+  },
   "GetAdtTypes": {
     "keywords": [
       "object types",

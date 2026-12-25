@@ -855,7 +855,8 @@ for (const transportName of [
         // GetLongText, no data tool (owner, 2026-12-24): one more.
         // GetApplicationLog, no data tool either: one more.
         // GetProgramVariant, no data tool either: one more.
-        assert.equal(full.tools.length, onStdio || onHttp ? 324 : 322);
+        // GetAdobeForm (on premise): one more.
+        assert.equal(full.tools.length, onStdio || onHttp ? 325 : 323);
         {
           const actual = full.tools;
           for (const expected of [
@@ -895,7 +896,8 @@ for (const transportName of [
         // GetLongText, no data tool (owner, 2026-12-24): one more.
         // GetApplicationLog, no data tool either: one more.
         // GetProgramVariant, no data tool either: one more.
-        assert.equal(fullRo.tools.length, 207);
+        // GetAdobeForm (on premise): one more.
+        assert.equal(fullRo.tools.length, 208);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',

@@ -140,6 +140,7 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'GetAbapGitModifiedObjects',
   'GetAbapGitStaging',
   'GetAbapKeywordDocumentation',
+  'GetAdobeForm',
   'GetAdtTypes',
   'GetBehaviorDefinition',
   'GetBehaviorDefinitionVersionDiff',

@@ -19,7 +19,7 @@ import {
   runPhase,
   withSequentialFallback,
 } from '../../../lib/batch/phases';
-import { createAdtClient } from '../../../lib/clients';
+import { adtClientOf, createAdtClient } from '../../../lib/clients';
 import {
   longRunning,
   purpose,
@@ -86,8 +86,8 @@ import {
   fetchWhereUsedReferences,
   presentScopeOptions,
   type WhereUsedSource,
-  whereUsedOn,
 } from '../../../lib/strategies/whereUsedList';
+import { whereUsedSourceOf } from '../../../lib/strategies/whereUsedMembers';
 import { child } from '../../../lib/thrownValue';
 import { return_error, return_response } from '../../../lib/utils';
 
@@ -548,7 +548,7 @@ async function structuresListOf(
     }> = [];
     const client = createAdtClient(connection, logger);
     const obj = client.getStructure(structureDocuments);
-    const utils = client.getUtils(ourUtils);
+    const utils = whereUsedSourceOf(context, adtClientOf(connection, logger));
     const rootName = structure_name.toUpperCase();
 
     /**
@@ -627,14 +627,11 @@ async function structuresListOf(
       let lastErr: unknown;
       for (const objectType of WHERE_USED_TYPES) {
         try {
-          const wu = await fetchWhereUsedReferences(
-            whereUsedOn(context, utils),
-            {
-              object_name: baseName,
-              object_type: objectType,
-              enableOnlyTypes: [STRUCTURES_ONLY],
-            },
-          );
+          const wu = await fetchWhereUsedReferences(utils, {
+            object_name: baseName,
+            object_type: objectType,
+            enableOnlyTypes: [STRUCTURES_ONLY],
+          });
           if (!wu.ok) {
             // The credentials are the same for every request: the call ends.
             if (isCredentialPayload(failureEntry(wu.getError(), 'where-used')))
@@ -902,7 +899,7 @@ function structureReads(context: HandlerContext, version: ReadVersion) {
   const modify: WhereUsedSource['modifyWhereUsedScope'] = (xml, options) =>
     local.modifyWhereUsedScope(xml, presentScopeOptions(options));
   const utilsOn = (connection: IAbapConnection) =>
-    createAdtClient(connection, logger).getUtils(ourUtils);
+    whereUsedSourceOf(context, adtClientOf(connection, logger));
 
   /** The where-used of a base from its answers — the sequential loop. */
   const outcomeOf = async (baseName: string): Promise<WhereUsedOutcome> => {
@@ -1030,10 +1027,7 @@ function structureReads(context: HandlerContext, version: ReadVersion) {
       // Sent as `fetchWhereUsedReferences` sends it, through the members
       // it names (`WhereUsedSource`).
       const scoped = await runPhase(context, pairs, (pair, connection) => {
-        const source: WhereUsedSource = whereUsedOn(
-          context,
-          utilsOn(connection),
-        );
+        const source: WhereUsedSource = utilsOn(connection);
         return source.getWhereUsedScope({
           object_name: pair.name,
           object_type: pair.objectType,
@@ -1051,10 +1045,7 @@ function structureReads(context: HandlerContext, version: ReadVersion) {
       const found =
         answered.length > 0
           ? await runPhase(context, answered, async (pair, connection) => {
-              const source: WhereUsedSource = whereUsedOn(
-                context,
-                utilsOn(connection),
-              );
+              const source: WhereUsedSource = utilsOn(connection);
               let sent: Promise<WhereUsedAnswer> | undefined;
               try {
                 await fetchWhereUsedReferences(

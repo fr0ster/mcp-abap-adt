@@ -29,6 +29,11 @@
         "schema": "bc81c79e711d9158cae674b2bc34e505952d3afb8ca8a61ec78f003025294539"
       },
       {
+        "name": "GetAdobeForm",
+        "description": "[read-only] Reads an Adobe form (SFPF/5F, on premise): its source, which names its data provider, its metadata, its layout (the XDP) or its data schema (the XSD).",
+        "schema": "6f5ead94f72979cd30080376dda791c1dd4781b887ce76448bba8a9d4ff695bd"
+      },
+      {
         "name": "GetLongText",
         "description": "[read-only] Reads SAPscript texts — forms, styles, standard texts, business object texts — each with its header; an undecodable text comes first, with key and reason.",
         "schema": "1d759d6bd75d2ebe338b6b18bdd4a535032342f47c2857ea4dddac6bebef586d"
@@ -216,7 +221,7 @@
       {
         "name": "GetWhereUsed",
         "description": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "5d20213389d8a4800bb4effef9f4c59a8dc182c7ab2fddd55fb2308b176b8d34"
+        "schema": "4bd243f95db6bd69c63aaa7278606f545672d96134d0729bcc4e3c6d0405f174"
       },
       {
         "name": "GetObjectInfo",
@@ -336,7 +341,7 @@
       {
         "name": "ActivateObjects",
         "description": "Activates several ABAP repository objects of any type together in one activation, such as domains (DOMA), data elements (DTEL) and tables (TABL) at once.",
-        "schema": "ad5fb0e8e9b08607cf3799fdca40de8258fa44990eb91207c5a9ae144d318a76"
+        "schema": "ff1ad8fd42f0ef286f75216a21af4c8d59c30be82210b74a44f208b9fe382a9a"
       },
       {
         "name": "ActivateDomain",
@@ -1900,7 +1905,7 @@
       {
         "name": "HandlerSystem",
         "description": "[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
-        "schema": "bebcf50f74d0252a64613f2d15b2e33ee238a143db4a808c1351b5a5828160d3"
+        "schema": "c5d4275ad564d9d01f617b7347bb7c684d43bac5de4fe17054fbcdc3b8b794df"
       },
       {
         "name": "HandlerRepository",

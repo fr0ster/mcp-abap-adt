@@ -325,11 +325,9 @@ export type TypeNameFor<P> = ServedCodeName<typeof TYPE_NAMES, P>;
 
 /**
  * The codes the interface tables list (interfaces-adt 34) that no tool of
- * this server serves yet: type groups (`TYPE/DG`), whose tools are
- * fr0ster/mcp-abap-adt#305's, and the application log objects and the
- * application job catalogs and templates (`APLO/TYP`, `SAJC`, `SAJT`),
- * fr0ster/mcp-abap-adt#404's, and Adobe forms (`SFPF/5F`, on premise, interfaces-adt
- * 34.9.0), whose tools are the next change. Left out of every projection that lists codes
+ * this server serves yet: the application log objects and the application
+ * job catalogs and templates (`APLO/TYP`, `SAJC`, `SAJT`),
+ * fr0ster/mcp-abap-adt#404's. Left out of every projection that lists codes
  * from the tables (where-used, activation, every code of a table), so no
  * schema names them before their tools exist; each of those changes takes
  * its codes out of this list.
@@ -338,7 +336,6 @@ export const NOT_YET_SERVED = [
   'APLO/TYP',
   'SAJC',
   'SAJT',
-  'SFPF/5F',
 ] as const satisfies readonly AdtTypeCode[];
 
 /** A code of {@link NOT_YET_SERVED}. */
@@ -400,6 +397,7 @@ export const WHERE_USED_CODES = projected<
     'ENHO/XHB',
     'ENHS/XSB',
     'TYPE/DG',
+    'SFPF/5F',
     'PROG/PX',
   ],
   cloud: [
@@ -557,6 +555,7 @@ export const ACTIVATION_CODES = projected<
     'ENHO/XHB',
     'ENHS/XSB',
     'TYPE/DG',
+    'SFPF/5F',
     'PROG/PX',
     'CLAS/OCX',
   ],
@@ -1829,15 +1828,22 @@ const TABLE_CODE_LIST = [
   'ENHS/XSB',
   'TABL/DTT',
   'TYPE/DG',
+  'SFPF/5F',
   'PROG/PX',
   'CLAS/OCX',
 ] as const satisfies readonly AdtTypeCode[];
 
-/** Every code of each variant's table. */
+/**
+ * Every code of each variant's table. Adobe forms (`SFPF/5F`) are on the
+ * on-premise table only.
+ */
 export const TABLE_CODES = projected<
   Exclude<AdtTypeCodeOf<'onprem'>, NotYetServedCode>,
   Exclude<AdtTypeCodeOf<'cloud'>, NotYetServedCode>
->()({ onprem: TABLE_CODE_LIST, cloud: TABLE_CODE_LIST });
+>()({
+  onprem: TABLE_CODE_LIST,
+  cloud: TABLE_CODE_LIST.filter((code) => code !== 'SFPF/5F'),
+});
 
 // ---------------------------------------------------------------------------
 // The kinds the object tools behind the compact lifecycle tools take

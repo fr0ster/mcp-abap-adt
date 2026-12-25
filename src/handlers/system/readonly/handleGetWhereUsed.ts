@@ -24,9 +24,7 @@ import type {
   AdtTypeCode,
   IAdtError,
   IAdtResponse,
-  IAdtWhereUsedScopeParamsOf,
 } from '@mcp-abap-adt/interfaces-adt';
-import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import {
   type ProjectionVariant,
   WHERE_USED_CODES,
@@ -52,7 +50,7 @@ import {
   runPhase,
   withSequentialFallback,
 } from '../../../lib/batch/phases';
-import { createAdtClient, variantOf } from '../../../lib/clients';
+import { adtClientOf, variantOf } from '../../../lib/clients';
 import { systemKindOf } from '../../../lib/connectionFactory';
 import {
   longRunning,
@@ -110,7 +108,6 @@ import {
 } from '../../../lib/strategies/functionModuleGroup';
 import { whereUsedScopeTypesOf } from '../../../lib/strategies/metadataFields';
 import type { AdtReading } from '../../../lib/strategies/reading';
-import { ourUtils } from '../../../lib/strategies/resultSets';
 import { withStep } from '../../../lib/strategies/step';
 import { usageSnippetsOn } from '../../../lib/strategies/usageSnippets';
 import {
@@ -124,11 +121,12 @@ import {
   type WhereUsedListResult,
   type WhereUsedRow,
   type WhereUsedRows,
+  type WhereUsedScopeParams,
   type WhereUsedSource,
-  whereUsedOn,
   whereUsedRows,
   withUsageSnippets,
 } from '../../../lib/strategies/whereUsedList';
+import { whereUsedSourceOf } from '../../../lib/strategies/whereUsedMembers';
 import {
   answerWithStructure,
   itemError,
@@ -212,9 +210,9 @@ function containerRule(
  */
 export function whereUsedTargetOf(
   name: string,
-  code: WhereUsedCode<ProjectionVariant>,
+  code: WhereUsedCode<'onprem'> | WhereUsedCode<'cloud'>,
   container: TextElementsContainer | undefined,
-): IAdtWhereUsedScopeParamsOf | string {
+): WhereUsedScopeParams | string {
   const wrong = containerRefusal(code, container);
   if (wrong !== undefined) return wrong;
   if (code === 'PROG/PX') {
@@ -1356,7 +1354,7 @@ async function whereUsedOf(
     `Resolving where-used list for ${typedArgs.object_type}/${typedArgs.object_name}`,
   );
 
-  const utils = createAdtClient(connection, logger).getUtils(ourUtils);
+  const utils = whereUsedSourceOf(context, adtClientOf(connection, logger));
 
   // Validate enable_only_types against the object's where-used scope. The
   // scope lists exactly which object types are searchable for THIS object;
@@ -1366,15 +1364,9 @@ async function whereUsedOf(
   // searched, anything else is an explicit error — so we return only what
   // was asked for, never extra.
   if (typedArgs.enable_only_types && typedArgs.enable_only_types.length > 0) {
-    const scopeResponse = await withAdtHeaders(
-      context,
-      'utils.getWhereUsedScope',
-      (headers) =>
-        utils.getWhereUsedScope(target, {
-          headers,
-          analyse: analyseException,
-        }),
-    );
+    const scopeResponse = await utils.getAnalysedWhereUsedScope(target, {
+      analyse: analyseException,
+    });
     if (!scopeResponse.ok) {
       return answerFailure(
         withStep(scopeResponse.getError(), 'read where-used scope'),
@@ -1400,15 +1392,12 @@ async function whereUsedOf(
     // The usages; with `in_object`, those inside it and the read of their
     // code lines (`withUsageSnippets`).
     async () => {
-      const listed = await fetchWhereUsedReferences(
-        whereUsedOn(context, utils),
-        {
-          ...target,
-          enableAllTypes: typedArgs.enable_all_types,
-          enableOnlyTypes: typedArgs.enable_only_types,
-          disableTypes: typedArgs.disable_types,
-        },
-      );
+      const listed = await fetchWhereUsedReferences(utils, {
+        ...target,
+        enableAllTypes: typedArgs.enable_all_types,
+        enableOnlyTypes: typedArgs.enable_only_types,
+        disableTypes: typedArgs.disable_types,
+      });
       const inObject = typedArgs.in_object;
       return inObject === undefined
         ? listed
@@ -1524,7 +1513,7 @@ async function whereUsedFromAnswers(
     `Resolving where-used list for ${typedArgs.object_type}/${typedArgs.object_name}`,
   );
   // `modifyWhereUsedScope` is local: no request.
-  const utils = createAdtClient(connection, logger).getUtils(ourUtils);
+  const utils = whereUsedSourceOf(context, adtClientOf(connection, logger));
   if (validatesScope(typedArgs)) {
     const scopeResponse = await answered(scope);
     if (!scopeResponse.ok) {
@@ -1631,7 +1620,7 @@ async function whereUsedInEnvelopes(
 ): Promise<WhereUsedOutcome> {
   const { logger } = context;
   const utilsOn = (connection: HandlerContext['connection']) =>
-    createAdtClient(connection, logger).getUtils(ourUtils);
+    whereUsedSourceOf(context, adtClientOf(connection, logger));
   // A target without a name, or whose type is no code of the tables, is
   // sent nothing; `whereUsedFromAnswers` answers it with its refusal.
   const readable = targets.flatMap((target, i) => {
@@ -1647,7 +1636,7 @@ async function whereUsedInEnvelopes(
       ? []
       : [{ target, i, asked }];
   });
-  const params = (entry: { asked: IAdtWhereUsedScopeParamsOf }) => entry.asked;
+  const params = (entry: { asked: WhereUsedScopeParams }) => entry.asked;
   type Answered = PhaseResult<IAdtResponse<AdtReading<XmlRead>, IAdtError>>;
   type Listed = PhaseResult<IAdtResponse<WhereUsedListRead, IAdtError>>;
   const scopes = new Map<number, Answered>();
@@ -1693,16 +1682,13 @@ async function whereUsedInEnvelopes(
     try {
       read = await runPhase(context, readable, (entry, batch) => {
         if (validatesScope(filter)) {
-          return withAdtHeaders(context, 'utils.getWhereUsedScope', (headers) =>
-            utilsOn(batch).getWhereUsedScope(params(entry), {
-              headers,
-              analyse: analyseException,
-            }),
-          );
+          return utilsOn(batch).getAnalysedWhereUsedScope(params(entry), {
+            analyse: analyseException,
+          });
         }
         // Sent as `fetchWhereUsedReferences` sends it, through the members
         // it names (`WhereUsedSource`).
-        const source: WhereUsedSource = whereUsedOn(context, utilsOn(batch));
+        const source: WhereUsedSource = utilsOn(batch);
         return source.getWhereUsedScope(params(entry));
       });
     } catch (error) {
@@ -1733,7 +1719,7 @@ async function whereUsedInEnvelopes(
         const { i } = entry;
         // Sent as `fetchWhereUsedReferences` sends it, through the members
         // it names (`WhereUsedSource`).
-        const utils: WhereUsedSource = whereUsedOn(context, utilsOn(batch));
+        const utils: WhereUsedSource = utilsOn(batch);
         const scope = scopes.get(i);
         const scoped = scope?.ok === true ? scope.value : undefined;
         if (scoped === undefined || !scoped.ok) {

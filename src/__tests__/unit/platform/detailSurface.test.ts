@@ -225,6 +225,7 @@ const JSON_ANSWERING: readonly string[] = [
   'GetAbapGitModifiedObjects',
   'GetAbapGitStaging',
   'GetAbapKeywordDocumentation',
+  'GetAdobeForm',
   'GetAdtTypes',
   'GetClassDefinition',
   'GetEnhancements',

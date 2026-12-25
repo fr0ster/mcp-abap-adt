@@ -1351,6 +1351,18 @@ type_group_read:
       params:
         type_group_name: "ABAP"
 
+adobe_form_read:
+  test_cases:
+    - name: "read_adobe_form"
+      # On premise only (coverage/adobeForms.live.test.ts): an existing,
+      # activated Adobe form (SFPF/5F) with a data provider and a layout,
+      # read only — its source, metadata, layout and schema.
+      enabled: true
+      available_in: ["onprem"]
+      description: "Read an Adobe form's four parts"
+      params:
+        adobe_form_name: ""
+
 # The version tools' kinds added on 2026-12-14, read only
 # (coverage/objectVersionKinds.live.test.ts): an existing object of each
 # kind with a version history, a source code plugin enhancement (ENHO/XHH)

@@ -25,6 +25,12 @@
   },
   {
     "group": "readonly",
+    "name": "GetAdobeForm",
+    "inputs": "adobe_form_name*, part, version, detail",
+    "available_in": "onprem"
+  },
+  {
+    "group": "readonly",
     "name": "GetPackageContents",
     "inputs": "package_name*, include_subpackages, max_depth, include_descriptions",
     "available_in": "cloud, onprem"

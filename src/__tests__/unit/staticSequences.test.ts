@@ -58,6 +58,12 @@ import { levelOf } from '../helpers/nodeLevels';
 
 // The declared variant the boundary checks a type argument against.
 mock.method(clients, 'createAdtClient', () => fakeClient);
+// Where-used reaches the client of the declared variant (`adtClientOf`,
+// `whereUsedSourceOf`): the on-premise one, the mocked client above.
+mock.method(clients, 'adtClientOf', (connection: any, logger: any) => ({
+  variant: 'onprem',
+  client: clients.createAdtClient(connection, logger),
+}));
 // SHAPE 3's door: `handleRuntimeRunProgram.ts` reaches its members through
 // the on-premise executor (`createOnPremExecutor`, an `AdtExecutor<'onprem'>`).
 mock.method(clients, 'createOnPremExecutor', () => ({

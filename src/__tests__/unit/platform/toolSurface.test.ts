@@ -724,6 +724,9 @@ describe('the MCP tool surface', () => {
   // VARIT and VARI through the data preview, the values decoded here), in
   // the readonly group (no data tool, as GetLongText); its row was added to
   // the fixture, nothing else moved.
+  // 26.6.0: GetAdobeForm arrived (Adobe forms, SFPF/5F, on premise only:
+  // the source, the metadata, the layout and the schema), in the readonly
+  // group; its row was added to the fixture, nothing else moved.
   it('adds tools only deliberately', () => {
     const arrived = [...read(current).keys()].filter(
       (tool) => !read(frozen).has(tool),

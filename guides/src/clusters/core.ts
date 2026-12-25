@@ -206,6 +206,7 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'GetFunctionModule',
     'GetFunctionInclude',
     'GetTypeGroup',
+    'GetAdobeForm',
     'GetTextElements',
     'GetDdl',
     'GetMetadataExtension',

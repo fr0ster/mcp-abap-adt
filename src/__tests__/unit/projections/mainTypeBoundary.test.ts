@@ -627,7 +627,14 @@ describe("each projection's main types", () => {
       ),
       () => {
         assert.deepStrictEqual(mainTypesOf(TABLE_CODES[variant]), {
-          one: [...ONE_IN_EVERY, 'FTG2', 'ENHS', 'TYPE'],
+          // Adobe forms (`SFPF/5F`) are on the on-premise table only.
+          one: [
+            ...ONE_IN_EVERY,
+            'FTG2',
+            'ENHS',
+            'TYPE',
+            ...(variant === 'onprem' ? ['SFPF'] : []),
+          ],
           shared: ['PROG', 'FUGR', 'TABL', 'MSAG', 'ENHO'],
         });
       },
@@ -637,7 +644,13 @@ describe("each projection's main types", () => {
   for (const variant of VARIANTS) {
     it(format('where-used (%s)', variant), () => {
       assert.deepStrictEqual(mainTypesOf(WHERE_USED_CODES[variant]), {
-        one: [...ONE_IN_EVERY, 'FTG2', 'ENHS', 'TYPE'],
+        one: [
+          ...ONE_IN_EVERY,
+          'FTG2',
+          'ENHS',
+          'TYPE',
+          ...(variant === 'onprem' ? ['SFPF'] : []),
+        ],
         // A message class and a message (MSAG/NN, 34.8.0) share `MSAG`.
         shared: ['PROG', 'FUGR', 'TABL', 'MSAG', 'ENHO'],
       });
@@ -646,7 +659,7 @@ describe("each projection's main types", () => {
 
   it('group activation on premise', () => {
     assert.deepStrictEqual(mainTypesOf(ACTIVATION_CODES.onprem), {
-      one: [...ONE_IN_EVERY, 'FTG2', 'ENHS', 'TYPE'],
+      one: [...ONE_IN_EVERY, 'FTG2', 'ENHS', 'TYPE', 'SFPF'],
       shared: ['PROG', 'FUGR', 'TABL', 'ENHO'],
     });
   });

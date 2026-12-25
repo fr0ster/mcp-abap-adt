@@ -65,6 +65,7 @@ const TOOL_NEEDS_BY_NAME = {
   GetInclude: { api: 'include', operation: 'read' },
   GetMainPrograms: { api: 'include', operation: 'mainPrograms' },
   GetTypeGroup: { api: 'typeGroup', operation: 'read' },
+  GetAdobeForm: { api: 'adobeForm', operation: 'read' },
   GetEnhancementSpot: { api: 'enhancement', operation: 'readMetadata' },
   GetEnhancementImpl: { api: 'enhancement', operation: 'read' },
   GetTransport: { api: 'request', operation: 'readMetadata' },

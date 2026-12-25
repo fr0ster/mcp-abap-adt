@@ -4,8 +4,8 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 394
-- Read-only tools: 153
+- Total tools: 395
+- Read-only tools: 154
 - High-level tools: 206
 - Debug tools: 33
 - Session tools: 2
@@ -47,6 +47,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetAbapGitModifiedObjects](#getabapgitmodifiedobjects-read-only-abapgit)
     - [GetAbapGitStaging](#getabapgitstaging-read-only-abapgit)
     - [ListAbapGitRepos](#listabapgitrepos-read-only-abapgit)
+  - [Adobe Form](#read-only-adobe-form)
+    - [GetAdobeForm](#getadobeform-read-only-adobe-form)
   - [Background Run](#read-only-background-run)
     - [DiscardBackgroundRun](#discardbackgroundrun-read-only-background-run)
     - [GetBackgroundRun](#getbackgroundrun-read-only-background-run)
@@ -601,6 +603,23 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `detail` (string, optional, one of: `terse`, `medium`, `full`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer.
 - `package_name` (string, optional) - Only the repository linked to this package.
 - `repository_key` (string, optional) - Only the repository with this key.
+
+---
+
+<a id="read-only-adobe-form"></a>
+### Read-Only / Adobe Form
+
+<a id="getadobeform-read-only-adobe-form"></a>
+#### GetAdobeForm (Read-Only / Adobe Form)
+**Description:** [read-only] Reads an Adobe form (SFPF/5F, on premise): its source, which names its data provider, its metadata, its layout (the XDP) or its data schema (the XSD).
+
+**Source:** `src/handlers/adobe_form/readonly/handleGetAdobeForm.ts`
+
+**Parameters:**
+- `adobe_form_name` (string, required) - Adobe form name, up to 30 characters.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `layout`, `schema`) - The part to read: "source" (default) the form's JSON document, "metadata" the ADT object document, "layout" the XDP (null when the form has none), "schema" the XSD of its data provider.
+- `version` (string, optional (default: active), one of: `active`, `inactive`) - "active" (default) activated, "inactive" saved, not activated. A form with no inactive version answers SAP's refusal to "inactive".
 
 ---
 
@@ -2502,6 +2521,21 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Structured answer:** `data.queries` preserves requested target order with items, totals, errors and scope filters per query. Usage rows carry the resolved using object and separate `element`, original reference fields and `usage_information` where supplied (an empty value still marks a usage). Full preserves one record per reference with snippets; medium and terse answer their text. SAP reference counts are not object counts.
 
 **Parameters:**
+- `background` (boolean, optional) - Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
+- `container` (string, optional, one of: `program`, `function_group`) - With object_type PROG/PX, required: whose text elements they are, program or function_group. Taken by PROG/PX alone.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `disable_types` (array, optional) - Remove these ADT object types from the default scope, keeping the rest (e.g. ['CLAS/OC'] to drop class usages). Applied on top of the default scope or of enable_only_types/enable_all_types.
+- `enable_all_types` (boolean, optional (default: false)) - If true, expands the scope to all available object types (Eclipse 'select all' behavior) by flipping every isSelected flag in the scope XML. Default: false (SAP default scope). Note: on large systems this can make the search significantly slower.
+- `enable_only_types` (array, optional) - Restrict the search to ONLY these ADT object types (e.g. ['TABL/DS','TABL/DT'] for structures, ['DDLS/DF'] for CDS sources). SAP applies the selection server-side, so unwanted types (e.g. hundreds of CLAS/OC) are never searched nor returned — use this instead of enable_all_types to avoid huge result sets. Values must be object-type codes from THIS object's where-used scope (the searchable categories, e.g. 'CLAS/OC','INTF/OI','FUGR/FF','DDLS/DF', not result-row codes like 'FUGR/F'). If any value is not searchable for the object the call returns an error listing the supported types — it never falls back to the unfiltered default set. Takes precedence over enable_all_types.
+- `in_object` (object, optional) - One object that uses it, as a where-used answer names it (type and name): the answer is then that object's usages only, each with its method or section and the source line it is on. Call once for each using object whose code lines are wanted; without it the answer is where each usage is, with no code lines.
+- `object_identifiers` (array, optional) - The usages whose source lines are wanted, each by its object_identifier as an answer at detail full gives it: the answer names each by it, with its lines. Only the lines are read, no where-used list: for the lines of many using objects, read the list once at full and ask its identifiers here, a few per call (4 was fastest, measured). Taken alone: not with an object, objects, in_object or a type filter.
+- `object_name` (string, optional) - Name of the ABAP object (with object_type; or give objects). A function module as 'GROUP|FM_NAME' (function group, pipe, module) or its name alone: then the group the repository search names. A message class (MSAG/N) by its name alone: its list answers for all its messages; one message (MSAG/NN) as 'CLASS|NUMBER' (message class, pipe, a number of one to three digits). A static list: a use by a name held in a variable is not listed.
+- `object_type` (string, optional) - Type of the ABAP object: an ADT type code (either case), or a name standing for one (in brackets after it): CLAS/OC (class), INTF/OI (interface), PROG/P (program), PROG/I (include), FUGR/F (functiongroup), FUGR/FF (function, functionmodule, function_module, func), DEVC/K (package), DDLS/DF (view), VIEW/DV (dbview), TABL/DT (table), TABL/DS (structure, stru), TTYP/DA, DOMA/DD (domain), DTEL/DE (dataelement), DCLS/DL, BDEF/BDO, DDLX/EX, SRVD/SRV, SRVB/SVB, DSFD/SCF, DSFI/SFI, XSLT/VT, MSAG/N, MSAG/NN, FTG2/FT, AUTH, ENHO/XHH, ENHO/XHB, ENHS/XSB, TYPE/DG, SFPF/5F, PROG/PX. A function module and a message (MSAG/NN) are named as object_name says. PROG/PX is a program's or a function group's text elements; container says which. A name is written in lower case: view is a CDS view (DDLS/DF). A value in upper case is a code, a main type or a search name of the system's object types list first, so VIEW is the dictionary views (VIEW/DV); it is a name only when it is none of these (CLASS is class). A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS).
+- `objects` (array, optional) - Several objects, read together (give this or object_name and object_type). The type filters apply to every object.
+
+**On ABAP Cloud (`cloud`):** [read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
+
+**Parameters (`cloud`):**
 - `background` (boolean, optional) - Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
 - `container` (string, optional, one of: `program`, `function_group`) - With object_type PROG/PX, required: whose text elements they are, program or function_group. Taken by PROG/PX alone.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
@@ -6811,4 +6845,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-24*
+*Last updated: 2026-12-25*

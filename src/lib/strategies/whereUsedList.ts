@@ -1,15 +1,10 @@
 import type {
   IAdtError,
-  IAdtHeaders,
   IAdtResponse,
   IAdtWhereUsedParamsOf,
   IAdtWhereUsedScopeParamsOf,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
-import {
-  type AdtHeadersContext,
-  withAdtHeaders,
-} from '../adtHeaders/withAdtHeaders';
 import { failureEntry } from '../answer';
 import {
   type IWhereUsedReference,
@@ -29,6 +24,21 @@ import {
 } from './usageSnippets';
 
 /**
+ * The object a where-used request names, on either variant: the on-premise
+ * table lists codes the cloud's does not (Adobe forms, `SFPF/5F`), so a
+ * request names a code of the variant it is sent on
+ * (`whereUsedSourceOf`, `./whereUsedMembers`).
+ */
+export type WhereUsedScopeParams =
+  | IAdtWhereUsedScopeParamsOf<'onprem'>
+  | IAdtWhereUsedScopeParamsOf<'cloud'>;
+
+/** The where-used search's parameters, on either variant. */
+export type WhereUsedParams =
+  | IAdtWhereUsedParamsOf<'onprem'>
+  | IAdtWhereUsedParamsOf<'cloud'>;
+
+/**
  * `getWhereUsedList`'s replacement, composed — the guide's "Sequences are
  * yours" table entry: `getWhereUsedScope`, `modifyWhereUsedScope` (no
  * request, a local string edit), `getWhereUsed`.
@@ -41,7 +51,7 @@ import {
  */
 export interface WhereUsedSource {
   getWhereUsedScope(
-    params: IAdtWhereUsedScopeParamsOf,
+    params: WhereUsedScopeParams,
   ): Promise<IAdtResponse<AdtReading<XmlRead>, IAdtError>>;
   /** Local — issues no request. */
   modifyWhereUsedScope(
@@ -54,7 +64,7 @@ export interface WhereUsedSource {
     },
   ): string;
   getWhereUsed(
-    params: IAdtWhereUsedParamsOf,
+    params: WhereUsedParams,
   ): Promise<IAdtResponse<WhereUsedListRead, IAdtError>>;
 }
 
@@ -80,44 +90,6 @@ export function presentScopeOptions(options: WhereUsedScopeOptions): {
     }),
     ...(options.enable !== undefined && { enable: options.enable }),
     ...(options.disable !== undefined && { disable: options.disable }),
-  };
-}
-
-/**
- * The utilities' three where-used members as adt-clients declares them: the
- * two requests take their header pair (`options.headers`).
- */
-export interface WhereUsedMembers {
-  getWhereUsedScope(
-    params: IAdtWhereUsedScopeParamsOf,
-    options: { headers: IAdtHeaders },
-  ): Promise<IAdtResponse<AdtReading<XmlRead>, IAdtError>>;
-  modifyWhereUsedScope: WhereUsedSource['modifyWhereUsedScope'];
-  getWhereUsed(
-    params: IAdtWhereUsedParamsOf,
-    options: { headers: IAdtHeaders },
-  ): Promise<IAdtResponse<WhereUsedListRead, IAdtError>>;
-}
-
-/**
- * `utils` as a `WhereUsedSource`: each request with the header pair of its
- * member for the call's system (`withAdtHeaders`).
- */
-export function whereUsedOn(
-  context: AdtHeadersContext,
-  utils: WhereUsedMembers,
-): WhereUsedSource {
-  return {
-    getWhereUsedScope: (params) =>
-      withAdtHeaders(context, 'utils.getWhereUsedScope', (headers) =>
-        utils.getWhereUsedScope(params, { headers }),
-      ),
-    modifyWhereUsedScope: (scopeXml, options) =>
-      utils.modifyWhereUsedScope(scopeXml, options),
-    getWhereUsed: (params) =>
-      withAdtHeaders(context, 'utils.getWhereUsed', (headers) =>
-        utils.getWhereUsed(params, { headers }),
-      ),
   };
 }
 
@@ -559,8 +531,8 @@ function needsScope(filter: WhereUsedFilter): boolean {
  * `PROG/PX`, refused with every other code).
  */
 export function whereUsedTarget(
-  params: IAdtWhereUsedScopeParamsOf,
-): IAdtWhereUsedScopeParamsOf {
+  params: WhereUsedScopeParams,
+): WhereUsedScopeParams {
   return params.object_type === 'PROG/PX'
     ? {
         object_name: params.object_name,
@@ -572,7 +544,7 @@ export function whereUsedTarget(
 
 export async function fetchWhereUsedReferences(
   utils: WhereUsedSource,
-  params: IAdtWhereUsedScopeParamsOf & WhereUsedFilter,
+  params: WhereUsedScopeParams & WhereUsedFilter,
 ): Promise<IAdtResponse<WhereUsedListRead, IAdtError>> {
   let scopeXml: string | undefined;
 

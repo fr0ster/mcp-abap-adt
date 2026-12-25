@@ -29,6 +29,8 @@ import type {
   AdtVariant,
   IAccessControlConfig,
   IAccessControlResults,
+  IAdobeFormConfig,
+  IAdobeFormResults,
   IAdtActivatable,
   IAdtAnalyseOptions,
   IAdtCheckable,
@@ -40,6 +42,8 @@ import type {
   IAdtError,
   IAdtGroupLifecycle,
   IAdtIncludeEnhancementHost,
+  IAdtLayoutReadable,
+  IAdtLayoutUpdatable,
   IAdtLockable,
   IAdtLockedDeletable,
   IAdtLockFreeUpdatable,
@@ -54,6 +58,7 @@ import type {
   IAdtOperationOptions,
   IAdtRepositoryStructure,
   IAdtResponse,
+  IAdtSchemaReadable,
   IAdtSearchObjectsParamsOf,
   IAdtServiceBindingTypes,
   IAdtServiceGroupReadable,
@@ -839,6 +844,66 @@ export type TypeGroupApi<
       ReturnType<R['deletion']>,
       'typeGroupName'
     >
+  >;
+
+/**
+ * What the server calls on `getAdobeForm()`'s answer (`SFPF/5F`): served on
+ * premise only — the on-premise table lists the type, the cloud's does not
+ * (`ServedOn`), so a modern or cloud client has no `getAdobeForm`. The
+ * source (`source/main`, the form's JSON), the object document, the layout
+ * (the XDP, through the `download` / `upload` actions) and the data schema
+ * (the XSD, `downloadxsd`), with the lifecycle around them. A read names its
+ * version: the library's defaults never decide.
+ */
+export type AdobeFormApi<R extends IAdobeFormResults> = IAdtValidatable<
+  IAdobeFormConfig,
+  ReturnType<R['validation']>,
+  'adobeFormName'
+> &
+  IAdtCreatable<IAdobeFormConfig, ReturnType<R['created']>> &
+  StatedReadable<IAdobeFormConfig, ReturnType<R['source']>, 'adobeFormName'> &
+  StatedMetadataReadable<
+    IAdobeFormConfig,
+    ReturnType<R['metadata']>,
+    'adobeFormName'
+  > &
+  IAdtUpdatable<
+    IAdobeFormConfig,
+    ReturnType<R['updated']>,
+    'adobeFormName',
+    'source'
+  > &
+  IAdtMetadataUpdatable<
+    IAdobeFormConfig,
+    ReturnType<R['metadataUpdated']>,
+    'adobeFormName',
+    'source'
+  > &
+  IAdtLayoutReadable<
+    IAdobeFormConfig,
+    ReturnType<R['layout']>,
+    'adobeFormName'
+  > &
+  IAdtLayoutUpdatable<
+    IAdobeFormConfig,
+    ReturnType<R['layoutUpdated']>,
+    'adobeFormName'
+  > &
+  IAdtSchemaReadable<
+    IAdobeFormConfig,
+    ReturnType<R['schema']>,
+    'adobeFormName'
+  > &
+  IAdtLockable<IAdobeFormConfig, 'adobeFormName'> &
+  IAdtActivatable<
+    IAdobeFormConfig,
+    ReturnType<R['activation']>,
+    'adobeFormName'
+  > &
+  IAdtLockedDeletable<
+    IAdobeFormConfig,
+    ReturnType<R['deletion']>,
+    'adobeFormName'
   >;
 
 /** What the server calls on `getTableType()`'s answer. */
@@ -2063,6 +2128,13 @@ export type IServerAdtClient<V extends AdtVariant = AdtModernVariant> =
         getTypeGroup<R extends ITypeGroupResults>(
           results: R,
         ): TypeGroupApi<R, V>;
+      }
+    > &
+    ServedOn<
+      V,
+      'adobeForm',
+      {
+        getAdobeForm<R extends IAdobeFormResults>(results: R): AdobeFormApi<R>;
       }
     > &
     ServedOn<

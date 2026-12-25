@@ -8,6 +8,7 @@
 
 import {
   accessControlDocuments,
+  adobeFormDocuments,
   behaviorDefinitionDocuments,
   classDocuments,
   dataElementDocuments,
@@ -44,6 +45,9 @@ import type { AdtReading } from './reading';
 import { resultsFor } from './resultSets';
 
 type Client = IServerAdtClient;
+
+/** The on-premise client: the tables list Adobe forms on premise only. */
+type OnPremClient = IServerAdtClient<'onprem'>;
 
 /** The options of a metadata read at `version`. */
 const at = (version: ReadVersion) => ({
@@ -122,6 +126,20 @@ export const readTypeGroupMetadata = (
 ) =>
   c
     .getTypeGroup(resultsFor(typeGroupDocuments))
+    .readMetadata(config, at(version));
+
+/**
+ * An Adobe form's metadata, its `blue:blueSource` document (`GetAdobeForm`;
+ * on premise only). Not in {@link READS}: the package walk's answers stay as
+ * they are.
+ */
+export const readAdobeFormMetadata = (
+  c: OnPremClient,
+  config: { adobeFormName: string },
+  version: ReadVersion,
+) =>
+  c
+    .getAdobeForm(resultsFor(adobeFormDocuments))
     .readMetadata(config, at(version));
 
 /** A CDS view's metadata (`GetDdl`). */

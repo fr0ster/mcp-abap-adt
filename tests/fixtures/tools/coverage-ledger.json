@@ -330,6 +330,30 @@
       "cloud": "src/__tests__/integration/coverage/keywordDocumentation.live.test.ts"
     }
   },
+  "GetAdobeForm#layout": {
+    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "GetAdobeForm#metadata": {
+    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "GetAdobeForm#schema": {
+    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "GetAdobeForm#source": {
+    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
   "GetApplicationLog": {
     "unit": "src/__tests__/unit/pins/applicationLog.pins.test.ts",
     "live": {

@@ -78,6 +78,7 @@ const OBJECT_ROOTS = [
   '/sap/bc/adt/enhancements/',
   '/sap/bc/adt/acm/dcl/sources/',
   '/sap/bc/adt/textelements/',
+  '/sap/bc/adt/formobjects/',
 ];
 
 /**

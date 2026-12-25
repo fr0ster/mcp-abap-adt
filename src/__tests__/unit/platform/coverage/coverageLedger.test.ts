@@ -131,7 +131,8 @@ describe('the coverage ledger guard', () => {
     // GetLongText (26.6.0): one more.
     // GetApplicationLog (26.6.0): one more.
     // GetProgramVariant (26.6.0): one more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 377);
+    // GetAdobeForm (26.6.0): one more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 378);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

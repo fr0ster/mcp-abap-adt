@@ -348,7 +348,8 @@ export const READING_BY_SLOT = {
   // that action's `actions:actionResult` whole — for a read, the XDP inside
   // it, encoded, which reading out is the caller's. The document is the
   // answer for both, like `created`'s: `verbatim` keeps `raw` and `status`,
-  // so an update still has its status. No tool serves the type yet.
+  // so an update still has its status. `GetAdobeForm` reads the XDP out
+  // of it (`adobeFormFile.ts`).
   layout: verbatim,
   layoutUpdated: verbatim,
 
@@ -357,7 +358,8 @@ export const READING_BY_SLOT = {
   // `actions:actionResult` whole, like `layout`'s — `verbatim`. The set's
   // other two new slots, `updated` (the source write) and `metadataUpdated`
   // (the metadata write), are the shared ones above (`statusOnly`), read as
-  // every other set's. No tool serves the type yet.
+  // every other set's. `GetAdobeForm` reads the XSD out of it
+  // (`adobeFormFile.ts`).
   schema: verbatim,
 } satisfies Record<string, IResultStrategy<TableReading>>;
 

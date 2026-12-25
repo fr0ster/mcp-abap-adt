@@ -163,6 +163,13 @@ const ADDED_CORE_READS = [
 ];
 
 /**
+ * The core reads added on purpose since the record on premise only:
+ * `GetAdobeForm`, the Adobe forms (2026-12-25) — the cloud's type table
+ * does not list the type, and a legacy system serves no Adobe form read.
+ */
+const ADDED_ONPREM_CORE_READS = ['GetAdobeForm'];
+
+/**
  * The tools opened to scripts on purpose since the record (owner,
  * 2026-12-20): the read envelopes and compact's batch, which a run holds as
  * its own. The comparison expects the envelopes wherever a script reaches
@@ -365,6 +372,9 @@ function former(kind: string, transport: Transport, system: System): Names {
       [
         ...(names.includes('HandlerSystem') ? ADDED_READS : []),
         ...(names.includes('GetInclude') ? ADDED_CORE_READS : []),
+        ...(names.includes('GetInclude') && system === 'onprem'
+          ? ADDED_ONPREM_CORE_READS
+          : []),
       ],
     );
   };

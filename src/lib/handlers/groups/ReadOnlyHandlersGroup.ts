@@ -1,4 +1,8 @@
 import {
+  TOOL_DEFINITION as GetAdobeForm_Tool,
+  handleGetAdobeForm,
+} from '../../../handlers/adobe_form/readonly/handleGetAdobeForm';
+import {
   TOOL_DEFINITION as CheckBehaviorDefinition_Tool,
   handleCheckBehaviorDefinition,
 } from '../../../handlers/behavior_definition/high/handleCheckBehaviorDefinition';
@@ -335,6 +339,7 @@ export class ReadOnlyHandlersGroup extends BaseHandlerGroup {
       defineTool(GetIncludesList_Tool, handleGetIncludesList),
       defineTool(GetMainPrograms_Tool, handleGetMainPrograms),
       defineTool(GetTypeGroup_Tool, handleGetTypeGroup),
+      defineTool(GetAdobeForm_Tool, handleGetAdobeForm),
       // SAPscript texts: no data tool, every text object (owner, 2026-12-24).
       defineTool(GetLongText_Tool, handleGetLongText),
       // Application logs: no data tool, support data (owner's rule for long texts, 2026-12-24).

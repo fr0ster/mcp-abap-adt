@@ -209,6 +209,8 @@ const EXCLUDED: Record<string, string> = {
     "a table type's metadata; the package walk does not read table types, so the batch has no read of the type",
   'type_group/readonly/handleGetTypeGroup.ts':
     "a type group's metadata, the shared read; the package walk does not read type groups' metadata, so the batch has no read of the type",
+  'adobe_form/readonly/handleGetAdobeForm.ts':
+    "an Adobe form's metadata, the shared read; the package walk does not read Adobe forms' metadata, so the batch has no read of the type",
 };
 
 /**

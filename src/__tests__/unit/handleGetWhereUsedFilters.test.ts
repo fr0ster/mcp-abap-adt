@@ -68,6 +68,12 @@ mock.method(clients, 'createAdtClient', () => ({
     getWhereUsed: mockGetWhereUsed,
   }),
 }));
+// Where-used reaches the client of the declared variant (`adtClientOf`,
+// `whereUsedSourceOf`): the on-premise one, the mocked client above.
+mock.method(clients, 'adtClientOf', (connection: any, logger: any) => ({
+  variant: 'onprem',
+  client: clients.createAdtClient(connection, logger),
+}));
 
 const ctx = { connection: {}, logger: undefined } as any;
 

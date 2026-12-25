@@ -647,6 +647,11 @@ const COMPACT: BatchEntryCase[] = [
     args: { action: 'list', top: 10 },
     body: '<?xml version="1.0" encoding="utf-8"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"/>',
   },
+  {
+    tool: 'HandlerFeed',
+    args: { action: 'list', feed_type: 'gateway_errors', top: 10 },
+    body: '<?xml version="1.0" encoding="utf-8"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"/>',
+  },
   { tool: 'HandlerServiceBindingListTypes', args: {} },
   { tool: 'HandlerUnitTestStatus', args: { run_id: 'RUN_A' } },
   { tool: 'HandlerCdsUnitTestStatus', args: { run_id: 'RUN_A' } },

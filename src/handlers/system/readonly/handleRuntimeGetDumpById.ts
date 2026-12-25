@@ -1,7 +1,7 @@
 import { AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
 import { XMLParser } from 'fast-xml-parser';
 import * as z from 'zod';
-import { answer } from '../../../lib/answer';
+import { answer, answerFailure, answerPayload } from '../../../lib/answer';
 import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
@@ -18,6 +18,18 @@ import {
   type XmlRead,
 } from '../../../lib/xml/tree';
 import { parseRuntimePayloadToJson } from './runtimePayloadParser';
+
+/**
+ * Which sections of the formatted view an answer holds: their indexes, as
+ * the formatted view without `sections` lists them, or `all` for the whole
+ * text. Shared with compact `HandlerFeed` (`dump_sections`).
+ */
+export const FORMATTED_SECTIONS_FIELD = z
+  .union([z.array(z.number().int().min(0)), z.literal('all')])
+  .optional()
+  .describe(
+    'With view "formatted": the sections to read — their indexes, as the formatted view without sections lists them — or "all" for the whole text. Absent: the dump\'s summary and the list of its sections, without the text (it runs to hundreds of kilobytes).',
+  );
 
 export const TOOL_DEFINITION = {
   name: 'RuntimeGetDumpById',
@@ -47,10 +59,64 @@ export const TOOL_DEFINITION = {
       .describe(
         'What is returned: "payload" — the parsed dump, "summary" — runtime error, exception, terminated program, time, user and termination position, "both" — summary and payload. "summary" and "both" need view "default". Default: "both" with view "default", "payload" with the other views.',
       ),
+    sections: FORMATTED_SECTIONS_FIELD,
   }),
 } as const;
 
 type RuntimeGetDumpByIdArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
+
+/** One section of a formatted dump: its place, its heading as written, its size. */
+export interface FormattedSection {
+  readonly index: number;
+  readonly heading: string;
+  readonly chars: number;
+}
+
+/**
+ * A formatted dump's sections: each run of lines between two lines of
+ * dashes, the way SAP frames them (measured on premise, 2026-12-25: a
+ * 764,002-character text in 130 such blocks, the `Selected Variables`
+ * block split by its own frames). A block of blank lines is none. Its
+ * heading is its first line, without the frame's leading `|`, trimmed — as
+ * written, in the logon language; nothing is matched against it.
+ */
+export function formattedSections(
+  text: string,
+): { section: FormattedSection; text: string }[] {
+  const sections: { section: FormattedSection; text: string }[] = [];
+  let block: string[] = [];
+  const close = () => {
+    const lines = block;
+    block = [];
+    const first = lines.find((line) => line.trim() !== '');
+    if (first === undefined) return;
+    const body = lines.join('\n');
+    // A framed line opens and closes with `|`.
+    const opened = first.startsWith('|') ? first.slice(1) : first;
+    const trimmed = opened.trimEnd();
+    const heading = (
+      trimmed.endsWith('|') ? trimmed.slice(0, -1) : trimmed
+    ).trim();
+    sections.push({
+      section: { index: sections.length, heading, chars: body.length },
+      text: body,
+    });
+  };
+  for (const line of text.split('\n')) {
+    if (isFrame(line)) close();
+    else block.push(line.endsWith('\r') ? line.slice(0, -1) : line);
+  }
+  close();
+  return sections;
+}
+
+/** A frame line: dashes only (the line break's carriage return aside), at least ten. */
+function isFrame(line: string): boolean {
+  const text = line.endsWith('\r') ? line.slice(0, -1) : line;
+  if (text.length < 10) return false;
+  for (const character of text) if (character !== '-') return false;
+  return true;
+}
 
 const dumpXmlParser = new XMLParser({
   ignoreAttributes: false,
@@ -176,7 +242,17 @@ export async function handleRuntimeGetDumpById(
       ),
     );
   }
+  if (args.sections !== undefined && view !== 'formatted') {
+    return return_error(
+      new Error(
+        `sections is refused with view "${view}": it selects the sections of view "formatted".`,
+      ),
+    );
+  }
   const dumps = new AdtRuntimeClient(connection, logger).getDumps();
+  if (view === 'formatted' && args.sections !== 'all') {
+    return formattedAnswer(context, dumpId, args.sections);
+  }
 
   // `getById` still answers the raw document (`IAdtResponse<string>`,
   // defaulted to `rawDocument` — the same transport-frame `.data` this
@@ -219,4 +295,95 @@ export interface DumpAnswer {
   view: 'default' | 'summary' | 'formatted';
   summary?: DumpSummary;
   payload?: JsonValue;
+}
+
+/**
+ * The formatted view of a dump, sectioned: without `sections` its summary
+ * (view `default`'s) and the list of its sections, the text left out and said
+ * so first — the text runs to hundreds of kilobytes (764,002 characters
+ * measured), most of it the selected variables; with `sections`, the text of
+ * those sections. `sections: 'all'` is the whole text (the handler, before).
+ */
+async function formattedAnswer(
+  context: HandlerContext,
+  dumpId: string,
+  wanted: readonly number[] | undefined,
+) {
+  const { connection, logger } = context;
+  const dumps = new AdtRuntimeClient(connection, logger).getDumps();
+  let summary: DumpSummary | undefined;
+  // The default view's failure, said in `partial`: never dropped.
+  let summaryFailure: string | undefined;
+  return answer(
+    { tool: 'RuntimeGetDumpById', detail: 'terse' },
+    async () => {
+      // Both reads go out at once: neither waits for the other's answer.
+      const [text, root] = await Promise.all([
+        dumps.getById(dumpId, { analyse: analyseException, view: 'formatted' }),
+        wanted === undefined
+          ? dumps.getById(dumpId, {
+              analyse: analyseException,
+              view: 'default',
+            })
+          : undefined,
+      ]);
+      if (text.ok && root !== undefined) {
+        if (root.ok) summary = dumpSummaryOf(root.getResult().value);
+        else
+          summaryFailure = JSON.stringify(
+            answerPayload(
+              answerFailure(root.getError(), {
+                tool: 'RuntimeGetDumpById',
+                detail: 'terse',
+              }),
+            ),
+          );
+      }
+      return text;
+    },
+    (raw): FormattedDumpAnswer => {
+      const sections = formattedSections(raw);
+      if (wanted === undefined) {
+        return {
+          success: true,
+          dump_id: dumpId,
+          view: 'formatted',
+          partial: `the formatted text (${raw.length} characters in ${sections.length} sections) is not in this answer: give sections, their indexes from this list, to read them, or sections "all" for the whole text${summaryFailure === undefined ? '' : `; the summary could not be read (view "default"): ${summaryFailure}`}`,
+          ...(summary === undefined ? {} : { summary }),
+          sections: sections.map(({ section }) => section),
+        };
+      }
+      const chosen = sections.filter(({ section }) =>
+        wanted.includes(section.index),
+      );
+      const missing = wanted.filter(
+        (index) => !sections.some(({ section }) => section.index === index),
+      );
+      return {
+        success: true,
+        dump_id: dumpId,
+        view: 'formatted',
+        ...(missing.length === 0
+          ? {}
+          : {
+              partial: `the dump has no section ${missing.join(', ')}: it has ${sections.length}, from 0`,
+            }),
+        sections: chosen.map(({ section }) => section),
+        text: chosen.map(({ text }) => text).join('\n'),
+      };
+    },
+  );
+}
+
+/** What the sectioned formatted view answers. */
+export interface FormattedDumpAnswer {
+  success: true;
+  dump_id: string;
+  view: 'formatted';
+  /** Said first: what this answer leaves out of the formatted text, and how to read it. */
+  partial?: string;
+  summary?: DumpSummary;
+  sections: FormattedSection[];
+  /** The text of the sections asked for, in the dump's order. */
+  text?: string;
 }

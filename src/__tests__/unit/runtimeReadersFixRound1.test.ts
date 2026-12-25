@@ -730,21 +730,45 @@ describe('RuntimeGetGatewayErrorLog', () => {
         detail === undefined ? {} : { detail },
       );
 
-      const lines = result.content[0].text.split('\n');
+      const all: string[] = result.content[0].text.split('\n');
+      // Without a window: ADT's newest, said first to be partial, and the route.
+      assert.ok(all[0]?.startsWith('# partial ADT serves only the 1 newest'));
+      assert.equal(all[1], '# route adt');
+      const lines = all.slice(2);
       assert.deepStrictEqual(lines.slice(0, 2), [
         '# count 1',
-        'dateTime\tusername\ttype\thttpStatus\tmessageCode\tshortText\tlink',
+        'dateTime\tusername\ttype\thttpStatus\tmessageCode\tshortText\tservice\tprogram\tlink',
       ]);
-      const [dateTime, username, , httpStatus, messageCode, shortText, link] =
-        lines[2].split('\t');
+      const [
+        dateTime,
+        username,
+        ,
+        httpStatus,
+        messageCode,
+        shortText,
+        service,
+        program,
+        link,
+      ] = lines[2].split('\t');
       assert.deepStrictEqual(
-        [dateTime, username, httpStatus, messageCode, shortText, link],
+        [
+          dateTime,
+          username,
+          httpStatus,
+          messageCode,
+          shortText,
+          service,
+          program,
+          link,
+        ],
         [
           '20261122101010',
           'SAPUSER01',
           '',
           '',
           'boom',
+          '',
+          '',
           '/sap/bc/adt/gw/errorlog/Backend%20Error/ABC123',
         ],
       );
@@ -894,8 +918,8 @@ describe('RuntimeListFeeds', () => {
     assert.equal(text.split('\n')[0], '# feed dumps');
     assert.equal(text.split('\n')[1], '# count 1');
     assert.deepStrictEqual(text.split('\n').slice(-2), [
-      'dump_id\tupdated\ttitle',
-      '20261122%20ABC\t2026-11-22T10:00:00Z\tMESSAGE_TYPE_X in ZPROG',
+      'dump_id\tupdated\truntime_error\tprogram\tuser\ttitle',
+      '20261122%20ABC\t2026-11-22T10:00:00Z\t\t\t\tMESSAGE_TYPE_X in ZPROG',
     ]);
     assert.equal(text.includes('LONG_DUMP_CONTENT_NEVER_TERSE'), false);
   });

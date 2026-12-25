@@ -46,7 +46,7 @@ import {
 } from '../description/index';
 import { DETAIL_LEVELS } from '../detail/levels';
 import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
-import { dumpFiltersRefusal } from '../dumpFilters';
+import { dumpFiltersRefusal, serviceFilterRefusal } from '../dumpFilters';
 import {
   requiredText,
   stated,
@@ -2326,13 +2326,24 @@ const DUMP_LIST_FIELDS = {
     .describe(
       'Dumps whose application component contains this text, in any case.',
     ),
+  service: z
+    .string()
+    .optional()
+    .describe(
+      'Gateway errors of this service (its technical name), exact match. Gateway errors only.',
+    ),
   top: z
     .number()
     .optional()
     .describe(
       'Entries the page holds, 1 to 100 (SAP answers 100 when top is absent).',
     ),
-  from: z.string().optional().describe('Start of time range (YYYYMMDDHHMMSS).'),
+  from: z
+    .string()
+    .optional()
+    .describe(
+      'Start of time range (YYYYMMDDHHMMSS, UTC). The gateway_errors feed ignores it and serves only its newest errors: where they do not reach from, the errors are read from the log tables /IWFND/SU_ERRLOG and /IWBEP/SU_ERRLOG when the table lists allow them (# route sql), else the answer says first it is partial (# partial).',
+    ),
   to: z
     .string()
     .optional()
@@ -2360,7 +2371,9 @@ function dumpListRules(
       path: ['top'],
     });
   }
-  const refused = dumpFiltersRefusal(args.feed_type ?? 'dumps', args);
+  const refused =
+    dumpFiltersRefusal(args.feed_type ?? 'dumps', args) ??
+    serviceFilterRefusal(args.feed_type ?? 'dumps', args.service);
   if (refused !== undefined) {
     ctx.addIssue({
       code: 'custom',
@@ -2400,7 +2413,13 @@ const FEED_VIEW_FIELDS = {
     .enum(['default', 'summary', 'formatted'])
     .optional()
     .describe(
-      'For a dump: "summary" — runtime error, exception, terminated program, time, user and termination position; "default" (default) — that summary and the parsed dump; "formatted" — the dump as formatted text.',
+      'For a dump: "summary" — runtime error, exception, terminated program, time, user and termination position; "default" (default) — that summary and the parsed dump; "formatted" — the dump as formatted text: without dump_sections the summary and the index of its sections, with dump_sections those sections.',
+    ),
+  dump_sections: z
+    .union([z.array(z.number().int().min(0)), z.literal('all')])
+    .optional()
+    .describe(
+      'With dump_view "formatted": the sections to read — their indexes, as the formatted view without dump_sections numbers them — or "all" for the whole text (it runs to hundreds of kilobytes).',
     ),
 };
 
@@ -2436,11 +2455,12 @@ const FEED_TAKES = takesOf<FeedProperty, FeedAction>()({
       'object_name',
       'package',
       'component',
+      'service',
       'top',
       'from',
       'to',
     ],
-    view: ['link', 'opid', 'detail_kind', 'dump_view'],
+    view: ['link', 'opid', 'detail_kind', 'dump_view', 'dump_sections'],
   },
 });
 

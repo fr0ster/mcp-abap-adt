@@ -2583,13 +2583,14 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `dump_id` (string, required) - The dump's id, or its URI as a dumps feed entry carries it.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `response_mode` (string, optional, one of: `payload`, `summary`, `both`) - What is returned: "payload" — the parsed dump, "summary" — runtime error, exception, terminated program, time, user and termination position, "both" — summary and payload. "summary" and "both" need view "default". Default: "both" with view "default", "payload" with the other views.
+- `sections` (any, optional) - With view "formatted": the sections to read — their indexes, as the formatted view without sections lists them — or "all" for the whole text. Absent: the dump's summary and the list of its sections, without the text (it runs to hundreds of kilobytes).
 - `view` (string, optional (default: default), one of: `default`, `summary`, `formatted`) - Dump view mode: default payload, summary section, or formatted long text. The summary fields are read from view "default" only.
 
 ---
 
 <a id="runtimegetgatewayerrorlog-read-only-system"></a>
 #### RuntimeGetGatewayErrorLog (Read-Only / System)
-**Description:** [read-only] Reads the errors of the SAP Gateway error log, the one /IWFND/ERROR_LOG shows, or the detail of one error. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the errors of the SAP Gateway error log, the one /IWFND/ERROR_LOG shows, or the detail of one error. When from is absent and to is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/system/readonly/handleRuntimeGetGatewayErrorLog.ts`
 
@@ -2598,10 +2599,11 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `detail_kind` (string, optional) - The error's detail_kind, from the list at detail full: the kind its detail is read under. Required with opid.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `error_url` (string, optional) - An error's link, from the list (its detailUri at detail full): answers that error's detail instead of the list.
-- `from` (string, optional) - Start of time range in YYYYMMDDHHMMSS format.
-- `max_results` (number, optional) - Maximum number of errors to return.
+- `from` (string, optional) - Start of time range, YYYYMMDDHHMMSS in UTC. ADT ignores it and serves only its newest errors: where they do not reach from, the errors are read from the log tables /IWFND/SU_ERRLOG and /IWBEP/SU_ERRLOG when the table lists allow them (route sql), else the answer says first it is partial. At detail raw the answer is the feed ADT sent: its newest errors alone, from and to not applied and no table read.
+- `max_results` (number, optional) - Most errors ADT is asked for ($top); ADT serves only its newest errors whatever is asked.
 - `opid` (string, optional) - An error's opid, from the list at detail full: with detail_kind, answers that error's detail instead of the list.
-- `to` (string, optional) - End of time range in YYYYMMDDHHMMSS format.
+- `service` (string, optional) - Errors of this service (its technical name, e.g. a service binding's service), exact match.
+- `to` (string, optional) - End of time range, YYYYMMDDHHMMSS in UTC, inclusive.
 - `user` (string, optional) - Filter errors by SAP username.
 
 ---
@@ -2640,11 +2642,12 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `exception` (string, optional) - Dumps whose exception class contains this text, in any case.
 - `feed_type` (string, optional, one of: `descriptors`, `variants`, `dumps`, `system_messages`, `gateway_errors`) - Feed to read. "descriptors" lists available feeds, "variants" lists feed variants, others read that specific feed. Default: descriptors.
 - `feed_types` (array, optional) - Several feeds, read together with the same filters (give this or feed_type).
-- `from` (string, optional) - Start of time range in YYYYMMDDHHMMSS format.
+- `from` (string, optional) - Start of time range in YYYYMMDDHHMMSS format (UTC). The gateway_errors feed ignores it and serves only its newest errors: where they do not reach from, the errors are read from the log tables /IWFND/SU_ERRLOG and /IWBEP/SU_ERRLOG when the table lists allow them (# route sql), else the answer says first it is partial (# partial).
 - `max_results` (integer, optional) - Most entries to return, a whole number of at least 1; absent, every entry of the range. SAP answers at most 100 per request and the pages are read in turn. An answer holds whole seconds, so it may hold a few entries fewer, or a crowded second more, than asked.
 - `object_name` (string, optional) - Dumps whose terminated object name contains this text, in any case.
 - `package` (string, optional) - Dumps whose object package contains this text, in any case.
 - `runtime_error` (string, optional) - Dumps whose runtime error contains this text, in any case.
+- `service` (string, optional) - Gateway errors of this service (its technical name), exact match. Gateway errors only.
 - `to` (string, optional) - End of time range in YYYYMMDDHHMMSS format, inclusive; pass a previous next_to here to read on.
 - `user` (string, optional) - Entries of this SAP user (exact match).
 
@@ -2840,7 +2843,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `include_objects` (boolean, optional (default: true)) - With detail terse: list a task's objects (default: true); their count is answered either way.
+- `include_objects` (boolean, optional (default: true)) - With detail terse: list a task's objects, or the objects a request holds itself (default: true); their count is answered either way.
 - `include_tasks` (boolean, optional (default: true)) - With detail terse: list a request's tasks (default: true); their count is answered either way.
 - `transport_number` (string, required) - Transport request or task number
 

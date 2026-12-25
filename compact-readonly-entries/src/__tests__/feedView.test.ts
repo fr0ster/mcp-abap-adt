@@ -97,8 +97,34 @@ describe('HandlerFeed view reads one entry by its link', () => {
       { action: 'view', link: 'DUMP1', dump_view: 'formatted' },
       'text',
     );
+    // The formatted text, then the default view for its summary: the text
+    // itself is left out unless dump_sections names some.
+    assert.equal(sent.length, 2);
+    assert.ok(sent[0]?.includes('/sap/bc/adt/runtime/dump/DUMP1/formatted'));
+  });
+
+  it('reads the sections dump_sections names: the formatted text alone', async () => {
+    const { sent } = await runWith(
+      {
+        action: 'view',
+        link: 'DUMP1',
+        dump_view: 'formatted',
+        dump_sections: 'all',
+      },
+      'text',
+    );
     assert.equal(sent.length, 1);
     assert.ok(sent[0]?.includes('/sap/bc/adt/runtime/dump/DUMP1/formatted'));
+  });
+
+  it('refuses dump_sections without dump_view formatted, before any request', async () => {
+    const { sent, answer } = await runWith({
+      action: 'view',
+      link: 'DUMP1',
+      dump_sections: [0],
+    });
+    assert.deepStrictEqual(sent, []);
+    assert.equal(answer.isError, true);
   });
 
   it('refuses a Gateway link of another host, before any request', async () => {

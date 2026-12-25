@@ -1,0 +1,41 @@
+----------------------------------------------------------------------------------------------------
+Category               ABAP programming error                                                                                                                                                                                                                                                       
+Runtime Errors         BEHAVIOR_CONTRACT_VIOLATION                                                                                                                                                                                                                                                  
+ABAP: Program          ZBP_MCP_I_HEADER==============CP                                                                                                                                                                                                                                             
+Application Component  Not assigned                                                                                                                                                                                                                                                                 
+Date and Time          21.12.2026 11:21:56 (UTC+0)                                                                                                                                                                                                                                                  
+----------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------
+|Short Text                                                                                        |
+|    An RAP contract has been violated.                                                            |
+----------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------
+|What happened?                                                                                    |
+|    Error in the ABAP application program.                                                        |
+|                                                                                                  |
+|    The current ABAP program "ZBP_MCP_I_HEADER==============CP" had to be                         |
+|     terminated because it found a                                                                |
+|    statement that could not be executed.                                                         |
+|    An RAP contract has been violated: "CC/C:MISSING_CID".                                        |
+|                                                                                                  |
+|    Affected Behavior Definition / Entity: "ZMCP_I_LOG". Operation / Value:                       |
+|     "CREATE".                                                                                    |
+----------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------
+|What can you do?                                                                                  |
+|    Note which actions and entries caused the error to occur.                                     |
+|                                                                                                  |
+|    Consult your SAP administrator.                                                               |
+|                                                                                                  |
+|    Using transaction ST22 for ABAP dump analysis, you can view, manage,                          |
+|    and retain termination messages for longer periods.                                           |
+|    Note which actions and entries caused the error to occur.                                     |
+|                                                                                                  |
+|    Consult your SAP administrator.                                                               |
+|                                                                                                  |
+|    Using transaction ST22 for ABAP dump analysis, you can view, manage,                          |
+|    and retain termination messages for longer periods.                                           |
+----------------------------------------------------------------------------------------------------

@@ -37,6 +37,7 @@ import {
   type CheckedArguments,
 } from '../../lib/access/checkedArguments.js';
 import { refusalOf } from '../../lib/access/listedAccessChecks.js';
+import { readableTablesField } from '../../lib/access/optionalTables.js';
 import { lazyPackageReader } from '../../lib/access/packageReader.js';
 import { runWithAdtFailureReader } from '../../lib/adtFailureReading.js';
 import type { AdtHeaderPort } from '../../lib/adtHeaders/AdtHeaderPairs.js';
@@ -750,7 +751,15 @@ async function runCall(
     );
     if (notServed !== undefined) throw notServed;
     const parts = site.handlerParts;
+    // The optional tables the access checks let this call read
+    // (`OPTIONAL_TABLES`): asked as a fixed table is, when the tool asks, never refusing.
+    const readable = readableTablesField(
+      entry.toolDefinition.name,
+      site.accessChecks,
+      () => lazyPackageReader(async () => connection, site.logger, signal),
+    );
     const context: HandlerContext = {
+      ...readable,
       connection,
       logger: site.logger,
       adtHeaders: site.connections.adtHeadersOf(connection),

@@ -810,7 +810,7 @@
   "RuntimeListFeeds terse dumps": {
     "isError": false,
     "parts": [
-      "# feed dumps\n# count 2\n# next_to 20261122100000\n# incomplete_second 20261122110000\ndump_id\tupdated\ttitle\nID1\t2026-11-22T10:00:00Z\tDBSQL_SQL_ERROR\nID2\t2026-11-22T11:00:00Z\t#RAISE"
+      "# feed dumps\n# count 2\n# next_to 20261122100000\n# incomplete_second 20261122110000\ndump_id\tupdated\truntime_error\tprogram\tuser\ttitle\nID1\t2026-11-22T10:00:00Z\tDBSQL_SQL_ERROR\tZPLACEHOLDER\tSAPUSER01\tDBSQL_SQL_ERROR\nID2\t2026-11-22T11:00:00Z\t\t\t\t#RAISE"
     ]
   },
   "RuntimeListFeeds terse system_messages": {
@@ -822,7 +822,7 @@
   "RuntimeListFeeds terse gateway_errors": {
     "isError": false,
     "parts": [
-      "# feed gateway_errors\n# count 1\ndateTime\tusername\ttype\thttpStatus\tmessageCode\tshortText\tlink\n2026-11-22T10:00:00Z\tSAPUSER01\tE\t400\t\tfailed\t"
+      "# feed gateway_errors\n# count 1\ndateTime\tusername\ttype\thttpStatus\tmessageCode\tshortText\tservice\tprogram\tlink\n2026-11-22T10:00:00Z\tSAPUSER01\tE\t400\t\tfailed\t\t\t"
     ]
   },
   "assembleTree an object of a package the tree does not reach": {

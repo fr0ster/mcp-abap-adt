@@ -143,6 +143,15 @@ export interface HandlerContext {
    */
   sqlLineBreak?: SqlLineBreak;
   /**
+   * Which of the tool's optional tables (`OPTIONAL_TABLES`) this call may
+   * read: those the access checks allow, every one where none is configured
+   * (`readableTablesOf`). Asked only where the tool would read one, once per
+   * call, with the call's signal. Absent: the call came by a path that does
+   * not check the table lists — the tool reads no optional table, and its
+   * answer says so where that matters.
+   */
+  readableTables?: () => Promise<readonly string[]>;
+  /**
    * The request header pairs of the call's system (`AdtHeaderPairs`): the
    * pair a header-taking member is called with (`withAdtHeaders`), and
    * where a corrected one is kept. Kept in every context derived from this

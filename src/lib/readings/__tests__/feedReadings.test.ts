@@ -50,6 +50,7 @@ describe('feedEntries', () => {
         content: 'Some content',
         author: 'TESTUSER',
         category: 'dump',
+        terms: ['dump'],
       },
     ]);
   });

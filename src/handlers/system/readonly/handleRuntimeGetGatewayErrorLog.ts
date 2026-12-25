@@ -10,7 +10,8 @@ import {
   declared,
   formatted,
   headShape,
-  type ListDetailTable,
+  type ListAnswerTable,
+  listAnswerAt,
   type RowSchemas,
   rawLevel,
   readingAt,
@@ -18,13 +19,11 @@ import {
   toolListing,
   type Written,
   writeListing,
-  written,
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import {
   analyseException,
   feedGatewayErrorDetail,
-  feedGatewayErrors,
   type IGatewayErrorEntry,
 } from '../../../lib/readings';
 import {
@@ -34,6 +33,12 @@ import {
 } from '../../../lib/strategies/detail';
 import { ourFeeds } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
+import {
+  gatewayQueryOf,
+  gatewayWindowRefusal,
+  type RoutedGatewayErrors,
+  routeGatewayErrors,
+} from './gatewayErrorRoute';
 
 /** Where the details of the Gateway error log's errors are. */
 const GATEWAY_ERROR_LOG = '/sap/bc/adt/gw/errorlog/';
@@ -78,6 +83,18 @@ export const GATEWAY_ERRORS_LISTS: RowSchemas<{
           cell: (error: IGatewayErrorEntry) => error.shortText ?? '',
         },
         {
+          name: 'service',
+          means:
+            'its service name, where it was read from the log table (route sql); empty from ADT',
+          cell: (error: IGatewayErrorEntry) => error.serviceName ?? '',
+        },
+        {
+          name: 'program',
+          means:
+            'the program it was raised in, where it was read from the log table (route sql); empty from ADT',
+          cell: (error: IGatewayErrorEntry) => error.sourceProgram ?? '',
+        },
+        {
           name: 'link',
           means: 'its detailUri: the error_url its detail is read by',
           cell: (error: IGatewayErrorEntry) => error.detailUri ?? '',
@@ -89,7 +106,17 @@ export const GATEWAY_ERRORS_LISTS: RowSchemas<{
 };
 
 /** The heads the listing opens with. */
-export const GATEWAY_ERRORS_HEADS = [headShape('count', 'how many there are')];
+export const GATEWAY_ERRORS_HEADS = [
+  headShape(
+    'partial',
+    'said first when the list may not hold every error asked for: what ADT served, and how to read the rest',
+  ),
+  headShape(
+    'route',
+    'where the errors were read: adt (the feed) or sql (the log tables /IWFND/SU_ERRLOG and /IWBEP/SU_ERRLOG)',
+  ),
+  headShape('count', 'how many there are'),
+];
 
 /** What the listing writes besides the reading: its heads and its lists. */
 export const GATEWAY_ERRORS_DECLARATION = {
@@ -127,18 +154,28 @@ export const TOOL_DEFINITION = {
         "An error's link, from the list (its detailUri at detail full): answers that error's detail instead of the list.",
       ),
     user: z.string().optional().describe('Filter errors by SAP username.'),
+    service: z
+      .string()
+      .optional()
+      .describe(
+        "Errors of this service (its technical name, e.g. a service binding's service), exact match.",
+      ),
     max_results: z
       .number()
       .optional()
-      .describe('Maximum number of errors to return.'),
+      .describe(
+        'Most errors ADT is asked for ($top); ADT serves only its newest errors whatever is asked.',
+      ),
     from: z
       .string()
       .optional()
-      .describe('Start of time range in YYYYMMDDHHMMSS format.'),
+      .describe(
+        'Start of time range, YYYYMMDDHHMMSS in UTC. ADT ignores it and serves only its newest errors: where they do not reach from, the errors are read from the log tables /IWFND/SU_ERRLOG and /IWBEP/SU_ERRLOG when the table lists allow them (route sql), else the answer says first it is partial. At detail raw the answer is the feed ADT sent: its newest errors alone, from and to not applied and no table read.',
+      ),
     to: z
       .string()
       .optional()
-      .describe('End of time range in YYYYMMDDHHMMSS format.'),
+      .describe('End of time range, YYYYMMDDHHMMSS in UTC, inclusive.'),
     ...DETAIL_SHAPE,
   }),
 } as const;
@@ -152,10 +189,11 @@ export async function handleRuntimeGetGatewayErrorLog(
   args: RuntimeGetGatewayErrorLogArgs,
 ) {
   const { connection, logger } = context;
-  // Each level's reading is passed to the call, selected before it.
+  // Each level's reading is passed to the call, selected before it; the
+  // list at every level but raw is read whole and written after its route
+  // (`routeGatewayErrors`), at raw it is ADT's document.
   const feeds = new AdtRuntimeClient(connection, logger).getFeeds({
     ...ourFeeds,
-    gatewayErrors: readingAt(GATEWAY_ERROR_READINGS, levelOf(args)),
     gatewayErrorDetail: readingAt(GATEWAY_DETAIL_READINGS, levelOf(args)),
   });
   const errorUrl = args?.error_url;
@@ -212,49 +250,103 @@ export async function handleRuntimeGetGatewayErrorLog(
     );
   }
 
+  const window = {
+    from: args?.from,
+    to: args?.to,
+    user: args?.user,
+    service: args?.service,
+  };
+  const refused = gatewayWindowRefusal(window);
+  if (refused !== undefined) return return_error(new Error(refused));
+  // `user` and `service` go in ADT's `$query`; `from` and `to` are sent as
+  // ever, and ADT ignores them (`gatewayErrorRoute.ts`).
+  const asked = {
+    analyse: analyseException,
+    query: gatewayQueryOf(window),
+    maxResults: args?.max_results,
+    from: args?.from,
+    to: args?.to,
+  };
+  if (levelOf(args) === 'raw') {
+    return answer(
+      { tool: 'RuntimeGetGatewayErrorLog', detail: detailOf(args) },
+      () =>
+        new AdtRuntimeClient(connection, logger)
+          .getFeeds({ ...ourFeeds, gatewayErrors: rawLevel })
+          .gatewayErrors(asked),
+      answered,
+    );
+  }
+  let routed: RoutedGatewayErrors | undefined;
+  const atLevel = listAnswerAt(GATEWAY_ERROR_ANSWERS, levelOf(args));
   return answer(
     { tool: 'RuntimeGetGatewayErrorLog', detail: detailOf(args) },
-    () =>
-      feeds.gatewayErrors({
-        analyse: analyseException,
-        user: args?.user,
-        maxResults: args?.max_results,
-        from: args?.from,
-        to: args?.to,
-      }),
-    answered,
+    async () => {
+      const read = await feeds.gatewayErrors(asked);
+      if (!read.ok) return read;
+      routed = await routeGatewayErrors(
+        context,
+        window,
+        read.getResult().value,
+      );
+      return read;
+    },
+    (errors) => atLevel(routed ?? { route: 'adt', errors }),
   );
 }
 
-/** The list at terse and medium: a TSV row per error. */
-function terseErrors(errors: readonly IGatewayErrorEntry[]): Written<string> {
+/** The heads of a routed list: partial first where it is, its route, its count. */
+export function routedHeads(routed: RoutedGatewayErrors) {
+  return [
+    ...(routed.partial === undefined
+      ? []
+      : [{ head: 'partial' as const, value: routed.partial }]),
+    { head: 'route' as const, value: routed.route },
+    { head: 'count' as const, value: String(routed.errors.length) },
+  ];
+}
+
+/** The list at terse and medium: a TSV row per error, under its heads. */
+function terseErrors(routed: RoutedGatewayErrors): Written<string> {
   return writeListing({
     declaration: TOOL_DEFINITION.listing[declared],
-    heads: [{ head: 'count', value: String(errors.length) }],
-    reading: { errors },
+    heads: routedHeads(routed),
+    reading: { errors: routed.errors },
   });
 }
 
 /**
- * What the list answers at each `detail`: the reading passed to the call
- * (`src/lib/detail`) — over the lib's reading of the feed
- * (`feedGatewayErrors`): terse and medium a TSV row per error — dateTime,
- * username, type, httpStatus, messageCode, shortText and link (its detailUri, what its detail is
- * read by); full every field the reading read; raw the Atom document as ADT
- * sent it.
+ * What the list answers at each `detail`, over the errors its route read
+ * (`routeGatewayErrors`: the feed, read by `feedGatewayErrors`, or the log
+ * tables): terse and medium a TSV row per error — dateTime, username, type,
+ * httpStatus, messageCode, shortText, service, program and link (its
+ * detailUri, what its detail is read by) — under the `partial` note where
+ * there is one, the route and the count; full every field read. Raw is the
+ * Atom document as ADT sent it, answered before any route.
  */
-const GATEWAY_ERROR_READINGS: ListDetailTable<string | object> = {
-  terse: written(feedGatewayErrors, terseErrors),
+const GATEWAY_ERROR_ANSWERS: ListAnswerTable<
+  RoutedGatewayErrors,
+  string | object
+> = {
+  terse: terseErrors,
   // One line per error at medium too; full holds every field read.
-  medium: written(feedGatewayErrors, terseErrors),
-  full: formatted(feedGatewayErrors, (errors) => ({
+  medium: terseErrors,
+  full: fullErrors,
+  // Raw is ADT's document, answered before any route (the handler).
+  raw: fullErrors,
+};
+
+/** The list at full: every field read, its partial note first where it is. */
+function fullErrors(routed: RoutedGatewayErrors): object {
+  return {
     success: true,
     mode: 'list',
-    count: errors.length,
-    errors,
-  })),
-  raw: rawLevel,
-};
+    ...(routed.partial === undefined ? {} : { partial: routed.partial }),
+    route: routed.route,
+    count: routed.errors.length,
+    errors: routed.errors,
+  };
+}
 
 /**
  * What an error's detail answers at each `detail`: adt-strategies' reading of

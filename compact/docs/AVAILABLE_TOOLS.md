@@ -558,13 +558,15 @@ per request.
 - `object_name` — Dumps whose terminated object name contains this text, in any case.
 - `package` — Dumps whose object package contains this text, in any case.
 - `component` — Dumps whose application component contains this text, in any case.
+- `service` — Gateway errors of this service (its technical name), exact match. Gateway errors only.
 - `top` — Entries the page holds, 1 to 100 (SAP answers 100 when top is absent).
-- `from` — Start of time range (YYYYMMDDHHMMSS).
+- `from` — Start of time range (YYYYMMDDHHMMSS, UTC). The gateway_errors feed ignores it and serves only its newest errors: where they do not reach from, the errors are read from the log tables /IWFND/SU_ERRLOG and /IWBEP/SU_ERRLOG when the table lists allow them (# route sql), else the answer says first it is partial (# partial).
 - `to` — End of time range (YYYYMMDDHHMMSS), inclusive: the page holds the entries up to that second; a previous answer's next_to is the next page's to, and that page starts at the boundary second, inclusive.
 - `link` — The link of a dump or Gateway error, as a feed page gives it: a dump's dump_id or URI, or a Gateway error's link. Or give opid with detail_kind (at detail full).
 - `opid` — A Gateway error's opid, as a feed page gives it: with detail_kind, that error's detail.
 - `detail_kind` — The Gateway error's detail_kind, as a feed page gives it. Required with opid.
-- `dump_view` — For a dump: "summary" — runtime error, exception, terminated program, time, user and termination position; "default" (default) — that summary and the parsed dump; "formatted" — the dump as formatted text.
+- `dump_view` — For a dump: "summary" — runtime error, exception, terminated program, time, user and termination position; "default" (default) — that summary and the parsed dump; "formatted" — the dump as formatted text: without dump_sections the summary and the index of its sections, with dump_sections those sections.
+- `dump_sections` — With dump_view "formatted": the sections to read — their indexes, as the formatted view without dump_sections numbers them — or "all" for the whole text (it runs to hundreds of kilobytes).
 - `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
 
 ### HandlerServiceBindingListTypes

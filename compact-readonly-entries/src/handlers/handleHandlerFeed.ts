@@ -62,6 +62,7 @@ export async function handleHandlerFeed(
         object_name: args.object_name,
         package: args.package,
         component: args.component,
+        service: args.service,
         top: args.top,
         from: args.from,
         to: args.to,
@@ -86,6 +87,13 @@ export async function handleHandlerFeed(
       ),
     );
   }
+  if (args.dump_sections !== undefined && args.dump_view !== 'formatted') {
+    return return_error(
+      new Error(
+        'dump_sections selects the sections of dump_view "formatted": give dump_view "formatted" with it.',
+      ),
+    );
+  }
   // `summary` is the summary of the default view — ADT's own summary view
   // answers a document without the dump's root, so it summarises nothing.
   switch (args.dump_view ?? 'default') {
@@ -100,6 +108,9 @@ export async function handleHandlerFeed(
         dump_id: link,
         view: 'formatted',
         response_mode: 'payload',
+        ...(args.dump_sections === undefined
+          ? {}
+          : { sections: args.dump_sections }),
       });
     default:
       return handleRuntimeGetDumpById(context, {

@@ -75,11 +75,16 @@ const RECORDED_SUMMARY = {
   },
 };
 
-async function read(view: View, response_mode?: Mode) {
+async function read(
+  view: View,
+  response_mode?: Mode,
+  sections?: readonly number[] | 'all',
+) {
   const args = TOOL_DEFINITION.inputSchema.parse({
     dump_id: 'DUMPID',
     view,
     ...(response_mode ? { response_mode } : {}),
+    ...(sections === undefined ? {} : { sections }),
   });
   return handleRuntimeGetDumpById(context as any, args);
 }
@@ -111,9 +116,15 @@ describe('RuntimeGetDumpById: view × response_mode (#396)', () => {
     assert.ok(answered.payload);
   });
 
+  // The formatted view's whole text is asked by `sections: 'all'`; without
+  // sections it answers the summary and its sections (below).
   for (const view of ['summary', 'formatted'] as const) {
     it(`${view} × payload: the view's document, no summary`, async () => {
-      const result: any = await read(view, 'payload');
+      const result: any = await read(
+        view,
+        'payload',
+        view === 'formatted' ? 'all' : undefined,
+      );
       assert.notEqual(result.isError, true, textOf(result));
       const answered = bodyOf(result);
       assert.equal(answered.view, view);
@@ -160,16 +171,31 @@ describe('RuntimeGetDumpById: response_mode not given (#396)', () => {
     );
   });
 
-  for (const view of ['summary', 'formatted'] as const) {
-    it(`view ${view}: payload`, async () => {
-      const result: any = await read(view);
-      assert.notEqual(result.isError, true, textOf(result));
-      const answered = bodyOf(result);
-      assert.equal(answered.summary, undefined);
-      assert.deepStrictEqual(
-        answered.payload,
-        parseRuntimePayloadToJson(RECORDED[view]),
-      );
-    });
-  }
+  it('view summary: payload', async () => {
+    const result: any = await read('summary');
+    assert.notEqual(result.isError, true, textOf(result));
+    const answered = bodyOf(result);
+    assert.equal(answered.summary, undefined);
+    assert.deepStrictEqual(
+      answered.payload,
+      parseRuntimePayloadToJson(RECORDED.summary),
+    );
+  });
+
+  it('view formatted: the summary of the default view and the list of sections, the text left out and said so first', async () => {
+    const result: any = await read('formatted');
+    assert.notEqual(result.isError, true, textOf(result));
+    const answered = bodyOf(result);
+    assert.equal(Object.keys(answered)[3], 'partial');
+    assert.deepStrictEqual(answered.summary, RECORDED_SUMMARY);
+    assert.ok(answered.sections.length > 0);
+    assert.equal(answered.payload, undefined);
+    assert.equal(answered.text, undefined);
+    assert.deepStrictEqual(
+      dumps.getById.mock.calls.map(
+        (call: any) => (call.arguments[1] as { view: View }).view,
+      ),
+      ['formatted', 'default'],
+    );
+  });
 });

@@ -17,8 +17,9 @@
  * `datapreview/freestyle` (`toolNeeds.ts`).
  *
  * The messages are read in one statement: `BALDAT` joined with `BALHDR` on
- * the log handle, under the headers' own conditions. The preview refuses
- * `ORDER BY` (`sqlOrderBy.ts`), so the rows are sorted here. A pattern's
+ * the log handle, under the headers' own conditions. The preview may refuse
+ * `ORDER BY` (it appends its own `INTO` after the statement, which some
+ * releases refuse there), so the rows are sorted here. A pattern's
  * `*` is sent as `LIKE`'s `%` and the rows SAP answers are then held to the
  * pattern here. The selection is the caller's — at least one criterion —
  * and the row count asked of the preview is the largest SAP accepts. A log

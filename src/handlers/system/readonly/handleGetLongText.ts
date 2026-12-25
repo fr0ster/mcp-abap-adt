@@ -15,7 +15,8 @@
  * system's discovery lists the data preview without `datapreview/freestyle`
  * (`toolNeeds.ts`).
  *
- * The preview refuses `ORDER BY` (`sqlOrderBy.ts`), so the rows are sorted
+ * The preview may refuse `ORDER BY` (it appends its own `INTO` after the
+ * statement, which some releases refuse there), so the rows are sorted
  * here: each text's `STXL` rows joined in `SRTF2` order. A name pattern's
  * `*` is sent as `LIKE`'s `%`, and the rows SAP answers are then held to the
  * pattern here, since `LIKE` also reads `_` and `%` in a name as wildcards.

@@ -292,11 +292,39 @@
     "tool": "HandlerFeed",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerFeed.ts#handleHandlerFeed",
-    "sends": "GET /sap/bc/adt/runtime/dumps (feed_type system_messages: /sap/bc/adt/runtime/systemmessages; gateway_errors: /sap/bc/adt/gw/errorlog) with $top (1 to 100), to, from and the dump filters: one page, SAP's next link answered as next_to",
+    "sends": "GET /sap/bc/adt/runtime/dumps (feed_type system_messages: /sap/bc/adt/runtime/systemmessages) with $top (1 to 100), to, from and the dump filters: one page, SAP's next link answered as next_to",
     "when": [
       {
         "argument": "action",
         "equals": ["list"]
+      },
+      {
+        "argument": "feed_type",
+        "notEquals": ["gateway_errors"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerFeed",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerFeed.ts#handleHandlerFeed",
+    "sends": "feed_type gateway_errors without from and to: GET /sap/bc/adt/gw/errorlog with $top (1 to 100), one page; with from or to the log tables may be read after the feed's answer, so it is not an entry",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["list"]
+      },
+      {
+        "argument": "feed_type",
+        "equals": ["gateway_errors"]
+      },
+      {
+        "argument": "from",
+        "present": false
+      },
+      {
+        "argument": "to",
+        "present": false
       }
     ]
   },
@@ -1328,7 +1356,17 @@
     "tool": "RuntimeGetGatewayErrorLog",
     "set": "core",
     "handler": "src/handlers/system/readonly/handleRuntimeGetGatewayErrorLog.ts#handleRuntimeGetGatewayErrorLog",
-    "sends": "one request: GET /sap/bc/adt/gw/errorlog, or one entry's detail"
+    "sends": "one request without from and to: GET /sap/bc/adt/gw/errorlog, or one entry's detail; with from or to the log tables may be read after the feed's answer, so it is not an entry",
+    "when": [
+      {
+        "argument": "from",
+        "present": false
+      },
+      {
+        "argument": "to",
+        "present": false
+      }
+    ]
   },
   {
     "tool": "RuntimeListProfilerTraceFiles",

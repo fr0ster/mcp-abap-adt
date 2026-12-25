@@ -683,7 +683,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 
 <!-- batch-handlers:start -->
 
-109 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
+110 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
 
 ### Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)
 
@@ -704,7 +704,8 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerDelete` | when lock_handle is given and object_type is ADOBE_FORM | DELETE /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form under the lock_handle given |
 | `HandlerDeletionCheck` | when object_type is any value but FUNCTION_MODULE | POST /sap/bc/adt/deletion/check for the one object |
 | `HandlerFeed` | when action is view | GET /sap/bc/adt/runtime/dump/{id} (the view asked), or a Gateway error's own document GET /sap/bc/adt/gw/errorlog/{kind}/{opid} |
-| `HandlerFeed` | when action is list | GET /sap/bc/adt/runtime/dumps (feed_type system_messages: /sap/bc/adt/runtime/systemmessages; gateway_errors: /sap/bc/adt/gw/errorlog) with $top (1 to 100), to, from and the dump filters: one page, SAP's next link answered as next_to |
+| `HandlerFeed` | when action is list and feed_type is any value but gateway_errors | GET /sap/bc/adt/runtime/dumps (feed_type system_messages: /sap/bc/adt/runtime/systemmessages) with $top (1 to 100), to, from and the dump filters: one page, SAP's next link answered as next_to |
+| `HandlerFeed` | when action is list and feed_type is gateway_errors and from is absent and to is absent | feed_type gateway_errors without from and to: GET /sap/bc/adt/gw/errorlog with $top (1 to 100), one page; with from or to the log tables may be read after the feed's answer, so it is not an entry |
 | `HandlerGet` | when part is source (absent reads as source) and object_type is one of TRANSPORT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, PROGRAM, INCLUDE, TYPE_GROUP, ADOBE_FORM, INTERFACE, FUNCTION_GROUP, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, CLASS_TEXT_ELEMENTS | one request: GET the type's source (as the full set's Get<Type>, part source) |
 | `HandlerGet` | when part is metadata (absent reads as metadata for PACKAGE, DOMAIN, DATA_ELEMENT, TABLE_TYPE, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE) and object_type is one of PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INCLUDE, TYPE_GROUP, ADOBE_FORM, INTERFACE, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, TABLE_TYPE, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE, TRANSPORT and a FUNCTION_MODULE, if read, is named GROUP\|MODULE or with function_group_name | one request: GET the type's metadata document (as the full set's Get<Type>, part metadata); FUNCTION_MODULE at the group its arguments name |
 | `HandlerGet` | when part is action_log and object_type is TRANSPORT | one request: GET the action log of a transport request or task (as the full set's ReadTransportActionLog) |
@@ -798,7 +799,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `ListServiceBindingTypes` | every call | one request: GET /sap/bc/adt/businessservices/bindings/bindingtypes |
 | `RuntimeAnalyzeProfilerTrace` | every call | one request: GET the trace's view asked, summarised locally |
 | `RuntimeGetDumpById` | every call | one request: GET /sap/bc/adt/runtime/dump/{id} in the view asked |
-| `RuntimeGetGatewayErrorLog` | every call | one request: GET /sap/bc/adt/gw/errorlog, or one entry's detail |
+| `RuntimeGetGatewayErrorLog` | when from is absent and to is absent | one request without from and to: GET /sap/bc/adt/gw/errorlog, or one entry's detail; with from or to the log tables may be read after the feed's answer, so it is not an entry |
 | `RuntimeGetProfilerTraceData` | every call | one request: GET the trace's view asked (hit list, statements or DB accesses) |
 | `RuntimeListProfilerTraceFiles` | every call | one request: GET /sap/bc/adt/runtime/traces/abaptraces |
 | `RuntimeListSystemMessages` | every call | one request: GET /sap/bc/adt/runtime/systemmessages |

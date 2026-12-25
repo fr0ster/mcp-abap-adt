@@ -32,6 +32,7 @@ import type {
   ToolActionPolicy,
 } from '../access/deniedActions.js';
 import { refusalOf } from '../access/listedAccessChecks.js';
+import { readableTablesField } from '../access/optionalTables.js';
 import { lazyPackageReader } from '../access/packageReader.js';
 import {
   type Caller,
@@ -1795,8 +1796,20 @@ export class HandlerExporter {
             // The last step before the handler: a stop during the
             // resolution or an access check never invokes it.
             throwIfRequestAborted(requestSignal);
+            // The optional tables the access checks let this call read
+            // (`OPTIONAL_TABLES`): asked as a fixed table is, when the tool asks, never refusing.
+            const readable = readableTablesField(
+              entry.toolDefinition.name,
+              access?.checks,
+              () =>
+                lazyPackageReader(
+                  async () => context.connection,
+                  this.logger,
+                  requestSignal,
+                ),
+            );
             return original(
-              { ...this.withStrategies(context), capabilities },
+              { ...this.withStrategies(context), capabilities, ...readable },
               args,
             );
           },

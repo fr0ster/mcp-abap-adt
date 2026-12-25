@@ -47,7 +47,8 @@ function terseFeed(result: any): {
   rows: string[][];
 } {
   const lines = String(result?.content?.[0]?.text ?? '').split('\n');
-  const feed = lines[0]?.startsWith('# feed ') ? lines[0].slice(7) : '';
+  // `# partial` may come first (the Gateway errors ADT does not serve).
+  const feed = lines.find((line) => line.startsWith('# feed '))?.slice(7) ?? '';
   const count = Number(
     lines.find((line) => line.startsWith('# count '))?.slice(8) ?? NaN,
   );
@@ -222,7 +223,10 @@ describe('Runtime Feed Handlers Integration', () => {
 
       const data = terseFeed(result);
       assert.equal(data.feed, 'dumps');
-      assert.equal(data.header, 'dump_id\tupdated\ttitle');
+      assert.equal(
+        data.header,
+        'dump_id\tupdated\truntime_error\tprogram\tuser\ttitle',
+      );
       logger?.info(`Dumps feed: ${data.count} entries`);
     });
   });
@@ -345,18 +349,24 @@ describe('Runtime Feed Handlers Integration', () => {
         max_results: 1,
       });
       expectSuccess(listed, 'RuntimeGetGatewayErrorLog');
-      const lines = String(listed.content[0]?.text ?? '').split('\n');
+      // Without a window ADT's newest errors, said first to be partial, and
+      // the route they were read by.
+      const lines = String(listed.content[0]?.text ?? '')
+        .split('\n')
+        .filter(
+          (line) => !line.startsWith('# partial ') && line !== '# route adt',
+        );
       assert.equal(lines[0]?.startsWith('# count '), true);
       assert.equal(
         lines[1],
-        'dateTime\tusername\ttype\thttpStatus\tmessageCode\tshortText\tlink',
+        'dateTime\tusername\ttype\thttpStatus\tmessageCode\tshortText\tservice\tprogram\tlink',
       );
       if (lines[2] === undefined || lines[2] === '') {
         throw new Error('SKIP: the gateway error log holds no error to read');
       }
       // A row SAP answered names what its detail is read by — its link — or
       // the case fails.
-      const link = lines[2].split('\t')[6];
+      const link = lines[2].split('\t')[8];
       assert.ok(link, `a row without a link: ${lines[2]}`);
 
       const detail = await handleRuntimeGetGatewayErrorLog(handlerContext, {
@@ -399,7 +409,7 @@ describe('Runtime Feed Handlers Integration', () => {
       assert.equal(data.feed, 'gateway_errors');
       assert.equal(
         data.header,
-        'dateTime\tusername\ttype\thttpStatus\tmessageCode\tshortText\tlink',
+        'dateTime\tusername\ttype\thttpStatus\tmessageCode\tshortText\tservice\tprogram\tlink',
       );
       logger?.info(`Gateway errors via feeds: ${data.count} entries`);
     });

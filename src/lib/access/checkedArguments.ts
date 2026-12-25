@@ -216,6 +216,30 @@ export function callReadsTable(
 export const FIXED_TABLES_ARGUMENT = 'tables read';
 
 /**
+ * The SAP Gateway error log's tables: the hub's (`/IWFND/SU_ERRLOG`, the
+ * Frontend errors) and the backend's (`/IWBEP/SU_ERRLOG`, the Backend
+ * errors) — the two `/IWBEP/CL_ERROR_LOG_FEED_PROV->read_error_log_int`
+ * reads, the feed's own source.
+ */
+export const GATEWAY_ERROR_TABLES = [
+  '/IWFND/SU_ERRLOG',
+  '/IWBEP/SU_ERRLOG',
+] as const;
+
+/**
+ * The tools that read some tables only where the table lists allow them —
+ * when what ADT answers does not cover the request (owner, 2026-12-25): a
+ * table outside the lists never refuses the call, the tool answers what ADT
+ * gave and says first that it is partial. Each call is told which of these
+ * it may read (`HandlerContext.readableTables`).
+ */
+export const OPTIONAL_TABLES: ReadonlyMap<string, readonly string[]> = new Map([
+  ['RuntimeGetGatewayErrorLog', GATEWAY_ERROR_TABLES],
+  ['RuntimeListFeeds', GATEWAY_ERROR_TABLES],
+  ['HandlerFeed', GATEWAY_ERROR_TABLES],
+]);
+
+/**
  * The tools that send a free SQL query, and the argument holding it (#443):
  * while a table list is configured, the tables the query reads are checked
  * like a named table.

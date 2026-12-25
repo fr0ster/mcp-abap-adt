@@ -9,6 +9,7 @@ import {
   checkedArgumentsOf,
 } from '../../access/checkedArguments.js';
 import { refusalOf } from '../../access/listedAccessChecks.js';
+import { readableTablesField } from '../../access/optionalTables.js';
 import { lazyPackageReader } from '../../access/packageReader.js';
 import {
   ServerRefusal,
@@ -31,6 +32,7 @@ import {
 } from '../../listedTool.js';
 import { runLongCall } from '../../longCall.js';
 import { isLongRead, isLongTool } from '../../longTools.js';
+import { currentRequestSignal } from '../../requestSignal.js';
 import { isScriptRunTool } from '../../scriptRuns/tools.js';
 import {
   registerStructuredTool,
@@ -273,7 +275,20 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
           // The call's context, asked for now: the group's own, or one made
           // for this call (its provider's connection). Its rejection is
           // this call's answer (the catch below); the handler does not run.
-          const context = await contextOnce();
+          const opened = await contextOnce();
+          // The optional tables the access checks let this call read
+          // (`OPTIONAL_TABLES`): asked as a fixed table is, when the tool asks, never refusing.
+          // Asked with the call's signal, where the tool reads one.
+          const context: HandlerContext = {
+            ...opened,
+            ...readableTablesField(toolName, access?.checks, () =>
+              lazyPackageReader(
+                async () => opened.connection,
+                this.context.logger,
+                currentRequestSignal() ?? new AbortController().signal,
+              ),
+            ),
+          };
           // What the call needs of the system, read against the map the
           // context carries (`HandlerExporter.registerOnServer` gives the
           // system's): a need it reads not served is refused before the

@@ -61,6 +61,7 @@ import {
   DUMP_FILTERS,
   dumpFiltersRefusal,
   isOperand,
+  serviceFilterRefusal,
 } from '../../../lib/dumpFilters';
 import { withInCallSchema } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
@@ -97,11 +98,22 @@ import {
 import { ourFeeds } from '../../../lib/strategies/resultSets';
 import { atStep } from '../../../lib/strategies/step';
 import { return_error } from '../../../lib/utils';
+import {
+  type GatewayRoute,
+  gatewayQueryOf,
+  gatewayWindowRefusal,
+  type RoutedGatewayErrors,
+  routeGatewayErrors,
+} from './gatewayErrorRoute';
 
 /** A page of a feed as answered, in this order. */
 type FeedPageAnswer<T> = {
   success: true;
   feed_type: string;
+  /** Said first where the page may not hold every entry asked for (the Gateway errors). */
+  partial?: string;
+  /** Where the entries were read: adt (the feed) or sql (the Gateway error log's tables). */
+  route?: GatewayRoute;
   count: number;
   entries: T[];
   next_to?: string;
@@ -164,6 +176,12 @@ const FIELDS = {
     .describe(
       'Dumps whose application component contains this text, in any case.',
     ),
+  service: z
+    .string()
+    .optional()
+    .describe(
+      'Gateway errors of this service (its technical name), exact match. Gateway errors only.',
+    ),
   max_results: z
     .number()
     .int()
@@ -175,7 +193,9 @@ const FIELDS = {
   from: z
     .string()
     .optional()
-    .describe('Start of time range in YYYYMMDDHHMMSS format.'),
+    .describe(
+      'Start of time range in YYYYMMDDHHMMSS format (UTC). The gateway_errors feed ignores it and serves only its newest errors: where they do not reach from, the errors are read from the log tables /IWFND/SU_ERRLOG and /IWBEP/SU_ERRLOG when the table lists allow them (# route sql), else the answer says first it is partial (# partial).',
+    ),
   to: z
     .string()
     .optional()
@@ -200,6 +220,7 @@ function oneFeedForm(
     object_name?: string | undefined;
     package?: string | undefined;
     component?: string | undefined;
+    service?: string | undefined;
   },
   ctx: z.RefinementCtx,
 ): void {
@@ -215,7 +236,9 @@ function oneFeedForm(
     return;
   }
   const feedType = args.feed_type ?? 'descriptors';
-  const refused = dumpFiltersRefusal(feedType, args);
+  const refused =
+    dumpFiltersRefusal(feedType, args) ??
+    serviceFilterRefusal(feedType, args.service);
   if (refused !== undefined) refuse(refused.words, refused.path);
 }
 
@@ -278,11 +301,7 @@ export type FeedShown =
     }
   | {
       readonly feed: 'dumps';
-      readonly answered: FeedPageAnswer<{
-        dump_id: string;
-        updated: string;
-        title: string;
-      }>;
+      readonly answered: FeedPageAnswer<DumpEntry>;
     }
   | {
       readonly feed: 'system_messages';
@@ -334,7 +353,15 @@ export interface FeedTerse {
 
 /** The heads a feed's listing opens with. */
 export const FEED_HEADS = [
+  headShape(
+    'partial',
+    'said first where the page may not hold every entry asked for: what ADT served, and how to read the rest',
+  ),
   headShape('feed', 'the feed read'),
+  headShape(
+    'route',
+    'where the entries were read: adt (the feed) or sql (the Gateway error log tables)',
+  ),
   headShape('count', 'how many items it holds'),
   headShape('next_to', 'where the next read starts when more remain'),
   headShape(
@@ -417,6 +444,21 @@ export const FEED_SCHEMAS: RowSchemas<FeedTerse> = {
             cell: (e: DumpEntry) => e.updated,
           },
           {
+            name: 'runtime_error',
+            means: 'its runtime error',
+            cell: (e: DumpEntry) => e.runtime_error ?? '',
+          },
+          {
+            name: 'program',
+            means: 'the terminated ABAP program',
+            cell: (e: DumpEntry) => e.program ?? '',
+          },
+          {
+            name: 'user',
+            means: 'the user it happened to',
+            cell: (e: DumpEntry) => e.user ?? '',
+          },
+          {
             name: 'title',
             means: 'its title',
             cell: (e: DumpEntry) => e.title,
@@ -496,6 +538,18 @@ export const FEED_SCHEMAS: RowSchemas<FeedTerse> = {
               name: 'shortText',
               means: 'its short text',
               cell: (e: IGatewayErrorEntry) => e.shortText ?? '',
+            },
+            {
+              name: 'service',
+              means:
+                'its service name, where it was read from the log table (route sql); empty from ADT',
+              cell: (e: IGatewayErrorEntry) => e.serviceName ?? '',
+            },
+            {
+              name: 'program',
+              means:
+                'the program it was raised in, where it was read from the log table (route sql); empty from ADT',
+              cell: (e: IGatewayErrorEntry) => e.sourceProgram ?? '',
             },
             {
               name: 'link',
@@ -726,21 +780,50 @@ export const TOOL_DEFINITION = {
   ),
 } as const;
 
-/** A dump entry as the dumps feed answers it. */
-interface DumpEntry {
+/**
+ * A dump entry as the dumps feed answers it: the entry, its id, and what its
+ * categories and author name — the runtime error, the terminated program
+ * (`IFeedEntry.terms`, in SAP's order) and the user. The entry's `author`
+ * and `category` are those values again, so they are answered once, by
+ * these names.
+ */
+interface DumpEntry extends Omit<IFeedEntry, 'terms' | 'author' | 'category'> {
   readonly dump_id: string;
-  readonly updated: string;
-  readonly title: string;
+  readonly runtime_error?: string | undefined;
+  readonly program?: string | undefined;
+  readonly user?: string | undefined;
+}
+
+/** A dumps feed entry as answered: its id, runtime error, terminated program and user beside it. */
+function dumpEntryOf(entry: IFeedEntry): DumpEntry {
+  const { terms, author: _author, category: _category, ...rest } = entry;
+  const [runtimeError, program] = terms ?? [];
+  return {
+    dump_id: dumpIdOf(entry.id),
+    ...(runtimeError === undefined ? {} : { runtime_error: runtimeError }),
+    ...(program === undefined ? {} : { program }),
+    ...(entry.author === undefined ? {} : { user: entry.author }),
+    ...rest,
+  };
 }
 
 /** A feed's heads: the feed, its count, and SAP's paging where it has more. */
 function feedHeads(shown: FeedShown): Head<LabelOf<typeof FEED_HEADS>>[] {
   const paged =
     shown.feed === 'descriptors' || shown.feed === 'variants'
-      ? { next_to: undefined, incomplete_second: undefined }
+      ? {
+          next_to: undefined,
+          incomplete_second: undefined,
+          partial: undefined,
+          route: undefined,
+        }
       : shown.answered;
   return [
+    ...(paged.partial
+      ? [{ head: 'partial' as const, value: paged.partial }]
+      : []),
     { head: 'feed' as const, value: shown.feed },
+    ...(paged.route ? [{ head: 'route' as const, value: paged.route }] : []),
     { head: 'count' as const, value: String(shown.answered.count) },
     ...(paged.next_to
       ? [{ head: 'next_to' as const, value: paged.next_to }]
@@ -842,7 +925,9 @@ async function feedOf(
   const feedType = args?.feed_type ?? 'descriptors';
 
   // A feed of a `feed_types` list answers the refusal as its own entry.
-  const refused = dumpFiltersRefusal(feedType, args);
+  const refused =
+    dumpFiltersRefusal(feedType, args) ??
+    serviceFilterRefusal(feedType, args?.service);
   if (refused !== undefined) return return_error(new Error(refused.words));
 
   let query: string | undefined;
@@ -935,10 +1020,7 @@ async function feedOf(
             feed: 'dumps',
             answered: pageOf({
               ...page,
-              entries: page.entries.map((entry) => ({
-                dump_id: dumpIdOf(entry.id),
-                ...entry,
-              })),
+              entries: page.entries.map(dumpEntryOf),
             }),
           }),
       );
@@ -968,14 +1050,20 @@ async function feedOf(
       );
     }
     case 'gateway_errors': {
+      const window = gatewayWindowOf(args);
+      const unsendable = gatewayWindowRefusal(window);
+      if (unsendable !== undefined) return return_error(new Error(unsendable));
       const errors = pagedFeeds(connection, logger);
+      let routed: RoutedGatewayErrors | undefined;
       return answer(
         { tool: 'RuntimeListFeeds', detail: detailOf(args) },
-        () =>
-          feedPages<IGatewayErrorEntry>(
+        async () => {
+          const read = await feedPages<IGatewayErrorEntry>(
             (page) =>
               errors.gatewayErrors({
                 ...base,
+                // `user` and `service` in ADT's `$query`.
+                query: gatewayQueryOf(window),
                 ...page,
                 analyse: analyseException,
               }),
@@ -989,8 +1077,20 @@ async function feedOf(
                 `${entry.transactionId ?? ''}|${entry.dateTime ?? ''}`,
               stampOf: (entry) => entry.dateTime,
             },
-          ),
-        (page) => shown({ feed: 'gateway_errors', answered: pageOf(page) }),
+          );
+          if (!read.ok) return read;
+          routed = await routeGatewayErrors(
+            context,
+            window,
+            read.getResult().value.entries,
+          );
+          return read;
+        },
+        (page) =>
+          shown({
+            feed: 'gateway_errors',
+            answered: routedPage(pageOf(page), routed),
+          }),
       );
     }
     default: {
@@ -1084,10 +1184,7 @@ async function answeredFeedPage(
             feed: 'dumps',
             answered: shown({
               ...read,
-              entries: read.entries.map((entry) => ({
-                dump_id: dumpIdOf(entry.id),
-                ...entry,
-              })),
+              entries: read.entries.map(dumpEntryOf),
             }),
           }),
       );
@@ -1105,21 +1202,78 @@ async function answeredFeedPage(
         (read: FeedPage<ISystemMessageEntry>) =>
           atLevel({ feed: 'system_messages', answered: shown(read) }),
       );
-    default:
+    default: {
+      const window = gatewayWindowOf(args);
+      const unsendable = gatewayWindowRefusal(window);
+      if (unsendable !== undefined) return return_error(new Error(unsendable));
+      let routed: RoutedGatewayErrors | undefined;
       return answer(
         { tool, detail: detailOf(args) },
-        () =>
-          atStep(step, () =>
+        async () => {
+          const read = await atStep(step, () =>
             feeds.gatewayErrors({
               ...base,
+              // `user` and `service` in ADT's `$query`.
+              query: gatewayQueryOf(window),
               ...page,
               analyse: analyseException,
             }),
-          )(),
+          )();
+          if (!read.ok) return read;
+          routed = await routeGatewayErrors(
+            context,
+            window,
+            read.getResult().value.entries,
+          );
+          return read;
+        },
         (read: FeedPage<IGatewayErrorEntry>) =>
-          atLevel({ feed: 'gateway_errors', answered: shown(read) }),
+          atLevel({
+            feed: 'gateway_errors',
+            answered: routedPage(shown(read), routed),
+          }),
       );
+    }
   }
+}
+
+/** A Gateway errors call's window: its time range and its filters. */
+function gatewayWindowOf(args: {
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
+  readonly user?: string | undefined;
+  readonly service?: string | undefined;
+}) {
+  return {
+    from: args.from,
+    to: args.to,
+    user: args.user,
+    service: args.service,
+  };
+}
+
+/**
+ * A Gateway errors page after its route: the routed errors in place of ADT's,
+ * its partial note and route first; SAP's paging only where the route is ADT.
+ */
+function routedPage(
+  page: FeedPageAnswer<IGatewayErrorEntry>,
+  routed: RoutedGatewayErrors | undefined,
+): FeedPageAnswer<IGatewayErrorEntry> {
+  if (routed === undefined) return page;
+  const { next_to, incomplete_second } = page;
+  return {
+    success: true,
+    feed_type: page.feed_type,
+    ...(routed.partial === undefined ? {} : { partial: routed.partial }),
+    route: routed.route,
+    count: routed.errors.length,
+    entries: [...routed.errors],
+    ...(routed.route === 'adt' && next_to !== undefined ? { next_to } : {}),
+    ...(routed.route === 'adt' && incomplete_second !== undefined
+      ? { incomplete_second }
+      : {}),
+  };
 }
 
 /** A request a feed's read made, waiting for its round. */
@@ -1443,7 +1597,13 @@ async function answeredRuntimeListFeeds(
   const shown = listAnswerAt(FEED_ANSWERS, levelOf(args));
   const listed = args?.feed_types;
   if (listed === undefined) {
-    if (!PAGED_FEEDS.has(String(args?.feed_type))) {
+    // The Gateway errors are one request — SAP sends them no next link
+    // (measured on premise, 2026-12-25) — and their route may read the log
+    // tables after it: sent as itself, never in a batch round.
+    if (
+      !PAGED_FEEDS.has(String(args?.feed_type)) ||
+      args?.feed_type === 'gateway_errors'
+    ) {
       return feedsOf(context, args, shown);
     }
     return withSequentialFallback<McpResult>(

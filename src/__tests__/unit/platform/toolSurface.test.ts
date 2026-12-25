@@ -379,6 +379,10 @@ describe('the MCP tool surface', () => {
           'package',
           'component',
           'feed_types',
+          // 2026-12-25: ADT's Gateway error feed serves only its newest
+          // errors; a window it does not reach is read from the log tables,
+          // filtered by the service.
+          'service',
         ],
         'high/CreateTransportTask': ['task_type'],
         // 24.0.0 (the owner, 2026-11-16): the request's own task is created
@@ -411,7 +415,17 @@ describe('the MCP tool surface', () => {
         // 24.2.0 (adt-strategies 0.28.0): the gateway error log reads an
         // error's detail by its OPID under the kind the list answers, both
         // optional — without them the tool lists, as before.
-        'system/RuntimeGetGatewayErrorLog': ['detail', 'opid', 'detail_kind'],
+        'system/RuntimeGetGatewayErrorLog': [
+          'detail',
+          'opid',
+          'detail_kind',
+          // 2026-12-25: the log tables are read by service where ADT serves
+          // only its newest errors.
+          'service',
+        ],
+        // 2026-12-25: the formatted view answers its summary and sections;
+        // `sections` names those to read, or `all`.
+        'system/RuntimeGetDumpById': ['sections'],
         // 19.0.0: one Get<Type> per type; a type with a source reads one
         // part per call, `part` (source | metadata, default source), optional.
         'high/GetClass': ['part', 'start_line', 'end_line'],

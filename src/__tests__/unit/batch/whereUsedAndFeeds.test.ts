@@ -12,6 +12,8 @@
  */
 
 import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import { authError } from '@mcp-abap-adt/auth-errors';
@@ -43,6 +45,7 @@ import {
   type SeenEnvelope,
   statusError,
 } from '../../helpers/batchEnvelope';
+import { repositoryRoot } from '../../helpers/repoRoot';
 import { schemaWords } from '../../helpers/schemaWords';
 import { withinTurns } from '../../helpers/withinTurns';
 import { checkedAnswer } from '../structuredAnswers/checkAnswer';
@@ -953,7 +956,6 @@ describe('RuntimeListFeeds', () => {
     [{ feed_type: 'dumps' }, {}],
     [{ feed_type: 'dumps', max_results: 230 }, {}],
     [{ feed_type: 'system_messages', max_results: 5 }, {}],
-    [{ feed_type: 'gateway_errors', max_results: 110 }, {}],
     [
       { feed_type: 'dumps', max_results: 3 },
       { feeds: { dumps: entries('dumps', 120, 105) } },
@@ -967,6 +969,72 @@ describe('RuntimeListFeeds', () => {
       expectSame(await bothWays(handleRuntimeListFeeds, args, model));
     });
   }
+
+  // The Gateway errors alone are sent as themselves: their route may read the
+  // log tables after the feed, never inside a batch round.
+  it('gateway_errors alone: sent as itself, the same answer as the sequential version', async () => {
+    const { a, b, batched } = await bothWays(
+      handleRuntimeListFeeds,
+      { feed_type: 'gateway_errors', max_results: 110 },
+      {},
+    );
+    assert.equal(textOf(a), textOf(b));
+    assert.equal(batched.envelopes.length, 0);
+    assert.ok(batched.directs.length > 0);
+  });
+
+  // A list with the Gateway errors runs them in the rounds: where ADT does
+  // not reach the window, the log tables' read goes out from there too.
+  it('feed_types with gateway_errors: the log tables are read where ADT does not reach the window, the answer route sql', async () => {
+    const preview = ok(
+      fs.readFileSync(
+        path.join(
+          repositoryRoot(__dirname),
+          'tests',
+          'fixtures',
+          'feeds',
+          'gateway-errorlog-hub-rows.datapreview.xml',
+        ),
+        'utf-8',
+      ),
+    );
+    const model: Model = {
+      startingWith: { 'POST /sap/bc/adt/datapreview/freestyle': preview },
+    };
+    const fake = system(model);
+    const tables = ['/IWFND/SU_ERRLOG', '/IWBEP/SU_ERRLOG'];
+    const result = await withinTurns(
+      handleRuntimeListFeeds(
+        { ...contextOn(fake), readableTables: async () => tables },
+        {
+          feed_types: ['gateway_errors', 'system_messages'],
+          // Before the oldest error the fake serves (2026-10-01).
+          from: '20260901000000',
+          to: '20261222000000',
+          service: 'ZMCP_UI',
+        },
+      ),
+      TURNS,
+    );
+    // Both tables' reads go in the rounds, after the feed's pages; nothing
+    // is sent outside an envelope.
+    assert.deepStrictEqual(
+      phasesOf(fake)
+        .flat()
+        .filter((label) => label.startsWith('POST /sap/bc/adt/datapreview')),
+      [
+        'POST /sap/bc/adt/datapreview/freestyle',
+        'POST /sap/bc/adt/datapreview/freestyle',
+      ],
+    );
+    assert.deepStrictEqual(directsOf(fake), []);
+    assert.ok(
+      phasesOf(fake)
+        .flat()
+        .some((label) => label.startsWith('feed:gateway:')),
+    );
+    assert.match(textOf(result), /route[\t :"]+sql/);
+  });
 
   it('phases: every feed’s first page, then per round the next page of every feed still paging', async () => {
     const fake = system();
@@ -1239,6 +1307,20 @@ describe('batch mode records the one-request calls only', () => {
     ['HandlerFeed', { action: 'list' }, true],
     ['HandlerFeed', { action: 'list', feed_type: 'system_messages' }, true],
     ['HandlerFeed', { action: 'view', link: 'DUMP_A' }, true],
+    // The Gateway errors with a window may read the log tables after the
+    // feed's answer: a second request, so not an entry.
+    ['HandlerFeed', { action: 'list', feed_type: 'gateway_errors' }, true],
+    [
+      'HandlerFeed',
+      { action: 'list', feed_type: 'gateway_errors', from: '20261215000000' },
+      false,
+    ],
+    [
+      'HandlerFeed',
+      { action: 'list', feed_type: 'gateway_errors', to: '20261222000000' },
+      false,
+    ],
+    ['HandlerFeed', { action: 'list', from: '20261215000000' }, true],
     ['GetWhereUsed', table('ZT_A'), false],
     ['GetWhereUsed', { objects: THREE }, false],
     ['RuntimeListFeeds', {}, false],
@@ -1247,5 +1329,21 @@ describe('batch mode records the one-request calls only', () => {
     it(format('%s %j: recorded %s', tool, args, recorded), () => {
       assert.equal(eligible(tool, args, 'http', 'compact').ok, recorded);
     });
+  }
+  for (const [args, recorded] of [
+    [{}, true],
+    [{ opid: 'OP1', detail_kind: 'hub' }, true],
+    [{ from: '20261215000000' }, false],
+    [{ to: '20261222000000' }, false],
+  ] satisfies ReadonlyArray<[Record<string, unknown>, boolean]>) {
+    it(
+      format('RuntimeGetGatewayErrorLog %j: recorded %s', args, recorded),
+      () => {
+        assert.equal(
+          eligible('RuntimeGetGatewayErrorLog', args, 'http', 'core').ok,
+          recorded,
+        );
+      },
+    );
   }
 });

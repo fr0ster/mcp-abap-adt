@@ -67,3 +67,29 @@ export function dumpFiltersRefusal(
   }
   return undefined;
 }
+
+/**
+ * The refusal of `service` on `feedType` (`undefined`: none): it filters the
+ * Gateway errors only, sent as one operand of ADT's `$query` and compared
+ * exactly in the log tables.
+ */
+export function serviceFilterRefusal(
+  feedType: string,
+  service: string | undefined,
+): { words: string; path: string } | undefined {
+  const value = service?.trim();
+  if (!value) return undefined;
+  if (feedType !== 'gateway_errors') {
+    return {
+      words: `service filters the gateway_errors feed; feed_type is ${feedType}.`,
+      path: 'service',
+    };
+  }
+  if (!isOperand(value)) {
+    return {
+      words: `service must not contain blanks, commas or parentheses: "${value}"`,
+      path: 'service',
+    };
+  }
+  return undefined;
+}

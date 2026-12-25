@@ -56,12 +56,22 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'recording',
       args: { action: 'view', link: 'PINDUMP', dump_view: 'formatted' },
-      answers: [{ status: 200, data: 'text' }],
+      answers: [
+        { status: 200, data: 'text' },
+        { status: 200, data: '<dump:dump/>' },
+      ],
+      // The formatted text and, at once, the default view for its summary.
       expected: [
         {
           method: 'GET',
           url: '/sap/bc/adt/runtime/dump/PINDUMP/formatted',
           headers: { Accept: 'text/plain' },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/runtime/dump/PINDUMP',
+          headers: { Accept: 'application/vnd.sap.adt.runtime.dump.v1+xml' },
           body: undefined,
         },
       ],
@@ -223,12 +233,22 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'recording',
       args: { action: 'view', link: 'PINDUMP', dump_view: 'formatted' },
-      answers: [{ status: 200, data: 'text' }],
+      answers: [
+        { status: 200, data: 'text' },
+        { status: 200, data: '<dump:dump/>' },
+      ],
+      // The formatted text and, at once, the default view for its summary.
       expected: [
         {
           method: 'GET',
           url: '/sap/bc/adt/runtime/dump/PINDUMP/formatted',
           headers: { Accept: 'text/plain' },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/runtime/dump/PINDUMP',
+          headers: { Accept: 'application/vnd.sap.adt.runtime.dump.v1+xml' },
           body: undefined,
         },
       ],

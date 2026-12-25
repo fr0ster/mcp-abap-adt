@@ -53,6 +53,15 @@ export interface IFeedEntry {
   content: string;
   author?: string | undefined;
   category?: string | undefined;
+  /**
+   * Every `atom:category`'s `term`, in document order. A dumps feed entry
+   * carries two, in this order (`CL_RABAX_ADT_RES_DUMPS`, local class
+   * `lcl_feed_mapper`, l. 1610-1627 on premise): the runtime error
+   * (`get_errid`) and the terminated program (`get_abap_sourceinfo`); their
+   * labels are text symbols, so the order is what tells them apart (measured
+   * on premise, 2026-12-25: 100 of 100 entries carried both).
+   */
+  terms?: readonly string[] | undefined;
 }
 
 export interface IFeedDescriptor {
@@ -195,6 +204,14 @@ export interface IGatewayErrorEntry {
    * recorded). The error's own document leaves it out, like `httpStatus`.
    */
   messageCode?: string | undefined;
+  /**
+   * The service's name, from the log table's `SERVICE_NAME` — set only on an
+   * error read from `/IWFND/SU_ERRLOG` or `/IWBEP/SU_ERRLOG`
+   * (`gatewayErrorRoute.ts`); a feed entry leaves it out.
+   */
+  serviceName?: string | undefined;
+  /** The program the error was raised in, from the log table's `SOURCE_PROGRAM`; like `serviceName`. */
+  sourceProgram?: string | undefined;
 }
 
 /**
@@ -357,7 +374,17 @@ function parseAtomFeed(xml: string): IFeedEntry[] {
     content: elementText(field(entry, 'content')),
     author: authorName(entry),
     category: categoryTerm(entry),
+    terms: categoryTerms(entry),
   }));
+}
+
+/** The `term` of every `category` that is an element, in document order. */
+function categoryTerms(entry: unknown): string[] {
+  return listOf(field(entry, 'category')).flatMap((category) => {
+    if (!isElement(category)) return [];
+    const term = leafText(field(category, '@_term'));
+    return term === undefined ? [] : [term];
+  });
 }
 
 /**

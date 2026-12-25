@@ -1501,7 +1501,7 @@ describe('the acceptor refuses what the declared listing does not write', () => 
     );
     assert.ok(list !== undefined);
     const dumps = (feed: string) =>
-      `# feed ${feed}\n# count 1\ndump_id\tupdated\ttitle\nID1\t2026-11-22T10:00:00Z\tX`;
+      `# feed ${feed}\n# count 1\ndump_id\tupdated\truntime_error\tprogram\tuser\ttitle\nID1\t2026-11-22T10:00:00Z\tE\tP\tU\tX`;
     assert.ok(new Acceptor(dumps('dumps')).accepts(list.listing));
     assert.equal(
       new Acceptor(dumps('descriptors')).accepts(list.listing),

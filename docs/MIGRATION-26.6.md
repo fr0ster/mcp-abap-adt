@@ -472,6 +472,20 @@ The Gateway errors' list — `HandlerFeed` `list` with `feed_type: "gateway_erro
 its exceptions, else its error context's `HTTP_CODE`; empty when absent), `messageCode` (its message class and
 number, the error context's `MESSAGE_CODE`, empty when absent), `shortText`, `link`. The `opid` and `detail_kind` columns are gone from those rows; read an error by its `link` (core:
 `error_url`), or ask `detail: "full"` for every field of each entry. `raw` is SAP's feed document as it came.
+SAP's Gateway errors feed serves only its newest errors and ignores `from` and `to`; a window it does not reach is
+read from `/IWFND/SU_ERRLOG` and `/IWBEP/SU_ERRLOG` where the table lists allow them (`# route sql`, the rows with two
+more columns, `service` and `program`); otherwise the answer opens with `# partial`. `service` filters by the
+service's technical name.
+
+A dumps row answers `dump_id`, `updated`, `runtime_error`, `program` (the terminated program), `user` and `title`.
+The dumps entries at `medium` and `full` (`RuntimeListFeeds`, `HandlerFeed` `list`) changed keys: `author` is now
+`user` and `category` is now `runtime_error` — the same values, the old keys gone — and `program` is new (the
+feed's second category). A consumer that read `author` or `category` of a dumps entry reads `user` and
+`runtime_error` instead; the list of every category term is not answered. The other feeds' entries keep `author`
+and `category`.
+A dump's `formatted` view (`RuntimeGetDumpById` `view`, `HandlerFeed` `dump_view`) answers the dump's summary and the
+list of its sections, the text left out and said so first; `sections` (`dump_sections`) gives their indexes, or `all`
+for the whole text as before.
 
 An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
 file) stops the start, and the message gives the new entry. So does a prefix that covered the old names alone, such as

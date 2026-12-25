@@ -6,17 +6,24 @@
  */
 
 import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod';
+import {
+  TOOL_DEFINITION as GATEWAY_TOOL,
+  handleRuntimeGetGatewayErrorLog,
+} from '../../../../handlers/system/readonly/handleRuntimeGetGatewayErrorLog';
 import type { IAccessChecks } from '../../../../lib/access/accessChecks';
 import { resetProcessLatchForTests } from '../../../../lib/activeTools';
 import { ServerRefusal } from '../../../../lib/auth/serverRefusal';
 import { noopLogger } from '../../../../lib/handlerLogger';
 import { HighLevelHandlersGroup } from '../../../../lib/handlers/groups/HighLevelHandlersGroup';
+import { SystemHandlersGroup } from '../../../../lib/handlers/groups/SystemHandlersGroup';
 import { HandlerExporter } from '../../../../lib/handlers/HandlerExporter';
 import { defineTool } from '../../../../lib/handlers/interfaces';
 import { runWithRequestSignal } from '../../../../lib/requestSignal';
@@ -33,6 +40,8 @@ import {
   answerEnvelope,
   projectedAnswer,
 } from '../../../../lib/structuredAnswers';
+import { declareSystemKind } from '../../../../lib/systemKind';
+import { repositoryRoot } from '../../../helpers/repoRoot';
 import { TestMcpServer } from '../../../helpers/TestMcpServer';
 import {
   type FakeConnection,
@@ -319,4 +328,105 @@ describe('structured library answers reach script IPC on every channel', () => {
       }
     });
   }
+});
+
+describe('a script call of a tool with optional tables reads them where the table lists allow', () => {
+  // The Gateway log's call from a script, on a system whose ADT does not
+  // reach the window: its context carries the table question, so the
+  // errors come from the log tables (route sql) on every channel. The
+  // handler is the shipped one, its connection a fake answering by URL.
+  const feed = fs.readFileSync(
+    path.join(
+      repositoryRoot(__dirname),
+      'tests',
+      'fixtures',
+      'feeds',
+      'gateway-errors-onprem.atom.xml',
+    ),
+    'utf-8',
+  );
+  const rows = fs.readFileSync(
+    path.join(
+      repositoryRoot(__dirname),
+      'tests',
+      'fixtures',
+      'feeds',
+      'gateway-errorlog-hub-rows.datapreview.xml',
+    ),
+    'utf-8',
+  );
+  const answering = () => {
+    const connection = {
+      async connect() {},
+      async getBaseUrl() {
+        return 'https://example.com';
+      },
+      getSessionId() {
+        return null;
+      },
+      setSessionType() {},
+      getSessionType() {
+        return 'stateless';
+      },
+      async makeAdtRequest(options: { url: string; data?: unknown }) {
+        const url = String(options.url);
+        const data = url.startsWith('/sap/bc/adt/gw/errorlog')
+          ? feed
+          : String(options.data).includes('FROM /IWFND/SU_ERRLOG')
+            ? rows
+            : '<?xml version="1.0" encoding="utf-8"?><dataPreview:tableData xmlns:dataPreview="http://www.sap.com/adt/dataPreview"><dataPreview:totalRows>0</dataPreview:totalRows></dataPreview:tableData>';
+        return { status: 200, statusText: 'OK', headers: {}, data };
+      },
+    };
+    declareSystemKind(connection, 'onprem');
+    return connection;
+  };
+
+  it('route sql on every channel', async (t) => {
+    const original = SystemHandlersGroup.prototype.getHandlers;
+    t.mock.method(
+      SystemHandlersGroup.prototype,
+      'getHandlers',
+      function (this: SystemHandlersGroup) {
+        return original
+          .call(this)
+          .map((entry) =>
+            entry.toolDefinition.name === GATEWAY_TOOL.name
+              ? defineTool(GATEWAY_TOOL, (context, args) =>
+                  handleRuntimeGetGatewayErrorLog(
+                    { ...context, connection: answering() as never },
+                    args,
+                  ),
+                )
+              : entry,
+          );
+      },
+    );
+    for (const p of PATHS) {
+      const s = stand({ runner: realRunner() });
+      const finished = new Promise<void>((resolve) => {
+        const finish = s.store.finish.bind(s.store);
+        s.store.finish = (key, handle, answer) => {
+          const kept = finish(key, handle, answer);
+          resolve();
+          return kept;
+        };
+      });
+      const on = await channel(p, s, { tools: defaultScriptTools() });
+      try {
+        const started = await on.tool('RunScript', {
+          script:
+            'return await mcp.call("RuntimeGetGatewayErrorLog", { from: "20261215000000", to: "20261222000000", service: "ZMCP_UI", detail: "full" });',
+        });
+        assert.ok('document' in started, `${p}: ${JSON.stringify(started)}`);
+        await finished;
+        const result = await runOf(on, String(started.document.handle));
+        assert.equal(result.state, 'finished', JSON.stringify(result));
+        const text = JSON.stringify(result.result);
+        assert.match(text, /\\"route\\":\\"sql\\"/, `${p}: ${text}`);
+      } finally {
+        await on.close();
+      }
+    }
+  });
 });

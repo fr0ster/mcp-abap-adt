@@ -5358,7 +5358,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         objects: ['class', 'program', 'log'],
         advice: [
           {
-            text: 'Serves short dumps, system messages and SAP Gateway errors: filter by user and time to keep the page small.',
+            text: 'Serves short dumps, system messages and SAP Gateway errors: filter by user and time to keep the page small. A dump row names its runtime error, terminated program and user. The Gateway errors feed serves only its newest errors: give `from` to read further back, from the error log tables where the table lists allow them (`# route sql`); else the answer says first it is partial. `RuntimeGetDumpById` view `formatted` answers the summary and the list of sections unless `sections` names some.',
           },
         ],
       },
@@ -13303,7 +13303,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         objects: ['class', 'program', 'log'],
         advice: [
           {
-            text: 'Serves short dumps, system messages and SAP Gateway errors: filter by user, object and time to keep the page small. `view` reads one dump or Gateway error by the link of its list entry.',
+            text: 'Serves short dumps, system messages and SAP Gateway errors: filter by user, object and time to keep the page small. A dump row names its runtime error, terminated program and user. The Gateway errors feed serves only its newest errors: give `from` to read further back, from the error log tables where the table lists allow them (`# route sql`); else the answer says first it is partial. `view` reads one dump or Gateway error by the link of its list entry; `dump_view` `formatted` answers the summary and the list of sections unless `dump_sections` names some.',
           },
         ],
         call: "mcp.call('HandlerFeed', { action: 'list' })",

@@ -80,9 +80,8 @@ import { stated, withInCallSchema } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import type { AnswerObject, JsonValue } from '../../../lib/json';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
-import { linesOf } from '../../../lib/plainText';
 import { analyseException } from '../../../lib/readings';
-import { includeNameOf } from '../../../lib/strategies/abapIncludeStatement';
+import { includeStatementsOf } from '../../../lib/strategies/abapIncludeStatement';
 import {
   ASSEMBLED_DETAIL_SHAPE,
   levelOf,
@@ -414,21 +413,7 @@ function resolveParent(
   return { kind, name };
 }
 
-/**
- * The includes a piece of ABAP source names, in order, each once — read line
- * by line (`includeNameOf`; CR LF, LF and a lone CR end a line). A full-line
- * comment (`*`) and a trailing one (`"`) are not code; `INCLUDE STRUCTURE`
- * and `INCLUDE TYPE` embed a type, not a program include.
- */
-export function includeStatementsOf(source: string): string[] {
-  const found: string[] = [];
-  for (const line of linesOf(source)) {
-    const name = includeNameOf(line);
-    if (name === undefined || name === 'STRUCTURE' || name === 'TYPE') continue;
-    if (!found.includes(name)) found.push(name);
-  }
-  return found;
-}
+export { includeStatementsOf };
 
 /** A source's or metadata's read, as this tool sends it: a verbatim reading. */
 type SourceAnswer = IAdtResponse<AdtReading<string>, IAdtError>;

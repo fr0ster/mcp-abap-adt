@@ -154,6 +154,58 @@ describe('SearchSource and an object SAP lists without a name', () => {
   });
 });
 
+describe('SearchSource: what makes an answer partial comes first', () => {
+  it('keys unread, incomplete, not_loaded, truncated, scanned, results in that order', async () => {
+    const result = await runSearchSource(
+      {
+        lineMatch: substringLineMatch,
+        sapAnswers: skipSapAnswers,
+        fetchPackageContents: async (name) =>
+          listing(name, [
+            {
+              name: 'not loaded by SAP',
+              type: 'CLAS/OC',
+              packageName: 'ZPKG',
+              isPackage: false,
+              notLoaded: true,
+            },
+            {
+              name: '',
+              type: 'PROG/P',
+              packageName: 'ZPKG',
+              isPackage: false,
+              uri: '/sap/bc/adt/programs/programs/znameless',
+            },
+            {
+              name: 'ZPROG',
+              type: 'PROG/P',
+              packageName: 'ZPKG',
+              isPackage: false,
+            },
+            {
+              name: 'ZGONE',
+              type: 'PROG/P',
+              packageName: 'ZPKG',
+              isPackage: false,
+            },
+          ]),
+        sourceReader: sourcesFrom({ 'PROG:ZPROG': 'hit' }),
+        resolvePackages: exactPackages,
+      },
+      { query: 'hit', packages: ['ZPKG'], answer: 'lines' },
+    );
+    assert.deepStrictEqual(Object.keys(result), [
+      'unread',
+      'incomplete',
+      'not_loaded',
+      'truncated',
+      'scanned',
+      'results',
+    ]);
+    assert.equal(result.truncated.by_unread, true);
+  });
+});
+
 describe('SearchSource terse with no hit: the header of the level asked', () => {
   const nothing = {
     results: [],

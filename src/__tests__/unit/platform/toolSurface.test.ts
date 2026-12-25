@@ -239,6 +239,12 @@ describe('the MCP tool surface', () => {
             'objects',
           ],
         },
+        // 26.6.0 (2026-12-25): the objects to search beside the packages,
+        // exactly one of them given, so packages stops being required.
+        'search/SearchSource': {
+          relaxed: ['packages'],
+          added: ['objects'],
+        },
       };
       const listed = LIST_ARGUMENTS[tool];
       const listRelaxed = (p: string) =>

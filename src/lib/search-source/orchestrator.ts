@@ -27,6 +27,8 @@ import {
   enumerateScanTargets,
   type IncompleteTarget,
   type NotLoadedNode,
+  type ObjectTarget,
+  objectTargets,
   type PackageContentsFetcher,
   SCAN_OBJECT_TYPES,
   type ScanCode,
@@ -59,16 +61,27 @@ import {
   readingOnce,
   readSourcesInPhase,
   readSourceUnits,
+  type SkippedSource,
   type SourceUnit,
   type SourceVersion,
   sourceReadKey,
 } from './sourceReader';
 
+/** The scan types whose sources are ABAP, statements ending at a period. */
+const ABAP_SOURCE_TYPES: ReadonlySet<ScanObjectType> = new Set<ScanObjectType>([
+  'PROG',
+  'FUGR',
+  'CLAS',
+  'INTF',
+]);
 export interface OrchestratorInput {
   query: string;
   query2?: string | undefined;
   exclude?: string[] | undefined;
-  packages: string[];
+  /** The packages walked for their objects; give this or `objects`. */
+  packages?: string[] | undefined;
+  /** The objects searched, each with its includes; give this or `packages`. */
+  objects?: readonly ObjectTarget[] | undefined;
   include_subpackages?: boolean | undefined;
   object_filter?: string | undefined;
   object_types?: readonly ScanObjectType[] | undefined;
@@ -189,11 +202,15 @@ export interface OrchestratorResult {
     by_object_cap: boolean;
     /** Present when `max_hits` was given: hits were omitted, or sources left unread. */
     by_max_hits?: boolean;
+    /** Present when a source could not be read (`unread`): the answer is not whole. */
+    by_unread?: true;
   };
   /** Present when a scanned package has a type node SAP could not load: its objects were not scanned. */
   not_loaded?: NotLoadedNode[];
   /** Present when SAP listed a target without a name: it was not scanned. */
   incomplete?: IncompleteTarget[];
+  /** Present when a source could not be read: it was skipped, not searched (DO17). */
+  unread?: SkippedSource[];
 }
 
 export interface OrchestratorDeps {
@@ -289,9 +306,37 @@ function checkInput(input: OrchestratorInput): void {
   if (!input.query || input.query.length === 0) {
     throw new Error('query must be a non-empty string');
   }
-  if (!input.packages || input.packages.length === 0) {
-    throw new Error('packages must contain at least one entry');
+  const objects = input.objects?.length ?? 0;
+  const packages = input.packages?.length ?? 0;
+  if ((objects === 0) === (packages === 0)) {
+    throw new Error(
+      'give packages or objects: exactly one, with at least one entry',
+    );
   }
+}
+
+/** The scan's targets: the objects asked, or those the packages list. */
+async function targetsOf(
+  input: OrchestratorInput,
+  resolvedPackages: string[],
+  fetchPackageContents: PackageContentsFetcher,
+): Promise<{
+  targets: EnumeratedObject[];
+  notLoaded?: NotLoadedNode[];
+  incomplete?: IncompleteTarget[];
+}> {
+  if (input.objects !== undefined) {
+    return { targets: objectTargets(input.objects) };
+  }
+  if (resolvedPackages.length === 0) return { targets: [] };
+  const enumerateInput: EnumerateInput = {
+    packages: resolvedPackages,
+    include_subpackages:
+      input.include_subpackages ?? DEFAULTS.include_subpackages,
+    object_filter: input.object_filter,
+    object_types: input.object_types ?? DEFAULTS.object_types,
+  };
+  return enumerateScanTargets(fetchPackageContents, enumerateInput);
 }
 
 /**
@@ -319,20 +364,18 @@ export async function runSearchSource(
   let targetsStarted = 0;
   const version = input.version ?? DEFAULTS.version;
 
-  const resolution = await deps.resolvePackages(input.packages);
-  const resolvedPackages = resolution.packages;
-  const enumerateInput: EnumerateInput = {
-    packages: resolvedPackages,
-    include_subpackages:
-      input.include_subpackages ?? DEFAULTS.include_subpackages,
-    object_filter: input.object_filter,
-    object_types: input.object_types ?? DEFAULTS.object_types,
-  };
-  const enumerated =
-    resolvedPackages.length === 0
-      ? { targets: [] }
-      : await enumerateScanTargets(deps.fetchPackageContents, enumerateInput);
+  const resolution =
+    input.packages === undefined
+      ? { packages: [] }
+      : await deps.resolvePackages(input.packages);
+  const enumerated = await targetsOf(
+    input,
+    resolution.packages,
+    deps.fetchPackageContents,
+  );
   const targets = enumerated.targets;
+  // The sources skipped, each once per object, in the order met.
+  const unread = new Map<string, SkippedSource>();
 
   // Every source read, once however many objects name it (DO17: the
   // counters count the work done).
@@ -426,6 +469,14 @@ export async function runSearchSource(
         target,
         version,
         deps.sapAnswers,
+        (skipped) => {
+          // Each object that failed on a source is named: an include two
+          // named programs share is named for both.
+          unread.set(
+            `${skipped.object_type} ${skipped.object_name} ${skipped.uri}`,
+            skipped,
+          );
+        },
       )) {
         // A program include an earlier target answers: nothing here — no
         // hit, no count, no room of `max_hits` (the read was the call's one).
@@ -447,6 +498,7 @@ export async function runSearchSource(
           query2: input.query2,
           exclude: input.exclude,
           exclude_comments: input.exclude_comments,
+          abap_statements: ABAP_SOURCE_TYPES.has(target.object_type),
         };
         // A given limit caps the hits answered, never the reads. Past it a
         // source is only probed for a hit, which marks the cap.
@@ -519,23 +571,27 @@ export async function runSearchSource(
     return a.line - b.line;
   });
 
+  // What makes the answer partial comes first: the sources not read, the
+  // targets not searched, then the counters and the hits.
   const result: OrchestratorResult = {
-    results: answeredAs(input.answer ?? 'snippets', hits),
+    ...(unread.size > 0 ? { unread: [...unread.values()] } : {}),
+    ...(enumerated.incomplete !== undefined
+      ? { incomplete: enumerated.incomplete }
+      : {}),
+    ...(enumerated.notLoaded !== undefined
+      ? { not_loaded: enumerated.notLoaded }
+      : {}),
+    truncated: {
+      by_object_cap: truncatedByObjectCap,
+      ...(maxTotal === undefined ? {} : { by_max_hits: stoppedWithMore }),
+      ...(unread.size > 0 ? { by_unread: true as const } : {}),
+    },
     scanned: {
       objects: objectsRead,
       sources: sourcesRead.size,
       objects_with_hits: objectsWithHits,
     },
-    truncated:
-      maxTotal === undefined
-        ? { by_object_cap: truncatedByObjectCap }
-        : { by_object_cap: truncatedByObjectCap, by_max_hits: stoppedWithMore },
-    ...(enumerated.notLoaded !== undefined
-      ? { not_loaded: enumerated.notLoaded }
-      : {}),
-    ...(enumerated.incomplete !== undefined
-      ? { incomplete: enumerated.incomplete }
-      : {}),
+    results: answeredAs(input.answer ?? 'snippets', hits),
   };
   return result;
 }
@@ -591,16 +647,18 @@ async function runSearchSourceInPhases(
   // (1) The quickSearch of every package mask, a phase per round: each run
   // of the resolver names the next round of every mask not resolved yet; the
   // phases repeat until a run asks nothing — every mask resolved or refused.
+  // Objects asked walk no package: no phase before the reads.
   const searches = new Map<string, PhaseResult<string[]>>();
-  let resolution: ResolvedPackages;
-  for (;;) {
+  let resolution: ResolvedPackages = { packages: [] };
+  const masks = input.packages ?? [];
+  while (masks.length > 0) {
     const askedSearches: SearchObjectsArgs[] = [];
     resolution = await resolvePackagePatterns(
       {
         searchObjects: answeredSearch(searches, askedSearches),
         sapAnswers,
       },
-      input.packages,
+      masks,
     );
     if (askedSearches.length === 0) break;
     const answered = await searchPackagesInPhase(ctx, askedSearches);
@@ -649,17 +707,7 @@ async function runSearchSourceInPhases(
     if (!answer.ok) throw answer.error;
     return assembleList(packageName, answer.value);
   };
-  const enumerateInput: EnumerateInput = {
-    packages: resolved,
-    include_subpackages:
-      input.include_subpackages ?? DEFAULTS.include_subpackages,
-    object_filter: input.object_filter,
-    object_types: input.object_types ?? DEFAULTS.object_types,
-  };
-  const enumerated =
-    resolved.length === 0
-      ? { targets: [] }
-      : await enumerateScanTargets(fetchPackageContents, enumerateInput);
+  const enumerated = await targetsOf(input, resolved, fetchPackageContents);
   // Every target: the final scan below (`runSearchSource`) reads the same
   // ones, so the reads sent here are the reads it answers from.
   const targets = enumerated.targets;

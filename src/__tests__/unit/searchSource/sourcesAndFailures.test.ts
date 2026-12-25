@@ -919,10 +919,10 @@ describe('SearchSource: the description is functional', () => {
     });
   }
 
-  it('describes locating text of unknown whereabouts and tells the mask syntax in the packages parameter', () => {
+  it('describes searching the objects named or packages, and tells the mask syntax in the packages parameter', () => {
     assert.ok(
       description.includes(
-        'Searches the ABAP source of packages (DEVC) for a text, for when it is not known in which object, include (PROG) or unit the text is.',
+        'Searches ABAP source for a text: in the objects you name (a program (PROG) with its includes (PROG), a function group (FUGR), a class (CLAS)), or in packages (DEVC) when the object is unknown.',
       ),
       description,
     );
@@ -1256,6 +1256,7 @@ describe('D23b: the line match is a strategy (DO14)', () => {
             exclude: ['dropped'],
             exclude_comments: true,
             max_hits: 7,
+            abap_statements: true,
           },
         },
       ]);
@@ -1299,6 +1300,7 @@ describe('D23b: the line match is a strategy (DO14)', () => {
         exclude: ['dropped'],
         exclude_comments: true,
         max_hits: 7,
+        abap_statements: true,
       });
       assert.deepStrictEqual(
         result.results.map((h) => ('snippet' in h ? h.snippet : '')),

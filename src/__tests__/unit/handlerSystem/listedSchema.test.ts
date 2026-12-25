@@ -59,16 +59,19 @@ describe('the listed schema declares each action’s arguments once', () => {
             ? full.variants[variant].inputSchema
             : full.inputSchema;
         // An ATC run's objects have a shape of their own beside where_used's:
-        // they are given as atc_objects; a search's several types beside the
-        // scan's, given as search_object_types.
+        // they are given as atc_objects, and a source search's as
+        // source_objects; a search's several types beside the scan's, given
+        // as search_object_types.
         const fullProperties = Object.fromEntries(
           Object.entries(propertiesOf(listedJson(fullSchema))).map(
             ([name, node]) => [
               action === 'atc_run' && name === 'objects'
                 ? 'atc_objects'
-                : action === 'search_object' && name === 'object_types'
-                  ? 'search_object_types'
-                  : name,
+                : action === 'search_source' && name === 'objects'
+                  ? 'source_objects'
+                  : action === 'search_object' && name === 'object_types'
+                    ? 'search_object_types'
+                    : name,
               node,
             ],
           ),
@@ -164,7 +167,7 @@ describe('the description', () => {
   it('starts with what it reads, marked read-only', () => {
     assert.equal(
       TOOL_DEFINITION.description.startsWith(
-        '[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, ',
+        '[read-only] Searches ABAP source for text in the objects named, a program (PROG) with its includes (PROG), or in packages (DEVC) when its object is unknown, ',
       ),
       true,
     );
@@ -198,6 +201,25 @@ const REFUSED: ReadonlyArray<readonly [string, ToolArgs, string]> = [
     'atc_results age_min "1"',
     { action: 'atc_results', created_by: '*', age_min: '1' },
     'age_min',
+  ],
+  [
+    "search_source objects (where-used's argument)",
+    {
+      action: 'search_source',
+      query: 'AUTHORITY-CHECK',
+      objects: [{ object_type: 'PROG/P', object_name: 'ZREP' }],
+    },
+    'objects',
+  ],
+  [
+    "where_used source_objects (the source search's argument)",
+    {
+      action: 'where_used',
+      object_name: 'ZCL_A',
+      object_type: 'class',
+      source_objects: [{ object_type: 'PROG/P', object_name: 'ZREP' }],
+    },
+    'source_objects',
   ],
   [
     'search_source query ""',

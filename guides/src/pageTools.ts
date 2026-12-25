@@ -47,6 +47,12 @@ export const WHERE_USED = tool('GetWhereUsed', 'HandlerSystem', 'where_used');
 export const USAGE_LINES = {
   tool: { ...WHERE_USED.tool, compactProperty: 'object_identifiers' },
 } as const;
+/** A source search; with `objects`, in the objects named and their includes. */
+export const SEARCH_SOURCE = tool(
+  'SearchSource',
+  'HandlerSystem',
+  'search_source',
+);
 export const SEARCH_OBJECT = tool(
   'SearchObject',
   'HandlerSystem',

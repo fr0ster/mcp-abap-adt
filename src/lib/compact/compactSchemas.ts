@@ -69,6 +69,7 @@ import {
 } from '../longTools';
 import { MASTER_LANGUAGE_DESCRIPTION } from '../masterLanguage';
 import { ANSWER_LEVELS } from '../search-source/answerLevel';
+import { SEARCH_SOURCE_OBJECT } from '../search-source/objectsField';
 import { SCAN_OBJECT_TYPES } from '../search-source/packageEnumerator';
 import { SEARCH_TYPE_DESCRIPTION } from '../searchTypes';
 import { DETAIL_SHAPE, DETAIL_WORDS } from '../strategies/detail';
@@ -3425,7 +3426,7 @@ function said<A extends string>(
 /** Each action as `action` lists it. */
 const ACTION_WORDS: Readonly<Record<SystemAction, string>> = {
   search_source:
-    'search_source (ABAP source text in packages when its location is unknown)',
+    'search_source (ABAP source text in the objects named, a program with its includes, or in packages when its location is unknown)',
   search_object: 'search_object (objects by name or mask)',
   where_used: 'where_used (the objects that use an object)',
   package_tree: 'package_tree (a package tree)',
@@ -3523,7 +3524,7 @@ function systemProperties(
       .describe(
         said(actions, {
           search_source:
-            'packages to scan, each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.',
+            'packages to scan (give this or source_objects), each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.',
         }),
       ),
     include_subpackages: z
@@ -3564,6 +3565,19 @@ function systemProperties(
         said(actions, {
           search_object:
             'several types at once, each one object_type takes: one search per type, the objects found answered together; give this or object_type.',
+        }),
+      ),
+    // SearchSource's objects have a shape of their own beside where_used's,
+    // so they are given as source_objects and handed on as the objects that
+    // tool reads.
+    source_objects: z
+      .array(SEARCH_SOURCE_OBJECT)
+      .min(1)
+      .optional()
+      .describe(
+        said(actions, {
+          search_source:
+            'the objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its modules and includes; a class with its local includes; any other with its source. Each hit names its include or part. Not with include_subpackages, object_filter or object_types.',
         }),
       ),
     exclude_comments: z
@@ -3889,6 +3903,7 @@ export const COMPACT_SYSTEM_TAKES = takesOf<SystemProperty, SystemAction>()({
       'query2',
       'exclude',
       'packages',
+      'source_objects',
       'include_subpackages',
       'object_filter',
       'object_types',
@@ -4031,7 +4046,9 @@ function actionTargetRule(variant: ProjectionVariant | undefined) {
             ? ['atc_objects', ...issue.path.slice(1)]
             : action === 'search_object' && issue.path[0] === 'object_types'
               ? ['search_object_types', ...issue.path.slice(1)]
-              : issue.path,
+              : action === 'search_source' && issue.path[0] === 'objects'
+                ? ['source_objects', ...issue.path.slice(1)]
+                : issue.path,
       });
     }
   };
@@ -4044,8 +4061,9 @@ const ATC_RUN_ARGUMENTS: readonly string[] = [
 ];
 
 /**
- * The arguments an ATC run or its status read cannot use, and those of
- * theirs given to another action, each with the words refusing it. A
+ * The arguments an ATC run or its status read cannot use, those of theirs
+ * given to another action, and a source search's or where-used's objects
+ * given to the other action, each with the words refusing it. A
  * `false` asks for nothing, and neither answers at more than one level, so
  * `detail` terse passes.
  */
@@ -4063,7 +4081,14 @@ function misplacedAtcArguments(
     if (value === undefined || value === false || taken.includes(name)) {
       continue;
     }
-    if (!runs && !ATC_RUN_ARGUMENTS.includes(name)) continue;
+    // A source search's objects and where-used's have shapes of their own:
+    // each is refused where the other is meant, never handed on silently.
+    const crossedObjects =
+      (action === 'search_source' && name === 'objects') ||
+      (action !== 'search_source' && name === 'source_objects');
+    if (!runs && !crossedObjects && !ATC_RUN_ARGUMENTS.includes(name)) {
+      continue;
+    }
     if (name === 'detail') {
       if (value === 'terse') continue;
       misplaced.push([name, `action ${action} answers at detail terse alone`]);
@@ -4072,7 +4097,9 @@ function misplacedAtcArguments(
     const instead =
       action === 'atc_run' && name === 'objects'
         ? ': its objects are given as atc_objects'
-        : '';
+        : action === 'search_source' && name === 'objects'
+          ? ': its objects are given as source_objects'
+          : '';
     misplaced.push([
       name,
       `${name} is not an argument of action ${action}${instead}`,
@@ -4086,7 +4113,8 @@ function misplacedAtcArguments(
  * a shape of their own, so they are given as `atc_objects` and handed on as
  * the `objects` that tool reads; a search's several types are given as
  * `search_object_types` and handed on as the `object_types` SearchObject
- * reads.
+ * reads; a source search's objects are given as `source_objects` and handed
+ * on as the `objects` SearchSource reads.
  */
 export function systemTargetArgs(
   args: ToolArgs & { readonly action: SystemAction },
@@ -4096,9 +4124,13 @@ export function systemTargetArgs(
     background: _background,
     atc_objects,
     search_object_types,
+    source_objects,
     ...given
   } = args;
   if (action === 'atc_run') return { ...given, objects: atc_objects };
+  if (action === 'search_source' && source_objects !== undefined) {
+    return { ...given, objects: source_objects };
+  }
   if (action === 'search_object' && search_object_types !== undefined) {
     return { ...given, object_types: search_object_types };
   }
@@ -4108,7 +4140,7 @@ export function systemTargetArgs(
 /** What each read gives, in the purpose's words. */
 const SYSTEM_PAIRS: Readonly<Record<SystemAction, string>> = {
   search_source:
-    'searches ABAP source in packages for text whose object, include or unit is unknown',
+    'searches ABAP source for text in the objects named, a program with its includes, or in packages when its object is unknown',
   search_object: 'finds repository objects by name',
   where_used: 'finds where a repository object is used',
   package_tree: 'reads a package with its subpackages and their objects',

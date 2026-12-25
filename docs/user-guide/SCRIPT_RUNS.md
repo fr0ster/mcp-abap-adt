@@ -37,7 +37,7 @@ sets. Call them from an MCP client or through `mcp.call` in a script.
 |---|---|---|
 | `WriteResource` | `text`, optional `kind`, `mime_type`, `scope` and `description` | `uri`, `kind`, `scope` and `bytes` |
 | `WriteScript` (new in 26.5.8) | `script`, optional `description` and, where the store takes a script in more than one, `scope` | The same fields as `WriteResource`, `kind` `script`: a QuickJS script saved for `RunScript` (`HandlerScriptRun`) to run by its `uri` as `script_uri` |
-| `ReadResource` | `uri` | `uri`, `description` (when the resource has one), `kind`, `scope`, `mime_type`, `bytes` and the original `text` |
+| `ReadResource` | `uri`; optional `outline`, or `path`, `where`, `from` and `to` (since 26.6.0, [a part of a resource](#a-part-of-a-resource)) | `uri`, `description` (when the resource has one), `kind`, `scope`, `mime_type`, `bytes` and the original `text`; with `outline`, `outline` instead of `text`; with a part, `selected` and the part instead of `text` |
 | `ListResources` (new in 26.5.1) | optional `query` (since 26.6.0) | `{ resources: [...] }`: `uri`, `description`, `kind`, `scope` and `bytes` of every resource you can reach (`description` when it has one), those matching `query` when given |
 | `DiscardResource` (new in 26.5.1) | `uri` | `{ discarded: uri }` |
 
@@ -57,6 +57,40 @@ text (below). `ListResources` answers every resource with its description; to re
 entry in the listing and pass its `uri` to `ReadResource` — there is no read by description. Since
 26.6.0, `mime_type` is not in the listing, and a write's answer carries neither `mime_type` nor the
 description; `ReadResource` answers both, and the listing the description.
+
+### A part of a resource
+
+`ReadResource` with `uri` alone answers the whole text, as before. A resource a script stored is often
+larger than what a question needs (a facts table of every message when a few units matter, an excerpt
+text of every object), so the read also takes:
+
+- `outline: true` (alone): `outline` instead of `text`. Of a JSON resource (`mime_type`
+  `application/json` or `…+json`, its text JSON): its `type` and `bytes`, and for an object each
+  member's `key`, `type`, `bytes`, a list's `items` and the `fields` its items carry, an object's
+  `keys`. Of a text: `type` `text`, `bytes`, `lines`, and `headings` — each line that starts with
+  `# `: its `line`, the section's last line `to` (the line before the next heading, the last at the
+  text's end) and its `lines`, so a section is read by `from`/`to` and chosen by its size — when there
+  are any. The outline is one level deep and is read alone (not with `path`): the fields of a list
+  nested deeper are seen by reading one of its items, `path` to the list with `from: 1, to: 1`.
+- `path` (JSON): the member to answer, keys and a list item's place from 0 in order (`["rows"]`,
+  `["rows", "3"]`).
+- `where` (JSON, a list at `path` or the root): `{ "field", "equals": [values] }` keeps the items
+  whose field equals one of the values; `{ "field", "contains": "text" }` those whose field is text
+  holding it, case ignored (`contains` only). Exactly one of `equals` and `contains`. `equals`
+  compares values as they are: a number field never equals the same digits given as text, nor `true`
+  the text `"true"`. A field no item carries is an error naming the fields the items do carry (a
+  misspelt field never reads as no matching items), and so is a list holding an item that is not an
+  object; an empty list answers no items.
+- `from`, `to`: the first and last item (of the list, after `where`) or line (of a text) to answer,
+  from 1, both included.
+
+The answer says first what it holds: `selected` — the `path`, the list's `items`, the `where` and how
+many items `matched`, the `from`, `to` and number `answered`, the `bytes` of the part; of a text its
+`lines` — then `json` (the part as a JSON value, not text to parse again) or, of a text, `text` (the
+lines asked for). A selection the resource cannot answer — a path not in it, `where` on what is not
+a list, `path` on a text, `outline` beside a part, `to` before `from` — is an error that says why;
+nothing is guessed. In a script, `mcp.call('ReadResource', …)` answers the same document as the JSON
+text of `content[0].text`.
 
 A description has no bound of its own beyond the bound of one resource. The practical ceiling is
 one transport frame — about 9 MiB on stdio by default (`--stdio-message-limit`): `ListResources`

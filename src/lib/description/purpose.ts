@@ -207,7 +207,19 @@ export function withArticle(word: string): string {
  * schema, so the length rule counts them as one word.
  */
 export function pairsPurpose(pairs: readonly string[], after = '.'): Purpose {
-  const joined = pairs.map(withTypeCodes).join(', ');
+  return codedPairsPurpose(pairs.map(withTypeCodes), after);
+}
+
+/**
+ * {@link pairsPurpose} of pairs that carry their type codes already: a pair
+ * naming several objects codes each alone, since one pass over the list
+ * would code a noun inside a coded one (`a table type (TTYP)`).
+ */
+export function codedPairsPurpose(
+  pairs: readonly string[],
+  after = '.',
+): Purpose {
+  const joined = pairs.join(', ');
   const text = `${joined.charAt(0).toUpperCase()}${joined.slice(1)}${after}`;
   return { [minted]: true, text, types: joined };
 }

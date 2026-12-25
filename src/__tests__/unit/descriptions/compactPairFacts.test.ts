@@ -94,7 +94,7 @@ describe('the compact pairs say what each route does', () => {
       const text = compactGetDescription(variant);
       assert.ok(
         text.includes(
-          'reads the binding definition of a service binding (SRVB)',
+          'reads the binding definition, metadata and URLs of a service binding (SRVB)',
         ),
         text,
       );

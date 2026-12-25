@@ -1,10 +1,18 @@
 /**
- * FindScript (owner, 2026-12-20): every script the server's providers serve
- * in its view, whole — its URI, what it does, its args and what it returns —
- * and the user's own scripts kept as resources. An answer, not a tool's
- * description: a client cuts a long description, and the model then writes
- * a script it already has. The model chooses; `query` only narrows, and
- * words no script has narrow nothing.
+ * FindScript (owner, 2026-12-20): the scripts the server's providers serve
+ * in its view, and the user's own scripts kept as resources. An answer, not
+ * a tool's description: a client cuts a long description, and the model
+ * then writes a script it already has.
+ *
+ * Words of a task answer the scripts that hold the most of them, best first,
+ * each in one short entry — its URI, group, what it does in one sentence, its
+ * args and what a run does here — at most `limit` (default
+ * {@link FIND_SCRIPT_LIMIT}), the answer saying how many more there are
+ * (owner, 2026-12-25: a word no script has listed the whole catalogue, about
+ * 16 KB, measured in the bench). A script's name or URI alone answers that
+ * script whole: its args in words, how it works and what it returns. Ranking
+ * is plain code: the words of the query found in a script's URI, its
+ * description or its purpose; ties in catalogue order.
  *
  * The own scripts are asked of the store at each call, under the call's
  * session key; nothing of them is kept.
@@ -21,21 +29,41 @@ import type { LibraryScriptInterface } from '../description/librarySection.js';
 import { defineTool, type HandlerEntry } from '../handlers/interfaces.js';
 import type { JsonObject } from '../json.js';
 import { type ListedResource, PROVIDER_SCOPE } from './port.js';
-import { matchesQuery } from './providers.js';
+import { matchesQuery, wordsOf } from './providers.js';
 import type { ProviderSetKind, ProviderView } from './providerView.js';
 
 export const FIND_SCRIPT = 'FindScript';
+
+/**
+ * The scripts one answer holds where `limit` is not given: enough for the
+ * script a task needs, which the bench's queries found first or second
+ * (2026-12-25), and five short entries stay under about 2.5 KB.
+ */
+export const FIND_SCRIPT_LIMIT = 5;
 
 /** What `FindScript` says where the store could not be read. */
 export const OWN_SCRIPTS_UNREAD_WORDS =
   "The user's own scripts could not be read: resource storage is unavailable. The scripts are the shipped ones alone.";
 
-/** What `FindScript` says where no script has every word asked. */
+/** What `FindScript` says where no script has every word asked, but some have some. */
 export const NO_SCRIPT_MATCHED_WORDS =
-  'No script has all these words: every script is listed.';
+  'No script has all these words: those with the most of them are listed first.';
+
+/** What `FindScript` says where no script has any word asked. */
+export const NO_SCRIPT_HAS_WORDS =
+  'No script has any of these words: call FindScript without query to list them.';
 
 /** What `FindScript` says where there is no script at all. */
 export const NO_SCRIPT_WORDS = 'There is no ready script here.';
+
+/** How the whole of one script is read, said where several are answered. */
+const IN_FULL_WORDS =
+  "FindScript with a script's name alone answers it whole: its args in words, how it works and what it returns.";
+
+/** What `FindScript` says where more scripts matched than it answers. */
+export function moreScriptsWords(more: number, all: number): string {
+  return `${more} more ${more === 1 ? 'script matches' : 'scripts match'}: give limit ${all} to see them all.`;
+}
 
 /** The group the user's own scripts are answered in. */
 const OWN_GROUP = 'own';
@@ -53,6 +81,69 @@ export function scriptsMatching(
   return scripts.filter(({ uri, header }) =>
     matchesQuery({ uri, description: header.description }, query),
   );
+}
+
+/** A script FindScript can answer: its short entry, and the words it is found by. */
+interface Candidate {
+  readonly entry: FoundScript;
+  /** Its URI, lower case. */
+  readonly uri: string;
+  /** Its description and purpose, lower case. */
+  readonly words: string;
+}
+
+/** Whether `character` is an ASCII or Unicode letter or digit. */
+function isLetterOrDigit(character: string): boolean {
+  return (
+    character.toLowerCase() !== character.toUpperCase() ||
+    (character >= '0' && character <= '9')
+  );
+}
+
+/**
+ * Whether `text` holds `word` where a token starts: at its beginning, or
+ * after a character that is not a letter or digit (`log` in `logs` and
+ * `log-`, not in `catalog`). Plain code, no pattern.
+ */
+export function holdsWord(text: string, word: string): boolean {
+  if (word === '') return false;
+  let at = text.indexOf(word);
+  while (at >= 0) {
+    if (at === 0 || !isLetterOrDigit(text.charAt(at - 1))) return true;
+    at = text.indexOf(word, at + 1);
+  }
+  return false;
+}
+
+/**
+ * `candidates` ranked by `words` (distinct, lower case), each held where a
+ * token starts ({@link holdsWord}): those holding at least one, the most held first, then the most in the URI, then in
+ * catalogue order.
+ */
+export function rankedByWords<
+  T extends { readonly uri: string; readonly words: string },
+>(
+  candidates: readonly T[],
+  words: readonly string[],
+): readonly { readonly candidate: T; readonly held: number }[] {
+  const ranked = candidates.flatMap((candidate, index) => {
+    let held = 0;
+    let named = 0;
+    for (const word of words) {
+      const inUri = holdsWord(candidate.uri, word);
+      if (inUri) named += 1;
+      if (inUri || holdsWord(candidate.words, word)) held += 1;
+    }
+    return held === 0 ? [] : [{ candidate, index, held, named }];
+  });
+  return ranked.sort(
+    (a, b) => b.held - a.held || b.named - a.named || a.index - b.index,
+  );
+}
+
+/** The distinct words of `query`, lower case. */
+function distinctWords(query: string): readonly string[] {
+  return [...new Set(wordsOf(query.toLowerCase()))];
 }
 
 /**
@@ -74,7 +165,7 @@ export function findScript(
       description: toolDescription({
         tag: 'read-only',
         purpose: purpose(
-          'Finds the ready scripts this server offers and the user’s own, each with the work it does, its args and its result.',
+          `Finds the ready scripts and the user’s own for the words of a task, best first, at most ${FIND_SCRIPT_LIMIT} unless limit says more: each with what it does and its args.`,
         ),
       }),
       inputSchema: z.object({
@@ -82,7 +173,15 @@ export function findScript(
           .string()
           .optional()
           .describe(
-            'Words of the task, each matched in a script’s URI or in what it does; where no script has them all, every script is listed. A script’s name or URI alone finds that script, with its args in words. Leave it out to see every script.',
+            'Words of the task, each looked for in a script’s URI, what it does and its purpose; the scripts holding the most of them come first, and where none holds them all the answer says so. A script’s name or URI alone answers that script whole, with its args in words, how it works and what it returns. Leave it out to list the scripts in catalogue order.',
+          ),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe(
+            `The most scripts answered; ${FIND_SCRIPT_LIMIT} where not given. The answer says how many more there are.`,
           ),
       }),
       outputSchema: z.object({
@@ -96,7 +195,11 @@ export function findScript(
                 .describe(
                   "The kind of work it belongs to; own: the user's own script.",
                 ),
-              does: z.string().describe('What it does.'),
+              does: z
+                .string()
+                .describe(
+                  'What it does: in one sentence, or whole where one script is asked by its name.',
+                ),
               args: z
                 .string()
                 .optional()
@@ -106,7 +209,9 @@ export function findScript(
               returns: z
                 .string()
                 .optional()
-                .describe('The fields its answer holds.'),
+                .describe(
+                  'The fields its answer holds: only where one script is asked by its name.',
+                ),
               here: z
                 .string()
                 .optional()
@@ -117,90 +222,160 @@ export function findScript(
                 .string()
                 .optional()
                 .describe(
-                  'How it works, in words: only where one script is found.',
+                  'How it works, in words: only where one script is asked by its name.',
                 ),
               arg_descriptions: z
                 .record(z.string(), z.string())
                 .optional()
                 .describe(
-                  'Each arg in words, by name: only where one script is found.',
+                  'Each arg in words, by name: only where one script is asked by its name.',
                 ),
             }),
           )
-          .describe('The scripts, by group, own scripts last.'),
+          .describe(
+            'The scripts, best match first; without query by group, own scripts last.',
+          ),
+        groups: z
+          .record(z.string(), z.number().int())
+          .optional()
+          .describe(
+            'Every group with the number of its scripts, in catalogue order: only without query.',
+          ),
+        more: z
+          .number()
+          .int()
+          .optional()
+          .describe(
+            'How many more scripts matched than are answered: only where some did.',
+          ),
         note: z
           .string()
           .optional()
           .describe(
-            "Only where there is no script, none has the words asked, or the user's own could not be read.",
+            "Where there is no script, none has all the words asked, more matched than are answered, or the user's own could not be read; and how to read one whole.",
           ),
       }),
     },
-    async (context, { query }) => {
-      const shipped = scripts.map(
-        ({ uri, group, header, here }): FoundScript => {
-          const { does, args, returns } = scriptWords(header);
-          return {
+    async (context, { query, limit }) => {
+      const shipped = scripts.map((script): Candidate => {
+        const { uri, group, header, here } = script;
+        const { args } = scriptWords(header);
+        return {
+          entry: {
             uri,
             group,
-            does,
+            does: script.purpose ?? header.description,
             args,
-            ...(returns === undefined ? {} : { returns }),
             ...(here === undefined ? {} : { here }),
-          };
-        },
-      );
+          },
+          uri: uri.toLowerCase(),
+          words: `${header.description}\n${script.purpose ?? ''}`.toLowerCase(),
+        };
+      });
       const kept = own ? await ownScripts(context.resources) : [];
-      const all = [...shipped, ...(kept ?? [])];
-      // A script's name or URI alone finds that script alone.
+      const all = [
+        ...shipped,
+        ...(kept ?? []).map(
+          (entry): Candidate => ({
+            entry,
+            uri: entry.uri.toLowerCase(),
+            words: entry.does.toLowerCase(),
+          }),
+        ),
+      ];
+      const unread = kept === undefined ? [OWN_SCRIPTS_UNREAD_WORDS] : [];
+      const asked = query?.trim() ?? '';
+      const name = asked.toLowerCase();
+      // A script's name or URI alone finds that script alone, whole.
       const named = all.filter(
         ({ uri }) =>
-          query !== undefined &&
-          (uri === query.trim() || uri.endsWith(`/${query.trim()}.js`)),
+          name !== '' &&
+          (uri === name ||
+            uri.endsWith(`/${name}.js`) ||
+            (name.endsWith('.js') && uri.endsWith(`/${name}`))),
       );
-      const found =
-        named.length === 1
-          ? named
-          : all.filter(({ uri, does }) =>
-              matchesQuery({ uri, description: does }, query),
-            );
+      const only = named.length === 1 ? named[0] : undefined;
+      if (only !== undefined) {
+        const described = scripts.find(
+          (script) => script.uri === only.entry.uri,
+        );
+        const whole: FoundScript =
+          described === undefined
+            ? only.entry
+            : wholeScript(described, only.entry);
+        return answer({
+          run: `${runTool}({ script_uri: <uri>, args: { … } })`,
+          scripts: [whole],
+          ...(unread.length === 0 ? {} : { note: unread.join(' ') }),
+        });
+      }
+      const words = distinctWords(asked);
+      const ranked =
+        words.length === 0
+          ? all.map((candidate) => ({ candidate, held: 0 }))
+          : rankedByWords(all, words);
+      const cap = limit ?? FIND_SCRIPT_LIMIT;
+      const shown = ranked.slice(0, cap);
+      const more = ranked.length - shown.length;
       const notes = [
         ...(all.length === 0
           ? [NO_SCRIPT_WORDS]
-          : found.length === 0
-            ? [NO_SCRIPT_MATCHED_WORDS]
-            : []),
-        ...(kept === undefined ? [OWN_SCRIPTS_UNREAD_WORDS] : []),
+          : ranked.length === 0
+            ? [NO_SCRIPT_HAS_WORDS]
+            : words.length > 0 && ranked[0]?.held !== words.length
+              ? [NO_SCRIPT_MATCHED_WORDS]
+              : []),
+        ...(more > 0 ? [moreScriptsWords(more, ranked.length)] : []),
+        ...unread,
+        ...(shown.length === 0 ? [] : [IN_FULL_WORDS]),
       ];
-      // One script found: its args in words too, which no catalog carries.
-      const only = found.length === 1 ? found[0] : undefined;
-      const described =
-        only === undefined
-          ? undefined
-          : scripts.find((script) => script.uri === only.uri);
-      const answered =
-        only === undefined || described === undefined
-          ? found
-          : [
-              {
-                ...only,
-                ...(described.header.input.description === undefined
-                  ? {}
-                  : { how: described.header.input.description }),
-                arg_descriptions: argDescriptions(described.header.input),
-              },
-            ];
-      const json: JsonObject = {
+      // No words: every group with its count, beside the first scripts.
+      const groups: Record<string, number> = {};
+      if (words.length === 0) {
+        for (const { entry } of all) {
+          groups[entry.group] = (groups[entry.group] ?? 0) + 1;
+        }
+      }
+      return answer({
         run: `${runTool}({ script_uri: <uri>, args: { … } })`,
-        scripts: [...(found.length === 0 ? all : answered)],
+        scripts: shown.map(({ candidate }) => candidate.entry),
+        ...(words.length === 0 && all.length > 0 ? { groups } : {}),
+        ...(more > 0 ? { more } : {}),
         ...(notes.length === 0 ? {} : { note: notes.join(' ') }),
-      };
-      return {
-        content: [{ type: 'json' as const, json }],
-        structuredContent: json,
-      };
+      });
     },
   );
+}
+
+/** One script whole: what it does in full, what it returns, how it works, its args in words. */
+function wholeScript(
+  script: LibraryScriptInterface,
+  entry: FoundScript,
+): FoundScript {
+  const { does, args, returns } = scriptWords(script.header);
+  return {
+    uri: entry.uri,
+    group: entry.group,
+    does,
+    args,
+    ...(returns === undefined ? {} : { returns }),
+    ...(script.here === undefined ? {} : { here: script.here }),
+    ...(script.header.input.description === undefined
+      ? {}
+      : { how: script.header.input.description }),
+    arg_descriptions: argDescriptions(script.header.input),
+  };
+}
+
+/** The answer of FindScript, as content and structured content. */
+function answer(json: JsonObject): {
+  content: { type: 'json'; json: JsonObject }[];
+  structuredContent: JsonObject;
+} {
+  return {
+    content: [{ type: 'json' as const, json }],
+    structuredContent: json,
+  };
 }
 
 /** A script as it is answered. */

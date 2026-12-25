@@ -12,6 +12,7 @@ import { afterEach, describe, it, mock } from 'node:test';
 import { MemoryResourceStore } from '../../../../server-runtime/src/resourceStore';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { matchesQuery } from '../../../lib/resources/providers';
+import { holdsWord, rankedByWords } from '../../../lib/resources/scriptTools';
 import { fullToolSet, registryOf } from '../../../lib/toolSet';
 import { clientOf } from '../backgroundRuns/harness';
 import { stand } from '../scriptRuns/runHarness';
@@ -131,5 +132,70 @@ describe("ListResources' query", () => {
     } finally {
       await client.close();
     }
+  });
+});
+
+describe('rankedByWords (FindScript, 2026-12-25)', () => {
+  const entries = [
+    { uri: 'lib/a.js', words: 'reads a field' },
+    { uri: 'lib/b.js', words: 'reads a field catalog' },
+    { uri: 'lib/field-catalog.js', words: 'reads the components' },
+    { uri: 'lib/c.js', words: 'reads a catalog' },
+    { uri: 'lib/d.js', words: 'writes nothing' },
+  ];
+  const order = (words: readonly string[]) =>
+    rankedByWords(entries, words).map(({ candidate, held }) => [
+      candidate.uri,
+      held,
+    ]);
+
+  it('answers those holding a word, the most held first, then the most in the URI, then in their order', () => {
+    assert.deepEqual(order(['field', 'catalog']), [
+      ['lib/field-catalog.js', 2],
+      ['lib/b.js', 2],
+      ['lib/a.js', 1],
+      ['lib/c.js', 1],
+    ]);
+    assert.deepEqual(order(['reads']), [
+      ['lib/a.js', 1],
+      ['lib/b.js', 1],
+      ['lib/field-catalog.js', 1],
+      ['lib/c.js', 1],
+    ]);
+  });
+
+  it('answers none for words no entry holds, and is the same at every call', () => {
+    assert.deepEqual(order(['dump']), []);
+    assert.deepEqual(order(['catalog', 'field']), order(['field', 'catalog']));
+  });
+});
+
+describe('rankedByWords holds a word only where a token starts (review, 2026-12-25)', () => {
+  it('finds log in logs and log-, never inside catalog', () => {
+    assert.equal(holdsWord('reads application logs', 'log'), true);
+    assert.equal(holdsWord('lib/log-reader.js', 'log'), true);
+    assert.equal(holdsWord('log first', 'log'), true);
+    assert.equal(holdsWord('lib/catalog.js', 'log'), false);
+    assert.equal(holdsWord('a field catalog, then a log', 'log'), true);
+    assert.equal(holdsWord('dialog', ''), false);
+  });
+
+  it('ranks the log reader above the catalogue for "application log"', () => {
+    const entries = [
+      {
+        uri: 'lib/read-field-catalog.js',
+        words: 'reads the application components',
+      },
+      { uri: 'lib/read-application-logs.js', words: 'reads application logs' },
+    ];
+    assert.deepEqual(
+      rankedByWords(entries, ['application', 'log']).map(
+        ({ candidate, held }) => [candidate.uri, held],
+      ),
+      [
+        ['lib/read-application-logs.js', 2],
+        ['lib/read-field-catalog.js', 1],
+      ],
+    );
   });
 });

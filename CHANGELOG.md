@@ -399,6 +399,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`FindScript` answers the best matches in short, at most five by default** (2026-12-25, owner; the bench measured whole-catalogue answers of about 16 KB where no script held every word of the query): the scripts holding the most words of the query first (looked for where a word starts in the URI, description and `@purpose`: `log` finds `logs`, not `catalog`), then the most in the URI, ties in the library's order; each entry is its URI, group, `@purpose` as `does`, its args and the Here line; a new `limit` raises the cap, and the answer gives `more` and says how to see them; where none holds every word it says so, where none holds any it answers none; without a query it also answers each group with its number of scripts (`groups`). A script's name or URI alone (`corpus.js` too) still answers it whole, with what it returns, how it works and each arg in words. Measured on the bench's queries: 0.9–2.6 KB, from 1.3–15.6 KB.
+
 - **A system the capability map knows nothing about: the call goes on** (2026-12-24, owner: the discovery is read at logon only and is the system's configuration, not a call's). Where the map reads a capability `unknown` (no discovery adopted for the system, or one not listing the capability's workspace) SAP's answer decides:
   - `GetAbapKeywordDocumentation` (compact `HandlerSystem` `keyword_documentation`) reads on; it was refused `support_read_not_served` when its own call-time discovery read failed.
   - An abapGit call goes on; it was refused `abapgit_not_served` when its own call-time read failed or did not list `/sap/bc/adt/abapgit/repos`.

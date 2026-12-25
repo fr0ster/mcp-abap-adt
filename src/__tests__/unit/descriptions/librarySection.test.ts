@@ -1,6 +1,8 @@
 /**
- * `FindScript` (owner, 2026-12-20) on every binary: every library script the
- * server serves, whole, from its typed header; and the run tools —
+ * `FindScript` (owner, 2026-12-20) on every binary: the library scripts the
+ * server serves, from their typed headers — ranked by the words of the task,
+ * at most `FIND_SCRIPT_LIMIT` unless `limit` says more (2026-12-25), one
+ * whole where asked by its name; and the run tools —
  * `RunScript`, `RunScripts`, compact `HandlerScriptRun` and
  * `HandlerScriptRuns` —, whose descriptions name it and hold no list: a
  * client cuts a long description, and the scripts after the cut are unknown
@@ -31,7 +33,12 @@ import {
   toolDescription,
   withLibrarySection,
 } from '../../../lib/description';
-import { NO_SCRIPT_MATCHED_WORDS } from '../../../lib/resources/scriptTools';
+import {
+  FIND_SCRIPT_LIMIT,
+  moreScriptsWords,
+  NO_SCRIPT_HAS_WORDS,
+  NO_SCRIPT_MATCHED_WORDS,
+} from '../../../lib/resources/scriptTools';
 import { parseScriptHeader } from '../../../lib/scriptHeader';
 import type { ToolSet } from '../../../lib/toolSet';
 import { scriptRunsOf } from '../../helpers/listingScriptRuns';
@@ -170,7 +177,12 @@ async function jsonOf(
 async function found(
   client: Client,
   args: Record<string, unknown>,
-): Promise<{ scripts: { uri?: unknown }[]; run: unknown; note: unknown }> {
+): Promise<{
+  scripts: { uri?: unknown }[];
+  run: unknown;
+  note: unknown;
+  more: unknown;
+}> {
   const answer = await jsonOf(client, 'FindScript', args);
   const scripts = memberOf(answer, 'scripts');
   assert.ok(Array.isArray(scripts));
@@ -178,7 +190,13 @@ async function found(
     scripts,
     run: memberOf(answer, 'run'),
     note: memberOf(answer, 'note'),
+    more: memberOf(answer, 'more'),
   };
+}
+
+/** Whether `note` is a text holding `words`. */
+function says(note: unknown, words: string): boolean {
+  return typeof note === 'string' && note.includes(words);
 }
 
 /** The script URIs `ListResources` lists under the library on this server, as its answer's JSON names them. */
@@ -262,18 +280,22 @@ describe('the run tools of every binary list the served library scripts', () => 
   });
 
   for (const binary of BINARIES) {
-    it(`${binary.name}: FindScript answers every served script whole, and ${binary.runTools.join(' and ')} name it in place of a list`, async () => {
+    it(`${binary.name}: FindScript answers every served script in short with a limit, the first ${FIND_SCRIPT_LIMIT} without, and ${binary.runTools.join(' and ')} name it in place of a list`, async () => {
       const { client, tools } = await clientOf(binary.toolSet, true);
       clients.push(client);
       const served = await listedScripts(client);
-      assert.ok(served.length > 0, 'the library serves scripts here');
-      const answer = await found(client, {});
+      assert.ok(
+        served.length > FIND_SCRIPT_LIMIT,
+        'the library serves scripts here',
+      );
+      const answer = await found(client, { limit: served.length });
       const expected = shippedLibrary()
         .scripts.filter((script) => script.set === binary.set)
         .map((script) => ({
           uri: `mcp-abap://library/${script.group}/${script.name}.js`,
           group: script.group,
-          ...scriptWords(script.header.script),
+          does: script.header.purpose ?? script.header.script.description,
+          args: scriptWords(script.header.script).args,
         }))
         .filter(({ uri }) => served.includes(uri));
       assert.equal(expected.length, served.length);
@@ -282,7 +304,28 @@ describe('the run tools of every binary list the served library scripts', () => 
         answer.run,
         `${binary.runTools[0]}({ script_uri: <uri>, args: { … } })`,
       );
-      assert.equal(answer.note, undefined);
+      assert.equal(answer.more, undefined);
+      assert.ok(!says(answer.note, 'more'), String(answer.note));
+      // Without limit: the first ones, and how many more there are.
+      const first = await found(client, {});
+      assert.deepEqual(first.scripts, expected.slice(0, FIND_SCRIPT_LIMIT));
+      assert.equal(first.more, served.length - FIND_SCRIPT_LIMIT);
+      // Every group with its count, beside them.
+      const counts: Record<string, number> = {};
+      for (const { group } of expected) {
+        counts[group] = (counts[group] ?? 0) + 1;
+      }
+      assert.deepEqual(
+        memberOf(await jsonOf(client, 'FindScript', {}), 'groups'),
+        counts,
+      );
+      assert.ok(
+        says(
+          first.note,
+          moreScriptsWords(served.length - FIND_SCRIPT_LIMIT, served.length),
+        ),
+        String(first.note),
+      );
       for (const tool of tools) {
         const description = tool.description ?? '';
         const runs = binary.runTools.includes(tool.name);
@@ -324,18 +367,24 @@ describe('the run tools of every binary list the served library scripts', () => 
     for (const toolSet of [tinyToolSet, toolSets.stdio.compact]) {
       const { client } = await clientOf(toolSet, true);
       clients.push(client);
-      for (const query of ['where used', 'where-used include', 'RVDIREKT']) {
+      for (const query of [
+        'where used',
+        'where-used include',
+        'where-used RVDIREKT',
+      ]) {
         const { scripts, note } = await found(client, { query });
-        assert.ok(
-          scripts.some(({ uri }) => uri === impact),
-          query,
-        );
-        // Words no script has hide none.
+        assert.equal(scripts[0]?.uri, impact, query);
+        // A word no script has hides none of those holding the others.
         assert.equal(
-          note,
-          query === 'RVDIREKT' ? NO_SCRIPT_MATCHED_WORDS : undefined,
+          says(note, NO_SCRIPT_MATCHED_WORDS),
+          query === 'where-used RVDIREKT',
+          `${query}: ${String(note)}`,
         );
       }
+      // Words no script has answer none, and say how to list them.
+      const unknown = await found(client, { query: 'RVDIREKT' });
+      assert.deepEqual(unknown.scripts, []);
+      assert.ok(says(unknown.note, NO_SCRIPT_HAS_WORDS), String(unknown.note));
       const tools = await jsonOf(client, 'FindTool', { query: 'where used' });
       const ready = memberOf(tools, 'scripts');
       assert.ok(Array.isArray(ready));
@@ -374,12 +423,55 @@ describe('the run tools of every binary list the served library scripts', () => 
     }
   });
 
+  it('words of a bench task rank the script for it first, in short, with how to read it whole (the bench, 2026-12-25)', async () => {
+    const previous = process.env.SAP_SYSTEM_TYPE;
+    process.env.SAP_SYSTEM_TYPE = 'onprem';
+    try {
+      for (const toolSet of [tinyToolSet, toolSets.stdio.compact]) {
+        const { client } = await clientOf(toolSet, true);
+        clients.push(client);
+        for (const [query, uri, all] of [
+          ['ALV field catalog', 'workaround/read-field-catalog.js', false],
+          ['job', 'workaround/background-jobs.js', true],
+          ['job log', 'workaround/background-jobs.js', true],
+          ['dynpro screen', 'workaround/screens.js', true],
+          ['screen', 'workaround/screens.js', true],
+        ] as const) {
+          const answer = await jsonOf(client, 'FindScript', { query });
+          const { scripts, note } = await found(client, { query });
+          assert.equal(
+            scripts[0]?.uri,
+            `mcp-abap://library/${uri}`,
+            `${query}: ${JSON.stringify(scripts.map((each) => each.uri))}`,
+          );
+          assert.ok(scripts.length <= FIND_SCRIPT_LIMIT, query);
+          assert.equal(says(note, NO_SCRIPT_MATCHED_WORDS), !all, query);
+          assert.ok(says(note, "FindScript with a script's name alone"));
+          for (const each of scripts) {
+            for (const whole of ['returns', 'how', 'arg_descriptions']) {
+              assert.equal(memberOf(each, whole), undefined, whole);
+            }
+          }
+          // Measured before: 1.3–15.6 KB; the whole catalogue where no
+          // script held every word.
+          assert.ok(
+            JSON.stringify(answer).length < 3000,
+            `${query}: ${JSON.stringify(answer).length}`,
+          );
+        }
+      }
+    } finally {
+      if (previous === undefined) delete process.env.SAP_SYSTEM_TYPE;
+      else process.env.SAP_SYSTEM_TYPE = previous;
+    }
+  });
+
   it('a script found by its name alone carries its args in words and how it works; several carry neither', async () => {
     const uri = 'mcp-abap://library/analysis/corpus.js';
     for (const toolSet of [tinyToolSet, toolSets.stdio.compact]) {
       const { client } = await clientOf(toolSet, true);
       clients.push(client);
-      for (const query of ['corpus', uri]) {
+      for (const query of ['corpus', 'corpus.js', uri]) {
         const { scripts } = await found(client, { query });
         assert.equal(
           scripts.length,
@@ -417,12 +509,12 @@ describe('the run tools of every binary list the served library scripts', () => 
     });
     assert.notEqual(written.isError, true, JSON.stringify(written));
     const { scripts } = await found(client, { query: 'the sample' });
-    assert.equal(scripts.length, 1);
+    // The one script holding both words comes first.
     assert.equal(memberOf(scripts[0], 'group'), 'own');
     assert.ok(
       String(memberOf(scripts[0], 'does')).includes('Reads the sample'),
     );
-    const { scripts: all } = await found(client, {});
+    const { scripts: all } = await found(client, { limit: 1000 });
     assert.equal(memberOf(all.at(-1), 'group'), 'own');
   });
 

@@ -296,7 +296,7 @@ const CHANGED_LINES: ReadonlyArray<readonly [string, readonly string[]]> = [
   [
     'Start here, before any other tool call: ',
     [
-      'See first whether a ready script does the task: FindScript, where served, lists them all, else mcp-abap://library/<group>. Where one does it, run it and answer from its result: no guide is needed for it.',
+      'See first whether a ready script does the task: FindScript, where served, finds them by the words of the task, else mcp-abap://library/<group>. Where one does it, run it and answer from its result: no guide is needed for it.',
       "Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.",
     ],
   ],
@@ -321,7 +321,7 @@ const CHANGED_LINES: ReadonlyArray<readonly [string, readonly string[]]> = [
   [
     'The ready scripts of the library and their interfaces ',
     [
-      'FindScript, where served, lists every ready script of the library whole — what each does and returns, its args with their types and modes —, else `ListResources` with query `library`: run one with RunScript by its script_uri with those args.',
+      "FindScript, where served, finds the ready scripts of the library by the words of the task, best first — what each does and its args with their types and modes, a script's name alone answering it whole —, else `ListResources` with query `library`: run one with RunScript by its script_uri with those args.",
     ],
   ],
   [

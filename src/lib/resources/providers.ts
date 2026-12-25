@@ -249,7 +249,7 @@ function isSpace(character: string): boolean {
 }
 
 /** The words of `query`: the runs of characters between white space. */
-function wordsOf(query: string): string[] {
+export function wordsOf(query: string): string[] {
   const words: string[] = [];
   let word = '';
   for (const character of query) {

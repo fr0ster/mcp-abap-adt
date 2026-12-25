@@ -24,13 +24,16 @@ The model has three ways in, and needs no tool list to use them.
   reads inside a script with `Promise.all` — up to the limits the descriptions state, and that a
   call that takes another's data waits for it; where the model is served no run tool, it names
   tool calls alone. Each provider adds its own lines after them, for
-  example where the guides' index is; the library's line says that `FindScript` lists its ready scripts
+  example where the guides' index is; the library's line says that `FindScript` finds its ready scripts
   and their interfaces. The instructions are fixed when the server
   starts: they name no tool the access configuration might deny. What a server actually offers is
   in the guides.
-- **`FindScript`.** It answers every script this server serves, whole: the URI, what the script does,
-  its args and what it returns, generated from the typed headers (see the script library below), then
-  the user's own stored scripts. The descriptions of the run tools (`RunScript`, `RunScripts`;
+- **`FindScript`.** It finds the scripts this server serves, then the user's own stored scripts, by
+  the words of the task: those holding the most of them first, at most five unless `limit` says more
+  (the answer says how many more matched), each with its URI, what it does in one sentence (its
+  `@purpose`) and its args, generated from the typed headers (see the script library below). A
+  script's name or URI alone answers that script whole: what it does and returns, how it works and
+  each arg in words. The descriptions of the run tools (`RunScript`, `RunScripts`;
   `HandlerScriptRun`, `HandlerScriptRuns` on the compact binaries) name it and hold no list: a client
   may cut a long description, and the scripts after the cut stay unknown to the model.
 - **`ListResources` with a `query`.** The listing holds the session's resources, then every
@@ -145,7 +148,7 @@ tool.
 | `FindGuide` | `query` (words from the task; also matched in the name and description of the user's own guides) | `{ matches: [{ uri, kind, group, title, description }] }` — the pages `ListResources` lists for the same `query`, with the same descriptions, then the user's own guides; `kind` is `tools`, `workaround`, `library`, `scripts` or `tool`, and `own` for a user's own |
 | `ReadGuide` | `uri`: a served guide page, a library catalog or an own guide | `{ uri, kind, text }` — the text `ReadResource` reads |
 | `FindTool` | `action`, `object` (each an enum of the values this server serves), `query` (words matched in a tool's name, keywords, purpose, advice or registered compact modes; where no tool has them all, in the words of the tasks the tools are called for); at least one | `{ scripts: [{ uri, does }], matches: [{ name, group, actions, objects, purpose, task, route, advice, hint_uri, call, schema_uri }] }` — `scripts`, only with a `query` a ready script's words hold: the scripts that do the whole work; `task`, where the words are of a task: its title and the values the tool is called with for it; `advice` the tool's advice line where its hint has one (what its description does not say: when another tool or a library script serves better) |
-| `FindScript` | `query` (optional words of the task; where no script has them all, every script is listed; a script's name or URI alone finds that script) | `{ run, scripts: [{ uri, group, does, args, returns, here?, how?, arg_descriptions? }], note }` — every script of the library this server serves, in the library's order, then the user's own stored scripts (`group` is `own`, `does` is the description it was stored with); `here` what a run of it does on this server, where it declares its routes; `how` and `arg_descriptions` (each arg in words) only where one script is found; `run` the call that runs one; `note` only where the words matched none or the store could not be read |
+| `FindScript` | `query` (optional words of the task, each looked for where a word starts in a script's URI, description and purpose (`log` finds `logs`, not `catalog`); a script's name or URI alone answers that script whole), `limit` (optional, the most scripts answered; 5 where not given) | `{ run, scripts: [{ uri, group, does, args, here?, returns?, how?, arg_descriptions? }], groups?, more?, note? }` — the scripts holding at least one word, the most words first, then the most in the URI, ties in the library's order, the user's own stored scripts after the shipped ones (`group` is `own`, `does` is the description it was stored with); without `query` every script in the library's order, and `groups` each group with its number of scripts; `does` the script's `@purpose` (its whole description where it has none); `here` what a run of it does on this server, where it declares its routes; `returns`, `how` and `arg_descriptions` (each arg in words), with `does` the whole description, only where one script is asked by its name; `more` how many more matched than `limit`; `run` the call that runs one; `note` where none has all the words (or any), more matched, or the store could not be read, and how to read one whole |
 
 For a match such as `FORM_BODY` or `enable_only_types`, `route` identifies the mode
 of the tool that accepts it. The result gives that mode's hint where available.

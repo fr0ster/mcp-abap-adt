@@ -99,7 +99,7 @@ function mainTool(
   ) {
     named.push(
       view.modelTools.has('FindScript')
-        ? 'the library scripts (`FindScript` lists them all)'
+        ? 'the library scripts (`FindScript` finds them by the words of the task)'
         : 'the library scripts (their catalogs: `ListResources` with query `library`)',
     );
   }

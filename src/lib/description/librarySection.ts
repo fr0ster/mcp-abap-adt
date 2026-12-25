@@ -2,7 +2,7 @@
  * The library section of the tools that run a script by its URI
  * (`RunScript`, `RunScripts`, compact `HandlerScriptRun`,
  * `HandlerScriptRuns`): where the server serves library scripts, the
- * pointer to `FindScript`, which lists them whole (owner, 2026-12-20); and
+ * pointer to `FindScript`, which finds them (owner, 2026-12-20); and
  * a script's interface in words, from its typed header — what it does
  * (`@description`), its args (`@input`) with their types, enums, `?` after
  * an optional one and the mode each belongs to, and the fields it answers
@@ -24,6 +24,8 @@ export interface LibraryScriptInterface {
   readonly group: string;
   readonly uri: string;
   readonly header: ScriptHeader;
+  /** What it does in one sentence (its `@purpose`); absent where the provider gives none. */
+  readonly purpose?: string | undefined;
   /**
    * What a run does on this server, in words: the ways its header declares
    * that the server gives here, and whether a run creates anything; absent
@@ -41,9 +43,9 @@ export interface LibrarySection {
   readonly text: string;
 }
 
-/** What the section says: where the ready scripts are listed whole. */
+/** What the section says: where the ready scripts are found. */
 export const LIBRARY_SECTION_TEXT =
-  'Ready scripts are listed by FindScript, where served, each with its args and what it returns: look there first, before you write a program of your own.';
+  'Ready scripts are found by FindScript, where served, from the words of the task, each with its args: look there first, before you write a program of your own.';
 
 /** One script in words: what `FindScript` and a catalog say of it. */
 export interface ScriptWords {

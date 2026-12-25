@@ -177,7 +177,6 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'GetFunctionModuleVersions',
   'GetInactiveObjects',
   'GetInclude',
-  'GetIncludesList',
   'GetInterface',
   'GetInterfaceVersionDiff',
   'GetInterfaceVersionSource',

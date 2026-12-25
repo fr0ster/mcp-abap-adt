@@ -127,6 +127,12 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * The tools removed on purpose since the record: GetIncludesList (owner,
+ * 2026-12-25; a program's includes are its outline's `PROG/I` elements).
+ */
+const REMOVED_TOOLS: ReadonlySet<string> = new Set(['GetIncludesList']);
+
+/**
  * The group of the library's scripts renamed on purpose since the record,
  * with two of its scripts (2026-12-20): what the record names by it, as it is
  * named now.
@@ -380,7 +386,9 @@ function former(kind: string, transport: Transport, system: System): Names {
     const names = FORMER.lists[id];
     assert.ok(names !== undefined, id);
     return joined(
-      names.map((name) => RENAMED.get(name) ?? name),
+      names
+        .filter((name) => !REMOVED_TOOLS.has(name))
+        .map((name) => RENAMED.get(name) ?? name),
       [
         ...(names.includes('HandlerSystem') ? ADDED_READS : []),
         ...(names.includes('GetInclude') ? ADDED_CORE_READS : []),

@@ -135,6 +135,9 @@ YAML key alike. One message names every fault of all three lists and of the conf
 - The config file is checked whole: a list in it is checked also where a flag or a variable overrides it.
 - The 23.x name `HandlerUnlock` still works in `deny-actions` and `script-only-actions` of the compact binaries
   ([below](#denied-actions)); a core binary names it in the start line. In `allow-actions` it opened nothing and stops the start: write `HandlerLock.unlock`.
+- `GetIncludesList` and `HandlerRepository.include_tree` were removed in 26.6.0. An entry naming either stops the start in any of
+  the three lists, with what to use instead: a program's includes are the elements of type `PROG/I` in its outline
+  (`GetObjectOutline`, or `HandlerGetPartial` on compact), each then read on its own.
 
 ## Select tools and actions
 
@@ -497,7 +500,7 @@ does not see it and cannot call it. No call checks a deny list.
   write (`UpdateClass` with `activate: true`).
 - An entry that names nothing among the core or the compact tools stops the start ([A mistake in an action list](#a-mistake-in-an-action-list)).
   One that only this launch does not serve is named in the start line.
-- **Repository and version reads.** Use `HandlerRepository.include_tree` to select a repository action. Use `HandlerVersionHistory.source` to select an action across kinds or `HandlerVersionHistory.enhancement` to select a kind across its supported actions. The listed arguments follow the available actions and kinds. Source and diff take content addresses from the selected kind’s version history.
+- **Repository and version reads.** Use `HandlerRepository.structures` to select a repository action. Use `HandlerVersionHistory.source` to select an action across kinds or `HandlerVersionHistory.enhancement` to select a kind across its supported actions. The listed arguments follow the available actions and kinds. Source and diff take content addresses from the selected kind’s version history.
 - **HandlerSystem is narrowed by `action`** (`HandlerSystem.where_used`, `HandlerSystem.atc_*`):
   a denied action leaves the `action` enum, the description, and every argument only denied
   actions take; an argument another action left takes too stays, in that action's words.

@@ -9,10 +9,7 @@
  * angle brackets comes from an earlier answer; the names are examples.
  */
 
-import {
-  COMPACT_SOURCE_PART_ADT_TYPES,
-  type TableMainOf,
-} from '@mcp-abap-adt/lib/compact-shared';
+import type { TableMainOf } from '@mcp-abap-adt/lib/compact-shared';
 
 /** A class's object-directory type: the main type of its code. */
 const CLASS_DIRECTORY_TYPE: TableMainOf<'CLAS/OC'> = 'CLAS';
@@ -59,15 +56,6 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
       action: 'object_list',
       parent_type: 'program',
       parent_name: 'ZDEMO',
-    },
-    {
-      action: 'include_tree',
-      objects: [
-        {
-          object_type: COMPACT_SOURCE_PART_ADT_TYPES.PROGRAM,
-          object_name: 'ZDEMO',
-        },
-      ],
     },
     { action: 'structures', structure_name: 'ZDEMO' },
     { action: 'type_info', type_name: 'ZDEMO' },

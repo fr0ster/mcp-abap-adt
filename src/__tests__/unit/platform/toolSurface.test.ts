@@ -203,10 +203,6 @@ describe('the MCP tool surface', () => {
           relaxed: ['parent_type', 'parent_name'],
           added: ['objects'],
         },
-        'readonly/GetIncludesList': {
-          relaxed: ['object_name', 'object_type'],
-          added: ['detail', 'objects'],
-        },
         'readonly/GetStructuresList': {
           relaxed: ['structure_name'],
           added: ['detail', 'structure_names'],

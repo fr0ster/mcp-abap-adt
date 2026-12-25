@@ -701,7 +701,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerRepository.adt_types',
     'HandlerRepository.describe',
     'HandlerRepository.object_list',
-    'HandlerRepository.include_tree',
     'HandlerRepository.structures',
     'HandlerRepository.type_info',
     // Data.

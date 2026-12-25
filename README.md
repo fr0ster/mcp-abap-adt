@@ -292,7 +292,7 @@ See the [profile names, scopes and availability](docs/user-guide/ACCESS_RESTRICT
 Key examples of high-value workflows and tools:
 
 - **Repository and impact analysis**: `GetWhereUsed`, `DescribeByList`, `GetObjectStructure`, `GetObjectInfo`, `SearchObject`, `GetPackageTree`, `GetPackageContents`
-- **Code structure, as SAP states it**: `GetObjectOutline` (an object's components with the source lines each occupies), the `Get<Type>` source reads with `start_line`/`end_line` for just those lines, `GetIncludesList`
+- **Code structure, as SAP states it**: `GetObjectOutline` (an object's components with the source lines each occupies), the `Get<Type>` source reads with `start_line`/`end_line` for just those lines; a program's includes are its outline's `PROG/I` elements
 - **RAP development**: `CreateBehaviorDefinition`, `UpdateBehaviorDefinition`, `CreateBehaviorImplementation`, `UpdateBehaviorImplementation`, `CreateServiceDefinition`, `UpdateServiceDefinition`, `CreateMetadataExtension`, `UpdateMetadataExtension`
 - **CDS development**: `CreateDdl`, `UpdateDdl`, `GetDdl`, `DeleteDdl`, `CheckDdl`, `ActivateDdl`
 - **ABAP OO CRUD**: `CreateClass`, `UpdateClass`, `GetClass`, `DeleteClass`, `CreateInterface`, `UpdateInterface`, `GetInterface`, `DeleteInterface`
@@ -588,7 +588,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 - **🎓 Classes**: `GetClass`, `CreateClass`, `UpdateClass`, `DeleteClass`, `CheckClass`, `ActivateClass`, and the local includes: `Get`/`Update`/`Delete` of `LocalDefinitions`, `LocalTypes`, `LocalMacros`, `LocalTestClass`
 - **🔌 Interfaces**: `GetInterface`, `CreateInterface`, `UpdateInterface`, `DeleteInterface`, `CheckInterface`, `ActivateInterface`
 - **📝 Programs**: `GetProgram` and `CheckProgram` on premise and in ABAP Cloud. `CreateProgram`, `UpdateProgram`, `DeleteProgram` and `ActivateProgram` on premise.
-- **📋 Includes**: `GetInclude` (source or metadata), `GetIncludesList` (recursive), `GetMainPrograms` (onprem and cloud); writes onprem: `CreateInclude`, `UpdateInclude`, `UpdateIncludeMetadata`, `DeleteInclude`, `ActivateInclude`
+- **📋 Includes**: `GetInclude` (source or metadata), `GetMainPrograms` (onprem and cloud); writes onprem: `CreateInclude`, `UpdateInclude`, `UpdateIncludeMetadata`, `DeleteInclude`, `ActivateInclude`
 - **🧩 Function groups and modules**: `GetFunctionGroup`, `CreateFunctionGroup`, `UpdateFunctionGroup`, `DeleteFunctionGroup`, `CheckFunctionGroup`, `ActivateFunctionGroup`; `GetFunctionModule`, `CreateFunctionModule`, `UpdateFunctionModule`, `DeleteFunctionModule`, `CheckFunctionModule`, `ActivateFunctionModule`; function includes: `GetFunctionInclude`, `CreateFunctionInclude`, `UpdateFunctionInclude`, `DeleteFunctionInclude`, `ListFunctionGroupIncludes`, `ListFunctionModules`
 - **📦 Packages**: `GetPackage`, `GetPackageContents`, `GetPackageTree`, `CreatePackage` (a structure package or a local (LOCAL) package needs no `super_package`), `UpdatePackage`, `DeletePackage`, `CheckPackage`
 - **🏗️ Domains and data elements**: `GetDomain`, `CreateDomain`, `UpdateDomain`, `DeleteDomain`, `CheckDomain`, `ActivateDomain`; `GetDataElement`, `CreateDataElement`, `UpdateDataElement`, `DeleteDataElement`, `CheckDataElement`, `ActivateDataElement`

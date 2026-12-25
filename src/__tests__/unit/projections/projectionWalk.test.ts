@@ -61,7 +61,6 @@ import { handleActivateObjects } from '../../../handlers/common/high/handleActiv
 import { handleGetObjectVersionDiff } from '../../../handlers/common/readonly/handleGetObjectVersionDiff';
 import { handleGetObjectVersionSource } from '../../../handlers/common/readonly/handleGetObjectVersionSource';
 import { handleGetObjectVersions } from '../../../handlers/common/readonly/handleGetObjectVersions';
-import { handleGetIncludesList } from '../../../handlers/include/readonly/handleGetIncludesList';
 import { handleGetWhereUsed } from '../../../handlers/system/readonly/handleGetWhereUsed';
 import {
   ACTIVATION_CODES,
@@ -88,8 +87,6 @@ import {
   COMPACT_UPDATE_ROUTES,
   COMPACT_VALIDATE,
   COMPACT_VALIDATE_ROUTES,
-  INCLUDES_PARENT_ROUTES,
-  INCLUDES_PARENTS,
   LONG_TEXT_READS,
   PROJECTION_VARIANTS,
   type ProjectionVariant,
@@ -625,23 +622,6 @@ const WALKS: Readonly<Record<string, Walk>> = {
         objects: [{ name: 'ZOBJ_A', type: value }],
       }),
     routes: routesOf(SINGLE_ACTIVATION_ROUTES),
-  }),
-  'GetIncludesList.object_type': walk({
-    values: INCLUDES_PARENTS,
-    send: (context, value) =>
-      handleGetIncludesList(context, {
-        object_type: value,
-        object_name: 'ZOBJ_A',
-      }),
-    routes: routesOf(INCLUDES_PARENT_ROUTES),
-  }),
-  'GetIncludesList.objects[].object_type': walk({
-    values: INCLUDES_PARENTS,
-    send: (context, value) =>
-      handleGetIncludesList(context, {
-        objects: [{ object_type: value, object_name: 'ZOBJ_A' }],
-      }),
-    routes: routesOf(INCLUDES_PARENT_ROUTES),
   }),
   'HandlerVersionHistory.object_type': walk({
     values: VERSIONED_KINDS,

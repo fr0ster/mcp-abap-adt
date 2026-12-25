@@ -77,10 +77,6 @@ import {
   TOOL_DEFINITION as GetObjectVersions,
   handleGetObjectVersions,
 } from '../../../handlers/common/readonly/handleGetObjectVersions';
-import {
-  TOOL_DEFINITION as GetIncludesList,
-  handleGetIncludesList,
-} from '../../../handlers/include/readonly/handleGetIncludesList';
 import { handleGetObjectsByType } from '../../../handlers/search/readonly/handleGetObjectsByType';
 import { handleSearchObject } from '../../../handlers/search/readonly/handleSearchObject';
 import { handleGetNodeStructure } from '../../../handlers/system/low/handleGetNodeStructure';
@@ -201,21 +197,6 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
   ),
   // Codes only, through the tool's entry: a value outside the schema's
   // members is refused there, before the handler.
-  ...family(
-    'GetIncludesList.object_type',
-    variant,
-    (context, value) =>
-      defineTool(GetIncludesList, handleGetIncludesList).call(context, {
-        object_type: value,
-        object_name: 'ZA',
-      }),
-    {
-      valid: 'PROG/P',
-      lower: schemaRefused('GetIncludesList'),
-      name: ['program', schemaRefused('GetIncludesList')],
-      wrong: ['FUGR/FF', schemaRefused('GetIncludesList')],
-    },
-  ),
   // Any code of the variant's table, or a name.
   ...family(
     'GetObjectStructure.object_type',

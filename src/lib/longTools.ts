@@ -30,7 +30,6 @@ export const LONG_TOOLS: readonly string[] = [
   'GetPackageTree',
   'GetObjectsList',
   'GetStructuresList',
-  'GetIncludesList',
   'RuntimeListFeeds',
   'GetAbapKeywordDocumentation',
   'ListTransports',

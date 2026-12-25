@@ -445,7 +445,6 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
     },
   },
   DescribeByList: { args: { objects: [{ name: 'CLAS_A', type: 'CLAS/OC' }] } },
-  GetIncludesList: { args: { object_name: 'PROG_A', object_type: 'PROG/P' } },
   GetObjectInfo: { args: { parent_type: 'DEVC/K', parent_name: 'PKG_A' } },
   GetObjectsList: { args: { parent_type: 'DEVC/K', parent_name: 'PKG_A' } },
   GetPackageContents: { args: { package_name: 'PKG_A' } },

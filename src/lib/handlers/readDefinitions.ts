@@ -33,7 +33,6 @@ import { TOOL_DEFINITION as GetEnhancementSpot } from '../../handlers/enhancemen
 import { TOOL_DEFINITION as GetFunctionGroup } from '../../handlers/function_group/high/handleGetFunctionGroup.js';
 import { TOOL_DEFINITION as GetFunctionModule } from '../../handlers/function_module/high/handleGetFunctionModule.js';
 import { TOOL_DEFINITION as GetInclude } from '../../handlers/include/readonly/handleGetInclude.js';
-import { TOOL_DEFINITION as GetIncludesList } from '../../handlers/include/readonly/handleGetIncludesList.js';
 import { TOOL_DEFINITION as GetMainPrograms } from '../../handlers/include/readonly/handleGetMainPrograms.js';
 import { TOOL_DEFINITION as GetInterface } from '../../handlers/interface/high/handleGetInterface.js';
 import { TOOL_DEFINITION as GetMessageClass } from '../../handlers/message_class/high/handleGetMessageClass.js';
@@ -100,7 +99,6 @@ export const READ_DEFINITIONS = {
   GetObjectVersions: readDefinition(GetObjectVersions),
   GetObjectVersionSource: readDefinition(GetObjectVersionSource),
   GetObjectVersionDiff: readDefinition(GetObjectVersionDiff),
-  GetIncludesList: readDefinition(GetIncludesList),
   GetObjectsList: readDefinition(GetObjectsList),
   GetStructuresList: readDefinition(GetStructuresList),
   DescribeByList: readDefinition(DescribeByList),

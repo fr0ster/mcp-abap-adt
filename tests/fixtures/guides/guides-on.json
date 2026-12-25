@@ -14,11 +14,6 @@
         "schema": "9f5bcbc09f3a55f68a4a142395b269fa77a52789364bef5e3187f3d29e1e481f"
       },
       {
-        "name": "GetIncludesList",
-        "description": "[read-only] Reads every include (PROG) of an ABAP program (PROG) or include, with the includes each one includes, down to the last. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "33e6de1d1cabedd6875aacc4e734540bfa34dab9f1d9944bc187512e628dec18"
-      },
-      {
         "name": "GetMainPrograms",
         "description": "[read-only] Reads the main programs (PROG) of an ABAP include (PROG): each program that includes it, or the function group (FUGR) it belongs to. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
         "schema": "46230ae87548c3f8fab949470f74e058cf0484535603adf564f348904f38f8e8"
@@ -1929,8 +1924,8 @@
       },
       {
         "name": "HandlerRepository",
-        "description": "[read-only] Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects, nested includes (PROG) and DDIC types. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "b02087b9babc115726b1ac65d0eb2b6c492d7682c895414a7866c634ed68230c"
+        "description": "[read-only] Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects and DDIC types. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "a84e5e846c3a5b2567f222839557c4a4418f27adb073eb49c6f788336d7c6caa"
       },
       {
         "name": "HandlerVersionHistory",

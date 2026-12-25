@@ -858,7 +858,8 @@ for (const transportName of [
         // GetAdobeForm (on premise): one more.
         // CreateAdobeForm, UpdateAdobeForm, DeleteAdobeForm and
         // ActivateAdobeForm (on premise): four more.
-        assert.equal(full.tools.length, onStdio || onHttp ? 329 : 327);
+        // GetIncludesList removed (2026-12-25): one fewer.
+        assert.equal(full.tools.length, onStdio || onHttp ? 328 : 326);
         {
           const actual = full.tools;
           for (const expected of [
@@ -899,7 +900,8 @@ for (const transportName of [
         // GetApplicationLog, no data tool either: one more.
         // GetProgramVariant, no data tool either: one more.
         // GetAdobeForm (on premise): one more.
-        assert.equal(fullRo.tools.length, 208);
+        // GetIncludesList removed (2026-12-25): one fewer.
+        assert.equal(fullRo.tools.length, 207);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',

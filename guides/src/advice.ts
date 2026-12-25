@@ -124,7 +124,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     property: 'start_line',
   },
   GetObjectOutline: {
-    text: 'Answers an object’s structure, by view: `kinds` the counts of its elements by type and include, small whatever the object’s size; the default outline the elements it defines, growing with their number; `parts` the chosen elements with their interfaces, short refs and the addresses `GetSourcePart` reads — for a large program, even narrowed by element type, a large share of its source. A class’s own methods and a program’s events and forms are also listed by name with their lines alone, a line each, no source. A view answers terse at every `detail`; `medium` on the default outline answers it whole.',
+    text: 'Answers an object’s structure, by view: `kinds` the counts of its elements by type and include, small whatever the object’s size; the default outline the elements it defines, growing with their number; `parts` the chosen elements with their interfaces, short refs and the addresses `GetSourcePart` reads — for a large program, even narrowed by element type, a large share of its source. A class’s own methods and a program’s events and forms are also listed by name with their lines alone, a line each, no source. A view answers terse at every `detail`; `medium` on the default outline answers it whole. A program’s includes are its elements of type `PROG/I` (`element_types`); each is then read alone.',
     names: ['GetSourcePart'],
     property: 'view',
   },
@@ -170,9 +170,6 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   GetFunctionModuleBody: {
     text: 'Answers one module’s source, its signature included: as large as it; `start_line` and `end_line`, in the include’s lines, answer those lines alone.',
     property: 'start_line',
-  },
-  GetIncludesList: {
-    text: 'Answers the include names alone, no source: small.',
   },
   GetMainPrograms: {
     text: 'Answers an include’s main programs by name: small. An include is checked in the context of a main program.',
@@ -312,7 +309,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     ],
   },
   'program-include:HandlerGetPartial': {
-    text: `${PARTIAL.text} \`list\` \`EVENTS\` or \`FORMS\` answers a program’s event blocks or forms by name with their include and first and last line, no source: small. \`read\` answers one unit alone, as large as it: \`MAIN_PROGRAM\` the main source, its includes read on their own; with \`name\`, \`EVENT_BODY\` an event block — with \`include\` for a name the list shows in several includes, \`occurrence\` for one repeated in an include —, \`FORM_BODY\` a form; a range of it in the include’s lines the list gives.`,
+    text: `${PARTIAL.text} \`list\` \`EVENTS\` or \`FORMS\` answers a program’s event blocks or forms by name with their include and first and last line, no source: small. \`read\` answers one unit alone, as large as it: \`MAIN_PROGRAM\` the main source, its includes read on their own; with \`name\`, \`EVENT_BODY\` an event block — with \`include\` for a name the list shows in several includes, \`occurrence\` for one repeated in an include —, \`FORM_BODY\` a form; a range of it in the include’s lines the list gives. A program’s includes are its outline’s elements of type \`PROG/I\` (\`element_types\`); each is then read alone.`,
     property: 'view',
     fieldValues: [
       { field: 'list', values: ['EVENTS', 'FORMS'] },

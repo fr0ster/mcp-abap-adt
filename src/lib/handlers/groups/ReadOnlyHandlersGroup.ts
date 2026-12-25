@@ -140,10 +140,6 @@ import {
   handleGetInclude,
 } from '../../../handlers/include/readonly/handleGetInclude';
 import {
-  TOOL_DEFINITION as GetIncludesList_Tool,
-  handleGetIncludesList,
-} from '../../../handlers/include/readonly/handleGetIncludesList';
-import {
   TOOL_DEFINITION as GetMainPrograms_Tool,
   handleGetMainPrograms,
 } from '../../../handlers/include/readonly/handleGetMainPrograms';
@@ -336,7 +332,6 @@ export class ReadOnlyHandlersGroup extends BaseHandlerGroup {
       // DataHandlersGroup's, served only when asked for.
       defineTool(GetPackageContents_Tool, handleGetPackageContents),
       defineTool(GetInclude_Tool, handleGetInclude),
-      defineTool(GetIncludesList_Tool, handleGetIncludesList),
       defineTool(GetMainPrograms_Tool, handleGetMainPrograms),
       defineTool(GetTypeGroup_Tool, handleGetTypeGroup),
       defineTool(GetAdobeForm_Tool, handleGetAdobeForm),

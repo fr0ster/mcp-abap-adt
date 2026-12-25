@@ -237,7 +237,6 @@ const NO_KIND: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
     },
   ],
   ['GetWhereUsed', { object_name: 'ZTEST', object_type: 'INVALID' }],
-  ['GetIncludesList', { object_name: 'ZTEST', object_type: 'PROG/P' }],
   ['SearchObject', { object_name: 'Z*', object_type: 'INVALID' }],
   ['HandlerGet', { object_type: 'CLASS', class_name: 'ZCL_A' }],
   ['HandlerSystem', { action: 'search_object', object_name: 'Z*' }],

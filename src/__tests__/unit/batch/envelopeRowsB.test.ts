@@ -42,7 +42,6 @@ const NEVER_ADMITTED = [
   'SearchSource',
   'GetPackageTree',
   'DescribeByList',
-  'GetIncludesList',
   'GetStructuresList',
   'GetWhereUsed',
   'RuntimeListFeeds',

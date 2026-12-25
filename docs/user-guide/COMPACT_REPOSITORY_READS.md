@@ -13,7 +13,6 @@ supported detail level.
 | `adt_types` | `GetAdtTypes` | Optional `max_item_count` |
 | `describe` | `DescribeByList` | Known names in `objects`, each with `name` and optional `type`. |
 | `object_list` | `GetObjectsList` | `parent_type` and `parent_name`, or `objects`, each with those fields. Lists every object inside a program, class or function group. Optional `with_short_descriptions`. |
-| `include_tree` | `GetIncludesList` | `object_type` and `object_name`, or `objects` with those fields. |
 | `structures` | `GetStructuresList` | `structure_name` or `structure_names`. Optional `version` and `include_extensions`. Shows which structures are nested or appended. |
 | `type_info` | `GetTypeInfo` | `type_name` when the DDIC kind is unknown. Optional `include_structure_fallback`. |
 
@@ -28,14 +27,16 @@ This lists the objects inside a program.
 ```
 
 Use `detail` to choose the output level where the action supports it. When
-the server offers `background`, it applies to `describe`, `object_list`,
-`include_tree` and `structures`. Retrieve the result with
+the server offers `background`, it applies to `describe`, `object_list`
+and `structures`. Retrieve the result with
 `HandlerBackgroundRunGet`.
 
 Use `HandlerGet` for a repository node, ADT object structure, package
 contents, or the resolved field list of a table or structure. Use
 `HandlerGetPartial` for a source outline or one unit and `HandlerSystem`
-for a name search or a package hierarchy.
+for a name search or a package hierarchy. A program's includes are the
+elements of type `PROG/I` in its `HandlerGetPartial` outline
+(`element_types`); read each one on its own.
 
 ## Historical versions
 

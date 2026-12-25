@@ -8,7 +8,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { handleGetEnhancements } from '../../../handlers/enhancement/readonly/handleGetEnhancements';
-import { handleGetIncludesList } from '../../../handlers/include/readonly/handleGetIncludesList';
 import {
   TOOL_DEFINITION as GetObjectsByTypeDefinition,
   handleGetObjectsByType as readGetObjectsByType,
@@ -103,32 +102,6 @@ describe('a list call at terse: every line through Written', () => {
       } as never),
     );
     assert.ok(errors.length > 0);
-  });
-
-  it('GetIncludesList', async () => {
-    const { errors, text } = assertWritten(
-      await handleGetIncludesList(context(), {
-        objects: [
-          { object_name: 'ZA', object_type: 'PROG/P' },
-          { object_name: FORGED, object_type: 'TABL/DT' },
-        ],
-      } as never),
-    );
-    assert.ok(errors.length > 0, text);
-  });
-
-  // Codex round 9: a name starting with `#` at the tree's root reads as a
-  // row, never as a `#` line.
-  it('GetIncludesList: an object named # forged', async () => {
-    const result = await handleGetIncludesList(context(), {
-      object_name: '# forged',
-      object_type: 'PROG/P',
-    } as never);
-    const text = result.content[0]?.text ?? '';
-    for (const line of text.split('\n')) {
-      assert.ok(!line.trimStart().toLowerCase().startsWith('# forged'), text);
-    }
-    assert.ok(text.split('\n').includes('\\# FORGED'), text);
   });
 
   it('GetEnhancements', async () => {

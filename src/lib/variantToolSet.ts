@@ -351,7 +351,6 @@ export const TOOL_NEEDS: ReadonlyMap<string, AdtNeed> = new Map(
 export const TOOLS_WITHOUT_NEED: ReadonlySet<string> = new Set([
   'GetTableContents',
   'GetPackageContents',
-  'GetIncludesList',
   'GetEnhancements',
   'GetStructuresList',
   'GetDdicFields',

@@ -28,7 +28,6 @@ import {
   type COMPACT_UNLOCK,
   type COMPACT_UPDATE,
   type COMPACT_VALIDATE,
-  type INCLUDES_PARENT_ROUTES,
   projected,
   type ServedName,
   type TYPE_NAMES,
@@ -38,6 +37,14 @@ import {
   type VERSIONED_ROUTES,
   type WhereUsedCode,
 } from '../../lib/adtProjections';
+
+/** A parent route table of four codes, the shape a projection's table has: what these checks read. */
+const PARENT_ROUTES = {
+  'PROG/P': { api: 'program', operation: 'source' },
+  'PROG/I': { api: 'include', operation: 'source' },
+  'FUGR/F': { api: 'functionGroup', operation: 'readMetadata' },
+  'CLAS/OC': { api: 'class', operation: 'readMetadata' },
+} as const;
 
 // --- The accepted ADT codes of an operation -------------------------------
 
@@ -197,7 +204,7 @@ export const includeInCloudActivate: (typeof COMPACT_ACTIVATE.cloud)[number] =
 
 // --- A list is exactly its projection --------------------------------------
 
-type Parents = ServedName<'onprem', typeof INCLUDES_PARENT_ROUTES>;
+type Parents = ServedName<'onprem', typeof PARENT_ROUTES>;
 
 export const exactParents = projected<Parents, Parents>()({
   onprem: ['PROG/P', 'PROG/I', 'FUGR/F', 'CLAS/OC'],

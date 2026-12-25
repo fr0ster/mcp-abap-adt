@@ -99,7 +99,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   'program-include': [
     ...objectTools(['PROGRAM', 'INCLUDE', 'PROGRAM_TEXT_ELEMENTS']),
     ...objectTools(['PROGRAM_VARIANT'], ['HandlerGet']),
-    repository(['transaction', 'include_tree']),
+    repository(['transaction']),
     ...ENHANCEMENTS,
     ...UNIT_TESTS,
     ATC,

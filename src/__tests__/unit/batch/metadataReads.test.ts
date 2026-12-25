@@ -199,8 +199,6 @@ const EXCLUDED: Record<string, string> = {
     "a probe of an include's metadata to tell an include from a program",
   'include/readonly/handleGetInclude.ts':
     "a program include's metadata, the shared read; the package walk does not read includes' metadata, so the batch has no read of the type",
-  'include/readonly/handleGetIncludesList.ts':
-    "a class's metadata, read to find its includes",
   'system/readonly/handleGetTypeInfo.ts':
     'a type name read as a data element, a domain, a structure and a table type; the table type read is the shared one of GetTableType, which the batch does not use',
   'table/readonly/handleGetTableSettings.ts':

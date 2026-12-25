@@ -12,7 +12,7 @@
  * (`'…'`, `''` inside it), a string literal (`` `…` ``, ` `` ` inside it) and
  * a string template (`|…|`, `\|` inside it) hold no statement end.
  *
- * `includeNameOf` reads one line on its own: the reading `GetIncludesList`
+ * `includeNameOf` reads one line on its own: the reading a source walk
  * makes of each line of a source.
  */
 import { asciiUpper, isAsciiDigit, isAsciiLetter, linesOf } from '../plainText';

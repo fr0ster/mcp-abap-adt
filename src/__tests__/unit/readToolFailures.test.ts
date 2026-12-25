@@ -18,7 +18,6 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt';
 import { handleGetEnhancements } from '../../handlers/enhancement/readonly/handleGetEnhancements';
 import { handleGetInclude } from '../../handlers/include/readonly/handleGetInclude';
-import { handleGetIncludesList } from '../../handlers/include/readonly/handleGetIncludesList';
 import { handleGetPackageContents } from '../../handlers/package/readonly/handleGetPackageContents';
 import { handleDescribeByList as handleDescribeByListOf } from '../../handlers/system/readonly/handleDescribeByList';
 import { handleGetObjectInfo } from '../../handlers/system/readonly/handleGetObjectInfo';
@@ -366,42 +365,6 @@ describe('GetEnhancements include_nested: the nested walk threw', () => {
   }
 });
 
-describe('GetIncludesList: SAP answered 401 to an include', () => {
-  it('ends the call with that answer; no further include is read', async () => {
-    const read: string[] = [];
-    fakeClient = fakeClientOf({
-      readObjectSource: async () =>
-        okResponse(reading('REPORT z.\nINCLUDE zone.\nINCLUDE ztwo.\n')),
-      read: async (
-        config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
-      ) => {
-        read.push(config.includeName);
-        return unauthorized();
-      },
-    });
-    // The sequential version, one include after another: a destination
-    // known to have no communication batch. (The batched version reads a
-    // level in one envelope: `unit/batch/includeTrees.test.ts`.)
-    const notServed = createBatchAvailability();
-    notServed.noteOuterStatus(404);
-    const result: any = await handleGetIncludesList(
-      {
-        connection: {} as any,
-        logger: undefined,
-        batchAvailability: notServed,
-      } as any,
-      { object_name: 'ZPROG', object_type: 'PROG/P' },
-    );
-    assert.equal(result.isError, true);
-    assertMatchObject(payloadOf(result), {
-      status: 401,
-      step: 'read source',
-    });
-    assert.equal(payloadOf(result).tree, undefined);
-    assert.deepStrictEqual(read, ['ZONE']);
-  });
-});
-
 describe('DescribeByList: a credential failure on the typed search', () => {
   it('a thrown credential refusal: the call ends, no untyped search follows', async () => {
     const searched: string[] = [];
@@ -496,7 +459,7 @@ describe('GetObjectInfo: the enrichment search was a credential failure', () => 
   });
 });
 
-describe('GetTransport / GetIncludesList: a missing argument', () => {
+describe('GetTransport: a missing argument', () => {
   it('is answered in the shape a compliant read answers its own, before any request', async () => {
     const shape = (result: any) => ({
       isError: result.isError,
@@ -507,40 +470,12 @@ describe('GetTransport / GetIncludesList: a missing argument', () => {
       { connection: refusingWith(403, sent), logger: undefined } as any,
       {} as any,
     );
-    fakeClient = fakeClientOf({});
-    const includes: any = await handleGetIncludesList(
-      { connection: {} as any, logger: undefined } as any,
-      { object_type: 'PROG/P' },
-    );
     // A read's own refusal of a missing argument: one text, isError.
-    const reference = { isError: true, types: ['text'] };
-    assert.deepStrictEqual(shape(transport), reference);
-    assert.deepStrictEqual(shape(includes), reference);
+    assert.deepStrictEqual(shape(transport), {
+      isError: true,
+      types: ['text'],
+    });
     assert.equal(transport.content[0].text, 'Transport number is required');
-    assert.equal(
-      includes.content[0].text,
-      'Parameter "object_name" (string) is required and cannot be empty.',
-    );
     assert.deepStrictEqual(sent, []);
-  });
-});
-
-describe('GetIncludesList: a throw that carries nothing', () => {
-  it("is the method's own failure, client_threw, not the bare message", async () => {
-    fakeClient = fakeClientOf({
-      readObjectSource: async () => {
-        throw new TypeError('boom');
-      },
-    });
-    const result: any = await handleGetIncludesList(
-      { connection: {} as any, logger: undefined } as any,
-      { object_name: 'ZPROG', object_type: 'PROG/P' },
-    );
-    assert.equal(result.isError, true);
-    assertMatchObject(payloadOf(result), {
-      error: 'client_threw',
-      tool: 'GetIncludesList',
-      message: 'boom',
-    });
   });
 });

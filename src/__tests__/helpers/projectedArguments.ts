@@ -20,7 +20,6 @@ import {
   COMPACT_READ,
   COMPACT_UPDATE,
   COMPACT_VALIDATE,
-  INCLUDES_PARENTS,
   SINGLE_ACTIVATION,
   type VariantValues,
   VERSION_LIST_KINDS,
@@ -78,8 +77,6 @@ export const PROJECTED_ARGUMENTS: readonly ProjectedArgument[] = [
     ACTIVATION_NAMES,
   ),
   each('ActivateObjects', 'preaudit', false, SINGLE_ACTIVATION),
-  each('GetIncludesList', 'object_type', true, INCLUDES_PARENTS),
-  each('GetIncludesList', 'objects[].object_type', true, INCLUDES_PARENTS),
   each('GetObjectVersions', 'object_type', true, VERSIONED_KINDS),
   each('HandlerVersionHistory', 'object_type', true, VERSIONED_KINDS),
   each(

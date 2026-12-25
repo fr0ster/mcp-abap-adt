@@ -7,7 +7,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { includeStatementsOf } from '../../handlers/include/readonly/handleGetIncludesList';
 import {
   extendsBase,
   parseEmbeddedStructures,
@@ -54,36 +53,6 @@ import {
 import { assertThrows } from '../helpers/assertions';
 
 describe('the INCLUDE statements of ABAP source', () => {
-  it('ends a line at a lone CR', () => {
-    assert.deepStrictEqual(
-      includeStatementsOf('INCLUDE zinc_a.\rINCLUDE zinc_b.'),
-      ['ZINC_A', 'ZINC_B'],
-    );
-  });
-  it('reads a lower-case keyword and IF FOUND', () => {
-    assert.deepStrictEqual(includeStatementsOf('  include zinc_a if found.'), [
-      'ZINC_A',
-    ]);
-  });
-  it('reads a namespaced name', () => {
-    assert.deepStrictEqual(includeStatementsOf('INCLUDE /NS/INC01.'), [
-      '/NS/INC01',
-    ]);
-  });
-  it('skips comments, STRUCTURE / TYPE and a statement with no period', () => {
-    assert.deepStrictEqual(
-      includeStatementsOf(
-        [
-          '* INCLUDE zc_full_line.',
-          'INCLUDE zinc_a. " INCLUDE zc_trailing.',
-          'INCLUDE zinc_b',
-          'INCLUDE STRUCTURE.',
-          'INCLUDE zinc_a.',
-        ].join('\n'),
-      ),
-      ['ZINC_A'],
-    );
-  });
   it('reads one line: the keyword, then blanks, then the name', () => {
     assert.equal(includeNameOf('INCLUDEzinc.'), undefined);
     assert.equal(includeNameOf('INCLUDE zinc IFFOUND.'), undefined);

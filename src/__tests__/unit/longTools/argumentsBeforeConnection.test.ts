@@ -89,16 +89,6 @@ const CASES: readonly Case[] = [
     'Give exactly one of structure_name or structure_names',
   ],
   [
-    'GetIncludesList',
-    { object_type: 'PROG/P' },
-    'Parameter "object_name" (string) is required and cannot be empty.',
-  ],
-  [
-    'GetIncludesList',
-    { object_name: 'ZPROG_A' },
-    'Parameter "object_type" (string) is required.',
-  ],
-  [
     'GetObjectInfo',
     { parent_type: 'PROG/P' },
     'parent_type and parent_name are required',

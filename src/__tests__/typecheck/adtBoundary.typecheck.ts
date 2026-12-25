@@ -23,7 +23,6 @@ import {
   CHECK_KINDS,
   type COMPACT_ACTIVATE_ROUTES,
   type COMPACT_CHECK_ROUTES,
-  type INCLUDES_PARENT_ROUTES,
   type KindsOf,
   type LOCK_KINDS,
   type MainTypeCodes,
@@ -52,6 +51,14 @@ import type {
 } from '../../lib/debugger/objectUri';
 import { PACKAGE_SEARCH_NAME } from '../../lib/search-source/packageResolver';
 import { searchNameOf } from '../../lib/searchTypes';
+
+/** A parent route table of four codes, the shape a projection's table has: what these checks read. */
+const PARENT_ROUTES = {
+  'PROG/P': { api: 'program', operation: 'source' },
+  'PROG/I': { api: 'include', operation: 'source' },
+  'FUGR/F': { api: 'functionGroup', operation: 'readMetadata' },
+  'CLAS/OC': { api: 'class', operation: 'readMetadata' },
+} as const;
 
 // --- Past the boundary, a value is typed as its projection -----------------
 
@@ -202,13 +209,13 @@ export const enhoOnCloud: MainTypeOfOne<ActivationCode<'cloud'>> = 'ENHO';
 // @ts-expect-error A program is not activated on cloud: no `PROG` at all.
 export const progOnCloud: MainTypeOfOne<ActivationCode<'cloud'>> = 'PROG';
 
-/** GetIncludesList reads `CLAS` as its one class parent… */
+/** A table of these parents reads `CLAS` as its one class parent… */
 export const clasParent: MainTypeOfOne<
-  ServedName<'onprem', typeof INCLUDES_PARENT_ROUTES>
+  ServedName<'onprem', typeof PARENT_ROUTES>
 > = 'CLAS';
 // @ts-expect-error …while a program and an include share `PROG`.
 export const progParent: MainTypeOfOne<
-  ServedName<'onprem', typeof INCLUDES_PARENT_ROUTES>
+  ServedName<'onprem', typeof PARENT_ROUTES>
 > = 'PROG';
 
 /** Past the boundary, a main type is the projection's code… */

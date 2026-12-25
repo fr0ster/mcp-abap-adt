@@ -929,41 +929,6 @@ export const ATC_OBJECT_TYPES = projected<
 });
 
 // ---------------------------------------------------------------------------
-// Includes (GetIncludesList)
-// ---------------------------------------------------------------------------
-
-/**
- * The parents GetIncludesList walks, by code: a program's and an include's
- * source names its includes, a class's metadata its includes, a function
- * group's structure its includes.
- */
-export const INCLUDES_PARENT_ROUTES = {
-  'PROG/P': { api: 'program', operation: 'source' },
-  'PROG/I': { api: 'include', operation: 'source' },
-  'FUGR/F': { api: 'functionGroup', operation: 'readMetadata' },
-  'CLAS/OC': { api: 'class', operation: 'readMetadata' },
-} as const satisfies Readonly<Partial<Record<AdtTypeCode, AdtNeed>>>;
-
-/** GetIncludesList's `object_type`. */
-export const INCLUDES_PARENTS = projected<
-  ServedName<'onprem', typeof INCLUDES_PARENT_ROUTES>,
-  ServedName<'cloud', typeof INCLUDES_PARENT_ROUTES>
->()({
-  onprem: ['PROG/P', 'PROG/I', 'FUGR/F', 'CLAS/OC'],
-  cloud: ['PROG/P', 'PROG/I', 'FUGR/F', 'CLAS/OC'],
-});
-
-/**
- * The main types GetIncludesList's `object_type` reads as one parent
- * ({@link MainTypeCodes} of {@link INCLUDES_PARENTS}): its schema enum
- * lists them beside the codes.
- */
-export const INCLUDES_PARENT_MAIN_TYPES = projected<
-  MainTypeOfOne<ServedName<'onprem', typeof INCLUDES_PARENT_ROUTES>>,
-  MainTypeOfOne<ServedName<'cloud', typeof INCLUDES_PARENT_ROUTES>>
->()({ onprem: ['FUGR', 'CLAS'], cloud: ['FUGR', 'CLAS'] });
-
-// ---------------------------------------------------------------------------
 // Versions (GetObjectVersions, GetObjectVersionSource, GetObjectVersionDiff)
 // ---------------------------------------------------------------------------
 

@@ -84,13 +84,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'GetIncludesList',
-        args: {
-          object_name: 'ZDEMO',
-          object_type: PROGRAM,
-        },
-      },
-      {
         tool: 'GetProgram',
         args: {
           program_name: 'ZDEMO',
@@ -339,14 +332,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         args: {
           action: 'package_tree',
           package_name: 'ZDEMO',
-        },
-      },
-      {
-        tool: 'HandlerRepository',
-        args: {
-          action: 'include_tree',
-          object_type: PROGRAM,
-          object_name: 'ZDEMO',
         },
       },
       {
@@ -1235,10 +1220,12 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'GetIncludesList',
+        tool: 'GetObjectOutline',
         args: {
-          object_name: 'ZDEMO',
           object_type: PROGRAM,
+          object_name: 'ZDEMO',
+          view: 'parts',
+          element_types: [COMPACT_SOURCE_PART_ADT_TYPES.INCLUDE],
         },
       },
       {
@@ -1379,11 +1366,12 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerRepository',
+        tool: 'HandlerGetPartial',
         args: {
-          action: 'include_tree',
-          object_type: PROGRAM,
+          object_type: 'PROGRAM',
           object_name: 'ZDEMO',
+          view: 'parts',
+          element_types: [COMPACT_SOURCE_PART_ADT_TYPES.INCLUDE],
         },
       },
       {
@@ -1772,10 +1760,12 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'GetIncludesList',
+        tool: 'GetObjectOutline',
         args: {
-          object_name: 'ZDEMO',
           object_type: PROGRAM,
+          object_name: 'ZDEMO',
+          view: 'parts',
+          element_types: [COMPACT_SOURCE_PART_ADT_TYPES.INCLUDE],
         },
       },
       {
@@ -1883,11 +1873,12 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerRepository',
+        tool: 'HandlerGetPartial',
         args: {
-          action: 'include_tree',
-          object_type: PROGRAM,
+          object_type: 'PROGRAM',
           object_name: 'ZDEMO',
+          view: 'parts',
+          element_types: [COMPACT_SOURCE_PART_ADT_TYPES.INCLUDE],
         },
       },
       {
@@ -2583,13 +2574,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'GetIncludesList',
-        args: {
-          object_name: 'ZDEMO',
-          object_type: PROGRAM,
-        },
-      },
-      {
         tool: 'GetInclude',
         args: {
           include_name: 'ZDEMO_F01',
@@ -2683,11 +2667,12 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerRepository',
+        tool: 'HandlerGetPartial',
         args: {
-          action: 'include_tree',
-          object_type: PROGRAM,
+          object_type: 'PROGRAM',
           object_name: 'ZDEMO',
+          view: 'parts',
+          element_types: [COMPACT_SOURCE_PART_ADT_TYPES.INCLUDE],
         },
       },
       {

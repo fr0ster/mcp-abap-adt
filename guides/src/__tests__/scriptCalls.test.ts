@@ -120,13 +120,13 @@ describe('the script calls the guides show', () => {
     assert.equal(
       scriptCall(
         {
-          name: 'GetIncludesList',
+          name: 'GetPackageTree',
           description: '',
           inputSchema: { type: 'object', properties: {} },
         },
-        toolPiece('GetIncludesList', 'core').call,
+        toolPiece('GetPackageTree', 'core').call,
       ),
-      "mcp.call('GetIncludesList', { object_name: 'ZCL_DEMO', object_type: 'CLAS' })",
+      "mcp.call('GetPackageTree', { package_name: 'ZDEMO' })",
     );
   });
 

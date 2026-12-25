@@ -282,7 +282,6 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'GetFunctionModuleBody',
     'ListFunctionModules',
     'ListFunctionGroupIncludes',
-    'GetIncludesList',
     'GetMainPrograms',
     // Finding and describing objects.
     'SearchObject',

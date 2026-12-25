@@ -608,7 +608,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'reading-much',
         description:
-          'Guide: much code or many objects: outline, where-used (usages), batch or envelope, script; which way fits a large task.',
+          'Guide: much code or many objects: outline, a text in known objects (source search), where-used (usages), batch or envelope, script; which way fits a large task.',
         title: 'Reading much code or many objects',
         requires: [
           {
@@ -664,6 +664,14 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
               { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
               { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: "A text in objects you know — a program with all its includes, a function group, a class: one source search over them, each hit named by its include, line and snippet: `SearchSource({ query: 'AUTHORITY-CHECK', objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }] })`. No corpus to build and no whole source to read for it.",
+            needs: [
+              { kind: 'tool', name: '`SearchSource`', tool: 'SearchSource' },
             ],
             callable: true,
             ownCall: true,
@@ -5087,9 +5095,10 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         objects: ['any'],
         advice: [
           {
-            text: 'Read the lists and outline to find units and their lines, then read the unit you need by name. Search the source when you do not know which object, include or unit holds the text. It reads every source of the packages it is given, seconds per package and longer for a wide mask such as `/FTI/*`: where-used, an object’s outline or a read of a known object come first. The search includes subpackages by default. Narrow the search to the relevant packages, never a whole application area: a wide mask (`Z*`) lists every package it matches before the first source is read, whatever `max_hits` says. Use `object_filter` as a glob over object names. A class is searched in its source and its local includes, a function group in its modules and includes, and a program in its main source alone. A program’s includes are objects of their own. Reach them by a mask of the name they share with the program (`ZREPORT*`) or by each include’s name. Hits name the module or include and its line. A snippet is one matched line.',
+            text: 'Read the lists and outline to find units and their lines, then read the unit you need by name. A text in objects you know — a program with all its includes, a function group, a class: name them, one call, each hit named by its include and line. Search packages when you do not know which object, include or unit holds the text. It reads every source of the packages it is given, seconds per package and longer for a wide mask such as `/FTI/*`: where-used, an object’s outline or a read of a known object come first. The search includes subpackages by default. Narrow the search to the relevant packages, never a whole application area: a wide mask (`Z*`) lists every package it matches before the first source is read, whatever `max_hits` says. Use `object_filter` as a glob over object names. A class is searched in its source and its local includes, a function group in its modules and includes, and — found in a package — a program in its main source alone: its includes are objects of their own there, reached by a mask of the name they share with the program (`ZREPORT*`), by each include’s name, or by naming the program. Hits name the module or include and its line. A snippet is the matched line, carried to the period of its statement where the statement goes on past it. A source that could not be read is named first, as not read.',
           },
         ],
+        call: "mcp.call('SearchSource', { query: 'AUTHORITY-CHECK', objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO_REPORT' }] })",
       },
       GetWhereUsed: {
         groups: ['search'],
@@ -8509,7 +8518,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'reading-much',
         description:
-          'Guide: much code or many objects: outline, where-used (usages), batch or envelope, script; which way fits a large task.',
+          'Guide: much code or many objects: outline, a text in known objects (source search), where-used (usages), batch or envelope, script; which way fits a large task.',
         title: 'Reading much code or many objects',
         requires: [
           {
@@ -8598,6 +8607,19 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 name: '`HandlerGetPartial` `FUNCTION_MODULE`',
                 tool: 'HandlerGetPartial',
                 value: 'FUNCTION_MODULE',
+              },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: "A text in objects you know — a program with all its includes, a function group, a class: one source search over them, each hit named by its include, line and snippet: `HandlerSystem({ action: 'search_source', query: 'AUTHORITY-CHECK', source_objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }] })`. No corpus to build and no whole source to read for it.",
+            needs: [
+              {
+                kind: 'tool',
+                name: '`HandlerSystem` `search_source`',
+                tool: 'HandlerSystem',
+                value: 'search_source',
               },
             ],
             callable: true,

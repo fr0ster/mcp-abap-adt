@@ -15,6 +15,11 @@ import type { Example } from './compactExamples.js';
 export const SCRIPT_EXAMPLES: Readonly<Record<string, Example>> = {
   // One object, or several in a list: neither form is required alone.
   GetPackageContents: { package_name: 'ZDEMO' },
+  // Packages or objects: neither is required alone.
+  SearchSource: {
+    query: 'AUTHORITY-CHECK',
+    objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO_REPORT' }],
+  },
   GetPackageTree: { package_name: 'ZDEMO' },
   GetStructuresList: { structure_name: 'ZDEMO_STRUCTURE' },
   GetWhereUsed: { object_name: 'ZCL_DEMO', object_type: 'class' },

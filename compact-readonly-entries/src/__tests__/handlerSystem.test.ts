@@ -415,7 +415,7 @@ describe('HandlerSystem', () => {
         'search_source',
         'packages',
         { query: 'placeholder' },
-        'HandlerSystem: SearchSource: Invalid input: expected array, received undefined at packages',
+        'HandlerSystem: SearchSource: Give exactly one of packages and objects: packages when it is not known where the text is, objects when it is. at source_objects',
       ],
       [
         'search_object',

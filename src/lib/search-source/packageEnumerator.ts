@@ -60,6 +60,12 @@ export interface EnumeratedObject {
   object_name: string;
   /** The code SAP listed the object under: which reader reads it. */
   code: ScanCode;
+  /**
+   * A program or an include named in `objects`: every include its source
+   * names is read with it, down to the last. Absent for a listed target,
+   * whose includes are listed and read as targets of their own.
+   */
+  includes?: boolean | undefined;
 }
 
 export interface EnumerateInput {
@@ -102,6 +108,93 @@ const FAMILY_OF: Readonly<Record<ScanCode, ScanObjectType>> = {
   'DDLX/EX': 'DDLX',
   'SRVD/SRV': 'SRVD',
 };
+
+/** Every code a scan reads, in the order the tables list them: what `objects` takes. */
+export const SCAN_CODES = [
+  'PROG/P',
+  'PROG/I',
+  'FUGR/F',
+  'CLAS/OC',
+  'INTF/OI',
+  'DDLS/DF',
+  'BDEF/BDO',
+  'DDLX/EX',
+  'SRVD/SRV',
+] as const satisfies readonly ScanCode[];
+
+/**
+ * The main types `objects` takes beside the codes: those of one code, read
+ * as it (`PROG` has two — a program and an include — so it is not one).
+ */
+export const SCAN_MAIN_TYPES_OF_ONE = [
+  'FUGR',
+  'CLAS',
+  'INTF',
+  'DDLS',
+  'BDEF',
+  'DDLX',
+  'SRVD',
+] as const satisfies readonly ScanObjectType[];
+
+/** What `objects` takes as an entry's type: a code, or a main type of one code. */
+export type ObjectTargetType =
+  | ScanCode
+  | (typeof SCAN_MAIN_TYPES_OF_ONE)[number];
+
+/** One object of `objects`, by its type and name. */
+export interface ObjectTarget {
+  object_type: ObjectTargetType;
+  object_name: string;
+}
+
+/** The code of an `objects` entry's type: the main type of one code read as it. */
+function codeOfTarget(type: ObjectTargetType): ScanCode {
+  switch (type) {
+    case 'FUGR':
+      return 'FUGR/F';
+    case 'CLAS':
+      return 'CLAS/OC';
+    case 'INTF':
+      return 'INTF/OI';
+    case 'DDLS':
+      return 'DDLS/DF';
+    case 'BDEF':
+      return 'BDEF/BDO';
+    case 'DDLX':
+      return 'DDLX/EX';
+    case 'SRVD':
+      return 'SRVD/SRV';
+    default:
+      return type;
+  }
+}
+
+/**
+ * The scan targets `objects` names, in its order, each once: no package is
+ * walked, so none is named (`devclass` empty). A program or an include is
+ * read with every include its source names.
+ */
+export function objectTargets(
+  objects: readonly ObjectTarget[],
+): EnumeratedObject[] {
+  const seen = new Set<string>();
+  const targets: EnumeratedObject[] = [];
+  for (const object of objects) {
+    const code = codeOfTarget(object.object_type);
+    const name = object.object_name.trim().toUpperCase();
+    const key = `${code} ${name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    targets.push({
+      devclass: '',
+      object_type: FAMILY_OF[code],
+      object_name: name,
+      code,
+      ...(code === 'PROG/P' || code === 'PROG/I' ? { includes: true } : {}),
+    });
+  }
+  return targets;
+}
 
 /** Whether a table code is one a scan reads. */
 function isScanCode(code: AdtTypeCode): code is ScanCode {

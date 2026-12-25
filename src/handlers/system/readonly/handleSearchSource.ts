@@ -28,6 +28,7 @@ import {
   writeListing,
   writeWhole,
 } from '../../../lib/detail';
+import { withInCallSchema } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
 import {
@@ -35,6 +36,7 @@ import {
   type AnswerLevel,
 } from '../../../lib/search-source/answerLevel';
 import { substringLineMatch } from '../../../lib/search-source/lineScanner';
+import { SEARCH_SOURCE_OBJECT } from '../../../lib/search-source/objectsField';
 import {
   type OrchestratorResult,
   runSearchSourceWithContext,
@@ -42,12 +44,15 @@ import {
 import {
   type IncompleteTarget,
   type NotLoadedNode,
+  SCAN_CODES,
+  SCAN_MAIN_TYPES_OF_ONE,
   SCAN_OBJECT_TYPES,
 } from '../../../lib/search-source/packageEnumerator';
 import {
   skipSapAnswers,
   undecided,
 } from '../../../lib/search-source/readFailure';
+import type { SkippedSource } from '../../../lib/search-source/sourceReader';
 import {
   ASSEMBLED_DETAIL_SHAPE,
   levelOf,
@@ -74,6 +79,17 @@ function searchSourceLists(
   columns: Column<Hit>[],
 ): RowSchemas<OrchestratorResult> {
   return {
+    // A source that could not be read is named first, before the counters:
+    // the answer is not whole without it. The terse answer writes it as its
+    // first heads (`# not read`), so this list is the medium one's words.
+    unread: about(
+      'the sources that could not be read, so were not searched, are named first, each by its object and address',
+      marks('unread', 'not read', (source: SkippedSource) => [
+        source.object_type,
+        source.object_name,
+        source.uri,
+      ]),
+    ),
     not_loaded: about(
       'the package parts SAP left unloaded are named, each by its package and type',
       marks('not_loaded', 'not loaded by SAP', (node: NotLoadedNode) => [
@@ -95,9 +111,12 @@ function searchSourceLists(
         groups: [
           {
             label: 'object',
-            means: 'the package, type and name of the object its hits are in',
+            means:
+              'the package (when packages were searched), type and name of the object its hits are in',
             of: (hit: Hit) =>
-              `${hit.devclass} ${hit.object_type} ${hit.object_name}`,
+              hit.devclass === ''
+                ? `${hit.object_type} ${hit.object_name}`
+                : `${hit.devclass} ${hit.object_type} ${hit.object_name}`,
             mode: 'gathered',
           },
         ],
@@ -108,7 +127,7 @@ function searchSourceLists(
 
 /** Each match's object, as the group above its matches names it. */
 const MATCH_NOUN =
-  'for each match, under its object named by package, type and name';
+  'for each match, under its object named by package (when packages were searched), type and name';
 
 /**
  * The lists of a scan at each answer level: `include\tline`,
@@ -128,7 +147,7 @@ export const SEARCH_SOURCE_LISTS: Readonly<
     },
   ]),
   objects: searchSourceLists(
-    'with objects asked, for each object it matched in, named by package, type and name',
+    'with objects asked, for each object it matched in, named by package (when packages were searched), type and name',
     [
       includeCell,
       {
@@ -143,10 +162,17 @@ export const SEARCH_SOURCE_LISTS: Readonly<
 /** The heads every scan's listing opens with. */
 export const SEARCH_SOURCE_HEADS = [
   headShape(
+    'not read',
+    'first, each source that could not be read, so was not searched: its object type, name and address',
+  ),
+  headShape(
     'scanned',
     'how many objects and sources were searched, and how many objects matched',
   ),
-  headShape('truncated', 'which limit stopped the search, when one did'),
+  headShape(
+    'truncated',
+    'which limit stopped the search, when one did, or by_unread when a source could not be read',
+  ),
 ];
 
 /** A scan's listing at each answer level: its heads and that level's lists. */
@@ -155,6 +181,126 @@ const SEARCH_SOURCE_DECLARATIONS = {
   snippets: { heads: SEARCH_SOURCE_HEADS, lists: SEARCH_SOURCE_LISTS.snippets },
   objects: { heads: SEARCH_SOURCE_HEADS, lists: SEARCH_SOURCE_LISTS.objects },
 } as const satisfies Readonly<Record<AnswerLevel, object>>;
+
+/** SearchSource's arguments but `background`. */
+const SEARCH_SOURCE_FIELDS = {
+  query: z
+    .string()
+    .min(1)
+    .describe('Primary substring to match (case-insensitive, ABAP CS).'),
+  query2: z
+    .string()
+    .optional()
+    .describe(
+      'Optional second substring. When set, both query and query2 must appear on the same line.',
+    ),
+  exclude: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'Substrings; a line containing any of them is dropped. Absent, no line is dropped.',
+    ),
+  packages: z
+    .array(z.string().min(1))
+    .min(1)
+    .optional()
+    .describe(
+      'Packages to scan (give this or objects). Each entry is an exact package name or a mask: `*` stands for zero or more characters, `?` for one character, and a namespace prefix may lead it; `+`, `_`, `%` and `#` are characters of the name. A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.',
+    ),
+  objects: z
+    .array(SEARCH_SOURCE_OBJECT)
+    .min(1)
+    .optional()
+    .describe(
+      'The objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its function modules and includes; a class with its local includes; any other with its source. Each hit names the include or part it is in. Not with include_subpackages, object_filter or object_types, which choose among the objects of packages.',
+    ),
+  include_subpackages: z
+    .boolean()
+    .optional()
+    .describe('Recurse into subpackages (default true).'),
+  object_filter: z
+    .string()
+    .optional()
+    .describe('Glob applied to object names within each package (e.g. "Z*").'),
+  object_types: z
+    .array(z.enum(SCAN_OBJECT_TYPES))
+    .optional()
+    .describe(
+      'Object types to scan, by main type: PROG (programs and program includes), FUGR, CLAS, INTF, DDLS, BDEF, DDLX, SRVD. Default: all of them.',
+    ),
+  exclude_comments: z
+    .boolean()
+    .optional()
+    .describe(
+      "Skip col-1 '*' and full-line '\"' comment lines. Default false (comments are scanned).",
+    ),
+  max_hits_per_object: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe(
+      'The most hits answered per object, across its sources; absent, no limit. When an object has more, truncated.by_object_cap is true.',
+    ),
+  max_hits: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe(
+      'The most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. truncated.by_max_hits marks omitted hits or unread sources. Absent, every object is read and every hit answered.',
+    ),
+  answer: z
+    .enum(ANSWER_LEVELS)
+    .optional()
+    .describe(
+      'What each hit is answered as: lines (line, no snippet; the default at detail terse), snippets (line and snippet; the default at medium and full) or objects (one entry per object and include with its number of hits).',
+    ),
+  version: z
+    .enum(['active', 'inactive', 'workingArea'])
+    .optional()
+    .describe('The version every source is read at. Default active.'),
+  ...ASSEMBLED_DETAIL_SHAPE,
+};
+
+/**
+ * Packages or objects, exactly one; with objects, none of the options that
+ * choose among a package's objects.
+ */
+function oneScope(
+  args: {
+    packages?: readonly string[] | undefined;
+    objects?: readonly object[] | undefined;
+    include_subpackages?: boolean | undefined;
+    object_filter?: string | undefined;
+    object_types?: readonly string[] | undefined;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if ((args.packages === undefined) === (args.objects === undefined)) {
+    ctx.addIssue({
+      code: 'custom',
+      message:
+        'Give exactly one of packages and objects: packages when it is not known where the text is, objects when it is.',
+      path: ['objects'],
+    });
+    return;
+  }
+  if (args.objects === undefined) return;
+  for (const name of [
+    'include_subpackages',
+    'object_filter',
+    'object_types',
+  ] as const) {
+    if (args[name] !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `${name} chooses among the objects of packages: not with objects.`,
+        path: [name],
+      });
+    }
+  }
+}
 
 export const TOOL_DEFINITION = {
   name: 'SearchSource',
@@ -176,84 +322,16 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      'Searches the ABAP source of packages for a text, for when it is not known in which object, include or unit the text is.',
+      'Searches ABAP source for a text: in the objects you name (a program with its includes, a function group, a class), or in packages when the object is unknown.',
     ),
     notes: [longRunning, searchSourceCost],
   }),
-  inputSchema: z.object({
-    background: LONG_BACKGROUND_FIELD,
-    query: z
-      .string()
-      .min(1)
-      .describe('Primary substring to match (case-insensitive, ABAP CS).'),
-    query2: z
-      .string()
-      .optional()
-      .describe(
-        'Optional second substring. When set, both query and query2 must appear on the same line.',
-      ),
-    exclude: z
-      .array(z.string())
-      .optional()
-      .describe(
-        'Substrings; a line containing any of them is dropped. Absent, no line is dropped.',
-      ),
-    packages: z
-      .array(z.string().min(1))
-      .min(1)
-      .describe(
-        'Packages to scan. Each entry is an exact package name or a mask: `*` stands for zero or more characters, `?` for one character, and a namespace prefix may lead it; `+`, `_`, `%` and `#` are characters of the name. A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.',
-      ),
-    include_subpackages: z
-      .boolean()
-      .optional()
-      .describe('Recurse into subpackages (default true).'),
-    object_filter: z
-      .string()
-      .optional()
-      .describe(
-        'Glob applied to object names within each package (e.g. "Z*").',
-      ),
-    object_types: z
-      .array(z.enum(SCAN_OBJECT_TYPES))
-      .optional()
-      .describe(
-        'Object types to scan, by main type: PROG (programs and program includes), FUGR, CLAS, INTF, DDLS, BDEF, DDLX, SRVD. Default: all of them.',
-      ),
-    exclude_comments: z
-      .boolean()
-      .optional()
-      .describe(
-        "Skip col-1 '*' and full-line '\"' comment lines. Default false (comments are scanned).",
-      ),
-    max_hits_per_object: z
-      .number()
-      .int()
-      .min(1)
-      .optional()
-      .describe(
-        'The most hits answered per object, across its sources; absent, no limit. When an object has more, truncated.by_object_cap is true.',
-      ),
-    max_hits: z
-      .number()
-      .int()
-      .min(1)
-      .optional()
-      .describe(
-        'The most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. truncated.by_max_hits marks omitted hits or unread sources. Absent, every object is read and every hit answered.',
-      ),
-    answer: z
-      .enum(ANSWER_LEVELS)
-      .optional()
-      .describe(
-        'What each hit is answered as: lines (line, no snippet; the default at detail terse), snippets (line and snippet; the default at medium and full) or objects (one entry per object and include with its number of hits).',
-      ),
-    version: z
-      .enum(['active', 'inactive', 'workingArea'])
-      .optional()
-      .describe('The version every source is read at. Default active.'),
-    ...ASSEMBLED_DETAIL_SHAPE,
-  }),
+  inputSchema: withInCallSchema(
+    z
+      .object({ background: LONG_BACKGROUND_FIELD, ...SEARCH_SOURCE_FIELDS })
+      .superRefine(oneScope),
+    z.object(SEARCH_SOURCE_FIELDS).superRefine(oneScope),
+  ),
 } as const;
 
 type SearchSourceArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
@@ -302,6 +380,11 @@ export function searchSourceRows(
   return writeListing({
     declaration: TOOL_DEFINITION.listing[declared][answer],
     heads: [
+      // What makes the answer partial comes first.
+      ...(result.unread ?? []).map((source) => ({
+        head: 'not read' as const,
+        value: `${source.object_type} ${source.object_name} ${source.uri}`,
+      })),
       {
         head: 'scanned',
         value: `objects ${result.scanned.objects} sources ${result.scanned.sources} objects_with_hits ${result.scanned.objects_with_hits}`,
@@ -312,9 +395,19 @@ export function searchSourceRows(
       ...(result.truncated.by_max_hits === true
         ? [{ head: 'truncated' as const, value: 'by_max_hits' }]
         : []),
+      ...(result.truncated.by_unread === true
+        ? [{ head: 'truncated' as const, value: 'by_unread' }]
+        : []),
     ],
-    reading: result,
+    // The sources not read are the heads above, written once.
+    reading: withoutUnread(result),
   });
+}
+
+/** `result` without its sources not read: the terse answer names them in its heads. */
+function withoutUnread(result: OrchestratorResult): OrchestratorResult {
+  const { unread: _unread, ...rest } = result;
+  return rest;
 }
 
 /** A target SAP listed without a name: the words of its line. */

@@ -1455,8 +1455,8 @@
       },
       {
         "name": "SearchSource",
-        "description": "[read-only] Searches the ABAP source of packages (DEVC) for a text, for when it is not known in which object, include (PROG) or unit the text is. Runs on an ABAP session of its own and answers its result in the call. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
-        "schema": "3dc22c417b42920cf4e85882cb5e593e2bf7d498f00c5deb71947dfd4338b595"
+        "description": "[read-only] Searches ABAP source for a text: in the objects you name (a program (PROG) with its includes (PROG), a function group (FUGR), a class (CLAS)), or in packages (DEVC) when the object is unknown. Runs on an ABAP session of its own and answers its result in the call. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
+        "schema": "a92bd896166c41699dd2170ceda0c5073e2955a1894bfc16cdc53da3d8d1cab3"
       },
       {
         "name": "GetObjectsList",
@@ -1625,7 +1625,7 @@
       },
       {
         "uri": "mcp-abap://guide/reading-much",
-        "description": "Guide: much code or many objects: outline, where-used (usages), batch or envelope, script; which way fits a large task."
+        "description": "Guide: much code or many objects: outline, a text in known objects (source search), where-used (usages), batch or envelope, script; which way fits a large task."
       },
       {
         "uri": "mcp-abap://guide/tool-search",
@@ -1919,8 +1919,8 @@
       },
       {
         "name": "HandlerSystem",
-        "description": "[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
-        "schema": "c5d4275ad564d9d01f617b7347bb7c684d43bac5de4fe17054fbcdc3b8b794df"
+        "description": "[read-only] Searches ABAP source for text in the objects named, a program (PROG) with its includes (PROG), or in packages (DEVC) when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
+        "schema": "efcdfc769195c84e784382744ce51e7ed50edbb215143ceba82d510ca02ce2d7"
       },
       {
         "name": "HandlerRepository",
@@ -2154,7 +2154,7 @@
       },
       {
         "uri": "mcp-abap://guide/reading-much",
-        "description": "Guide: much code or many objects: outline, where-used (usages), batch or envelope, script; which way fits a large task."
+        "description": "Guide: much code or many objects: outline, a text in known objects (source search), where-used (usages), batch or envelope, script; which way fits a large task."
       },
       {
         "uri": "mcp-abap://guide/tool-search",

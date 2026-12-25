@@ -13,6 +13,12 @@ export interface ScanInput {
   exclude_comments?: boolean | undefined;
   /** The most hits to answer, past which `capped` is set; absent, no limit. */
   max_hits?: number | undefined;
+  /**
+   * Whether the source is ABAP, whose statements end at a period: a hit's
+   * snippet is then carried to the end of its statement. A source of another
+   * language (CDS, a behaviour or service definition) is answered by line.
+   */
+  abap_statements?: boolean | undefined;
 }
 
 /** A matched line: its 1-based number and its text. */

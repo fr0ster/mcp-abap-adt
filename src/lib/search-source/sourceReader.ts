@@ -19,13 +19,14 @@ import type { HandlerContext } from '../handlers/interfaces';
 import type { ReadVersion } from '../handlers/readVersion';
 import { linesOf } from '../plainText';
 import { analyseException } from '../readings';
+import { includeStatementsOf } from '../strategies/abapIncludeStatement';
 import {
   type FugrChild,
   functionGroupStructure,
 } from '../strategies/functionGroupStructure';
 import { ourUtils } from '../strategies/resultSets';
 import { carryingFailure } from '../strategies/step';
-import type { EnumeratedObject } from './packageEnumerator';
+import type { EnumeratedObject, ScanObjectType } from './packageEnumerator';
 import {
   endsTheSearch,
   envelopeFailure,
@@ -284,6 +285,43 @@ async function readable<T>(
   return undefined;
 }
 
+/** One source of an object, read: its text, or nothing when it cannot be read. */
+async function readText(
+  deps: ReadSourceUnitsDeps,
+  sapAnswers: SapAnswerStrategy,
+  target: EnumeratedObject,
+  read: SourceRead,
+  skipped: OnSkipped | undefined,
+): Promise<string | undefined> {
+  const uri = sourceUriOf(read);
+  const place: SapAnswerPlace = {
+    kind: 'source',
+    devclass: target.devclass,
+    object_type: target.object_type,
+    object_name: target.object_name,
+    source: {
+      name: read.name,
+      uri,
+      key: sourceReadKey(read),
+    },
+  };
+  return readable(
+    STEP[read.reader],
+    (failure, key) => {
+      // `skip` returns here; any other decision leaves thrown.
+      failedRead(sapAnswers, failure, place, key);
+      skipped?.({
+        object_type: target.object_type,
+        object_name: target.object_name,
+        uri,
+      });
+    },
+    () => deps.readSource(read),
+    // D23a, measured: a class without this local include answers 404 — an absence, never a failed read.
+    (error) => read.reader === 'classInclude' && error.response?.status === 404,
+  );
+}
+
 /** One source of an object, read: its unit, or nothing when it cannot be read. */
 async function* readOne(
   deps: ReadSourceUnitsDeps,
@@ -293,25 +331,9 @@ async function* readOne(
   unitName: string,
   last: boolean,
   member: GroupMember | undefined,
+  skipped: OnSkipped | undefined,
 ): AsyncGenerator<SourceUnit, void, undefined> {
-  const place: SapAnswerPlace = {
-    kind: 'source',
-    devclass: target.devclass,
-    object_type: target.object_type,
-    object_name: target.object_name,
-    source: {
-      name: read.name,
-      uri: sourceUriOf(read),
-      key: sourceReadKey(read),
-    },
-  };
-  const text = await readable(
-    STEP[read.reader],
-    (failure, key) => failedRead(sapAnswers, failure, place, key),
-    () => deps.readSource(read),
-    // D23a, measured: a class without this local include answers 404 — an absence, never a failed read.
-    (error) => read.reader === 'classInclude' && error.response?.status === 404,
-  );
+  const text = await readText(deps, sapAnswers, target, read, skipped);
   if (text === undefined) return;
   yield {
     include: unitName,
@@ -321,6 +343,74 @@ async function* readOne(
     last,
   };
 }
+
+/**
+ * A program's or an include's source and every include it names, down to
+ * the last (`INCLUDE` statements), each read
+ * once for the object: the object's units, each named by its include. An
+ * include named again — a cycle, or a second place — is not read again; a
+ * read not answered yet names nothing below it until it is answered (the
+ * batched version reads the next level in its next round).
+ */
+async function* readWithIncludes(
+  deps: ReadSourceUnitsDeps,
+  sapAnswers: SapAnswerStrategy,
+  target: EnumeratedObject,
+  own: 'program' | 'include',
+  version: SourceVersion,
+  skipped: OnSkipped | undefined,
+): AsyncGenerator<SourceUnit, void, undefined> {
+  const root = target.object_name.toUpperCase();
+  const seen = new Set<string>([root]);
+  // Level by level: every include a level names is read at once — one
+  // round of the batched version, requests in flight on a connection — and
+  // the units are answered in the order the sources name them.
+  let level: SourceRead[] = [
+    { reader: own, name: target.object_name, version },
+  ];
+  while (level.length > 0) {
+    const texts = await Promise.all(
+      level.map((read) => readText(deps, sapAnswers, target, read, skipped)),
+    );
+    const next: SourceRead[] = [];
+    for (const text of texts) {
+      if (text === undefined) continue;
+      for (const name of includeStatementsOf(text)) {
+        if (seen.has(name)) continue;
+        seen.add(name);
+        next.push({ reader: 'include', name, version });
+      }
+    }
+    const answered = level.flatMap((read, at) => {
+      const text = texts[at];
+      return text === undefined ? [] : [{ read, text }];
+    });
+    for (const [at, { read, text }] of answered.entries()) {
+      yield {
+        include: read.name.toUpperCase(),
+        lines: linesOf(text),
+        source: sourceReadKey(read),
+        member: undefined,
+        last: next.length === 0 && at === answered.length - 1,
+      };
+    }
+    level = next;
+  }
+}
+
+/**
+ * A source the scan could not read and skipped (DO17): named in the answer,
+ * so an answer that left a source out says so. `uri` is the source's ADT
+ * address (`sourceUriOf`), or the group's for its structure.
+ */
+export interface SkippedSource {
+  object_type: ScanObjectType;
+  object_name: string;
+  uri: string;
+}
+
+/** Told each source the scan skipped: what the answer names as not read. */
+export type OnSkipped = (source: SkippedSource) => void;
 
 /** A source of a function group's structure: its read. */
 interface FugrSource {
@@ -349,7 +439,7 @@ function segmentAfter(path: string, marker: string): string | undefined {
 
 /**
  * What a structure node's source is, read from its `objecturi` — SAP's own
- * address of it: a function module (`…/functions/groups/<g>/fmodules/<f>`),
+ * address of it, its query and fragment left out: a function module (`…/functions/groups/<g>/fmodules/<f>`),
  * a function include (`…/functions/groups/<g>/includes/<i>`, read through
  * the function include reader) or a program include
  * (`…/programs/includes/<i>`). Any other address (a screen, a GUI status or
@@ -364,8 +454,13 @@ function fugrSourceOf(
 ): FugrSource | undefined {
   const uri = node.objecturi;
   if (uri !== undefined && uri !== '') {
+    // The address without its fragment and its query: a program include
+    // the group names carries `?context=<the group>` (measured on premise,
+    // 2026-12-25), which names no part of the include.
     const hash = uri.indexOf('#');
-    const path = hash === -1 ? uri : uri.slice(0, hash);
+    const unhashed = hash === -1 ? uri : uri.slice(0, hash);
+    const query = unhashed.indexOf('?');
+    const path = query === -1 ? unhashed : unhashed.slice(0, query);
     const owner = segmentAfter(path, '/functions/groups/') ?? group;
     const module = segmentAfter(path, '/fmodules/');
     if (module !== undefined) {
@@ -456,16 +551,23 @@ function ownReaderOf(code: EnumeratedObject['code']): NamedReader | undefined {
 
 /**
  * Every source of `target` that can be read, each read at `version`, in
- * order; a source that cannot be read is skipped and the reads go on after
- * it (DO17). A credential failure ends the call, thrown.
+ * order; a source that cannot be read is skipped, told to `skipped`, and the
+ * reads go on after it (DO17). A target asked with its includes (a program
+ * or an include named in `objects`) reads every include its source names.
+ * A credential failure ends the call, thrown.
  */
 export async function* readSourceUnits(
   deps: ReadSourceUnitsDeps,
   target: EnumeratedObject,
   version: SourceVersion,
   sapAnswers: SapAnswerStrategy,
+  skipped?: OnSkipped,
 ): AsyncGenerator<SourceUnit, void, undefined> {
   const own = ownReaderOf(target.code);
+  if (target.includes === true && (own === 'program' || own === 'include')) {
+    yield* readWithIncludes(deps, sapAnswers, target, own, version, skipped);
+    return;
+  }
   if (own !== undefined) {
     yield* readOne(
       deps,
@@ -475,6 +577,7 @@ export async function* readSourceUnits(
       target.object_name,
       own !== 'class',
       undefined,
+      skipped,
     );
     if (own === 'class') {
       for (const [at, include] of CLASS_INCLUDES.entries()) {
@@ -491,6 +594,7 @@ export async function* readSourceUnits(
           include,
           at === CLASS_INCLUDES.length - 1,
           undefined,
+          skipped,
         );
       }
     }
@@ -501,13 +605,19 @@ export async function* readSourceUnits(
   const group = target.object_name;
   const structure = await readable(
     STEP.functionGroupStructure,
-    (failure, key) =>
+    (failure, key) => {
       failedRead(
         sapAnswers,
         failure,
         { kind: 'structure', group, uri: functionGroupUri(group) },
         key,
-      ),
+      );
+      skipped?.({
+        object_type: target.object_type,
+        object_name: group,
+        uri: functionGroupUri(group),
+      });
+    },
     () => deps.readStructure(group),
   );
   if (structure === undefined) return;
@@ -534,6 +644,7 @@ export async function* readSourceUnits(
       source.read.name,
       at === ordered.length - 1,
       memberOf(source.read),
+      skipped,
     );
   }
 }

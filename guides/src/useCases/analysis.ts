@@ -1832,7 +1832,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         tool: 'SearchSource',
         args: {
           query: 'GET BADI',
-          packages: ['ZDEMO'],
+          objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }],
         },
       },
       {
@@ -1958,7 +1958,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         args: {
           action: 'search_source',
           query: 'GET BADI',
-          packages: ['ZDEMO'],
+          source_objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }],
         },
       },
       {
@@ -2588,7 +2588,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         tool: 'SearchSource',
         args: {
           query: 'AUTHORITY-CHECK',
-          packages: ['ZDEMO'],
+          objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }],
         },
       },
       {
@@ -2681,7 +2681,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         args: {
           action: 'search_source',
           query: 'AUTHORITY-CHECK',
-          packages: ['ZDEMO'],
+          source_objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }],
         },
       },
       {

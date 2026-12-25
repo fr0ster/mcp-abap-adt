@@ -119,4 +119,92 @@ describe("the shipped line match (substringLineMatch) keeps today's match", () =
     assert.equal(r.hits.length, 1);
     assert.equal(r.hits[0].snippet, long);
   });
+
+  it('a snippet carries its statement to the period, comments inside left out', () => {
+    const r = scanLines(
+      [
+        'PARAMETERS bilavers LIKE rf011p-versn " the version',
+        '* a comment in between',
+        "           OBLIGATORY DEFAULT 'X.Y'. \"the period in a literal does not end it",
+        'WRITE bilavers. "ends here',
+        '* bilavers in a comment line',
+      ],
+      { query: 'bilavers', max_hits: 10, abap_statements: true },
+    );
+    assert.deepStrictEqual(r.hits, [
+      {
+        line: 1,
+        snippet:
+          "PARAMETERS bilavers LIKE rf011p-versn OBLIGATORY DEFAULT 'X.Y'.",
+      },
+      { line: 4, snippet: 'WRITE bilavers. "ends here' },
+      { line: 5, snippet: '* bilavers in a comment line' },
+    ]);
+  });
+
+  it('a hit in a chain carries to the end of its own element, not the whole chain', () => {
+    const r = scanLines(
+      [
+        'PARAMETERS: p_a TYPE c,',
+        '            bilavers LIKE rf011p-versn',
+        '              OBLIGATORY,',
+        '            p_c TYPE c.',
+      ],
+      { query: 'bilavers', max_hits: 10, abap_statements: true },
+    );
+    assert.deepStrictEqual(r.hits, [
+      {
+        line: 2,
+        snippet: '            bilavers LIKE rf011p-versn OBLIGATORY,',
+      },
+    ]);
+  });
+
+  it('a hit in a later element that goes on past its line carries that element on', () => {
+    const r = scanLines(
+      [
+        'DATA: a TYPE i, bilavers TYPE',
+        '        c.',
+        'DATA: x TYPE i, y TYPE i.',
+      ],
+      { query: 'bilavers', max_hits: 10, abap_statements: true },
+    );
+    assert.deepStrictEqual(r.hits, [
+      { line: 1, snippet: 'DATA: a TYPE i, bilavers TYPE c.' },
+    ]);
+    // An element that closes on the hit's line: the line alone.
+    const closed = scanLines(['DATA: a TYPE i, y TYPE i,', '  z TYPE i.'], {
+      query: 'y type',
+      max_hits: 10,
+      abap_statements: true,
+    });
+    assert.deepStrictEqual(closed.hits, [
+      { line: 1, snippet: 'DATA: a TYPE i, y TYPE i,' },
+    ]);
+  });
+
+  it('a period or comma inside a backtick or template literal ends nothing', () => {
+    const r = scanLines(
+      ['DATA(s) = `a. b, c` &&', '  |x. { y }, z|', '  && `end`.', 'WRITE s.'],
+      { query: 'data(s)', max_hits: 10, abap_statements: true },
+    );
+    assert.deepStrictEqual(r.hits, [
+      { line: 1, snippet: 'DATA(s) = `a. b, c` && |x. { y }, z| && `end`.' },
+    ]);
+  });
+
+  it('a source of another language is answered by line: no period ends its statements', () => {
+    const r = scanLines(
+      [
+        'define view entity ZI_DEMO',
+        '  as select from zdemo {',
+        '  key id',
+        '}',
+      ],
+      { query: 'zdemo', max_hits: 10 },
+    );
+    assert.deepStrictEqual(r.hits, [
+      { line: 2, snippet: '  as select from zdemo {' },
+    ]);
+  });
 });

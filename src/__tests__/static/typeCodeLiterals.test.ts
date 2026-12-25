@@ -80,6 +80,10 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     'The ABAP data type a domain defaults to (the DDIC built-in type `CHAR`), not an object type; it is also the search name of characteristics (`CHAR/8B`), which this literal does not mean.',
   ],
   [
+    'src/lib/strategies/abapIncludeStatement.ts:TYPE',
+    'The ABAP keyword `INCLUDE TYPE` (a structure include in a type definition), compared with the word after `INCLUDE`, not an object type; it is also a search name (`TYPE/DG`), which this literal does not mean.',
+  ],
+  [
     'src/lib/sourceParts/elementTypes.ts:CLAS/OM',
     'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
   ],
@@ -142,6 +146,14 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
   [
     'guides/src/scriptExamples.ts:PROG/P',
     "A guide's example argument, written as the model writes it: the guides package depends on lib alone, not on the type tables, so the value cannot be typed by them; `scriptCalls.test.ts` runs the example through the tool's registered schema. It is also the outline's program element type (no interfaces-adt table holds outline element types yet; the table is added in the capability-table redesign after 26.6.0, which removes this entry).",
+  ],
+  [
+    'guides/src/useCases/analysis.ts:PROG/P',
+    "A use case's example argument, written as the model writes it: the guides package depends on lib alone, not on the type tables, so the value cannot be typed by them; `useCaseProfiles.test.ts` runs the arguments through the tool's registered schema.",
+  ],
+  [
+    'guides/src/useCases/support.ts:PROG/P',
+    "A use case's example argument, written as the model writes it: the guides package depends on lib alone, not on the type tables, so the value cannot be typed by them; `useCaseProfiles.test.ts` runs the arguments through the tool's registered schema.",
   ],
   [
     'guides/src/useCases/support.ts:MSAG/N',

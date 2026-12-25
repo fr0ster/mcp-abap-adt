@@ -958,7 +958,10 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       { tool: 'GetTransaction', args: { transaction_name: 'ZDEMO' } },
       {
         tool: 'SearchSource',
-        args: { query: 'AUTHORITY-CHECK', packages: ['ZDEMO'] },
+        args: {
+          query: 'AUTHORITY-CHECK',
+          objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }],
+        },
       },
       {
         tool: 'GetWhereUsed',
@@ -1012,7 +1015,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         args: {
           action: 'search_source',
           query: 'AUTHORITY-CHECK',
-          packages: ['ZDEMO'],
+          source_objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }],
         },
       },
       {

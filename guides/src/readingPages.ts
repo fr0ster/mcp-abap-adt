@@ -12,6 +12,7 @@ import {
   READ_CLASS,
   READ_ENVELOPE,
   RUN_SCRIPT,
+  SEARCH_SOURCE,
   SOURCE_PARTS,
   USAGE_LINES,
   WHERE_USED,
@@ -26,13 +27,21 @@ export const READING_PAGES: readonly Page[] = [
     title: 'Reading much code or many objects',
     // Found by these words: FindGuide matches the line, not the text.
     summary:
-      'much code or many objects: outline, where-used (usages), batch or envelope, script; which way fits a large task.',
+      'much code or many objects: outline, a text in known objects (source search), where-used (usages), batch or envelope, script; which way fits a large task.',
     requires: [{ anyOf: [OUTLINE, WHERE_USED, READ_CLASS] }],
     steps: [
       {
         text: 'One object, part by part: its outline lists its elements; then read the ones you need, several in one call. A whole source is worth its tokens only where you need most of it.',
         needs: [OUTLINE, { anyOf: SOURCE_PARTS }],
         see: SOURCE_PARTS,
+      },
+      {
+        text: {
+          core: "A text in objects you know — a program with all its includes, a function group, a class: one source search over them, each hit named by its include, line and snippet: `SearchSource({ query: 'AUTHORITY-CHECK', objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }] })`. No corpus to build and no whole source to read for it.",
+          compact:
+            "A text in objects you know — a program with all its includes, a function group, a class: one source search over them, each hit named by its include, line and snippet: `HandlerSystem({ action: 'search_source', query: 'AUTHORITY-CHECK', source_objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }] })`. No corpus to build and no whole source to read for it.",
+        },
+        needs: [SEARCH_SOURCE],
       },
       {
         text: "Where something is used: the where-used list. At `detail: 'full'` it gives each usage an `object_identifier`; give those of the users that matter back as `object_identifiers`, several in one call, and the answer is their source lines alone.",

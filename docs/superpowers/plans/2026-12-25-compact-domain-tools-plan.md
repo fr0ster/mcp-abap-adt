@@ -15,8 +15,9 @@ controller commits. Every task ends green: suite, `check:sources` and the core g
   `tools/list` stops the task.
 - A group's library scripts, guides, use-case calls and fixtures move **in the same task** as the group. Any
   later task would leave the suite red. This departs from report step 9, which batches the moves at the end.
-- MOVED / REMOVED rows for a group's old names are added in the task that removes those names. Never earlier:
-  the start would then refuse names that are still served.
+- No MOVED / REMOVED rows for old compact names (owner 2026-12-26: the model takes the names tools/list gives;
+  the script library is new in 26.6.0 and moves in the same tasks). A config entry naming a removed compact name
+  is caught by the existing unmatched-entry check at start.
 - Verification, at the end of every task, in order:
   - `npm run build`
   - `npm run test:build`
@@ -87,7 +88,7 @@ controller commits. Every task ends green: suite, `check:sources` and the core g
   - No row for a new name yet.
 - Commit: `feat(access): moved names, scoped to the family, may go to several actions`.
 
-### T4: Unknown names answer their replacement (M5)
+### T4: Unknown names answer their replacement (M5) — CANCELLED by the owner 2026-12-26
 - Files:
   - `src/lib/scriptRuns/front.ts` (`notOfferedWords` takes the MOVED lookup under compact);
   - the tools/call path (open item O4: locate the dispatch in `server-runtime/src/protocol/` or
@@ -185,7 +186,7 @@ controller commits. Every task ends green: suite, `check:sources` and the core g
 Shared steps for each of these tasks:
 - Build the group's definition and handler, delegating to today's handlers.
 - Remove the old tools from the entry builders.
-- Add the group's MOVED / REMOVED rows (spec section 7).
+- No MOVED / REMOVED rows for the group's old names (owner 2026-12-26).
 - Update the declared profiles in `guides/src/compactProfiles.ts`, the use cases' compact calls
   (`guides/src/useCases/*.ts`), `guides/src/clusters/compact.ts`, `guides/src/compactGroups.ts`,
   `guides/src/compactExamples.ts`, and the data files `tools/low-to-compact.json`, `tools/tool-search.json`

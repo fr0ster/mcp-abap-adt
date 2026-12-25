@@ -19,7 +19,11 @@ import { rapText as compactRap } from './texts/compact/rap.js';
 import { runtimeTraceText as compactRuntimeTrace } from './texts/compact/runtimeTrace.js';
 import { scriptsResourcesText as compactScriptsResources } from './texts/compact/scriptsResources.js';
 import { searchText as compactSearch } from './texts/compact/search.js';
-import { textsText as compactTexts } from './texts/compact/texts.js';
+import {
+  adobeFormReadText as compactAdobeFormRead,
+  adobeFormWriteText as compactAdobeFormWrite,
+  textsText as compactTexts,
+} from './texts/compact/texts.js';
 import { transportText as compactTransport } from './texts/compact/transport.js';
 import { cdsText as coreCds } from './texts/core/cds.js';
 import { classInterfaceText as coreClassInterface } from './texts/core/classInterface.js';
@@ -32,7 +36,11 @@ import { rapText as coreRap } from './texts/core/rap.js';
 import { runtimeTraceText as coreRuntimeTrace } from './texts/core/runtimeTrace.js';
 import { scriptsResourcesText as coreScriptsResources } from './texts/core/scriptsResources.js';
 import { searchText as coreSearch } from './texts/core/search.js';
-import { textsText as coreTexts } from './texts/core/texts.js';
+import {
+  adobeFormReadText as coreAdobeFormRead,
+  adobeFormWriteText as coreAdobeFormWrite,
+  textsText as coreTexts,
+} from './texts/core/texts.js';
 import { transportText as coreTransport } from './texts/core/transport.js';
 
 /** The groups of the tool hints, in listing order. */
@@ -146,6 +154,28 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
       'SAPscript texts (forms, styles, standard texts, document long texts): read headers and lines.',
     core: coreTexts,
     compact: compactTexts,
+    extras: [
+      {
+        text: { core: coreAdobeFormRead, compact: compactAdobeFormRead },
+        needs: [
+          {
+            core: 'GetAdobeForm',
+            compact: 'HandlerGet',
+            compactValue: 'ADOBE_FORM',
+          },
+        ],
+      },
+      {
+        text: { core: coreAdobeFormWrite, compact: compactAdobeFormWrite },
+        needs: [
+          {
+            core: 'UpdateAdobeForm',
+            compact: 'HandlerUpdate',
+            compactValue: 'ADOBE_FORM',
+          },
+        ],
+      },
+    ],
   },
   rap: {
     title: 'RAP: behavior definitions and services',

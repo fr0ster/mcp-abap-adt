@@ -179,6 +179,8 @@
  * hint lists them), and the four tools' tiny tool pages recorded.
  * The compact texts hint re-recorded when the Adobe form joined its group
  * (ADOBE_FORM in the compact tools, 2026-12-25).
+ * The Adobe form guide (2026-12-25): every texts hint re-recorded (its
+ * Adobe form paragraphs, each where its tools are served).
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -4894,51 +4896,51 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/reading-much':
     '83357ee27f68a2d4fd5a7e38d908f4cb71319379c15738e0f20c2d667abdefb7',
   'core library mcp-abap://guide/tools/texts':
-    '373555f20d3bc024bbe111ef0b39c1febac3c3e4d5ffcd2c0b1ece19319e424b',
+    'c8cfb517f87070e774f4a5facd6047980cc385e80705326bec6bb50aa68b8330',
   'core alone mcp-abap://guide/tools/texts':
-    '373555f20d3bc024bbe111ef0b39c1febac3c3e4d5ffcd2c0b1ece19319e424b',
+    'c8cfb517f87070e774f4a5facd6047980cc385e80705326bec6bb50aa68b8330',
   'core-ro library mcp-abap://guide/tools/texts':
-    '38e6303a1a75256b583c68cbeee5efa7837f58d5eb94666b97b2b53330a20ed7',
+    'dd4553c1aafb3bb1274387e593056fd6e612987f144417d00f2194062cc0b805',
   'core-ro alone mcp-abap://guide/tools/texts':
-    '38e6303a1a75256b583c68cbeee5efa7837f58d5eb94666b97b2b53330a20ed7',
+    'dd4553c1aafb3bb1274387e593056fd6e612987f144417d00f2194062cc0b805',
   'compact library mcp-abap://guide/tools/texts':
-    '4ae16552eab0598ae0955ccd56e989fdf0a8ef34c597e3292fec46cb5fcc494c',
+    '721044c72667ee101ed70a27c7d937c1d1de656bfd1ed3b7d98daf379e51f3a3',
   'compact alone mcp-abap://guide/tools/texts':
-    '4ae16552eab0598ae0955ccd56e989fdf0a8ef34c597e3292fec46cb5fcc494c',
+    '721044c72667ee101ed70a27c7d937c1d1de656bfd1ed3b7d98daf379e51f3a3',
   'compact-ro library mcp-abap://guide/tools/texts':
-    'ef3f98bb786efb7d731d200aa1d8daef6d7c8be44d2b5a1c5ba53a6d65e34032',
+    '4ea54a089d1a90f2df175fa2f6910f4cbb91a9e25109272e0d62d6791dc1e64c',
   'compact-ro alone mcp-abap://guide/tools/texts':
-    'ef3f98bb786efb7d731d200aa1d8daef6d7c8be44d2b5a1c5ba53a6d65e34032',
+    '4ea54a089d1a90f2df175fa2f6910f4cbb91a9e25109272e0d62d6791dc1e64c',
   'tiny library mcp-abap://guide/tools/texts':
-    'ac2a66145c3998d2bc17aa928f634e21fbae9ec33922e1a44b74b5cb38c2389e',
+    'cc31a5829b1973ace9000f0036b3fe488586a5336e5eca28391983e2a986fa74',
   'tiny library mcp-abap://guide/tool/GetLongText':
     '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny alone mcp-abap://guide/tools/texts':
-    'ac2a66145c3998d2bc17aa928f634e21fbae9ec33922e1a44b74b5cb38c2389e',
+    'cc31a5829b1973ace9000f0036b3fe488586a5336e5eca28391983e2a986fa74',
   'tiny alone mcp-abap://guide/tool/GetLongText':
     '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-ro library mcp-abap://guide/tools/texts':
-    '09e8b279bf1f895beb8805e6b52dd646e42f06585710c5cf41d1aee6481a7145',
+    'f3f31ae878d2966f54b6c8403f5ebeb1dd7839f2003c0af1c68c8894f7b9bdb8',
   'tiny-ro library mcp-abap://guide/tool/GetLongText':
     '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-ro alone mcp-abap://guide/tools/texts':
-    '09e8b279bf1f895beb8805e6b52dd646e42f06585710c5cf41d1aee6481a7145',
+    'f3f31ae878d2966f54b6c8403f5ebeb1dd7839f2003c0af1c68c8894f7b9bdb8',
   'tiny-ro alone mcp-abap://guide/tool/GetLongText':
     '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-http library mcp-abap://guide/tools/texts':
-    'ac2a66145c3998d2bc17aa928f634e21fbae9ec33922e1a44b74b5cb38c2389e',
+    'cc31a5829b1973ace9000f0036b3fe488586a5336e5eca28391983e2a986fa74',
   'tiny-http library mcp-abap://guide/tool/GetLongText':
     '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-http alone mcp-abap://guide/tools/texts':
-    'ac2a66145c3998d2bc17aa928f634e21fbae9ec33922e1a44b74b5cb38c2389e',
+    'cc31a5829b1973ace9000f0036b3fe488586a5336e5eca28391983e2a986fa74',
   'tiny-http alone mcp-abap://guide/tool/GetLongText':
     '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-http-ro library mcp-abap://guide/tools/texts':
-    '09e8b279bf1f895beb8805e6b52dd646e42f06585710c5cf41d1aee6481a7145',
+    'f3f31ae878d2966f54b6c8403f5ebeb1dd7839f2003c0af1c68c8894f7b9bdb8',
   'tiny-http-ro library mcp-abap://guide/tool/GetLongText':
     '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-http-ro alone mcp-abap://guide/tools/texts':
-    '09e8b279bf1f895beb8805e6b52dd646e42f06585710c5cf41d1aee6481a7145',
+    'f3f31ae878d2966f54b6c8403f5ebeb1dd7839f2003c0af1c68c8894f7b9bdb8',
   'tiny-http-ro alone mcp-abap://guide/tool/GetLongText':
     '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny library mcp-abap://guide/tool/GetApplicationLog':

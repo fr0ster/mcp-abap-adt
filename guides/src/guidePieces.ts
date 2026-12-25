@@ -348,7 +348,24 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           'Tool hint: SAPscript texts (forms, styles, standard texts, document long texts): read headers and lines.',
         group: 'texts',
         head: "# SAPscript texts\n\nSAPscript texts — forms (SE71; ID DEF for the definition and TXT for the texts), styles (SE72), standard\ntexts (SO10, object TEXT, ID ST) and the long texts of documents — are rows of STXH, their lines\ncompressed in STXL. `GetLongText` selects them by kind (FORM, STYLE, STANDARD_TEXT, each with its own\ntext object; LONG_TEXT any other, given as object) or by object alone, name or a pattern with *, ID and\nlanguage, and answers each text's header and lines; a text it cannot decode is named first, with its key\nand the reason.\n\nThe language is SAP's one-character key as stored: the keys are of either case.\n\nPitfalls: a text with no rows is named unread; an empty answer means nothing matched the selection.\n",
-        extras: [],
+        extras: [
+          {
+            text: 'Adobe forms (SFPF/5F, on premise): `GetAdobeForm` reads one part per call — `source` (the\nform\'s JSON; `generalInformation.dataprovider` names its data provider), `metadata` (the ADT object\ndocument), `layout` (the XDP) or `schema` (the XSD of the data provider: an unqualified `schema`\nwhose `Form` element holds the provider\'s leading entity) — of the `active` (default) or\n`inactive` version. SAP refuses `inactive` on a form with no inactive version: the layout read\nanswers 422 "The model could not be retrieved from the database". A classic SFP form, its interface\nand its layout are not read or written by any tool: they are changed in SFP.',
+            needs: [
+              { kind: 'tool', name: '`GetAdobeForm`', tool: 'GetAdobeForm' },
+            ],
+          },
+          {
+            text: '`CreateAdobeForm` creates the form (inactive) and, when given, sets its data provider and uploads\nits layout; `UpdateAdobeForm` replaces the data provider, the layout or both. Each runs the one\norder SAP keeps in one lock window: the metadata written back as read, only when the form has no\ninactive version (that write opens one), the layout, then the source naming the data provider; then the\nunlock, and the activation when asked. Each part is read back, and what SAP did not keep is the\ncall\'s error. A data provider given alone uploads the form\'s own layout again: SAP cancels the\nactivation of a source write alone. A form activates only with a layout and a data provider.\n\nThe data provider is a service definition, with no service binding. Its leading entity, named by\n`@ObjectModel.leadingEntity.name` in the definition, carries\n`@ObjectModel.supportedCapabilities: [ #OUTPUT_FORM_DATA_PROVIDER ]`; the definition exposes it and\nthe entities under it. Create the entities and the definition, and activate them, before the form\'s\nactivation: it checks the definition exists, its C1 use for the form\'s ABAP language version, and\nthe annotation.\n\nThe layout is a whole XDP whose root subform is named `Form`, as the schema\'s root element, its\nsubforms and fields bound to the schema\'s elements by `$.` refs. This minimal layout uploads, reads\nback byte for byte and activates as it stands (`Header` stands for the alias the definition\nexposes its leading entity as, `DocumentNo` for one of that entity\'s elements, as the schema\nnames them):\n\n```xml\n<?xml version="1.0" encoding="UTF-8"?>\n<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/">\n<template xmlns="http://www.xfa.org/schema/xfa-template/3.3/">\n<subform name="Form" layout="tb" locale="en_US">\n<pageSet><pageArea name="Page1"><contentArea x="15mm" y="15mm" w="180mm" h="267mm"/>\n<medium stock="a4" short="210mm" long="297mm"/></pageArea></pageSet>\n<subform name="Header" w="180mm" layout="tb"><bind match="dataRef" ref="$.Header"/>\n<field name="DocumentNo" w="60mm" h="5mm"><ui><textEdit/></ui>\n<bind match="dataRef" ref="$.DocumentNo"/></field>\n</subform>\n</subform>\n</template>\n</xdp:xdp>\n```\n\nPrinting: SAP\'s form API refuses a form that is not ABAP for Cloud Development ("… is a legacy form\nand cannot be used with this api"). A printable form is created with `abap_language_version`\n`cloudDevelopment`; its service definition and entities are in that language version too, reading\ntheir data through released APIs — the tools that create them do not set the language version, so\nthose are created in it by hand. The data comes as XML from `CL_FP_FDP_SERVICES`, and\n`CL_FP_ADS_UTIL=>render_pdf` renders the PDF over the system\'s ADS destination; a preview is that\nPDF opened on the PC. No tool renders or prints.\n\nPitfalls (SAP\'s answers, measured):\n- activation without a data provider: `SWB_TOOL(004)` "Data Provider is empty"; without a layout\n  it is cancelled, `SWB_TOOL(004)` "Please upload layout and click Save/Check";\n- on an active form, an upload with no metadata write before it in the lock window: 422\n  `BLUE_AFF_MESSAGES 000` "The model could not be retrieved from the database";\n- a source write before the upload: the upload answers 200 "The file is uploaded successfully" and\n  writes nothing, and activation answers "Please upload layout and click Save/Check"; a source write\n  before the metadata write: the metadata write is refused 400 "The description is missing …"\n  (`SWB_TOOL 019`);\n- each source write empties the form\'s context until the next activation.',
+            needs: [
+              {
+                kind: 'tool',
+                name: '`UpdateAdobeForm`',
+                tool: 'UpdateAdobeForm',
+              },
+            ],
+          },
+        ],
         entries: [
           { tool: 'GetLongText' },
           { tool: 'GetAdobeForm' },
@@ -2151,7 +2168,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         name: 'development-build-pdf-form',
         profile: 'development',
         title: 'Build or change a PDF form and its print program',
-        task: 'Build or change the program that prints a PDF form (Adobe form, SFP), on premise: the program that selects the data, gets the name of the form’s generated function module (FP_FUNCTION_MODULE_NAME), opens the print job (FP_JOB_OPEN), calls the form and closes the job (FP_JOB_CLOSE), with its includes and texts. No tool reads or writes the form itself, its interface or its layout yet: those are changed in SFP.',
+        task: 'Build or change a PDF form (Adobe form) and the program that prints it, on premise. An ADT form (SFPF/5F) is read, created and changed with the form tools: its data provider, a service definition whose leading entity supports #OUTPUT_FORM_DATA_PROVIDER (no service binding), made first with its entities; its layout, a whole XDP bound to the data provider’s schema; then its activation. A form printed through the released form API is in the language version ABAP for Cloud Development, and so are its service definition and entities; it is rendered to a PDF through ADS, and a preview is that PDF opened on the PC. A classic SFP form prints from a program that gets the name of the form’s generated function module (FP_FUNCTION_MODULE_NAME), opens the print job (FP_JOB_OPEN), calls the form and closes the job (FP_JOB_CLOSE), with its includes and texts; no tool reads or writes a classic form, its interface or its layout: those are changed in SFP.',
         arguments: [
           {
             name: 'request',
@@ -2172,6 +2189,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
         calls: [
+          { tool: 'CreateAdobeForm' },
+          { tool: 'GetAdobeForm' },
+          { tool: 'UpdateAdobeForm' },
           { tool: 'SearchSource' },
           { tool: 'GetProgram' },
           { tool: 'CreateProgram' },
@@ -2186,7 +2206,11 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'ListTransports' },
           { tool: 'CreateTransport' },
         ],
-        onlyWith: [{ tool: 'UpdateProgram' }, { tool: 'UpdateInclude' }],
+        onlyWith: [
+          { tool: 'UpdateProgram' },
+          { tool: 'UpdateInclude' },
+          { tool: 'UpdateAdobeForm' },
+        ],
         guides: ['reading-much'],
       },
       {
@@ -8153,7 +8177,30 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           'Tool hint: SAPscript texts (forms, styles, standard texts, document long texts): read headers and lines.',
         group: 'texts',
         head: "# SAPscript texts\n\nSAPscript texts are rows of STXH, their lines compressed in STXL. `HandlerGet` reads them by\nobject type: `FORM` a form (SE71; text_id DEF its definition, TXT its texts), `STYLE` a style (SE72),\n`STANDARD_TEXT` a standard text (SO10, text object TEXT; text_id ST, or every ID when not given), and\n`LONG_TEXT` the long text of any other text object, given as text_object. Each takes text_name (a\npattern with *), text_id and text_language, and answers each text's header and lines; a text it cannot\ndecode is named first, with its key and the reason.\n\nThe language is SAP's one-character key as stored: the keys are of either case.\n\nPitfalls: a text with no rows is named unread; an empty answer means nothing matched the selection.\n",
-        extras: [],
+        extras: [
+          {
+            text: 'Adobe forms (`ADOBE_FORM`, SFPF/5F, on premise): `HandlerGet` reads one `part` per call — `source`\n(the form\'s JSON; `generalInformation.dataprovider` names its data provider), `metadata` (the ADT\nobject document), `layout` (the XDP) or `schema` (the XSD of the data provider: an unqualified\n`schema` whose `Form` element holds the provider\'s leading entity) — of the `version` `active`\n(default) or `inactive`. SAP refuses `inactive` on a form with no inactive version: the layout\nread answers 422 "The model could not be retrieved from the database". A classic SFP form, its\ninterface and its layout are not read or written by any tool: they are changed in SFP.',
+            needs: [
+              {
+                kind: 'tool',
+                name: '`HandlerGet` `ADOBE_FORM`',
+                tool: 'HandlerGet',
+                value: 'ADOBE_FORM',
+              },
+            ],
+          },
+          {
+            text: '`HandlerCreate` `ADOBE_FORM` sends the create alone: the form is inactive, with no data provider\nand no layout. `HandlerUpdate` writes one `part` under the lock, and SAP keeps a form\'s writes\nonly in one order, in one lock window: `HandlerLock`; the metadata as `HandlerGet` `part`\n`metadata` read it, written back (`part` `metadata`, `source_code`), only when the form has\nno inactive version (that write opens one); the layout (`part` `layout`, `layout`); the data provider (`part`\n`source`, `data_provider`); `HandlerLock` `action` `unlock`; `HandlerActivate`. Each part is\nread back, and what SAP did not keep is the call\'s error. To change the data provider alone, write\nthe form\'s own layout (`part` `layout` read `active`) again in the same window: SAP cancels the\nactivation of a source write alone. A form activates only with a layout and a data provider.\n\nThe data provider is a service definition, with no service binding. Its leading entity, named by\n`@ObjectModel.leadingEntity.name` in the definition, carries\n`@ObjectModel.supportedCapabilities: [ #OUTPUT_FORM_DATA_PROVIDER ]`; the definition exposes it and\nthe entities under it. Create the entities and the definition, and activate them, before the form\'s\nactivation: it checks the definition exists, its C1 use for the form\'s ABAP language version, and\nthe annotation.\n\nThe layout is a whole XDP whose root subform is named `Form`, as the schema\'s root element, its\nsubforms and fields bound to the schema\'s elements by `$.` refs. This minimal layout uploads, reads\nback byte for byte and activates as it stands (`Header` stands for the alias the definition\nexposes its leading entity as, `DocumentNo` for one of that entity\'s elements, as the schema\nnames them):\n\n```xml\n<?xml version="1.0" encoding="UTF-8"?>\n<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/">\n<template xmlns="http://www.xfa.org/schema/xfa-template/3.3/">\n<subform name="Form" layout="tb" locale="en_US">\n<pageSet><pageArea name="Page1"><contentArea x="15mm" y="15mm" w="180mm" h="267mm"/>\n<medium stock="a4" short="210mm" long="297mm"/></pageArea></pageSet>\n<subform name="Header" w="180mm" layout="tb"><bind match="dataRef" ref="$.Header"/>\n<field name="DocumentNo" w="60mm" h="5mm"><ui><textEdit/></ui>\n<bind match="dataRef" ref="$.DocumentNo"/></field>\n</subform>\n</subform>\n</template>\n</xdp:xdp>\n```\n\nPrinting: SAP\'s form API refuses a form that is not ABAP for Cloud Development ("… is a legacy form\nand cannot be used with this api"). A printable form is created with `abap_language_version`\n`cloudDevelopment`; its service definition and entities are in that language version too, reading\ntheir data through released APIs — the tools that create them do not set the language version, so\nthose are created in it by hand. The data comes as XML from `CL_FP_FDP_SERVICES`, and\n`CL_FP_ADS_UTIL=>render_pdf` renders the PDF over the system\'s ADS destination; a preview is that\nPDF opened on the PC. No tool renders or prints.\n\nPitfalls (SAP\'s answers, measured):\n- activation without a data provider: `SWB_TOOL(004)` "Data Provider is empty"; without a layout\n  it is cancelled, `SWB_TOOL(004)` "Please upload layout and click Save/Check";\n- on an active form, a layout with no metadata write before it in the lock window: 422\n  `BLUE_AFF_MESSAGES 000` "The model could not be retrieved from the database";\n- the data provider before the layout: the upload answers 200 "The file is uploaded successfully"\n  and writes nothing, and activation answers "Please upload layout and click Save/Check"; the data\n  provider before the metadata: the metadata write is refused 400 "The description is missing …"\n  (`SWB_TOOL 019`);\n- each source write empties the form\'s context until the next activation.',
+            needs: [
+              {
+                kind: 'tool',
+                name: '`HandlerUpdate` `ADOBE_FORM`',
+                tool: 'HandlerUpdate',
+                value: 'ADOBE_FORM',
+              },
+            ],
+          },
+        ],
         entries: [
           {
             tool: 'HandlerGet',
@@ -10283,7 +10330,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         name: 'development-build-pdf-form',
         profile: 'development',
         title: 'Build or change a PDF form and its print program',
-        task: 'Build or change the program that prints a PDF form (Adobe form, SFP), on premise: the program that selects the data, gets the name of the form’s generated function module (FP_FUNCTION_MODULE_NAME), opens the print job (FP_JOB_OPEN), calls the form and closes the job (FP_JOB_CLOSE), with its includes and texts. No tool reads or writes the form itself, its interface or its layout yet: those are changed in SFP.',
+        task: 'Build or change a PDF form (Adobe form) and the program that prints it, on premise. An ADT form (SFPF/5F) is read, created and changed with the form tools: its data provider, a service definition whose leading entity supports #OUTPUT_FORM_DATA_PROVIDER (no service binding), made first with its entities; its layout, a whole XDP bound to the data provider’s schema; then its activation. A form printed through the released form API is in the language version ABAP for Cloud Development, and so are its service definition and entities; it is rendered to a PDF through ADS, and a preview is that PDF opened on the PC. A classic SFP form prints from a program that gets the name of the form’s generated function module (FP_FUNCTION_MODULE_NAME), opens the print job (FP_JOB_OPEN), calls the form and closes the job (FP_JOB_CLOSE), with its includes and texts; no tool reads or writes a classic form, its interface or its layout: those are changed in SFP.',
         arguments: [
           {
             name: 'request',
@@ -10304,6 +10351,11 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
         calls: [
+          { tool: 'HandlerCreate', value: 'ADOBE_FORM' },
+          { tool: 'HandlerLock', value: 'ADOBE_FORM' },
+          { tool: 'HandlerGet', value: 'ADOBE_FORM' },
+          { tool: 'HandlerUpdate', value: 'ADOBE_FORM' },
+          { tool: 'HandlerActivate', value: 'ADOBE_FORM' },
           { tool: 'HandlerSystem', value: 'search_source' },
           { tool: 'HandlerGet', value: 'PROGRAM' },
           { tool: 'HandlerCreate', value: 'PROGRAM' },
@@ -10323,6 +10375,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         onlyWith: [
           { tool: 'HandlerUpdate', value: 'PROGRAM' },
           { tool: 'HandlerUpdate', value: 'INCLUDE' },
+          { tool: 'HandlerUpdate', value: 'ADOBE_FORM' },
         ],
         guides: ['reading-much'],
       },

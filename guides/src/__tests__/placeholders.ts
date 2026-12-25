@@ -12,6 +12,8 @@ const DUMP =
   '20261220101500demohost_DEV_00                      DEVELOPER   100        7';
 const SOURCE = "REPORT zdemo.\nWRITE 'demo'.\n";
 const DIFF = '@@ -1,2 +1,2 @@\n REPORT zdemo.\n-WRITE 1.\n+WRITE 2.\n';
+const XDP =
+  '<?xml version="1.0" encoding="UTF-8"?><xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"><template xmlns="http://www.xfa.org/schema/xfa-template/3.3/"><subform name="Form" layout="tb"/></template></xdp:xdp>';
 const METADATA =
   '<?xml version="1.0" encoding="utf-8"?><blue:wbobj xmlns:blue="http://www.sap.com/wbobj/dictionary/dtel"/>';
 
@@ -69,6 +71,7 @@ export const VALUES: ReadonlyMap<string, string> = new Map([
   ['<the whole source>', SOURCE],
   ['<the whole source of the earlier version>', SOURCE],
   ['<the whole source, the include named in it>', SOURCE],
+  ['<the whole XDP>', XDP],
   ['<trace id from the list>', '/sap/bc/adt/runtime/traces/abaptraces/1'],
   ['<type>', 'CLAS/OC'],
   ['<unified diff of the include>', DIFF],

@@ -1467,17 +1467,48 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'build-pdf-form',
     title: 'Build or change a PDF form and its print program',
     group: 'development',
-    task: 'Build or change the program that prints a PDF form (Adobe form, SFP), on premise: the program that selects the data, gets the name of the form’s generated function module (FP_FUNCTION_MODULE_NAME), opens the print job (FP_JOB_OPEN), calls the form and closes the job (FP_JOB_CLOSE), with its includes and texts. No tool reads or writes the form itself, its interface or its layout yet: those are changed in SFP.',
+    task: 'Build or change a PDF form (Adobe form) and the program that prints it, on premise. An ADT form (SFPF/5F) is read, created and changed with the form tools: its data provider, a service definition whose leading entity supports #OUTPUT_FORM_DATA_PROVIDER (no service binding), made first with its entities; its layout, a whole XDP bound to the data provider’s schema; then its activation. A form printed through the released form API is in the language version ABAP for Cloud Development, and so are its service definition and entities; it is rendered to a PDF through ADS, and a preview is that PDF opened on the PC. A classic SFP form prints from a program that gets the name of the form’s generated function module (FP_FUNCTION_MODULE_NAME), opens the print job (FP_JOB_OPEN), calls the form and closes the job (FP_JOB_CLOSE), with its includes and texts; no tool reads or writes a classic form, its interface or its layout: those are changed in SFP.',
     guides: [READING_MUCH],
     arguments: wanted(
       'What the form has to print, or what has to change in it or in its print program, in your own words.',
       'The form and the print program to change, or the names of the new ones.',
     ),
     onlyWith: {
-      core: ['UpdateProgram', 'UpdateInclude'],
-      compact: ['HandlerUpdate.PROGRAM', 'HandlerUpdate.INCLUDE'],
+      core: ['UpdateProgram', 'UpdateInclude', 'UpdateAdobeForm'],
+      compact: [
+        'HandlerUpdate.PROGRAM',
+        'HandlerUpdate.INCLUDE',
+        'HandlerUpdate.ADOBE_FORM',
+      ],
     },
     core: [
+      {
+        tool: 'CreateAdobeForm',
+        args: {
+          adobe_form_name: 'ZDEMO_FORM',
+          package_name: 'ZDEMO',
+          description: 'Demo form',
+          abap_language_version: 'cloudDevelopment',
+          data_provider: 'ZDEMO_FORM_SD',
+          layout: '<the whole XDP>',
+          activate: true,
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'GetAdobeForm',
+        args: { adobe_form_name: 'ZDEMO_FORM', part: 'schema' },
+        system: 'onprem',
+      },
+      {
+        tool: 'UpdateAdobeForm',
+        args: {
+          adobe_form_name: 'ZDEMO_FORM',
+          layout: '<the whole XDP>',
+          activate: true,
+        },
+        system: 'onprem',
+      },
       {
         tool: 'SearchSource',
         args: { query: 'FP_FUNCTION_MODULE_NAME', packages: ['ZDEMO'] },
@@ -1535,6 +1566,48 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       ...CORE_TRANSPORT,
     ],
     compact: [
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'ADOBE_FORM',
+          adobe_form_name: 'ZDEMO_FORM',
+          package_name: 'ZDEMO',
+          description: 'Demo form',
+          abap_language_version: 'cloudDevelopment',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerLock',
+        args: { object_type: 'ADOBE_FORM', object_name: 'ZDEMO_FORM' },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'ADOBE_FORM',
+          adobe_form_name: 'ZDEMO_FORM',
+          part: 'metadata',
+          version: 'inactive',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'ADOBE_FORM',
+          adobe_form_name: 'ZDEMO_FORM',
+          part: 'layout',
+          layout: '<the whole XDP>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerActivate',
+        args: { object_type: 'ADOBE_FORM', object_name: 'ZDEMO_FORM' },
+        system: 'onprem',
+      },
       {
         tool: 'HandlerSystem',
         args: {

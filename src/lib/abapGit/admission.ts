@@ -13,7 +13,9 @@
  * 4. availability: the system's discovery lists `/abapgit/repos`;
  * 5. the R1 pre-read (`listReposQuiet`), once, for a call addressed by
  *    `repository_key`; a key it does not list, an entry with a blank package
- *    or URL, or an unreadable list refuses the call (fail closed);
+ *    or URL, or an unreadable list refuses the call (fail closed); SAP's
+ *    refusal of the list read is the call's answer as SAP gave it (status,
+ *    SAP's text), not a key it does not know;
  * 6. the package check through `IAccessChecks`, when configured: the
  *    `package_name` argument for branch info, the R1 entry's package for
  *    push, unlink and branch switch;
@@ -35,10 +37,12 @@
  */
 
 import { AdtAbapGitClient } from '@mcp-abap-adt/adt-clients/abapgit';
-import type { IAbapGitCredentials } from '@mcp-abap-adt/interfaces-adt';
+import type {
+  IAbapGitCredentials,
+  IAbapGitStructuredError,
+} from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
-  IAbapRequestOptions,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
@@ -51,6 +55,7 @@ import type {
 import { accessRefusalWords, ServerRefusal } from '../auth/serverRefusal';
 import type { ToolArgs } from '../handlers/interfaces';
 import type { IAbapGitRepoFacts } from '../readings';
+import { carryingPayload } from '../strategies/step';
 import { wireValueOf } from '../wireValue';
 import { parseXml } from '../xml/node';
 import {
@@ -64,8 +69,10 @@ import {
   type XmlElement,
   type XmlRead,
 } from '../xml/tree';
+import { abapGitRefusalPayload } from './answers';
 import { argumentUrlFault, matchEndpoint } from './approvedEndpoints';
 import type { CallEndpoints } from './endpointSources';
+import { SapAnswerKeepingConnection, type SapRefusal } from './sapAnswer';
 
 /**
  * Which access restrictions the launcher's configuration holds — computed
@@ -359,6 +366,11 @@ export async function admitAbapGitCall(
     if (read === undefined) {
       return { refused: new ServerRefusal('abapgit_repository_unknown') };
     }
+    // SAP refused the list read itself: its answer is the call's, as SAP
+    // gave it — the key was never checked.
+    if ('listRefused' in read) {
+      return { refused: listRefusal(read.listRefused, read.facts) };
+    }
     repo = read.entry;
     logLinks = read.logLinks;
   }
@@ -443,19 +455,30 @@ async function repositoryOf(
       readonly entry: IAbapGitRepoFacts;
       readonly logLinks: readonly LogLinkElement[];
     }
+  | {
+      readonly listRefused: SapRefusal;
+      readonly facts: IAbapGitStructuredError | undefined;
+    }
   | undefined
 > {
   if (key === undefined || key.trim() === '') return undefined;
-  const observed = new AnswerKeepingConnection(connection);
+  // R1 carries no credential: SAP's text is kept.
+  const observed = new SapAnswerKeepingConnection(connection, true);
   let repos: readonly IAbapGitRepoFacts[];
   try {
     const read = await AdtAbapGitClient.create(observed, {
       ...(logger !== undefined ? { logger } : {}),
     }).listReposQuiet();
-    if (!read.ok) return undefined;
+    if (!read.ok) {
+      return observed.refused === undefined
+        ? undefined
+        : { listRefused: observed.refused, facts: read.getError() };
+    }
     repos = read.getResult().value.facts.repos;
   } catch {
-    return undefined;
+    return observed.refused === undefined
+      ? undefined
+      : { listRefused: observed.refused, facts: undefined };
   }
   // The one entry, selected once from the answer as it came (R1 carries no
   // credential, spec §5.3): the abapGit namespace and the exact key. Its
@@ -472,6 +495,26 @@ async function repositoryOf(
   }
   return read;
 }
+
+/**
+ * SAP's refusal of the repository list (R1), as the call's answer: the
+ * facts the abapGit reading kept (its fixed sentence, the status, the T100
+ * key) when it kept them, SAP's status and text beside them, and the step.
+ * R1 carries no credential, so SAP's text is answered as it came.
+ */
+function listRefusal(
+  refused: SapRefusal,
+  error: IAbapGitStructuredError | undefined,
+): Error {
+  return carryingPayload(new Error(LIST_REFUSED_STEP), {
+    ...abapGitRefusalPayload(error, refused),
+    step: LIST_REFUSED_STEP,
+  });
+}
+
+/** The step a refused list read names: the key was not checked. */
+export const LIST_REFUSED_STEP =
+  'read the repository list to check repository_key (SAP refused it, so the key was not checked; nothing else was sent)';
 
 const r1Parser = new XMLParser({
   ignoreAttributes: false,
@@ -707,38 +750,6 @@ const isDigit = (code: number): boolean => code >= 48 && code <= 57;
 
 const isUpperHex = (code: number): boolean =>
   isDigit(code) || (code >= 65 && code <= 70);
-
-/** A connection's session type, as its contract declares it. */
-type SessionType = Parameters<IAbapConnection['setSessionType']>[0];
-
-/**
- * The instance's connection, keeping the answer of the request it forwards
- * last: the R1 pre-read's, read for the entry's links. Nothing else is
- * changed or kept.
- */
-class AnswerKeepingConnection implements IAbapConnection {
-  answer: IAdtWireResponse | undefined;
-  constructor(private readonly connection: IAbapConnection) {}
-  connect(): Promise<void> {
-    return this.connection.connect();
-  }
-  getBaseUrl(): Promise<string | undefined> {
-    return this.connection.getBaseUrl();
-  }
-  getSessionId(): string | null {
-    return this.connection.getSessionId();
-  }
-  setSessionType(type: SessionType): void {
-    this.connection.setSessionType(type);
-  }
-  async makeAdtRequest(
-    options: IAbapRequestOptions,
-  ): Promise<IAdtWireResponse> {
-    const answer = await this.connection.makeAdtRequest(options);
-    this.answer = answer;
-    return answer;
-  }
-}
 
 /** The access call of step 6, or `undefined` when the operation's package is not checked. */
 function packageChecked(

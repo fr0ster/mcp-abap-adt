@@ -670,7 +670,7 @@ describe('the abapGit tools: requests', () => {
 });
 
 describe('the abapGit tools: failures', () => {
-  it("SAP's refusal is the structured error: its message and facts, minified, no SAP text", async () => {
+  it("SAP's refusal of a credentialed request is the structured error: its message and facts, minified, no SAP text", async () => {
     const { text, result } = await run(
       (context) =>
         handleCheckAbapGitRepo(context, { repository_key: REPO_KEY }),
@@ -690,6 +690,129 @@ describe('the abapGit tools: failures', () => {
     assert.equal(text, JSON.stringify(JSON.parse(text)));
     for (const canary of ALL_CANARIES) {
       assert.equal(text.includes(canary), false, canary);
+    }
+  });
+
+  it("SAP's refusal of a request that carried no git credential: SAP's text beside the status", async () => {
+    const sapText =
+      'No application class found for URI: /sap/bc/adt/abapgit/repos';
+    const refuse = () => ({
+      status: 404,
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+      data: sapText,
+    });
+    const anonymous: AbapGitAdmission = {
+      sendUrl: REPO_URL,
+      credentials: null,
+    };
+    for (const [label, handler, admission] of [
+      [
+        'ListAbapGitRepos',
+        (context: ReturnType<typeof contextOn>) =>
+          handleListAbapGitRepos(context, {}),
+        {},
+      ],
+      [
+        'CheckAbapGitExternalRepo',
+        (context: ReturnType<typeof contextOn>) =>
+          handleCheckAbapGitExternalRepo(context, { url: REPO_URL }),
+        anonymous,
+      ],
+      [
+        'LinkAbapGitRepo',
+        (context: ReturnType<typeof contextOn>) =>
+          handleLinkAbapGitRepo(context, {
+            package_name: 'ZPKG',
+            url: REPO_URL,
+            branch: 'refs/heads/main',
+          }),
+        anonymous,
+      ],
+    ] as const) {
+      const { text, result } = await run(handler, admission, refuse);
+      assert.equal(result.isError, true, label);
+      const answer = JSON.parse(text);
+      assert.equal(answer.facts.status, 404, label);
+      assert.equal(answer.sap_text, sapText, label);
+    }
+  });
+
+  it("UnlinkAbapGitRepo sends no git credential and keeps the ordinary ADT error: SAP's refusal body is its raw_body", async () => {
+    const sapText = 'Repository could not be unlinked';
+    const { text, result } = await run(
+      (context) =>
+        handleUnlinkAbapGitRepo(context, { repository_key: REPO_KEY }),
+      R1,
+      (request) =>
+        request.method === 'DELETE'
+          ? {
+              status: 404,
+              headers: { 'content-type': 'text/plain; charset=utf-8' },
+              data: sapText,
+            }
+          : undefined,
+    );
+    assert.equal(result.isError, true);
+    const answer = JSON.parse(text);
+    assert.equal(answer.raw_body, sapText);
+  });
+
+  it("SAP's HTML or JSON body to a request without a git credential: its status alone, never the body", async () => {
+    for (const [type, data] of [
+      ['text/html', '<html><body>Not found</body></html>'],
+      ['application/json', '{"error":"not found"}'],
+    ] as const) {
+      const { text } = await run(
+        (context) => handleListAbapGitRepos(context, {}),
+        {},
+        () => ({ status: 404, headers: { 'content-type': type }, data }),
+      );
+      const answer = JSON.parse(text);
+      assert.equal(answer.facts.status, 404, type);
+      assert.equal('sap_text' in answer, false, type);
+    }
+  });
+
+  it("SAP's exc:exception to a request without a git credential: its T100 key in the facts, its words not kept", async () => {
+    const { text } = await run(
+      (context) => handleListAbapGitRepos(context, {}),
+      {},
+      () => ({
+        status: 403,
+        data: '<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="ExceptionNotAuthorized"/><message lang="EN">No authorization</message><localizedMessage lang="EN">No authorization</localizedMessage><properties><entry key="T100KEY-ID">SADT_REST</entry><entry key="T100KEY-NO">001</entry></properties></exc:exception>',
+      }),
+    );
+    const answer = JSON.parse(text);
+    assert.equal(answer.facts.status, 403);
+    assert.equal(answer.facts.messageClass, 'SADT_REST');
+    assert.equal('sap_text' in answer, false);
+  });
+
+  it("SAP's refusal of a request that carried a git credential: its status alone, never its text", async () => {
+    for (const [label, handler, admission] of [
+      [
+        'CheckAbapGitRepo',
+        (context: ReturnType<typeof contextOn>) =>
+          handleCheckAbapGitRepo(context, { repository_key: REPO_KEY }),
+        R1,
+      ],
+      [
+        'CheckAbapGitExternalRepo',
+        (context: ReturnType<typeof contextOn>) =>
+          handleCheckAbapGitExternalRepo(context, { url: REPO_URL }),
+        { sendUrl: REPO_URL, credentials: BOUND_CREDENTIALS },
+      ],
+    ] as const) {
+      const { text } = await run(handler, admission, () => ({
+        status: 500,
+        data: exception(),
+      }));
+      const answer = JSON.parse(text);
+      assert.equal(answer.facts.status, 500, label);
+      assert.equal('sap_text' in answer, false, label);
+      for (const canary of ALL_CANARIES) {
+        assert.equal(text.includes(canary), false, `${label} ${canary}`);
+      }
     }
   });
 

@@ -50,9 +50,12 @@ export async function handleGetAbapGitErrorLog(
   const format = listAnswerAt(RUN_LOG_ANSWERS, levelOf(args));
   return answer(
     { tool: 'GetAbapGitErrorLog', detail: detailOf(args) },
-    async () => {
+    async (keeper) => {
       const repo = admittedRepo(admissionOf(context));
-      return abapGitClientOf(context.connection, context.logger).getRunLog(
+      return abapGitClientOf(
+        keeper.keep(context.connection, null),
+        context.logger,
+      ).getRunLog(
         {
           key: repo.key,
           appLogKey: args.app_log_key,

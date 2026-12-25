@@ -34,10 +34,13 @@ export async function handleCheckAbapGitRepo(
 ) {
   return answer(
     { tool: 'CheckAbapGitRepo', detail: 'terse' },
-    async () => {
+    async (keeper) => {
       const admission = admissionOf(context);
       const repo = admittedRepo(admission);
-      return abapGitClientOf(context.connection, context.logger).checkRepo(
+      return abapGitClientOf(
+        keeper.keep(context.connection, admission.credentials),
+        context.logger,
+      ).checkRepo(
         { key: repo.key },
         { ...credentialOption(admission), analyse: abapGitVerdict },
       );

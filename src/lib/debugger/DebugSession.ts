@@ -466,19 +466,22 @@ function listenerError(
   answer: IAdtResponse<string | void>,
   step: string,
 ): DebugListenerError {
+  const held = answer.ok ? undefined : readListenerConflict(answer.getError());
+  if (!answer.ok && held !== undefined) {
+    // SAP's conflict, as SAP states it: its `conflictText` is the answer's
+    // message, beside the status, the step and SAP's document. The tool that
+    // takes the listener over is the tool set's to name.
+    return carryingPayload(
+      new DebugConflictError(held.conflictText, held.ideUser),
+      { ...failedEntry(answer, step), message: held.conflictText },
+    );
+  }
   if (!answer.ok && isFromThrow(answer.getError()))
     return carryingPayload(
       new DebugListenerError(messageOf(answer)),
       failedEntry(answer, step),
     );
-  const held = answer.ok ? undefined : readListenerConflict(answer.getError());
-  return failedAt(
-    held
-      ? new DebugConflictError(held.conflictText, held.ideUser)
-      : new DebugListenerError(messageOf(answer)),
-    answer,
-    step,
-  );
+  return failedAt(new DebugListenerError(messageOf(answer)), answer, step);
 }
 
 /** A stack answer read into `stop`'s view — a new view; the stop's own is the caller's to replace. */

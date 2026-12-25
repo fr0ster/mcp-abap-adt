@@ -14,7 +14,10 @@ import { handleDebugSetBreakpoints } from '../../../handlers/debugger/debug/hand
 import { handleDebugSetSettings } from '../../../handlers/debugger/debug/handleDebugSetSettings';
 import { handleDebugSetStackPosition } from '../../../handlers/debugger/debug/handleDebugSetStackPosition';
 import { handleDebugSetVariable } from '../../../handlers/debugger/debug/handleDebugSetVariable';
-import { handleDebugStartListener } from '../../../handlers/debugger/debug/handleDebugStartListener';
+import {
+  handleDebugStartListener,
+  LISTENER_HELD_HINT,
+} from '../../../handlers/debugger/debug/handleDebugStartListener';
 import { handleDebugStep } from '../../../handlers/debugger/debug/handleDebugStep';
 import { handleDebugStepToLine } from '../../../handlers/debugger/debug/handleDebugStepToLine';
 import { handleDebugStop } from '../../../handlers/debugger/debug/handleDebugStop';
@@ -509,7 +512,7 @@ describe('debugger handlers', () => {
     );
   }
 
-  it('a start the listener check refuses answers the error of the check as it is, with its step, before any change', async () => {
+  it("a start the listener check refuses answers SAP's conflict text and names the take-over, with its step, before any change", async () => {
     const { world, context } = install();
     world.checkAnswers.push(CONFLICT_409);
     const r: any = await handleDebugStartListener(
@@ -520,9 +523,15 @@ describe('debugger handlers', () => {
     );
     assert.equal(r.isError, true);
     const payload = JSON.parse(r.content[0].text);
-    // The method's error as the strategy made it — its message, origin and
-    // SAP's document, which names the other debugger — plus the step.
-    assert.equal(payload.message, 'An exception was raised');
+    // SAP's conflict: its conflictText as the message, the tool that takes
+    // the listener over named, the origin, the step and SAP's document,
+    // which names the other debugger.
+    assert.equal(
+      payload.message,
+      'Another session (user SAPUSER01) exists with global debugging scope for user SAPUSER01',
+    );
+    assert.equal(payload.hint, LISTENER_HELD_HINT);
+    assert.ok(payload.hint.includes('DebugTakeOverListener'));
     assert.equal(payload.origin, 'refusal');
     assert.equal(payload.step, 'check listener');
     assert.equal(

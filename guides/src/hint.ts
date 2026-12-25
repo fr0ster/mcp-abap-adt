@@ -146,6 +146,8 @@ function insideScript(view: ProviderView): string {
       `   - A script may run scripts below itself, ${view.nestingDepth} level${view.nestingDepth === 1 ? '' : 's'} deep: \`mcp.call('${run}', { ${uriRunnable(view, 'script') ? 'script_uri' : 'script'}, args })\` answers when the sub-run has ended; give sub-runs that run together a session each.`,
     );
   }
+  const rfc = rfcLine(view);
+  if (rfc !== undefined) lines.push(rfc);
   const wait = debuggerWaitOf(view);
   if (wait !== undefined) {
     lines.push(
@@ -155,6 +157,26 @@ function insideScript(view: ProviderView): string {
     );
   }
   return lines.join('\n');
+}
+
+/**
+ * What a script reaches with `mcp.rfcCall` where the host states an RFC
+ * destination (`view.rfc.connected`): the call, the operator's allow list
+ * (`rfc.allow`) and the refusals of a module not on it
+ * (`src/lib/scriptRuns/rfc.ts`). On a legacy system (`codeRuns` false) it is a script's way
+ * to SAP's data. `undefined` elsewhere.
+ */
+function rfcLine(view: ProviderView): string | undefined {
+  const rfc = view.rfc;
+  if (rfc === undefined || !rfc.connected) return undefined;
+  const allowed =
+    rfc.modules.size === 0
+      ? 'none is allowed here, so every call answers `rfc_allow_list_empty`'
+      : `allowed here: ${[...rfc.modules].map((m) => `\`${m}\``).join(', ')}`;
+  const legacy = !view.codeRuns
+    ? " On a legacy system, where the tools read little, it is how a script reads SAP's data."
+    : '';
+  return `   - A script also calls a remote-enabled function module itself: \`await mcp.rfcCall(module, parameters)\` answers its exporting, changing and table parameters as JSON; it is no MCP tool. Only a module on the operator's allow list (\`rfc.allow\` in the config file; \`mcp.rfc.modules\`) is called — ${allowed}; any other is refused \`rfc_module_not_allowed\` and nothing is called. A failure rejects with an \`Error\` whose \`reason\` names it.${legacy}`;
 }
 
 function answersWhenEnded(runTools: readonly string[], one: string): string {

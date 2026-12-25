@@ -664,7 +664,7 @@ Each of these refuses the call in fixed words; nothing is sent but the reads its
 |---|---|
 | link or pull while any `allowed-packages` or `allowed-requests` entry is configured | `abapgit_import_not_allowed` |
 | a blank `package_name` on link or branch info | `abapgit_package_required` |
-| a key the list does not show with a package and a URL, or a list that cannot be read | `abapgit_repository_unknown` |
+| a key the list does not show with a package and a URL, or a list answered in a form that cannot be read | `abapgit_repository_unknown` |
 | an `app_log_key` that is not the run log the list shows for that repository | `abapgit_run_log_not_paired` |
 | an entry showing more than one run log | `abapgit_run_log_ambiguous` |
 | the run log asked of an on-premise system (its list carries no run log) | `abapgit_run_log_not_served` |
@@ -676,6 +676,16 @@ Each of these refuses the call in fixed words; nothing is sent but the reads its
 | `x-abapgit-*` headers that state no approved endpoint | `abapgit_endpoint_refused` |
 | a system whose discovery (read at logon) lists the `abapGit Repositories` workspace without `/sap/bc/adt/abapgit/repos`; where the discovery was not read or lists no such workspace, the call goes on and SAP answers | `abapgit_not_served` |
 | `background` on a call that does not take it (cloud, or another action) | `abapgit_background_not_declared` |
+
+A list read SAP refuses (a system without abapGit's ADT backend answers it `404`) is not an unknown
+key: the call answers SAP's refusal — `message`, `facts` (SAP's `status`, its T100 key when it gave
+one), SAP's body as `sap_text` when SAP serves it as `text/plain` (an exception document, HTML or
+JSON gives the status alone), and the `step` that read the list. Nothing else is sent.
+
+The other abapGit refusals carry `sap_text` the same way, only for a request that sent no git
+credential. `UnlinkAbapGitRepo` keeps the ordinary ADT error instead: it sends no git credential, and
+SAP's refusal body already reaches its answer as `raw_body`, an exception document read like any ADT
+refusal.
 
 ### Denied actions
 

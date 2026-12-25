@@ -45,10 +45,13 @@ export async function handleSwitchAbapGitBranch(
 ) {
   return answer(
     { tool: 'SwitchAbapGitBranch', detail: 'terse' },
-    async () => {
+    async (keeper) => {
       const admission = admissionOf(context);
       const repo = admittedRepo(admission);
-      return abapGitClientOf(context.connection, context.logger).switchBranch(
+      return abapGitClientOf(
+        keeper.keep(context.connection, admission.credentials),
+        context.logger,
+      ).switchBranch(
         { key: repo.key, branch: args.branch, create: args.create },
         { ...credentialOption(admission), analyse: abapGitVerdict },
       );

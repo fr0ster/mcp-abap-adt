@@ -15,6 +15,7 @@ import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { tinyToolSet } from '../../../src/__tests__/helpers/tinySets';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import { rfcViewOf } from '../../../src/lib/resources/providerView';
 import {
   CORE_GROUP_TOOLS,
   GUIDE_PREFIX,
@@ -63,6 +64,14 @@ function lineOf(block: string, head: string): string | undefined {
 
 async function core(served: Served = {}): Promise<ProviderView> {
   return viewOf(fullToolSet, served);
+}
+
+/**
+ * `view` on an RFC destination with the operator's allow list `modules`:
+ * its `rfc` as the server builds it (`rfcViewOf`) for a stated `rfc`.
+ */
+function onRfc(view: ProviderView, modules: readonly string[]): ProviderView {
+  return { ...view, rfc: rfcViewOf('rfc', modules) };
 }
 
 async function compact(served: Served = {}): Promise<ProviderView> {
@@ -272,6 +281,40 @@ describe('the scripts guide', () => {
     const text = textOf(await core({ denied: ['RunScripts'] }), 'scripts');
     assert.ok(text.includes('RunScript'));
     assert.equal(text.includes('RunScripts'), false);
+  });
+
+  it('names mcp.rfcCall on an RFC destination: its allow list and its refusal', async () => {
+    const text = textOf(onRfc(await core(), ['RFC_READ_TABLE']), 'scripts');
+    for (const words of [
+      '`await mcp.rfcCall(module, parameters)`',
+      '`rfc.allow` in the config file',
+      'allowed here: `RFC_READ_TABLE`',
+      '`rfc_module_not_allowed`',
+    ]) {
+      assert.ok(text.includes(words), words);
+    }
+    assert.equal(text.includes('On a legacy system'), false, text);
+  });
+
+  it('on a legacy RFC destination mcp.rfcCall is how a script reads data; with no list, every call is refused', async () => {
+    const text = textOf(
+      onRfc(await core({ systemType: 'legacy' }), []),
+      'scripts',
+    );
+    assert.ok(text.includes("it is how a script reads SAP's data"), text);
+    assert.ok(text.includes('`rfc_allow_list_empty`'), text);
+  });
+
+  it('names no mcp.rfcCall over HTTP', async () => {
+    for (const view of [
+      await core(),
+      {
+        ...(await core()),
+        rfc: rfcViewOf('http', ['RFC_READ_TABLE']),
+      },
+    ]) {
+      assert.equal(textOf(view, 'scripts').includes('mcp.rfcCall'), false);
+    }
   });
 
   it('names the session keys of the view', async () => {

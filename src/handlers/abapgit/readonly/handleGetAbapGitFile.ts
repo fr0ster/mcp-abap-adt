@@ -41,10 +41,13 @@ export async function handleGetAbapGitFile(
 ) {
   return answer(
     { tool: 'GetAbapGitFile', detail: 'terse' },
-    async () => {
+    async (keeper) => {
       const admission = admissionOf(context);
       const repo = admittedRepo(admission);
-      return abapGitClientOf(context.connection, context.logger).getFile(
+      return abapGitClientOf(
+        keeper.keep(context.connection, admission.credentials),
+        context.logger,
+      ).getFile(
         { key: repo.key, filename: args.filename, version: args.version },
         { ...credentialOption(admission), analyse: abapGitVerdict },
       );

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
-import type { IDebuggerBreakpoint } from '@mcp-abap-adt/interfaces-adt';
+import type {
+  IAdtError,
+  IDebuggerBreakpoint,
+} from '@mcp-abap-adt/interfaces-adt';
 import {
   DebugConflictError,
   DebugRefusedError,
@@ -10,6 +13,7 @@ import {
   type DebugStartOptions,
   FIRST_POLL_HOLD_SECONDS,
 } from '../../../lib/debugger/DebugSession';
+import { return_error } from '../../../lib/utils';
 import { assertRejects } from '../../helpers/assertions';
 import { refusedResponse } from '../../helpers/fakeClient';
 import { useFakeTimers, useRealTimers } from '../../helpers/fakeTime';
@@ -218,6 +222,60 @@ describe('the start', () => {
       assert.deepStrictEqual(new Set(world.closed), new Set(world.opened));
       assert.equal(session.holdsState(), false);
       assert.equal(session.currentIdentity(), undefined);
+    });
+
+    it("the recorded 409 of a listener check: SAP's conflictText is the message, the status and SAP's document kept", async () => {
+      // As measured live (2026-12-25): the check's refused answer, its error
+      // in the connection's words; its user and TID scrubbed.
+      const conflictText =
+        'Another session (user SAPUSER01) exists with global debugging scope for TID 00000000000000000000000000000001';
+      const body = `<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="AdiFailed"/><message lang="EN">An exception was raised</message><localizedMessage lang="EN">An exception was raised</localizedMessage><properties><entry key="conflictText">${conflictText}</entry><entry key="ideUser">SAPUSER01</entry><entry key="com.sap.adt.communicationFramework.subType">conflictDetected</entry><entry key="T100KEY-ID">SY</entry><entry key="T100KEY-NO">530</entry></properties></exc:exception>`;
+      const world = fakeWorld();
+      world.checkAnswers.push(() =>
+        refusedResponse('Request failed with status code 409', {
+          response: {
+            status: 409,
+            headers: { 'content-type': 'application/xml' },
+            data: body,
+          },
+        } as unknown as Partial<IAdtError>),
+      );
+      const session = new DebugSession(
+        world.ports,
+        { ...IDS, stated: true },
+        HELD,
+      ).bind('origin');
+      const error = await session
+        .start('refuse', { breakpoints: [LINE] })
+        .catch((e: unknown) => e);
+      assert.ok(error instanceof DebugConflictError);
+      assert.equal(error.conflictText, conflictText);
+      assert.equal(error.ideUser, 'SAPUSER01');
+      const answer = JSON.parse(return_error(error).content[0]?.text ?? '');
+      assert.equal(answer.message, conflictText);
+      assert.equal('hint' in answer, false);
+      assert.equal(answer.step, 'check listener');
+      assert.equal(answer.status, 409);
+      assert.equal(answer.raw_body, body);
+      assert.deepStrictEqual(world.calls, ['checkListener']);
+      assert.deepStrictEqual(new Set(world.closed), new Set(world.opened));
+    });
+
+    it("a 409 answered as a refusal: the same words, SAP's conflictText as the message", async () => {
+      const world = fakeWorld();
+      world.checkAnswers.push(CONFLICT_409);
+      const session = new DebugSession(
+        world.ports,
+        { ...IDS, stated: true },
+        HELD,
+      ).bind('origin');
+      const error = await session
+        .start('refuse', { breakpoints: [LINE] })
+        .catch((e: unknown) => e);
+      assert.ok(error instanceof DebugConflictError);
+      const answer = JSON.parse(return_error(error).content[0]?.text ?? '');
+      assert.equal(answer.message, error.conflictText);
+      assert.equal(answer.status, 409);
     });
 
     it('a failure of the preflight itself refuses the start before any change', async () => {

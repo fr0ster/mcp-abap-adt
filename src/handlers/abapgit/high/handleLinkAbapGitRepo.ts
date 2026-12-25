@@ -80,9 +80,12 @@ export async function handleLinkAbapGitRepo(
 ) {
   return answer(
     { tool: 'LinkAbapGitRepo', detail: 'terse' },
-    async () => {
+    async (keeper) => {
       const { url, credentials } = admittedUrl(admissionOf(context));
-      return abapGitClientOf(context.connection, context.logger).link(
+      return abapGitClientOf(
+        keeper.keep(context.connection, credentials),
+        context.logger,
+      ).link(
         {
           package: args.package_name,
           url,

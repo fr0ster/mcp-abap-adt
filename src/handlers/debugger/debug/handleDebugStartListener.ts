@@ -7,6 +7,7 @@ import {
   startedExtra,
 } from '../../../lib/debugger/access';
 import { debugStateAnswer } from '../../../lib/debugger/answer';
+import { DebugConflictError } from '../../../lib/debugger/DebugSession';
 import {
   breakpointsFromArgs,
   RUN_PROPERTY,
@@ -18,6 +19,14 @@ import {
 import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
+import {
+  carryingPayload,
+  payloadCarriedBy,
+} from '../../../lib/strategies/step';
+
+/** What a refusal for a held listener names beside SAP's words: the tool that takes it over. */
+export const LISTENER_HELD_HINT =
+  "another debugger holds this user's debugging: DebugTakeOverListener takes the listener over from it (the other debugger's listener ends)";
 
 export const TOOL_DEFINITION = {
   name: 'DebugStartListener',
@@ -48,11 +57,23 @@ export async function handleDebugStartListener(
       const d = requireDebugger(context, args, { create: 'abap' });
       // The boundary refuses a missing or empty list; the session refuses an empty
       // one before the wire too.
-      return d.abap.start('refuse', {
-        breakpoints: breakpointsFromArgs(args.breakpoints),
-        run: runFromArgs(args.run),
-        ...startOptionsFromArgs(args),
-      });
+      return d.abap
+        .start('refuse', {
+          breakpoints: breakpointsFromArgs(args.breakpoints),
+          run: runFromArgs(args.run),
+          ...startOptionsFromArgs(args),
+        })
+        .catch((error: unknown) => {
+          // SAP's conflict, in SAP's words: the tool that takes it over named.
+          const carried = payloadCarriedBy(error);
+          if (error instanceof DebugConflictError && carried !== undefined) {
+            throw carryingPayload(error, {
+              ...carried,
+              hint: LISTENER_HELD_HINT,
+            });
+          }
+          throw error;
+        });
     },
     () => startedExtra(context),
     () => heldStateHandle(context),

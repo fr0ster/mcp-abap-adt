@@ -16,6 +16,7 @@ import {
   abapGitFailure,
   abapGitThrown,
   answer,
+  sapAnswerKeeper,
 } from '../../../lib/abapGit/answers';
 import {
   OVERWRITE_FIELD,
@@ -99,17 +100,20 @@ async function selectionOf(
   | { readonly selection: IAbapGitPullSelection }
   | { readonly refused: McpResult }
 > {
+  const keeper = sapAnswerKeeper();
   try {
     const admission = admissionOf(context);
     const repo = admittedRepo(admission);
     const modified = await abapGitClientOf(
-      context.connection,
+      keeper.keep(context.connection, admission.credentials),
       context.logger,
     ).getModifiedObjects(
       { key: repo.key },
       { ...credentialOption(admission), analyse: abapGitVerdict },
     );
-    if (!modified.ok) return { refused: abapGitFailure(modified.getError()) };
+    if (!modified.ok) {
+      return { refused: abapGitFailure(modified.getError(), keeper.refused) };
+    }
     return {
       selection: pullSelection(modified.getResult().value.facts, overwrite),
     };
@@ -134,10 +138,13 @@ export async function handlePullAbapGitRepo(
   }
   return answer(
     ctx,
-    async () => {
+    async (keeper) => {
       const admission = admissionOf(context);
       const repo = admittedRepo(admission);
-      const client = abapGitClientOf(context.connection, context.logger);
+      const client = abapGitClientOf(
+        keeper.keep(context.connection, admission.credentials),
+        context.logger,
+      );
       const pull = {
         key: repo.key,
         branchName: repo.branchName,

@@ -235,7 +235,10 @@ function readSchema<A extends string>(
       words === undefined
         ? field
         : field.describe(
-            key === 'objects' ? words : `${users.join(', ')}: ${words}`,
+            // Taken by every action: the words alone, no action named.
+            key === 'objects' || users.length === actions.length
+              ? words
+              : `${users.join(', ')}: ${words}`,
           );
   }
   const action = listedValues(actions).describe(

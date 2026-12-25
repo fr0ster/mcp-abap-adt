@@ -27,13 +27,14 @@ import {
   unlockUnderLock,
   withArticle,
 } from '../description/index';
+import { codedPairsPurpose, withTypeCodes } from '../description/purpose';
 import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import {
   type CompactObjectType,
   isMessageClassType,
 } from './compactObjectTypes';
 import { LOCK_ACTIONS } from './compactSchemas';
-import { leftOf } from './memberTexts';
+import { either, leftOf } from './memberTexts';
 import { isEnhancementHost } from './readParts';
 
 /** Each member as the description names it, with the arguments it takes. */
@@ -87,12 +88,46 @@ const TYPE_WORDS: { readonly [K in CompactObjectType]: string } = {
   PROGRAM_VARIANT: 'program variant',
 };
 
-/** One pair per object type: `verb` and the type in words, with its article. */
+/** A pair whose objects carry their type codes already. */
+interface CodedPair {
+  readonly coded: string;
+}
+
+/** The purpose of `pairs`: each plain pair coded as a whole, a coded one as it is. */
+function purposeOf(pairs: ReadonlyArray<string | CodedPair>, after = '.') {
+  return codedPairsPurpose(
+    pairs.map((pair) =>
+      typeof pair === 'string' ? withTypeCodes(pair) : pair.coded,
+    ),
+    after,
+  );
+}
+
+/**
+ * An object type in words with its article and its type code, coded alone:
+ * in a list of several, a later noun would otherwise take the code of a
+ * word an earlier one holds (`a message of a message class`), and an
+ * include the code of a function group named after it (`withTypeCodes`).
+ */
+function codedObject(word: string): string {
+  return withTypeCodes(withArticle(word));
+}
+
+/**
+ * One pair for every object type: `verb` once, then each type in words, with
+ * its article, as alternatives (`creates a class, a program or an include`);
+ * none when no type is left. `own` replaces a member's words.
+ */
 function pairsOf(
   verb: string,
   members: readonly CompactObjectType[],
-): string[] {
-  return typeWords(members).map((type) => `${verb} ${withArticle(type)}`);
+  own: Partial<Record<CompactObjectType, string>> = {},
+  after = '',
+): CodedPair[] {
+  const words = typeWords(members, own);
+  return words.length === 0
+    ? []
+    : [{ coded: `${verb} ${either(words.map(codedObject))}${after}` }];
 }
 
 /** The object types `members` names, in words, each once; `own` replaces a member's words. */
@@ -161,7 +196,7 @@ export function compactCreateParts(
   members: readonly CreateMember[] = COMPACT_CREATE[variant],
 ): DescriptionParts {
   return {
-    purpose: pairsPurpose(pairsOf('creates', members)),
+    purpose: purposeOf(pairsOf('creates', members)),
   };
 }
 
@@ -251,51 +286,93 @@ const METADATA_ONLY: readonly ReadMember[] = [
   'MESSAGE_CLASS_MESSAGE',
 ];
 
-/** What HandlerGet reads of `member`, one pair per part it offers. */
-function readPairs(member: ReadMember): string[] {
-  const word = TYPE_WORDS[member];
-  const of = (part: string) => `reads the ${part} of ${withArticle(word)}`;
+/**
+ * What HandlerGet reads of `member`: the parts of its object, in words
+ * (`source code and metadata`), or a pair of its own.
+ */
+type ReadWords = { readonly parts: string } | { readonly pair: string };
+
+function readWords(member: ReadMember): ReadWords {
   switch (member) {
     case 'PACKAGE':
-      return [of('metadata'), of('contents')];
+      return { parts: 'metadata and contents' };
     case 'TABLE':
     case 'STRUCTURE':
       // part fields: every component, includes and appends resolved.
-      return [of('source code'), of('metadata'), of('components')];
+      return { parts: 'source code, metadata and components' };
     case 'TRANSPORT':
-      return [of('objects'), of('header')];
+      return { parts: 'objects and header' };
     case 'SERVICE_BINDING':
       // Its source part is the binding definition (GetServiceBinding).
-      return [of('binding definition'), of('metadata'), of('URLs')];
+      return { parts: 'binding definition, metadata and URLs' };
     case 'UNIT_TEST':
-      return ["reads an ABAP Unit run's result"];
+      return { pair: "reads an ABAP Unit run's result" };
     case 'CDS_UNIT_TEST':
-      return ["reads a CDS unit test run's result"];
+      return { pair: "reads a CDS unit test run's result" };
     case 'ENHANCEMENT_IMPLEMENTATION':
       // A source code plug-in has both, a BAdI implementation metadata alone.
-      return [of('source code'), of('metadata')];
+      return { parts: 'source code and metadata' };
     case 'ENHANCEMENT_SPOT':
-      return [of('metadata')];
+      return { parts: 'metadata' };
     case 'FORM':
     case 'STYLE':
     case 'STANDARD_TEXT':
       // Its header and lines, as GetLongText answers them.
-      return [of('texts')];
+      return { parts: 'texts' };
     case 'LONG_TEXT':
-      return ['reads the long texts of any other text object'];
+      return { pair: 'reads the long texts of any other text object' };
     case 'APPLICATION_LOG':
       // Its header and messages, as GetApplicationLog answers them.
-      return ['reads application logs with their messages'];
+      return { pair: 'reads application logs with their messages' };
     case 'PROGRAM_VARIANT':
       // Its header and values, as GetProgramVariant answers them.
-      return ["reads a program's variants with their values"];
+      return { pair: "reads a program's variants with their values" };
     case 'PROGRAM_TEXT_ELEMENTS':
-      return ['reads the text elements of a program in its original language'];
+      return {
+        pair: 'reads the text elements of a program in its original language',
+      };
     default:
-      if (PART_WORDS.includes(member)) return [`reads ${withArticle(word)}`];
-      if (METADATA_ONLY.includes(member)) return [of('metadata')];
-      return [of('source code'), of('metadata')];
+      // Its word names the part already (`the local types of a class`).
+      if (PART_WORDS.includes(member)) return { parts: '' };
+      if (METADATA_ONLY.includes(member)) return { parts: 'metadata' };
+      return { parts: 'source code and metadata' };
   }
+}
+
+/**
+ * What HandlerGet reads of `members`: one pair per set of parts, naming every
+ * object type that has them, at the place of the first; the members whose
+ * word names a part of an object (`the local types of a class`) in one pair;
+ * a member with a pair of its own in its place.
+ */
+function readPairs(members: readonly ReadMember[]): Array<string | CodedPair> {
+  const groups = new Map<string, string[]>();
+  const order: ReadWords[] = [];
+  for (const member of members) {
+    const words = readWords(member);
+    if ('pair' in words) {
+      order.push(words);
+      continue;
+    }
+    const group = groups.get(words.parts);
+    const word = codedObject(TYPE_WORDS[member]);
+    if (group === undefined) {
+      groups.set(words.parts, [word]);
+      order.push(words);
+    } else if (!group.includes(word)) {
+      group.push(word);
+    }
+  }
+  return order.map((entry) => {
+    if ('pair' in entry) return entry.pair;
+    const objects = either(groups.get(entry.parts) ?? []);
+    return {
+      coded:
+        entry.parts === ''
+          ? `reads ${objects}`
+          : `reads the ${entry.parts} of ${objects}`,
+    };
+  });
 }
 
 /** The members left on `variant`. */
@@ -314,14 +391,12 @@ export function compactGetParts(
 ): DescriptionParts {
   return {
     tag: 'read-only',
-    purpose: pairsPurpose([
-      ...members.flatMap(readPairs),
-      ...members
-        .filter(isEnhancementHost)
-        .map(
-          (member) =>
-            `reads the active enhancement bindings of ${withArticle(TYPE_WORDS[member])}`,
-        ),
+    purpose: purposeOf([
+      ...readPairs(members),
+      ...pairsOf(
+        'reads the active enhancement bindings of',
+        members.filter(isEnhancementHost),
+      ),
       ...(variant === 'onprem' && left(variant, members).has('INCLUDE')
         ? ['reads the main programs of an include']
         : []),
@@ -423,6 +498,18 @@ export function updateToken(member: UpdateMember): string {
   return UPDATE_TOKENS[member];
 }
 
+/** The HandlerUpdate members whose write is not an update of the object: each with its own pair. */
+const UPDATE_SPECIALS: Partial<Record<UpdateMember, string | CodedPair>> = {
+  SERVICE_BINDING: 'publishes or unpublishes a service binding',
+  MESSAGE_CLASS:
+    'updates the description of a message class under a lock of its own',
+  // Coded as written: a second "message class" would take the code of a class.
+  MESSAGE_CLASS_MESSAGE: {
+    coded:
+      'updates a message of a message class (MSAG) under locks of its own, creating it when the message class lacks it',
+  },
+};
+
 /** HandlerUpdate's parts on `variant`, naming `members` (default: all the variant's). */
 export function compactUpdateParts(
   variant: ProjectionVariant,
@@ -430,21 +517,16 @@ export function compactUpdateParts(
 ): DescriptionParts {
   return {
     // A service binding's write is its publication request.
-    purpose: pairsPurpose(
-      members.flatMap((member) =>
-        member === 'SERVICE_BINDING'
-          ? ['publishes or unpublishes a service binding']
-          : member === 'MESSAGE_CLASS'
-            ? [
-                'updates the description of a message class under a lock of its own',
-              ]
-            : member === 'MESSAGE_CLASS_MESSAGE'
-              ? [
-                  'updates a message of a message class under locks of its own, creating it when the class lacks it',
-                ]
-              : pairsOf('updates', [member]),
+    purpose: purposeOf([
+      ...pairsOf(
+        'updates',
+        members.filter((member) => !(member in UPDATE_SPECIALS)),
       ),
-    ),
+      ...members.flatMap((member) => {
+        const special = UPDATE_SPECIALS[member];
+        return special === undefined ? [] : [special];
+      }),
+    ]),
     notes: members.some((member) => !isMessageClassType(member))
       ? [underLock]
       : [],
@@ -512,11 +594,7 @@ export function compactDeleteParts(
   members: readonly DeleteMember[] = COMPACT_DELETE[variant],
 ): DescriptionParts {
   return {
-    purpose: pairsPurpose(
-      typeWords(members, DELETION_WORDS).map(
-        (type) => `deletes ${withArticle(type)}`,
-      ),
-    ),
+    purpose: purposeOf(pairsOf('deletes', members, DELETION_WORDS)),
     notes: [underLock],
   };
 }
@@ -567,7 +645,7 @@ export function compactLockParts(
   const verb =
     locks && unlocks ? 'locks or unlocks' : locks ? 'locks' : 'unlocks';
   return {
-    purpose: pairsPurpose(pairsOf(verb, members), ' for editing.'),
+    purpose: purposeOf(pairsOf(verb, members), ' for editing.'),
     notes: [
       ...(locks ? [lockAnswersStateHandle] : []),
       ...(unlocks ? [unlockUnderLock] : []),
@@ -618,8 +696,14 @@ export function compactValidateParts(
 ): DescriptionParts {
   return {
     tag: 'read-only',
-    purpose: pairsPurpose(
-      typeWords(members).map((type) => `validates the name of a new ${type}`),
+    purpose: purposeOf(
+      typeWords(members).length === 0
+        ? []
+        : [
+            {
+              coded: `validates the name of a new ${either(typeWords(members).map(withTypeCodes))}`,
+            },
+          ],
     ),
   };
 }
@@ -653,7 +737,7 @@ export function compactCheckRunParts(
 ): DescriptionParts {
   return {
     tag: 'read-only',
-    purpose: pairsPurpose(pairsOf('checks the syntax of', members)),
+    purpose: purposeOf(pairsOf('checks the syntax of', members)),
   };
 }
 
@@ -683,10 +767,8 @@ export function compactDeletionCheckParts(
 ): DescriptionParts {
   return {
     tag: 'read-only',
-    purpose: pairsPurpose(
-      typeWords(given, DELETION_WORDS).map(
-        (type) => `checks whether ${withArticle(type)} can be deleted`,
-      ),
+    purpose: purposeOf(
+      pairsOf('checks whether', given, DELETION_WORDS, ' can be deleted'),
     ),
   };
 }
@@ -718,7 +800,7 @@ export function compactActivateParts(
   members: readonly ActivateMember[] = COMPACT_ACTIVATE[variant],
 ): DescriptionParts {
   return {
-    purpose: pairsPurpose([
+    purpose: purposeOf([
       ...pairsOf('activates', members),
       'activates another object by its ADT type',
       'activates several objects together',

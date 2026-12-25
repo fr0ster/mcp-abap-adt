@@ -646,8 +646,19 @@ const BACKGROUND_READS = [
   'PROGRAM_VARIANT',
 ] as const;
 
-/** HandlerGet's `background`, listing the read types left. */
-function getBackground(left: Left) {
+/**
+ * The most `object_type` values a text lists by name; past it, the text names
+ * the class of reads, and the handler's refusal names a type it does not take.
+ */
+const SHORT_TYPE_LIST = 5;
+
+/**
+ * HandlerGet's `background`, naming the read types left: by name when they
+ * are few, else as the object reads; a call outside them (a unit-test or an
+ * activation run) is refused in words that name it
+ * (`BACKGROUND_NOT_FOR_RUN_WORDS`).
+ */
+function getBackground(left: Left, members: readonly string[]) {
   const types = left.of(BACKGROUND_READS);
   const parts = [
     ...(types.some(isEnhancementHost) ? ['enhancements'] : []),
@@ -655,8 +666,16 @@ function getBackground(left: Left) {
     'node_structure',
     'virtual_folders',
   ];
+  const offered = new Set<string>(members);
+  const served = types.filter((type) => offered.has(type));
+  const named =
+    served.length === 0
+      ? ''
+      : served.length <= SHORT_TYPE_LIST
+        ? `object_type ${served.join(', ')}, and `
+        : 'an object read by object_type, and ';
   return COMPACT_LONG_BACKGROUND_FIELD.describe(
-    `${COMPACT_LONG_BACKGROUND_DESCRIPTION} Applies to the repository reads: ${types.length > 0 ? `object_type ${types.join(', ')}, and ` : ''}the parts ${parts.join(', ')}.`,
+    `${COMPACT_LONG_BACKGROUND_DESCRIPTION} Applies to the repository reads: ${named}the parts ${parts.join(', ')}.`,
   );
 }
 
@@ -1184,7 +1203,7 @@ function getParts<const M extends readonly ReadMember[]>(
 ) {
   const left = leftOf(full, members);
   const properties = {
-    background: getBackground(left),
+    background: getBackground(left, members),
     object_type: objectTypeOf(members),
     ...redescribed(GET_PROPERTIES, getTexts(left)),
     ...enhancementFieldsOf(members),
@@ -3402,8 +3421,9 @@ export const SYSTEM_ACTION_TOOLS = {
 
 /**
  * The words of `words` for the actions of `actions` that take the property,
- * each prefixed by the actions that say the same: `a, b: words`. A narrowed
- * definition names only the actions left.
+ * each prefixed by the actions that say the same: `a, b: words`; words every
+ * action says alike come alone. A narrowed definition names only the actions
+ * left.
  */
 function said<A extends string>(
   actions: readonly A[],
@@ -3416,6 +3436,11 @@ function said<A extends string>(
     const same = groups.find((group) => group.text === text);
     if (same === undefined) groups.push({ names: [action], text });
     else same.names.push(action);
+  }
+  // Said alike for every action: the words alone, no action named.
+  const only = groups.length === 1 ? groups[0] : undefined;
+  if (only !== undefined && only.names.length === actions.length) {
+    return only.text;
   }
   return groups
     .map((group) => `${group.names.join(', ')}: ${group.text}`)

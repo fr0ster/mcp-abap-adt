@@ -36,17 +36,14 @@ import { carryCleanup, withLock } from '../../../lib/strategies/withLock';
 import { return_error } from '../../../lib/utils';
 import type { XmlNode } from '../../../lib/xml/node';
 import { validateTransportRequest } from '../../../utils/transportValidation.js';
+import { ADOBE_FORM_LANGUAGE_VERSIONS } from '../adobeFormFields';
 import {
   type AdobeFormWindowReading,
   adobeFormWriter,
   writeAdobeFormUnderLock,
 } from '../adobeFormWindow';
 
-/** The ABAP language versions a form is created in. */
-export const ADOBE_FORM_LANGUAGE_VERSIONS = [
-  'standard',
-  'cloudDevelopment',
-] as const;
+export { ADOBE_FORM_LANGUAGE_VERSIONS } from '../adobeFormFields';
 
 export const TOOL_DEFINITION = {
   name: 'CreateAdobeForm',

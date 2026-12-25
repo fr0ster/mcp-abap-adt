@@ -19,6 +19,7 @@ export type CompactObjectType =
   | 'PROGRAM'
   | 'INCLUDE'
   | 'TYPE_GROUP'
+  | 'ADOBE_FORM'
   | 'INTERFACE'
   | 'FUNCTION_GROUP'
   | 'FUNCTION_MODULE'
@@ -64,6 +65,7 @@ export const COMPACT_OBJECT_TYPES: CompactObjectType[] = [
   'PROGRAM',
   'INCLUDE',
   'TYPE_GROUP',
+  'ADOBE_FORM',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',

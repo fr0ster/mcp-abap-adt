@@ -10,8 +10,9 @@
  * the client library it sends through — never a guess from a release:
  *
  * - a delete goes through the deletion framework (`deletion/delete`), but a
- *   metadata extension's and a type group's delete and the deletes that are
- *   an update (a local section, a test class, a message) do not;
+ *   metadata extension's, a type group's and an Adobe form's delete and the
+ *   deletes that are an update (a local section, a test class, a message)
+ *   do not;
  * - the run tools go to the class run and the program run;
  * - the SQL read and the table read both go to the free-style data preview
  *   (the table read sends `SELECT * FROM <table>` through it), and so does
@@ -87,6 +88,7 @@ const OBJECT_TYPE_NEEDS: { readonly [T in CompactObjectType]: Needs } = {
   PROGRAM: NOTHING,
   INCLUDE: NOTHING,
   TYPE_GROUP: NOTHING,
+  ADOBE_FORM: NOTHING,
   INTERFACE: INTERFACES,
   FUNCTION_GROUP: NOTHING,
   FUNCTION_MODULE: NOTHING,
@@ -118,9 +120,9 @@ const OBJECT_TYPE_NEEDS: { readonly [T in CompactObjectType]: Needs } = {
 /**
  * What `HandlerDelete` needs per object type, keyed by its routes
  * (`COMPACT_DELETE_ROUTES`), so a new route does not compile without its
- * row: the deletion framework for every delete but a metadata extension's
- * and a type group's, none for those that are an update; a class's and an
- * interface's also their own collection, as `DeleteClass` and
+ * row: the deletion framework for every delete but a metadata extension's,
+ * a type group's and an Adobe form's, none for those that are an update; a
+ * class's and an interface's also their own collection, as `DeleteClass` and
  * `DeleteInterface` need.
  */
 const DELETE_NEEDS: {
@@ -140,6 +142,7 @@ const DELETE_NEEDS: {
   PROGRAM: DELETION,
   INCLUDE: DELETION,
   TYPE_GROUP: NOTHING,
+  ADOBE_FORM: NOTHING,
   INTERFACE: [...INTERFACES, ...DELETION],
   FUNCTION_GROUP: DELETION,
   FUNCTION_MODULE: DELETION,

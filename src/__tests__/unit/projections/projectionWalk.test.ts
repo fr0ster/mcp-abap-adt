@@ -266,6 +266,7 @@ const VALUES: Readonly<Record<string, string>> = {
   enhancement_name: 'ZENHO_A',
   enhancement_spot: 'ZENHS_A',
   type_group_name: 'ZTG_A',
+  adobe_form_name: 'ZAF_A',
   table_type_name: 'ZTTYP_A',
   interface_name: 'ZIF_A',
   function_group_name: 'ZFG_A',
@@ -289,6 +290,8 @@ const VALUES: Readonly<Record<string, string>> = {
   desired_publication_state: 'published',
   binding_variant: 'ODATA_V4_UI',
   lock_handle: 'LOCKHANDLE',
+  // An Adobe form's update names the part it writes.
+  part: 'metadata',
   run_id: 'RUN0001',
   transport_number: 'XXXK900001',
   object_name: 'ZOBJ_A',
@@ -463,6 +466,8 @@ const WALKS: Readonly<Record<string, Walk>> = {
         ...(value.endsWith('_TEXT_ELEMENTS')
           ? { symbols: [{ key: '001', text: 'Text', max_length: 10 }] }
           : {}),
+        // An Adobe form's metadata part: the document as read back.
+        ...(value === 'ADOBE_FORM' ? { source_code: 'X' } : {}),
         // The message types' writes take their own locks.
         lock_handle: isMessageClassType(value) ? undefined : 'LOCKHANDLE',
         object_type: value,

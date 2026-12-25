@@ -55,6 +55,20 @@
     ],
     "ended": "error answer: {\"message\":\"SAP answered the activation run start without a run id: no Location header carried one, so the run cannot be read.\",\"origin\":\"refusal\",\"step\":\"start activation run\"}"
   },
+  "onprem HandlerActivate ADOBE_FORM": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/activation/runs?method=activate&preauditRequested=true",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><adtcore:objectReferences xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <adtcore:objectReference adtcore:uri=\"/sap/bc/adt/formobjects/sfpf5f/obj_a\" adtcore:type=\"SFPF/5F\" adtcore:name=\"OBJ_A\"/>\n</adtcore:objectReferences>",
+        "headers": {
+          "Accept": "application/xml",
+          "Content-Type": "application/xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"message\":\"SAP answered the activation run start without a run id: no Location header carried one, so the run cannot be read.\",\"origin\":\"refusal\",\"step\":\"start activation run\"}"
+  },
   "onprem HandlerActivate INTERFACE": {
     "requests": [
       {
@@ -692,6 +706,20 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool CreateTypeGroup: Invalid input: expected string, received undefined at type_group_name"
   },
+  "onprem HandlerCreate ADOBE_FORM": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/formobjects/sfpf5f?corrNr=XXXK900001",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><blue:blueSource xmlns:blue=\"http://www.sap.com/wbobj/blue\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:description=\"Description\" adtcore:name=\"AF_A\" adtcore:type=\"SFPF/5F\">\n  <adtcore:packageRef adtcore:name=\"PKG_A\"/>\n</blue:blueSource>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.blues.v1+xml",
+          "Content-Type": "application/vnd.sap.adt.blues.v1+xml"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
   "onprem HandlerCreate INTERFACE": {
     "requests": [
       {
@@ -1025,6 +1053,19 @@
   "onprem HandlerDelete TYPE_GROUP": {
     "requests": [],
     "ended": "error answer: type_group_name is required"
+  },
+  "onprem HandlerDelete ADOBE_FORM": {
+    "requests": [
+      {
+        "method": "DELETE",
+        "url": "/sap/bc/adt/formobjects/sfpf5f/af_a?lockHandle=LOCK_HANDLE_PLACEHOLDER&corrNr=XXXK900001",
+        "headers": {
+          "Accept": "application/xml",
+          "Content-Type": "application/xml"
+        }
+      }
+    ],
+    "ended": "answered"
   },
   "onprem HandlerDelete INTERFACE": {
     "requests": [
@@ -1576,6 +1617,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
   },
+  "onprem HandlerGet PACKAGE part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+  },
+  "onprem HandlerGet PACKAGE part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+  },
   "onprem HandlerGet PACKAGE part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
@@ -1623,6 +1672,14 @@
   "onprem HandlerGet DOMAIN part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
+  },
+  "onprem HandlerGet DOMAIN part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
+  },
+  "onprem HandlerGet DOMAIN part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
   },
   "onprem HandlerGet DOMAIN part=size": {
     "requests": [],
@@ -1693,6 +1750,14 @@
   "onprem HandlerGet DATA_ELEMENT part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
+  },
+  "onprem HandlerGet DATA_ELEMENT part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
+  },
+  "onprem HandlerGet DATA_ELEMENT part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
   },
   "onprem HandlerGet DATA_ELEMENT part=size": {
     "requests": [],
@@ -1779,6 +1844,14 @@
       }
     ],
     "ended": "error answer: TAB_A was not found: SAP's element info names no object."
+  },
+  "onprem HandlerGet TABLE part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=TABLE. It offers: source, size, metadata, fields, draft. at part"
+  },
+  "onprem HandlerGet TABLE part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=TABLE. It offers: source, size, metadata, fields, draft. at part"
   },
   "onprem HandlerGet TABLE part=size": {
     "requests": [
@@ -1874,6 +1947,14 @@
     ],
     "ended": "error answer: STRU_A was not found: SAP's element info names no object."
   },
+  "onprem HandlerGet STRUCTURE part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=STRUCTURE. It offers: source, size, metadata, fields, draft. at part"
+  },
+  "onprem HandlerGet STRUCTURE part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=STRUCTURE. It offers: source, size, metadata, fields, draft. at part"
+  },
   "onprem HandlerGet STRUCTURE part=size": {
     "requests": [
       {
@@ -1952,6 +2033,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
   },
+  "onprem HandlerGet TABLE_TYPE part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
+  },
+  "onprem HandlerGet TABLE_TYPE part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
+  },
   "onprem HandlerGet TABLE_TYPE part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
@@ -2029,6 +2118,14 @@
   "onprem HandlerGet DDL part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet DDL part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet DDL part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet DDL part=size": {
     "requests": [
@@ -2115,6 +2212,14 @@
   "onprem HandlerGet SERVICE_DEFINITION part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=SERVICE_DEFINITION. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet SERVICE_DEFINITION part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=SERVICE_DEFINITION. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet SERVICE_DEFINITION part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=SERVICE_DEFINITION. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet SERVICE_DEFINITION part=size": {
     "requests": [
@@ -2229,6 +2334,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
   },
+  "onprem HandlerGet SERVICE_BINDING part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
+  },
+  "onprem HandlerGet SERVICE_BINDING part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
+  },
   "onprem HandlerGet SERVICE_BINDING part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
@@ -2284,6 +2397,14 @@
   "onprem HandlerGet CLASS part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=CLASS. It offers: source, size, metadata, draft, enhancements. at part"
+  },
+  "onprem HandlerGet CLASS part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=CLASS. It offers: source, size, metadata, draft, enhancements. at part"
+  },
+  "onprem HandlerGet CLASS part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=CLASS. It offers: source, size, metadata, draft, enhancements. at part"
   },
   "onprem HandlerGet CLASS part=size": {
     "requests": [
@@ -2434,6 +2555,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
   },
+  "onprem HandlerGet LOCAL_TEST_CLASS part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
+  },
+  "onprem HandlerGet LOCAL_TEST_CLASS part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
+  },
   "onprem HandlerGet LOCAL_TEST_CLASS part=size": {
     "requests": [
       {
@@ -2489,6 +2618,14 @@
   "onprem HandlerGet LOCAL_TYPES part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LOCAL_TYPES. It offers: source, size. at part"
+  },
+  "onprem HandlerGet LOCAL_TYPES part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=LOCAL_TYPES. It offers: source, size. at part"
+  },
+  "onprem HandlerGet LOCAL_TYPES part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=LOCAL_TYPES. It offers: source, size. at part"
   },
   "onprem HandlerGet LOCAL_TYPES part=size": {
     "requests": [
@@ -2546,6 +2683,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
   },
+  "onprem HandlerGet LOCAL_DEFINITIONS part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
+  },
+  "onprem HandlerGet LOCAL_DEFINITIONS part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
+  },
   "onprem HandlerGet LOCAL_DEFINITIONS part=size": {
     "requests": [
       {
@@ -2601,6 +2746,14 @@
   "onprem HandlerGet LOCAL_MACROS part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
+  },
+  "onprem HandlerGet LOCAL_MACROS part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
+  },
+  "onprem HandlerGet LOCAL_MACROS part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
   },
   "onprem HandlerGet LOCAL_MACROS part=size": {
     "requests": [
@@ -2665,6 +2818,14 @@
   "onprem HandlerGet PROGRAM part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=PROGRAM. It offers: source, size, metadata, draft, enhancements. at part"
+  },
+  "onprem HandlerGet PROGRAM part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=PROGRAM. It offers: source, size, metadata, draft, enhancements. at part"
+  },
+  "onprem HandlerGet PROGRAM part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=PROGRAM. It offers: source, size, metadata, draft, enhancements. at part"
   },
   "onprem HandlerGet PROGRAM part=size": {
     "requests": [
@@ -2760,6 +2921,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs, draft, enhancements. at part"
   },
+  "onprem HandlerGet INCLUDE part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs, draft, enhancements. at part"
+  },
+  "onprem HandlerGet INCLUDE part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs, draft, enhancements. at part"
+  },
   "onprem HandlerGet INCLUDE part=size": {
     "requests": [
       {
@@ -2846,6 +3015,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
   },
+  "onprem HandlerGet TYPE_GROUP part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
+  "onprem HandlerGet TYPE_GROUP part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
   "onprem HandlerGet TYPE_GROUP part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
@@ -2865,6 +3042,104 @@
   "onprem HandlerGet TYPE_GROUP part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
+  "onprem HandlerGet ADOBE_FORM part=source": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/formobjects/sfpf5f/af_a/source/main?version=active",
+        "headers": {
+          "Accept": "application/json"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "onprem HandlerGet ADOBE_FORM part=metadata": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/formobjects/sfpf5f/af_a?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.blues.v1+xml"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "onprem HandlerGet ADOBE_FORM part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=ADOBE_FORM. It offers: source, metadata, layout, schema. at part"
+  },
+  "onprem HandlerGet ADOBE_FORM part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=ADOBE_FORM. It offers: source, metadata, layout, schema. at part"
+  },
+  "onprem HandlerGet ADOBE_FORM part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=ADOBE_FORM. It offers: source, metadata, layout, schema. at part"
+  },
+  "onprem HandlerGet ADOBE_FORM part=layout": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/formobjects/sfpf5f/af_a/source/main?version=active",
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/formobjects/sfpf5f/af_a/actions/download?objectUri=%2Fsap%2Fbc%2Fadt%2Fformobjects%2Fsfpf5f%2Faf_a&OBJECT_NAME=AF_A&model_version=active",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><actions:actionInput xmlns:actions=\"http://www.sap.com/adt/actions\" xmlns:genericui=\"http://www.sap.com/adt/genericui\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><genericui:modelInstance><genericui:source><adtcore:content adtcore:type=\"application/json\" adtcore:encoding=\"base64\"></adtcore:content></genericui:source></genericui:modelInstance></actions:actionInput>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml",
+          "Content-Type": "application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"error\":\"adapter_threw\",\"tool\":\"GetAdobeForm\",\"detail\":\"terse\",\"message\":\"The download action answered no file this tool can read: its content is not a JSON document naming the file in base64.\"}"
+  },
+  "onprem HandlerGet ADOBE_FORM part=schema": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/formobjects/sfpf5f/af_a/source/main?version=active",
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/formobjects/sfpf5f/af_a/actions/downloadxsd?objectUri=%2Fsap%2Fbc%2Fadt%2Fformobjects%2Fsfpf5f%2Faf_a&OBJECT_NAME=AF_A&model_version=active",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><actions:actionInput xmlns:actions=\"http://www.sap.com/adt/actions\" xmlns:genericui=\"http://www.sap.com/adt/genericui\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><genericui:modelInstance><genericui:source><adtcore:content adtcore:type=\"application/json\" adtcore:encoding=\"base64\"></adtcore:content></genericui:source></genericui:modelInstance></actions:actionInput>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml",
+          "Content-Type": "application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"error\":\"adapter_threw\",\"tool\":\"GetAdobeForm\",\"detail\":\"terse\",\"message\":\"The downloadxsd action answered no file this tool can read: its content is not a JSON document naming the file in base64.\"}"
+  },
+  "onprem HandlerGet ADOBE_FORM part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=ADOBE_FORM. It offers: source, metadata, layout, schema. at part"
+  },
+  "onprem HandlerGet ADOBE_FORM part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "onprem HandlerGet ADOBE_FORM part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=ADOBE_FORM. It offers: source, metadata, layout, schema. at part"
+  },
+  "onprem HandlerGet ADOBE_FORM part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=ADOBE_FORM. It offers: source, metadata, layout, schema. at part"
+  },
+  "onprem HandlerGet ADOBE_FORM part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=ADOBE_FORM. It offers: source, metadata, layout, schema. at part"
   },
   "onprem HandlerGet INTERFACE part=source": {
     "requests": [
@@ -2901,6 +3176,14 @@
   "onprem HandlerGet INTERFACE part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=INTERFACE. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet INTERFACE part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=INTERFACE. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet INTERFACE part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=INTERFACE. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet INTERFACE part=size": {
     "requests": [
@@ -2987,6 +3270,14 @@
   "onprem HandlerGet FUNCTION_GROUP part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FUNCTION_GROUP. It offers: source, size, metadata, draft, enhancements. at part"
+  },
+  "onprem HandlerGet FUNCTION_GROUP part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=FUNCTION_GROUP. It offers: source, size, metadata, draft, enhancements. at part"
+  },
+  "onprem HandlerGet FUNCTION_GROUP part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=FUNCTION_GROUP. It offers: source, size, metadata, draft, enhancements. at part"
   },
   "onprem HandlerGet FUNCTION_GROUP part=size": {
     "requests": [
@@ -3089,6 +3380,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
   },
+  "onprem HandlerGet FUNCTION_MODULE part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet FUNCTION_MODULE part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet FUNCTION_MODULE part=size": {
     "requests": [
       {
@@ -3182,6 +3481,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
   },
+  "onprem HandlerGet BEHAVIOR_DEFINITION part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet BEHAVIOR_DEFINITION part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet BEHAVIOR_DEFINITION part=size": {
     "requests": [
       {
@@ -3267,6 +3574,14 @@
   "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=size": {
     "requests": [
@@ -3417,6 +3732,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
   },
+  "onprem HandlerGet METADATA_EXTENSION part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet METADATA_EXTENSION part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet METADATA_EXTENSION part=size": {
     "requests": [
       {
@@ -3495,6 +3818,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=UNIT_TEST. It offers: source. at part"
   },
+  "onprem HandlerGet UNIT_TEST part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=UNIT_TEST. It offers: source. at part"
+  },
+  "onprem HandlerGet UNIT_TEST part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=UNIT_TEST. It offers: source. at part"
+  },
   "onprem HandlerGet UNIT_TEST part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=UNIT_TEST. It offers: source. at part"
@@ -3542,6 +3873,14 @@
   "onprem HandlerGet CDS_UNIT_TEST part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
+  },
+  "onprem HandlerGet CDS_UNIT_TEST part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
+  },
+  "onprem HandlerGet CDS_UNIT_TEST part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
   },
   "onprem HandlerGet CDS_UNIT_TEST part=size": {
     "requests": [],
@@ -3599,6 +3938,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=TRANSPORT. It offers: source, metadata, action_log. at part"
   },
+  "onprem HandlerGet TRANSPORT part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=TRANSPORT. It offers: source, metadata, action_log. at part"
+  },
+  "onprem HandlerGet TRANSPORT part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=TRANSPORT. It offers: source, metadata, action_log. at part"
+  },
   "onprem HandlerGet TRANSPORT part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TRANSPORT. It offers: source, metadata, action_log. at part"
@@ -3654,6 +4001,14 @@
   "onprem HandlerGet TABLE_SETTINGS part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
+  },
+  "onprem HandlerGet TABLE_SETTINGS part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
+  },
+  "onprem HandlerGet TABLE_SETTINGS part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
   },
   "onprem HandlerGet TABLE_SETTINGS part=size": {
     "requests": [],
@@ -3717,6 +4072,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "onprem HandlerGet PROGRAM_TEXT_ELEMENTS part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
+  },
+  "onprem HandlerGet PROGRAM_TEXT_ELEMENTS part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
+  },
   "onprem HandlerGet PROGRAM_TEXT_ELEMENTS part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
@@ -3779,6 +4142,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "onprem HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
+  },
+  "onprem HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
+  },
   "onprem HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
@@ -3826,6 +4197,14 @@
   "onprem HandlerGet CLASS_TEXT_ELEMENTS part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
+  },
+  "onprem HandlerGet CLASS_TEXT_ELEMENTS part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
+  },
+  "onprem HandlerGet CLASS_TEXT_ELEMENTS part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
   },
   "onprem HandlerGet CLASS_TEXT_ELEMENTS part=size": {
     "requests": [],
@@ -3883,6 +4262,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
+  "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
+  },
   "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
@@ -3930,6 +4317,14 @@
   "onprem HandlerGet ENHANCEMENT_SPOT part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_SPOT part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_SPOT part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
   },
   "onprem HandlerGet ENHANCEMENT_SPOT part=size": {
     "requests": [],
@@ -3979,6 +4374,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
   },
+  "onprem HandlerGet MESSAGE_CLASS part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
   "onprem HandlerGet MESSAGE_CLASS part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
@@ -4026,6 +4429,14 @@
   "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
   },
   "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=size": {
     "requests": [],
@@ -4077,6 +4488,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FORM. It offers: source. at part"
   },
+  "onprem HandlerGet FORM part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=FORM. It offers: source. at part"
+  },
+  "onprem HandlerGet FORM part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=FORM. It offers: source. at part"
+  },
   "onprem HandlerGet FORM part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FORM. It offers: source. at part"
@@ -4126,6 +4545,14 @@
   "onprem HandlerGet STYLE part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "onprem HandlerGet STYLE part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=STYLE. It offers: source. at part"
+  },
+  "onprem HandlerGet STYLE part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=STYLE. It offers: source. at part"
   },
   "onprem HandlerGet STYLE part=size": {
     "requests": [],
@@ -4177,6 +4604,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=STANDARD_TEXT. It offers: source. at part"
   },
+  "onprem HandlerGet STANDARD_TEXT part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet STANDARD_TEXT part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=STANDARD_TEXT. It offers: source. at part"
+  },
   "onprem HandlerGet STANDARD_TEXT part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=STANDARD_TEXT. It offers: source. at part"
@@ -4226,6 +4661,14 @@
   "onprem HandlerGet LONG_TEXT part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet LONG_TEXT part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=LONG_TEXT. It offers: source. at part"
+  },
+  "onprem HandlerGet LONG_TEXT part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=LONG_TEXT. It offers: source. at part"
   },
   "onprem HandlerGet LONG_TEXT part=size": {
     "requests": [],
@@ -4277,6 +4720,14 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=APPLICATION_LOG. It offers: source. at part"
   },
+  "onprem HandlerGet APPLICATION_LOG part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
+  "onprem HandlerGet APPLICATION_LOG part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=APPLICATION_LOG. It offers: source. at part"
+  },
   "onprem HandlerGet APPLICATION_LOG part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=APPLICATION_LOG. It offers: source. at part"
@@ -4326,6 +4777,14 @@
   "onprem HandlerGet PROGRAM_VARIANT part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "onprem HandlerGet PROGRAM_VARIANT part=layout": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=layout is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
+  },
+  "onprem HandlerGet PROGRAM_VARIANT part=schema": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=schema is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
   },
   "onprem HandlerGet PROGRAM_VARIANT part=size": {
     "requests": [],
@@ -4391,6 +4850,18 @@
       {
         "method": "POST",
         "url": "/sap/bc/adt/ddic/typegroups/OBJ_A?_action=LOCK&accessMode=MODIFY",
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "onprem HandlerLock ADOBE_FORM": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/formobjects/sfpf5f/obj_a?_action=LOCK&accessMode=MODIFY",
         "headers": {
           "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9"
         }
@@ -4915,6 +5386,10 @@
     "requests": [],
     "ended": "error answer: type_group_name is required"
   },
+  "onprem HandlerUpdate ADOBE_FORM": {
+    "requests": [],
+    "ended": "error answer: part is required for ADOBE_FORM: metadata, layout, source, written in that order"
+  },
   "onprem HandlerUpdate INTERFACE": {
     "requests": [
       {
@@ -5132,6 +5607,18 @@
       }
     ],
     "ended": "answered"
+  },
+  "onprem HandlerValidate ADOBE_FORM": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/formobjects/sfpf5f/validation?objname=OBJ_A",
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"ValidateObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for ValidateObjectLow\"}"
   },
   "onprem HandlerValidate INTERFACE": {
     "requests": [

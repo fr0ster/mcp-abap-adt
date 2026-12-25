@@ -139,10 +139,25 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     ),
     { tool: 'HandlerGetData' },
   ],
-  texts: objectTools(
-    ['FORM', 'STYLE', 'STANDARD_TEXT', 'LONG_TEXT'],
-    ['HandlerGet'],
-  ),
+  texts: [
+    ...objectTools(
+      ['FORM', 'STYLE', 'STANDARD_TEXT', 'LONG_TEXT'],
+      ['HandlerGet'],
+    ),
+    // An Adobe form: read and written whole, a part at a time.
+    ...objectTools(
+      ['ADOBE_FORM'],
+      [
+        'HandlerGet',
+        'HandlerValidate',
+        'HandlerCreate',
+        'HandlerLock',
+        'HandlerUpdate',
+        'HandlerActivate',
+        'HandlerDelete',
+      ],
+    ),
+  ],
   rap: [
     ...objectTools(
       [

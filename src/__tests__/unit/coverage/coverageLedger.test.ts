@@ -31,7 +31,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { compactModifyEntries } from '../../../../compact-modify/src/group';
-import { PART_TYPES } from '../../../handlers/common/low/handleUpdateUnderLock';
+import {
+  PART_TYPES,
+  UPDATE_PARTS,
+} from '../../../handlers/common/low/handleUpdateUnderLock';
 import { isMessageClassType } from '../../../lib/compact/compactObjectTypes';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { listedJson } from '../../helpers/listedJson';
@@ -41,7 +44,7 @@ import { repositoryRoot } from '../../helpers/repoRoot';
 import { type ServedTool, startOf, toolSets } from '../../helpers/servedTools';
 import { toolAnswer } from '../../helpers/toolAnswer';
 import { assertEquals } from '../../integration/helpers/liveAssert';
-import { INCLUDE_PARTS, requiredKeys, schemaEnums } from './coverageKeys';
+import { requiredKeys, schemaEnums, UPDATE_PART_NAMES } from './coverageKeys';
 import {
   type Check,
   type CheckInput,
@@ -278,7 +281,7 @@ describe('the declared key tables', () => {
     const types = enums.get('object_type') ?? [];
     const parts = enums.get('part') ?? [];
     assert.ok(types.length > 10);
-    assertEquals(parts, [...INCLUDE_PARTS]);
+    assertEquals([...parts].sort(), [...UPDATE_PART_NAMES].sort());
     const keys = requiredKeys([
       {
         name: 'HandlerUpdate',
@@ -296,25 +299,41 @@ describe('the declared key tables', () => {
         if (keys.has(`HandlerUpdate#${type}#${part}`)) continue;
         const connection = recordingConnection();
         declareSystemKind(connection, 'onprem');
-        await assert.rejects(
-          async () =>
-            entry.call(
-              { connection },
-              {
-                object_type: type,
-                part,
-                ...(!isMessageClassType(type) && {
-                  lock_handle: 'LOCK_HANDLE',
-                }),
-              },
-            ),
-          ({ message }: Error) =>
+        const call = async () =>
+          entry.call(
+            { connection },
+            {
+              object_type: type,
+              part,
+              ...(!isMessageClassType(type) && {
+                lock_handle: 'LOCK_HANDLE',
+              }),
+            },
+          );
+        // A type that writes parts answers another part an error of its
+        // own words; any other type's schema refuses the argument.
+        const taker = PART_TYPES.find((each) => each === type);
+        if (taker === undefined) {
+          await assert.rejects(call, ({ message }: Error) =>
             message.includes(`part is not an argument of object_type ${type}`),
-        );
+          );
+        } else {
+          const answer = JSON.stringify(await call());
+          assert.ok(
+            answer.includes(
+              `part is ${UPDATE_PARTS[taker].join(' or ')} for ${type}, not ${part}`,
+            ),
+            answer,
+          );
+        }
         assert.deepEqual(connection.requests, []);
         refused += 1;
       }
     }
-    assert.equal(refused, (types.length - PART_TYPES.length) * parts.length);
+    const written = PART_TYPES.reduce(
+      (sum, type) => sum + UPDATE_PARTS[type].length,
+      0,
+    );
+    assert.equal(refused, types.length * parts.length - written);
   });
 });

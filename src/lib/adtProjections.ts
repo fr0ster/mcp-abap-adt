@@ -734,6 +734,7 @@ export const COMPACT_ACTIVATE_ROUTES = {
   PROGRAM: 'PROG/P',
   INCLUDE: 'PROG/I',
   TYPE_GROUP: 'TYPE/DG',
+  ADOBE_FORM: 'SFPF/5F',
   INTERFACE: 'INTF/OI',
   FUNCTION_GROUP: 'FUGR/F',
   TABLE: 'TABL/DT',
@@ -767,6 +768,7 @@ export const COMPACT_ACTIVATE = projected<
     'PROGRAM',
     'INCLUDE',
     'TYPE_GROUP',
+    'ADOBE_FORM',
     'INTERFACE',
     'FUNCTION_GROUP',
     'TABLE',
@@ -1155,6 +1157,7 @@ export const COMPACT_CREATE_ROUTES = {
   PROGRAM: { api: 'program', operation: 'create' },
   INCLUDE: { api: 'include', operation: 'create' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'create' },
+  ADOBE_FORM: { api: 'adobeForm', operation: 'create' },
   INTERFACE: { api: 'interface', operation: 'create' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'create' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'create' },
@@ -1182,6 +1185,7 @@ const CREATE_ONPREM = [
   'PROGRAM',
   'INCLUDE',
   'TYPE_GROUP',
+  'ADOBE_FORM',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1198,9 +1202,14 @@ export const COMPACT_CREATE = projected<
   ServedName<'cloud', typeof COMPACT_CREATE_ROUTES>
 >()({
   onprem: CREATE_ONPREM,
+  // Adobe forms are served on premise only (the cloud's table lists no
+  // `SFPF/5F`).
   cloud: CREATE_ONPREM.filter(
     (member) =>
-      member !== 'PROGRAM' && member !== 'INCLUDE' && member !== 'TYPE_GROUP',
+      member !== 'PROGRAM' &&
+      member !== 'INCLUDE' &&
+      member !== 'TYPE_GROUP' &&
+      member !== 'ADOBE_FORM',
   ),
 });
 
@@ -1223,6 +1232,7 @@ export const COMPACT_READ_ROUTES = {
   PROGRAM: { api: 'program', operation: 'read' },
   INCLUDE: { api: 'include', operation: 'read' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'read' },
+  ADOBE_FORM: { api: 'adobeForm', operation: 'read' },
   INTERFACE: { api: 'interface', operation: 'read' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'read' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'read' },
@@ -1260,6 +1270,7 @@ const READ_ONPREM = [
   'PROGRAM',
   'INCLUDE',
   'TYPE_GROUP',
+  'ADOBE_FORM',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1310,7 +1321,11 @@ export const COMPACT_READ = projected<
   ServedName<'cloud', typeof COMPACT_READ_ROUTES> | LongTextRead | TableRead
 >()({
   onprem: [...READ_ONPREM, ...LONG_TEXT_READS, ...TABLE_READS],
-  cloud: [...READ_ONPREM, ...LONG_TEXT_READS, ...TABLE_READS],
+  // Adobe forms are served on premise only (the cloud's table lists no
+  // `SFPF/5F`).
+  cloud: [...READ_ONPREM, ...LONG_TEXT_READS, ...TABLE_READS].filter(
+    (member) => member !== 'ADOBE_FORM',
+  ),
 });
 
 /** What `HandlerUpdate` writes, each with its API. */
@@ -1334,6 +1349,7 @@ export const COMPACT_UPDATE_ROUTES = {
   PROGRAM: { api: 'program', operation: 'update' },
   INCLUDE: { api: 'include', operation: 'update' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'update' },
+  ADOBE_FORM: { api: 'adobeForm', operation: 'update' },
   INTERFACE: { api: 'interface', operation: 'update' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'update' },
   BEHAVIOR_DEFINITION: { api: 'behaviorDefinition', operation: 'update' },
@@ -1371,6 +1387,7 @@ const UPDATE_ONPREM = [
   'PROGRAM',
   'INCLUDE',
   'TYPE_GROUP',
+  'ADOBE_FORM',
   'INTERFACE',
   'FUNCTION_MODULE',
   'BEHAVIOR_DEFINITION',
@@ -1402,6 +1419,7 @@ export const COMPACT_UPDATE = projected<
       member !== 'PROGRAM' &&
       member !== 'INCLUDE' &&
       member !== 'TYPE_GROUP' &&
+      member !== 'ADOBE_FORM' &&
       member !== 'PROGRAM_TEXT_ELEMENTS',
   ),
 });
@@ -1426,6 +1444,7 @@ export const COMPACT_DELETE_ROUTES = {
   PROGRAM: { api: 'program', operation: 'delete' },
   INCLUDE: { api: 'include', operation: 'delete' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'delete' },
+  ADOBE_FORM: { api: 'adobeForm', operation: 'delete' },
   INTERFACE: { api: 'interface', operation: 'delete' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'delete' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'delete' },
@@ -1459,6 +1478,7 @@ const DELETE_ONPREM = [
   'PROGRAM',
   'INCLUDE',
   'TYPE_GROUP',
+  'ADOBE_FORM',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1480,9 +1500,14 @@ export const COMPACT_DELETE = projected<
   ServedName<'cloud', typeof COMPACT_DELETE_ROUTES>
 >()({
   onprem: DELETE_ONPREM,
+  // Adobe forms are served on premise only (the cloud's table lists no
+  // `SFPF/5F`).
   cloud: DELETE_ONPREM.filter(
     (member) =>
-      member !== 'PROGRAM' && member !== 'INCLUDE' && member !== 'TYPE_GROUP',
+      member !== 'PROGRAM' &&
+      member !== 'INCLUDE' &&
+      member !== 'TYPE_GROUP' &&
+      member !== 'ADOBE_FORM',
   ),
 });
 
@@ -1492,6 +1517,7 @@ export const COMPACT_LOCK_ROUTES = {
   PROGRAM: { api: 'program', operation: 'lock' },
   INCLUDE: { api: 'include', operation: 'lock' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'lock' },
+  ADOBE_FORM: { api: 'adobeForm', operation: 'lock' },
   INTERFACE: { api: 'interface', operation: 'lock' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'lock' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'lock' },
@@ -1520,6 +1546,7 @@ export const COMPACT_UNLOCK_ROUTES = {
   PROGRAM: { api: 'program', operation: 'unlock' },
   INCLUDE: { api: 'include', operation: 'unlock' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'unlock' },
+  ADOBE_FORM: { api: 'adobeForm', operation: 'unlock' },
   INTERFACE: { api: 'interface', operation: 'unlock' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'unlock' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'unlock' },
@@ -1550,6 +1577,7 @@ const LOCK_ONPREM = [
   'PROGRAM',
   'INCLUDE',
   'TYPE_GROUP',
+  'ADOBE_FORM',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1590,6 +1618,7 @@ export const COMPACT_LOCK = projected<
       member !== 'PROGRAM' &&
       member !== 'INCLUDE' &&
       member !== 'TYPE_GROUP' &&
+      member !== 'ADOBE_FORM' &&
       member !== 'PROGRAM_TEXT_ELEMENTS',
   ),
 });
@@ -1612,6 +1641,7 @@ export const COMPACT_UNLOCK = projected<
       member !== 'PROGRAM' &&
       member !== 'INCLUDE' &&
       member !== 'TYPE_GROUP' &&
+      member !== 'ADOBE_FORM' &&
       member !== 'PROGRAM_TEXT_ELEMENTS',
   ),
 });
@@ -1622,6 +1652,7 @@ export const COMPACT_VALIDATE_ROUTES = {
   PROGRAM: { api: 'program', operation: 'validate' },
   INCLUDE: { api: 'include', operation: 'validate' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'validate' },
+  ADOBE_FORM: { api: 'adobeForm', operation: 'validate' },
   INTERFACE: { api: 'interface', operation: 'validate' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'validate' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'validate' },
@@ -1646,6 +1677,7 @@ const VALIDATE_ONPREM = [
   'PROGRAM',
   'INCLUDE',
   'TYPE_GROUP',
+  'ADOBE_FORM',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1668,8 +1700,11 @@ export const COMPACT_VALIDATE = projected<
   ServedName<'cloud', typeof COMPACT_VALIDATE_ROUTES>
 >()({
   onprem: VALIDATE_ONPREM,
+  // Adobe forms are served on premise only (the cloud's table lists no
+  // `SFPF/5F`).
   cloud: VALIDATE_ONPREM.filter(
-    (member) => member !== 'PROGRAM' && member !== 'INCLUDE',
+    (member) =>
+      member !== 'PROGRAM' && member !== 'INCLUDE' && member !== 'ADOBE_FORM',
   ),
 });
 
@@ -2066,6 +2101,7 @@ export const COMPACT_LOCK_KINDS = {
   PROGRAM: 'program',
   INCLUDE: 'include',
   TYPE_GROUP: 'type_group',
+  ADOBE_FORM: 'adobe_form',
   INTERFACE: 'interface',
   FUNCTION_GROUP: 'function_group',
   FUNCTION_MODULE: 'function_module',
@@ -2165,6 +2201,7 @@ export const COMPACT_VALIDATE_KINDS = {
   PROGRAM: 'program',
   INCLUDE: 'include',
   TYPE_GROUP: 'type_group',
+  ADOBE_FORM: 'adobe_form',
   INTERFACE: 'interface',
   FUNCTION_GROUP: 'function_group',
   FUNCTION_MODULE: 'function_module',

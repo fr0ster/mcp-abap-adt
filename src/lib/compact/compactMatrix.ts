@@ -26,6 +26,7 @@ export const COMPACT_CRUD_MATRIX: Record<
   PROGRAM: ['create', 'get', 'update', 'delete'],
   INCLUDE: ['create', 'get', 'update', 'delete'],
   TYPE_GROUP: ['create', 'get', 'update', 'delete'],
+  ADOBE_FORM: ['create', 'get', 'update', 'delete'],
   INTERFACE: ['create', 'get', 'update', 'delete'],
   FUNCTION_GROUP: ['create', 'get', 'update', 'delete'],
   FUNCTION_MODULE: ['create', 'get', 'update', 'delete'],

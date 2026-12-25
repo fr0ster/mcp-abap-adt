@@ -258,6 +258,22 @@ const PUBLICATIONS: Array<[string, Record<string, unknown>]> = [
 const TYPES = [...DOCUMENTS, ...SOURCES, ...PUBLICATIONS];
 
 /**
+ * An Adobe form: one part under the lock, its metadata document one PUT;
+ * its layout and data provider are a write and its read-back each, held in
+ * `src/__tests__/unit/adobeForm/adobeFormCompact.test.ts`.
+ */
+const FORMS: Array<[string, Record<string, unknown>]> = [
+  [
+    'ADOBE_FORM',
+    {
+      adobe_form_name: 'ZAF_A',
+      part: 'metadata',
+      source_code: '<?xml version="1.0" encoding="utf-8"?><document/>',
+    },
+  ],
+];
+
+/**
  * The sub-resources: one operation under the caller's lock each — the
  * settings' patch (its read and its PUT), the text elements' one PUT per
  * part given — and no lock, unlock or activation of their own.
@@ -331,7 +347,7 @@ describe('HandlerUpdate is one write under lock_handle', () => {
     assert.deepStrictEqual(
       withUpdate,
       [
-        ...new Set([...TYPES, ...SUB_RESOURCES].map(([t]) => t)),
+        ...new Set([...TYPES, ...SUB_RESOURCES, ...FORMS].map(([t]) => t)),
         ...CORE_CHAINS,
       ].sort(),
     );
@@ -396,6 +412,42 @@ describe('HandlerUpdate is one write under lock_handle', () => {
           assert.ok(write.url.includes(`corrNr=${TRANSPORT}`));
           assert.notEqual(answered.answer?.isError, true);
         }
+      },
+    );
+  }
+
+  for (const [objectType, fields] of FORMS) {
+    it(
+      format(
+        '%s part metadata: one PUT of source_code byte for byte under the given lock_handle, no read',
+        objectType,
+      ),
+      async () => {
+        const held = await run(
+          'pending',
+          update(objectType, underLock(fields)),
+        );
+        const answered = await run(
+          'answered',
+          update(objectType, underLock(fields)),
+        );
+        assert.equal(held.sent.length, 1);
+        assert.deepStrictEqual(answered.sent, held.sent);
+        const [write] = held.sent;
+        assert.equal(write.method, 'PUT');
+        assert.ok(
+          write.url.startsWith('/sap/bc/adt/formobjects/sfpf5f/zaf_a?'),
+        );
+        assert.ok(write.url.includes(`lockHandle=${LOCK}`));
+        assert.ok(write.url.includes(`corrNr=${TRANSPORT}`));
+        // adt-clients sends the document as its UTF-8 bytes.
+        assert.equal(
+          Buffer.isBuffer(write.data)
+            ? write.data.toString('utf8')
+            : write.data,
+          fields.source_code,
+        );
+        assert.notEqual(answered.answer?.isError, true);
       },
     );
   }
@@ -639,7 +691,7 @@ describe('HandlerUpdate part: the include’s source or its metadata', () => {
     assert.equal(answered.answer?.isError, true);
     assert.ok(
       textOf(answered.answer).includes(
-        'Input validation error: Invalid arguments for tool HandlerUpdate: Invalid option: expected one of "source"|"metadata" at part',
+        'Input validation error: Invalid arguments for tool HandlerUpdate: Invalid option: expected one of "source"|"metadata"|"layout" at part',
       ),
     );
   });
@@ -676,7 +728,7 @@ describe('HandlerUpdate part: the include’s source or its metadata', () => {
     assert.equal(typeof description, 'string');
     assert.deepStrictEqual(rest, {
       type: 'string',
-      enum: ['source', 'metadata'],
+      enum: ['source', 'metadata', 'layout'],
     });
   });
 });
@@ -777,7 +829,7 @@ describe('the HandlerUpdate schema and description', () => {
     assert.deepStrictEqual(
       advertised.map(([type]) => type).sort(),
       [
-        ...new Set([...TYPES, ...SUB_RESOURCES].map(([t]) => t)),
+        ...new Set([...TYPES, ...SUB_RESOURCES, ...FORMS].map(([t]) => t)),
         ...CORE_CHAINS,
       ].sort(),
     );

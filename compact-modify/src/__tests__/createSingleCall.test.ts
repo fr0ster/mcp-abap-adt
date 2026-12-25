@@ -25,6 +25,7 @@ import {
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import {
+  handleCreateAdobeForm,
   handleCreateBehaviorDefinition,
   handleCreateBehaviorImplementation,
   handleCreateClass,
@@ -215,6 +216,10 @@ const TYPES: Array<[string, Record<string, unknown>]> = [
   ['INCLUDE', { include_name: 'ZINCL_A', package_name: 'ZPKG_A' }],
   ['TABLE_TYPE', { table_type_name: 'ZTTYP_A', package_name: 'ZPKG_A' }],
   ['TYPE_GROUP', { type_group_name: 'ZTG_A', package_name: 'ZPKG_A' }],
+  [
+    'ADOBE_FORM',
+    { adobe_form_name: 'ZAF_A', package_name: 'ZPKG_A', description: 'A form' },
+  ],
 ];
 
 /** The types whose create is a chain: refused, pointing to the full set's tool. */
@@ -271,6 +276,7 @@ const FULL: Record<string, [Full, Record<string, unknown>]> = {
   INCLUDE: [handleCreateInclude, {}],
   TABLE_TYPE: [handleCreateTableType, {}],
   TYPE_GROUP: [handleCreateTypeGroup, {}],
+  ADOBE_FORM: [handleCreateAdobeForm, {}],
 };
 
 const fullCreate =
@@ -574,6 +580,7 @@ const CARRIES: Record<string, string[]> = {
   INCLUDE: ['include_name', 'master_language'],
   TABLE_TYPE: ['table_type_name', 'master_language'],
   TYPE_GROUP: ['type_group_name', 'master_language'],
+  ADOBE_FORM: ['adobe_form_name', 'master_language', 'abap_language_version'],
   MESSAGE_CLASS: ['message_class_name', 'master_language'],
   MESSAGE_CLASS_MESSAGE: [
     'message_class_name',
@@ -620,6 +627,9 @@ const SAMPLE: Record<string, unknown> = {
   final: true,
   create_protected: true,
   master_language: 'EN',
+  // An enum: a free marker is refused by the parse; the value sent as
+  // `adtcore:abapLanguageVersion` is pinned in adobeFormWrite.pins.test.ts.
+  abap_language_version: 'cloudDevelopment',
 };
 
 /**

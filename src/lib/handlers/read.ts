@@ -16,6 +16,7 @@
 
 import '../instance.js';
 
+export { handleGetAdobeForm } from '../../handlers/adobe_form/readonly/handleGetAdobeForm.js';
 export { handleGetATCFindings } from '../../handlers/atc/high/handleGetATCFindings.js';
 export { handleGetATCResult } from '../../handlers/atc/high/handleGetATCResult.js';
 export { handleGetATCRunStatus } from '../../handlers/atc/high/handleGetATCRunStatus.js';

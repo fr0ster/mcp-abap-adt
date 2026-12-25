@@ -620,6 +620,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Source:** `src/handlers/adobe_form/readonly/handleGetAdobeForm.ts`
 
+**Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
 **Parameters:**
 - `adobe_form_name` (string, required) - Adobe form name, up to 30 characters.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
@@ -3049,6 +3051,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Source:** `src/handlers/adobe_form/low/handleActivateAdobeForm.ts`
 
+**Prompt:** the `activate` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
 **Parameters:**
 - `adobe_form_name` (string, required) - Adobe form name.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
@@ -3060,6 +3064,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Description:** Creates an Adobe form (SFPF/5F), with its data provider and its layout when given, activating it when asked, recorded in the transport given.
 
 **Source:** `src/handlers/adobe_form/high/handleCreateAdobeForm.ts`
+
+**Prompt:** the `create` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
 - `abap_language_version` (string, optional, one of: `standard`, `cloudDevelopment`) - The form's ABAP language version: "cloudDevelopment" for a form printed through the released form API, "standard" otherwise. Absent, SAP's default (standard).
@@ -3081,6 +3087,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Source:** `src/handlers/adobe_form/high/handleDeleteAdobeForm.ts`
 
+**Prompt:** the `delete` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
 **Parameters:**
 - `adobe_form_name` (string, required) - Adobe form name.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
@@ -3093,6 +3101,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Description:** Updates the data provider or layout of an existing Adobe form (SFPF/5F), checking SAP kept each, activating it when asked, recorded in the transport given.
 
 **Source:** `src/handlers/adobe_form/high/handleUpdateAdobeForm.ts`
+
+**Prompt:** the `update` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
 - `activate` (boolean, optional) - Activate the form after the writes. Default: false.

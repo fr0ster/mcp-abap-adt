@@ -86,11 +86,11 @@ const SERVED_COUNTS: Readonly<
 > = {
   core: {
     onprem: {
-      create: 21,
-      get: 25,
-      update: 25,
-      delete: 25,
-      activate: 17,
+      create: 22,
+      get: 26,
+      update: 26,
+      delete: 26,
+      activate: 18,
       check: 14,
       unit_test: 6,
       where_used: 18,
@@ -109,16 +109,16 @@ const SERVED_COUNTS: Readonly<
     },
   },
   'core-ro': {
-    onprem: { get: 25, check: 14, unit_test: 6, where_used: 18, transport: 4 },
+    onprem: { get: 26, check: 14, unit_test: 6, where_used: 18, transport: 4 },
     cloud: { get: 25, check: 14, unit_test: 6, where_used: 18, transport: 4 },
   },
   compact: {
     onprem: {
-      create: 19,
-      get: 25,
-      update: 25,
-      delete: 25,
-      activate: 19,
+      create: 20,
+      get: 26,
+      update: 26,
+      delete: 26,
+      activate: 20,
       check: 14,
       unit_test: 6,
       where_used: 18,
@@ -137,7 +137,7 @@ const SERVED_COUNTS: Readonly<
     },
   },
   'compact-ro': {
-    onprem: { get: 25, check: 14, unit_test: 6, where_used: 18, transport: 4 },
+    onprem: { get: 26, check: 14, unit_test: 6, where_used: 18, transport: 4 },
     cloud: { get: 25, check: 14, unit_test: 6, where_used: 18, transport: 4 },
   },
 };

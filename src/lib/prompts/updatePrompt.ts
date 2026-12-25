@@ -19,9 +19,11 @@ import {
   type ServedRow,
   type StepArguments,
   servedRows,
+  stepValue,
   TRANSPORT_REQUEST_WORDS,
   takesLine,
   underLock,
+  userValue,
 } from './objectPrompts.js';
 import {
   COMPACT_ROWS,
@@ -46,10 +48,12 @@ function contentArgument(row: ServedRow): StepArguments {
       {
         from: 'model',
         writes:
-          READ_PART(row.type) === 'metadata' ||
-          WRITTEN_PART(row.type) === 'metadata'
-            ? 'the whole new metadata document'
-            : 'the whole new source',
+          WRITTEN_PART(row.type) === 'layout'
+            ? 'the whole new layout (the XDP)'
+            : READ_PART(row.type) === 'metadata' ||
+                WRITTEN_PART(row.type) === 'metadata'
+              ? 'the whole new metadata document'
+              : 'the whole new source',
       },
     ],
   ];
@@ -99,6 +103,10 @@ export function updatePrompt(source: PromptSource): AbapPrompt | undefined {
             ...compactNamed(row, named),
             ...handle,
             ...contentArgument(row),
+            // Compact's write of one part of an Adobe form names the part.
+            ...(row.family === 'compact' && WRITTEN_PART(row.type) === 'layout'
+              ? [['part', userValue('layout')] as const]
+              : []),
             ...(row.family === 'full' ||
             takesArgument(COMPACT_UPDATE_TAKES, row.type, 'transport_request')
               ? optionalArguments(row.tool, args, ['transport_request'])
@@ -107,22 +115,83 @@ export function updatePrompt(source: PromptSource): AbapPrompt | undefined {
           ],
           { lead: 'Write it' },
         );
+      const written = WRITTEN_PART(row.type);
       const readSteps =
         read === undefined
           ? []
           : [
               readStep(read, named, {
                 lead: 'Read it',
-                ...(WRITTEN_PART(row.type) === undefined
-                  ? {}
-                  : { part: 'metadata' }),
+                ...(written === undefined ? {} : { part: written }),
               }),
             ];
+      // A compact Adobe form's layout goes in SAP's measured order: an
+      // upload straight onto an active form is refused (422 "The model could
+      // not be retrieved from the database"), so under the one lock its
+      // metadata is read and written back first, then the layout; after the
+      // unlock the form is activated. The full family's UpdateAdobeForm runs
+      // that order itself.
+      const formLayout =
+        row.family === 'compact' && WRITTEN_PART(row.type) === 'layout';
+      const lockedAt = readSteps.length + 1;
+      const formWrite = (
+        handle: StepArguments,
+        state: StepArguments,
+      ): readonly PromptStep[] =>
+        read === undefined
+          ? [write(handle, state)]
+          : [
+              readStep(read, named, {
+                lead: 'Read its metadata',
+                part: 'metadata',
+              }),
+              toolStep(
+                row.tool,
+                [
+                  ...compactNamed(row, named),
+                  ...handle,
+                  ['source_code', stepValue(lockedAt + 1, 'metadata')],
+                  ['part', userValue('metadata')],
+                  ...(takesArgument(
+                    COMPACT_UPDATE_TAKES,
+                    row.type,
+                    'transport_request',
+                  )
+                    ? optionalArguments(row.tool, args, ['transport_request'])
+                    : []),
+                  ...state,
+                ],
+                { lead: 'Write the metadata back as read' },
+              ),
+              write(handle, state),
+            ];
+      const activation = formLayout
+        ? familyRows(
+            source,
+            FULL_ROWS.activate,
+            COMPACT_ROWS.activate,
+            'compact',
+          ).find((active) => active.type === row.type)
+        : undefined;
       const steps =
         row.family === 'compact' && locks !== undefined
           ? [
               ...readSteps,
-              ...underLock(source, locks, row.type, named, write, 2),
+              ...underLock(
+                source,
+                locks,
+                row.type,
+                named,
+                formLayout ? formWrite : write,
+                lockedAt,
+              ),
+              ...(activation === undefined
+                ? []
+                : [
+                    toolStep(activation.tool, compactNamed(activation, named), {
+                      lead: 'Activate it',
+                    }),
+                  ]),
             ]
           : [...readSteps, write([], [])];
       return {

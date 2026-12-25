@@ -749,7 +749,43 @@ describe("the part writer under the caller's lock", () => {
     ]);
   });
 
-  it('source: the JSON as given, read back; a data provider the read-back does not name fails', async () => {
+  it('source: the data provider set in the inactive source under its ETag, upper case, read back', async () => {
+    const connection = system({
+      inactive: true,
+      activeLayout: XDP_A,
+      inactiveLayout: XDP_A,
+      provider: 'ZF1_SD',
+    });
+    const written = await writeAdobeFormPart(ctx(connection), {
+      adobeFormName: 'zf1',
+      part: 'source',
+      dataProvider: 'zf2_sd',
+      lockHandle: handle,
+    });
+    assert.equal(written.ok, true);
+    assert.deepStrictEqual(sent(connection), [
+      `GET ${FORM}/source/main inactive`,
+      `PUT ${FORM}/source/main`,
+      `GET ${FORM}/source/main inactive`,
+    ]);
+    const put = sourceSent(connection);
+    assert.equal(put?.headers?.['If-Match'], ETAG);
+    assert.ok(put?.url.includes(`lockHandle=${handle}`));
+    assert.equal(
+      Reflect.get(
+        Object(
+          Reflect.get(
+            Object(JSON.parse(String(put?.data))),
+            'generalInformation',
+          ),
+        ),
+        'dataprovider',
+      ),
+      'ZF2_SD',
+    );
+  });
+
+  it('source: a data provider the read-back does not name fails naming it', async () => {
     const connection = system({
       inactive: true,
       activeLayout: XDP_A,
@@ -760,7 +796,7 @@ describe("the part writer under the caller's lock", () => {
     const written = await writeAdobeFormPart(ctx(connection), {
       adobeFormName: 'zf1',
       part: 'source',
-      content: sourceNaming('ZF2_SD'),
+      dataProvider: 'ZF2_SD',
       lockHandle: handle,
     });
     assert.equal(written.ok, false);
@@ -772,6 +808,7 @@ describe("the part writer under the caller's lock", () => {
       );
     }
     assert.deepStrictEqual(sent(connection), [
+      `GET ${FORM}/source/main inactive`,
       `PUT ${FORM}/source/main`,
       `GET ${FORM}/source/main inactive`,
     ]);

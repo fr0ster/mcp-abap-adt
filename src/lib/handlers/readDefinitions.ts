@@ -8,6 +8,7 @@
  */
 
 import type * as z from 'zod';
+import { TOOL_DEFINITION as GetAdobeForm } from '../../handlers/adobe_form/readonly/handleGetAdobeForm.js';
 import { TOOL_DEFINITION as GetATCFindings } from '../../handlers/atc/high/handleGetATCFindings.js';
 import { TOOL_DEFINITION as GetATCResult } from '../../handlers/atc/high/handleGetATCResult.js';
 import { TOOL_DEFINITION as GetATCRunStatus } from '../../handlers/atc/high/handleGetATCRunStatus.js';
@@ -126,6 +127,7 @@ export const READ_DEFINITIONS = {
   GetFunctionModule,
   GetInclude,
   GetTypeGroup,
+  GetAdobeForm,
   GetMainPrograms,
   GetObjectDraft,
   GetInterface,

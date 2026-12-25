@@ -21,7 +21,10 @@ import {
   hasSourcePart,
   partsFor,
 } from '../../../../compact-readonly-entries/src/handlers/compactPartRoutes';
-import { PART_TYPES } from '../../../handlers/common/low/handleUpdateUnderLock';
+import {
+  PART_TYPES,
+  UPDATE_PARTS,
+} from '../../../handlers/common/low/handleUpdateUnderLock';
 import { COMPACT_READ } from '../../../lib/adtProjections';
 import { EMPTIED_INCLUDE_TYPES } from '../../../lib/compact/compactSchemas';
 import type { ToolArgs } from '../../../lib/handlers/interfaces';
@@ -148,8 +151,13 @@ export const TYPELESS_PARTS = [
 export const isTypelessPart = (part: string): boolean =>
   TYPELESS_PARTS.some((typeless) => typeless === part);
 
-/** The parts of an include `HandlerUpdate` writes (`handleUpdateUnderLock.ts`). */
-export const INCLUDE_PARTS = ['source', 'metadata'] as const;
+/** The types `HandlerUpdate` writes only with a part named. */
+const PART_REQUIRED = ['ADOBE_FORM'] as const;
+
+/** Every part `HandlerUpdate` writes, of any type (`handleUpdateUnderLock.ts`). */
+export const UPDATE_PART_NAMES = [
+  ...new Set(PART_TYPES.flatMap((type) => UPDATE_PARTS[type])),
+];
 
 /** `HandlerGet`'s keys on `variant`: its route tables, never the product of its two enums. */
 function handlerGetKeys(
@@ -174,18 +182,24 @@ function handlerGetKeys(
 
 /**
  * `HandlerUpdate`'s keys: every type with `part` left out (`INCLUDE`'s
- * source write included), and the include's parts where the variant lists
- * `INCLUDE` — `partRefusal` refuses any other type or part.
+ * source write included) but the Adobe form, which names it, and each part a type writes (`UPDATE_PARTS`:
+ * the include's source and metadata, the Adobe form's metadata, layout and
+ * source) where the variant lists the type — `partRefusal` refuses any
+ * other type or part.
  */
 function handlerUpdateKeys(
   enums: ReadonlyMap<Dimension, readonly string[]>,
 ): CoverageKey[] {
   const types = enums.get('object_type') ?? [];
   const parts = new Set(enums.get('part') ?? []);
-  const keys = types.map((type) => `HandlerUpdate#${type}`);
+  // An Adobe form names the part it writes: without one it is refused.
+  const keys = types
+    .filter((type) => !PART_REQUIRED.some((taker) => taker === type))
+    .map((type) => `HandlerUpdate#${type}`);
   for (const type of types) {
-    if (!PART_TYPES.some((taker) => taker === type)) continue;
-    for (const part of INCLUDE_PARTS) {
+    const taker = PART_TYPES.find((each) => each === type);
+    if (taker === undefined) continue;
+    for (const part of UPDATE_PARTS[taker]) {
       if (parts.has(part)) keys.push(`HandlerUpdate#${type}#${part}`);
     }
   }

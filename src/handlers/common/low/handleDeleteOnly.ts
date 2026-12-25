@@ -18,11 +18,18 @@
  *   caller's `lock_handle` — its own lock (SAP lists no deletion request and
  *   no deletion check for it; measured on S/4HANA 2025, 2026-11-09).
  *
+ * - An Adobe form (ADOBE_FORM): the same, one `DELETE` under its own
+ *   `lock_handle` (SAP lists no deletion check for it; measured on premise,
+ *   2026-12-25: the `DELETE` `200`, the form then read `404`).
+ *
  * CDS_UNIT_TEST's deletion removes its test class (`deletionTargets.ts`).
  * The full sets' `Delete<Type>` tools keep their chains.
  */
 
-import { typeGroupDocuments } from '@mcp-abap-adt/adt-clients';
+import {
+  adobeFormDocuments,
+  typeGroupDocuments,
+} from '@mcp-abap-adt/adt-clients';
 import type * as z from 'zod';
 import { adtOperation } from '../../../lib/adtHeaders/defaultPairs';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
@@ -162,6 +169,42 @@ export async function handleDeleteOnly(
               .delete(
                 {
                   typeGroupName: name.toUpperCase(),
+                  ...(transportRequest ? { transportRequest } : {}),
+                },
+                { headers, lockHandle, analyse: analyseException },
+              ),
+          ),
+        )(),
+      project('terse', terseWrite),
+    );
+  }
+
+  if (member === 'ADOBE_FORM') {
+    const lockHandle = text(args.lock_handle);
+    if (lockHandle === undefined) {
+      return return_error(
+        new Error(
+          'lock_handle is required: the Adobe form is deleted under its own lock handle.',
+        ),
+      );
+    }
+    if (!lockHeldHere(context.heldLocks, lockHandle)) {
+      return return_error(new Error(lockNotHeldWords(context.heldLocks)));
+    }
+    const name = text(args.adobe_form_name);
+    if (name === undefined) {
+      return return_error(new Error('adobe_form_name is required'));
+    }
+    return answer(
+      ANSWER,
+      () =>
+        atStep('delete', () =>
+          withAdtHeaders(context, 'adobeForm.delete', (headers) =>
+            createOnPremAdtClient(connection, logger)
+              .getAdobeForm(resultsFor(adobeFormDocuments))
+              .delete(
+                {
+                  adobeFormName: name.toUpperCase(),
                   ...(transportRequest ? { transportRequest } : {}),
                 },
                 { headers, lockHandle, analyse: analyseException },

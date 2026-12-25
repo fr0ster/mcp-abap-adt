@@ -740,9 +740,23 @@ describe('every read a served tool sends states its version', () => {
     assert.deepStrictEqual(sampled, declaring);
   });
 
+  /**
+   * The versions a member's read refuses, in its target tool's words,
+   * before any request: an Adobe form's layout and schema are actions that
+   * take no working area, so GetAdobeForm offers active and inactive alone.
+   */
+  const REFUSED_VERSIONS: Readonly<Record<string, readonly string[]>> = {
+    ADOBE_FORM: ['workingArea'],
+  };
+
   for (const [_name, tool, sample] of versioned) {
+    const member = sample.args.object_type;
+    const refused =
+      tool === 'HandlerGet' && typeof member === 'string'
+        ? (REFUSED_VERSIONS[member] ?? [])
+        : [];
     describe(format('%s', _name), () => {
-      for (const v of VERSIONS) {
+      for (const v of VERSIONS.filter((each) => !refused.includes(each))) {
         it(format('given %s, every read it sends states it', v), async () => {
           const reads = await readsOf(tool, {
             ...sample,

@@ -108,6 +108,7 @@ const VALUES: Readonly<Record<string, unknown>> = {
   message_class_name: 'MSAG_A',
   msgno: '001',
   msgtext: 'Text',
+  adobe_form_name: 'AF_A',
 };
 
 /** Enum arguments a case takes, each at the first value its schema lists. */
@@ -237,7 +238,9 @@ function argsFor(
   member: string,
   given: Readonly<Record<string, unknown>> = {},
 ): Record<string, unknown> {
-  const declared = propertiesOf(definition);
+  // The variant's own arguments: one only on-premise serves (an Adobe
+  // form's name) is not among the arguments listed on no kind.
+  const declared = variantProperties(definition, variant);
   const named = isObjectTypeTool(tool)
     ? tokenArguments(memberTokens(tool, variant), member)
     : [];
@@ -268,9 +271,24 @@ function argsFor(
   return { ...args, [argument]: member, ...given };
 }
 
-/** A part of `HandlerGet`, as its schema lists them. */
-function partsOf(definition: ToolDefinition): readonly string[] {
-  const node = propertiesOf(definition).part;
+/** The properties `definition` lists on `variant`, its own where it has variants. */
+function variantProperties(definition: ToolDefinition, variant: Variant) {
+  const schema = definition.variants?.[variant].inputSchema;
+  return schema === undefined
+    ? propertiesOf(definition)
+    : (listedJson(schema).properties ?? {});
+}
+
+/**
+ * A part of `HandlerGet`, as its schema lists them on `variant`: a part
+ * one kind of system alone serves (an Adobe form's layout and schema, on
+ * premise) is not listed on the other.
+ */
+function partsOf(
+  definition: ToolDefinition,
+  variant: Variant,
+): readonly string[] {
+  const node = variantProperties(definition, variant).part;
   if (node === undefined || typeof node === 'boolean') return [];
   const values = node.enum ?? [];
   return values.filter((value): value is string => typeof value === 'string');
@@ -297,7 +315,7 @@ function casesOf(
     );
     for (const member of members) {
       if (tool === 'HandlerGet') {
-        for (const part of partsOf(definition)) {
+        for (const part of partsOf(definition, variant)) {
           if (
             part === 'object_structure' ||
             part === 'node_structure' ||
@@ -364,7 +382,8 @@ function casesOf(
       args: getBare({ part: 'activation_results', run_id: 'RUN_A' }),
     },
   );
-  if (partsOf(get).length === 0) throw new Error('HandlerGet lists no part');
+  if (partsOf(get, variant).length === 0)
+    throw new Error('HandlerGet lists no part');
   const activate = (given: Record<string, unknown>) => given;
   cases.push(
     {

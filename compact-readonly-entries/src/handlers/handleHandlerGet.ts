@@ -59,9 +59,11 @@ import {
   CONTENTS_REFUSALS,
   draftRefusals,
   FIELDS_REFUSALS,
+  LAYOUT_REFUSALS,
   METADATA_REFUSALS,
   mainProgramsRefusals,
   type RouteRefusal,
+  SCHEMA_REFUSALS,
   SOURCE_REFUSALS,
   URL_REFUSALS,
 } from './compactGetRefusals';
@@ -70,8 +72,10 @@ import {
   compactContentsRoutes,
   compactDraftRoutes,
   compactFieldsRoutes,
+  compactLayoutRoutes,
   compactMainProgramsRoutes,
   compactMetadataRoutes,
+  compactSchemaRoutes,
   compactUrlRoutes,
   hasSizePart,
   hasSourcePart,
@@ -194,6 +198,8 @@ function handlerGetListing(): ToolListing {
       urls: byObjectType(compactUrlRoutes),
       contents: byObjectType(compactContentsRoutes),
       fields: byObjectType(compactFieldsRoutes),
+      layout: byObjectType(compactLayoutRoutes),
+      schema: byObjectType(compactSchemaRoutes),
       action_log: byObjectType(compactActionLogRoutes),
       main_programs: byObjectType(onEveryVariant(compactMainProgramsRoutes)),
       draft: byObjectType(onEveryVariant(compactDraftRoutes)),
@@ -588,6 +594,7 @@ const NAME_ARGUMENT: Readonly<
   PROGRAM: 'program_name',
   INCLUDE: 'include_name',
   TYPE_GROUP: 'type_group_name',
+  ADOBE_FORM: 'adobe_form_name',
   INTERFACE: 'interface_name',
   FUNCTION_GROUP: 'function_group_name',
   FUNCTION_MODULE: 'function_module_name',
@@ -845,6 +852,8 @@ function partRefusals(
   if (part === 'metadata') return METADATA_REFUSALS;
   if (part === 'contents') return CONTENTS_REFUSALS;
   if (part === 'fields') return FIELDS_REFUSALS;
+  if (part === 'layout') return LAYOUT_REFUSALS;
+  if (part === 'schema') return SCHEMA_REFUSALS;
   if (part === 'action_log') return ACTION_LOG_REFUSALS;
   if (part === 'main_programs') return mainProgramsRefusals(variant);
   if (part === 'draft') return draftRefusals(variant);

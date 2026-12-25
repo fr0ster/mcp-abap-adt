@@ -225,6 +225,7 @@ const ALL_TYPES = [
   ...DELETIONS.map(([t]) => t),
   ...INCLUDES.map(([t]) => t),
   'TYPE_GROUP',
+  'ADOBE_FORM',
 ];
 
 describe('HandlerDelete is one request', () => {
@@ -365,6 +366,48 @@ describe('HandlerDelete is one request', () => {
     assert.deepStrictEqual(notFound.sent, held.sent);
     assert.notEqual(answered.answer?.isError, true);
     assert.equal(notFound.answer?.isError, true);
+  });
+
+  it('ADOBE_FORM: exactly one DELETE on its address under the given lock_handle — no lock, unlock or check — the same held, answered or 404', async () => {
+    const args = {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: 'zaf_a',
+      lock_handle: LOCK,
+      transport_request: TRANSPORT,
+    };
+    const held = await run('pending', args);
+    const answered = await run('answered', args);
+    const notFound = await run('not-found', args);
+
+    assert.equal(held.sent.length, 1);
+    const [removal] = held.sent;
+    assert.equal(removal.method, 'DELETE');
+    assert.ok(
+      removal.url.startsWith('/sap/bc/adt/formobjects/sfpf5f/zaf_a?'),
+      removal.url,
+    );
+    assert.ok(removal.url.includes(`lockHandle=${LOCK}`));
+    assert.ok(removal.url.includes(`corrNr=${TRANSPORT}`));
+
+    assert.deepStrictEqual(answered.sent, held.sent);
+    assert.deepStrictEqual(notFound.sent, held.sent);
+    assert.notEqual(answered.answer?.isError, true);
+    assert.equal(notFound.answer?.isError, true);
+  });
+
+  it('ADOBE_FORM: without lock_handle or its name refused before any request', async () => {
+    for (const args of [
+      { adobe_form_name: 'ZAF_A' },
+      { adobe_form_name: 'ZAF_A', lock_handle: '  ' },
+      { lock_handle: LOCK },
+    ]) {
+      const answered = await run('answered', {
+        object_type: 'ADOBE_FORM',
+        ...args,
+      });
+      assert.deepStrictEqual(answered.sent, []);
+      assert.equal(answered.answer?.isError, true);
+    }
   });
 
   it('TYPE_GROUP: without lock_handle or its name refused before any request', async () => {
@@ -554,8 +597,13 @@ describe('the HandlerDelete schema and description', () => {
       advertised.map(([type]) => type).sort(),
       [...ALL_TYPES].sort(),
     );
-    // A type group is deleted under its own lock (`handleDeleteOnly`).
-    const includeTypes = [...INCLUDES.map(([t]) => t), 'TYPE_GROUP'];
+    // A type group and an Adobe form are deleted under their own lock
+    // (`handleDeleteOnly`).
+    const includeTypes = [
+      ...INCLUDES.map(([t]) => t),
+      'TYPE_GROUP',
+      'ADOBE_FORM',
+    ];
     for (const [type, args] of advertised) {
       assert.deepStrictEqual(
         {

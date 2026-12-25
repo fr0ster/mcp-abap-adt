@@ -222,6 +222,11 @@ export const compactWriteRouterMap: CompactRouterMap = {
     update,
     delete: remove,
   },
+  ADOBE_FORM: {
+    create,
+    update,
+    delete: remove,
+  },
   INTERFACE: {
     create,
     update,

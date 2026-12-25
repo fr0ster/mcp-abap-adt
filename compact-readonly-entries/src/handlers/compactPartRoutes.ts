@@ -18,6 +18,7 @@ import {
   type COMPACT_ACTION_LOG_MEMBERS,
   type COMPACT_CONTENTS_MEMBERS,
   type COMPACT_FIELDS_MEMBERS,
+  type COMPACT_FORM_FILE_MEMBERS,
   COMPACT_MAIN_PROGRAMS,
   type COMPACT_METADATA_MEMBERS,
   COMPACT_SIZE_MEMBERS,
@@ -46,6 +47,7 @@ import {
 } from '@mcp-abap-adt/lib/handlers/read';
 import { return_error } from '@mcp-abap-adt/lib/utils';
 import {
+  adobeFormPartRoute,
   compactReadRouterMap,
   compactSourceEntries,
   implementationMetadataRoute,
@@ -79,6 +81,7 @@ export const compactMetadataRoutes: Partial<
   PROGRAM: route.PROGRAM,
   INCLUDE: includePartRoute('metadata'),
   TYPE_GROUP: typeGroupPartRoute('metadata'),
+  ADOBE_FORM: adobeFormPartRoute('metadata'),
   INTERFACE: route.INTERFACE,
   FUNCTION_GROUP: route.FUNCTION_GROUP,
   ENHANCEMENT_IMPLEMENTATION: implementationMetadataRoute,
@@ -164,6 +167,20 @@ export const compactFieldsRoutes: Partial<
   STRUCTURE: fieldsRoute('STRUCTURE'),
 } satisfies Record<(typeof COMPACT_FIELDS_MEMBERS)[number], CompactRoute>;
 
+/** `part: 'layout'`: an Adobe form's XDP, GetAdobeForm's read of it. */
+export const compactLayoutRoutes: Partial<
+  Record<CompactObjectType, CompactRoute>
+> = {
+  ADOBE_FORM: adobeFormPartRoute('layout'),
+} satisfies Record<(typeof COMPACT_FORM_FILE_MEMBERS)[number], CompactRoute>;
+
+/** `part: 'schema'`: the XSD of an Adobe form's data provider, GetAdobeForm's read of it. */
+export const compactSchemaRoutes: Partial<
+  Record<CompactObjectType, CompactRoute>
+> = {
+  ADOBE_FORM: adobeFormPartRoute('schema'),
+} satisfies Record<(typeof COMPACT_FORM_FILE_MEMBERS)[number], CompactRoute>;
+
 /** A system type of `COMPACT_MAIN_PROGRAMS`. */
 type MainProgramsVariant = keyof typeof COMPACT_MAIN_PROGRAMS;
 
@@ -247,6 +264,8 @@ export type CompactReadPart =
   | 'urls'
   | 'contents'
   | 'fields'
+  | 'layout'
+  | 'schema'
   | 'main_programs'
   | 'draft'
   | 'action_log'
@@ -289,6 +308,8 @@ export function partsFor(
   if (compactActionLogRoutes[objectType]) parts.push('action_log');
   if (compactContentsRoutes[objectType]) parts.push('contents');
   if (compactFieldsRoutes[objectType]) parts.push('fields');
+  if (compactLayoutRoutes[objectType]) parts.push('layout');
+  if (compactSchemaRoutes[objectType]) parts.push('schema');
   if (compactMainProgramsRoutes(variant)[objectType]) {
     parts.push('main_programs');
   }
@@ -312,13 +333,17 @@ export async function routeCompactPart(
         ? compactContentsRoutes
         : part === 'fields'
           ? compactFieldsRoutes
-          : part === 'action_log'
-            ? compactActionLogRoutes
-            : part === 'main_programs'
-              ? compactMainProgramsRoutes(variant)
-              : part === 'draft'
-                ? compactDraftRoutes(variant)
-                : compactUrlRoutes;
+          : part === 'layout'
+            ? compactLayoutRoutes
+            : part === 'schema'
+              ? compactSchemaRoutes
+              : part === 'action_log'
+                ? compactActionLogRoutes
+                : part === 'main_programs'
+                  ? compactMainProgramsRoutes(variant)
+                  : part === 'draft'
+                    ? compactDraftRoutes(variant)
+                    : compactUrlRoutes;
   const routed = routes[args.object_type];
   if (routed === undefined) {
     // Answered as a refusal rather than thrown, the way the router answers an

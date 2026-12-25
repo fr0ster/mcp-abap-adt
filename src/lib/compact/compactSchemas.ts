@@ -1,5 +1,12 @@
 import * as z from 'zod';
 import {
+  ADOBE_FORM_DATA_PROVIDER_WORDS,
+  ADOBE_FORM_LANGUAGE_VERSION_WORDS,
+  ADOBE_FORM_LANGUAGE_VERSIONS,
+  ADOBE_FORM_LAYOUT_WORDS,
+  ADOBE_FORM_LOCKED_PARTS,
+} from '../../handlers/adobe_form/adobeFormFields';
+import {
   AMDP_FLAG,
   SETTINGS_SHAPE,
 } from '../../handlers/table/tableSettingsFields';
@@ -82,6 +89,7 @@ import {
   COMPACT_ACTION_LOG_MEMBERS,
   COMPACT_CONTENTS_MEMBERS,
   COMPACT_FIELDS_MEMBERS,
+  COMPACT_FORM_FILE_MEMBERS,
   COMPACT_METADATA_MEMBERS,
   COMPACT_SIZE_MEMBERS,
   COMPACT_URL_MEMBERS,
@@ -308,6 +316,14 @@ const CREATE_PROPERTIES = {
     .string()
     .optional()
     .describe('Type group name, up to 5 characters.'),
+  adobe_form_name: z
+    .string()
+    .optional()
+    .describe('Adobe form name, up to 30 characters.'),
+  abap_language_version: z
+    .enum(ADOBE_FORM_LANGUAGE_VERSIONS)
+    .optional()
+    .describe(`${ADOBE_FORM_LANGUAGE_VERSION_WORDS} (ADOBE_FORM create)`),
   table_type_name: z.string().optional().describe('Table type name.'),
   service_definition_name: z
     .string()
@@ -409,6 +425,9 @@ export const COMPACT_CREATE_TAKES = takesOf<
     PROGRAM: ['program_name', 'application', 'master_language'],
     INCLUDE: ['include_name', 'master_language'],
     TYPE_GROUP: ['type_group_name', 'master_language'],
+    // The create request alone: the data provider and the layout are
+    // HandlerUpdate's writes under the caller's lock.
+    ADOBE_FORM: ['adobe_form_name', 'master_language', 'abap_language_version'],
     INTERFACE: ['interface_name', 'master_language'],
     FUNCTION_GROUP: ['function_group_name', 'master_language'],
     FUNCTION_MODULE: ['function_module_name', 'function_group_name'],
@@ -476,6 +495,8 @@ const READ_PARTS = [
   'urls',
   'contents',
   'fields',
+  'layout',
+  'schema',
   'object_structure',
   'node_structure',
   'virtual_folders',
@@ -518,6 +539,8 @@ const NAMED_PART_WORDS = [
     'fields',
     'fields (the full field list of a table or structure, includes and appends resolved, one call)',
   ],
+  ['layout', 'layout (the XDP of an Adobe form, null when it has none)'],
+  ['schema', 'schema (the XSD of the data provider of an Adobe form)'],
 ] as const;
 
 /** Whether one of `members` answers `part`, a part of an object named by its type. */
@@ -536,6 +559,9 @@ function hasNamedPart(
       return anyOf(members, COMPACT_CONTENTS_MEMBERS);
     case 'fields':
       return anyOf(members, COMPACT_FIELDS_MEMBERS);
+    case 'layout':
+    case 'schema':
+      return anyOf(members, COMPACT_FORM_FILE_MEMBERS);
     case 'size':
       return anyOf(members, COMPACT_SIZE_MEMBERS);
   }
@@ -598,6 +624,7 @@ const BACKGROUND_READS = [
   'PROGRAM',
   'INCLUDE',
   'TYPE_GROUP',
+  'ADOBE_FORM',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -789,6 +816,10 @@ const GET_PROPERTIES = {
     .string()
     .optional()
     .describe('Type group name, up to 5 characters.'),
+  adobe_form_name: z
+    .string()
+    .optional()
+    .describe('Adobe form name, up to 30 characters.'),
   domain_name: z.string().optional().describe('Domain name.'),
   data_element_name: z.string().optional().describe('Data element name.'),
   table_name: z.string().optional().describe('Table name.'),
@@ -943,6 +974,8 @@ function readPartFor(
       case 'urls':
       case 'contents':
       case 'fields':
+      case 'layout':
+      case 'schema':
       case 'size':
         return hasNamedPart(members, part);
       // Each is among the choices where a type that has it is left.
@@ -1065,6 +1098,7 @@ export const COMPACT_READ_TAKES = takesOf<
       ...ENHANCEMENT_HOST_OPTIONS,
     ],
     TYPE_GROUP: ['type_group_name', 'version'],
+    ADOBE_FORM: ['adobe_form_name', 'version'],
     INTERFACE: ['interface_name', 'version'],
     FUNCTION_GROUP: [
       'function_group_name',
@@ -1341,6 +1375,38 @@ function settingsFields() {
   return settings;
 }
 
+/**
+ * HandlerUpdate's `part`, as the members offered take it: an INCLUDE's
+ * source or metadata, an ADOBE_FORM's metadata, layout or source — `layout`
+ * offered only where an ADOBE_FORM is.
+ */
+function updatePartField(
+  include: boolean,
+  form: boolean,
+):
+  | z.ZodOptional<
+      z.ZodEnum<{ [P in (typeof ADOBE_FORM_LOCKED_PARTS)[number]]: P }>
+    >
+  | z.ZodOptional<z.ZodEnum<{ source: 'source'; metadata: 'metadata' }>> {
+  const includeWords =
+    'for an INCLUDE source (when absent) its source, metadata its metadata document';
+  const formWords =
+    "for an ADOBE_FORM (required) metadata its metadata document as read back (source_code), layout its XDP (layout), source its data provider (data_provider); SAP keeps a form's writes only in this order: metadata, layout, source";
+  const taken = [
+    ...(include ? ['INCLUDE'] : []),
+    ...(form ? ['ADOBE_FORM'] : []),
+  ];
+  const words = `The part written: ${[...(include ? [includeWords] : []), ...(form ? [formWords] : [])].join('; ')}. Taken by ${listed(taken)} alone.`;
+  return form
+    ? z.enum(ADOBE_FORM_LOCKED_PARTS).optional().describe(words)
+    : z
+        .enum(['source', 'metadata'])
+        .optional()
+        .describe(
+          'The part of an INCLUDE written: source (when absent) its source, metadata its metadata document. Taken by INCLUDE alone.',
+        );
+}
+
 const UPDATE_PROPERTIES = {
   message_class_name: MESSAGE_CLASS_NAME,
   ...MESSAGE_WRITE_FIELDS,
@@ -1385,12 +1451,7 @@ const UPDATE_PROPERTIES = {
     .describe(
       'The content written: the source, or for PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE_TYPE and INCLUDE with part metadata the whole metadata document.',
     ),
-  part: z
-    .enum(['source', 'metadata'])
-    .optional()
-    .describe(
-      'The part of an INCLUDE written: source (when absent) its source, metadata its metadata document. Taken by INCLUDE alone.',
-    ),
+  part: updatePartField(true, true),
   ddl_source: z
     .string()
     .optional()
@@ -1404,6 +1465,22 @@ const UPDATE_PROPERTIES = {
     .string()
     .optional()
     .describe('Type group name, up to 5 characters.'),
+  adobe_form_name: z
+    .string()
+    .optional()
+    .describe('Adobe form name, up to 30 characters.'),
+  data_provider: z
+    .string()
+    .optional()
+    .describe(
+      `${ADOBE_FORM_DATA_PROVIDER_WORDS} The content of ADOBE_FORM part source: the tool sets it in the inactive source.`,
+    ),
+  layout: z
+    .string()
+    .optional()
+    .describe(
+      `${ADOBE_FORM_LAYOUT_WORDS} The content of ADOBE_FORM part layout, replacing the form's.`,
+    ),
   table_type_name: z.string().optional().describe('Table type name.'),
   service_definition_name: z
     .string()
@@ -1610,6 +1687,15 @@ export const COMPACT_UPDATE_TAKES = takesOf<
       'type_group_name',
       'source_code',
     ],
+    ADOBE_FORM: [
+      'lock_handle',
+      'transport_request',
+      'adobe_form_name',
+      'part',
+      'source_code',
+      'layout',
+      'data_provider',
+    ],
     INTERFACE: [
       'lock_handle',
       'transport_request',
@@ -1735,6 +1821,10 @@ export function compactUpdateSchemaFor<const M extends readonly UpdateMember[]>(
   const properties = {
     object_type: objectTypeOf(members),
     ...redescribed(UPDATE_PROPERTIES, updateTexts(leftOf(full, members))),
+    part: updatePartField(
+      members.some((member) => member === 'INCLUDE'),
+      members.some((member) => member === 'ADOBE_FORM'),
+    ),
   } as const;
   const allUseCallerLock = members.every(
     (member) => !isMessageClassType(member),
@@ -1831,6 +1921,10 @@ const DELETE_PROPERTIES = {
     .string()
     .optional()
     .describe('Type group name, up to 5 characters.'),
+  adobe_form_name: z
+    .string()
+    .optional()
+    .describe('Adobe form name, up to 30 characters.'),
   table_type_name: z.string().optional().describe('Table type name.'),
   service_definition_name: z
     .string()
@@ -1910,6 +2004,8 @@ export const COMPACT_DELETE_TAKES = takesOf<
     INCLUDE: [DELETION_NAME_FIELDS.INCLUDE],
     // No deletion check for a type group: its name is its own.
     TYPE_GROUP: ['type_group_name', 'lock_handle'],
+    // No deletion check for an Adobe form either: deleted under its own lock.
+    ADOBE_FORM: ['adobe_form_name', 'lock_handle'],
     INTERFACE: [DELETION_NAME_FIELDS.INTERFACE],
     FUNCTION_GROUP: [DELETION_NAME_FIELDS.FUNCTION_GROUP],
     FUNCTION_MODULE: [
@@ -1937,6 +2033,11 @@ function deleteTexts(left: Left) {
       ...(left.has('TYPE_GROUP')
         ? [
             'The lock handle of the type group (TYPE_GROUP): it is deleted under it.',
+          ]
+        : []),
+      ...(left.has('ADOBE_FORM')
+        ? [
+            'The lock handle of the Adobe form (ADOBE_FORM): it is deleted under it.',
           ]
         : []),
     ].join(' '),

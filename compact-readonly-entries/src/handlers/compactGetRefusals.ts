@@ -99,6 +99,12 @@ const typeGroupPart =
   (args, variant, ctx) =>
     of(D.GetTypeGroup)({ ...args, part }, variant, ctx);
 
+/** An Adobe form's read of `part`: GetAdobeForm's arguments, with the part fixed. */
+const adobeFormPart =
+  (part: 'source' | 'metadata' | 'layout' | 'schema'): RouteRefusal =>
+  (args, variant, ctx) =>
+    of(D.GetAdobeForm)({ ...args, part }, variant, ctx);
+
 /** The source read of each object type (`compactReadRouterMap`'s `get`). */
 export const SOURCE_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
   {
@@ -125,6 +131,7 @@ export const SOURCE_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
     PROGRAM: of(D.GetProgram),
     INCLUDE: includePart('source'),
     TYPE_GROUP: typeGroupPart('source'),
+    ADOBE_FORM: adobeFormPart('source'),
     INTERFACE: of(D.GetInterface),
     FUNCTION_GROUP: of(D.GetFunctionGroup),
     ENHANCEMENT_IMPLEMENTATION: (args, variant, ctx) =>
@@ -193,6 +200,7 @@ export const METADATA_REFUSALS: Partial<
   PROGRAM: of(D.GetProgram),
   INCLUDE: includePart('metadata'),
   TYPE_GROUP: typeGroupPart('metadata'),
+  ADOBE_FORM: adobeFormPart('metadata'),
   INTERFACE: of(D.GetInterface),
   FUNCTION_GROUP: of(D.GetFunctionGroup),
   ENHANCEMENT_IMPLEMENTATION: (args, variant, ctx) =>
@@ -232,6 +240,14 @@ export const FIELDS_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
     STRUCTURE: (args, variant, ctx) =>
       of(D.GetDdicFields)(fieldsArgsOf('STRUCTURE', args), variant, ctx),
   };
+
+/** `part: 'layout'` (`compactLayoutRoutes`): GetAdobeForm's. */
+export const LAYOUT_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
+  { ADOBE_FORM: adobeFormPart('layout') };
+
+/** `part: 'schema'` (`compactSchemaRoutes`): GetAdobeForm's. */
+export const SCHEMA_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
+  { ADOBE_FORM: adobeFormPart('schema') };
 
 /** `part: 'main_programs'` on `variant` (`compactMainProgramsRoutes`). */
 export function mainProgramsRefusals(

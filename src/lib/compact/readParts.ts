@@ -15,6 +15,7 @@ export const COMPACT_METADATA_MEMBERS = [
   'PROGRAM',
   'INCLUDE',
   'TYPE_GROUP',
+  'ADOBE_FORM',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -94,6 +95,14 @@ export const COMPACT_CONTENTS_MEMBERS = [
 export const COMPACT_FIELDS_MEMBERS = [
   'TABLE',
   'STRUCTURE',
+] as const satisfies readonly CompactObjectType[];
+
+/**
+ * The types with a layout (`part: 'layout'`, the XDP) and a data schema
+ * (`part: 'schema'`, the XSD): an Adobe form, on premise.
+ */
+export const COMPACT_FORM_FILE_MEMBERS = [
+  'ADOBE_FORM',
 ] as const satisfies readonly CompactObjectType[];
 
 /** The types with a log of events (`part: 'action_log'`). */

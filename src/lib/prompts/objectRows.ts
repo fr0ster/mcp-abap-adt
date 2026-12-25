@@ -6,6 +6,11 @@
  * the tool does not take does not compile.
  */
 import type * as z from 'zod';
+import { TOOL_DEFINITION as CreateAdobeForm } from '../../handlers/adobe_form/high/handleCreateAdobeForm.js';
+import { TOOL_DEFINITION as DeleteAdobeForm } from '../../handlers/adobe_form/high/handleDeleteAdobeForm.js';
+import { TOOL_DEFINITION as UpdateAdobeForm } from '../../handlers/adobe_form/high/handleUpdateAdobeForm.js';
+import { TOOL_DEFINITION as ActivateAdobeForm } from '../../handlers/adobe_form/low/handleActivateAdobeForm.js';
+import { TOOL_DEFINITION as GetAdobeForm } from '../../handlers/adobe_form/readonly/handleGetAdobeForm.js';
 import { TOOL_DEFINITION as CheckBehaviorDefinition } from '../../handlers/behavior_definition/high/handleCheckBehaviorDefinition.js';
 import { TOOL_DEFINITION as CreateBehaviorDefinition } from '../../handlers/behavior_definition/high/handleCreateBehaviorDefinition.js';
 import { TOOL_DEFINITION as DeleteBehaviorDefinition } from '../../handlers/behavior_definition/high/handleDeleteBehaviorDefinition.js';
@@ -250,6 +255,7 @@ export const FULL_ROWS: {
     PROGRAM: fullRow(CreateProgram, 'program_name'),
     INCLUDE: fullRow(CreateInclude, 'include_name'),
     TYPE_GROUP: fullRow(CreateTypeGroup, 'type_group_name'),
+    ADOBE_FORM: fullRow(CreateAdobeForm, 'adobe_form_name'),
     INTERFACE: fullRow(CreateInterface, 'interface_name'),
     FUNCTION_GROUP: fullRow(CreateFunctionGroup, 'function_group_name'),
     FUNCTION_MODULE: fullRow(CreateFunctionModule, 'function_module_name'),
@@ -281,6 +287,7 @@ export const FULL_ROWS: {
     PROGRAM: fullRow(GetProgram, 'program_name'),
     INCLUDE: fullRow(GetInclude, 'include_name'),
     TYPE_GROUP: fullRow(GetTypeGroup, 'type_group_name'),
+    ADOBE_FORM: fullRow(GetAdobeForm, 'adobe_form_name'),
     INTERFACE: fullRow(GetInterface, 'interface_name'),
     FUNCTION_GROUP: fullRow(GetFunctionGroup, 'function_group_name'),
     FUNCTION_MODULE: fullRow(GetFunctionModule, 'function_module_name'),
@@ -345,6 +352,9 @@ export const FULL_ROWS: {
     TYPE_GROUP: fullRow(UpdateTypeGroup, 'type_group_name', {
       content: 'source_code',
     }),
+    ADOBE_FORM: fullRow(UpdateAdobeForm, 'adobe_form_name', {
+      content: 'layout',
+    }),
     INTERFACE: fullRow(UpdateInterface, 'interface_name', {
       content: 'source_code',
     }),
@@ -387,6 +397,7 @@ export const FULL_ROWS: {
     PROGRAM: fullRow(DeleteProgram, 'program_name'),
     INCLUDE: fullRow(DeleteInclude, 'include_name'),
     TYPE_GROUP: fullRow(DeleteTypeGroup, 'type_group_name'),
+    ADOBE_FORM: fullRow(DeleteAdobeForm, 'adobe_form_name'),
     INTERFACE: fullRow(DeleteInterface, 'interface_name'),
     FUNCTION_GROUP: fullRow(DeleteFunctionGroup, 'function_group_name'),
     FUNCTION_MODULE: fullRow(DeleteFunctionModule, 'function_module_name'),
@@ -439,6 +450,10 @@ export const FULL_ROWS: {
     TYPE_GROUP: fullRow(
       listedAs(ActivateTypeGroup, 'ActivateTypeGroup'),
       'type_group_name',
+    ),
+    ADOBE_FORM: fullRow(
+      listedAs(ActivateAdobeForm, 'ActivateAdobeForm'),
+      'adobe_form_name',
     ),
     INTERFACE: fullRow(
       listedAs(ActivateInterface, 'ActivateInterface'),
@@ -563,6 +578,7 @@ export const COMPACT_ROWS = {
       PROGRAM: 'program_name',
       INCLUDE: 'include_name',
       TYPE_GROUP: 'type_group_name',
+      ADOBE_FORM: 'adobe_form_name',
       INTERFACE: 'interface_name',
       FUNCTION_GROUP: 'function_group_name',
       FUNCTION_MODULE: 'function_module_name',
@@ -599,6 +615,7 @@ export const COMPACT_ROWS = {
       PROGRAM: 'program_name',
       INCLUDE: 'include_name',
       TYPE_GROUP: 'type_group_name',
+      ADOBE_FORM: 'adobe_form_name',
       INTERFACE: 'interface_name',
       FUNCTION_GROUP: 'function_group_name',
       FUNCTION_MODULE: 'function_module_name',
@@ -633,6 +650,7 @@ export const COMPACT_ROWS = {
       PROGRAM: 'program_name',
       INCLUDE: 'include_name',
       TYPE_GROUP: 'type_group_name',
+      ADOBE_FORM: 'adobe_form_name',
       INTERFACE: 'interface_name',
       FUNCTION_MODULE: 'function_module_name',
       BEHAVIOR_DEFINITION: 'name',
@@ -660,6 +678,7 @@ export const COMPACT_ROWS = {
       PROGRAM: 'source_code',
       INCLUDE: 'source_code',
       TYPE_GROUP: 'source_code',
+      ADOBE_FORM: 'layout',
       INTERFACE: 'source_code',
       FUNCTION_MODULE: 'source_code',
       BEHAVIOR_DEFINITION: 'source_code',
@@ -687,6 +706,7 @@ export const COMPACT_ROWS = {
       PROGRAM: 'program_name',
       INCLUDE: 'include_name',
       TYPE_GROUP: 'type_group_name',
+      ADOBE_FORM: 'adobe_form_name',
       INTERFACE: 'interface_name',
       FUNCTION_GROUP: 'function_group_name',
       FUNCTION_MODULE: 'function_module_name',
@@ -709,6 +729,7 @@ export const COMPACT_ROWS = {
       PROGRAM: 'object_name',
       INCLUDE: 'object_name',
       TYPE_GROUP: 'object_name',
+      ADOBE_FORM: 'object_name',
       INTERFACE: 'object_name',
       FUNCTION_GROUP: 'object_name',
       TABLE: 'object_name',
@@ -757,13 +778,18 @@ export const READ_PART = (type: CompactObjectType): 'metadata' | undefined =>
 /**
  * The part a write's read-back asks for, where the write is not the source:
  * a function group has a source, but `UpdateFunctionGroup` writes its
- * metadata document, so an update reads that document, in either family.
+ * metadata document, so an update reads that document, in either family;
+ * an Adobe form's update writes its layout (the XDP), so it reads that.
  * `undefined` for every other type — theirs is `READ_PART`.
  */
 export const WRITTEN_PART = (
   type: CompactObjectType,
-): 'metadata' | undefined =>
-  type === 'FUNCTION_GROUP' ? 'metadata' : undefined;
+): 'metadata' | 'layout' | undefined =>
+  type === 'FUNCTION_GROUP'
+    ? 'metadata'
+    : type === 'ADOBE_FORM'
+      ? 'layout'
+      : undefined;
 
 type UpdateMember = (typeof COMPACT_UPDATE.onprem)[number];
 type LockMember = (typeof COMPACT_LOCK.onprem)[number];

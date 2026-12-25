@@ -177,6 +177,8 @@
  * The Adobe form writes (2026-12-25): the tool-search page and the texts
  * hint of every core set re-recorded (the four tools' search entries, the
  * hint lists them), and the four tools' tiny tool pages recorded.
+ * The compact texts hint re-recorded when the Adobe form joined its group
+ * (ADOBE_FORM in the compact tools, 2026-12-25).
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -4900,13 +4902,13 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core-ro alone mcp-abap://guide/tools/texts':
     '38e6303a1a75256b583c68cbeee5efa7837f58d5eb94666b97b2b53330a20ed7',
   'compact library mcp-abap://guide/tools/texts':
-    'e80cd85feeb2327d58a81dfa3cc7e5bf1c54c0e4f94388da83bfb80d68225e6b',
+    '4ae16552eab0598ae0955ccd56e989fdf0a8ef34c597e3292fec46cb5fcc494c',
   'compact alone mcp-abap://guide/tools/texts':
-    'e80cd85feeb2327d58a81dfa3cc7e5bf1c54c0e4f94388da83bfb80d68225e6b',
+    '4ae16552eab0598ae0955ccd56e989fdf0a8ef34c597e3292fec46cb5fcc494c',
   'compact-ro library mcp-abap://guide/tools/texts':
-    'e80cd85feeb2327d58a81dfa3cc7e5bf1c54c0e4f94388da83bfb80d68225e6b',
+    'ef3f98bb786efb7d731d200aa1d8daef6d7c8be44d2b5a1c5ba53a6d65e34032',
   'compact-ro alone mcp-abap://guide/tools/texts':
-    'e80cd85feeb2327d58a81dfa3cc7e5bf1c54c0e4f94388da83bfb80d68225e6b',
+    'ef3f98bb786efb7d731d200aa1d8daef6d7c8be44d2b5a1c5ba53a6d65e34032',
   'tiny library mcp-abap://guide/tools/texts':
     'ac2a66145c3998d2bc17aa928f634e21fbae9ec33922e1a44b74b5cb38c2389e',
   'tiny library mcp-abap://guide/tool/GetLongText':

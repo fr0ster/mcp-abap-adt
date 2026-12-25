@@ -117,6 +117,21 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
         'HandlerActivate.TYPE_GROUP',
       ],
     },
+    // An Adobe form's parts are written under one lock, metadata, layout,
+    // then the data provider, and activated after the unlock.
+    {
+      name: 'change-adobe-form',
+      members: [
+        'HandlerLock.ADOBE_FORM',
+        'HandlerUpdate.ADOBE_FORM',
+        'HandlerActivate.ADOBE_FORM',
+      ],
+      writes: [
+        'HandlerLock.ADOBE_FORM',
+        'HandlerUpdate.ADOBE_FORM',
+        'HandlerActivate.ADOBE_FORM',
+      ],
+    },
     {
       name: 'change-ddl',
       members: [
@@ -626,6 +641,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerGet.FUNCTION_MODULE',
     'HandlerGet.FUNCTION_GROUP_TEXT_ELEMENTS',
     'HandlerGet.TYPE_GROUP',
+    'HandlerGet.ADOBE_FORM',
     'HandlerGet.DDL',
     'HandlerGet.CDS_UNIT_TEST',
     'HandlerGet.METADATA_EXTENSION',
@@ -707,6 +723,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerCreate.FUNCTION_GROUP',
     'HandlerCreate.FUNCTION_MODULE',
     'HandlerCreate.TYPE_GROUP',
+    'HandlerCreate.ADOBE_FORM',
     'HandlerCreate.DDL',
     'HandlerCreate.METADATA_EXTENSION',
     'HandlerCreate.BEHAVIOR_DEFINITION',
@@ -728,6 +745,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerValidate.FUNCTION_GROUP',
     'HandlerValidate.FUNCTION_MODULE',
     'HandlerValidate.TYPE_GROUP',
+    'HandlerValidate.ADOBE_FORM',
     'HandlerValidate.DDL',
     'HandlerValidate.METADATA_EXTENSION',
     'HandlerValidate.BEHAVIOR_DEFINITION',
@@ -749,6 +767,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerUpdate.CDS_UNIT_TEST',
     // Deletions without a deletion check.
     'HandlerDelete.TYPE_GROUP',
+    'HandlerDelete.ADOBE_FORM',
     'HandlerDelete.LOCAL_TEST_CLASS',
     'HandlerDelete.LOCAL_TYPES',
     'HandlerDelete.LOCAL_DEFINITIONS',

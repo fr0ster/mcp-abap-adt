@@ -183,3 +183,266 @@ pinCases([
     ],
   },
 ]);
+
+/** The form's source with its ETag, as the inactive read answers it. */
+const SOURCE_WITH_ETAG = {
+  status: 200,
+  data: FORM_SOURCE,
+  headers: { etag: 'PIN_ETAG' },
+};
+
+/** The source naming the data provider written, as the read-back answers it. */
+const SOURCE_NAMING_NEW = {
+  status: 200,
+  data: '{"formatVersion":"1","header":{"description":"pin","originalLanguage":"en"},"generalInformation":{"dataprovider":"ZPIN_SD2"}}',
+};
+
+/** A compact activation run's start, its status and its results. */
+const runAnswers = () => [
+  { status: 202, headers: { location: '/sap/bc/adt/activation/runs/RUN0001' } },
+  {
+    status: 200,
+    data: '<?xml version="1.0" encoding="utf-8"?><runs:run xmlns:runs="http://www.sap.com/adt/activation/runs" runs:status="finished"/>',
+  },
+  {
+    status: 200,
+    data: '<?xml version="1.0" encoding="utf-8"?><chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist"><chkl:properties checkExecuted="true" activationExecuted="true" generationExecuted="true"/></chkl:messages>',
+  },
+];
+
+/** A free name with a description: `CHECK_RESULT` `X`, as measured (2026-12-25). */
+const FREE_NAME = {
+  status: 200,
+  data: '<?xml version="1.0" encoding="utf-8"?><asx:abap version="1.0" xmlns:asx="http://www.sap.com/abapxml"><asx:values><DATA><CHECK_RESULT>X</CHECK_RESULT></DATA></asx:values></asx:abap>',
+};
+
+const HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
+
+/**
+ * The compact type `ADOBE_FORM` (on premise): HandlerCreate's create
+ * request alone, HandlerLock's lock, HandlerUpdate's one part under the
+ * caller's lock (no lock or unlock of its own), HandlerDelete under the
+ * caller's lock, HandlerActivate's run and HandlerValidate's check.
+ */
+pinCases([
+  {
+    tool: 'HandlerCreate',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: 'ZPIN',
+      package_name: '$TMP',
+      description: 'pin',
+    },
+    ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/formobjects/sfpf5f',
+        headers: {
+          Accept: 'application/vnd.sap.adt.blues.v1+xml',
+          'Content-Type': 'application/vnd.sap.adt.blues.v1+xml',
+        },
+        body: '<?xml version="1.0" encoding="UTF-8"?><blue:blueSource xmlns:blue="http://www.sap.com/wbobj/blue" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:description="pin" adtcore:name="ZPIN" adtcore:type="SFPF/5F">\n  <adtcore:packageRef adtcore:name="$TMP"/>\n</blue:blueSource>',
+      },
+    ],
+  },
+  {
+    tool: 'HandlerLock',
+    variant: 'onprem',
+    stand: 'recording',
+    args: { object_type: 'ADOBE_FORM', object_name: 'ZPIN' },
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin?_action=LOCK&accessMode=MODIFY',
+        headers: {
+          Accept:
+            'application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerUpdate',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: 'ZPIN',
+      part: 'metadata',
+      source_code: INACTIVE_METADATA,
+      lock_handle: HANDLE,
+    },
+    ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
+    expected: [
+      {
+        method: 'PUT',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
+        headers: {
+          Accept: 'application/vnd.sap.adt.blues.v1+xml',
+          'Content-Type': 'application/vnd.sap.adt.blues.v1+xml',
+        },
+        body: '<?xml version="1.0" encoding="utf-8"?><blue:blueSource xmlns:blue="http://www.sap.com/wbobj/blue" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="ZPIN" adtcore:type="SFPF/5F" adtcore:version="inactive" adtcore:description="pin"/>',
+      },
+    ],
+  },
+  {
+    tool: 'HandlerUpdate',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: 'ZPIN',
+      part: 'layout',
+      layout: XDP,
+      lock_handle: HANDLE,
+    },
+    answers: [{ status: 200, data: FORM_SOURCE }, UPLOADED, downloaded(XDP)],
+    ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin/source/main?version=inactive',
+        headers: {
+          Accept: 'application/json',
+        },
+        body: undefined,
+      },
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin/actions/upload?objectUri=%2Fsap%2Fbc%2Fadt%2Fformobjects%2Fsfpf5f%2Fzpin&OBJECT_NAME=ZPIN&model_version=inactive',
+        headers: {
+          Accept:
+            'application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml',
+          'Content-Type':
+            'application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml',
+        },
+        body: '<?xml version="1.0" encoding="UTF-8"?><actions:actionInput xmlns:actions="http://www.sap.com/adt/actions" xmlns:genericui="http://www.sap.com/adt/genericui" xmlns:adtcore="http://www.sap.com/adt/core"><actions:parameter><adtcore:content adtcore:type="application/vnd.sap.adt.serverdriven.actions.parameters.content.v1+json" adtcore:encoding="base64">eyJmaWxlIjoiUEQ5NGJXd2dkbVZ5YzJsdmJqMGlNUzR3SWlCbGJtTnZaR2x1WnowaVZWUkdMVGdpUHo0OGVHUndPbmhrY0NCNGJXeHVjenA0WkhBOUltaDBkSEE2THk5dWN5NWhaRzlpWlM1amIyMHZlR1J3THlJdlBnPT0ifQ==</adtcore:content></actions:parameter><genericui:modelInstance><genericui:source><adtcore:content adtcore:type="application/json" adtcore:encoding="base64">eyJmb3JtYXRWZXJzaW9uIjoiMSIsImhlYWRlciI6eyJkZXNjcmlwdGlvbiI6InBpbiIsIm9yaWdpbmFsTGFuZ3VhZ2UiOiJlbiJ9LCJnZW5lcmFsSW5mb3JtYXRpb24iOnsiZGF0YXByb3ZpZGVyIjoiWlBJTl9TRCJ9fQ==</adtcore:content></genericui:source></genericui:modelInstance></actions:actionInput>',
+      },
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin/actions/download?objectUri=%2Fsap%2Fbc%2Fadt%2Fformobjects%2Fsfpf5f%2Fzpin&OBJECT_NAME=ZPIN&model_version=inactive',
+        headers: {
+          Accept:
+            'application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml',
+          'Content-Type':
+            'application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml',
+        },
+        body: '<?xml version="1.0" encoding="UTF-8"?><actions:actionInput xmlns:actions="http://www.sap.com/adt/actions" xmlns:genericui="http://www.sap.com/adt/genericui" xmlns:adtcore="http://www.sap.com/adt/core"><genericui:modelInstance><genericui:source><adtcore:content adtcore:type="application/json" adtcore:encoding="base64">eyJmb3JtYXRWZXJzaW9uIjoiMSIsImhlYWRlciI6eyJkZXNjcmlwdGlvbiI6InBpbiIsIm9yaWdpbmFsTGFuZ3VhZ2UiOiJlbiJ9LCJnZW5lcmFsSW5mb3JtYXRpb24iOnsiZGF0YXByb3ZpZGVyIjoiWlBJTl9TRCJ9fQ==</adtcore:content></genericui:source></genericui:modelInstance></actions:actionInput>',
+      },
+    ],
+  },
+  {
+    tool: 'HandlerUpdate',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: 'ZPIN',
+      part: 'source',
+      data_provider: 'zpin_sd2',
+      lock_handle: HANDLE,
+    },
+    answers: [SOURCE_WITH_ETAG, undefined, SOURCE_NAMING_NEW],
+    ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin/source/main?version=inactive',
+        headers: {
+          Accept: 'application/json',
+        },
+        body: undefined,
+      },
+      {
+        method: 'PUT',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin/source/main?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'If-Match': 'PIN_ETAG',
+        },
+        body: '{"formatVersion":"1","header":{"description":"pin","originalLanguage":"en"},"generalInformation":{"dataprovider":"ZPIN_SD2"}}',
+      },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin/source/main?version=inactive',
+        headers: {
+          Accept: 'application/json',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerDelete',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: 'ZPIN',
+      lock_handle: HANDLE,
+    },
+    ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
+    expected: [
+      {
+        method: 'DELETE',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
+        headers: {
+          Accept: 'application/xml',
+          'Content-Type': 'application/xml',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerActivate',
+    variant: 'onprem',
+    stand: 'recording',
+    args: { object_type: 'ADOBE_FORM', object_name: 'ZPIN' },
+    answers: runAnswers(),
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/activation/runs?method=activate&preauditRequested=true',
+        headers: {
+          Accept: 'application/xml',
+          'Content-Type': 'application/xml',
+        },
+        body: '<?xml version="1.0" encoding="UTF-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/formobjects/sfpf5f/zpin" adtcore:type="SFPF/5F" adtcore:name="ZPIN"/>\n</adtcore:objectReferences>',
+      },
+    ],
+  },
+  {
+    tool: 'HandlerValidate',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'ADOBE_FORM',
+      object_name: 'ZPIN',
+      package_name: '$TMP',
+      description: 'pin',
+    },
+    answers: [FREE_NAME],
+    ran: (answer) =>
+      assert.equal(
+        Reflect.get(JSON.parse(textOf(answer)), 'admissible'),
+        true,
+        textOf(answer),
+      ),
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/formobjects/sfpf5f/validation?objname=ZPIN&packagename=%24TMP&description=pin',
+        headers: {
+          Accept: 'application/vnd.sap.as+xml',
+        },
+        body: undefined,
+      },
+    ],
+  },
+]);

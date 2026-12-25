@@ -338,7 +338,10 @@ export function underLock(
   locks: LockTools,
   type: PromptObjectType,
   named: ObjectName,
-  write: (handle: StepArguments, state: StepArguments) => PromptStep,
+  write: (
+    handle: StepArguments,
+    state: StepArguments,
+  ) => PromptStep | readonly PromptStep[],
   first: number,
 ): readonly PromptStep[] {
   const what = lockedWhat(type, locks.target);
@@ -371,6 +374,10 @@ export function underLock(
     ['object_type', userValue(locks.target)],
     ...nameArguments(locks.unlock, locks.target, 'object_name', named),
   ];
+  // A write may be several steps under the one lock (an Adobe form's
+  // metadata, then its layout); the unlock follows the last of them.
+  const written = write(handle, state);
+  const writes: readonly PromptStep[] = 'tool' in written ? [written] : written;
   return [
     toolStep(locks.lock, lockNamed, {
       lead: `Lock ${what}`,
@@ -382,10 +389,10 @@ export function underLock(
         note: 'A binding open in an editing session answers an empty lock_handle alone: the write and the unlock take that empty lock_handle.',
       }),
     }),
-    write(handle, state),
+    ...writes,
     toolStep(locks.unlock, [...unlockNamed, ...handle, ...state], {
       lead: `Unlock ${what}`,
-      finally: first + 1,
+      finally: first + writes.length,
     }),
   ];
 }
@@ -484,7 +491,7 @@ export function createPrompt(source: PromptSource): AbapPrompt | undefined {
 export function readStep(
   row: ServedRow,
   named: ObjectName,
-  words: { readonly lead?: string; readonly part?: 'metadata' } = {},
+  words: { readonly lead?: string; readonly part?: 'metadata' | 'layout' } = {},
 ): PromptStep {
   const { part: asked, ...lead } = words;
   if (row.family === 'full' && asked === undefined) {

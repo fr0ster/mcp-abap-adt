@@ -278,7 +278,7 @@ describe('served counts (spec §6)', () => {
         'core',
         fullToolSet,
         'onprem',
-        { create: 21, get: 25, delete: 25, activate: 17, check: 14 },
+        { create: 22, get: 26, delete: 26, activate: 18, check: 14 },
       ],
       [
         'core',
@@ -290,7 +290,7 @@ describe('served counts (spec §6)', () => {
         'core-ro',
         fullReadOnlyToolSet,
         'onprem',
-        { create: 0, get: 25, delete: 0, activate: 0, check: 14 },
+        { create: 0, get: 26, delete: 0, activate: 0, check: 14 },
       ],
       [
         'core-ro',
@@ -302,7 +302,7 @@ describe('served counts (spec §6)', () => {
         'compact',
         compactToolSet,
         'onprem',
-        { create: 19, get: 25, delete: 25, activate: 19, check: 14 },
+        { create: 20, get: 26, delete: 26, activate: 20, check: 14 },
       ],
       [
         'compact',
@@ -314,7 +314,7 @@ describe('served counts (spec §6)', () => {
         'compact-ro',
         compactReadOnlyToolSet,
         'onprem',
-        { create: 0, get: 25, delete: 0, activate: 0, check: 14 },
+        { create: 0, get: 26, delete: 0, activate: 0, check: 14 },
       ],
       [
         'compact-ro',
@@ -497,7 +497,7 @@ describe('blank required arguments of the other object prompts (review focus 3)'
 });
 
 describe('completion', () => {
-  it('create on compact onprem completes the 19 types in lowercase, in member order', async () => {
+  it('create on compact onprem completes the 20 types in lowercase, in member order', async () => {
     assert.deepEqual(
       await completionOf(promptOf(createPrompt, compactOnprem), 'object_type'),
       [
@@ -514,6 +514,7 @@ describe('completion', () => {
         'program',
         'include',
         'type_group',
+        'adobe_form',
         'interface',
         'function_group',
         'function_module',

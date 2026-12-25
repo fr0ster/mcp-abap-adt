@@ -2,6 +2,7 @@ import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import type { CompactObjectType } from '../compact/compactObjectTypes';
 import {
+  COMPACT_FORM_FILE_MEMBERS,
   COMPACT_METADATA_MEMBERS,
   COMPACT_SIZE_MEMBERS,
   isEnhancementHost,
@@ -169,6 +170,9 @@ export function compactGetOutputSchema(
     if (member === 'SERVICE_BINDING') arms.push(UNSTRUCTURED);
     if (member === 'TRANSPORT') arms.push(UNSTRUCTURED);
     if (member === 'TABLE' || member === 'STRUCTURE') arms.push(UNSTRUCTURED);
+    // An Adobe form's layout and schema: the file in the text.
+    if (COMPACT_FORM_FILE_MEMBERS.some((type) => type === member))
+      arms.push(UNSTRUCTURED, UNSTRUCTURED);
     if (mainPrograms.includes(member)) arms.push(UNSTRUCTURED);
     if (draftTypes.includes(member)) arms.push(UNSTRUCTURED);
   }

@@ -19,8 +19,9 @@ import type { AdtReading } from '../../../lib/strategies/reading';
  * metadata document, and INCLUDE does with `part: 'metadata'`: `source_code`
  * is that whole document and is sent as given — a replace, so the caller
  * reads it (`HandlerGet` part `metadata`), changes it and passes all of it
- * back. `part` is taken by INCLUDE alone; any other type given one is
- * refused before anything is sent.
+ * back. `part` is taken by INCLUDE and ADOBE_FORM alone (`UPDATE_PARTS`);
+ * any other type given one is refused before anything is sent. An
+ * ADOBE_FORM names the part it writes (`updateAdobeFormPart`).
  *
  * Arguments arrive in the compact update's names and are translated here.
  */
@@ -67,6 +68,10 @@ import { resultsFor } from '../../../lib/strategies/resultSets';
 import type { ToolResultLike } from '../../../lib/toolResult';
 import { return_error } from '../../../lib/utils';
 import type { XmlRead } from '../../../lib/xml/tree';
+import {
+  type AdobeFormPartWrite,
+  writeAdobeFormPart,
+} from '../../adobe_form/low/adobeFormPartUnderLock';
 import {
   handleUpdateBehaviorDefinition,
   TOOL_DEFINITION as UpdateBehaviorDefinition_Tool,
@@ -128,6 +133,7 @@ export const UNDER_LOCK_TYPES = [
   'PROGRAM',
   'INCLUDE',
   'TYPE_GROUP',
+  'ADOBE_FORM',
   'INTERFACE',
   'FUNCTION_MODULE',
   'BEHAVIOR_DEFINITION',
@@ -153,27 +159,39 @@ const NAME_FIELDS = {
   class: 'class_name',
 } as const;
 
-/** The types `part` is taken by: the include, its source or its metadata. */
-export const PART_TYPES = ['INCLUDE'] as const;
+/**
+ * The parts `HandlerUpdate` writes, per type that takes `part`: an
+ * include's source or metadata, an Adobe form's metadata, layout or source
+ * (its data provider) — the form's in the one order SAP keeps them.
+ */
+export const UPDATE_PARTS = {
+  INCLUDE: ['source', 'metadata'],
+  ADOBE_FORM: ['metadata', 'layout', 'source'],
+} as const satisfies Readonly<Record<string, readonly string[]>>;
 
-/** The parts of an include `HandlerUpdate` writes. */
-const INCLUDE_PARTS = ['source', 'metadata'] as const;
+/** The types `part` is taken by. */
+export const PART_TYPES = [
+  'INCLUDE',
+  'ADOBE_FORM',
+] as const satisfies readonly (keyof typeof UPDATE_PARTS)[];
 
 /**
  * The refusal of a `part` given where it is not taken, or of a part the
- * include has not; `undefined` when the call's part is one it takes.
+ * type has not; `undefined` when the call's part is one it takes.
  */
 function partRefusal(args: Args): Error | undefined {
   if (args.part === undefined) return undefined;
   const type = String(args.object_type);
-  if (!PART_TYPES.some((taker) => taker === type)) {
+  const taker = PART_TYPES.find((member) => member === type);
+  if (taker === undefined) {
     return new Error(
-      `part is taken only by ${PART_TYPES.join(', ')} (${INCLUDE_PARTS.join(' or ')}); leave it out for ${type}`,
+      `part is taken only by ${PART_TYPES.map((member) => `${member} (${UPDATE_PARTS[member].join(' or ')})`).join(', ')}; leave it out for ${type}`,
     );
   }
-  if (!INCLUDE_PARTS.some((part) => part === args.part)) {
+  const parts: readonly string[] = UPDATE_PARTS[taker];
+  if (!parts.includes(args.part)) {
     return new Error(
-      `part is ${INCLUDE_PARTS.join(' or ')} for ${type}, not ${String(args.part)}`,
+      `part is ${parts.join(' or ')} for ${type}, not ${String(args.part)}`,
     );
   }
   return undefined;
@@ -516,6 +534,8 @@ export async function handleUpdateUnderLock(
         project('terse', terseWrite),
       );
     }
+    case 'ADOBE_FORM':
+      return updateAdobeFormPart(context, args, lockHandle);
     case 'SERVICE_DEFINITION': {
       const missing = required(
         'service_definition_name',
@@ -776,5 +796,68 @@ export async function handleUpdateUnderLock(
           `Unsupported update for object_type: ${String(args.object_type)}`,
         ),
       );
+  }
+}
+
+/**
+ * An Adobe form's one write under the caller's lock (`writeAdobeFormPart`),
+ * `part` required: its metadata document as read back (`source_code`), its
+ * layout (`layout`) or its data provider (`data_provider`), each checked
+ * against what SAP kept. The form is written on premise only
+ * (`ADT_TYPES_ONPREM`); the order of the calls is the caller's.
+ */
+async function updateAdobeFormPart(
+  context: HandlerContext,
+  args: Args,
+  lockHandle: string,
+): Promise<ToolResultLike> {
+  const adobeFormName = text(args.adobe_form_name);
+  if (adobeFormName === undefined) {
+    return return_error(new Error('adobe_form_name is required'));
+  }
+  const target = {
+    adobeFormName,
+    lockHandle,
+    transportRequest: text(args.transport_request),
+  };
+  const write = (part: AdobeFormPartWrite) =>
+    answer(
+      ANSWER,
+      () => writeAdobeFormPart(context, part),
+      project<string | undefined, 'SUCCESS' | undefined>('terse', terseWrite),
+    );
+  switch (args.part) {
+    case undefined:
+      return return_error(
+        new Error(
+          `part is required for ADOBE_FORM: ${UPDATE_PARTS.ADOBE_FORM.join(', ')}, written in that order`,
+        ),
+      );
+    case 'metadata': {
+      const content = text(args.source_code);
+      return content === undefined
+        ? return_error(
+            new Error(
+              'source_code is required: the whole metadata document, as HandlerGet part metadata read it',
+            ),
+          )
+        : write({ ...target, part: 'metadata', content });
+    }
+    case 'layout': {
+      const content = text(args.layout);
+      return content === undefined
+        ? return_error(new Error('layout is required: the whole XDP document'))
+        : write({ ...target, part: 'layout', content });
+    }
+    case 'source': {
+      const dataProvider = text(args.data_provider);
+      return dataProvider === undefined
+        ? return_error(
+            new Error(
+              'data_provider is required: the service definition the form reads its data from',
+            ),
+          )
+        : write({ ...target, part: 'source', dataProvider });
+    }
   }
 }

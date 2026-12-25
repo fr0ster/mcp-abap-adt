@@ -72,6 +72,40 @@ describe('the worked examples', () => {
     );
   });
 
+  it('compact /update adobe_form: metadata as read, then the layout, under one lock, then the activation', () => {
+    assert.equal(
+      textOf(promptOf(updatePrompt, compactOnprem), {
+        object_type: 'adobe_form',
+        name: 'ZFORM',
+      }),
+      [
+        'Update the ADOBE_FORM "ZFORM".',
+        '1. Read it: call HandlerGet with object_type: "ADOBE_FORM", adobe_form_name: "ZFORM", part: "layout", background: false.',
+        '2. Lock it: call HandlerLock with object_type: "ADOBE_FORM", object_name: "ZFORM"; keep the lock_handle it answers.',
+        '3. Read its metadata: call HandlerGet with object_type: "ADOBE_FORM", adobe_form_name: "ZFORM", part: "metadata", background: false.',
+        '4. Write the metadata back as read: call HandlerUpdate with object_type: "ADOBE_FORM", adobe_form_name: "ZFORM", lock_handle: the lock_handle from step 2, source_code: the metadata from step 3, part: "metadata".',
+        '5. Write it: call HandlerUpdate with object_type: "ADOBE_FORM", adobe_form_name: "ZFORM", lock_handle: the lock_handle from step 2, layout: the whole new layout (the XDP), part: "layout".',
+        '6. Unlock it: call HandlerLock with action: "unlock", object_type: "ADOBE_FORM", object_name: "ZFORM", lock_handle: the lock_handle from step 2 — after step 5, whatever it answered.',
+        '7. Activate it: call HandlerActivate with object_type: "ADOBE_FORM", object_name: "ZFORM".',
+        'ADOBE_FORM takes ADOBE_FORM(adobe_form_name*, part*, source_code, layout, data_provider, transport_request); * marks a required argument.',
+      ].join('\n'),
+    );
+  });
+
+  it('core /update adobe_form: UpdateAdobeForm runs the order itself', () => {
+    assert.equal(
+      textOf(promptOf(updatePrompt, sourceOf(fullToolSet, 'onprem')), {
+        object_type: 'adobe_form',
+        name: 'ZFORM',
+      }),
+      [
+        'Update the ADOBE_FORM "ZFORM".',
+        '1. Read it: call GetAdobeForm with adobe_form_name: "ZFORM", part: "layout".',
+        '2. Write it: call UpdateAdobeForm with adobe_form_name: "ZFORM", layout: the whole new layout (the XDP).',
+      ].join('\n'),
+    );
+  });
+
   it('compact stdio /update class: no state_handle', () => {
     assert.equal(
       textOf(promptOf(updatePrompt, compactOnprem), {
@@ -183,9 +217,9 @@ describe('the types one family serves stay out', () => {
 
 describe('served counts (spec §6)', () => {
   for (const [family, set, kind, count] of [
-    ['core', fullToolSet, 'onprem', 25],
+    ['core', fullToolSet, 'onprem', 26],
     ['core', fullToolSet, 'cloud', 22],
-    ['compact', compactToolSet, 'onprem', 25],
+    ['compact', compactToolSet, 'onprem', 26],
     ['compact', compactToolSet, 'cloud', 22],
   ] as const) {
     it(`${family} ${kind}: ${count}`, async () => {

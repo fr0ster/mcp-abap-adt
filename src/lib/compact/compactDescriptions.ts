@@ -61,6 +61,7 @@ const TYPE_WORDS: { readonly [K in CompactObjectType]: string } = {
   PROGRAM: 'program',
   INCLUDE: 'include',
   TYPE_GROUP: 'type group',
+  ADOBE_FORM: 'Adobe form',
   INTERFACE: 'interface',
   FUNCTION_GROUP: 'function group',
   FUNCTION_MODULE: 'function module',
@@ -132,6 +133,8 @@ const CREATE_TOKENS: Tokens<CreateMember> = {
   PROGRAM: 'PROGRAM(program_name*, package_name*)',
   INCLUDE: 'INCLUDE(include_name*, package_name*)',
   TYPE_GROUP: 'TYPE_GROUP(type_group_name*, package_name*)',
+  ADOBE_FORM:
+    'ADOBE_FORM(adobe_form_name*, package_name*, description*, abap_language_version)',
   INTERFACE: 'INTERFACE(interface_name*, package_name*)',
   FUNCTION_GROUP: 'FUNCTION_GROUP(function_group_name*, package_name*)',
   FUNCTION_MODULE:
@@ -191,6 +194,7 @@ const READ_TOKENS: Tokens<ReadMember> = {
   PROGRAM: 'PROGRAM(program_name*)',
   INCLUDE: 'INCLUDE(include_name*)',
   TYPE_GROUP: 'TYPE_GROUP(type_group_name*)',
+  ADOBE_FORM: 'ADOBE_FORM(adobe_form_name*, part, version)',
   INTERFACE: 'INTERFACE(interface_name*)',
   FUNCTION_GROUP: 'FUNCTION_GROUP(function_group_name*)',
   FUNCTION_MODULE:
@@ -387,6 +391,8 @@ const UPDATE_TOKENS: Tokens<UpdateMember> = {
   PROGRAM: 'PROGRAM(program_name*, source_code*, transport_request)',
   INCLUDE: 'INCLUDE(include_name*, source_code*, part, transport_request)',
   TYPE_GROUP: 'TYPE_GROUP(type_group_name*, source_code*, transport_request)',
+  ADOBE_FORM:
+    'ADOBE_FORM(adobe_form_name*, part*, source_code, layout, data_provider, transport_request)',
   INTERFACE: 'INTERFACE(interface_name*, source_code*, transport_request)',
   FUNCTION_MODULE:
     'FUNCTION_MODULE(function_module_name*, function_group_name*, source_code*, transport_request)',
@@ -471,6 +477,7 @@ const DELETE_TOKENS: Tokens<DeleteMember> = {
   PROGRAM: 'PROGRAM(program_name*, transport_request)',
   INCLUDE: 'INCLUDE(include_name*, transport_request)',
   TYPE_GROUP: 'TYPE_GROUP(type_group_name*, lock_handle*, transport_request)',
+  ADOBE_FORM: 'ADOBE_FORM(adobe_form_name*, lock_handle*, transport_request)',
   INTERFACE: 'INTERFACE(interface_name*, transport_request)',
   FUNCTION_GROUP: 'FUNCTION_GROUP(function_group_name*, transport_request)',
   FUNCTION_MODULE:

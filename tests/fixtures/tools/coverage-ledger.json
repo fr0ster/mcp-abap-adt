@@ -1542,6 +1542,12 @@
       "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }
   },
+  "HandlerActivate#ADOBE_FORM": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
   "HandlerActivate#CLASS_TEXT_ELEMENTS": {
     "unit": "src/__tests__/unit/pins/textElementsCompact.pins.test.ts",
     "live": {
@@ -1603,6 +1609,12 @@
       "cloud": "src/__tests__/integration/coverage/unitTests.live.test.ts"
     }
   },
+  "HandlerCreate#ADOBE_FORM": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
   "HandlerCreate#MESSAGE_CLASS": {
     "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
     "live": {
@@ -1642,6 +1654,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/debugger.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/debugger.live.test.ts"
+    }
+  },
+  "HandlerDelete#ADOBE_FORM": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
   "HandlerDelete#MESSAGE_CLASS": {
@@ -1690,6 +1708,30 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/activate.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/activate.live.test.ts"
+    }
+  },
+  "HandlerGet#ADOBE_FORM#layout": {
+    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "HandlerGet#ADOBE_FORM#metadata": {
+    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "HandlerGet#ADOBE_FORM#schema": {
+    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "HandlerGet#ADOBE_FORM#source": {
+    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
   "HandlerGet#APPLICATION_LOG#source": {
@@ -2192,6 +2234,12 @@
       "cloud": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts"
     }
   },
+  "HandlerLock#ADOBE_FORM": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
   "HandlerLock#CLASS_TEXT_ELEMENTS": {
     "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
     "live": {
@@ -2506,6 +2554,24 @@
       "cloud": "src/__tests__/integration/coverage/unitTests.live.test.ts"
     }
   },
+  "HandlerUpdate#ADOBE_FORM#layout": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "HandlerUpdate#ADOBE_FORM#metadata": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "HandlerUpdate#ADOBE_FORM#source": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
   "HandlerUpdate#CLASS_TEXT_ELEMENTS": {
     "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
     "live": {
@@ -2591,6 +2657,12 @@
     "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerValidate#ADOBE_FORM": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
   "HandlerValidate#TYPE_GROUP": {

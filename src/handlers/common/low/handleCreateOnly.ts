@@ -13,7 +13,7 @@
  *
  * Where the full create already sends that one request and nothing else
  * (PACKAGE, TABLE, DDL, CLASS, PROGRAM, INCLUDE, INTERFACE,
- * FUNCTION_MODULE),
+ * FUNCTION_MODULE, and ADOBE_FORM without a data provider or a layout),
  * it is that handler, so the two cannot drift; the others call the create step
  * of their full create here — a behavior definition without its root entity
  * and a behavior implementation without its behavior definition, which their
@@ -78,6 +78,10 @@ import { requireSystemContextForCreate } from '../../../lib/systemContextGuard';
 import type { ToolResultLike } from '../../../lib/toolResult';
 import { return_error } from '../../../lib/utils';
 import type { XmlRead } from '../../../lib/xml/tree';
+import {
+  TOOL_DEFINITION as CreateAdobeForm_Tool,
+  handleCreateAdobeForm,
+} from '../../adobe_form/high/handleCreateAdobeForm';
 import {
   TOOL_DEFINITION as CreateClass_Tool,
   handleCreateClass,
@@ -198,6 +202,7 @@ const create = {
   PROGRAM: delegate(CreateProgram_Tool, handleCreateProgram),
   INCLUDE: delegate(CreateInclude_Tool, handleCreateInclude),
   TYPE_GROUP: delegate(CreateTypeGroup_Tool, handleCreateTypeGroup),
+  ADOBE_FORM: delegate(CreateAdobeForm_Tool, handleCreateAdobeForm),
   INTERFACE: delegate(CreateInterface_Tool, handleCreateInterface),
   FUNCTION_MODULE: delegate(
     CreateFunctionModule_Tool,
@@ -327,6 +332,19 @@ export async function handleCreateOnly(
         description: text(args.description),
         transport_request: transportRequest,
         master_language: masterLanguage,
+        detail: detailOf(args),
+      });
+    case 'ADOBE_FORM':
+      // CreateAdobeForm with neither a data provider nor a layout sends its
+      // create alone (the form is created inactive); both are HandlerUpdate's
+      // writes under the caller's lock.
+      return create.ADOBE_FORM(context, {
+        adobe_form_name: text(args.adobe_form_name),
+        package_name: text(args.package_name),
+        description: text(args.description),
+        transport_request: transportRequest,
+        master_language: masterLanguage,
+        abap_language_version: args.abap_language_version,
         detail: detailOf(args),
       });
     case 'INTERFACE':

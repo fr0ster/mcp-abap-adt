@@ -26,6 +26,7 @@
           "PROGRAM",
           "INCLUDE",
           "TYPE_GROUP",
+          "ADOBE_FORM",
           "INTERFACE",
           "FUNCTION_GROUP",
           "BEHAVIOR_DEFINITION",
@@ -62,6 +63,7 @@
           "PROGRAM",
           "INCLUDE",
           "TYPE_GROUP",
+          "ADOBE_FORM",
           "INTERFACE",
           "FUNCTION_MODULE",
           "BEHAVIOR_DEFINITION",
@@ -336,6 +338,7 @@
           "METADATA_EXTENSION",
           "INCLUDE",
           "TYPE_GROUP",
+          "ADOBE_FORM",
           "TABLE_TYPE",
           "MESSAGE_CLASS"
         ]
@@ -384,6 +387,7 @@
           "SERVICE_BINDING",
           "INCLUDE",
           "TYPE_GROUP",
+          "ADOBE_FORM",
           "TABLE_TYPE",
           "TABLE_SETTINGS",
           "PROGRAM_TEXT_ELEMENTS",
@@ -439,6 +443,7 @@
           "SERVICE_BINDING",
           "INCLUDE",
           "TYPE_GROUP",
+          "ADOBE_FORM",
           "TABLE_TYPE",
           "TABLE_SETTINGS",
           "PROGRAM_TEXT_ELEMENTS",
@@ -601,6 +606,42 @@
     ]
   },
   {
+    "tool": "HandlerDelete",
+    "set": "compact",
+    "handler": "compact-modify/src/handlers/handleHandlerDelete.ts#handleHandlerDelete",
+    "sends": "DELETE /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form under the lock_handle given",
+    "when": [
+      {
+        "argument": "lock_handle",
+        "present": true
+      },
+      {
+        "argument": "object_type",
+        "equals": ["ADOBE_FORM"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerUpdate",
+    "set": "compact",
+    "handler": "compact-modify/src/handlers/handleHandlerUpdate.ts#handleHandlerUpdate",
+    "sends": "PUT /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form's metadata document as given (its layout and data provider are a write and its read-back each)",
+    "when": [
+      {
+        "argument": "lock_handle",
+        "present": true
+      },
+      {
+        "argument": "object_type",
+        "equals": ["ADOBE_FORM"]
+      },
+      {
+        "argument": "part",
+        "equals": ["metadata"]
+      }
+    ]
+  },
+  {
     "tool": "HandlerActivate",
     "set": "compact",
     "handler": "compact-modify/src/handlers/handleHandlerActivate.ts#handleHandlerActivate",
@@ -704,6 +745,7 @@
           "SERVICE_BINDING",
           "INCLUDE",
           "TYPE_GROUP",
+          "ADOBE_FORM",
           "TABLE_TYPE",
           "PROGRAM_TEXT_ELEMENTS",
           "FUNCTION_GROUP_TEXT_ELEMENTS",

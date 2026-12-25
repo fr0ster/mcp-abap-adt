@@ -137,3 +137,125 @@ pinCases([
     ],
   },
 ]);
+
+/**
+ * Compact `HandlerGet` `ADOBE_FORM` (on premise): each part through
+ * GetAdobeForm's read, the same requests as the core tool's.
+ */
+pinCases([
+  {
+    tool: 'HandlerGet',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: 'ZPIN',
+      part: 'source',
+    },
+    answers: [SOURCE],
+    ran: (answer) =>
+      assert.equal(fieldOf(answer, 'source'), FORM_SOURCE, textOf(answer)),
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin/source/main?version=active',
+        headers: {
+          Accept: 'application/json',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerGet',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: 'ZPIN',
+      part: 'metadata',
+      version: 'inactive',
+    },
+    answers: [METADATA],
+    ran: (answer) =>
+      assert.equal(fieldOf(answer, 'metadata'), METADATA.data, textOf(answer)),
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin?version=inactive',
+        headers: {
+          Accept: 'application/vnd.sap.adt.blues.v1+xml',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerGet',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: 'ZPIN',
+      part: 'layout',
+    },
+    answers: [SOURCE, actionAnswer(XDP)],
+    ran: (answer) =>
+      assert.equal(fieldOf(answer, 'layout'), XDP, textOf(answer)),
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin/source/main?version=active',
+        headers: {
+          Accept: 'application/json',
+        },
+        body: undefined,
+      },
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin/actions/download?objectUri=%2Fsap%2Fbc%2Fadt%2Fformobjects%2Fsfpf5f%2Fzpin&OBJECT_NAME=ZPIN&model_version=active',
+        headers: {
+          Accept:
+            'application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml',
+          'Content-Type':
+            'application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml',
+        },
+        body: '<?xml version="1.0" encoding="UTF-8"?><actions:actionInput xmlns:actions="http://www.sap.com/adt/actions" xmlns:genericui="http://www.sap.com/adt/genericui" xmlns:adtcore="http://www.sap.com/adt/core"><genericui:modelInstance><genericui:source><adtcore:content adtcore:type="application/json" adtcore:encoding="base64">eyJmb3JtYXRWZXJzaW9uIjoiMSIsImhlYWRlciI6eyJkZXNjcmlwdGlvbiI6InBpbiIsIm9yaWdpbmFsTGFuZ3VhZ2UiOiJlbiJ9LCJnZW5lcmFsSW5mb3JtYXRpb24iOnsiZGF0YXByb3ZpZGVyIjoiWlBJTl9TRCJ9fQ==</adtcore:content></genericui:source></genericui:modelInstance></actions:actionInput>',
+      },
+    ],
+  },
+  {
+    tool: 'HandlerGet',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: 'ZPIN',
+      part: 'schema',
+    },
+    answers: [SOURCE, actionAnswer(XSD)],
+    ran: (answer) =>
+      assert.equal(fieldOf(answer, 'schema'), XSD, textOf(answer)),
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin/source/main?version=active',
+        headers: {
+          Accept: 'application/json',
+        },
+        body: undefined,
+      },
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/formobjects/sfpf5f/zpin/actions/downloadxsd?objectUri=%2Fsap%2Fbc%2Fadt%2Fformobjects%2Fsfpf5f%2Fzpin&OBJECT_NAME=ZPIN&model_version=active',
+        headers: {
+          Accept:
+            'application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml',
+          'Content-Type':
+            'application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml',
+        },
+        body: '<?xml version="1.0" encoding="UTF-8"?><actions:actionInput xmlns:actions="http://www.sap.com/adt/actions" xmlns:genericui="http://www.sap.com/adt/genericui" xmlns:adtcore="http://www.sap.com/adt/core"><genericui:modelInstance><genericui:source><adtcore:content adtcore:type="application/json" adtcore:encoding="base64">eyJmb3JtYXRWZXJzaW9uIjoiMSIsImhlYWRlciI6eyJkZXNjcmlwdGlvbiI6InBpbiIsIm9yaWdpbmFsTGFuZ3VhZ2UiOiJlbiJ9LCJnZW5lcmFsSW5mb3JtYXRpb24iOnsiZGF0YXByb3ZpZGVyIjoiWlBJTl9TRCJ9fQ==</adtcore:content></genericui:source></genericui:modelInstance></actions:actionInput>',
+      },
+    ],
+  },
+]);

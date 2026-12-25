@@ -91,6 +91,7 @@ export const OBJECT_TYPES: Readonly<Record<string, string>> = {
   ENHANCEMENT_IMPLEMENTATION: 'enhancement',
   ENHANCEMENT_SPOT: 'enhancement',
   FORM: 'text',
+  ADOBE_FORM: 'text',
   STYLE: 'text',
   STANDARD_TEXT: 'text',
   LONG_TEXT: 'text',

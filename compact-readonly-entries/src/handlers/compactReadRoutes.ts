@@ -24,6 +24,7 @@ import {
   type ToolArgs,
 } from '@mcp-abap-adt/lib/handlers';
 import {
+  handleGetAdobeForm,
   handleGetApplicationLog,
   handleGetBehaviorDefinition,
   handleGetBehaviorImplementation,
@@ -236,6 +237,7 @@ const route = {
   PROGRAM: defineTool(D.GetProgram, handleGetProgram),
   INCLUDE: defineTool(D.GetInclude, handleGetIncludePart),
   TYPE_GROUP: defineTool(D.GetTypeGroup, handleGetTypeGroupPart),
+  ADOBE_FORM: defineTool(D.GetAdobeForm, handleGetAdobeForm),
   INTERFACE: defineTool(D.GetInterface, handleGetInterface),
   FUNCTION_GROUP: defineTool(D.GetFunctionGroup, handleGetFunctionGroup),
   ENHANCEMENT_IMPLEMENTATION: {
@@ -325,6 +327,14 @@ export const typeGroupPartRoute = (
   call: (context, args) => route.TYPE_GROUP.call(context, { ...args, part }),
 });
 
+/** An Adobe form's read of `part`: GetAdobeForm's, with the part fixed — with the tool it calls. */
+export const adobeFormPartRoute = (
+  part: 'source' | 'metadata' | 'layout' | 'schema',
+): CompactRoute => ({
+  toolDefinition: route.ADOBE_FORM.toolDefinition,
+  call: (context, args) => route.ADOBE_FORM.call(context, { ...args, part }),
+});
+
 /** An include's main programs (`part: 'main_programs'`): GetMainPrograms' entry. */
 export const mainProgramsRoute: CompactRoute = defineTool(
   D.GetMainPrograms,
@@ -387,6 +397,7 @@ export const compactSourceEntries = {
   PROGRAM: route.PROGRAM,
   INCLUDE: includePartRoute('source'),
   TYPE_GROUP: typeGroupPartRoute('source'),
+  ADOBE_FORM: adobeFormPartRoute('source'),
   INTERFACE: route.INTERFACE,
   FUNCTION_GROUP: route.FUNCTION_GROUP,
   ENHANCEMENT_IMPLEMENTATION: route.ENHANCEMENT_IMPLEMENTATION,
@@ -431,6 +442,7 @@ export const compactSourceRoutes = {
   PROGRAM: route.PROGRAM.call,
   INCLUDE: route.INCLUDE.call,
   TYPE_GROUP: route.TYPE_GROUP.call,
+  ADOBE_FORM: route.ADOBE_FORM.call,
   INTERFACE: route.INTERFACE.call,
   FUNCTION_GROUP: route.FUNCTION_GROUP.call,
   ENHANCEMENT_IMPLEMENTATION: route.ENHANCEMENT_IMPLEMENTATION.call,
@@ -495,6 +507,7 @@ export const compactReadRouterMap: ReadonlyRouterMap = frozenRouterMap({
   PROGRAM: { get: compactSourceEntries.PROGRAM.call },
   INCLUDE: { get: compactSourceEntries.INCLUDE.call },
   TYPE_GROUP: { get: compactSourceEntries.TYPE_GROUP.call },
+  ADOBE_FORM: { get: compactSourceEntries.ADOBE_FORM.call },
   INTERFACE: { get: compactSourceEntries.INTERFACE.call },
   FUNCTION_GROUP: { get: compactSourceEntries.FUNCTION_GROUP.call },
   ENHANCEMENT_IMPLEMENTATION: { get: route.ENHANCEMENT_IMPLEMENTATION.call },

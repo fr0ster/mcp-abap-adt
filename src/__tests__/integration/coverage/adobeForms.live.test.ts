@@ -17,6 +17,14 @@
  * source under the run's name, CreateServiceDefinition), the latter
  * activated by ActivateAdobeForm, each read back; DeleteAdobeForm. The
  * configured form and its provider are only read.
+ *
+ * The compact cycle, on a third form of the run: HandlerValidate admits the
+ * free name, HandlerCreate creates it (the create request alone), and under
+ * one HandlerLock HandlerUpdate writes the metadata as HandlerGet read it
+ * back, the configured form's layout and its data provider, in that order;
+ * the unlock, HandlerActivate, HandlerGet reads the active layout (what was
+ * sent), the source naming the provider, the metadata and the schema;
+ * HandlerDelete under a second lock.
  */
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -36,12 +44,16 @@ import {
 } from '../helpers/live';
 import { skipRunningTest } from '../helpers/runningTest';
 import {
+  holdLock,
+  lockReleased,
   member,
   onRequest,
   ownPackage,
   payloadOf,
+  releaseHeldLocks,
   request,
   succeeded,
+  unlockSending,
 } from './ownObjects';
 
 /** The form the configuration names; `undefined` when none. */
@@ -136,6 +148,8 @@ const FORM = `ZMCP_AFP_${SUFFIX}`;
 const PROVIDER = `ZMCP_AFP_SD_${SUFFIX}`;
 /** A second form of the run: a data provider and no layout. */
 const BARE = `ZMCP_AFP_${randomBytes(3).toString('hex').toUpperCase()}`;
+/** A third form of the run: the compact tools' cycle. */
+const COMPACT = `ZMCP_AFP_${randomBytes(3).toString('hex').toUpperCase()}`;
 
 /** The data provider a source names. */
 function providerOf(source: string): unknown {
@@ -188,6 +202,7 @@ async function confirmedCreate(
 
 liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
   after(async () => {
+    await releaseHeldLocks();
     await deleteRecorded();
   });
 
@@ -450,5 +465,233 @@ liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
     );
     assert.equal(activated.isError, true, activated.text);
     assert.ok(activated.text.includes('Please upload layout'), activated.text);
+  });
+
+  it('HandlerValidate, HandlerCreate, HandlerLock, HandlerUpdate (metadata, layout, source), HandlerActivate, HandlerGet, HandlerDelete', async () => {
+    const reference = formName();
+    if (reference === undefined) {
+      skipRunningTest(NOT_SET);
+      return;
+    }
+    // The configured form's data provider and layout, read only (set-up).
+    const referenceRead = await livePrepare('GetAdobeForm', {
+      adobe_form_name: reference,
+    });
+    const referenceProvider = providerOf(
+      textOf(
+        'reference source',
+        succeeded('GetAdobeForm reference source', referenceRead),
+        'source',
+      ),
+    );
+    assert.equal(typeof referenceProvider, 'string');
+    const layout = textOf(
+      'reference layout',
+      succeeded(
+        'GetAdobeForm reference layout',
+        await livePrepare('GetAdobeForm', {
+          adobe_form_name: reference,
+          part: 'layout',
+          version: 'active',
+        }),
+      ),
+      'layout',
+    );
+
+    // SAP refuses a form's validation without a description (400
+    // "The description is missing", measured 2026-12-25).
+    const validated = await liveCall('HandlerValidate', {
+      object_type: 'ADOBE_FORM',
+      object_name: COMPACT,
+      package_name: ownPackage(),
+      description: 'MCP Adobe form compact case',
+    });
+    assert.equal(
+      member(
+        payloadOf(succeeded('HandlerValidate ADOBE_FORM', validated)),
+        'admissible',
+      ),
+      true,
+      validated.text,
+    );
+    await expectNameFree({
+      tool: 'GetAdobeForm',
+      args: { adobe_form_name: COMPACT, part: 'metadata' },
+    });
+    const created = await liveCall('HandlerCreate', {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: COMPACT,
+      package_name: ownPackage(),
+      description: 'MCP Adobe form compact case',
+      transport_request: request(),
+    });
+    if (
+      await confirmedCreate(created, {
+        tool: 'GetAdobeForm',
+        args: { adobe_form_name: COMPACT, part: 'metadata' },
+      })
+    ) {
+      recordCreated('DeleteAdobeForm', {
+        adobe_form_name: COMPACT,
+        ...onRequest(),
+      });
+    }
+    succeeded('HandlerCreate ADOBE_FORM', created);
+
+    const locked = await liveCall('HandlerLock', {
+      object_type: 'ADOBE_FORM',
+      object_name: COMPACT,
+    });
+    const handle = member(
+      payloadOf(succeeded('HandlerLock ADOBE_FORM', locked)),
+      'lock_handle',
+    );
+    assert.equal(typeof handle, 'string', locked.text);
+    if (typeof handle === 'string') {
+      holdLock({
+        object_type: 'ADOBE_FORM',
+        object_name: COMPACT,
+        lock_handle: handle,
+      });
+    }
+    // Metadata as read back, then the layout, then the data provider.
+    const metadataRead = await liveCall('HandlerGet', {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: COMPACT,
+      part: 'metadata',
+      version: 'inactive',
+    });
+    const metadata = textOf(
+      'metadata read back',
+      succeeded('HandlerGet ADOBE_FORM metadata', metadataRead),
+      'metadata',
+    );
+    const metadataWritten = await liveCall('HandlerUpdate', {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: COMPACT,
+      part: 'metadata',
+      source_code: metadata,
+      lock_handle: handle,
+      transport_request: request(),
+    });
+    succeeded('HandlerUpdate ADOBE_FORM metadata', metadataWritten);
+    const layoutWritten = await liveCall('HandlerUpdate', {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: COMPACT,
+      part: 'layout',
+      layout,
+      lock_handle: handle,
+      transport_request: request(),
+    });
+    succeeded('HandlerUpdate ADOBE_FORM layout', layoutWritten);
+    const sourceWritten = await liveCall('HandlerUpdate', {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: COMPACT,
+      part: 'source',
+      data_provider: String(referenceProvider),
+      lock_handle: handle,
+      transport_request: request(),
+    });
+    succeeded('HandlerUpdate ADOBE_FORM source', sourceWritten);
+    unlockSending(String(handle));
+    const unlocked = succeeded(
+      'HandlerLock unlock ADOBE_FORM',
+      await livePrepare('HandlerLock', {
+        action: 'unlock',
+        object_type: 'ADOBE_FORM',
+        object_name: COMPACT,
+        lock_handle: handle,
+      }),
+    );
+    if (unlocked.isError !== true) lockReleased(String(handle));
+
+    const activated = await liveCall('HandlerActivate', {
+      object_type: 'ADOBE_FORM',
+      object_name: COMPACT,
+    });
+    succeeded('HandlerActivate ADOBE_FORM', activated);
+    const activeLayout = await liveCall('HandlerGet', {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: COMPACT,
+      part: 'layout',
+      version: 'active',
+    });
+    assert.equal(
+      textOf(
+        'active layout',
+        succeeded('HandlerGet ADOBE_FORM layout', activeLayout),
+        'layout',
+      ),
+      layout,
+    );
+    const activeSource = await liveCall('HandlerGet', {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: COMPACT,
+      part: 'source',
+    });
+    const source = textOf(
+      'active source',
+      succeeded('HandlerGet ADOBE_FORM source', activeSource),
+      'source',
+    );
+    assert.equal(providerOf(source), referenceProvider, source);
+    const schema = await liveCall('HandlerGet', {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: COMPACT,
+      part: 'schema',
+    });
+    assert.ok(
+      textOf(
+        'schema',
+        succeeded('HandlerGet ADOBE_FORM schema', schema),
+        'schema',
+      ).includes('schema'),
+      schema.text,
+    );
+
+    const relocked = payloadOf(
+      succeeded(
+        'HandlerLock before the delete',
+        await livePrepare('HandlerLock', {
+          object_type: 'ADOBE_FORM',
+          object_name: COMPACT,
+        }),
+      ),
+    );
+    const deleteHandle = member(relocked, 'lock_handle');
+    if (typeof deleteHandle === 'string') {
+      holdLock({
+        object_type: 'ADOBE_FORM',
+        object_name: COMPACT,
+        lock_handle: deleteHandle,
+      });
+    }
+    const deleted = await liveCall('HandlerDelete', {
+      object_type: 'ADOBE_FORM',
+      adobe_form_name: COMPACT,
+      lock_handle: deleteHandle,
+      transport_request: request(),
+    });
+    succeeded('HandlerDelete ADOBE_FORM', deleted);
+    await expectAbsent({
+      tool: 'HandlerGet',
+      args: {
+        object_type: 'ADOBE_FORM',
+        adobe_form_name: COMPACT,
+        part: 'metadata',
+      },
+    });
+    forgetCreated('DeleteAdobeForm', {
+      adobe_form_name: COMPACT,
+      ...onRequest(),
+    });
+    unlockSending(String(deleteHandle));
+    const freed = await livePrepare('HandlerLock', {
+      action: 'unlock',
+      object_type: 'ADOBE_FORM',
+      object_name: COMPACT,
+      lock_handle: deleteHandle,
+    });
+    if (freed.isError !== true) lockReleased(String(deleteHandle));
   });
 });

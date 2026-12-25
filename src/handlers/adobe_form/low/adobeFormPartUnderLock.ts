@@ -12,8 +12,9 @@
  *   read back: the call fails naming the layout when SAP did not keep it
  *   (an upload after a source write answers `200` and writes nothing,
  *   measured);
- * - `source`: the whole JSON, sent as given; the call fails when SAP's echo
- *   does not name the data provider the JSON named.
+ * - `source`: the data provider, set in the inactive source read under the
+ *   write's ETag guard; the call fails when the source read back does not
+ *   name it (`writeDataProvider`).
  */
 
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
@@ -25,30 +26,36 @@ import {
   type AdobeFormWindowReading,
   type AdobeFormWriter,
   adobeFormWriter,
-  dataProviderOf,
   uploadLayoutChecked,
-  writeSourceChecked,
+  writeDataProvider,
 } from '../adobeFormWindow';
 
-/** The parts of a form written under the caller's lock. */
-export const ADOBE_FORM_LOCKED_PARTS = [
-  'source',
-  'metadata',
-  'layout',
-] as const;
+export {
+  ADOBE_FORM_LOCKED_PARTS,
+  type AdobeFormLockedPart,
+} from '../adobeFormFields';
 
-/** A part of {@link ADOBE_FORM_LOCKED_PARTS}. */
-export type AdobeFormLockedPart = (typeof ADOBE_FORM_LOCKED_PARTS)[number];
-
-/** One write under the caller's lock. */
-export interface AdobeFormPartWrite {
+/** What every write under the caller's lock names. */
+interface AdobeFormLockedWrite {
   readonly adobeFormName: string;
-  readonly part: AdobeFormLockedPart;
-  /** The whole document of the part: the JSON, the metadata or the XDP. */
-  readonly content: string;
   readonly lockHandle: string;
   readonly transportRequest?: string | undefined;
 }
+
+/** One write under the caller's lock: a document, or the data provider. */
+export type AdobeFormPartWrite = AdobeFormLockedWrite &
+  (
+    | {
+        readonly part: 'metadata' | 'layout';
+        /** The whole document of the part: the metadata or the XDP. */
+        readonly content: string;
+      }
+    | {
+        readonly part: 'source';
+        /** The service definition the source is to name. */
+        readonly dataProvider: string;
+      }
+  );
 
 /** The write of `write.part` under `write.lockHandle`, checked as above. */
 export async function writeAdobeFormPart(
@@ -81,14 +88,12 @@ export async function writeAdobeFormPart(
         write.lockHandle,
       );
     case 'source':
-      return writeSourceChecked(
+      // SAP stores the name upper case (the read-back names it so).
+      return writeDataProvider(
         context,
         form,
         target,
-        {
-          source: write.content,
-          dataProvider: dataProviderOf(write.content),
-        },
+        write.dataProvider.toUpperCase(),
         write.lockHandle,
       );
   }

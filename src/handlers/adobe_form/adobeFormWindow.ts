@@ -249,41 +249,11 @@ export async function writeAdobeFormUnderLock(
   }
 
   if (change.dataProvider !== undefined) {
-    const provider = change.dataProvider;
-    // Read again after the upload, not reused from it: the upload changes
-    // the inactive version, so the write needs the ETag it holds now.
-    const read = await atStep('read source', () =>
-      form.read(identity, 'inactive', { analyse: analyseException }),
-    )();
-    if (!read.ok) return read;
-    const answered = read.getResult().value;
-    const etag = etagOf(answered);
-    if (etag === undefined || etag === '') {
-      return refusal(
-        'read source',
-        `The source read of ${target.adobeFormName} answered no ETag to guard the write; the data provider was not written`,
-      );
-    }
-    const document = sourceObject(rawOf(answered));
-    if (document === undefined) {
-      return refusal(
-        'read source',
-        `The source of ${target.adobeFormName} is no JSON object; the data provider was not written`,
-      );
-    }
-    const general = document.generalInformation;
-    const source = JSON.stringify({
-      ...document,
-      generalInformation: {
-        ...(general !== undefined && isJsonObject(general) ? general : {}),
-        dataprovider: provider,
-      },
-    });
-    const written = await writeSourceChecked(
+    const written = await writeDataProvider(
       context,
       form,
       target,
-      { source, dataProvider: provider, ifMatch: etag },
+      change.dataProvider,
       lockHandle,
     );
     if (!written.ok) return written;
@@ -293,6 +263,59 @@ export async function writeAdobeFormUnderLock(
   // SAP's answer to the window's last write (the metadata read when it
   // wrote nothing).
   return succeeded(last, 'adobeFormWindow');
+}
+
+/**
+ * The data provider written under `lockHandle`: the inactive source read
+ * (its ETag guards the write), its `generalInformation.dataprovider` set to
+ * `provider`, the whole JSON written back and checked
+ * ({@link writeSourceChecked}). Answers the write's own answer.
+ */
+export async function writeDataProvider(
+  context: HandlerContext,
+  form: AdobeFormWriter,
+  target: AdobeFormTarget,
+  provider: string,
+  lockHandle: string,
+): Promise<StepResponse<AdtReading<string>>> {
+  // Read now, not reused from an earlier read: an upload changes the
+  // inactive version, so the write needs the ETag it holds now.
+  const read = await atStep('read source', () =>
+    form.read({ adobeFormName: target.adobeFormName }, 'inactive', {
+      analyse: analyseException,
+    }),
+  )();
+  if (!read.ok) return read;
+  const answered = read.getResult().value;
+  const etag = etagOf(answered);
+  if (etag === undefined || etag === '') {
+    return refusal(
+      'read source',
+      `The source read of ${target.adobeFormName} answered no ETag to guard the write; the data provider was not written`,
+    );
+  }
+  const document = sourceObject(rawOf(answered));
+  if (document === undefined) {
+    return refusal(
+      'read source',
+      `The source of ${target.adobeFormName} is no JSON object; the data provider was not written`,
+    );
+  }
+  const general = document.generalInformation;
+  const source = JSON.stringify({
+    ...document,
+    generalInformation: {
+      ...(general !== undefined && isJsonObject(general) ? general : {}),
+      dataprovider: provider,
+    },
+  });
+  return writeSourceChecked(
+    context,
+    form,
+    target,
+    { source, dataProvider: provider, ifMatch: etag },
+    lockHandle,
+  );
 }
 
 /**

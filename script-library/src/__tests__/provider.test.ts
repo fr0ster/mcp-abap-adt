@@ -108,7 +108,7 @@ describe('the script library: what a view serves', () => {
       assert.deepEqual(
         empty.instructionLines?.(setKind, { scriptRuns: true }),
         [
-          `FindScript, where served, lists every ready script of the library whole — what each does and returns, its args with their types and modes —, else \`ListResources\` with query \`library\`: run one with ${run} by its script_uri with those args.`,
+          `FindScript, where served, finds the ready scripts of the library by the words of the task, best first — what each does and its args with their types and modes, a script's name alone answering it whole —, else \`ListResources\` with query \`library\`: run one with ${run} by its script_uri with those args.`,
         ],
       );
       // The shipped library holds the analysis chain: its line names it.

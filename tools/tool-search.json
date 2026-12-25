@@ -6051,6 +6051,6 @@
       "impact of a change",
       "analysis"
     ],
-    "semantic": "List every ready script with what it does, its args and what it returns, before writing a script of your own."
+    "semantic": "Find the ready scripts for the words of a task, best first, each with what it does and its args, before writing a script of your own."
   }
 }

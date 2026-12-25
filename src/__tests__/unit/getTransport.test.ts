@@ -3,17 +3,19 @@
  * `getRequest().readObjects()` (#235): the real client over a connection
  * double, so the request on the wire is the member's. The document says
  * which was read (`tm:root/@tm:object_type`, `T` a task): `kind`. Terse
- * answers what the model acts on — a request's header and its tasks as rows,
- * no objects; a task's header, its parent's and its objects as rows of type,
+ * answers what the model acts on — a request's header, its tasks as rows
+ * and the objects it holds itself, on no task; a task's header, its parent's and its objects as rows of type,
  * name and position — full the whole parse, raw the document.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import type { HandlerContext } from '../../handlers/interfaces';
 import {
   handleGetTransport,
   NOT_THE_TRANSPORT_ASKED,
+  taskObjectsNote,
 } from '../../handlers/transport/readonly/handleGetTransport';
 import { assertMatchObject } from '../helpers/assertions';
 import {
@@ -41,6 +43,26 @@ const REQUEST = `<?xml version="1.0" encoding="utf-8"?>
   </tm:request>
 </tm:root>`;
 
+/**
+ * A request that holds its objects itself, on no task, as a released or a
+ * gCTS request's document does (its shape as read on premise, 2026-12-25;
+ * names made up), beside one task of its own and the aggregate.
+ */
+const REQUEST_OWN_OBJECTS = `<?xml version="1.0" encoding="utf-8"?>
+<tm:root xmlns:tm="http://www.sap.com/cts/adt/tm" tm:object_type="R">
+  <tm:request tm:number="TRLK900010" tm:desc="Own objects" tm:type="T" tm:status="R" tm:owner="DEVELOPER" tm:target="QAS">
+    <tm:task tm:number="TRLK900011" tm:parent="TRLK900010" tm:desc="A task" tm:owner="DEVELOPER">
+      <tm:abap_object tm:pgmid="R3TR" tm:type="CLAS" tm:name="ZCL_IN_TASK" tm:position="000001"/>
+    </tm:task>
+    <tm:abap_object tm:pgmid="R3TR" tm:type="PROG" tm:name="ZP_OWN" tm:position="000001"/>
+    <tm:abap_object tm:pgmid="R3TR" tm:type="DEVC" tm:name="ZDEMO" tm:position="000002"/>
+    <tm:abap_object tm:pgmid="R3TR" tm:position="000003"/>
+    <tm:all_objects>
+      <tm:abap_object tm:pgmid="R3TR" tm:type="CLAS" tm:name="ZCL_IN_TASK" tm:position="000001"/>
+    </tm:all_objects>
+  </tm:request>
+</tm:root>`;
+
 type Sent = { url?: string; method?: string; headers?: Record<string, string> };
 
 function connectionAnswering(data: string) {
@@ -55,6 +77,33 @@ function connectionAnswering(data: string) {
 }
 
 const payloadOf = (result: any) => JSON.parse(result.content[0].text);
+
+/** A request's terse answer, as the model reads it: JSON from outside the type system. */
+interface RequestPayload {
+  readonly kind: string;
+  readonly tasks?: readonly { number: string; object_count: number }[];
+  readonly task_count: number;
+  readonly objects?: readonly Record<string, string>[];
+  readonly incomplete_objects?: readonly Record<string, string>[];
+  readonly object_count: number;
+  readonly task_objects?: string;
+}
+
+/** `GetTransport` over a connection answering `document`, its terse answer parsed. */
+async function requestPayload(
+  document: string,
+  args: Parameters<typeof handleGetTransport>[1],
+): Promise<RequestPayload> {
+  const { connection } = connectionAnswering(document);
+  const context: HandlerContext = { connection, logger: undefined };
+  const result = await handleGetTransport(context, args);
+  const [first] = result.content;
+  if (first === undefined || first.type !== 'text') {
+    throw new Error('expected a text answer');
+  }
+  const payload: RequestPayload = JSON.parse(first.text);
+  return payload;
+}
 
 describe('GetTransport', () => {
   it("sends readObjects' one request for the number given", async () => {
@@ -73,7 +122,7 @@ describe('GetTransport', () => {
     );
   });
 
-  it("terse, request: kind 'request', the header and the tasks as rows, no objects", async () => {
+  it("terse, request: kind 'request', the header and the tasks as rows, no object of its own, and where its tasks' objects are", async () => {
     const { connection } = connectionAnswering(RECORDED_REQUEST);
     const payload = payloadOf(
       await handleGetTransport({ connection, logger: undefined } as any, {
@@ -102,6 +151,8 @@ describe('GetTransport', () => {
         },
       ],
       task_count: 1,
+      object_count: 0,
+      task_objects: taskObjectsNote(1),
     });
   });
 
@@ -120,6 +171,35 @@ describe('GetTransport', () => {
     });
     assert.equal(payload.objects, undefined);
     assert.equal(payload.tasks[0].number, 'TRLK900002');
+  });
+
+  it("terse, request: the objects it holds itself, on no task, as rows; its tasks' and the aggregate are not among them, and it says where those are", async () => {
+    const payload = await requestPayload(REQUEST_OWN_OBJECTS, {
+      transport_number: 'TRLK900010',
+    });
+    assert.equal(payload.kind, 'request');
+    assert.deepStrictEqual(payload.objects, [
+      { pgmid: 'R3TR', type: 'PROG', name: 'ZP_OWN', position: '000001' },
+      { pgmid: 'R3TR', type: 'DEVC', name: 'ZDEMO', position: '000002' },
+    ]);
+    assert.deepStrictEqual(payload.incomplete_objects, [
+      { pgmid: 'R3TR', position: '000003' },
+    ]);
+    assert.equal(payload.object_count, 3);
+    assert.equal(payload.tasks?.[0]?.number, 'TRLK900011');
+    assert.equal(payload.tasks?.[0]?.object_count, 1);
+    assert.equal(payload.task_count, 1);
+    assert.equal(payload.task_objects, taskObjectsNote(1));
+  });
+
+  it('terse, request: include_objects false leaves its own object rows out, still counting them', async () => {
+    const payload = await requestPayload(REQUEST_OWN_OBJECTS, {
+      transport_number: 'TRLK900010',
+      include_objects: false,
+    });
+    assert.equal(payload.objects, undefined);
+    assert.equal(payload.incomplete_objects, undefined);
+    assert.equal(payload.object_count, 3);
   });
 
   it('terse, request: include_tasks false leaves the task rows out, still counting them', async () => {

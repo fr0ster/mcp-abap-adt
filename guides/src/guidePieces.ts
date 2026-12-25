@@ -350,9 +350,16 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         head: "# SAPscript texts\n\nSAPscript texts — forms (SE71; ID DEF for the definition and TXT for the texts), styles (SE72), standard\ntexts (SO10, object TEXT, ID ST) and the long texts of documents — are rows of STXH, their lines\ncompressed in STXL. `GetLongText` selects them by kind (FORM, STYLE, STANDARD_TEXT, each with its own\ntext object; LONG_TEXT any other, given as object) or by object alone, name or a pattern with *, ID and\nlanguage, and answers each text's header and lines; a text it cannot decode is named first, with its key\nand the reason.\n\nThe language is SAP's one-character key as stored: the keys are of either case.\n\nPitfalls: a text with no rows is named unread; an empty answer means nothing matched the selection.\n",
         extras: [
           {
-            text: 'Adobe forms (SFPF/5F, on premise): `GetAdobeForm` reads one part per call — `source` (the\nform\'s JSON; `generalInformation.dataprovider` names its data provider), `metadata` (the ADT object\ndocument), `layout` (the XDP) or `schema` (the XSD of the data provider: an unqualified `schema`\nwhose `Form` element holds the provider\'s leading entity) — of the `active` (default) or\n`inactive` version. SAP refuses `inactive` on a form with no inactive version: the layout read\nanswers 422 "The model could not be retrieved from the database". A classic SFP form, its interface\nand its layout are not read or written by any tool: they are changed in SFP.',
+            text: 'Adobe forms (SFPF/5F, on premise): `GetAdobeForm` reads one part per call — `source` (the\nform\'s JSON; `generalInformation.dataprovider` names its data provider), `metadata` (the ADT object\ndocument), `layout` (the XDP) or `schema` (the XSD of the data provider: an unqualified `schema`\nwhose `Form` element holds the provider\'s leading entity) — of the `active` (default) or\n`inactive` version. SAP refuses `inactive` on a form with no inactive version: the layout read\nanswers 422 "The model could not be retrieved from the database". Of a classic SFP form (no data\nprovider) the `source` names its description, the `metadata` its package (`packageRef`) and\nthe `layout` is its XDP; its `schema` is refused, and no tool reads its interface or its context\nor writes it: those are changed in SFP.',
             needs: [
               { kind: 'tool', name: '`GetAdobeForm`', tool: 'GetAdobeForm' },
+            ],
+          },
+          {
+            text: "Who prints a form: a print program names the form to `FP_FUNCTION_MODULE_NAME`, gets the name of\nthe form's generated function module (`/1BCDWB/SM…`) back at run time and calls it through that\nvariable, so the where-used list names no caller of the form, and the repository search finds no\ngenerated module to ask it for.\n`SearchSource` for the form's name in its package finds the literal or constant each print program\nnames it by, and the call follows a few lines below.",
+            needs: [
+              { kind: 'tool', name: '`GetAdobeForm`', tool: 'GetAdobeForm' },
+              { kind: 'tool', name: '`SearchSource`', tool: 'SearchSource' },
             ],
           },
           {
@@ -453,7 +460,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Transport requests and tasks: create, read, add and move objects.',
         group: 'transport',
-        head: "# Transports\n\nChanges are recorded in a transport request, inside a task of the user. List the user's transports\nbefore you create one: reuse an open request of the task at hand.\n\nA write names its transport request; objects can be added, removed or moved between tasks later.\nSort and compress a task to merge its duplicate entries.\n\nRead a transport's objects and its action log to see what it holds and what happened to it.\n\nPitfalls: a local object ($TMP) takes no transport.\n",
+        head: "# Transports\n\nChanges are recorded in a transport request, inside a task of the user. List the user's transports\nbefore you create one: reuse an open request of the task at hand.\n\nA write names its transport request; objects can be added, removed or moved between tasks later.\nSort and compress a task to merge its duplicate entries.\n\nRead a transport's objects and its action log to see what it holds and what happened to it. A\nrequest's header, its tasks and the objects it holds itself (a released or a gCTS request holds\nthem on no task) are one read at the default detail; medium and full are the whole document's\nparse, many times larger. A task's objects come with the task, read by its number.\n\nPitfalls: a local object ($TMP) takes no transport.\n",
         extras: [],
         entries: [
           { tool: 'ListTransports' },
@@ -475,7 +482,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Find objects by name or source text, and where an object is used.',
         group: 'search',
-        head: "# Search and where-used\n\nFind objects by name (wildcards allowed). Use an object's lists and outline to see the names\nand lines of its units, then read the unit you need by name. Search the ABAP source of packages\nwhen you do not know which object, include or unit holds the text.\n\nWhere-used lists the objects that use an object: read it before you change a signature or delete.\n\nVersions: read an object's versions, then one version's source or the diff of two. A data element,\na domain, a package, a view, a message class, text elements and a class enhancement have no\nhistory the version tools read: see the version-history workaround.\n\nPitfalls: a source search covers the packages it is given and, unless told not to, their\nsubpackages; where-used lists static uses, not a name a program holds in a variable.\n",
+        head: "# Search and where-used\n\nFind objects by name (wildcards allowed). Use an object's lists and outline to see the names\nand lines of its units, then read the unit you need by name. Search the ABAP source of packages\nwhen you do not know which object, include or unit holds the text.\n\nWhere-used lists the objects that use an object: read it before you change a signature or delete.\nWho uses one object, with the line of each use: `GetWhereUsed` at `detail: 'full'` gives each\nusage an `object_identifier`; then `GetWhereUsed` with `object_identifiers` alone answers the\nusers' lines — two calls, no script.\n\nVersions: read an object's versions, then one version's source or the diff of two. A data element,\na domain, a package, a view, a message class, text elements and a class enhancement have no\nhistory the version tools read: see the version-history workaround.\n\nPitfalls: a source search covers the packages it is given and, unless told not to, their\nsubpackages; where-used lists static uses, not a name a program holds in a variable.\n",
         extras: [],
         entries: [
           { tool: 'SearchObject' },
@@ -1415,7 +1422,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         name: 'analysis-explain-development',
         profile: 'analysis',
         title: 'Explain a development',
-        task: 'Explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its implementations, an enhancement (a source code plug-in or a class enhancement), a CDS view, a RAP application or an OData service. Say who uses it, what it reads and writes, its flow and what it calls; of a service, its entities, the views and the behavior behind them, the code that implements it and its URL. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; whether that is active is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which the enhancement tools do not list and which is read by its name.',
+        task: 'Explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its implementations, an enhancement (a source code plug-in or a class enhancement), a CDS view, a RAP application or an OData service. Say who uses it, what it reads and writes, its flow and what it calls; of a service, its entities, the views and the behavior behind them, the code that implements it and its URL. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; whether that is active is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which the enhancement tools do not list and which is read by its name. An Adobe form is read on premise: its description, package and layout; who prints it is found by its name in the source of its package, as each print program names it to FP_FUNCTION_MODULE_NAME.',
         arguments: [
           {
             name: 'object',
@@ -1441,6 +1448,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetInclude' },
           { tool: 'GetMainPrograms' },
           { tool: 'GetTypeGroup' },
+          { tool: 'GetAdobeForm' },
           { tool: 'GetAbapKeywordDocumentation', beside: true },
           { tool: 'GetTextElements' },
           { tool: 'GetLongText' },
@@ -8179,13 +8187,30 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         head: "# SAPscript texts\n\nSAPscript texts are rows of STXH, their lines compressed in STXL. `HandlerGet` reads them by\nobject type: `FORM` a form (SE71; text_id DEF its definition, TXT its texts), `STYLE` a style (SE72),\n`STANDARD_TEXT` a standard text (SO10, text object TEXT; text_id ST, or every ID when not given), and\n`LONG_TEXT` the long text of any other text object, given as text_object. Each takes text_name (a\npattern with *), text_id and text_language, and answers each text's header and lines; a text it cannot\ndecode is named first, with its key and the reason.\n\nThe language is SAP's one-character key as stored: the keys are of either case.\n\nPitfalls: a text with no rows is named unread; an empty answer means nothing matched the selection.\n",
         extras: [
           {
-            text: 'Adobe forms (`ADOBE_FORM`, SFPF/5F, on premise): `HandlerGet` reads one `part` per call — `source`\n(the form\'s JSON; `generalInformation.dataprovider` names its data provider), `metadata` (the ADT\nobject document), `layout` (the XDP) or `schema` (the XSD of the data provider: an unqualified\n`schema` whose `Form` element holds the provider\'s leading entity) — of the `version` `active`\n(default) or `inactive`. SAP refuses `inactive` on a form with no inactive version: the layout\nread answers 422 "The model could not be retrieved from the database". A classic SFP form, its\ninterface and its layout are not read or written by any tool: they are changed in SFP.',
+            text: 'Adobe forms (`ADOBE_FORM`, SFPF/5F, on premise): `HandlerGet` reads one `part` per call — `source`\n(the form\'s JSON; `generalInformation.dataprovider` names its data provider), `metadata` (the ADT\nobject document), `layout` (the XDP) or `schema` (the XSD of the data provider: an unqualified\n`schema` whose `Form` element holds the provider\'s leading entity) — of the `version` `active`\n(default) or `inactive`. SAP refuses `inactive` on a form with no inactive version: the layout\nread answers 422 "The model could not be retrieved from the database". Of a classic SFP form (no\ndata provider) the `source` names its description, the `metadata` its package (`packageRef`)\nand the `layout` is its XDP; its `schema` is refused, and no tool reads its interface or its\ncontext or writes it: those are changed in SFP.',
             needs: [
               {
                 kind: 'tool',
                 name: '`HandlerGet` `ADOBE_FORM`',
                 tool: 'HandlerGet',
                 value: 'ADOBE_FORM',
+              },
+            ],
+          },
+          {
+            text: "Who prints a form: a print program names the form to `FP_FUNCTION_MODULE_NAME`, gets the name of\nthe form's generated function module (`/1BCDWB/SM…`) back at run time and calls it through that\nvariable, so `where_used` names no caller of the form, and the repository search finds no\ngenerated module to ask it for.\n`search_source` for the form's name in its package finds the literal or constant each print\nprogram names it by, and the call follows a few lines below.",
+            needs: [
+              {
+                kind: 'tool',
+                name: '`HandlerGet` `ADOBE_FORM`',
+                tool: 'HandlerGet',
+                value: 'ADOBE_FORM',
+              },
+              {
+                kind: 'tool',
+                name: '`HandlerSystem` `search_source`',
+                tool: 'HandlerSystem',
+                value: 'search_source',
               },
             ],
           },
@@ -8389,7 +8414,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Transport requests and tasks: create, read, add and move objects.',
         group: 'transport',
-        head: "# Transports\n\nChanges are recorded in a transport request, inside a task of the user. List the user's transports\nbefore you create one: reuse an open request of the task at hand. A write names its transport\nrequest.\n\nRead a transport's objects with the read of object type `TRANSPORT`, and its part `action_log` to\nsee what happened to it. One tool writes transports, by `action`: requests and tasks\ncreated, objects added to a task, removed from it or moved to another, a task sorted and its\nduplicate entries merged.\n\nPitfalls: a local object ($TMP) takes no transport.\n",
+        head: "# Transports\n\nChanges are recorded in a transport request, inside a task of the user. List the user's transports\nbefore you create one: reuse an open request of the task at hand. A write names its transport\nrequest.\n\nRead a transport's objects with the read of object type `TRANSPORT`, and its part `action_log` to\nsee what happened to it; its part `metadata` answers a request's header, its tasks and the objects\nit holds itself (a released or a gCTS request holds them on no task) in one read at the default\ndetail, while `medium` and `full` are the whole document's parse, many times larger. A task's\nobjects come with the task, read by its number. One tool\nwrites transports, by `action`: requests and tasks\ncreated, objects added to a task, removed from it or moved to another, a task sorted and its\nduplicate entries merged.\n\nPitfalls: a local object ($TMP) takes no transport.\n",
         extras: [],
         entries: [
           { tool: 'HandlerSystem', field: 'action', values: ['transports'] },
@@ -8403,7 +8428,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Find objects by name or source text, and where an object is used.',
         group: 'search',
-        head: "# Search and where-used\n\nFind objects by name (wildcards allowed), list where an object is used, or read the ABAP keyword\ndocumentation. Use the lists and outline to see the names and lines of an object's units, then read\nthe unit you need by name. Search the ABAP source of packages when you do not know which object,\ninclude or unit holds the text.\n\nPitfalls: a source search covers the packages it is given and, unless told not to, their\nsubpackages; where-used lists static uses, not a name a program holds in a variable.\n",
+        head: "# Search and where-used\n\nFind objects by name (wildcards allowed), list where an object is used, or read the ABAP keyword\ndocumentation. Use the lists and outline to see the names and lines of an object's units, then read\nthe unit you need by name. Search the ABAP source of packages when you do not know which object,\ninclude or unit holds the text. Who uses one object, with the line of each use: `HandlerSystem`\n`where_used` at `detail: 'full'` gives each usage an `object_identifier`; then `where_used`\nwith `object_identifiers` alone answers the users' lines — two calls, no script.\n\nPitfalls: a source search covers the packages it is given and, unless told not to, their\nsubpackages; where-used lists static uses, not a name a program holds in a variable.\n",
         extras: [],
         entries: [
           {
@@ -9520,7 +9545,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         name: 'analysis-explain-development',
         profile: 'analysis',
         title: 'Explain a development',
-        task: 'Explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its implementations, an enhancement (a source code plug-in or a class enhancement), a CDS view, a RAP application or an OData service. Say who uses it, what it reads and writes, its flow and what it calls; of a service, its entities, the views and the behavior behind them, the code that implements it and its URL. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; whether that is active is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which the enhancement tools do not list and which is read by its name.',
+        task: 'Explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its implementations, an enhancement (a source code plug-in or a class enhancement), a CDS view, a RAP application or an OData service. Say who uses it, what it reads and writes, its flow and what it calls; of a service, its entities, the views and the behavior behind them, the code that implements it and its URL. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; whether that is active is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which the enhancement tools do not list and which is read by its name. An Adobe form is read on premise: its description, package and layout; who prints it is found by its name in the source of its package, as each print program names it to FP_FUNCTION_MODULE_NAME.',
         arguments: [
           {
             name: 'object',
@@ -9545,6 +9570,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerGet', value: 'PROGRAM' },
           { tool: 'HandlerGet', value: 'INCLUDE' },
           { tool: 'HandlerGet', value: 'TYPE_GROUP' },
+          { tool: 'HandlerGet', value: 'ADOBE_FORM' },
           {
             tool: 'HandlerSystem',
             value: 'keyword_documentation',

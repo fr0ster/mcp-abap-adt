@@ -20,8 +20,8 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  *   answered apart, as `parent_request`.
  *
  * `detail` shapes the answer as the other transport reads do. Terse is what
- * the model acts on: a request's header and its tasks as rows, without
- * objects (a task is read by its number for them); a task's header, its
+ * the model acts on: a request's header, its tasks as rows (a task is read
+ * by its number for its objects) and the objects it holds itself; a task's header, its
  * parent's, and its objects as rows of type, name and position (the position
  * a removal names). Full is the whole parse and raw the document, for
  * debugging. `include_objects` and `include_tasks` stay, for compatibility,
@@ -65,7 +65,7 @@ import { failed } from '../../../lib/strategies/stepResponse';
 import { return_error } from '../../../lib/utils';
 import type { XmlNode } from '../../../lib/xml/node';
 
-/** A request's tasks, one entry each: what its terse answer lists. */
+/** A request's tasks, one entry each, and its own objects: what its terse answer lists. */
 const REQUEST_LISTS = {
   tasks: about(
     'for each of its tasks: its number, owner, status, description and how many objects it holds',
@@ -76,6 +76,26 @@ const REQUEST_LISTS = {
       description: task.header.description,
       object_count: task.objectCount,
     })),
+  ),
+  objects: about(
+    'for each object the request holds itself, on no task: its program ID, type, name and position',
+    entries(
+      'objects',
+      (entry: ITransportRequestItem['objects'][number]): ObjectRow => ({
+        pgmid: entry.pgmid,
+        type: entry.type,
+        name: entry.name,
+        position: entry.position,
+      }),
+      { omitEmpty: true },
+    ),
+  ),
+  incompleteEntries: about(
+    'the objects of its own SAP lists only in part, with what it gives of each',
+    entries('incompleteEntries', incompleteRow, {
+      as: 'incomplete_objects',
+      omitEmpty: true,
+    }),
   ),
 };
 
@@ -118,7 +138,7 @@ export const TOOL_DEFINITION = {
       .default(true)
       .optional()
       .describe(
-        "With detail terse: list a task's objects (default: true); their count is answered either way.",
+        "With detail terse: list a task's objects, or the objects a request holds itself (default: true); their count is answered either way.",
       ),
     include_tasks: z
       .boolean()
@@ -145,13 +165,18 @@ interface TerseOptions {
 }
 
 /**
- * A request's terse answer: its header and its tasks as rows, each with the
- * count of its objects; no object is listed.
+ * A request's terse answer: its header, its tasks as rows, each with the
+ * count of its objects (a task's objects are read by its number), and the
+ * objects the request holds itself, on no task — a released or a gCTS
+ * request holds them there, and a request whose tasks are gone answered
+ * none of them before (measured on premise, 2026-12-25).
  */
 function terseRequest(item: ITransportRequestItem, options: TerseOptions) {
   const request = item.header;
-  // Every task, one row each, written from the request's own list — none
-  // when the caller asked for their count alone.
+  const incompleteCount = (item.incompleteEntries ?? []).length;
+  const inTasks = item.tasks.reduce((sum, task) => sum + task.objectCount, 0);
+  // Every task, one row each, and every object of its own, written from the
+  // request's own lists — none when the caller asked for their count alone.
   return writeJson(
     {
       success: true,
@@ -166,10 +191,27 @@ function terseRequest(item: ITransportRequestItem, options: TerseOptions) {
         target_system: request.target,
       },
     },
-    options.includeTasks ? { tasks: item.tasks } : {},
+    {
+      ...(options.includeTasks ? { tasks: item.tasks } : {}),
+      ...(options.includeObjects
+        ? { objects: item.objects, incompleteEntries: item.incompleteEntries }
+        : {}),
+    },
     REQUEST_LISTS,
-    { task_count: item.tasks.length },
+    {
+      task_count: item.tasks.length,
+      object_count: item.objects.length + incompleteCount,
+      ...(inTasks === 0 ? {} : { task_objects: taskObjectsNote(inTasks) }),
+    },
   );
+}
+
+/**
+ * Where a request's task objects are, said by the answer itself where its
+ * tasks hold any: they are not among its own objects.
+ */
+export function taskObjectsNote(count: number): string {
+  return `Its tasks hold ${count} object${count === 1 ? '' : 's'}, not listed here: read each task by its number for them.`;
 }
 
 /** An object row of a task, written or held: pgmid, type, name and position. */

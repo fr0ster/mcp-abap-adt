@@ -727,6 +727,11 @@ describe('the MCP tool surface', () => {
   // 26.6.0: GetAdobeForm arrived (Adobe forms, SFPF/5F, on premise only:
   // the source, the metadata, the layout and the schema), in the readonly
   // group; its row was added to the fixture, nothing else moved.
+  // 26.6.0: the Adobe form writes arrived (on premise only):
+  // CreateAdobeForm, UpdateAdobeForm and DeleteAdobeForm (a data provider,
+  // a layout, each checked against what SAP kept) and ActivateAdobeForm,
+  // in the high group; their rows were added to the fixture, nothing else
+  // moved.
   it('adds tools only deliberately', () => {
     const arrived = [...read(current).keys()].filter(
       (tool) => !read(frozen).has(tool),

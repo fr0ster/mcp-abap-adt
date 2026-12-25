@@ -13,6 +13,7 @@ import * as z from 'zod';
  */
 
 import {
+  adobeFormDocuments,
   behaviorDefinitionDocuments,
   classDocuments,
   dataElementDocuments,
@@ -224,6 +225,11 @@ export function lockRequest(
           return createOnPremAdtClient(connection, logger)
             .getTypeGroup(resultsFor(typeGroupDocuments))
             .lock({ typeGroupName: objectName }, { analyse: analyseLock });
+        case 'adobe_form':
+          // An Adobe form is locked on premise only (`ADT_TYPES_ONPREM`).
+          return createOnPremAdtClient(connection, logger)
+            .getAdobeForm(resultsFor(adobeFormDocuments))
+            .lock({ adobeFormName: objectName }, { analyse: analyseLock });
         case 'table_type':
           return client
             .getTableType(resultsFor(tableTypeDocuments))

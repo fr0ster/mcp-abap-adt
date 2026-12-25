@@ -7,13 +7,42 @@
  * (`adobe_form_read`, case `read_adobe_form`), read only: nothing is locked,
  * written or deleted. Its active version is read; the source names the data
  * provider, the layout is an XDP and the schema an XSD.
+ *
+ * The write cycle, on a form and a service definition of the run's own in
+ * `$TMP` (`ownPackage`), each name read free first and recorded for cleanup
+ * only once its create is confirmed: CreateAdobeForm in the cloud language
+ * version with the configured form's data provider and layout (read only),
+ * activated; UpdateAdobeForm with a second layout on the active form, then
+ * with the run's own data provider (a copy of the configured provider's
+ * source under the run's name, CreateServiceDefinition), the latter
+ * activated by ActivateAdobeForm, each read back; DeleteAdobeForm. The
+ * configured form and its provider are only read.
  */
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { randomBytes } from 'node:crypto';
+import { after, it } from 'node:test';
 import { getTestCase } from '../helpers/configHelpers';
-import { type LiveAnswer, liveCall, liveSuite } from '../helpers/live';
+import {
+  deleteRecorded,
+  expectAbsent,
+  expectNameFree,
+  forgetCreated,
+  isNotFound,
+  type LiveAnswer,
+  liveCall,
+  livePrepare,
+  liveSuite,
+  recordCreated,
+} from '../helpers/live';
 import { skipRunningTest } from '../helpers/runningTest';
-import { member, payloadOf, succeeded } from './ownObjects';
+import {
+  member,
+  onRequest,
+  ownPackage,
+  payloadOf,
+  request,
+  succeeded,
+} from './ownObjects';
 
 /** The form the configuration names; `undefined` when none. */
 function formName(): string | undefined {
@@ -98,5 +127,328 @@ liveSuite(['onprem'], 'An Adobe form, read', () => {
       ).includes('schema'),
       schema.text,
     );
+  });
+});
+
+/** Run-unique names: the form and the run's own data provider. */
+const SUFFIX = randomBytes(3).toString('hex').toUpperCase();
+const FORM = `ZMCP_AFP_${SUFFIX}`;
+const PROVIDER = `ZMCP_AFP_SD_${SUFFIX}`;
+/** A second form of the run: a data provider and no layout. */
+const BARE = `ZMCP_AFP_${randomBytes(3).toString('hex').toUpperCase()}`;
+
+/** The data provider a source names. */
+function providerOf(source: string): unknown {
+  return member(
+    member(JSON.parse(source), 'generalInformation'),
+    'dataprovider',
+  );
+}
+
+/** `layout` with a comment before its last closing tag: another layout. */
+function secondLayout(layout: string): string {
+  const end = layout.lastIndexOf('</');
+  assert.ok(end > 0, 'the layout has no closing tag');
+  return `${layout.slice(0, end)}<!-- MCP live layout B -->${layout.slice(end)}`;
+}
+
+/** The service definition `source` under the name `name`. */
+function renamedService(source: string, name: string): string {
+  const keyword = 'define service ';
+  const at = source.indexOf(keyword);
+  assert.ok(at >= 0, `no "define service" in the provider's source: ${source}`);
+  const start = at + keyword.length;
+  let end = start;
+  while (end < source.length && !' {\n\r\t'.includes(source[end] ?? ' ')) {
+    end += 1;
+  }
+  return `${source.slice(0, start)}${name}${source.slice(end)}`;
+}
+
+/**
+ * Whether the create answered or the object reads: a create that answered
+ * an error may have created it all the same (a later step of the call
+ * failed). A clean `404` means it is absent: nothing to delete, nothing
+ * unknown. Any other failed read leaves the outcome unknown: it is named on
+ * stderr and nothing is recorded, so nothing is deleted.
+ */
+async function confirmedCreate(
+  answer: LiveAnswer,
+  read: { tool: string; args: Record<string, string> },
+): Promise<boolean> {
+  if (answer.isError !== true) return true;
+  const reads = await livePrepare(read.tool, read.args);
+  if (reads.isError !== true) return true;
+  if (isNotFound(reads)) return false;
+  console.error(
+    `[adobe forms] create outcome unknown, nothing recorded for deletion: ${JSON.stringify(read.args)}`,
+  );
+  return false;
+}
+
+liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
+  after(async () => {
+    await deleteRecorded();
+  });
+
+  it('CreateAdobeForm, UpdateAdobeForm (layout, data provider), ActivateAdobeForm, DeleteAdobeForm', async () => {
+    const reference = formName();
+    if (reference === undefined) {
+      skipRunningTest(NOT_SET);
+      return;
+    }
+    // The configured form and its data provider, read only (set-up).
+    const referenceRead = await livePrepare('GetAdobeForm', {
+      adobe_form_name: reference,
+    });
+    const referenceSource = textOf(
+      'reference source',
+      succeeded('GetAdobeForm reference source', referenceRead),
+      'source',
+    );
+    const referenceProvider = providerOf(referenceSource);
+    assert.equal(typeof referenceProvider, 'string', referenceSource);
+    const referenceLayout = await livePrepare('GetAdobeForm', {
+      adobe_form_name: reference,
+      part: 'layout',
+      version: 'active',
+    });
+    const layoutA = textOf(
+      'reference layout',
+      succeeded('GetAdobeForm reference layout', referenceLayout),
+      'layout',
+    );
+    const layoutB = secondLayout(layoutA);
+    const providerRead = await livePrepare('GetServiceDefinition', {
+      service_definition_name: String(referenceProvider),
+    });
+    const ownSource = renamedService(
+      textOf(
+        'provider source',
+        succeeded(
+          'GetServiceDefinition of the reference provider',
+          providerRead,
+        ),
+        'source',
+      ),
+      PROVIDER,
+    );
+
+    // The run's own data provider (set-up).
+    await expectNameFree({
+      tool: 'GetServiceDefinition',
+      args: { service_definition_name: PROVIDER },
+    });
+    const sdCreated = await livePrepare('CreateServiceDefinition', {
+      service_definition_name: PROVIDER,
+      description: 'MCP Adobe form live provider',
+      package_name: ownPackage(),
+      source_code: ownSource,
+      activate: true,
+      transport_request: request(),
+    });
+    if (
+      await confirmedCreate(sdCreated, {
+        tool: 'GetServiceDefinition',
+        args: { service_definition_name: PROVIDER },
+      })
+    ) {
+      recordCreated('DeleteServiceDefinition', {
+        service_definition_name: PROVIDER,
+        ...onRequest(),
+      });
+    }
+    succeeded('CreateServiceDefinition', sdCreated);
+
+    // The form: cloud language version, the reference's provider, layout A.
+    await expectNameFree({
+      tool: 'GetAdobeForm',
+      args: { adobe_form_name: FORM, part: 'metadata' },
+    });
+    const created = await liveCall('CreateAdobeForm', {
+      adobe_form_name: FORM,
+      package_name: ownPackage(),
+      description: 'MCP Adobe form live case',
+      abap_language_version: 'cloudDevelopment',
+      data_provider: String(referenceProvider),
+      layout: layoutA,
+      activate: true,
+      transport_request: request(),
+    });
+    if (
+      await confirmedCreate(created, {
+        tool: 'GetAdobeForm',
+        args: { adobe_form_name: FORM, part: 'metadata' },
+      })
+    ) {
+      recordCreated('DeleteAdobeForm', {
+        adobe_form_name: FORM,
+        ...onRequest(),
+      });
+    }
+    succeeded('CreateAdobeForm', created);
+    const createdLayout = await liveCall('GetAdobeForm', {
+      adobe_form_name: FORM,
+      part: 'layout',
+      version: 'active',
+    });
+    assert.equal(
+      textOf(
+        'created layout',
+        succeeded('GetAdobeForm', createdLayout),
+        'layout',
+      ),
+      layoutA,
+    );
+
+    // Layout B on the active form, activated.
+    const relaid = await liveCall('UpdateAdobeForm', {
+      adobe_form_name: FORM,
+      layout: layoutB,
+      activate: true,
+      transport_request: request(),
+    });
+    succeeded('UpdateAdobeForm layout', relaid);
+    const activeB = await liveCall('GetAdobeForm', {
+      adobe_form_name: FORM,
+      part: 'layout',
+      version: 'active',
+    });
+    assert.equal(
+      textOf('layout B', succeeded('GetAdobeForm layout B', activeB), 'layout'),
+      layoutB,
+    );
+    const metadataRead = await liveCall('GetAdobeForm', {
+      adobe_form_name: FORM,
+      part: 'metadata',
+    });
+    const metadata = textOf(
+      'metadata',
+      succeeded('GetAdobeForm metadata', metadataRead),
+      'metadata',
+    );
+    assert.ok(
+      metadata.includes('adtcore:abapLanguageVersion="cloudDevelopment"'),
+      metadata,
+    );
+    // Nothing inactive is left: SAP refuses the inactive layout.
+    const inactive = await liveCall('GetAdobeForm', {
+      adobe_form_name: FORM,
+      part: 'layout',
+      version: 'inactive',
+    });
+    assert.equal(inactive.isError, true, inactive.text);
+
+    // The run's own data provider, given in lower case, not activated by
+    // the update: ActivateAdobeForm activates it.
+    const reprovided = await liveCall('UpdateAdobeForm', {
+      adobe_form_name: FORM,
+      data_provider: PROVIDER.toLowerCase(),
+      transport_request: request(),
+    });
+    succeeded('UpdateAdobeForm data provider', reprovided);
+    const activated = await liveCall('ActivateAdobeForm', {
+      adobe_form_name: FORM,
+    });
+    succeeded('ActivateAdobeForm', activated);
+    const sourceRead = await liveCall('GetAdobeForm', {
+      adobe_form_name: FORM,
+      part: 'source',
+    });
+    const source = textOf(
+      'source',
+      succeeded('GetAdobeForm source', sourceRead),
+      'source',
+    );
+    assert.equal(providerOf(source), PROVIDER, source);
+    const keptB = await liveCall('GetAdobeForm', {
+      adobe_form_name: FORM,
+      part: 'layout',
+      version: 'active',
+    });
+    assert.equal(
+      textOf(
+        'layout kept',
+        succeeded('GetAdobeForm layout kept', keptB),
+        'layout',
+      ),
+      layoutB,
+    );
+
+    const deleted = await liveCall('DeleteAdobeForm', {
+      adobe_form_name: FORM,
+      transport_request: request(),
+    });
+    succeeded('DeleteAdobeForm', deleted);
+    await expectAbsent({
+      tool: 'GetAdobeForm',
+      args: { adobe_form_name: FORM, part: 'metadata' },
+    });
+    forgetCreated('DeleteAdobeForm', {
+      adobe_form_name: FORM,
+      ...onRequest(),
+    });
+  });
+
+  it('CreateAdobeForm with a data provider and no layout: the source alone, and what SAP answers its activation', async () => {
+    const reference = formName();
+    if (reference === undefined) {
+      skipRunningTest(NOT_SET);
+      return;
+    }
+    const referenceRead = await livePrepare('GetAdobeForm', {
+      adobe_form_name: reference,
+    });
+    const referenceProvider = providerOf(
+      textOf(
+        'reference source',
+        succeeded('GetAdobeForm reference source', referenceRead),
+        'source',
+      ),
+    );
+    assert.equal(typeof referenceProvider, 'string');
+    await expectNameFree({
+      tool: 'GetAdobeForm',
+      args: { adobe_form_name: BARE, part: 'metadata' },
+    });
+    const created = await liveCall('CreateAdobeForm', {
+      adobe_form_name: BARE,
+      package_name: ownPackage(),
+      description: 'MCP Adobe form live, no layout',
+      data_provider: String(referenceProvider),
+      transport_request: request(),
+    });
+    if (
+      await confirmedCreate(created, {
+        tool: 'GetAdobeForm',
+        args: { adobe_form_name: BARE, part: 'metadata' },
+      })
+    ) {
+      recordCreated('DeleteAdobeForm', {
+        adobe_form_name: BARE,
+        ...onRequest(),
+      });
+    }
+    succeeded('CreateAdobeForm without a layout', created);
+    const sourceRead = await liveCall('GetAdobeForm', {
+      adobe_form_name: BARE,
+      part: 'source',
+      version: 'inactive',
+    });
+    const source = textOf(
+      'inactive source',
+      succeeded('GetAdobeForm inactive source', sourceRead),
+      'source',
+    );
+    assert.equal(providerOf(source), referenceProvider, source);
+    // SAP's own answer to a form with no layout, as it came.
+    const activated = await liveCall('ActivateAdobeForm', {
+      adobe_form_name: BARE,
+    });
+    console.error(
+      `[adobe forms] activation without a layout: ${activated.text}`,
+    );
+    assert.equal(activated.isError, true, activated.text);
+    assert.ok(activated.text.includes('Please upload layout'), activated.text);
   });
 });

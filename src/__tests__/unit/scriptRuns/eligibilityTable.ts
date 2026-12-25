@@ -9,6 +9,7 @@
 import type { ScriptExclusion } from '../../../lib/handlers/interfaces';
 
 export const ADMITTED: ReadonlySet<string> = new Set([
+  'ActivateAdobeForm',
   'ActivateBehaviorDefinition',
   'ActivateClass',
   'ActivateDataElement',
@@ -51,6 +52,7 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'CheckStructure',
   'CheckTable',
   'CheckTableType',
+  'CreateAdobeForm',
   'CreateBehaviorDefinition',
   'CreateBehaviorImplementation',
   'CreateCdsUnitTest',
@@ -100,6 +102,7 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'DebugTakeOverListener',
   'DebugTerminate',
   'DebugWait',
+  'DeleteAdobeForm',
   'DeleteBehaviorDefinition',
   'DeleteBehaviorImplementation',
   'DeleteCdsUnitTest',
@@ -320,6 +323,7 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'SortAndCompressTransportTask',
   'SwitchAbapGitBranch',
   'UnlinkAbapGitRepo',
+  'UpdateAdobeForm',
   'UpdateBehaviorDefinition',
   'UpdateBehaviorImplementation',
   'UpdateCdsUnitTest',

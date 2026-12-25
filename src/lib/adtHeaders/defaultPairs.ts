@@ -62,8 +62,32 @@ export const DEFAULT_ADT_HEADERS = Object.freeze({
   ),
   'accessControl.update': pair('text/plain', 'text/plain; charset=utf-8'),
   // Adobe forms (`SFPF/5F`, on premise): the layout's and the schema's
-  // actions (`download`, `downloadxsd`), the pair adt-clients measured on
-  // premise (its README, "Adobe forms", 2026-12-24).
+  // actions (`download`, `downloadxsd`, `upload`), the pair adt-clients
+  // measured on premise (its README, "Adobe forms", 2026-12-24); the
+  // writes' pairs as the measured runs sent them (2026-12-25): the object
+  // document (`blues`) for the create and the metadata write, the JSON
+  // source, the activation's object references.
+  'adobeForm.activate': pair(
+    'application/xml',
+    'application/vnd.sap.adt.core.objectreferences.v1+xml',
+  ),
+  'adobeForm.create': pair(
+    'application/vnd.sap.adt.blues.v1+xml',
+    'application/vnd.sap.adt.blues.v1+xml',
+  ),
+  'adobeForm.delete': pair('application/xml', 'application/xml'),
+  'adobeForm.update': pair(
+    'application/json',
+    'application/json; charset=utf-8',
+  ),
+  'adobeForm.updateLayout': pair(
+    'application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml',
+    'application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml',
+  ),
+  'adobeForm.updateMetadata': pair(
+    'application/vnd.sap.adt.blues.v1+xml',
+    'application/vnd.sap.adt.blues.v1+xml',
+  ),
   'adobeForm.readLayout': pair(
     'application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml',
     'application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml',

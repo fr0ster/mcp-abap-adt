@@ -2,6 +2,7 @@
   "onprem": {
     "core": {
       "tools": [
+        "ActivateAdobeForm",
         "ActivateBehaviorDefinition",
         "ActivateClass",
         "ActivateDataElement",
@@ -44,6 +45,7 @@
         "CheckStructure",
         "CheckTable",
         "CheckTableType",
+        "CreateAdobeForm",
         "CreateBehaviorDefinition",
         "CreateBehaviorImplementation",
         "CreateCdsUnitTest",
@@ -96,6 +98,7 @@
         "DebugTakeOverListener",
         "DebugTerminate",
         "DebugWait",
+        "DeleteAdobeForm",
         "DeleteBehaviorDefinition",
         "DeleteBehaviorImplementation",
         "DeleteCdsUnitTest",
@@ -288,6 +291,7 @@
         "StopScript",
         "SwitchAbapGitBranch",
         "UnlinkAbapGitRepo",
+        "UpdateAdobeForm",
         "UpdateBehaviorDefinition",
         "UpdateBehaviorImplementation",
         "UpdateCdsUnitTest",

@@ -856,7 +856,9 @@ for (const transportName of [
         // GetApplicationLog, no data tool either: one more.
         // GetProgramVariant, no data tool either: one more.
         // GetAdobeForm (on premise): one more.
-        assert.equal(full.tools.length, onStdio || onHttp ? 325 : 323);
+        // CreateAdobeForm, UpdateAdobeForm, DeleteAdobeForm and
+        // ActivateAdobeForm (on premise): four more.
+        assert.equal(full.tools.length, onStdio || onHttp ? 329 : 327);
         {
           const actual = full.tools;
           for (const expected of [

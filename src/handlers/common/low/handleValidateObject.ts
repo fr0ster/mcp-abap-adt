@@ -21,6 +21,7 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  */
 
 import {
+  adobeFormDocuments,
   behaviorDefinitionDocuments,
   classDocuments,
   dataElementDocuments,
@@ -344,6 +345,19 @@ export async function validateObject(
             },
             { analyse: analyseException },
           );
+        case 'adobe_form':
+          // An Adobe form is validated on premise only (`ADT_TYPES_ONPREM`):
+          // a free name answers `CHECK_RESULT` `X` (adt-clients' AdtAdobeForm).
+          return createOnPremAdtClient(connection, logger)
+            .getAdobeForm(resultsFor(adobeFormDocuments))
+            .validate(
+              {
+                adobeFormName: objectName,
+                packageName,
+                description: normalizedDescription,
+              },
+              { analyse: analyseException },
+            );
         case 'table_type':
           return client.getTableType(resultsFor(tableTypeDocuments)).validate(
             {

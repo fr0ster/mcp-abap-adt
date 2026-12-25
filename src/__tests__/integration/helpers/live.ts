@@ -833,6 +833,22 @@ export function recordCreated(deleteTool: string, args: ToolArgs): void {
 }
 
 /**
+ * Forgets a recorded object once the test's own delete of it succeeded and
+ * it reads absent (`expectAbsent`): the cleanup then does not send that
+ * delete again. For a type whose delete of a missing object answers no
+ * `404` — an Adobe form's answers `409` CTS_WBO_API 018 (measured
+ * 2026-12-25) — a second delete would read as a leftover.
+ */
+export function forgetCreated(deleteTool: string, args: ToolArgs): void {
+  const key = JSON.stringify(args);
+  const at = created.findIndex(
+    (record) =>
+      record.tool === deleteTool && JSON.stringify(record.args) === key,
+  );
+  if (at >= 0) created.splice(at, 1);
+}
+
+/**
  * Deletes only what was recorded, children before parents (reverse creation
  * order). A record goes only once its delete succeeded (or the object is
  * already gone: a `404`, or SAP's deletion check saying it does not exist,

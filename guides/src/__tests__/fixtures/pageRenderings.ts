@@ -174,6 +174,9 @@
  * every core set re-recorded (the tool's search entry, the hint lists it),
  * GetWhereUsed's tiny tool pages re-recorded (its on-premise codes name
  * SFPF/5F), and the new tool's tiny tool pages recorded.
+ * The Adobe form writes (2026-12-25): the tool-search page and the texts
+ * hint of every core set re-recorded (the four tools' search entries, the
+ * hint lists them), and the four tools' tiny tool pages recorded.
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -181,7 +184,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/scripts':
     'de1a8b4bcf571fcc14fc39191c0c679cdb84dfec23d99d6c7f17db6ae3e89d50',
   'core library mcp-abap://guide/tool-search':
-    '4145e7545d38a3aa6f0efc06d0d2cd14f6eca9a9b9bd5192f468b05df96005ec',
+    '738a7dbe9b09f78a65e853f95dd54acf3e9508e3e8b0b265df0d32bf0897e6a2',
   'core library mcp-abap://guide/clients/codex':
     '6aeb158f4ce66ca0ae2b3c46690afaf81ce5511f63a2cfb9b993d590239f80d7',
   'core library mcp-abap://guide/clients/claude-code':
@@ -235,7 +238,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core alone mcp-abap://guide/scripts':
     'fd65331c83a3e46598e66dee202a2e84d6e4d75e82ca5024120d34c83692a9e7',
   'core alone mcp-abap://guide/tool-search':
-    '4145e7545d38a3aa6f0efc06d0d2cd14f6eca9a9b9bd5192f468b05df96005ec',
+    '738a7dbe9b09f78a65e853f95dd54acf3e9508e3e8b0b265df0d32bf0897e6a2',
   'core alone mcp-abap://guide/clients/codex':
     '6aeb158f4ce66ca0ae2b3c46690afaf81ce5511f63a2cfb9b993d590239f80d7',
   'core alone mcp-abap://guide/clients/claude-code':
@@ -549,7 +552,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/scripts':
     'de1a8b4bcf571fcc14fc39191c0c679cdb84dfec23d99d6c7f17db6ae3e89d50',
   'tiny library mcp-abap://guide/tool-search':
-    '8dc413cc7f33061809f66fd3e3455daa75a3d13a3ea949af8cffb91edcf52874',
+    'd85ec3beb2b172949089fb4fc02ed21374cddcd53b07f01df90e6d259214c216',
   'tiny library mcp-abap://guide/clients/codex':
     '6aeb158f4ce66ca0ae2b3c46690afaf81ce5511f63a2cfb9b993d590239f80d7',
   'tiny library mcp-abap://guide/clients/claude-code':
@@ -754,6 +757,8 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
     '9aa6ba0d76808ace81021dea1956a703c080d9b818bca60268139aa40c68d826',
   'tiny library mcp-abap://guide/tool/ActivateTypeGroup':
     '6e22a8787d8edb2a009a0ec8f51c65c03aa9a978da2237da133c7d74da994ea5',
+  'tiny library mcp-abap://guide/tool/ActivateAdobeForm':
+    '870f68ac642110e412dd04504978a4429e8034c59532c7921db3d7f81f764f8e',
   'tiny library mcp-abap://guide/tool/ActivateFunctionModule':
     'b128941087653ae1e887f1d11da683cc64adc532680d635a231bdd0964585e4c',
   'tiny library mcp-abap://guide/tool/ActivateFunctionGroup':
@@ -954,10 +959,16 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
     '2b4b93f2633c7ae562ac7c3ca742bfc012509009e1c1983f1f029314469c4db3',
   'tiny library mcp-abap://guide/tool/CreateTypeGroup':
     'd634f2601180ad818e928ded718e7b5b6462de0a9ffc3c9e4df1a0cb88d29518',
+  'tiny library mcp-abap://guide/tool/CreateAdobeForm':
+    '4da7ab7242a0bbec3aef74117a40e15efada92f211fad22f3442a39ea29e9554',
   'tiny library mcp-abap://guide/tool/UpdateTypeGroup':
     'a75c96c14928a0b61ed1642a7ee555723fecfa3db4975a86c1e95ecc40a6c44b',
+  'tiny library mcp-abap://guide/tool/UpdateAdobeForm':
+    '0c67008f27ca6e7f0c2e2f75caf7f4eb234dbf451890ad4e8e7ced37b9c44b77',
   'tiny library mcp-abap://guide/tool/DeleteTypeGroup':
     'f0b3bbe690818f797d8cb2383437ed80cdb0c83a89c7ee8a7cc5bf1b068ff2dd',
+  'tiny library mcp-abap://guide/tool/DeleteAdobeForm':
+    '3f74df3da9be5c9766c2010abbef9c354a0236cb249c7187f8e2ebd6c4f7b5e0',
   'tiny library mcp-abap://guide/tool/CreateProgram':
     'f88be422d51d0222ea1cb09593bcf9b0285913691be1404d1aa3c219325b0990',
   'tiny library mcp-abap://guide/tool/GetProgram':
@@ -1201,7 +1212,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/scripts':
     'fd65331c83a3e46598e66dee202a2e84d6e4d75e82ca5024120d34c83692a9e7',
   'tiny alone mcp-abap://guide/tool-search':
-    '8dc413cc7f33061809f66fd3e3455daa75a3d13a3ea949af8cffb91edcf52874',
+    'd85ec3beb2b172949089fb4fc02ed21374cddcd53b07f01df90e6d259214c216',
   'tiny alone mcp-abap://guide/clients/codex':
     '6aeb158f4ce66ca0ae2b3c46690afaf81ce5511f63a2cfb9b993d590239f80d7',
   'tiny alone mcp-abap://guide/clients/claude-code':
@@ -1406,6 +1417,8 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
     '9aa6ba0d76808ace81021dea1956a703c080d9b818bca60268139aa40c68d826',
   'tiny alone mcp-abap://guide/tool/ActivateTypeGroup':
     '6e22a8787d8edb2a009a0ec8f51c65c03aa9a978da2237da133c7d74da994ea5',
+  'tiny alone mcp-abap://guide/tool/ActivateAdobeForm':
+    '870f68ac642110e412dd04504978a4429e8034c59532c7921db3d7f81f764f8e',
   'tiny alone mcp-abap://guide/tool/ActivateFunctionModule':
     'b128941087653ae1e887f1d11da683cc64adc532680d635a231bdd0964585e4c',
   'tiny alone mcp-abap://guide/tool/ActivateFunctionGroup':
@@ -1606,10 +1619,16 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
     '2b4b93f2633c7ae562ac7c3ca742bfc012509009e1c1983f1f029314469c4db3',
   'tiny alone mcp-abap://guide/tool/CreateTypeGroup':
     'd634f2601180ad818e928ded718e7b5b6462de0a9ffc3c9e4df1a0cb88d29518',
+  'tiny alone mcp-abap://guide/tool/CreateAdobeForm':
+    '4da7ab7242a0bbec3aef74117a40e15efada92f211fad22f3442a39ea29e9554',
   'tiny alone mcp-abap://guide/tool/UpdateTypeGroup':
     'a75c96c14928a0b61ed1642a7ee555723fecfa3db4975a86c1e95ecc40a6c44b',
+  'tiny alone mcp-abap://guide/tool/UpdateAdobeForm':
+    '0c67008f27ca6e7f0c2e2f75caf7f4eb234dbf451890ad4e8e7ced37b9c44b77',
   'tiny alone mcp-abap://guide/tool/DeleteTypeGroup':
     'f0b3bbe690818f797d8cb2383437ed80cdb0c83a89c7ee8a7cc5bf1b068ff2dd',
+  'tiny alone mcp-abap://guide/tool/DeleteAdobeForm':
+    '3f74df3da9be5c9766c2010abbef9c354a0236cb249c7187f8e2ebd6c4f7b5e0',
   'tiny alone mcp-abap://guide/tool/CreateProgram':
     'f88be422d51d0222ea1cb09593bcf9b0285913691be1404d1aa3c219325b0990',
   'tiny alone mcp-abap://guide/tool/GetProgram':
@@ -2657,7 +2676,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/scripts':
     'de1a8b4bcf571fcc14fc39191c0c679cdb84dfec23d99d6c7f17db6ae3e89d50',
   'tiny-http library mcp-abap://guide/tool-search':
-    '8dc413cc7f33061809f66fd3e3455daa75a3d13a3ea949af8cffb91edcf52874',
+    'd85ec3beb2b172949089fb4fc02ed21374cddcd53b07f01df90e6d259214c216',
   'tiny-http library mcp-abap://guide/clients/codex':
     '6aeb158f4ce66ca0ae2b3c46690afaf81ce5511f63a2cfb9b993d590239f80d7',
   'tiny-http library mcp-abap://guide/clients/claude-code':
@@ -2862,6 +2881,8 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
     '9aa6ba0d76808ace81021dea1956a703c080d9b818bca60268139aa40c68d826',
   'tiny-http library mcp-abap://guide/tool/ActivateTypeGroup':
     '6e22a8787d8edb2a009a0ec8f51c65c03aa9a978da2237da133c7d74da994ea5',
+  'tiny-http library mcp-abap://guide/tool/ActivateAdobeForm':
+    '870f68ac642110e412dd04504978a4429e8034c59532c7921db3d7f81f764f8e',
   'tiny-http library mcp-abap://guide/tool/ActivateFunctionModule':
     'b128941087653ae1e887f1d11da683cc64adc532680d635a231bdd0964585e4c',
   'tiny-http library mcp-abap://guide/tool/ActivateFunctionGroup':
@@ -3062,10 +3083,16 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
     '2b4b93f2633c7ae562ac7c3ca742bfc012509009e1c1983f1f029314469c4db3',
   'tiny-http library mcp-abap://guide/tool/CreateTypeGroup':
     'd634f2601180ad818e928ded718e7b5b6462de0a9ffc3c9e4df1a0cb88d29518',
+  'tiny-http library mcp-abap://guide/tool/CreateAdobeForm':
+    '4da7ab7242a0bbec3aef74117a40e15efada92f211fad22f3442a39ea29e9554',
   'tiny-http library mcp-abap://guide/tool/UpdateTypeGroup':
     'a75c96c14928a0b61ed1642a7ee555723fecfa3db4975a86c1e95ecc40a6c44b',
+  'tiny-http library mcp-abap://guide/tool/UpdateAdobeForm':
+    '0c67008f27ca6e7f0c2e2f75caf7f4eb234dbf451890ad4e8e7ced37b9c44b77',
   'tiny-http library mcp-abap://guide/tool/DeleteTypeGroup':
     'f0b3bbe690818f797d8cb2383437ed80cdb0c83a89c7ee8a7cc5bf1b068ff2dd',
+  'tiny-http library mcp-abap://guide/tool/DeleteAdobeForm':
+    '3f74df3da9be5c9766c2010abbef9c354a0236cb249c7187f8e2ebd6c4f7b5e0',
   'tiny-http library mcp-abap://guide/tool/CreateProgram':
     'f88be422d51d0222ea1cb09593bcf9b0285913691be1404d1aa3c219325b0990',
   'tiny-http library mcp-abap://guide/tool/GetProgram':
@@ -3309,7 +3336,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/scripts':
     'fd65331c83a3e46598e66dee202a2e84d6e4d75e82ca5024120d34c83692a9e7',
   'tiny-http alone mcp-abap://guide/tool-search':
-    '8dc413cc7f33061809f66fd3e3455daa75a3d13a3ea949af8cffb91edcf52874',
+    'd85ec3beb2b172949089fb4fc02ed21374cddcd53b07f01df90e6d259214c216',
   'tiny-http alone mcp-abap://guide/clients/codex':
     '6aeb158f4ce66ca0ae2b3c46690afaf81ce5511f63a2cfb9b993d590239f80d7',
   'tiny-http alone mcp-abap://guide/clients/claude-code':
@@ -3514,6 +3541,8 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
     '9aa6ba0d76808ace81021dea1956a703c080d9b818bca60268139aa40c68d826',
   'tiny-http alone mcp-abap://guide/tool/ActivateTypeGroup':
     '6e22a8787d8edb2a009a0ec8f51c65c03aa9a978da2237da133c7d74da994ea5',
+  'tiny-http alone mcp-abap://guide/tool/ActivateAdobeForm':
+    '870f68ac642110e412dd04504978a4429e8034c59532c7921db3d7f81f764f8e',
   'tiny-http alone mcp-abap://guide/tool/ActivateFunctionModule':
     'b128941087653ae1e887f1d11da683cc64adc532680d635a231bdd0964585e4c',
   'tiny-http alone mcp-abap://guide/tool/ActivateFunctionGroup':
@@ -3714,10 +3743,16 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
     '2b4b93f2633c7ae562ac7c3ca742bfc012509009e1c1983f1f029314469c4db3',
   'tiny-http alone mcp-abap://guide/tool/CreateTypeGroup':
     'd634f2601180ad818e928ded718e7b5b6462de0a9ffc3c9e4df1a0cb88d29518',
+  'tiny-http alone mcp-abap://guide/tool/CreateAdobeForm':
+    '4da7ab7242a0bbec3aef74117a40e15efada92f211fad22f3442a39ea29e9554',
   'tiny-http alone mcp-abap://guide/tool/UpdateTypeGroup':
     'a75c96c14928a0b61ed1642a7ee555723fecfa3db4975a86c1e95ecc40a6c44b',
+  'tiny-http alone mcp-abap://guide/tool/UpdateAdobeForm':
+    '0c67008f27ca6e7f0c2e2f75caf7f4eb234dbf451890ad4e8e7ced37b9c44b77',
   'tiny-http alone mcp-abap://guide/tool/DeleteTypeGroup':
     'f0b3bbe690818f797d8cb2383437ed80cdb0c83a89c7ee8a7cc5bf1b068ff2dd',
+  'tiny-http alone mcp-abap://guide/tool/DeleteAdobeForm':
+    '3f74df3da9be5c9766c2010abbef9c354a0236cb249c7187f8e2ebd6c4f7b5e0',
   'tiny-http alone mcp-abap://guide/tool/CreateProgram':
     'f88be422d51d0222ea1cb09593bcf9b0285913691be1404d1aa3c219325b0990',
   'tiny-http alone mcp-abap://guide/tool/GetProgram':
@@ -4857,9 +4892,9 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/reading-much':
     '83357ee27f68a2d4fd5a7e38d908f4cb71319379c15738e0f20c2d667abdefb7',
   'core library mcp-abap://guide/tools/texts':
-    '38e6303a1a75256b583c68cbeee5efa7837f58d5eb94666b97b2b53330a20ed7',
+    '373555f20d3bc024bbe111ef0b39c1febac3c3e4d5ffcd2c0b1ece19319e424b',
   'core alone mcp-abap://guide/tools/texts':
-    '38e6303a1a75256b583c68cbeee5efa7837f58d5eb94666b97b2b53330a20ed7',
+    '373555f20d3bc024bbe111ef0b39c1febac3c3e4d5ffcd2c0b1ece19319e424b',
   'core-ro library mcp-abap://guide/tools/texts':
     '38e6303a1a75256b583c68cbeee5efa7837f58d5eb94666b97b2b53330a20ed7',
   'core-ro alone mcp-abap://guide/tools/texts':
@@ -4873,11 +4908,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact-ro alone mcp-abap://guide/tools/texts':
     'e80cd85feeb2327d58a81dfa3cc7e5bf1c54c0e4f94388da83bfb80d68225e6b',
   'tiny library mcp-abap://guide/tools/texts':
-    '09e8b279bf1f895beb8805e6b52dd646e42f06585710c5cf41d1aee6481a7145',
+    'ac2a66145c3998d2bc17aa928f634e21fbae9ec33922e1a44b74b5cb38c2389e',
   'tiny library mcp-abap://guide/tool/GetLongText':
     '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny alone mcp-abap://guide/tools/texts':
-    '09e8b279bf1f895beb8805e6b52dd646e42f06585710c5cf41d1aee6481a7145',
+    'ac2a66145c3998d2bc17aa928f634e21fbae9ec33922e1a44b74b5cb38c2389e',
   'tiny alone mcp-abap://guide/tool/GetLongText':
     '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-ro library mcp-abap://guide/tools/texts':
@@ -4889,11 +4924,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tool/GetLongText':
     '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-http library mcp-abap://guide/tools/texts':
-    '09e8b279bf1f895beb8805e6b52dd646e42f06585710c5cf41d1aee6481a7145',
+    'ac2a66145c3998d2bc17aa928f634e21fbae9ec33922e1a44b74b5cb38c2389e',
   'tiny-http library mcp-abap://guide/tool/GetLongText':
     '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-http alone mcp-abap://guide/tools/texts':
-    '09e8b279bf1f895beb8805e6b52dd646e42f06585710c5cf41d1aee6481a7145',
+    'ac2a66145c3998d2bc17aa928f634e21fbae9ec33922e1a44b74b5cb38c2389e',
   'tiny-http alone mcp-abap://guide/tool/GetLongText':
     '77e873fd5d00fdc965a2fa400cd1afbe8e239416cc92aa00cc0a4274872c6bef',
   'tiny-http-ro library mcp-abap://guide/tools/texts':

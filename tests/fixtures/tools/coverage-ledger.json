@@ -1,4 +1,10 @@
 {
+  "ActivateAdobeForm": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
   "ActivateBehaviorDefinition": {
     "unit": "src/__tests__/unit/pins/activatePerType.pins.test.ts",
     "live": {
@@ -118,6 +124,12 @@
       "cloud": "src/__tests__/integration/coverage/abapGit.live.test.ts"
     }
   },
+  "CreateAdobeForm": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
   "CreateMessageClass": {
     "unit": "src/__tests__/unit/pins/messageClass.pins.test.ts",
     "live": {
@@ -220,6 +232,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/debugger.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/debugger.live.test.ts"
+    }
+  },
+  "DeleteAdobeForm": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
   "DeleteMessageClass": {
@@ -2791,6 +2809,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/abapGit.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/abapGit.live.test.ts"
+    }
+  },
+  "UpdateAdobeForm": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
   "UpdateMessageClass": {

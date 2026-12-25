@@ -1,4 +1,21 @@
 // Per-type activate handlers (reused from low-level)
+
+import {
+  TOOL_DEFINITION as CreateAdobeForm_Tool,
+  handleCreateAdobeForm,
+} from '../../../handlers/adobe_form/high/handleCreateAdobeForm';
+import {
+  TOOL_DEFINITION as DeleteAdobeForm_Tool,
+  handleDeleteAdobeForm,
+} from '../../../handlers/adobe_form/high/handleDeleteAdobeForm';
+import {
+  handleUpdateAdobeForm,
+  TOOL_DEFINITION as UpdateAdobeForm_Tool,
+} from '../../../handlers/adobe_form/high/handleUpdateAdobeForm';
+import {
+  TOOL_DEFINITION as ActivateAdobeForm_Tool,
+  handleActivateAdobeForm,
+} from '../../../handlers/adobe_form/low/handleActivateAdobeForm';
 import {
   TOOL_DEFINITION as CheckBehaviorDefinition_Tool,
   handleCheckBehaviorDefinition,
@@ -780,6 +797,17 @@ export class HighLevelHandlersGroup extends BaseHandlerGroup {
       ),
       defineTool(
         {
+          ...ActivateAdobeForm_Tool,
+          name: 'ActivateAdobeForm',
+          description: activateTool({
+            object: 'an Adobe form (SFPF/5F)',
+            how: ', so its inactive version is in force',
+          }),
+        },
+        handleActivateAdobeForm,
+      ),
+      defineTool(
+        {
           ...ActivateFunctionModule_Tool,
           name: 'ActivateFunctionModule',
           description: activateTool({
@@ -961,6 +989,9 @@ export class HighLevelHandlersGroup extends BaseHandlerGroup {
       defineTool(CreateTypeGroup_Tool, handleCreateTypeGroup),
       defineTool(UpdateTypeGroup_Tool, handleUpdateTypeGroup),
       defineTool(DeleteTypeGroup_Tool, handleDeleteTypeGroup),
+      defineTool(CreateAdobeForm_Tool, handleCreateAdobeForm),
+      defineTool(UpdateAdobeForm_Tool, handleUpdateAdobeForm),
+      defineTool(DeleteAdobeForm_Tool, handleDeleteAdobeForm),
       defineTool(CreateProgram_Tool, handleCreateProgram),
       defineTool(GetProgram_Tool, handleGetProgram),
       defineTool(UpdateProgramHigh_Tool, handleUpdateProgramHigh),

@@ -116,6 +116,7 @@ const handlers = globSync('src/handlers/**/handle*.ts');
  * against DATA, and a change to it is a change a reviewer has to approve.
  */
 const JSON_ANSWERING: readonly string[] = [
+  'ActivateAdobeForm',
   'ActivateBehaviorDefinition',
   'ActivateClass',
   'ActivateDataElement',
@@ -143,6 +144,7 @@ const JSON_ANSWERING: readonly string[] = [
   'AmdpDebugStop',
   'AmdpDebugWait',
   'CheckAbapGitExternalRepo',
+  'CreateAdobeForm',
   'CreateBehaviorDefinition',
   'CreateBehaviorImplementation',
   'CreateCdsUnitTest',
@@ -190,6 +192,7 @@ const JSON_ANSWERING: readonly string[] = [
   'DebugTakeOverListener',
   'DebugTerminate',
   'DebugWait',
+  'DeleteAdobeForm',
   'DeleteBehaviorDefinition',
   'DeleteBehaviorImplementation',
   'DeleteCdsUnitTest',
@@ -282,6 +285,7 @@ const JSON_ANSWERING: readonly string[] = [
   'SearchObject',
   'SearchSource',
   'SortAndCompressTransportTask',
+  'UpdateAdobeForm',
   'UpdateBehaviorDefinition',
   'UpdateBehaviorImplementation',
   'UpdateCdsUnitTest',

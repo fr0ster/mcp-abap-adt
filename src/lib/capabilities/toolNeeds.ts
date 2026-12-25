@@ -207,6 +207,7 @@ function compactDebugger(args: ToolArgs): Needs {
  * `servedToolNeeds.test.ts` holds this list to what the starts serve.
  */
 export const SERVED_TOOLS = [
+  'ActivateAdobeForm',
   'ActivateBehaviorDefinition',
   'ActivateClass',
   'ActivateDataElement',
@@ -249,6 +250,7 @@ export const SERVED_TOOLS = [
   'CheckStructure',
   'CheckTable',
   'CheckTableType',
+  'CreateAdobeForm',
   'CreateBehaviorDefinition',
   'CreateBehaviorImplementation',
   'CreateCdsUnitTest',
@@ -301,6 +303,7 @@ export const SERVED_TOOLS = [
   'DebugTakeOverListener',
   'DebugTerminate',
   'DebugWait',
+  'DeleteAdobeForm',
   'DeleteBehaviorDefinition',
   'DeleteBehaviorImplementation',
   'DeleteCdsUnitTest',
@@ -548,6 +551,7 @@ export const SERVED_TOOLS = [
   'StopScript',
   'SwitchAbapGitBranch',
   'UnlinkAbapGitRepo',
+  'UpdateAdobeForm',
   'UpdateBehaviorDefinition',
   'UpdateBehaviorImplementation',
   'UpdateCdsUnitTest',
@@ -592,6 +596,7 @@ export type ServedTool = (typeof SERVED_TOOLS)[number];
 
 /** Every served tool, and what its calls need. */
 export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
+  ActivateAdobeForm: NOTHING,
   ActivateBehaviorDefinition: NOTHING,
   ActivateClass: CLASSES,
   ActivateDataElement: NOTHING,
@@ -634,6 +639,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   CheckStructure: NOTHING,
   CheckTable: NOTHING,
   CheckTableType: NOTHING,
+  CreateAdobeForm: NOTHING,
   CreateBehaviorDefinition: NOTHING,
   CreateBehaviorImplementation: NOTHING,
   CreateCdsUnitTest: NOTHING,
@@ -686,6 +692,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   DebugTakeOverListener: DEBUGGER,
   DebugTerminate: DEBUGGER,
   DebugWait: DEBUGGER,
+  DeleteAdobeForm: NOTHING,
   DeleteBehaviorDefinition: DELETION,
   DeleteBehaviorImplementation: DELETION,
   DeleteCdsUnitTest: DELETION,
@@ -933,6 +940,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   StopScript: NOTHING,
   SwitchAbapGitBranch: ABAPGIT,
   UnlinkAbapGitRepo: ABAPGIT,
+  UpdateAdobeForm: NOTHING,
   UpdateBehaviorDefinition: NOTHING,
   UpdateBehaviorImplementation: NOTHING,
   UpdateCdsUnitTest: NOTHING,

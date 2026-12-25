@@ -8,6 +8,9 @@
 
 import '../instance.js';
 
+export { handleCreateAdobeForm } from '../../handlers/adobe_form/high/handleCreateAdobeForm.js';
+export { handleDeleteAdobeForm } from '../../handlers/adobe_form/high/handleDeleteAdobeForm.js';
+export { handleUpdateAdobeForm } from '../../handlers/adobe_form/high/handleUpdateAdobeForm.js';
 export { handleCreateBehaviorDefinition } from '../../handlers/behavior_definition/high/handleCreateBehaviorDefinition.js';
 export { handleDeleteBehaviorDefinition } from '../../handlers/behavior_definition/high/handleDeleteBehaviorDefinition.js';
 export { handleUpdateBehaviorDefinition } from '../../handlers/behavior_definition/high/handleUpdateBehaviorDefinition.js';

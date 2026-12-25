@@ -170,6 +170,18 @@ const ADDED_CORE_READS = [
 const ADDED_ONPREM_CORE_READS = ['GetAdobeForm'];
 
 /**
+ * The core writes added on purpose since the record on premise only: the
+ * Adobe form writes (2026-12-25), wherever the record lists core's type
+ * group writes (`CreateTypeGroup` among them).
+ */
+const ADDED_ONPREM_CORE_WRITES = [
+  'CreateAdobeForm',
+  'UpdateAdobeForm',
+  'DeleteAdobeForm',
+  'ActivateAdobeForm',
+];
+
+/**
  * The tools opened to scripts on purpose since the record (owner,
  * 2026-12-20): the read envelopes and compact's batch, which a run holds as
  * its own. The comparison expects the envelopes wherever a script reaches
@@ -374,6 +386,9 @@ function former(kind: string, transport: Transport, system: System): Names {
         ...(names.includes('GetInclude') ? ADDED_CORE_READS : []),
         ...(names.includes('GetInclude') && system === 'onprem'
           ? ADDED_ONPREM_CORE_READS
+          : []),
+        ...(names.includes('CreateTypeGroup') && system === 'onprem'
+          ? ADDED_ONPREM_CORE_WRITES
           : []),
       ],
     );

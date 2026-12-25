@@ -108,6 +108,7 @@ const NOT_A_READ = [
  * its read, turns this red.
  */
 const NO_OBJECT_READ: Readonly<Record<string, string>> = {
+  ActivateAdobeForm: 'activates',
   ActivateBehaviorDefinition: 'activates',
   ActivateClass: 'activates',
   ActivateDataElement: 'activates',
@@ -164,6 +165,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   CreateTypeGroup: 'creates',
   CreateTransportTask: 'works on transport requests',
   CreateUnitTest: 'creates',
+  DeleteAdobeForm: 'deletes',
   DeleteBehaviorDefinition: 'deletes',
   DeleteBehaviorImplementation: 'deletes',
   DeleteCdsUnitTest: 'deletes',
@@ -431,6 +433,17 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
     args: { table_name: 'TABL_A', data_class: 'APPL0', activate: false },
   },
   CreateDomain: { args: { domain_name: 'DOM_A', package_name: 'PKG_A' } },
+  // A layout to write: the window reads the metadata and the source under
+  // the lock, each at the version it names.
+  UpdateAdobeForm: { args: { adobe_form_name: 'SFPF_A', layout: '<xdp/>' } },
+  CreateAdobeForm: {
+    args: {
+      adobe_form_name: 'SFPF_A',
+      package_name: 'PKG_A',
+      description: 'A form',
+      layout: '<xdp/>',
+    },
+  },
   DescribeByList: { args: { objects: [{ name: 'CLAS_A', type: 'CLAS/OC' }] } },
   GetIncludesList: { args: { object_name: 'PROG_A', object_type: 'PROG/P' } },
   GetObjectInfo: { args: { parent_type: 'DEVC/K', parent_name: 'PKG_A' } },

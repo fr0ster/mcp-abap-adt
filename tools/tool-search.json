@@ -264,6 +264,21 @@
     ],
     "semantic": "Activate an ABAP type group once it was created or changed, so the change is in force."
   },
+  "ActivateAdobeForm": {
+    "keywords": [
+      "activate",
+      "activation",
+      "make active",
+      "inactive",
+      "Adobe form",
+      "Adobe Forms",
+      "interactive form",
+      "PDF form",
+      "SFP",
+      "SFPF"
+    ],
+    "semantic": "Activate an Adobe form on premise once its layout or data provider was written, so the change is in force; SAP's messages are the answer."
+  },
   "AddTransportObject": {
     "keywords": [
       "add to transport",
@@ -911,6 +926,24 @@
     ],
     "semantic": "Create a new ABAP type group in a package and recorded on a transport request, inactive, ready for its source to be written."
   },
+  "CreateAdobeForm": {
+    "keywords": [
+      "create",
+      "new",
+      "generate",
+      "make",
+      "Adobe form",
+      "Adobe Forms",
+      "interactive form",
+      "PDF form",
+      "SFP",
+      "SFPF",
+      "data provider",
+      "form layout",
+      "XDP"
+    ],
+    "semantic": "Create a new Adobe form on premise in a package, with its data provider (a service definition) and its layout (XDP) when given, activated when asked."
+  },
   "CreateTransport": {
     "keywords": [
       "new transport request",
@@ -1469,6 +1502,21 @@
       "TYPES"
     ],
     "semantic": "Delete an existing ABAP type group from the system."
+  },
+  "DeleteAdobeForm": {
+    "keywords": [
+      "delete",
+      "drop",
+      "erase",
+      "get rid of",
+      "Adobe form",
+      "Adobe Forms",
+      "interactive form",
+      "PDF form",
+      "SFP",
+      "SFPF"
+    ],
+    "semantic": "Delete an Adobe form on premise, under its lock, recorded on a transport request where its package needs one."
   },
   "DeleteUnitTest": {
     "keywords": [
@@ -5244,6 +5292,26 @@
       "TYPES"
     ],
     "semantic": "Change the code of an ABAP type group and save its whole new source."
+  },
+  "UpdateAdobeForm": {
+    "keywords": [
+      "update",
+      "change",
+      "modify",
+      "edit",
+      "write",
+      "Adobe form",
+      "Adobe Forms",
+      "interactive form",
+      "PDF form",
+      "SFP",
+      "SFPF",
+      "data provider",
+      "form layout",
+      "XDP",
+      "upload layout"
+    ],
+    "semantic": "Change an existing Adobe form's data provider or layout (XDP) on premise, each checked against what SAP kept, activated when asked."
   },
   "UpdateUnitTest": {
     "keywords": [

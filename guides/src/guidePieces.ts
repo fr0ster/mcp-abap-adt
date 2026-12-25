@@ -349,7 +349,14 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         group: 'texts',
         head: "# SAPscript texts\n\nSAPscript texts — forms (SE71; ID DEF for the definition and TXT for the texts), styles (SE72), standard\ntexts (SO10, object TEXT, ID ST) and the long texts of documents — are rows of STXH, their lines\ncompressed in STXL. `GetLongText` selects them by kind (FORM, STYLE, STANDARD_TEXT, each with its own\ntext object; LONG_TEXT any other, given as object) or by object alone, name or a pattern with *, ID and\nlanguage, and answers each text's header and lines; a text it cannot decode is named first, with its key\nand the reason.\n\nThe language is SAP's one-character key as stored: the keys are of either case.\n\nPitfalls: a text with no rows is named unread; an empty answer means nothing matched the selection.\n",
         extras: [],
-        entries: [{ tool: 'GetLongText' }, { tool: 'GetAdobeForm' }],
+        entries: [
+          { tool: 'GetLongText' },
+          { tool: 'GetAdobeForm' },
+          { tool: 'CreateAdobeForm' },
+          { tool: 'UpdateAdobeForm' },
+          { tool: 'ActivateAdobeForm' },
+          { tool: 'DeleteAdobeForm' },
+        ],
       },
       {
         name: 'tools/rap',
@@ -4712,6 +4719,26 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         call: "mcp.call('GetLongText', { kind: 'FORM', name: 'ZDEMO', id: 'DEF' })",
       },
       GetAdobeForm: { groups: ['texts'], actions: ['read'], objects: ['text'] },
+      CreateAdobeForm: {
+        groups: ['texts'],
+        actions: ['create'],
+        objects: ['text'],
+      },
+      UpdateAdobeForm: {
+        groups: ['texts'],
+        actions: ['update'],
+        objects: ['text'],
+      },
+      ActivateAdobeForm: {
+        groups: ['texts'],
+        actions: ['activate'],
+        objects: ['text'],
+      },
+      DeleteAdobeForm: {
+        groups: ['texts'],
+        actions: ['delete'],
+        objects: ['text'],
+      },
       GetBehaviorDefinition: {
         groups: ['rap'],
         actions: ['read'],

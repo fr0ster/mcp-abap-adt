@@ -243,7 +243,14 @@ export const CORE_GROUP_TOOLS: Readonly<Record<ToolGroup, readonly string[]>> =
       'DeleteDataElement',
       'DeleteDomain',
     ],
-    texts: ['GetLongText', 'GetAdobeForm'],
+    texts: [
+      'GetLongText',
+      'GetAdobeForm',
+      'CreateAdobeForm',
+      'UpdateAdobeForm',
+      'ActivateAdobeForm',
+      'DeleteAdobeForm',
+    ],
     rap: [
       'GetBehaviorDefinition',
       'GetBehaviorImplementation',

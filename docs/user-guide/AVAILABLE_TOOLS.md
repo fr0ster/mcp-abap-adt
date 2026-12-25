@@ -4,9 +4,9 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 395
+- Total tools: 399
 - Read-only tools: 154
-- High-level tools: 206
+- High-level tools: 210
 - Debug tools: 33
 - Session tools: 2
 
@@ -238,6 +238,11 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [PushAbapGitRepo](#pushabapgitrepo-high-level-abapgit)
     - [SwitchAbapGitBranch](#switchabapgitbranch-high-level-abapgit)
     - [UnlinkAbapGitRepo](#unlinkabapgitrepo-high-level-abapgit)
+  - [Adobe Form](#high-level-adobe-form)
+    - [ActivateAdobeForm](#activateadobeform-high-level-adobe-form)
+    - [CreateAdobeForm](#createadobeform-high-level-adobe-form)
+    - [DeleteAdobeForm](#deleteadobeform-high-level-adobe-form)
+    - [UpdateAdobeForm](#updateadobeform-high-level-adobe-form)
   - [Atc](#high-level-atc)
     - [GetATCFindings](#getatcfindings-high-level-atc)
     - [GetATCResult](#getatcresult-high-level-atc)
@@ -3032,6 +3037,70 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `repository_key` (string, required) - The key of a linked repository, as ListAbapGitRepos answers it.
+
+---
+
+<a id="high-level-adobe-form"></a>
+### High-Level / Adobe Form
+
+<a id="activateadobeform-high-level-adobe-form"></a>
+#### ActivateAdobeForm (High-Level / Adobe Form)
+**Description:** Activates an Adobe form (SFPF/5F), so its inactive version is in force.
+
+**Source:** `src/handlers/adobe_form/low/handleActivateAdobeForm.ts`
+
+**Parameters:**
+- `adobe_form_name` (string, required) - Adobe form name.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+
+---
+
+<a id="createadobeform-high-level-adobe-form"></a>
+#### CreateAdobeForm (High-Level / Adobe Form)
+**Description:** Creates an Adobe form (SFPF/5F), with its data provider and its layout when given, activating it when asked, recorded in the transport given.
+
+**Source:** `src/handlers/adobe_form/high/handleCreateAdobeForm.ts`
+
+**Parameters:**
+- `abap_language_version` (string, optional, one of: `standard`, `cloudDevelopment`) - The form's ABAP language version: "cloudDevelopment" for a form printed through the released form API, "standard" otherwise. Absent, SAP's default (standard).
+- `activate` (boolean, optional) - Activate the form after the writes. Default: false.
+- `adobe_form_name` (string, required) - Adobe form name, up to 30 characters.
+- `data_provider` (string, optional) - The service definition the form reads its data from (its leading entity supports #OUTPUT_FORM_DATA_PROVIDER).
+- `description` (string, required) - Adobe form description.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `layout` (string, optional) - The layout, a whole XDP document (UTF-8). Required when activate is true: a form activates only with a layout.
+- `master_language` (string, optional) - Original language of the created object (e.g. EN, DE). Absent, the session language (SAP_LANGUAGE or x-sap-language) is used; with none, SAP's logon language applies.
+- `package_name` (string, required) - Package name.
+- `transport_request` (string, optional) - Transport request number, not a task. Required for transportable packages.
+
+---
+
+<a id="deleteadobeform-high-level-adobe-form"></a>
+#### DeleteAdobeForm (High-Level / Adobe Form)
+**Description:** Deletes an Adobe form (SFPF/5F), recorded in the transport given.
+
+**Source:** `src/handlers/adobe_form/high/handleDeleteAdobeForm.ts`
+
+**Parameters:**
+- `adobe_form_name` (string, required) - Adobe form name.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `transport_request` (string, optional) - Transport request number, not a task. Required for transportable objects. Optional for local objects.
+
+---
+
+<a id="updateadobeform-high-level-adobe-form"></a>
+#### UpdateAdobeForm (High-Level / Adobe Form)
+**Description:** Updates the data provider or layout of an existing Adobe form (SFPF/5F), checking SAP kept each, activating it when asked, recorded in the transport given.
+
+**Source:** `src/handlers/adobe_form/high/handleUpdateAdobeForm.ts`
+
+**Parameters:**
+- `activate` (boolean, optional) - Activate the form after the writes. Default: false.
+- `adobe_form_name` (string, required) - Adobe form name. The form must already exist.
+- `data_provider` (string, optional) - The service definition the form reads its data from (its leading entity supports #OUTPUT_FORM_DATA_PROVIDER). At least one of data_provider and layout.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `layout` (string, optional) - The layout, a whole XDP document (UTF-8), replacing the form's. At least one of data_provider and layout.
+- `transport_request` (string, optional) - Transport request number, not a task. Required for transportable packages.
 
 ---
 

@@ -373,6 +373,12 @@
   },
   {
     "group": "high",
+    "name": "ActivateAdobeForm",
+    "inputs": "adobe_form_name*, detail",
+    "available_in": "onprem"
+  },
+  {
+    "group": "high",
     "name": "ActivateFunctionModule",
     "inputs": "function_module_name*, function_group_name, detail",
     "available_in": "cloud, onprem"
@@ -955,14 +961,32 @@
   },
   {
     "group": "high",
+    "name": "CreateAdobeForm",
+    "inputs": "adobe_form_name*, package_name*, description*, transport_request, master_language, abap_language_version, data_provider, layout, activate, detail",
+    "available_in": "onprem"
+  },
+  {
+    "group": "high",
     "name": "UpdateTypeGroup",
     "inputs": "type_group_name*, source_code*, transport_request, activate, detail",
     "available_in": "onprem"
   },
   {
     "group": "high",
+    "name": "UpdateAdobeForm",
+    "inputs": "adobe_form_name*, data_provider, layout, transport_request, activate, detail",
+    "available_in": "onprem"
+  },
+  {
+    "group": "high",
     "name": "DeleteTypeGroup",
     "inputs": "type_group_name*, transport_request, detail",
+    "available_in": "onprem"
+  },
+  {
+    "group": "high",
+    "name": "DeleteAdobeForm",
+    "inputs": "adobe_form_name*, transport_request, detail",
     "available_in": "onprem"
   },
   {

@@ -399,6 +399,11 @@
         "schema": "c2ea68064d1ef2a9206cc0d8d680e1e048004b1fb0f77f7f300896835e756b02"
       },
       {
+        "name": "ActivateAdobeForm",
+        "description": "Activates an Adobe form (SFPF/5F), so its inactive version is in force.",
+        "schema": "554eda1eec48a6a61212ebe1ef472c6bff210a3858b979fe24872bb2656466e3"
+      },
+      {
         "name": "ActivateFunctionModule",
         "description": "Activates an ABAP function module (FUGR) of a function group (FUGR), so its inactive version is in force.",
         "schema": "1e40678da852e40bb2686c75150b7ef9a008a259bced52c10f7a6012889e8b49"
@@ -907,6 +912,21 @@
         "name": "DeleteTypeGroup",
         "description": "Deletes an ABAP type group, recorded in the transport given.",
         "schema": "e5329bb5cf1f037f34e48b45b0e0f5203bb55f0ba16bbc690c3219b6306575b2"
+      },
+      {
+        "name": "CreateAdobeForm",
+        "description": "Creates an Adobe form (SFPF/5F), with its data provider and its layout when given, activating it when asked, recorded in the transport given.",
+        "schema": "36da5a137ff97588d0175a227ad4a4076dd72ff41398e380fad8189c02d32d81"
+      },
+      {
+        "name": "UpdateAdobeForm",
+        "description": "Updates the data provider or layout of an existing Adobe form (SFPF/5F), checking SAP kept each, activating it when asked, recorded in the transport given.",
+        "schema": "61f39cdda70a5f2ad94bc0408f62637170ff7623d219f0b5826cbc9ce5bdb2b8"
+      },
+      {
+        "name": "DeleteAdobeForm",
+        "description": "Deletes an Adobe form (SFPF/5F), recorded in the transport given.",
+        "schema": "dd032fadc84c539d310d54b71cb1bbd237f68e0b643afde02544654839b0c67d"
       },
       {
         "name": "CreateProgram",

@@ -15,6 +15,7 @@ import { groupMemberOf } from './groupMember';
  */
 
 import {
+  adobeFormDocuments,
   behaviorDefinitionDocuments,
   classDocuments,
   dataElementDocuments,
@@ -227,6 +228,13 @@ export async function unlockObject(
         return createOnPremAdtClient(connection, logger)
           .getTypeGroup(resultsFor(typeGroupDocuments))
           .unlock({ typeGroupName: objectName }, lock_handle, {
+            analyse: analyseException,
+          });
+      case 'adobe_form':
+        // An Adobe form is unlocked on premise only (`ADT_TYPES_ONPREM`).
+        return createOnPremAdtClient(connection, logger)
+          .getAdobeForm(resultsFor(adobeFormDocuments))
+          .unlock({ adobeFormName: objectName }, lock_handle, {
             analyse: analyseException,
           });
       case 'table_type':

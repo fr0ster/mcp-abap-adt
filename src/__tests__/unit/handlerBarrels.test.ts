@@ -207,7 +207,9 @@ describe("lib's read and write handler barrels", () => {
     // compact's `HandlerTransport`, and the critical section it holds (117).
     // The message class's and one message's create, update and delete, for
     // compact's CRUD tools, which hold the same critical section (123).
-    assert.equal(write.length, 123);
+    // 26.6.0: the Adobe form writes, `CreateAdobeForm`, `UpdateAdobeForm`
+    // and `DeleteAdobeForm` (126).
+    assert.equal(write.length, 126);
   });
 
   it('share not one symbol', () => {

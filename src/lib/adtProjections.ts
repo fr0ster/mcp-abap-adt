@@ -1937,6 +1937,7 @@ export const LOCK_KIND_ROUTES = {
   program: { api: 'program', operation: 'lock' },
   include: { api: 'include', operation: 'lock' },
   type_group: { api: 'typeGroup', operation: 'lock' },
+  adobe_form: { api: 'adobeForm', operation: 'lock' },
   interface: { api: 'interface', operation: 'lock' },
   function_group: { api: 'functionGroup', operation: 'lock' },
   function_module: { api: 'functionModule', operation: 'lock' },
@@ -1965,6 +1966,7 @@ export const UNLOCK_KIND_ROUTES = {
   program: { api: 'program', operation: 'unlock' },
   include: { api: 'include', operation: 'unlock' },
   type_group: { api: 'typeGroup', operation: 'unlock' },
+  adobe_form: { api: 'adobeForm', operation: 'unlock' },
   interface: { api: 'interface', operation: 'unlock' },
   function_group: { api: 'functionGroup', operation: 'unlock' },
   function_module: { api: 'functionModule', operation: 'unlock' },
@@ -2001,6 +2003,7 @@ const LOCK_KIND_LIST = [
   'program',
   'include',
   'type_group',
+  'adobe_form',
   'interface',
   'function_group',
   'function_module',
@@ -2030,7 +2033,13 @@ export const LOCK_KINDS = projected<
 >()({
   onprem: LOCK_KIND_LIST,
   cloud: LOCK_KIND_LIST.filter(
-    (kind) => kind !== 'program' && kind !== 'include' && kind !== 'type_group',
+    // Adobe forms are served on premise only (the cloud's table lists no
+    // `SFPF/5F`).
+    (kind) =>
+      kind !== 'program' &&
+      kind !== 'include' &&
+      kind !== 'type_group' &&
+      kind !== 'adobe_form',
   ),
 });
 
@@ -2041,7 +2050,13 @@ export const UNLOCK_KINDS = projected<
 >()({
   onprem: LOCK_KIND_LIST,
   cloud: LOCK_KIND_LIST.filter(
-    (kind) => kind !== 'program' && kind !== 'include' && kind !== 'type_group',
+    // Adobe forms are served on premise only (the cloud's table lists no
+    // `SFPF/5F`).
+    (kind) =>
+      kind !== 'program' &&
+      kind !== 'include' &&
+      kind !== 'type_group' &&
+      kind !== 'adobe_form',
   ),
 });
 
@@ -2083,6 +2098,7 @@ export const VALIDATE_KIND_ROUTES = {
   program: { api: 'program', operation: 'validate' },
   include: { api: 'include', operation: 'validate' },
   type_group: { api: 'typeGroup', operation: 'validate' },
+  adobe_form: { api: 'adobeForm', operation: 'validate' },
   interface: { api: 'interface', operation: 'validate' },
   function_group: { api: 'functionGroup', operation: 'validate' },
   function_module: { api: 'functionModule', operation: 'validate' },
@@ -2110,6 +2126,7 @@ const VALIDATE_KIND_LIST = [
   'program',
   'include',
   'type_group',
+  'adobe_form',
   'interface',
   'function_group',
   'function_module',
@@ -2132,8 +2149,10 @@ export const VALIDATE_KINDS = projected<
   ServedName<'cloud', typeof VALIDATE_KIND_ROUTES>
 >()({
   onprem: VALIDATE_KIND_LIST,
+  // Adobe forms are served on premise only (the cloud's table lists no
+  // `SFPF/5F`).
   cloud: VALIDATE_KIND_LIST.filter(
-    (kind) => kind !== 'program' && kind !== 'include',
+    (kind) => kind !== 'program' && kind !== 'include' && kind !== 'adobe_form',
   ),
 });
 

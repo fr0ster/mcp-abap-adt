@@ -15,7 +15,8 @@
       "!scripts/**/__fixtures__",
       "!script-library/scripts",
       "!tests/fixtures/tools/shipped-readings.json",
-      "!tests/fixtures/tools/terse-goldens.json"
+      "!tests/fixtures/tools/terse-goldens.json",
+      "!tests/fixtures/tools/core-tools-list"
     ]
   },
   "formatter": {

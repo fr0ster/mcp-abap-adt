@@ -1,0 +1,22 @@
+{
+  "full ro onprem": 100550,
+  "full ro cloud": 100436,
+  "full rw onprem": 142586,
+  "full rw cloud": 139018,
+  "tiny ro onprem": 14076,
+  "tiny ro cloud": 14076,
+  "tiny rw onprem": 14121,
+  "tiny rw cloud": 14121,
+  "analysis ro onprem": 58150,
+  "analysis ro cloud": 57407,
+  "analysis rw onprem": 58195,
+  "analysis rw cloud": 57452,
+  "development ro onprem": 80865,
+  "development ro cloud": 79990,
+  "development rw onprem": 112959,
+  "development rw cloud": 109368,
+  "support ro onprem": 74159,
+  "support ro cloud": 73586,
+  "support rw onprem": 74204,
+  "support rw cloud": 73631
+}

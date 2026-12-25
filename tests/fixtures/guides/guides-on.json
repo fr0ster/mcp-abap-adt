@@ -1590,8 +1590,8 @@
       },
       {
         "name": "ReadResource",
-        "description": "[read-only] Reads a resource's text and metadata.",
-        "schema": "4169ed27f533e00f37cd6b1e760d73de1918e0a401ed21d8d6f5ab4ba07787f3"
+        "description": "[read-only] Reads a resource's text and metadata, whole or a part of it.",
+        "schema": "8c71d919e33f54df6ad90ccdb692851dadd9cc78b1db6a624caa7440b0a60234"
       },
       {
         "name": "ListResources",
@@ -2119,8 +2119,8 @@
       },
       {
         "name": "ReadResource",
-        "description": "[read-only] Reads a resource's text and metadata.",
-        "schema": "af1062a37d3db6f07b5dce1670317051d7503c4f9d0fe7f2d3f85552644d6793"
+        "description": "[read-only] Reads a resource's text and metadata, whole or a part of it.",
+        "schema": "efd31594ed6f7bac5903a4c57ba5cd9f8a460536170c7d5b593731f2b0ee2153"
       },
       {
         "name": "ListResources",

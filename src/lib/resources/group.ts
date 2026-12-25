@@ -17,6 +17,7 @@ import {
   scriptHeaderRefusalWords,
   scriptSignature,
 } from '../scriptHeader/index.js';
+import { return_error } from '../utils.js';
 import {
   descriptionOf,
   isPrintableResourceText,
@@ -28,6 +29,7 @@ import {
   type ResourceScopeInfo,
 } from './index.js';
 import type { ListedResource } from './port.js';
+import { isSelection, selectPart } from './selection.js';
 
 export const READ_RESOURCE = 'ReadResource';
 export const WRITE_RESOURCE = 'WriteResource';
@@ -77,6 +79,73 @@ function acknowledgementOf(reference: ResourceReference) {
 function listingEntryOf(reference: ListedResource) {
   const { uri, kind, scope, bytes } = reference;
   return { uri, ...descriptionOf(reference), kind, scope, bytes };
+}
+
+/** A JSON scalar `where.equals` compares a field with. */
+const SCALAR = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+
+/**
+ * ReadResource's selection: the outline, or one part of the resource —
+ * nothing of it given, the whole text, as before (`selection.ts`).
+ */
+const SELECTION_FIELDS = {
+  outline: z
+    .boolean()
+    .optional()
+    .describe(
+      'true: the outline of the resource (its parts and their sizes) instead of its text; given alone.',
+    ),
+  path: z
+    .array(z.string())
+    .min(1)
+    .optional()
+    .describe(
+      "Of a JSON resource, the member to answer: keys, and a list item's place from 0, in order.",
+    ),
+  where: z
+    .object({
+      field: z.string().min(1).describe("The items' field to compare."),
+      equals: z
+        .array(SCALAR)
+        .min(1)
+        .optional()
+        .describe('Keeps the items whose field equals one of these.'),
+      contains: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          'Keeps the items whose field is text holding this, case ignored.',
+        ),
+    })
+    .refine(
+      (where) =>
+        (where.equals === undefined) !== (where.contains === undefined),
+      { message: 'where takes exactly one of equals and contains' },
+    )
+    .optional()
+    .describe(
+      'Of the list at path (or the root), keeps the items whose field matches.',
+    ),
+  from: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe(
+      'The first item (of a list, after where) or line (of a text) to answer, from 1.',
+    ),
+  to: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe('The last item or line to answer, included.'),
+};
+
+/** The words of a selection the resource cannot answer. */
+function selectionRefusalWords(why: string): string {
+  return `The part asked for cannot be read: ${why}.`;
 }
 
 /** What a script's typed header does to the `description` argument, WriteResource's words. */
@@ -240,7 +309,9 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         name: READ_RESOURCE,
         description: toolDescription({
           tag: 'read-only',
-          purpose: purpose("Reads a resource's text and metadata."),
+          purpose: purpose(
+            "Reads a resource's text and metadata, whole or a part of it.",
+          ),
         }),
         inputSchema: z.object({
           uri: z
@@ -249,16 +320,28 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
             .describe(
               "The URI WriteResource or ListResources gave, or another URI the server's store reads.",
             ),
+          ...SELECTION_FIELDS,
         }),
       },
-      async (context, { uri }) => {
+      async (context, { uri, ...selection }) => {
         const record = await port(context).read(uri);
+        if (!isSelection(selection)) {
+          return {
+            content: [
+              {
+                type: 'json',
+                json: { ...referenceOf(record), text: record.text },
+              },
+            ],
+          };
+        }
+        const part = selectPart(record, selection);
+        if ('refused' in part) {
+          return return_error(new Error(selectionRefusalWords(part.refused)));
+        }
         return {
           content: [
-            {
-              type: 'json',
-              json: { ...referenceOf(record), text: record.text },
-            },
+            { type: 'json', json: { ...referenceOf(record), ...part } },
           ],
         };
       },

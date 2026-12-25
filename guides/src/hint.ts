@@ -118,6 +118,11 @@ function insideScript(view: ProviderView): string {
     `**Inside a script:** call tools with \`mcp.call(tool, args)\`; ${sessions}`,
     answer,
   ];
+  if (view.scriptTools.has('ReadResource')) {
+    lines.push(
+      "   - `ReadResource` answers `{ uri, description, kind, scope, mime_type, bytes, text }`, `text` the stored text as written: a JSON resource's `text` is JSON text, parsed once more. Asked for a part (`path`, `where`, `from`, `to`) it answers `selected` (what was taken, of how many) and then `json`, the part as a value, or `text`, the lines; `outline: true` answers `outline`, the parts and their sizes, one level deep (a nested list's fields: `path` to it with `from: 1, to: 1`).",
+    );
+  }
   const recorded = recordingOf(view);
   if (recorded !== undefined) {
     lines.push(
@@ -159,7 +164,7 @@ function insideScript(view: ProviderView): string {
 
 function answersWhenEnded(runTools: readonly string[], one: string): string {
   const bound =
-    " A call that waits answers when the run ended. The client's per-tool time limit bounds that wait, and a call cut by it stops its run, so split work larger than that limit into runs (by root, package or objects) that each fit. After a run ended, read the resources it stored with ListResources and ReadResource, starting at the URI its answer names.";
+    " A call that waits answers when the run ended. The client's per-tool time limit bounds that wait, and a call cut by it stops its run, so split work larger than that limit into runs (by root, package or objects) that each fit. After a run ended, read the resources it stored with ListResources and ReadResource, starting at the URI its answer names: a large one by its outline first (outline: true), then only the part needed (path, where, from, to).";
   const lead = runTools.includes(one)
     ? `**${one} answers when the run has ended,** with its result. Call it and wait.`
     : '';

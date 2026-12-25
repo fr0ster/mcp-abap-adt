@@ -918,8 +918,8 @@ for (const transport of TRANSPORTS) {
       }
     });
 
-    it('a tool that moved stops the start in every list and in a custom profile, under tiny too', async () => {
-      const now = 'write HandlerTransport.create_request';
+    it('a tool that is gone stops the start in every list and in a custom profile, under tiny too', async () => {
+      const now = 'names nothing among the';
       for (const profile of [[], ['--profile=tiny'], ['--profile=full']]) {
         for (const set of [[], ['--set=rw']]) {
           for (const list of [
@@ -929,7 +929,8 @@ for (const transport of TRANSPORTS) {
           ]) {
             for (const old of [
               'HandlerTransportCreate',
-              'HandlerCreate.TRANSPORT',
+              'HandlerDumpList',
+              'GetIncludesList',
             ]) {
               const argv = [...profile, ...set, `${list}=${old}`];
               assert.throws(
@@ -940,7 +941,8 @@ for (const transport of TRANSPORTS) {
                 (error: unknown) =>
                   error instanceof ParameterRefusal &&
                   error.words.includes(list) &&
-                  error.words.includes(now),
+                  error.words.includes(now) &&
+                  error.words.includes(`"${old}"`),
                 argv.join(' '),
               );
             }

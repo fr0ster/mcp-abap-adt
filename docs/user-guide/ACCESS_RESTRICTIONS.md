@@ -136,7 +136,7 @@ YAML key alike. One message names every fault of all three lists and of the conf
 - The 23.x name `HandlerUnlock` still works in `deny-actions` and `script-only-actions` of the compact binaries
   ([below](#denied-actions)); a core binary names it in the start line. In `allow-actions` it opened nothing and stops the start: write `HandlerLock.unlock`.
 - `GetIncludesList` and `HandlerRepository.include_tree` were removed in 26.6.0. An entry naming either stops the start in any of
-  the three lists, with what to use instead: a program's includes are the elements of type `PROG/I` in its outline
+  the three lists, as an entry that names nothing among the core or the compact tools. A program's includes are the elements of type `PROG/I` in its outline
   (`GetObjectOutline`, or `HandlerGetPartial` on compact), each then read on its own.
 
 ## Select tools and actions
@@ -493,9 +493,9 @@ does not see it and cannot call it. No call checks a deny list.
   (`HandlerUn*`) deny HandlerLock's action unlock and therefore remove unpaired locks.
   A value entry such as `HandlerUnlock.CLASS` stops the start and points to `HandlerLock.unlock`
   and `HandlerLock.<TYPE>`.
-- **A name that moved stops the start.** An entry that names a compact tool or value now an action of
-  another tool (`HandlerTransportCreate`, `HandlerCreate.TRANSPORT`) is refused in every list, and the
-  message gives the entry to write ([the names that moved](../MIGRATION-26.6.md#compact-transport-writes-under-one-name)).
+- **A name that moved stops the start.** An entry that names a compact tool now an action of
+  another tool (`HandlerTransportCreate`) names no tool and is refused in every list, as any entry that names
+  nothing; write the new entry ([the names that moved](../MIGRATION-26.6.md#compact-transport-writes-under-one-name)).
 - **Denying `Activate*` closes only the activation tools**, not the `activate` argument of a
   write (`UpdateClass` with `activate: true`).
 - An entry that names nothing among the core or the compact tools stops the start ([A mistake in an action list](#a-mistake-in-an-action-list)).

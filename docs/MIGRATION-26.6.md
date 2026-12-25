@@ -27,7 +27,7 @@ Nine changes in 26.6.0 can break what you have. The first one touches every inst
 The release also adds the MCP 2026-07-28 era. If an access list or a profile of yours names a
 compact transport tool, see [Compact transport writes](#compact-transport-writes-under-one-name), and if one names
 `HandlerDumpList` or `HandlerDumpView`, see [Compact runtime feeds](#compact-runtime-feeds-under-one-name): an old name
-stops the start, and the message names the new one.
+stops the start: it names no tool.
 
 ## Start parameters: the set and the profile
 
@@ -442,8 +442,9 @@ wrote it down: in an access list or a tool profile, and in a script of your own 
 | `HandlerTransportSortAndCompress` | `action: "sort_and_compress"` | `HandlerTransport.sort_and_compress` |
 
 The other arguments keep their names. An access entry with an old name (`--deny-actions`, `--allow-actions`,
-`--script-only-actions`, a profile of the YAML file) stops the start, and the message gives the new entry. So
-does a prefix that covered the old names alone, such as `HandlerTransportM*`; `HandlerTransport*` keeps working
+`--script-only-actions`, a profile of the YAML file) stops the start: it names nothing among the core or the
+compact tools, and the message says so; write the new entry from the table. A prefix that covered the old names
+alone, such as `HandlerTransportM*`, matches no tool either; `HandlerTransport*` keeps working
 and covers every action. `HandlerTransport` also has `create_task`, `add_object` and `remove_object`: to keep them
 closed beside an open entry, allow the actions one by one or deny these three.
 
@@ -490,8 +491,9 @@ list of its sections, the text left out and said so first; `sections` (`dump_sec
 for the whole text as before.
 
 An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
-file) stops the start, and the message gives the new entry. So does a prefix that covered the old names alone, such as
-`HandlerDump*`; `HandlerFeed*` covers both actions. Under the profile `tiny` the lists speak for scripts alone, and an
+file) stops the start: it names nothing among the core or the compact tools, and the message says so; write the new
+entry from the table. A prefix that covered the old names alone, such as `HandlerDump*`, matches no tool either;
+`HandlerFeed*` covers both actions. Under the profile `tiny` the lists speak for scripts alone, and an
 old name stops the start there too.
 
 ## The includes of a program (removed tools)
@@ -505,7 +507,7 @@ elements of type `PROG/I` in its outline; read each one on its own.
 | `HandlerRepository` with `action: "include_tree"` | `HandlerGetPartial` with `element_types: ["PROG/I"]`, then `HandlerGet` `INCLUDE` per include | `HandlerGetPartial`, `HandlerGet.INCLUDE` |
 
 An access entry naming either (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
-file) stops the start, and the message names what to use instead.
+file) stops the start: it names nothing among the core or the compact tools, and the message says so.
 
 ## Where-used of a message (changed)
 

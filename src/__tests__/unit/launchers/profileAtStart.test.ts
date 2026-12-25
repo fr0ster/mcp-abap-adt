@@ -1067,7 +1067,7 @@ for (const [label, start] of [
         'Tool profile "pattern": Invalid profiles.pattern.allow-actions (config file) entry "Get*": allow entries require an exact tool or action name; Invalid profiles.pattern.allow-actions (config file) entry "Ge-t": a tool name holds',
         `profiles.pattern.allow-actions (config file) ${NOTHING} "GetClas"; Tool profile "empty": profiles.empty.allow-actions (config file) is missing or empty`,
         'Tool profile "blank": Invalid profiles.blank.allow-actions (config file) entry "": an entry is empty',
-        'write HandlerTransport.create_request',
+        `Tool profile "moved": profiles.moved.allow-actions (config file) ${NOTHING} "HandlerTransportCreate"`,
         'Tool profile "key": Invalid profiles.key (config file): "allow" is no key of a profile, which holds allow-actions',
         'Tool profile "shape": Invalid profiles.shape (config file): a mapping that holds allow-actions',
         'Tool profile "number": Invalid profiles.number.allow-actions (config file): item 2 (42) is not a string (an entry)',

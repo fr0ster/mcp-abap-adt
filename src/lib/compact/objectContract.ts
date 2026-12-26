@@ -8,9 +8,11 @@
  * re-decides a row.
  *
  * The listed exceptions of the shared fields (Feed's filters, AbapGit's
- * staging items and remote/local `version`, HandlerTransport's TADIR types)
- * are {@link SHARED_EXCEPTIONS}: a group may declare a shared name its own way
- * only where this list names it (`contract.ts` types it).
+ * staging items and remote/local `version`, HandlerTransport's TADIR types,
+ * Search's system object types) are {@link SHARED_EXCEPTIONS}, keyed by
+ * field path (`objects[].object_type` an item's): a group may declare a
+ * shared name its own way only at a path this list names (`contract.ts` and
+ * `sharedObjects` type it).
  */
 import { COMPACT_ACTIVATE_ROUTES } from '../adtProjections';
 import {
@@ -257,15 +259,32 @@ export const SHARED_EXCEPTIONS = {
     object_type: 'the object-directory (TADIR) type',
     objects: 'TADIR entries',
   },
-  // The where-used type is the system's: a code set wider than the compact types (SC1).
+  // Search names object types in the system's vocabulary: a code set wider than the compact types (SC1, SC3, SC9).
   HandlerSearch: {
-    object_type: 'where_used: a system type name or an ADT code',
+    object_type:
+      'every Search action that takes it (where_used, object_list, describe): a system type name or an ADT code',
+    'objects[].object_type':
+      "an item of where_used, describe or object_list: the same vocabulary as the group's object_type",
   },
 } as const satisfies {
   readonly [G in ExceptionGroup]: { readonly [field: string]: string };
 };
 
-/** The shared names `tool` declares its own way: none but where {@link SHARED_EXCEPTIONS} lists it. */
-export type ExceptionFieldOf<Tool extends string> = Tool extends ExceptionGroup
+/** The paths {@link SHARED_EXCEPTIONS} lists for `tool`. */
+type ExceptionPathOf<Tool extends string> = Tool extends ExceptionGroup
   ? keyof (typeof SHARED_EXCEPTIONS)[Tool]
   : never;
+
+/** The shared names `tool` declares its own way at its top level: none but where {@link SHARED_EXCEPTIONS} lists it. */
+export type ExceptionFieldOf<Tool extends string> = Exclude<
+  ExceptionPathOf<Tool>,
+  `${string}[].${string}`
+>;
+
+/** The shared names `tool` declares its own way in an item of its list `List`: none but where {@link SHARED_EXCEPTIONS} lists `<List>[].<name>`. */
+export type ItemExceptionFieldOf<Tool extends string, List extends string> =
+  ExceptionPathOf<Tool> extends infer P
+    ? P extends `${List}[].${infer Name}`
+      ? Name
+      : never
+    : never;

@@ -13,7 +13,6 @@ import { FACTS } from '../lib/compact/actionFacts';
 import { groupContract } from '../lib/compact/contract';
 import {
   SharedField,
-  sharedEnum,
   sharedObjects,
   sharedString,
 } from '../lib/compact/sharedFields';
@@ -104,14 +103,28 @@ export const sharedConstructedHere = new SharedField(
   () => '',
 );
 
-/** An `objects` item of shared declarations and fields of its own: compiles. */
+/** An `objects` item of shared declarations, one optional, and fields of its own: compiles. */
 export const objectItem = sharedObjects(
   {
+    tool: 'HandlerObject',
     shared: {
-      object_type: sharedEnum('object_type'),
       object_name: sharedString('object_name'),
+      parent_name: sharedString('parent_name'),
     },
+    optional: ['parent_name'],
     own: { uri: OWN },
+  },
+  'The objects.',
+);
+
+/** An item's optional field the item does not take: refused. */
+export const objectItemOptionalUntaken = sharedObjects(
+  {
+    tool: 'HandlerObject',
+    shared: { object_name: sharedString('object_name') },
+    // @ts-expect-error parent_name is no shared field of this item
+    optional: ['parent_name'],
+    own: {},
   },
   'The objects.',
 );
@@ -119,6 +132,7 @@ export const objectItem = sharedObjects(
 /** An `objects` item declaring a shared name as its own: refused. */
 export const objectItemSharedAsOwn = sharedObjects(
   {
+    tool: 'HandlerObject',
     shared: {},
     // @ts-expect-error object_name is a shared name: the item takes the shared declaration
     own: { object_name: OWN },
@@ -126,9 +140,56 @@ export const objectItemSharedAsOwn = sharedObjects(
   'The objects.',
 );
 
+/** Search's item type, which the shared table lists at `objects[].object_type`: compiles as its own. */
+export const searchItemException = sharedObjects(
+  {
+    tool: 'HandlerSearch',
+    shared: { object_name: sharedString('object_name') },
+    own: { object_type: OWN },
+  },
+  'The objects.',
+);
+
+/** The same item field in another group, which the table does not list: refused. */
+export const itemExceptionElsewhere = sharedObjects(
+  {
+    tool: 'HandlerObject',
+    shared: { object_name: sharedString('object_name') },
+    // @ts-expect-error only HandlerSearch lists objects[].object_type
+    own: { object_type: OWN },
+  },
+  'The objects.',
+);
+
+/** Search's top-level object_type, which the shared table lists: compiles as its own. */
+export const searchTopLevelException = groupContract({
+  tool: 'HandlerSearch',
+  actions: ['where_used'],
+  facts: { where_used: FACTS.read },
+  batch: { where_used: true },
+  own: { object_type: OWN },
+  shared: {},
+  fields: { where_used: { takes: ['object_type'], needs: [] } },
+  actionText,
+});
+
+/** An item path is no top-level exception: Search's top-level object_type is, its object_name is not. */
+export const searchTopLevel = groupContract({
+  tool: 'HandlerSearch',
+  actions: ['where_used'],
+  facts: { where_used: FACTS.read },
+  batch: { where_used: true },
+  // @ts-expect-error object_name is no Search exception
+  own: { object_type: OWN, object_name: OWN },
+  shared: {},
+  fields: { where_used: { takes: ['object_type'], needs: [] } },
+  actionText,
+});
+
 /** An `objects` item whose shared field is another name's declaration: refused. */
 export const objectItemMismatched = sharedObjects(
   {
+    tool: 'HandlerObject',
     // @ts-expect-error object_name takes the object_name declaration, not query's
     shared: { object_name: sharedString('query') },
     own: {},

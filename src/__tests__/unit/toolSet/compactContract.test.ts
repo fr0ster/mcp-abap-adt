@@ -186,48 +186,163 @@ const RETIRED_IN: Partial<
   HandlerObject: { name: 'object_name (SC13)' },
 };
 
+/** Where a scoped rename is still checked once its group has moved. */
+type AfterMove =
+  /** The path in the moved group's listing is a fault. */
+  | { readonly kind: 'path' }
+  /** A fault where one of these actions takes the path's field. */
+  | { readonly kind: 'actions'; readonly actions: readonly string[] }
+  /** The shared check of the field catches it; why. */
+  | { readonly kind: 'shared'; readonly why: string }
+  /** Nothing to check after the move; why. */
+  | { readonly kind: 'none'; readonly why: string };
+
+/** A rename of one path in a group, made in some of today's tools only. */
+interface ScopedRename {
+  /** Today's tools it is found in. */
+  readonly from: readonly string[];
+  /** Whether the path goes (`retired, …`) or moves for one action only. */
+  readonly retired: boolean;
+  readonly note: string;
+  readonly after: AfterMove;
+}
+
 /**
- * The names retired in one of today's tools, by path: a rename its group
- * does not make in its other tools (SC1, SC3, SC4, SC9, SC13).
+ * The renames a group makes in some of today's tools only (SC1–SC4, SC9,
+ * SC13), keyed by the group they move into and the path: reported on those
+ * tools while unmoved, and held to the moved group (`after`), so a retired
+ * name cannot come back after the move.
  */
-const RETIRED_AT: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  FindTool: { action: 'task (SC13)' },
-  HandlerGetPartial: { include: 'program_include (SC4)' },
-  HandlerUpdatePartial: {
-    include:
-      "include for a class's local include, program_include for an include of a program or function group (SC4)",
+const SCOPED_RENAMES: Partial<
+  Record<CompactGroup, Readonly<Record<string, ScopedRename>>>
+> = {
+  HandlerHelp: {
+    action: {
+      from: ['FindTool'],
+      retired: true,
+      note: 'task (SC13)',
+      after: {
+        kind: 'none',
+        why: "the group's action field holds its actions; FindTool's task word has no other place than task",
+      },
+    },
   },
-  HandlerActivate: {
-    'objects[].type': 'objects[].object_adt_type (SC1, SC9)',
-    'objects[].name': 'objects[].object_name (SC9)',
+  HandlerGet: {
+    include: {
+      from: ['HandlerGetPartial'],
+      retired: true,
+      note: 'program_include (SC4)',
+      after: {
+        kind: 'shared',
+        why: "Get's include is the shared class-include enum: a free-text include fails it",
+      },
+    },
   },
-  HandlerRepository: {
-    parent_type:
-      'object_type: object_list names the object whose list is read (SC3)',
-    parent_name:
-      'object_name: object_list names the object whose list is read (SC3)',
-    'objects[].type': 'objects[].object_type (SC9)',
-    'objects[].name': 'objects[].object_name (SC9)',
-    'objects[].parent_type':
-      'dropped: an item is {object_type, object_name} (SC9)',
-    'objects[].parent_name':
-      'dropped: an item is {object_type, object_name} (SC9)',
+  HandlerObject: {
+    include: {
+      from: ['HandlerUpdatePartial'],
+      retired: true,
+      note: "include for a class's local include, program_include for an include of a program or function group (SC4)",
+      after: {
+        kind: 'shared',
+        why: "Object's include is the shared class-include enum: a free-text include fails it",
+      },
+    },
+    'objects[].type': {
+      from: ['HandlerActivate'],
+      retired: true,
+      note: 'objects[].object_adt_type (SC1, SC9)',
+      after: { kind: 'path' },
+    },
+    'objects[].name': {
+      from: ['HandlerActivate'],
+      retired: true,
+      note: 'objects[].object_name (SC9)',
+      after: { kind: 'path' },
+    },
   },
-  HandlerSystem: {
-    'atc_objects[].type':
-      'atc_objects[].object_type, in the compact vocabulary (SC1)',
-    'atc_objects[].function_group': 'atc_objects[].parent_name (SC3)',
-    'atc_objects[].include_kind': 'atc_objects[].include (SC4)',
+  HandlerSearch: {
+    parent_type: {
+      from: ['HandlerRepository'],
+      retired: true,
+      note: 'object_type: object_list names the object whose list is read (SC3)',
+      after: { kind: 'actions', actions: ['object_list'] },
+    },
+    parent_name: {
+      from: ['HandlerRepository'],
+      retired: true,
+      note: 'object_name: object_list names the object whose list is read (SC3)',
+      after: { kind: 'actions', actions: ['object_list'] },
+    },
+    'objects[].type': {
+      from: ['HandlerRepository'],
+      retired: true,
+      note: 'objects[].object_type (SC9)',
+      after: { kind: 'path' },
+    },
+    'objects[].name': {
+      from: ['HandlerRepository'],
+      retired: true,
+      note: 'objects[].object_name (SC9)',
+      after: { kind: 'path' },
+    },
+    'objects[].parent_type': {
+      from: ['HandlerRepository'],
+      retired: true,
+      note: 'dropped: a describe or object_list item is {object_type, object_name} (SC9)',
+      after: {
+        kind: 'none',
+        why: 'where_used items keep parent_type? (SC9): one item serves the three actions',
+      },
+    },
+    'objects[].parent_name': {
+      from: ['HandlerRepository'],
+      retired: true,
+      note: 'dropped: a describe or object_list item is {object_type, object_name} (SC9)',
+      after: {
+        kind: 'none',
+        why: 'where_used items keep parent_name? (SC9): one item serves the three actions',
+      },
+    },
+    object_name: {
+      from: ['HandlerSystem'],
+      retired: false,
+      note: "search_object's mask goes in query; where_used keeps object_name (SC2)",
+      after: { kind: 'actions', actions: ['search_object'] },
+    },
+  },
+  HandlerTest: {
+    'atc_objects[].type': {
+      from: ['HandlerSystem'],
+      retired: true,
+      note: 'atc_objects[].object_type, in the compact vocabulary (SC1)',
+      after: { kind: 'path' },
+    },
+    'atc_objects[].function_group': {
+      from: ['HandlerSystem'],
+      retired: true,
+      note: 'atc_objects[].parent_name (SC3)',
+      after: { kind: 'path' },
+    },
+    'atc_objects[].include_kind': {
+      from: ['HandlerSystem'],
+      retired: true,
+      note: 'atc_objects[].include (SC4)',
+      after: { kind: 'path' },
+    },
   },
 };
 
-/** A rename for one action of a field the tool's other actions keep, by tool and path. */
-const MOVED_FOR: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  HandlerSystem: {
-    object_name:
-      "search_object's mask goes in query; where_used keeps object_name (SC2)",
-  },
-};
+/** The scoped renames found in today's tool `tool`, by path. */
+function scopedRenamesIn(tool: string): ReadonlyMap<string, ScopedRename> {
+  const found = new Map<string, ScopedRename>();
+  for (const renames of Object.values(SCOPED_RENAMES)) {
+    for (const [at, rename] of Object.entries(renames)) {
+      if (rename.from.includes(tool)) found.set(at, rename);
+    }
+  }
+  return found;
+}
 
 /** The group whose rules `tool` is held to: itself, or the one it moves into (its first, for a split tool). */
 function groupFor(tool: string): CompactGroup | undefined {
@@ -247,11 +362,82 @@ function isExceptionGroup(
   return group !== undefined && Object.hasOwn(SHARED_EXCEPTIONS, group);
 }
 
-/** Whether `field` of `group` is a listed exception (`SHARED_EXCEPTIONS`), at any depth. */
-function isException(group: CompactGroup | undefined, field: string): boolean {
-  return (
-    isExceptionGroup(group) && Object.hasOwn(SHARED_EXCEPTIONS[group], field)
+/** Whether `at` (a field path, `objects[].object_type` an item's) of `group` is a listed exception (`SHARED_EXCEPTIONS`). */
+function isException(group: CompactGroup | undefined, at: string): boolean {
+  return isExceptionGroup(group) && Object.hasOwn(SHARED_EXCEPTIONS[group], at);
+}
+
+/** The names `group`'s exception rows are of (an item path's last segment). */
+function exceptedNames(group: CompactGroup): ReadonlySet<string> {
+  if (!isExceptionGroup(group)) return new Set();
+  return new Set(
+    Object.keys(SHARED_EXCEPTIONS[group]).map(
+      (at) => at.split('[].').at(-1) ?? at,
+    ),
   );
+}
+
+/** Every listed field path of `properties` with its property, items read into but where `opaque` says not (a listed array: SAP's payload). */
+function listedPaths(
+  properties: Readonly<Record<string, unknown>>,
+  opaque: (at: string) => boolean = () => false,
+  at = '',
+): Array<readonly [string, unknown]> {
+  return Object.entries(properties).flatMap(([name, property]) => {
+    const where = `${at}${name}`;
+    const items = memberOf(property, 'items');
+    const inner =
+      typeOf(property) === 'array' &&
+      typeOf(items) === 'object' &&
+      !opaque(where)
+        ? listedPaths(
+            recordOf(memberOf(items, 'properties')),
+            opaque,
+            `${where}[].`,
+          )
+        : [];
+    return [[where, property] as const, ...inner];
+  });
+}
+
+/** A listed property's vocabulary: its type and its enum. */
+const vocabularyOf = (property: unknown): string =>
+  `${typeOf(property)}${stringsOf(memberOf(property, 'enum')).length > 0 ? ` [${stringsOf(memberOf(property, 'enum')).join('|')}]` : ''}`;
+
+/**
+ * SC1 for an excepted name: every occurrence of it in `group`'s tools at a
+ * start — the excepted paths and any other — carries one type and enum.
+ */
+function exceptionVocabularyFaults(
+  group: CompactGroup,
+  tools: readonly Frozen[],
+): string[] {
+  const faults: string[] = [];
+  for (const name of exceptedNames(group)) {
+    const seen = new Map<string, string[]>();
+    for (const tool of tools) {
+      if (groupFor(tool.name) !== group) continue;
+      const properties = recordOf(recordOf(tool.inputSchema).properties);
+      for (const [at, property] of listedPaths(properties, (path) =>
+        isException(group, path),
+      )) {
+        if ((at.split('[].').at(-1) ?? at) !== name) continue;
+        const vocabulary = vocabularyOf(property);
+        seen.set(vocabulary, [
+          ...(seen.get(vocabulary) ?? []),
+          `${tool.name} ${at}`,
+        ]);
+      }
+    }
+    if (seen.size > 1) {
+      faults.push(
+        `${name}: ${seen.size} vocabularies in the group (SC1): ${[...seen]
+          .map(([vocabulary, where]) => `${vocabulary} at ${where.join(', ')}`)
+          .join('; ')}`,
+      );
+    }
+  }
+  return faults;
 }
 
 /** The words a shared field's text ends with, whatever prefix the actions give it. */
@@ -342,15 +528,13 @@ function listedFaults(
   if (group === undefined || compactGroupOf(tool.name) === undefined) {
     faults.push(`is no group: moves into ${group ?? 'none of the 14'} (§12.1)`);
   }
-  const retiredHere: Readonly<Record<string, string>> = {
-    ...(group === undefined ? {} : RETIRED_IN[group]),
-    ...RETIRED_AT[tool.name],
-  };
-  const movedHere: Readonly<Record<string, string>> =
-    MOVED_FOR[tool.name] ?? {};
+  const retiredHere: Readonly<Record<string, string>> =
+    group === undefined ? {} : (RETIRED_IN[group] ?? {});
+  const scoped = scopedRenamesIn(tool.name);
+  const renamesAction = scoped.get('action')?.retired === true;
   const properties = recordOf(schema.properties);
   const actions = stringsOf(memberOf(properties.action, 'enum'));
-  if (retiredHere.action === undefined) {
+  if (!renamesAction) {
     for (const action of actions) {
       if (!snakeCase(action)) {
         faults.push(
@@ -360,7 +544,7 @@ function listedFaults(
     }
   }
   const required = stringsOf(schema.required);
-  if (properties.action !== undefined && retiredHere.action === undefined) {
+  if (properties.action !== undefined && !renamesAction) {
     const needers = (field: string) =>
       needersOf?.(field) ?? statedNeeders(textOf(properties[field]), actions);
     const beyond = required.filter((field) => {
@@ -386,18 +570,21 @@ function listedFaults(
       if (!snakeCase(name)) {
         faults.push(`${where}: snake_case (SC7)`);
       }
-      const replacement = retiredHere[where] ?? RETIRED[name];
+      const rename = scoped.get(where);
+      const replacement =
+        retiredHere[where] ??
+        (rename?.retired === true ? rename.note : undefined) ??
+        RETIRED[name];
       if (replacement !== undefined) {
         faults.push(`${where}: retired, ${replacement}`);
       }
-      const moved = movedHere[where];
-      if (moved !== undefined) {
-        faults.push(`${where}: ${moved}`);
+      if (rename !== undefined && !rename.retired) {
+        faults.push(`${where}: ${rename.note}`);
       }
-      // A listed exception is the group's own declaration: no shared check,
-      // at any depth (where-used `objects[]` items name objects as its single
-      // form does, SC9); a listed array is not read into (SAP's payload).
-      const exception = isException(group, name);
+      // A listed exception is the group's own declaration at its path: no
+      // shared check there (its one vocabulary is held by
+      // `exceptionVocabularyFaults`); a listed array is not read into.
+      const exception = isException(group, where);
       if (replacement === undefined && isSharedFieldName(name) && !exception) {
         faults.push(...sharedFaults(where, name, property));
       }
@@ -405,7 +592,7 @@ function listedFaults(
       if (
         typeOf(property) === 'array' &&
         typeOf(items) === 'object' &&
-        !(at === '' && exception)
+        !exception
       ) {
         fieldsAt(`${where}[].`, recordOf(memberOf(items, 'properties')));
       }
@@ -527,6 +714,28 @@ function contractFaults(tool: Frozen, transport: Start['transport']): string[] {
     const words = own?.text ?? shared?.textFor(open);
     if (words !== undefined && body !== words) {
       faults.push(`${name}: not the words its contract declares`);
+    }
+  }
+  const paths = new Set(listedPaths(properties).map(([at]) => at));
+  for (const [at, rename] of Object.entries(
+    group === undefined ? {} : (SCOPED_RENAMES[group] ?? {}),
+  )) {
+    const field = at.split('[].')[0] ?? at;
+    const { after } = rename;
+    if (after.kind === 'path' && paths.has(at)) {
+      faults.push(`${at}: came back after the move, ${rename.note}`);
+    }
+    if (after.kind === 'actions') {
+      const taking = after.actions.filter(
+        (action) =>
+          open.includes(action) &&
+          (contract.fields[action]?.takes ?? []).includes(field),
+      );
+      if (taking.length > 0) {
+        faults.push(
+          `${at}: ${taking.join(', ')} takes it after the move, ${rename.note}`,
+        );
+      }
     }
   }
   for (const name of taken) {
@@ -652,9 +861,15 @@ describe('the compact tool contract (spec §12) over every group and matrix star
   for (const start of STARTS) {
     it(`${start.where}: every moved group is its contract`, () => {
       const faults: string[] = [];
-      for (const tool of listings.get(start.where) ?? []) {
+      const tools = listings.get(start.where) ?? [];
+      for (const tool of tools) {
         for (const fault of contractFaults(tool, start.transport)) {
           faults.push(`${tool.name}: ${fault}`);
+        }
+      }
+      for (const group of MOVED_CONTRACTS.keys()) {
+        for (const fault of exceptionVocabularyFaults(group, tools)) {
+          faults.push(`${group}: ${fault}`);
         }
       }
       assert.deepEqual(faults, []);
@@ -669,6 +884,18 @@ describe('the compact tool contract (spec §12) over every group and matrix star
           const byText = todo.get(tool.name) ?? new Map<string, string[]>();
           byText.set(fault, [...(byText.get(fault) ?? []), start.where]);
           todo.set(tool.name, byText);
+        }
+      }
+      for (const group of COMPACT_GROUPS) {
+        if (MOVED_CONTRACTS.has(group)) continue;
+        const key = `${group} (its tools together)`;
+        for (const fault of exceptionVocabularyFaults(
+          group,
+          listings.get(start.where) ?? [],
+        )) {
+          const byText = todo.get(key) ?? new Map<string, string[]>();
+          byText.set(fault, [...(byText.get(fault) ?? []), start.where]);
+          todo.set(key, byText);
         }
       }
     });
@@ -694,7 +921,9 @@ describe('the compact tool contract (spec §12) over every group and matrix star
     const tools = [...todo.keys()].sort();
     t.diagnostic(`${tools.length} tool(s) not yet on the contract`);
     for (const tool of tools) {
-      const group = groupFor(tool);
+      const group =
+        groupFor(tool) ??
+        COMPACT_GROUPS.find((one) => tool === `${one} (its tools together)`);
       const byText = todo.get(tool) ?? new Map<string, string[]>();
       t.diagnostic(
         `${tool} → ${group ?? 'no group'} (${group === undefined ? '?' : GROUP_TASK[group]}): ${byText.size} finding(s)`,

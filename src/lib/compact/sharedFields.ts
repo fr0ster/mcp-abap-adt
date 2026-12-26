@@ -15,7 +15,10 @@
 import * as z from 'zod';
 import type { TableMainOf } from '../adtProjections';
 import { FIELD_TEXTS } from './fieldTexts';
-import { CONTRACT_OBJECT_TYPES } from './objectContract';
+import {
+  CONTRACT_OBJECT_TYPES,
+  type ItemExceptionFieldOf,
+} from './objectContract';
 
 const TEXTS = FIELD_TEXTS.common.contract;
 
@@ -272,21 +275,35 @@ export interface ItemField {
 }
 
 /**
- * An `objects` item (SC9): the group's single-form fields — the shared ones
- * the shared module's declarations, the item's own never a shared name.
+ * An `objects` item (SC9) of `tool`: the group's single-form fields — the
+ * shared ones the shared module's declarations, those `optional` lists
+ * optional in the item; the item's own never a shared name, but where the
+ * shared table lists `objects[].<name>` for `tool` (an own field's schema
+ * states its own optionality).
  */
-export interface ObjectItem<S extends SharedFieldName, O extends string> {
+export interface ObjectItem<
+  Tool extends string,
+  S extends SharedFieldName,
+  O extends string,
+> {
+  readonly tool: Tool;
   readonly shared: { readonly [K in S]: SharedField<K> };
+  readonly optional?: readonly NoInfer<S>[];
   readonly own: {
-    readonly [K in O]: K extends SharedFieldName ? never : ItemField;
+    readonly [K in O]: K extends SharedFieldName
+      ? K extends ItemExceptionFieldOf<Tool, 'objects'>
+        ? ItemField
+        : never
+      : ItemField;
   };
 }
 
 /** `objects` (SC9), its items the group's single-form fields, and its words. */
-export function sharedObjects<S extends SharedFieldName, O extends string>(
-  item: ObjectItem<S, O>,
-  text: string,
-): SharedField<'objects'> {
+export function sharedObjects<
+  const Tool extends string,
+  S extends SharedFieldName,
+  O extends string,
+>(item: ObjectItem<Tool, S, O>, text: string): SharedField<'objects'> {
   const shape: Record<string, z.ZodType> = {};
   const own: Readonly<Record<string, ItemField>> = item.own;
   for (const [name, field] of Object.entries(own)) {
@@ -294,8 +311,12 @@ export function sharedObjects<S extends SharedFieldName, O extends string>(
   }
   const shared: { readonly [K in SharedFieldName]?: SharedField<K> } =
     item.shared;
+  const optional: readonly SharedFieldName[] = item.optional ?? [];
   for (const field of Object.values(shared)) {
-    shape[field.name] = field.schema.describe(field.textFor([]));
+    const described = field.schema.describe(field.textFor([]));
+    shape[field.name] = optional.includes(field.name)
+      ? described.optional()
+      : described;
   }
   return declared('objects', z.array(z.object(shape)).min(1), () => text);
 }

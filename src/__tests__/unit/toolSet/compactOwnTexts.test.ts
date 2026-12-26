@@ -35,8 +35,8 @@ interface Loaded {
   readonly servedAlike: readonly string[];
   /** The texts of every narrowed definition a deny list can leave a compact tool. */
   readonly narrowedTexts: () => string[];
-  /** The `common.contract` entries a moved group (`MOVED_CONTRACTS`) uses: its shared fields, and `required` where an action needs a field. */
-  readonly contractInUse: ReadonlySet<string>;
+  /** The texts a moved group's contract (`MOVED_CONTRACTS`) renders, over its open-action subsets: every `common.contract` word it uses. */
+  readonly contractRendered: readonly string[];
 }
 
 const TRANSPORTS: readonly Transport[] = ['stdio', 'http'];
@@ -73,15 +73,20 @@ before(async () => {
   const { NARROWINGS } = await import('../../../lib/access/narrowing.js');
   const z = await import('zod');
   const { MOVED_CONTRACTS } = await import('../../helpers/compactGroups.js');
-  const contractInUse = new Set<string>();
-  for (const { contract } of MOVED_CONTRACTS.values()) {
-    for (const name of Object.keys(contract.shared)) contractInUse.add(name);
-    if (Object.values(contract.fields).some(({ needs }) => needs.length > 0)) {
-      contractInUse.add('required');
+  const contractRendered: string[] = [];
+  for (const moved of MOVED_CONTRACTS.values()) {
+    const all = moved.contract.actions;
+    const opens = [
+      all,
+      ...all.map((one) => [one]),
+      ...all.map((one) => all.filter((other) => other !== one)),
+    ];
+    for (const open of opens) {
+      textsIn(z.toJSONSchema(moved.schemaOf(open)), contractRendered);
     }
   }
   loaded = {
-    contractInUse,
+    contractRendered,
     core: sets.coreToolSets,
     compact: sets.compactToolSetsOf({
       readOnly: readOnly.compactReadOnlyEntries,
@@ -263,17 +268,16 @@ describe('a compact text edited in its table moves compact, never core', () => {
       }
     shown.push(...loaded.narrowedTexts());
     // The shared contract's words (spec §12, T12a) are shown once the groups
-    // that take them move (T13–T22): an entry no moved group uses yet is
-    // left out, every entry one uses is held here (and by the contract test).
-    const CONTRACT = 'FIELD_TEXTS.common.contract.';
-    const notYetUsed = (where: string) =>
-      where.startsWith(CONTRACT) &&
-      !loaded.contractInUse.has(
-        where.slice(CONTRACT.length).split('.')[0] ?? '',
-      );
+    // that take them move (T13–T22): a word no moved contract renders for
+    // any of its open-action subsets is left out; every word one renders is
+    // held here (and by the contract test).
+    const notYetUsed = (where: string, token: string) =>
+      where.startsWith('FIELD_TEXTS.common.contract.') &&
+      !loaded.contractRendered.some((text) => text.includes(token));
     const missing = [...MARKS].filter(
       ([where, token]) =>
-        !notYetUsed(where) && !shown.some((text) => text.includes(token)),
+        !notYetUsed(where, token) &&
+        !shown.some((text) => text.includes(token)),
     );
     assert.deepStrictEqual(
       missing.map(([where]) => where),

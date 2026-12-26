@@ -177,6 +177,7 @@ controller commits. Every task ends green: suite, `check:sources` and the core g
   5. no enum value appears as a word in the description;
   6. every use case's call is served;
   7. the size is under the ceiling;
+  7a. no field of a closed part is served (D4), once T16 lands;
   8. the core guard.
 - In report mode, items 1, 2 and 7 write findings without failing. All other items enforce from now on.
 - Commit: `test(compact): matrix check over profile × set × kind × transport (report)`.
@@ -265,8 +266,9 @@ Proof for each:
   - Add the parts `outline`, `elements`, `versions`, `version_source` and `version_diff`, and the type
     `TRANSACTION`.
   - Drop `UNIT_TEST`, `CDS_UNIT_TEST`, the `LOCAL_*` types, `node_structure` and `virtual_folders`. The
-    activation parts move to T21. `virtual_folders` gets its MOVED row in T17.
-  - The part axis is wired into the grants.
+    activation parts move to T21. `virtual_folders` is removed in T17.
+  - The part axis is wired into the grants; a field only closed parts use drops from the narrowed definition
+    (D4, owner 2026-12-26), and HandlerGetPartial's `read`/`list` enums narrow with its parts.
   - One name field: `object_type` + `object_name` replace the per-type name fields (owner 2026-12-25); a nested object keeps its container field (function group of a function module, class of a method). Every library script and use case calling HandlerGet with a per-type name moves in this task; the old field names are refused naming `object_name`.
   - O1 parity check for PACKAGE `contents`. Record the result; the removal happens in T17.
 - Scripts:
@@ -282,6 +284,7 @@ Proof for each:
 - Commit: `feat(compact)!: HandlerGet takes outlines, elements and versions; duplicate reads go`.
 
 ### T17: HandlerSearch
+- Carried from T8 review: the where-used scope text says "an ADT type code of the where-used scope (either case)" and keeps `view` / `dbview` only as rules; no list of names. `FIELD_TEXTS` is rekeyed to the group in each group task (T11–T22).
 - Files:
   - `handleHandlerSystem.ts` and `handleHandlerRepository.ts` merged into a Search handler in
     `compact-readonly-entries`;

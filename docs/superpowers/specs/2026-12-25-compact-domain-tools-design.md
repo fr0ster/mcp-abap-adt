@@ -84,6 +84,8 @@ object types and parts) instead of adding tools. Core is not touched.
 - D4. A compact profile narrows actions, types and parts only. A group appears when the profile opens one of
   its actions. Compact profiles have their own declared table and are no longer copied from core's use-case
   tool lists. `HandlerObject` is not served under `ro`.
+  A field only a closed part uses is left out of the narrowed definition, as for closed actions and types
+  (owner 2026-12-26).
 - D5. Naming of the object:
   - `HandlerObject` takes `object_name`.
   - `HandlerGet` takes `object_type` + `object_name` too (owner 2026-12-25); per-type name fields go, extra fields stay only where an object is nested (function group of a function module, class of a method); the library scripts and bench calls move in T16.
@@ -276,8 +278,8 @@ Changed fields:
 - R4. Under `ro`, the run halves (`unit_run`, profile `run` / `schedule`) stay served, as today ("ro runs
   code"), so `HandlerTest` and `HandlerProfile` under `ro` are not read-only. The matrix check states this; it
   must not count it as a write leak.
-- R5. Size. `HandlerGet` serves more than 60 fields whenever any type is open. Without narrowing per part, the
-  analysis profile stays near R§4 C (about 41 KB). The ceiling records the measured value, not the estimate.
+- R5. Size. `HandlerGet` serves more than 60 fields whenever any type is open. Fields of closed parts drop (D4);
+  the analysis profile is modelled near R§4 C (about 41 KB) before that. The ceiling records the measured value, not the estimate.
 - R6. HTTP and stdio `HandlerSession` share a name and differ in actions. The matrix runs both transports, so
   a stdio start never lists `open` / `close`.
 - R7. External consumers: embedders importing the removed exports, access lists, and bench prompts. The

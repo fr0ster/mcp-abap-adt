@@ -326,7 +326,8 @@ field definitions are imported, never re-declared, and one test runs every group
   `max_<what>` / `limit` / `offset` / `top`, `background`, `objects[]` items, `state_handle`, `run_id`,
   `run_handle`, `query`.
 - A group may add fields of its own; it may not give a shared name another type, enum or meaning. The listed
-  exceptions (Feed filters, AbapGit staging items, HandlerTransport TADIR types) are in the shared table.
+  exceptions (Feed filters, AbapGit staging items, HandlerTransport TADIR types, HandlerSearch's where-used
+  `object_type` in the system's vocabulary — a type name or ADT code, SC1) are in the shared table.
 
 ### 12.3 Required fields
 - The listed schema is flat, no `oneOf`. `required` holds only what every served action needs.

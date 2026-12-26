@@ -152,6 +152,14 @@ const CASES: readonly HiddenCase[] = [
         'git',
         'repository',
         'repo',
+        'list',
+        'read',
+        'staging',
+        'file',
+        'checks',
+        'external repository',
+        'branches',
+        'status',
         'link',
         'unlink',
         'pull',
@@ -162,17 +170,17 @@ const CASES: readonly HiddenCase[] = [
         'export',
       ],
       semantic:
-        'Change abapGit repositories: link, unlink, pull from the remote, push to the remote, and switch branches.',
+        "Read and change abapGit repositories: the linked list, a remote's branches, staging, files, checks, link, unlink, pull from the remote, push to the remote, and switch branches.",
     },
     entries: ['HandlerAbapGit.push'],
     label: 'HandlerAbapGit.push denied',
     absent: ['push', 'commit', 'export'],
     phrases: ['push to the remote'],
     semantic:
-      'Change abapGit repositories: link, unlink, pull from the remote, and switch branches.',
+      "Read and change abapGit repositories: the linked list, a remote's branches, staging, files, checks, link, unlink, pull from the remote, and switch branches.",
   },
   {
-    tool: 'HandlerAbapGitGet',
+    tool: 'HandlerAbapGit',
     environment: 'cloud',
     whole: {
       keywords: [
@@ -190,16 +198,24 @@ const CASES: readonly HiddenCase[] = [
         'modified objects',
         'error log',
         'status',
+        'link',
+        'unlink',
+        'pull',
+        'push',
+        'commit',
+        'import',
+        'export',
+        'branch info',
       ],
       semantic:
-        "Read abapGit repositories: the linked list, a remote's branches, staging, files, checks, run logs and the modified objects.",
+        "Read and change abapGit repositories: the linked list, a remote's branches, staging, files, checks, run logs, the modified objects, the branch info, link, unlink, pull from the remote, and push to the remote.",
     },
-    entries: ['HandlerAbapGitGet.error_log'],
-    label: 'HandlerAbapGitGet.error_log denied',
+    entries: ['HandlerAbapGit.error_log'],
+    label: 'HandlerAbapGit.error_log denied',
     absent: ['error log'],
     phrases: ['run logs'],
     semantic:
-      "Read abapGit repositories: the linked list, a remote's branches, staging, files, checks and the modified objects.",
+      "Read and change abapGit repositories: the linked list, a remote's branches, staging, files, checks, the modified objects, the branch info, link, unlink, pull from the remote, and push to the remote.",
   },
   {
     tool: 'HandlerBatch',
@@ -531,7 +547,7 @@ describe('a value with a phrase of its own', () => {
     }
     assert.deepEqual(empty, []);
     const phrases: Record<string, string> = {
-      'HandlerAbapGitGet.modified_objects': 'the modified objects',
+      'HandlerAbapGit.modified_objects': 'the modified objects',
       'HandlerDebugMaintain.getMemorySizes': 'show the memory sizes',
       'HandlerDebugMaintain.createMemorySnapshot': 'take a memory snapshot',
       'HandlerDebugMaintain.getDataPreview': "preview a variable's data",
@@ -619,7 +635,7 @@ describe('HandlerAbapGit on ABAP cloud', () => {
     assert.equal(keywords.includes('import'), true);
     assert.equal(
       semantic,
-      'Change abapGit repositories: link, unlink, pull from the remote, push to the remote, and read the branch info.',
+      "Read and change abapGit repositories: the linked list, a remote's branches, staging, files, checks, run logs, the modified objects, the branch info, link, unlink, pull from the remote, and push to the remote.",
     );
   });
 

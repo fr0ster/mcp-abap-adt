@@ -17,7 +17,6 @@ import {
 import { NARROWINGS } from '../../../lib/access/narrowing';
 import type { ProjectionVariant } from '../../../lib/adtProjections';
 import { TOOL_DEFINITION as abapGit } from '../../../lib/compact/abapGit/handleHandlerAbapGit';
-import { TOOL_DEFINITION as abapGitGet } from '../../../lib/compact/abapGit/handleHandlerAbapGitGet';
 import { TOOL_DEFINITION as batch } from '../../../lib/compact/batch/handleHandlerBatch';
 import { handlerGetDataDefinition } from '../../../lib/compact/compactSchemas';
 import { TOOL_DEFINITION as debugBatch } from '../../../lib/compact/debug/handleHandlerDebugBatch';
@@ -53,7 +52,6 @@ const REGISTERED: ReadonlyMap<string, ToolDefinition> = new Map(
     debugStep,
     debugBreakpoints,
     debugMaintain,
-    abapGitGet,
     abapGit,
     handlerScriptDefinition(SCRIPT_ACTIONS),
   ].map((definition) => [definition.name, definition]),
@@ -68,7 +66,6 @@ function dispatchOf(tool: string): string {
     tool === 'HandlerSession' ||
     tool === 'HandlerSystem' ||
     tool === 'HandlerRepository' ||
-    tool === 'HandlerAbapGitGet' ||
     tool === 'HandlerAbapGit' ||
     tool === 'HandlerTransport' ||
     tool === 'HandlerFeed' ||

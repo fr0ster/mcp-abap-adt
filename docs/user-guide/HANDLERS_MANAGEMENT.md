@@ -96,7 +96,7 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
    - `HandlerRepository` and `HandlerVersionHistory` — repository navigation and historical versions in the read-only tool group. See [Compact repository reads](COMPACT_REPOSITORY_READS.md).
    - `HandlerSystem` — the system-wide reads and the ATC run by `action`: `search_source`, `search_object`, `where_used`, `package_tree`, `transports`, `atc_run`, `atc_status`, `atc_findings`, `atc_results`, `atc_result`, `keyword_documentation`, each one full tool's call (`SearchSource`, `SearchObject`, `GetWhereUsed`, `GetPackageTree`, `ListTransports`, `RunATC`, `GetATCRunStatus`, `GetATCFindings`, `ListATCResults`, `GetATCResult`, `GetAbapKeywordDocumentation`) with its arguments; an ATC run's objects are given as `atc_objects`
    - `HandlerGetData` (a data tool: served only with `--enable-data-tools`)
-   - `HandlerAbapGitGet` (the abapGit reads), `HandlerAbapGit` (link, unlink, pull, push, branch switch and branch info) — see [abapGit](../../README.md#abapgit-the-git-loop-on-a-package)
+   - `HandlerAbapGit` (the abapGit reads, branch info among them, and link, unlink, pull, push and branch switch; under `--set ro` the reads alone) — see [abapGit](../../README.md#abapgit-the-git-loop-on-a-package)
    - `HandlerUpdate`
    - `HandlerUpdatePartial` — a part of a class, interface, program, include, function group include or function module changed by a unified diff, under the lock `HandlerLock` took (`FUNCTION_INCLUDE` for a function group's include). See [Source Parts](SOURCE_PARTS.md#compact-handlerupdatepartial).
    - `HandlerDelete`

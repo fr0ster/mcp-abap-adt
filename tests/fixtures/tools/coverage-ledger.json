@@ -1493,7 +1493,7 @@
       "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }
   },
-  "HandlerAbapGitGet#checks": {
+  "HandlerAbapGit#checks": {
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
       "onprem": {
@@ -1502,40 +1502,40 @@
       "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }
   },
-  "HandlerAbapGitGet#error_log": {
+  "HandlerAbapGit#error_log": {
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
       "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }
   },
-  "HandlerAbapGitGet#external_repo": {
-    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
-    }
-  },
-  "HandlerAbapGitGet#file": {
+  "HandlerAbapGit#external_repo": {
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }
   },
-  "HandlerAbapGitGet#modified_objects": {
-    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
-    "live": {
-      "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
-    }
-  },
-  "HandlerAbapGitGet#repos": {
+  "HandlerAbapGit#file": {
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }
   },
-  "HandlerAbapGitGet#staging": {
+  "HandlerAbapGit#modified_objects": {
+    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
+    "live": {
+      "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
+    }
+  },
+  "HandlerAbapGit#repos": {
+    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
+    }
+  },
+  "HandlerAbapGit#staging": {
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts",

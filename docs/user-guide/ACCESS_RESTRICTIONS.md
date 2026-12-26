@@ -405,7 +405,7 @@ does not see it and cannot call it. No call checks a deny list.
 | `*` | every tool and action in the binary |
 | `Tool` | the tool (`DeleteClass`) |
 | `Prefix*` | every tool whose name starts with `Prefix` (`Delete*`) |
-| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerActivate, HandlerCheckRun, HandlerCreate, HandlerDelete, HandlerDeletionCheck, HandlerGet, HandlerGetPartial, HandlerVersionHistory, HandlerLock (and its `action`: `HandlerLock.lock`, `HandlerLock.unlock`), HandlerUpdate, HandlerUpdatePartial, HandlerValidate), `target_type` (HandlerProfileRun), `action` (HandlerAbapGit, HandlerAbapGitGet, HandlerBatch, HandlerDebugBatch, HandlerRepository, HandlerSession, HandlerSystem, HandlerVersionHistory), `operation` (HandlerDebugSession, HandlerDebugStep, HandlerDebugBreakpoints, HandlerDebugMaintain); and `HandlerGetData.sql`, the `sql_query` mode |
+| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerActivate, HandlerCheckRun, HandlerCreate, HandlerDelete, HandlerDeletionCheck, HandlerGet, HandlerGetPartial, HandlerVersionHistory, HandlerLock (and its `action`: `HandlerLock.lock`, `HandlerLock.unlock`), HandlerUpdate, HandlerUpdatePartial, HandlerValidate), `target_type` (HandlerProfileRun), `action` (HandlerAbapGit, HandlerBatch, HandlerDebugBatch, HandlerRepository, HandlerSession, HandlerSystem, HandlerVersionHistory), `operation` (HandlerDebugSession, HandlerDebugStep, HandlerDebugBreakpoints, HandlerDebugMaintain); and `HandlerGetData.sql`, the `sql_query` mode |
 | `Tool.CODE` | on HandlerActivate and HandlerGet, an ADT type code as the ADT tables write it (`HandlerActivate.CLAS/OC`, `HandlerGet.DDLS/DF`) |
 | `Tool.prefix*` | every value (and, on HandlerActivate and HandlerGet, every code) starting with `prefix` (`HandlerDebugSession.get*`; `HandlerActivate.CLAS*` names `CLASS` and `CLAS/OC`) |
 
@@ -426,7 +426,7 @@ does not see it and cannot call it. No call checks a deny list.
   debugger actions. A keyword several values share (`start debugging`, `breakpoint`) leaves
   only when all of them are hidden. A script-only value is left out of the model's texts the
   same way; a script's view is not listed and keeps it. Most values of a narrowed tool have
-  words: a keyword, a part of the semantic sentence, or both (`HandlerAbapGitGet.modified_objects`
+  words: a keyword, a part of the semantic sentence, or both (`HandlerAbapGit.modified_objects`
   has the keyword `modified objects` and "the modified objects"; `HandlerDebugMaintain`'s memory
   and data preview operations have their own phrases). `HandlerGetPartial` has no search text per
   object type, so narrowing its types changes none. A keyword that names no single value stays
@@ -643,7 +643,7 @@ decides. The grounds, read in SAP's code:
 | `LinkAbapGitRepo` (`link`), `PullAbapGitRepo` (`pull`) | refused while any entry is configured | — |
 | `GetAbapGitBranchInfo` (`branch_info`, cloud) | `package_name` against the allowed packages | the argument: the package SAP links into to answer (`CL_ABAPGIT_RES_REPO_BRANCH_EXT->post` L120, the link removed at L184) |
 | `PushAbapGitRepo` (`push`), `UnlinkAbapGitRepo` (`unlink`), `SwitchAbapGitBranch` (`switch_branch`, on premise) | the repository's package against the allowed packages | the repository list's entry for `repository_key` |
-| the reads (`ListAbapGitRepos`, `CheckAbapGitExternalRepo`, `GetAbapGitModifiedObjects`, `GetAbapGitStaging`, `CheckAbapGitRepo`, `GetAbapGitFile`, `GetAbapGitErrorLog`; `HandlerAbapGitGet`) | not checked, as every read | — |
+| the reads (`ListAbapGitRepos`, `CheckAbapGitExternalRepo`, `GetAbapGitModifiedObjects`, `GetAbapGitStaging`, `CheckAbapGitRepo`, `GetAbapGitFile`, `GetAbapGitErrorLog`; the reads of `HandlerAbapGit`) | not checked, as every read | — |
 
 No abapGit tool takes a git credential as an argument; a repository is addressed by
 `repository_key`.
@@ -691,9 +691,9 @@ refusal.
 
 ### Denied actions
 
-Each full tool is denied by its name (`PushAbapGitRepo`). The compact tools are narrowed by `action`: `HandlerAbapGitGet.repos`,
-`.external_repo`, `.modified_objects`, `.staging`, `.checks`, `.file`, `.error_log`;
-`HandlerAbapGit.link`, `.unlink`, `.pull`, `.push`, `.switch_branch`, `.branch_info`. A denied
+Each full tool is denied by its name (`PushAbapGitRepo`). The compact tool is narrowed by `action`: `HandlerAbapGit.repos`,
+`.external_repo`, `.modified_objects`, `.staging`, `.checks`, `.file`, `.error_log`, `.branch_info`,
+`.link`, `.unlink`, `.pull`, `.push`, `.switch_branch`. A denied
 action leaves the tool's `action` enum and its description; a denied action given with
 `background` is refused before anything, as any denied action.
 

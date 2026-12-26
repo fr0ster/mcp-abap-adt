@@ -17,7 +17,7 @@
   "HandlerFeed",
   "HandlerServiceBindingListTypes",
   "HandlerServiceBindingValidate",
-  "HandlerAbapGitGet",
+  "HandlerAbapGit",
   "HandlerScript",
   "HandlerBatch",
   "HandlerSession",
@@ -125,9 +125,9 @@
    "inputSchema": "c9dfe04811533e407db6706cc4d810bd3609129c22de3b982787ea79a14b98be",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "HandlerAbapGitGet": {
+  "HandlerAbapGit": {
    "description": "4b2e13fc007315df29a69ba4b06852d542acd0217118c0c7cf42da36ea091013",
-   "inputSchema": "b7256a58e3c4db174d8a6c97839ef7e1f0b19e5ff9f5fc0c9992721866adcf0a",
+   "inputSchema": "463eb7850c06e2bfdc832cec1f89e3449df04798d7468fbc6c9cfcb0ec2c4161",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerScript": {

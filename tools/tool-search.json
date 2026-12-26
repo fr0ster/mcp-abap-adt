@@ -5826,7 +5826,7 @@
     ],
     "semantic": "Read the log of a repository run: each object's result and message type."
   },
-  "HandlerAbapGitGet": {
+  "HandlerAbapGit": {
     "keywords": [
       "abapGit",
       "git",
@@ -5841,37 +5841,7 @@
       "branches",
       "modified objects",
       "error log",
-      "status"
-    ],
-    "members": {
-      "staging": ["staging"],
-      "file": ["file"],
-      "checks": ["checks"],
-      "external_repo": ["external repository", "branches"],
-      "modified_objects": ["modified objects"],
-      "error_log": ["error log"]
-    },
-    "semantic": {
-      "before": "Read abapGit repositories: ",
-      "items": [
-        { "member": "repos", "text": "the linked list" },
-        { "member": "external_repo", "text": "a remote's branches" },
-        { "member": "staging", "text": "staging" },
-        { "member": "file", "text": "files" },
-        { "member": "checks", "text": "checks" },
-        { "member": "error_log", "text": "run logs" },
-        { "member": "modified_objects", "text": "the modified objects" }
-      ],
-      "join": "and",
-      "after": "."
-    }
-  },
-  "HandlerAbapGit": {
-    "keywords": [
-      "abapGit",
-      "git",
-      "repository",
-      "repo",
+      "status",
       "link",
       "unlink",
       "pull",
@@ -5883,6 +5853,12 @@
       "branch info"
     ],
     "members": {
+      "staging": ["staging"],
+      "file": ["file"],
+      "checks": ["checks"],
+      "external_repo": ["external repository", "branches"],
+      "modified_objects": ["modified objects"],
+      "error_log": ["error log"],
       "link": ["link"],
       "unlink": ["unlink"],
       "pull": ["pull", "import"],
@@ -5891,14 +5867,21 @@
       "branch_info": ["branch info"]
     },
     "semantic": {
-      "before": "Change abapGit repositories: ",
+      "before": "Read and change abapGit repositories: ",
       "items": [
+        { "member": "repos", "text": "the linked list" },
+        { "member": "external_repo", "text": "a remote's branches" },
+        { "member": "staging", "text": "staging" },
+        { "member": "file", "text": "files" },
+        { "member": "checks", "text": "checks" },
+        { "member": "error_log", "text": "run logs" },
+        { "member": "modified_objects", "text": "the modified objects" },
+        { "member": "branch_info", "text": "the branch info" },
         { "member": "link", "text": "link" },
         { "member": "unlink", "text": "unlink" },
         { "member": "pull", "text": "pull from the remote" },
         { "member": "push", "text": "push to the remote" },
-        { "member": "switch_branch", "text": "switch branches" },
-        { "member": "branch_info", "text": "read the branch info" }
+        { "member": "switch_branch", "text": "switch branches" }
       ],
       "join": "and",
       "serial": true,

@@ -4,7 +4,14 @@
  * (`compactGroupsMatrix.test.ts`) holds every compact start to, in one place.
  */
 import type * as z from 'zod';
-import type { AnyGroupContract } from '../../lib/compact/contract';
+import {
+  ABAPGIT_CONTRACTS,
+  isAbapGitAction,
+} from '../../lib/compact/abapGit/definitions';
+import {
+  type AnyGroupContract,
+  contractSchema,
+} from '../../lib/compact/contract';
 import {
   handlerScriptDefinition,
   isScriptAction,
@@ -41,6 +48,14 @@ export type CompactGroup = (typeof COMPACT_GROUPS)[number];
 export interface MovedGroup {
   readonly contract: AnyGroupContract;
   schemaOf(open: readonly string[]): z.ZodType;
+  /**
+   * Where what an action takes differs by system kind (HandlerAbapGit): the
+   * contract a listing of each kind is held to; `contract` is then the union.
+   */
+  readonly kinds?: {
+    readonly onprem: AnyGroupContract;
+    readonly cloud: AnyGroupContract;
+  };
 }
 
 /**
@@ -63,6 +78,19 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
       contract: TRANSPORT_CONTRACT,
       schemaOf: (open) =>
         handlerTransportDefinition(open.filter(isTransportAction)).inputSchema,
+    },
+  ],
+  [
+    'HandlerAbapGit',
+    {
+      contract: ABAPGIT_CONTRACTS.both,
+      // The union's schema: every field some kind's action takes.
+      schemaOf: (open) =>
+        contractSchema(ABAPGIT_CONTRACTS.both, open.filter(isAbapGitAction)),
+      kinds: {
+        onprem: ABAPGIT_CONTRACTS.onprem,
+        cloud: ABAPGIT_CONTRACTS.cloud,
+      },
     },
   ],
 ]);
@@ -146,7 +174,6 @@ export const REGROUPED_INTO: Readonly<
   HandlerDebugBreakpoints: 'HandlerDebug',
   HandlerDebugMaintain: 'HandlerDebug',
   HandlerDebugBatch: 'HandlerDebug',
-  HandlerAbapGitGet: 'HandlerAbapGit',
   HandlerScriptRun: 'HandlerScript',
   HandlerScriptRuns: 'HandlerScript',
   HandlerScriptGet: 'HandlerScript',

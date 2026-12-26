@@ -269,6 +269,13 @@ const LAUNCH_ONLY: Partial<
     leftover_list: { transport: 'stdio' },
     leftover_logoff: { transport: 'stdio' },
   },
+  // The run log, the modified objects and the branch info are cloud's, the branch switch on premise's.
+  HandlerAbapGit: {
+    modified_objects: { kind: 'cloud' },
+    error_log: { kind: 'cloud' },
+    branch_info: { kind: 'cloud' },
+    switch_branch: { kind: 'onprem' },
+  },
 };
 
 /** The actions of its facts `group` serves on the launch of `start`. */

@@ -644,19 +644,19 @@ operation is offered where that system's abapGit serves it:
 
 | Operation | Full tool | Compact | On premise | ABAP Cloud | Under `--set ro` |
 |---|---|---|---|---|---|
-| List the linked repositories (key, package, branch, remote URL; on cloud the run state and its log key) | `ListAbapGitRepos` | `HandlerAbapGitGet` `repos` | yes | yes | yes |
-| Check a remote before linking: access mode and branches | `CheckAbapGitExternalRepo` | `HandlerAbapGitGet` `external_repo` | yes | yes | yes |
+| List the linked repositories (key, package, branch, remote URL; on cloud the run state and its log key) | `ListAbapGitRepos` | `HandlerAbapGit` `repos` | yes | yes | yes |
+| Check a remote before linking: access mode and branches | `CheckAbapGitExternalRepo` | `HandlerAbapGit` `external_repo` | yes | yes | yes |
 | Read one remote branch for a package (SAP links the repository and removes the link to answer it) | `GetAbapGitBranchInfo` | `HandlerAbapGit` `branch_info` | — | yes | no |
 | Link a package to a remote | `LinkAbapGitRepo` | `HandlerAbapGit` `link` | yes, and imports the branch | yes, the link only | no |
 | Unlink (the objects stay) | `UnlinkAbapGitRepo` | `HandlerAbapGit` `unlink` | yes | yes | no |
 | Pull | `PullAbapGitRepo` | `HandlerAbapGit` `pull` | yes, in the call | yes, as SAP's job | no |
-| The objects a pull would change, with SAP's action for each | `GetAbapGitModifiedObjects` | `HandlerAbapGitGet` `modified_objects` | — | yes | yes |
-| Stage: what changed, with its files, and the proposed author and committer | `GetAbapGitStaging` | `HandlerAbapGitGet` `staging` | yes | yes | yes |
+| The objects a pull would change, with SAP's action for each | `GetAbapGitModifiedObjects` | `HandlerAbapGit` `modified_objects` | — | yes | yes |
+| Stage: what changed, with its files, and the proposed author and committer | `GetAbapGitStaging` | `HandlerAbapGit` `staging` | yes | yes | yes |
 | Commit and push the chosen objects | `PushAbapGitRepo` | `HandlerAbapGit` `push` | yes, in the call | yes, as SAP's job | no |
-| Check that the system reaches the remote | `CheckAbapGitRepo` | `HandlerAbapGitGet` `checks` | yes (see below) | yes | yes |
-| Read one file, local or remote | `GetAbapGitFile` | `HandlerAbapGitGet` `file` | yes | yes | yes |
+| Check that the system reaches the remote | `CheckAbapGitRepo` | `HandlerAbapGit` `checks` | yes (see below) | yes | yes |
+| Read one file, local or remote | `GetAbapGitFile` | `HandlerAbapGit` `file` | yes | yes | yes |
 | Switch the branch, or create it in the remote | `SwitchAbapGitBranch` | `HandlerAbapGit` `switch_branch` | yes | — | no |
-| Read a pull's or a push's run log | `GetAbapGitErrorLog` | `HandlerAbapGitGet` `error_log` | — | yes | yes |
+| Read a pull's or a push's run log | `GetAbapGitErrorLog` | `HandlerAbapGit` `error_log` | — | yes | yes |
 
 - **Always listed; served where the system serves abapGit.** `tools/list` lists the abapGit tools
   without any request to SAP (no logon, no discovery; `--deferred-logon` included). Whether the
@@ -724,7 +724,7 @@ operation is offered where that system's abapGit serves it:
   on-premise link's or pull's SAP request or its response, what SAP does is **unverified**: it has
   been neither read in SAP's code nor measured, and the server does not learn the outcome. Do not
   assume the import finished or was rolled back: read the repository's staging with the tool's own
-  read, `GetAbapGitStaging` (compact `HandlerAbapGitGet` `staging`); it shows the current
+  read, `GetAbapGitStaging` (compact `HandlerAbapGit` `staging`); it shows the current
   differences and cannot tell which writes came from the interrupted pull (on ABAP Cloud also
   `GetAbapGitModifiedObjects` and the run log, `GetAbapGitErrorLog`). On ABAP Cloud a pull or push
   is SAP's job, accepted before the call answers: closing the connection does not stop it. A

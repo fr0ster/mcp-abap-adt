@@ -96,7 +96,7 @@ const COMPACT_SOURCES: Readonly<
   'compact-readonly-entries/src/handlers/handleHandlerFeed.ts': {
     tool: 'HandlerFeed',
   },
-  'src/lib/compact/abapGit/definitions.ts': { tool: 'HandlerAbapGitGet' },
+  'src/lib/compact/abapGit/definitions.ts': { tool: 'HandlerAbapGit' },
   'compact-readonly-entries/src/handlers/compactGetRefusals.ts': {
     none: "HandlerGet's refusals: they name the tools, they route nothing",
   },
@@ -218,19 +218,17 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
       },
     },
   ],
-  HandlerAbapGitGet: [
+  HandlerAbapGit: [
     ['repos', 'ListAbapGitRepos'],
     ['external_repo', 'CheckAbapGitExternalRepo'],
     ['modified_objects', 'GetAbapGitModifiedObjects'],
     ['staging', 'GetAbapGitStaging'],
     ['error_log', 'GetAbapGitErrorLog'],
+    ['branch_info', 'GetAbapGitBranchInfo'],
   ].map(([action = '', target = '']) => ({
     target,
     prefix: [on('action', action)],
   })),
-  HandlerAbapGit: [
-    { target: 'GetAbapGitBranchInfo', prefix: [on('action', 'branch_info')] },
-  ],
 };
 
 /** The modes a compact tool carries by its routes: each target mode under its route. */

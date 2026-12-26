@@ -85,7 +85,7 @@ the members the tool offers on the server's declared system type.
 
 Every compact tool an access list narrows by value groups the same way, its
 members the values a deny entry names: the `action` of `HandlerSystem`, `HandlerRepository` and `HandlerVersionHistory`,
-`HandlerAbapGit`, `HandlerAbapGitGet`, `HandlerBatch`, `HandlerDebugBatch` and
+`HandlerAbapGit`, `HandlerBatch`, `HandlerDebugBatch` and
 `HandlerSession`; the `operation` of `HandlerDebugSession`, `HandlerDebugStep`,
 `HandlerDebugBreakpoints` and `HandlerDebugMaintain`; `HandlerLock`'s `lock` and
 `unlock` beside its object types; and `HandlerGetData`'s two modes, `sql` and
@@ -101,8 +101,8 @@ before the last.
 
 The abapGit actions differ by system type, so a server with a declared type
 drops the words of the actions that type does not serve: on premise,
-`HandlerAbapGit` has no `branch info` and `HandlerAbapGitGet` no `modified
-objects`, `error log` or run logs; on ABAP cloud, `HandlerAbapGit` has no
+`HandlerAbapGit` has no `branch info`, `modified objects`, `error log` or run
+logs; on ABAP cloud, `HandlerAbapGit` has no
 `switch branch`.
 
 ## Embedding with bge-m3 on a GPU

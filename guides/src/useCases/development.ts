@@ -4198,7 +4198,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         'SwitchAbapGitBranch',
         'UnlinkAbapGitRepo',
       ],
-      compact: ['HandlerAbapGit'],
+      compact: [
+        'HandlerAbapGit.link',
+        'HandlerAbapGit.pull',
+        'HandlerAbapGit.push',
+        'HandlerAbapGit.switch_branch',
+        'HandlerAbapGit.unlink',
+      ],
     },
     core: [
       { tool: 'ListAbapGitRepos', args: {}, inScript: true },
@@ -4285,9 +4291,9 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
     ],
     compact: [
-      { tool: 'HandlerAbapGitGet', args: { action: 'repos' }, inScript: true },
+      { tool: 'HandlerAbapGit', args: { action: 'repos' }, inScript: true },
       {
-        tool: 'HandlerAbapGitGet',
+        tool: 'HandlerAbapGit',
         args: {
           action: 'external_repo',
           url: 'https://git.example.com/demo.git',
@@ -4305,7 +4311,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         inScript: true,
       },
       {
-        tool: 'HandlerAbapGitGet',
+        tool: 'HandlerAbapGit',
         args: { action: 'checks', repository_key: '<repository key>' },
         inScript: true,
       },
@@ -4315,7 +4321,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         inScript: true,
       },
       {
-        tool: 'HandlerAbapGitGet',
+        tool: 'HandlerAbapGit',
         args: {
           action: 'staging',
           repository_key: '<repository key>',
@@ -4324,7 +4330,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         inScript: true,
       },
       {
-        tool: 'HandlerAbapGitGet',
+        tool: 'HandlerAbapGit',
         args: {
           action: 'file',
           repository_key: '<repository key>',

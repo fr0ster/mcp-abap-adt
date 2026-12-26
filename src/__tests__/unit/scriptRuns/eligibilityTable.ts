@@ -244,7 +244,6 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'GetUnitTestResult',
   'GetWhereUsed',
   'HandlerAbapGit',
-  'HandlerAbapGitGet',
   'HandlerActivate',
   'HandlerBatch',
   'HandlerCdsUnitTestResult',

@@ -32,7 +32,6 @@
   "HandlerDebugStep",
   "HandlerDebugMaintain",
   "HandlerDebugBatch",
-  "HandlerAbapGitGet",
   "HandlerAbapGit",
   "HandlerScript",
   "HandlerBatch",
@@ -208,14 +207,9 @@
    "inputSchema": "a6020520f0f3929aab5af868749fee2a87c54d9678f5d870b224a3beaf748a19",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
-  "HandlerAbapGitGet": {
-   "description": "a5d267e7a7172af7f972d033b78910246562270470ad80102ce9b7b6813d0ee7",
-   "inputSchema": "7859692cfe23e1d1813e1e6333c7cb3bc8cca2935efb88392786ffb65e21010a",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
   "HandlerAbapGit": {
-   "description": "7bcad52acbd49748b34e598efd663dbe4609d1f6760203ea9af74601c5db16a7",
-   "inputSchema": "3b51b6fb71898e51e76249287ebad5dd31627599d7ab44da6db4952e3e0f1975",
+   "description": "c41a335223c22d8adbd72b686c2ea7a376d67fcd2cf309cd7efe97ce78b892f0",
+   "inputSchema": "e7b229ed6c473aae256ad05a21aa7f1a2621cd7d7471f5660e2ed231aeed3bd3",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerScript": {

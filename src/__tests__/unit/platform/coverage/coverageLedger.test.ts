@@ -136,7 +136,8 @@ describe('the coverage ledger guard', () => {
     // GetIncludesList removed (26.6.0): one fewer.
     // HandlerScript in place of compact's four script-run and three
     // background-run tools (2026-12-26): six fewer.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 375);
+    // HandlerAbapGit takes HandlerAbapGitGet's reads (2026-12-26): one fewer.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 374);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 
@@ -220,7 +221,7 @@ describe('the coverage ledger guard', () => {
           'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves VARID, VARIT and VARI is measured there first',
       },
       {
-        key: 'HandlerAbapGitGet#checks',
+        key: 'HandlerAbapGit#checks',
         kind: 'onprem',
         reason:
           'on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer — the ledger cannot name a system, so this row stands for every onprem run',

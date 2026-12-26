@@ -407,7 +407,14 @@ describe('a script’s call on the script’s map', () => {
   });
 
   it('abapGit schemas per view', async () => {
-    const push = { action: 'push', repository_key: 'K1' };
+    const push = {
+      action: 'push',
+      repository_key: 'K1',
+      objects: [],
+      comment: 'c',
+      author: { name: 'a', email: 'a@example.invalid' },
+      committer: { name: 'c', email: 'c@example.invalid' },
+    };
     const policy = scriptOnly('HandlerAbapGit.push');
     const model = await direct(compactToolSet, policy, 'HandlerAbapGit', push);
     assert.ok(

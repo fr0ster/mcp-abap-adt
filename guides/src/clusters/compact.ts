@@ -585,12 +585,12 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     // abapGit.
     {
       name: 'abapgit-link',
-      members: ['HandlerAbapGitGet.external_repo', 'HandlerAbapGit.link'],
+      members: ['HandlerAbapGit.external_repo', 'HandlerAbapGit.link'],
       writes: ['HandlerAbapGit.link'],
     },
     {
       name: 'abapgit-push',
-      members: ['HandlerAbapGitGet.staging', 'HandlerAbapGit.push'],
+      members: ['HandlerAbapGit.staging', 'HandlerAbapGit.push'],
       writes: ['HandlerAbapGit.push'],
     },
     // Scripts, resources and sessions.
@@ -800,11 +800,11 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerDebugMaintain.getMemorySizes',
     'HandlerDebugMaintain.createMemorySnapshot',
     // abapGit.
-    'HandlerAbapGitGet.repos',
-    'HandlerAbapGitGet.checks',
-    'HandlerAbapGitGet.file',
-    'HandlerAbapGitGet.modified_objects',
-    'HandlerAbapGitGet.error_log',
+    'HandlerAbapGit.repos',
+    'HandlerAbapGit.checks',
+    'HandlerAbapGit.file',
+    'HandlerAbapGit.modified_objects',
+    'HandlerAbapGit.error_log',
     'HandlerAbapGit.pull',
     'HandlerAbapGit.switch_branch',
     'HandlerAbapGit.unlink',

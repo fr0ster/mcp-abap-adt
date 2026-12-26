@@ -422,12 +422,18 @@ describe('the steps after: availability, one R1, the package, the pairing, the b
       ['SwitchAbapGitBranch', { repository_key: KEY, branch: 'main' }],
       ['GetAbapGitErrorLog', { repository_key: KEY, app_log_key: 'A1' }],
       ...(
-        ['modified_objects', 'staging', 'checks', 'file', 'error_log'] as const
+        [
+          'modified_objects',
+          'staging',
+          'checks',
+          'file',
+          'error_log',
+          'unlink',
+          'pull',
+          'push',
+          'switch_branch',
+        ] as const
       ).map(
-        (action) =>
-          ['HandlerAbapGitGet', { action, repository_key: KEY }] as const,
-      ),
-      ...(['unlink', 'pull', 'push', 'switch_branch'] as const).map(
         (action) =>
           ['HandlerAbapGit', { action, repository_key: KEY }] as const,
       ),

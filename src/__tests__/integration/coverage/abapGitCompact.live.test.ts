@@ -1,5 +1,5 @@
 /**
- * abapGit live, compact (plan T6.9): every `HandlerAbapGitGet` and
+ * abapGit live, compact (plan T6.9): every `HandlerAbapGit` read and
  * `HandlerAbapGit` action, each in the step its full tool runs in
  * `abapGit.live.test.ts`, on the same run-owned fixtures, T100 and recovery
  * cases. On premise and on the cloud; each call under test a `liveCall` of
@@ -31,7 +31,7 @@ liveSuite(['onprem', 'cloud'], 'abapGit, compact', () => {
 
   it('1. checks the external repository: the run’s branch is listed', async (t) => {
     if (run.skipped(t)) return;
-    const answer = await liveCall('HandlerAbapGitGet', {
+    const answer = await liveCall('HandlerAbapGit', {
       action: 'external_repo',
       url: run.url,
       detail: 'full',
@@ -63,7 +63,7 @@ liveSuite(['onprem', 'cloud'], 'abapGit, compact', () => {
       branch: run.branch,
     });
     json('LinkAbapGitRepo', linked);
-    const listed = await liveCall('HandlerAbapGitGet', {
+    const listed = await liveCall('HandlerAbapGit', {
       action: 'repos',
       package_name: run.packageName,
       detail: 'full',
@@ -74,7 +74,7 @@ liveSuite(['onprem', 'cloud'], 'abapGit, compact', () => {
   it('3. pushes the two run-owned interfaces the staging shows; the remote branch holds their files', async (t) => {
     if (run.skipped(t)) return;
     await run.createInterfaces();
-    const staged = await liveCall('HandlerAbapGitGet', {
+    const staged = await liveCall('HandlerAbapGit', {
       action: 'staging',
       repository_key: run.key(),
       detail: 'full',
@@ -95,7 +95,7 @@ liveSuite(['onprem', 'cloud'], 'abapGit, compact', () => {
     });
     await run.endJob('PushAbapGitRepo', job, pushed);
     await run.assertPushed();
-    const remoteFile = await liveCall('HandlerAbapGitGet', {
+    const remoteFile = await liveCall('HandlerAbapGit', {
       action: 'file',
       repository_key: run.key(),
       filename: run.fileName,
@@ -109,7 +109,7 @@ liveSuite(['onprem', 'cloud'], 'abapGit, compact', () => {
 
   it('3b. on the cloud: reads the push’s run log by its new log key', async (t) => {
     if (run.skippedUnless(t, 'cloud')) return;
-    const answer = await liveCall('HandlerAbapGitGet', {
+    const answer = await liveCall('HandlerAbapGit', {
       action: 'error_log',
       repository_key: run.key(),
       app_log_key: run.lastLogKey(),
@@ -126,7 +126,7 @@ liveSuite(['onprem', 'cloud'], 'abapGit, compact', () => {
 
   it('4b. on the cloud: reads what a pull would change; the run interface is listed as update (changed only in the remote)', async (t) => {
     if (run.skippedUnless(t, 'cloud')) return;
-    const answer = await liveCall('HandlerAbapGitGet', {
+    const answer = await liveCall('HandlerAbapGit', {
       action: 'modified_objects',
       repository_key: run.key(),
       detail: 'full',
@@ -151,7 +151,7 @@ liveSuite(['onprem', 'cloud'], 'abapGit, compact', () => {
     await run.changeLocally(run.secondInterface);
     const changed = await run.changeRemote('v2', 'v3');
     await run.changeRemote('v1', 'v2', run.secondInterface);
-    const modified = await liveCall('HandlerAbapGitGet', {
+    const modified = await liveCall('HandlerAbapGit', {
       action: 'modified_objects',
       repository_key: run.key(),
       detail: 'full',
@@ -192,7 +192,7 @@ liveSuite(['onprem', 'cloud'], 'abapGit, compact', () => {
 
   it('6. runs the checks and reads the file local; the checks as SAP answers them on each system', async (t) => {
     if (run.skipped(t)) return;
-    const checks = await liveCall('HandlerAbapGitGet', {
+    const checks = await liveCall('HandlerAbapGit', {
       action: 'checks',
       repository_key: run.key(),
     });
@@ -201,7 +201,7 @@ liveSuite(['onprem', 'cloud'], 'abapGit, compact', () => {
     // On any other system, onprem or cloud, the checks answer.
     if (checksFaultHere(run.backend)) assertOnpremChecksFault(checks);
     else assert.equal(checks.isError, false, checks.text);
-    const local = await liveCall('HandlerAbapGitGet', {
+    const local = await liveCall('HandlerAbapGit', {
       action: 'file',
       repository_key: run.key(),
       filename: run.fileName,
@@ -214,7 +214,7 @@ liveSuite(['onprem', 'cloud'], 'abapGit, compact', () => {
     throughServer(() => Promise.resolve(run.anonymousRestriction()));
     it('the private remote refuses it: 500 with SAP’s T100 key 00/001', async (t) => {
       if (run.skipped(t)) return;
-      const remote = await liveCall('HandlerAbapGitGet', {
+      const remote = await liveCall('HandlerAbapGit', {
         action: 'file',
         repository_key: run.key(),
         filename: run.fileName,

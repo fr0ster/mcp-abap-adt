@@ -23,10 +23,7 @@ export const ABAPGIT_FULL_TOOLS = [
 ] as const;
 
 /** The compact set's abapGit tools. */
-export const ABAPGIT_COMPACT_TOOLS = [
-  'HandlerAbapGitGet',
-  'HandlerAbapGit',
-] as const;
+export const ABAPGIT_COMPACT_TOOLS = ['HandlerAbapGit'] as const;
 
 const ABAPGIT_TOOLS: ReadonlySet<string> = new Set<string>([
   ...ABAPGIT_FULL_TOOLS,

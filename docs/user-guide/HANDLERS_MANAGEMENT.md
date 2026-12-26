@@ -15,7 +15,7 @@ lists narrow it: [Three layers](ACCESS_RESTRICTIONS.md#three-layers-set-profile-
 | Family | `--set ro` (default) | `--set rw` adds |
 |---|---|---|
 | core | readonly (with system and search), the debugger and its batch, the class, program and unit-test runs, background runs, the read envelopes, script runs; on stdio the leftover-session list and logoff | high: create, change, activate, delete and transport development objects |
-| compact | the compact tools that change no development object (with the repository reads, the version history and the ATC run), the unit-test and profile runs, the compact debugger and its batch (`HandlerDebugBatch`), background runs, `HandlerBatch`, script runs; on stdio the leftover-session list and logoff | the compact create, update, delete, lock, activate, transport (`HandlerTransport`) and abapGit writes |
+| compact | the compact tools that change no development object (with the repository reads, the version history and the ATC run), the unit-test and profile runs, the compact debugger with its batch (`HandlerDebug`), background runs, `HandlerBatch`, script runs; on stdio the leftover-session list and logoff | the compact create, update, delete, lock, activate, transport (`HandlerTransport`) and abapGit writes |
 
 `rw` keeps every tool of `ro`: writing needs reading (a `Get<Type>` both groups serve is listed once, from the high
 group, see the dedup below). No set resumes a leftover session: a stdio server takes up the one leftover session of its
@@ -75,8 +75,8 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
    for the tool-by-tool table.
 
 4. **compact** - Compact facade operations — served by their own commands, `mcp-abap-adt-compact`
-   and `mcp-abap-adt-compact-http`. `--set rw` serves every tool below and the four debugger tools
-   (`HandlerDebugBreakpoints`, `HandlerDebugSession`, `HandlerDebugStep`, `HandlerDebugMaintain`); `--set ro` leaves out
+   and `mcp-abap-adt-compact-http`. `--set rw` serves every tool below and the debugger tool
+   (`HandlerDebug`); `--set ro` leaves out
    those that change a development object: `HandlerCreate`, `HandlerUpdate`, `HandlerUpdatePartial`, `HandlerDelete`,
    `HandlerLock`, `HandlerActivate`, `HandlerTransport` and `HandlerAbapGit`.
    - `HandlerValidate`

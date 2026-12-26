@@ -44,9 +44,9 @@ describe('parseDeniedEntry', () => {
   });
 
   it('reads a value prefix', () => {
-    const entry = parseDeniedEntry('HandlerDebugSession.get*', ROW);
-    assert.equal(entry.tool, 'HandlerDebugSession');
-    assert.equal(entry.value, 'get');
+    const entry = parseDeniedEntry('HandlerDebug.get_*', ROW);
+    assert.equal(entry.tool, 'HandlerDebug');
+    assert.equal(entry.value, 'get_');
     assert.equal(entry.valueIsPrefix, true);
   });
 
@@ -121,7 +121,7 @@ describe('parseDeniedEntry', () => {
       ['DeleteClass', 'DeleteClass', false, undefined, false],
       ['Delete*', 'Delete', true, undefined, false],
       ['HandlerDelete.CLASS', 'HandlerDelete', false, 'CLASS', false],
-      ['HandlerDebugSession.get*', 'HandlerDebugSession', false, 'get', true],
+      ['HandlerDebug.get_*', 'HandlerDebug', false, 'get_', true],
       ['HandlerActivate.CLAS/OC', 'HandlerActivate', false, 'CLAS/OC', false],
       ['HandlerGet.DDLS/DF', 'HandlerGet', false, 'DDLS/DF', false],
       ['HandlerLock.unlock', 'HandlerLock', false, 'unlock', false],
@@ -180,7 +180,7 @@ describe('parseScriptOnlyEntry', () => {
       'Get*',
       'HandlerGet.CLASS',
       'HandlerActivate.CLAS/OC',
-      'HandlerDebugSession.get*',
+      'HandlerDebug.get_*',
     ]) {
       assert.deepEqual(
         parseScriptOnlyEntry(text, FORM),

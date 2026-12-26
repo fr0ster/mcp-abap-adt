@@ -136,7 +136,9 @@ describe('the coverage ledger guard', () => {
     // GetIncludesList removed (26.6.0): one fewer.
     // HandlerScript in place of compact's four script-run and three
     // background-run tools (2026-12-26): six fewer.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 375);
+    // HandlerDebug in place of compact's five debugger tools (2026-12-25):
+    // four fewer.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 371);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

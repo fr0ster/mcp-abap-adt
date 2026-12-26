@@ -20,20 +20,6 @@ const LONG_BACKGROUND =
 const RUN_BACKGROUND =
   'When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerScript run_get, and remove the background run with run_discard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.';
 
-/** A line target's words: a breakpoint's line and a step's target. */
-const LINE = {
-  object_type: 'For a line: CLAS, PROG, INCL or FUNC.',
-  object_name: 'For a line: the object holding it.',
-  line: 'For a line: the line in the object source.',
-  include:
-    'For a class: definitions, implementations, macros or testclasses; the main source when omitted.',
-  parent_name: 'For a function module: its function group.',
-};
-
-/** The handle of the debug state a call works on. */
-const STATE_HANDLE =
-  'Opaque handle identifying the server-held state this operation works on.';
-
 /** What a script run takes, alone or as one of several. */
 const SCRIPT = {
   script:
@@ -659,125 +645,6 @@ export const FIELD_TEXTS = {
     medium: 'Allow medium tests.',
     long: 'Allow long tests.',
   },
-  HandlerDebugBreakpoints: {
-    ...LINE,
-    exception_class: 'Stops where an exception of this class is raised.',
-    statement: 'Stops at every ABAP statement of this keyword.',
-    message: 'Stops where this message is sent: message class, number, type.',
-    condition:
-      'A line breakpoint only: stops only when this ABAP condition holds.',
-
-    state_handle:
-      "The handle of this server's debug state; every operation takes it.",
-    sync_scope:
-      'abap syncBreakpoints: full replaces every breakpoint of the set; partial replaces those of the objects in sync_objects and takes line breakpoints.',
-    sync_objects:
-      'abap syncBreakpoints with sync_scope partial: the ADT URIs of the objects whose breakpoints are replaced.',
-    breakpoint_id: 'abap deleteBreakpoint: the id SAP gave the breakpoint.',
-    variable_name: 'abap createWatchpoint: the variable watched.',
-    watchpoint_condition:
-      'abap createWatchpoint: the ABAP condition the watchpoint stops on.',
-    watchpoint_id: 'abap deleteWatchpoint: the id SAP gave the watchpoint.',
-    operation:
-      'The one request: abap setBreakpoints, syncBreakpoints, listBreakpoints, deleteBreakpoint, createWatchpoint, listWatchpoints or deleteWatchpoint; amdp syncBreakpoints.',
-    breakpoints:
-      'setBreakpoints and syncBreakpoints: abap a line, an exception class, an ABAP statement or a message, a line breakpoint may carry a condition; amdp object_name (the class) and line of each, an empty list clears them.',
-
-    pairs: {
-      setBreakpoints: 'sets the ABAP breakpoints of this debugging identity',
-      syncBreakpoints: 'syncs the ABAP or AMDP breakpoints',
-      listBreakpoints: 'lists the ABAP breakpoints placed',
-      deleteBreakpoint: 'deletes an ABAP breakpoint',
-      createWatchpoint: 'creates a watchpoint on a variable',
-      listWatchpoints: 'lists the watchpoints',
-      deleteWatchpoint: 'deletes a watchpoint',
-    },
-  },
-  HandlerDebugStep: {
-    ...LINE,
-    state_handle: STATE_HANDLE,
-    position: "abap setStackPosition: the frame's position in the stack.",
-    debuggee_id: 'amdp: the debuggee id of the break event.',
-    operation:
-      'The one request: abap stepInto, stepOver, stepReturn, stepContinue, stepRunToLine, stepJumpToLine or setStackPosition; amdp stepOver or stepContinue.',
-
-    pairs: {
-      stepInto: 'steps into the call where the debuggee stands',
-      stepOver: 'steps over a statement',
-      stepReturn: 'steps out of the current call',
-      stepContinue: 'continues to the next stop',
-      stepRunToLine: 'runs to a source position',
-      stepJumpToLine: 'jumps to a source position',
-      setStackPosition: 'sets the stack frame whose variables are read',
-    },
-  },
-  HandlerDebugMaintain: {
-    state_handle: STATE_HANDLE,
-    names: 'abap getVariables: the variables read.',
-    parents:
-      'abap getChildVariables: the ids whose members are read; @ROOT, the scopes, when omitted.',
-    value: 'abap setVariableValue: the new value.',
-    debuggee_id: 'amdp getDataPreview: the debuggee id of the break event.',
-    query:
-      'amdp getDataPreview: a SELECT over the table variable; every column when omitted.',
-    row_number:
-      'amdp getDataPreview: how many rows SAP answers, at least 1; SAP requires it.',
-    operation:
-      'What the call does: abap getStack (the stack), getVariables (variables by name), getChildVariables (child variables), getMemorySizes (memory sizes), createMemorySnapshot (a snapshot) or setVariableValue (set a value); amdp getDataPreview (the data preview of a table variable).',
-    variable_name:
-      'abap setVariableValue: the variable set. amdp getDataPreview: the table variable read.',
-
-    pairs: {
-      getStack: "gets the debuggee's call stack",
-      getVariables: 'gets variables by name',
-      getChildVariables: "gets a variable's members",
-      getMemorySizes: "gets the debuggee's memory sizes",
-      createMemorySnapshot: 'creates a memory snapshot',
-      setVariableValue: "sets a variable's value",
-      getDataPreview: "gets an AMDP table variable's records",
-    },
-  },
-  HandlerDebugSession: {
-    system_debugging:
-      'Steps into system programs and stops at breakpoints there.',
-    update_debugging: 'Debugs update tasks.',
-    create_exception_object:
-      'Creates the exception object even where a CATCH does not ask for it.',
-    background_rfc: 'Debugs background RFC calls.',
-    shared_object_debugging: 'Debugs shared objects.',
-
-    hold_seconds:
-      'abap listen: how long SAP holds the listen, in seconds; SAP answers at a catch or when the hold ends. Start the code to catch by a call of its own while the listen holds.',
-    settings:
-      'abap setDebuggerSettings: the settings sent; a field left out keeps its value.',
-    state_handle:
-      "The handle of this server's debug state; every operation takes it.",
-    operation:
-      'The one request: abap checkListener, listen, stopListener, attach, detachDebugger, terminateDebuggee, terminateDebugger or setDebuggerSettings; amdp start, getEvents, stop or deleteDebuggee. end, for either kind, logs off the debug state.',
-    take_over:
-      'abap listen: true displaces another debugger listening for the same user; false, or omitted, answers its 409. amdp start: true ends an AMDP session of this user left behind.',
-    debuggee_id:
-      'abap attach: the debuggee_id listen answered. amdp deleteDebuggee: the debuggee id of a break event.',
-    server:
-      "abap attach: the debuggee's application server, as listen answered it.",
-
-    pairs: {
-      checkListener:
-        "checks whether another debugger holds this identity's debugging",
-      listen: 'listens for an ABAP debuggee',
-      stopListener: 'stops the ABAP listener',
-      attach: 'attaches an ABAP debuggee',
-      detachDebugger: 'detaches the debugger from the debuggee',
-      terminateDebuggee: 'terminates the ABAP debuggee',
-      terminateDebugger: 'terminates the debugger',
-      setDebuggerSettings: 'sets the debugger settings',
-      start: 'starts an AMDP debug session',
-      getEvents: "gets the AMDP session's events",
-      stop: 'stops the AMDP debug session',
-      deleteDebuggee: 'deletes an AMDP debuggee',
-      end: 'ends the debug state',
-    },
-  },
   HandlerAbapGit: {
     object_wbkey: "The object's workbench key.",
     object_version: "The object's version.",
@@ -1284,35 +1151,104 @@ export const FIELD_TEXTS = {
       'ABAP SQL SELECT naming the columns, conditions and order to read.',
     sql_only_query: 'ABAP SQL SELECT to read.',
   },
-  HandlerDebugBatch: {
-    number: 'answers: one batch number to read, at least 1.',
-    numbers:
-      'answers: several batch numbers to read, each at least 1, answered in the order given.',
-
-    pairs: {
-      begin: 'begins recording the debugger calls at a stopped debuggee',
-      end: 'ends the recording and sends the recorded debugger calls together',
-      answers: "reads each recorded debugger call's outcome by its number",
+  HandlerDebug: {
+    action: 'The one request',
+    /** How the action enum names each kind's actions. */
+    kinds: {
+      abap: 'abap',
+      amdp: 'amdp',
+      either: 'either kind',
+      batch: 'the debugger batch, while the debuggee is held',
     },
-
-    action_words: {
-      begin:
-        'begin starts the debugger batch on the stopped ABAP debuggee or at the AMDP break',
-      end: 'end sends the recorded calls and ends it',
-      answers:
-        "answers reads the last batch's answers by number, with number or numbers",
-    },
-  },
-  debug: {
     kind: 'abap works with the ABAP debugger; amdp with the AMDP debugger of SQLScript methods.',
     request_user:
       'abap, user mode: the SAP user whose requests the breakpoints and the listener catch; the connected SAP user when omitted. The first abap call of a debug state fixes it.',
     debugging_mode:
       "abap: user (when omitted) catches every request of the request user; terminal catches the requests that carry this debug state's terminal_id and ide_id. The first abap call of a debug state fixes it.",
+    hold_seconds:
+      'How long SAP holds the listen, in seconds; SAP answers at a catch or when the hold ends. Start the code to catch by a call of its own while the listen holds.',
+    take_over:
+      "true displaces what another holds: a debugger listening for the same user, or an AMDP session of this user left behind; false, or omitted, answers SAP's refusal.",
+    debuggee_id:
+      'The debuggee: the debuggee_id of an ABAP catch, or the debuggee id of an AMDP break event.',
+    server: "The debuggee's application server, as the ABAP catch named it.",
+    settings: 'The debugger settings sent; a field left out keeps its value.',
+    system_debugging:
+      'Steps into system programs and stops at breakpoints there.',
+    update_debugging: 'Debugs update tasks.',
+    create_exception_object:
+      'Creates the exception object even where a CATCH does not ask for it.',
+    background_rfc: 'Debugs background RFC calls.',
+    shared_object_debugging: 'Debugs shared objects.',
+    line: 'The line in the object source.',
+    position: "The frame's position in the stack.",
+    breakpoints:
+      'abap: a line (object_type, object_name and line), an exception class, an ABAP statement or a message; a line breakpoint may carry a condition. amdp: object_name (the class) and line of each; an empty list clears them.',
+    exception_class: 'Stops where an exception of this class is raised.',
+    statement: 'Stops at every ABAP statement of this keyword.',
+    message: 'Stops where this message is sent: message class, number, type.',
+    breakpoint_condition:
+      'A line breakpoint only: stops only when this ABAP condition holds.',
+    sync_scope:
+      'abap: full replaces every breakpoint of the set; partial replaces those of the objects in sync_objects and takes line breakpoints.',
+    sync_objects:
+      'abap, sync_scope partial: the ADT URIs of the objects whose breakpoints are replaced.',
+    breakpoint_id: 'The id SAP gave the breakpoint.',
+    variable_name:
+      'The variable: the one watched, the one set, or the AMDP table variable read.',
+    condition: 'The ABAP condition the watchpoint stops on.',
+    watchpoint_id: 'The id SAP gave the watchpoint.',
+    names: 'The variables read, at least one.',
+    parents: 'The ids whose members are read; @ROOT, the scopes, when omitted.',
+    value: 'The new value.',
+    query: 'A SELECT over the table variable; every column when omitted.',
+    row_number: 'How many rows SAP answers, at least 1; SAP requires it.',
+    number: 'One batch number to read, at least 1.',
+    numbers:
+      'Several batch numbers to read, each at least 1, answered in the order given.',
 
-    state_handle_lead: "The handle of this server's debug state.",
-    state_handle_tail:
-      'open the debug state when it is omitted and answer its handle; every other operation takes it.',
+    pairs: {
+      check_listener:
+        "checks whether another debugger holds this identity's debugging",
+      listen: 'listens for an ABAP debuggee',
+      stop_listener: 'stops the ABAP listener',
+      attach: 'attaches an ABAP debuggee',
+      detach_debugger: 'detaches the debugger from the debuggee',
+      terminate_debuggee: 'terminates the ABAP debuggee',
+      terminate_debugger: 'terminates the debugger',
+      set_debugger_settings: 'sets the debugger settings',
+      start: 'starts an AMDP debug session',
+      get_events: "gets the AMDP session's events",
+      stop: 'stops the AMDP debug session',
+      delete_debuggee: 'deletes an AMDP debuggee',
+      end: 'ends the debug state',
+      step_into: 'steps into the call where the debuggee stands',
+      step_over: 'steps over a statement',
+      step_return: 'steps out of the current call',
+      step_continue: 'continues the debuggee to its next break',
+      step_run_to_line: 'runs to a source position',
+      step_jump_to_line: 'jumps to a source position',
+      set_stack_position: 'sets the stack frame whose variables are read',
+      set_breakpoints: 'sets the ABAP breakpoints of this debugging identity',
+      sync_breakpoints: 'syncs the ABAP or AMDP breakpoints',
+      list_breakpoints: 'lists the ABAP breakpoints placed',
+      delete_breakpoint: 'deletes an ABAP breakpoint',
+      create_watchpoint: 'creates a watchpoint on a variable',
+      list_watchpoints: 'lists the watchpoints',
+      delete_watchpoint: 'deletes a watchpoint',
+      get_stack: "gets the debuggee's call stack",
+      get_variables: 'gets variables by name',
+      get_child_variables: "gets a variable's members",
+      get_memory_sizes: "gets the debuggee's memory sizes",
+      create_memory_snapshot: 'creates a memory snapshot',
+      set_variable_value: "sets a variable's value",
+      get_data_preview: "gets an AMDP table variable's records",
+      batch_begin: 'begins recording the debugger calls at a stopped debuggee',
+      batch_end:
+        'ends the recording and sends the recorded debugger calls together',
+      batch_answers:
+        "reads each recorded debugger call's outcome by its number",
+    },
   },
   HandlerLeftoverSessionLogoff: {
     handle: 'The handle of a leftover session, as the list answers it.',

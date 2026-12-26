@@ -22,10 +22,7 @@ import { compactToolSet as compactHttpSet } from '../../../../compact-http/src/l
 import { compactModifyEntries } from '../../../../compact-modify/src/group';
 import { compactAbapGitEntries } from '../../../lib/compact/abapGit/group';
 import { compactBatchEntries } from '../../../lib/compact/batch/group';
-import {
-  compactDebugBatchEntries,
-  compactDebugEntries,
-} from '../../../lib/compact/debug/group';
+import { compactDebugEntries } from '../../../lib/compact/debug/group';
 import { COMPACT_STATE_HANDLE_WORDS } from '../../../lib/compact/ownFields';
 import { compactScriptEntries } from '../../../lib/compact/scriptRuns/group';
 import { compactLeftoverSessionEntries } from '../../../lib/compact/session/group';
@@ -216,7 +213,7 @@ describe('the compact tool page (compact docs:tools)', () => {
       compactGenerator.compactPage({
         readOnly: { compactReadOnlyEntries, compactDataEntries },
         modify: { compactModifyEntries },
-        debug: { compactDebugEntries, compactDebugBatchEntries },
+        debug: { compactDebugEntries },
         background: { compactScriptEntries },
         session: { compactLeftoverSessionEntries },
         batch: { compactBatchEntries },

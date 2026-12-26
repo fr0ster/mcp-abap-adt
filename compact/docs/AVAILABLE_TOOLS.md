@@ -3,7 +3,7 @@
 Generated from the built packages, not from source text: these are the tool
 definitions a client receives.
 
-- Tools: 39
+- Tools: 35
 - Read-only half: `@mcp-abap-adt/compact-readonly-entries`
 - Modifying half: `@mcp-abap-adt/compact-modify`
 - Debugger verbs: `@mcp-abap-adt/compact`, served under `--set ro` and `--set rw` alike
@@ -15,7 +15,7 @@ definitions a client receives.
 ## How it works
 
 One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with
-`object_type: "CLASS"` rather than a `CreateClass` tool. 39 schemas instead of
+`object_type: "CLASS"` rather than a `CreateClass` tool. 35 schemas instead of
 the object-oriented surface's hundreds, for a host that cannot select tools
 per request.
 
@@ -973,109 +973,47 @@ per request.
 - `profiler_id` — The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.
 - `background` — When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerScript run_get, and remove the background run with run_discard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.
 
-### HandlerDebugBreakpoints
+### HandlerDebug
 
 **Half:** debugger tools of `@mcp-abap-adt/compact` (both sets)
 
-**Description:** [debug] Sets the ABAP breakpoints of this debugging identity, syncs the ABAP or AMDP breakpoints, lists the ABAP breakpoints placed, deletes an ABAP breakpoint, creates a watchpoint on a variable, lists the watchpoints, deletes a watchpoint.
+**Description:** [debug] Checks whether another debugger holds this identity's debugging, listens for an ABAP debuggee, stops the ABAP listener, attaches an ABAP debuggee, detaches the debugger from the debuggee, terminates the ABAP debuggee, terminates the debugger, sets the debugger settings, starts an AMDP debug session, gets the AMDP session's events, stops the AMDP debug session, deletes an AMDP debuggee, ends the debug state, steps into the call where the debuggee stands, steps over a statement, steps out of the current call, continues the debuggee to its next break, runs to a source position, jumps to a source position, sets the stack frame whose variables are read, sets the ABAP breakpoints of this debugging identity, syncs the ABAP or AMDP breakpoints, lists the ABAP breakpoints placed, deletes an ABAP breakpoint, creates a watchpoint on a variable, lists the watchpoints, deletes a watchpoint, gets the debuggee's call stack, gets variables by name, gets a variable's members, gets the debuggee's memory sizes, creates a memory snapshot, sets a variable's value, gets an AMDP table variable's records, begins recording the debugger calls at a stopped debuggee, ends the recording and sends the recorded debugger calls together, reads each recorded debugger call's outcome by its number.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `state_handle` — The handle of this server's debug state. abap setBreakpoints and syncBreakpoints open the debug state when it is omitted and answer its handle; every other operation takes it.
-- `kind` (required) — abap works with the ABAP debugger; amdp with the AMDP debugger of SQLScript methods.
-- `operation` (required) — The one request: abap setBreakpoints, syncBreakpoints, listBreakpoints, deleteBreakpoint, createWatchpoint, listWatchpoints or deleteWatchpoint; amdp syncBreakpoints.
-- `breakpoints` — setBreakpoints and syncBreakpoints: abap a line, an exception class, an ABAP statement or a message, a line breakpoint may carry a condition; amdp object_name (the class) and line of each, an empty list clears them.
-- `sync_scope` — abap syncBreakpoints: full replaces every breakpoint of the set; partial replaces those of the objects in sync_objects and takes line breakpoints.
-- `sync_objects` — abap syncBreakpoints with sync_scope partial: the ADT URIs of the objects whose breakpoints are replaced.
-- `breakpoint_id` — abap deleteBreakpoint: the id SAP gave the breakpoint.
-- `variable_name` — abap createWatchpoint: the variable watched.
-- `condition` — abap createWatchpoint: the ABAP condition the watchpoint stops on.
-- `watchpoint_id` — abap deleteWatchpoint: the id SAP gave the watchpoint.
-- `request_user` — abap, user mode: the SAP user whose requests the breakpoints and the listener catch; the connected SAP user when omitted. The first abap call of a debug state fixes it.
-- `debugging_mode` — abap: user (when omitted) catches every request of the request user; terminal catches the requests that carry this debug state's terminal_id and ide_id. The first abap call of a debug state fixes it.
-- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-
-### HandlerDebugSession
-
-**Half:** debugger tools of `@mcp-abap-adt/compact` (both sets)
-
-**Description:** [debug] Checks whether another debugger holds this identity's debugging, listens for an ABAP debuggee, stops the ABAP listener, attaches an ABAP debuggee, detaches the debugger from the debuggee, terminates the ABAP debuggee, terminates the debugger, sets the debugger settings, starts an AMDP debug session, gets the AMDP session's events, stops the AMDP debug session, deletes an AMDP debuggee, ends the debug state.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `state_handle` — The handle of this server's debug state. abap checkListener, listen, stopListener and attach, and amdp start, open the debug state when it is omitted and answer its handle; every other operation takes it.
-- `kind` (required) — abap works with the ABAP debugger; amdp with the AMDP debugger of SQLScript methods.
-- `operation` (required) — The one request: abap checkListener, listen, stopListener, attach, detachDebugger, terminateDebuggee, terminateDebugger or setDebuggerSettings; amdp start, getEvents, stop or deleteDebuggee. end, for either kind, logs off the debug state.
-- `hold_seconds` — abap listen: how long SAP holds the listen, in seconds; SAP answers at a catch or when the hold ends. Start the code to catch by a call of its own while the listen holds.
-- `take_over` — abap listen: true displaces another debugger listening for the same user; false, or omitted, answers its 409. amdp start: true ends an AMDP session of this user left behind.
-- `debuggee_id` — abap attach: the debuggee_id listen answered. amdp deleteDebuggee: the debuggee id of a break event.
-- `server` — abap attach: the debuggee's application server, as listen answered it.
-- `settings` — abap setDebuggerSettings: the settings sent; a field left out keeps its value.
-- `request_user` — abap, user mode: the SAP user whose requests the breakpoints and the listener catch; the connected SAP user when omitted. The first abap call of a debug state fixes it.
-- `debugging_mode` — abap: user (when omitted) catches every request of the request user; terminal catches the requests that carry this debug state's terminal_id and ide_id. The first abap call of a debug state fixes it.
-- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-
-### HandlerDebugStep
-
-**Half:** debugger tools of `@mcp-abap-adt/compact` (both sets)
-
-**Description:** [debug] Steps into the call where the debuggee stands, steps over a statement, steps out of the current call, continues to the next stop, runs to a source position, jumps to a source position, sets the stack frame whose variables are read.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `state_handle` (required) — Opaque handle identifying the server-held state this operation works on.
-- `kind` (required) — abap works with the ABAP debugger; amdp with the AMDP debugger of SQLScript methods.
-- `operation` (required) — The one request: abap stepInto, stepOver, stepReturn, stepContinue, stepRunToLine, stepJumpToLine or setStackPosition; amdp stepOver or stepContinue.
-- `object_type` — For a line: CLAS, PROG, INCL or FUNC.
-- `object_name` — For a line: the object holding it.
-- `line` — For a line: the line in the object source.
-- `include` — For a class: definitions, implementations, macros or testclasses; the main source when omitted.
-- `parent_name` — For a function module: its function group.
-- `position` — abap setStackPosition: the frame's position in the stack.
-- `debuggee_id` — amdp: the debuggee id of the break event.
-- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-
-### HandlerDebugMaintain
-
-**Half:** debugger tools of `@mcp-abap-adt/compact` (both sets)
-
-**Description:** [debug] Gets the debuggee's call stack, gets variables by name, gets a variable's members, gets the debuggee's memory sizes, creates a memory snapshot, sets a variable's value, gets an AMDP table variable's records.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `state_handle` (required) — Opaque handle identifying the server-held state this operation works on.
-- `kind` (required) — abap works with the ABAP debugger; amdp with the AMDP debugger of SQLScript methods.
-- `operation` (required) — What the call does: abap getStack (the stack), getVariables (variables by name), getChildVariables (child variables), getMemorySizes (memory sizes), createMemorySnapshot (a snapshot) or setVariableValue (set a value); amdp getDataPreview (the data preview of a table variable).
-- `names` — abap getVariables: the variables read.
-- `parents` — abap getChildVariables: the ids whose members are read; @ROOT, the scopes, when omitted.
-- `variable_name` — abap setVariableValue: the variable set. amdp getDataPreview: the table variable read.
-- `value` — abap setVariableValue: the new value.
-- `debuggee_id` — amdp getDataPreview: the debuggee id of the break event.
-- `query` — amdp getDataPreview: a SELECT over the table variable; every column when omitted.
-- `row_number` — amdp getDataPreview: how many rows SAP answers, at least 1; SAP requires it.
-- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-
-### HandlerDebugBatch
-
-**Half:** debugger tools of `@mcp-abap-adt/compact` (both sets)
-
-**Description:** [debug] Begins recording the debugger calls at a stopped debuggee, ends the recording and sends the recorded debugger calls together, reads each recorded debugger call's outcome by its number. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `action` (required) — begin starts the debugger batch on the stopped ABAP debuggee or at the AMDP break; end sends the recorded calls and ends it; answers reads the last batch's answers by number, with number or numbers.
-- `number` — answers: one batch number to read, at least 1.
-- `numbers` — answers: several batch numbers to read, each at least 1, answered in the order given.
+- `action` (required) — The one request: abap check_listener, listen, stop_listener, attach, detach_debugger, terminate_debuggee, terminate_debugger, set_debugger_settings, step_into, step_return, step_run_to_line, step_jump_to_line, set_stack_position, set_breakpoints, list_breakpoints, delete_breakpoint, create_watchpoint, list_watchpoints, delete_watchpoint, get_stack, get_variables, get_child_variables, get_memory_sizes, create_memory_snapshot, set_variable_value; amdp start, get_events, stop, delete_debuggee, get_data_preview; either kind end, step_over, step_continue, sync_breakpoints; the debugger batch, while the debuggee is held batch_begin, batch_end, batch_answers.
+- `kind` — check_listener, listen, stop_listener, attach, detach_debugger, terminate_debuggee, terminate_debugger, set_debugger_settings, start, get_events, stop, delete_debuggee, step_into, step_over, step_return, step_continue, step_run_to_line, step_jump_to_line, set_stack_position, set_breakpoints, sync_breakpoints, list_breakpoints, delete_breakpoint, create_watchpoint, list_watchpoints, delete_watchpoint, get_stack, get_variables, get_child_variables, get_memory_sizes, create_memory_snapshot, set_variable_value, get_data_preview: required. end: optional. abap works with the ABAP debugger; amdp with the AMDP debugger of SQLScript methods.
+- `request_user` — check_listener, listen, stop_listener, attach, set_breakpoints, sync_breakpoints, delete_breakpoint: abap, user mode: the SAP user whose requests the breakpoints and the listener catch; the connected SAP user when omitted. The first abap call of a debug state fixes it.
+- `debugging_mode` — check_listener, listen, stop_listener, attach, set_breakpoints, sync_breakpoints, delete_breakpoint: abap: user (when omitted) catches every request of the request user; terminal catches the requests that carry this debug state's terminal_id and ide_id. The first abap call of a debug state fixes it.
+- `hold_seconds` — listen: required. How long SAP holds the listen, in seconds; SAP answers at a catch or when the hold ends. Start the code to catch by a call of its own while the listen holds.
+- `take_over` — listen, start: true displaces what another holds: a debugger listening for the same user, or an AMDP session of this user left behind; false, or omitted, answers SAP's refusal.
+- `debuggee_id` — attach, delete_debuggee, get_data_preview: required. step_over, step_continue: optional. The debuggee: the debuggee_id of an ABAP catch, or the debuggee id of an AMDP break event.
+- `server` — attach: The debuggee's application server, as the ABAP catch named it.
+- `settings` — set_debugger_settings: required. The debugger settings sent; a field left out keeps its value.
+- `line` — step_run_to_line, step_jump_to_line: required. The line in the object source.
+- `position` — set_stack_position: required. The frame's position in the stack.
+- `breakpoints` — set_breakpoints, sync_breakpoints: required. abap: a line (object_type, object_name and line), an exception class, an ABAP statement or a message; a line breakpoint may carry a condition. amdp: object_name (the class) and line of each; an empty list clears them.
+- `sync_scope` — sync_breakpoints: abap: full replaces every breakpoint of the set; partial replaces those of the objects in sync_objects and takes line breakpoints.
+- `sync_objects` — sync_breakpoints: abap, sync_scope partial: the ADT URIs of the objects whose breakpoints are replaced.
+- `breakpoint_id` — delete_breakpoint: required. The id SAP gave the breakpoint.
+- `variable_name` — create_watchpoint, set_variable_value, get_data_preview: required. The variable: the one watched, the one set, or the AMDP table variable read.
+- `condition` — create_watchpoint: The ABAP condition the watchpoint stops on.
+- `watchpoint_id` — delete_watchpoint: required. The id SAP gave the watchpoint.
+- `names` — get_variables: required. The variables read, at least one.
+- `parents` — get_child_variables: The ids whose members are read; @ROOT, the scopes, when omitted.
+- `value` — set_variable_value: required. The new value.
+- `query` — get_data_preview: A SELECT over the table variable; every column when omitted.
+- `row_number` — get_data_preview: required. How many rows SAP answers, at least 1; SAP requires it.
+- `number` — batch_answers: One batch number to read, at least 1.
+- `numbers` — batch_answers: Several batch numbers to read, each at least 1, answered in the order given.
+- `state_handle` — detach_debugger, terminate_debuggee, terminate_debugger, set_debugger_settings, get_events, stop, delete_debuggee, end, step_into, step_over, step_return, step_continue, step_run_to_line, step_jump_to_line, set_stack_position, list_breakpoints, delete_breakpoint, create_watchpoint, list_watchpoints, delete_watchpoint, get_stack, get_variables, get_child_variables, get_memory_sizes, create_memory_snapshot, set_variable_value, get_data_preview, batch_begin, batch_end, batch_answers: required. check_listener, listen, stop_listener, attach, start, set_breakpoints, sync_breakpoints: optional. The handle of this server's state. check_listener, listen, stop_listener, attach, set_breakpoints, sync_breakpoints, start answer it when it is omitted; over Streamable HTTP HandlerSession open answers the same handle. Every other action takes it.
+- `detail` — check_listener, listen, stop_listener, attach, detach_debugger, terminate_debuggee, terminate_debugger, set_debugger_settings, start, get_events, stop, delete_debuggee, end, step_into, step_over, step_return, step_continue, step_run_to_line, step_jump_to_line, set_stack_position, set_breakpoints, sync_breakpoints, list_breakpoints, delete_breakpoint, create_watchpoint, list_watchpoints, delete_watchpoint, get_stack, get_variables, get_child_variables, get_memory_sizes, create_memory_snapshot, set_variable_value, get_data_preview: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `object_type` — step_run_to_line, step_jump_to_line: required. The object's type.
+- `object_name` — step_run_to_line, step_jump_to_line: required. The exact name of the object.
+- `include` — step_run_to_line, step_jump_to_line: A class's local include; the main source when omitted.
+- `parent_name` — step_run_to_line, step_jump_to_line: The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
 
 ### HandlerScript
 

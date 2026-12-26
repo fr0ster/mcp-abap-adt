@@ -1,7 +1,7 @@
 /**
- * The compact debugger: four tools, each covering ABAP and AMDP (spec §4.6).
- * Every call is exactly one `AbapDebugger` / `AmdpDebugger` request, chosen by
- * its `operation` (`listBreakpoints` alone reads the set held here and sends
+ * The compact debugger: one tool, `HandlerDebug`, covering ABAP and AMDP
+ * (spec §4.6, §7). Every call is exactly one `AbapDebugger` / `AmdpDebugger`
+ * request, chosen by its `action` (`list_breakpoints` alone reads the set held here and sends
  * nothing); nothing runs between the calls — no listen loop, no attach
  * on a catch, no stack read after a step.
  *
@@ -184,11 +184,16 @@ function install(
     debugger: () => instance,
     logger: { debug() {}, info() {}, warn() {}, error() {} },
   } as never;
+  // A call its contract refuses (a field an action needs, SC12) throws
+  // before the handler runs; the server answers it as an error.
   const call = (name: string, args: Record<string, unknown>): Promise<Answer> =>
     compactDebugEntries()
       .find((e) => e.toolDefinition.name === name)!
       .call(context, structuredClone(args))
-      .then(toolAnswer);
+      .then(toolAnswer, (error: Error) => ({
+        isError: true,
+        content: [{ text: error.message }],
+      }));
   return { wire, state, instance, call };
 }
 
@@ -208,19 +213,19 @@ async function prepare(t: ReturnType<typeof install>, setup: Setup) {
   if (setup === 'none') return {};
   const answer =
     setup === 'amdp'
-      ? await t.call('HandlerDebugSession', {
+      ? await t.call('HandlerDebug', {
           kind: 'amdp',
-          operation: 'start',
+          action: 'start',
         })
       : setup === 'armed'
-        ? await t.call('HandlerDebugBreakpoints', {
+        ? await t.call('HandlerDebug', {
             kind: 'abap',
-            operation: 'setBreakpoints',
+            action: 'set_breakpoints',
             breakpoints: [{ statement: 'WRITE' }],
           })
-        : await t.call('HandlerDebugSession', {
+        : await t.call('HandlerDebug', {
             kind: 'abap',
-            operation: 'attach',
+            action: 'attach',
             debuggee_id: 'DEBUGGEE1',
           });
   assert.notEqual(answer.isError, true);
@@ -261,7 +266,7 @@ const USER_KEY = {
 };
 
 /**
- * Per tool and operation: its arguments, what it needs set up, the one request
+ * Per action: its arguments, what it needs set up, the one request
  * it sends and the step a failure names.
  */
 const CASES: Array<{
@@ -271,12 +276,12 @@ const CASES: Array<{
   request: string | RegExp;
   step: string;
 }> = [
-  // HandlerDebugBreakpoints
+  // Breakpoints and watchpoints
   {
-    tool: 'HandlerDebugBreakpoints',
+    tool: 'HandlerDebug',
     args: {
       kind: 'abap',
-      operation: 'setBreakpoints',
+      action: 'set_breakpoints',
       breakpoints: [{ statement: 'WRITE' }],
     },
     setup: 'none',
@@ -284,10 +289,10 @@ const CASES: Array<{
     step: 'set breakpoints',
   },
   {
-    tool: 'HandlerDebugBreakpoints',
+    tool: 'HandlerDebug',
     args: {
       kind: 'abap',
-      operation: 'syncBreakpoints',
+      action: 'sync_breakpoints',
       sync_scope: 'full',
       breakpoints: [{ statement: 'WRITE' }],
     },
@@ -296,100 +301,100 @@ const CASES: Array<{
     step: 'sync breakpoints',
   },
   {
-    tool: 'HandlerDebugBreakpoints',
-    args: { kind: 'abap', operation: 'deleteBreakpoint', breakpoint_id: 'BP1' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'delete_breakpoint', breakpoint_id: 'BP1' },
     setup: 'armed',
     request: /^DELETE \/sap\/bc\/adt\/debugger\/breakpoints\/BP1\?/,
     step: 'delete breakpoint',
   },
   {
-    tool: 'HandlerDebugBreakpoints',
-    args: { kind: 'abap', operation: 'createWatchpoint', variable_name: 'x' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'create_watchpoint', variable_name: 'x' },
     setup: 'attached',
     request: 'POST /sap/bc/adt/debugger/watchpoints?variableName=X',
     step: 'create watchpoint',
   },
   {
-    tool: 'HandlerDebugBreakpoints',
-    args: { kind: 'abap', operation: 'listWatchpoints' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'list_watchpoints' },
     setup: 'attached',
     request: 'GET /sap/bc/adt/debugger/watchpoints',
     step: 'list watchpoints',
   },
   {
-    tool: 'HandlerDebugBreakpoints',
-    args: { kind: 'abap', operation: 'deleteWatchpoint', watchpoint_id: 'W1' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'delete_watchpoint', watchpoint_id: 'W1' },
     setup: 'attached',
     request: 'DELETE /sap/bc/adt/debugger/watchpoints/W1',
     step: 'delete watchpoint',
   },
   {
-    tool: 'HandlerDebugBreakpoints',
+    tool: 'HandlerDebug',
     args: {
       kind: 'amdp',
-      operation: 'syncBreakpoints',
+      action: 'sync_breakpoints',
       breakpoints: [{ object_name: 'class_a', line: 14 }],
     },
     setup: 'amdp',
     request: `POST ${MAIN}/MAIN1/breakpoints`,
     step: 'sync breakpoints',
   },
-  // HandlerDebugSession
+  // The session
   {
-    tool: 'HandlerDebugSession',
-    args: { kind: 'abap', operation: 'checkListener' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'check_listener' },
     setup: 'none',
     request: `GET /sap/bc/adt/debugger/listeners?${Q({ ...USER_KEY, checkConflict: 'true' })}`,
     step: 'check listener',
   },
   {
-    tool: 'HandlerDebugSession',
-    args: { kind: 'abap', operation: 'listen', hold_seconds: 7 },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'listen', hold_seconds: 7 },
     setup: 'none',
     request: `POST /sap/bc/adt/debugger/listeners?${Q({ ...USER_KEY, timeout: '7', checkConflict: 'true', isNotifiedOnConflict: 'true' })}`,
     step: 'listen',
   },
   {
-    tool: 'HandlerDebugSession',
-    args: { kind: 'abap', operation: 'stopListener' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'stop_listener' },
     setup: 'none',
     request: `DELETE /sap/bc/adt/debugger/listeners?${Q(USER_KEY)}`,
     step: 'stop listener',
   },
   {
-    tool: 'HandlerDebugSession',
-    args: { kind: 'abap', operation: 'attach', debuggee_id: 'DEBUGGEE1' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'attach', debuggee_id: 'DEBUGGEE1' },
     setup: 'none',
     request:
       /^POST \/sap\/bc\/adt\/debugger\?method=attach&debuggeeId=DEBUGGEE1/,
     step: 'attach',
   },
   {
-    tool: 'HandlerDebugSession',
-    args: { kind: 'abap', operation: 'detachDebugger' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'detach_debugger' },
     setup: 'attached',
     request: 'POST /sap/bc/adt/debugger?method=detachDebugger',
     step: 'detach',
   },
   {
-    tool: 'HandlerDebugSession',
-    args: { kind: 'abap', operation: 'terminateDebuggee' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'terminate_debuggee' },
     setup: 'attached',
     request: 'POST /sap/bc/adt/debugger?method=terminateDebuggee',
     step: 'terminate debuggee',
   },
   {
-    tool: 'HandlerDebugSession',
-    args: { kind: 'abap', operation: 'terminateDebugger' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'terminate_debugger' },
     setup: 'attached',
     request: 'POST /sap/bc/adt/debugger?method=terminateDebugger',
     step: 'terminate debugger',
   },
   {
-    tool: 'HandlerDebugSession',
+    tool: 'HandlerDebug',
     args: {
       kind: 'abap',
-      operation: 'setDebuggerSettings',
+      action: 'set_debugger_settings',
       settings: { system_debugging: false },
     },
     setup: 'attached',
@@ -397,118 +402,128 @@ const CASES: Array<{
     step: 'set settings',
   },
   {
-    tool: 'HandlerDebugSession',
-    args: { kind: 'amdp', operation: 'start' },
+    tool: 'HandlerDebug',
+    args: { kind: 'amdp', action: 'start' },
     setup: 'none',
     request: /^POST \/sap\/bc\/adt\/amdp\/debugger\/main\?/,
     step: 'start',
   },
   {
-    tool: 'HandlerDebugSession',
-    args: { kind: 'amdp', operation: 'getEvents' },
+    tool: 'HandlerDebug',
+    args: { kind: 'amdp', action: 'get_events' },
     setup: 'amdp',
     request: `GET ${MAIN}/MAIN1`,
     step: 'read events',
   },
   {
-    tool: 'HandlerDebugSession',
-    args: { kind: 'amdp', operation: 'stop' },
+    tool: 'HandlerDebug',
+    args: { kind: 'amdp', action: 'stop' },
     setup: 'amdp',
     request: `DELETE ${MAIN}/MAIN1?hardStop=false`,
     step: 'stop',
   },
   {
-    tool: 'HandlerDebugSession',
-    args: { kind: 'amdp', operation: 'deleteDebuggee', debuggee_id: 'D1' },
+    tool: 'HandlerDebug',
+    args: { kind: 'amdp', action: 'delete_debuggee', debuggee_id: 'D1' },
     setup: 'amdp',
     request: `DELETE ${MAIN}/MAIN1/debuggees/D1`,
     step: 'delete debuggee',
   },
-  // HandlerDebugStep
-  ...(['stepInto', 'stepOver', 'stepReturn', 'stepContinue'] as const).map(
-    (operation) => ({
-      tool: 'HandlerDebugStep',
-      args: { kind: 'abap', operation },
-      setup: 'attached' as Setup,
-      request: `POST /sap/bc/adt/debugger?method=${operation}`,
-      step: 'step',
-    }),
-  ),
-  ...(['stepRunToLine', 'stepJumpToLine'] as const).map((operation) => ({
-    tool: 'HandlerDebugStep',
+  // Steps
+  ...(
+    [
+      ['step_into', 'stepInto'],
+      ['step_over', 'stepOver'],
+      ['step_return', 'stepReturn'],
+      ['step_continue', 'stepContinue'],
+    ] as const
+  ).map(([action, method]) => ({
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action },
+    setup: 'attached' as Setup,
+    request: `POST /sap/bc/adt/debugger?method=${method}`,
+    step: 'step',
+  })),
+  ...(
+    [
+      ['step_run_to_line', 'stepRunToLine'],
+      ['step_jump_to_line', 'stepJumpToLine'],
+    ] as const
+  ).map(([action, method]) => ({
+    tool: 'HandlerDebug',
     args: {
       kind: 'abap',
-      operation,
-      object_type: 'CLAS',
+      action,
+      object_type: 'CLASS',
       object_name: 'class_a',
       line: 9,
     },
     setup: 'attached' as Setup,
-    request: `POST /sap/bc/adt/debugger?${Q({ method: operation, uri: '/sap/bc/adt/oo/classes/class_a/source/main#start=9' })}`,
+    request: `POST /sap/bc/adt/debugger?${Q({ method, uri: '/sap/bc/adt/oo/classes/class_a/source/main#start=9' })}`,
     step: 'step to line',
   })),
   {
-    tool: 'HandlerDebugStep',
-    args: { kind: 'abap', operation: 'setStackPosition', position: 2 },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'set_stack_position', position: 2 },
     setup: 'attached',
     request: 'POST /sap/bc/adt/debugger?method=setStackPosition&position=2',
     step: 'set stack position',
   },
   {
-    tool: 'HandlerDebugStep',
-    args: { kind: 'amdp', operation: 'stepOver', debuggee_id: 'D1' },
+    tool: 'HandlerDebug',
+    args: { kind: 'amdp', action: 'step_over', debuggee_id: 'D1' },
     setup: 'amdp',
     request: `POST ${MAIN}/MAIN1/debuggees/D1?step=over`,
     step: 'step',
   },
   {
-    tool: 'HandlerDebugStep',
-    args: { kind: 'amdp', operation: 'stepContinue', debuggee_id: 'D1' },
+    tool: 'HandlerDebug',
+    args: { kind: 'amdp', action: 'step_continue', debuggee_id: 'D1' },
     setup: 'amdp',
     request: `POST ${MAIN}/MAIN1/debuggees/D1?step=continue`,
     step: 'step',
   },
-  // HandlerDebugMaintain
+  // Reads and changes at the stop
   {
-    tool: 'HandlerDebugMaintain',
-    args: { kind: 'abap', operation: 'getStack' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'get_stack' },
     setup: 'attached',
     request: 'GET /sap/bc/adt/debugger/stack?emode=_&semanticURIs=true',
     step: 'read stack',
   },
   {
-    tool: 'HandlerDebugMaintain',
-    args: { kind: 'abap', operation: 'getVariables', names: ['x'] },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'get_variables', names: ['x'] },
     setup: 'attached',
     request: 'POST /sap/bc/adt/debugger?method=getVariables',
     step: 'read variables',
   },
   {
-    tool: 'HandlerDebugMaintain',
-    args: { kind: 'abap', operation: 'getChildVariables' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'get_child_variables' },
     setup: 'attached',
     request: 'POST /sap/bc/adt/debugger?method=getChildVariables',
     step: 'read child variables',
   },
   {
-    tool: 'HandlerDebugMaintain',
-    args: { kind: 'abap', operation: 'getMemorySizes' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'get_memory_sizes' },
     setup: 'attached',
     request: /^GET \/sap\/bc\/adt\/debugger\/memorysizes/,
     step: 'read memory sizes',
   },
   {
-    tool: 'HandlerDebugMaintain',
-    args: { kind: 'abap', operation: 'createMemorySnapshot' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'create_memory_snapshot' },
     setup: 'attached',
     request: 'POST /sap/bc/adt/debugger/actions?action=memorySnapshot',
     step: 'create memory snapshot',
   },
   {
-    tool: 'HandlerDebugMaintain',
+    tool: 'HandlerDebug',
     args: {
       kind: 'abap',
-      operation: 'setVariableValue',
+      action: 'set_variable_value',
       variable_name: 'x',
       value: '2',
     },
@@ -517,10 +532,10 @@ const CASES: Array<{
     step: 'set variable',
   },
   {
-    tool: 'HandlerDebugMaintain',
+    tool: 'HandlerDebug',
     args: {
       kind: 'amdp',
-      operation: 'getDataPreview',
+      action: 'get_data_preview',
       debuggee_id: 'D1',
       variable_name: 'lt_rows',
       row_number: 100,
@@ -532,17 +547,12 @@ const CASES: Array<{
   },
 ];
 
-describe('the compact debugger is four tools', () => {
+describe('the compact debugger is one tool', () => {
   const entries = compactDebugEntries();
-  it('HandlerDebugBreakpoints, HandlerDebugSession, HandlerDebugStep, HandlerDebugMaintain', () => {
+  it('HandlerDebug', () => {
     assert.deepStrictEqual(
       entries.map((e) => e.toolDefinition.name),
-      [
-        'HandlerDebugBreakpoints',
-        'HandlerDebugSession',
-        'HandlerDebugStep',
-        'HandlerDebugMaintain',
-      ],
+      ['HandlerDebug'],
     );
   });
 
@@ -587,16 +597,22 @@ describe('the compact debugger is four tools', () => {
     );
   });
 
-  it('every operation of the cases is in its tool, and every tool operation has a case', () => {
+  it('every action of the cases is in the tool, and every debugger action has a case', () => {
     for (const e of entries) {
-      // end sends logoffs, no ADT request, listBreakpoints nothing at all:
-      // their own tests below.
+      // end sends logoffs, no ADT request, list_breakpoints nothing at all,
+      // the batch_* actions are the debugger batch's (debugBatch.test.ts):
+      // their own tests.
       const ops = (
-        jsonAt(listedJson(e.toolDefinition.inputSchema), 'operation').enum ?? []
-      ).filter((op) => op !== 'end' && op !== 'listBreakpoints');
+        jsonAt(listedJson(e.toolDefinition.inputSchema), 'action').enum ?? []
+      ).filter(
+        (op) =>
+          op !== 'end' &&
+          op !== 'list_breakpoints' &&
+          !String(op).startsWith('batch_'),
+      );
       const covered = new Set(
         CASES.filter((c) => c.tool === e.toolDefinition.name).map(
-          (c) => c.args.operation as string,
+          (c) => c.args.action as string,
         ),
       );
       assert.deepStrictEqual(
@@ -609,23 +625,23 @@ describe('the compact debugger is four tools', () => {
     }
   });
 
-  it('listBreakpoints answers the breakpoints held, as DebugListBreakpoints does, and sends nothing', async () => {
+  it('list_breakpoints answers the breakpoints held, as DebugListBreakpoints does, and sends nothing', async () => {
     const t = install();
     const handle = await prepare(t, 'armed');
     t.wire.mode = 'document';
-    const listed = { kind: 'abap', operation: 'listBreakpoints', ...handle };
-    const answer = await t.call('HandlerDebugBreakpoints', listed);
+    const listed = { kind: 'abap', action: 'list_breakpoints', ...handle };
+    const answer = await t.call('HandlerDebug', listed);
     assert.notEqual(answer.isError, true, answer.content[0]?.text);
     assert.deepStrictEqual(
       jsonOf(answer).value,
       JSON.parse(JSON.stringify(t.instance.abap.listBreakpoints())),
     );
-    const amdp = await t.call('HandlerDebugBreakpoints', {
+    const amdp = await t.call('HandlerDebug', {
       ...listed,
       kind: 'amdp',
     });
     assert.equal(amdp.isError, true);
-    const unknown = await t.call('HandlerDebugBreakpoints', {
+    const unknown = await t.call('HandlerDebug', {
       ...listed,
       state_handle: 'OTHER',
     });
@@ -633,14 +649,15 @@ describe('the compact debugger is four tools', () => {
     assert.deepStrictEqual(t.wire.sent, []);
   });
 
-  it('every parameter is described and every tool takes kind, operation and detail', () => {
+  it('every parameter is described, action is required, and the tool takes kind and detail', () => {
     for (const e of entries) {
       const schema = listedJson(e.toolDefinition.inputSchema);
       {
+        // kind is needed by every action but end and the batch_* ones, so
+        // it is required at run time, per action, not by the schema.
         const actual = declaredRequired(e.toolDefinition.inputSchema);
-        for (const expected of ['kind', 'operation']) {
-          assert.ok(actual.some((e) => isDeepStrictEqual(e, expected)));
-        }
+        assert.ok(actual.some((e) => isDeepStrictEqual(e, 'action')));
+        assert.notEqual(schema.properties?.kind, undefined);
       }
       assert.notEqual(schema.properties?.detail, undefined);
       for (const [name, p] of Object.entries(schema.properties ?? {}))
@@ -665,13 +682,13 @@ describe('descriptions, positive', () => {
   );
   const description = (name: string) => byName.get(name)!.description as string;
 
-  // Each operation by its function: what SAP does at it is the parameters'.
+  // Each action by its function: what SAP does at it is the parameters'.
   for (const [tool, words] of [
-    ['HandlerDebugStep', 'runs to a source position'],
-    ['HandlerDebugSession', 'terminates the ABAP debuggee'],
-    ['HandlerDebugSession', 'detaches the debugger from the debuggee'],
-    ['HandlerDebugSession', 'listens for an ABAP debuggee'],
-    ['HandlerDebugSession', 'ends the debug state'],
+    ['HandlerDebug', 'runs to a source position'],
+    ['HandlerDebug', 'terminates the ABAP debuggee'],
+    ['HandlerDebug', 'detaches the debugger from the debuggee'],
+    ['HandlerDebug', 'listens for an ABAP debuggee'],
+    ['HandlerDebug', 'ends the debug state'],
   ] as const) {
     it(`${tool} states "${words}" as one of its pairs`, () => {
       assert.ok(description(tool).includes(words), description(tool));
@@ -719,7 +736,7 @@ describe('descriptions, positive', () => {
 
 describe('each call is exactly one request (held / document / 404)', () => {
   for (const [_label, c] of CASES.map((c): [string, (typeof CASES)[number]] => [
-    `${c.tool} ${c.args.kind} ${c.args.operation}`,
+    `${c.tool} ${c.args.kind} ${c.args.action}`,
     c,
   ])) {
     it(
@@ -764,16 +781,16 @@ describe("the chain is the consumer's", () => {
         url.includes('/listeners?') ? LISTEN_CATCH : '',
       );
       t.wire.mode = 'document';
-      const armed = await t.call('HandlerDebugBreakpoints', {
+      const armed = await t.call('HandlerDebug', {
         kind: 'abap',
-        operation: 'setBreakpoints',
+        action: 'set_breakpoints',
         breakpoints: [{ statement: 'WRITE' }],
       });
       const handle = jsonOf(armed).state_handle;
-      const caught = await t.call('HandlerDebugSession', {
+      const caught = await t.call('HandlerDebug', {
         state_handle: handle,
         kind: 'abap',
-        operation: 'listen',
+        action: 'listen',
         hold_seconds: 5,
       });
       assertMatchObject(jsonOf(caught), { caught: true });
@@ -783,18 +800,18 @@ describe("the chain is the consumer's", () => {
       await advanceTimersByTimeAsync(120_000);
       await settle();
       assert.equal(t.wire.sent.length, 2);
-      const stepped = await t.call('HandlerDebugSession', {
+      const stepped = await t.call('HandlerDebug', {
         state_handle: handle,
         kind: 'abap',
-        operation: 'attach',
+        action: 'attach',
         debuggee_id: jsonOf(caught).debuggee_id,
         server: jsonOf(caught).server,
       });
       assert.notEqual(stepped.isError, true);
-      await t.call('HandlerDebugStep', {
+      await t.call('HandlerDebug', {
         state_handle: handle,
         kind: 'abap',
-        operation: 'stepOver',
+        action: 'step_over',
       });
       await advanceTimersByTimeAsync(120_000);
       await settle();
@@ -809,8 +826,8 @@ describe("the chain is the consumer's", () => {
     for (const hold of [0, 5, 240]) {
       const { sent } = await runIn(
         'document',
-        'HandlerDebugSession',
-        { kind: 'abap', operation: 'listen', hold_seconds: hold },
+        'HandlerDebug',
+        { kind: 'abap', action: 'listen', hold_seconds: hold },
         'none',
       );
       assert.equal(sent.length, 1);
@@ -822,36 +839,36 @@ describe("the chain is the consumer's", () => {
   it('listen without hold_seconds is refused before any request', async () => {
     const { sent, answer } = await runIn(
       'document',
-      'HandlerDebugSession',
-      { kind: 'abap', operation: 'listen' },
+      'HandlerDebug',
+      { kind: 'abap', action: 'listen' },
       'none',
     );
     assert.deepStrictEqual(sent, []);
     assert.equal(answer?.isError, true);
     assert.ok(
-      answer?.content[0].text.includes('hold_seconds: needed for listen'),
+      answer?.content[0].text.includes('hold_seconds is required for listen'),
     );
   });
 
-  for (const operation of ['stepRunToLine', 'stepJumpToLine']) {
+  for (const action of ['step_run_to_line', 'step_jump_to_line']) {
     it(
       format(
-        '%s: stepToLine without an address refused before any request',
-        operation,
+        '%s: a step to a line without an address refused before any request',
+        action,
       ),
       async () => {
         for (const missing of ['object_type', 'object_name', 'line']) {
           const args: Record<string, unknown> = {
             kind: 'abap',
-            operation,
-            object_type: 'CLAS',
+            action,
+            object_type: 'CLASS',
             object_name: 'class_a',
             line: 9,
           };
           delete args[missing];
           const { sent, answer } = await runIn(
             'document',
-            'HandlerDebugStep',
+            'HandlerDebug',
             args,
             'attached',
           );
@@ -859,7 +876,7 @@ describe("the chain is the consumer's", () => {
           assert.equal(answer?.isError, true);
           assert.ok(
             answer?.content[0].text.includes(
-              `object_type, object_name and line: needed for ${operation}`,
+              `${missing} is required for ${action}`,
             ),
           );
         }
@@ -869,9 +886,9 @@ describe("the chain is the consumer's", () => {
 
   it('detach sends detachDebugger without an id on the attaching session', async () => {
     const t = install();
-    const attached = await t.call('HandlerDebugSession', {
+    const attached = await t.call('HandlerDebug', {
       kind: 'abap',
-      operation: 'attach',
+      action: 'attach',
       debuggee_id: 'DEBUGGEE1',
     });
     const handle = jsonOf(attached).state_handle;
@@ -888,10 +905,10 @@ describe("the chain is the consumer's", () => {
       return send(o);
     };
     t.wire.mode = 'document';
-    const detached = await t.call('HandlerDebugSession', {
+    const detached = await t.call('HandlerDebug', {
       state_handle: handle,
       kind: 'abap',
-      operation: 'detachDebugger',
+      action: 'detach_debugger',
     });
     assert.notEqual(detached.isError, true);
     assert.deepStrictEqual(t.wire.sent, [
@@ -905,10 +922,10 @@ describe("the chain is the consumer's", () => {
     const t = install();
     const started = await prepare(t, 'amdp');
     t.wire.mode = 'document';
-    const answer = await t.call('HandlerDebugStep', {
+    const answer = await t.call('HandlerDebug', {
       ...started,
       kind: 'abap',
-      operation: 'stepOver',
+      action: 'step_over',
     });
     assert.deepStrictEqual(t.wire.sent, []);
     assert.equal(answer.isError, true);
@@ -919,41 +936,43 @@ describe("the chain is the consumer's", () => {
     );
   });
 
-  it('an operation of the other kind is refused before any request', async () => {
+  it('an action of the other kind is refused before any request', async () => {
     const t = install();
     const started = await prepare(t, 'amdp');
     t.wire.mode = 'document';
-    const answer = await t.call('HandlerDebugMaintain', {
+    const answer = await t.call('HandlerDebug', {
       ...started,
       kind: 'amdp',
-      operation: 'getStack',
+      action: 'get_stack',
     });
     assert.deepStrictEqual(t.wire.sent, []);
     assert.equal(answer.isError, true);
     assert.ok(
       answer.content[0].text.includes(
-        'operation: kind amdp takes getDataPreview; getStack is outside them',
+        'action: kind amdp takes get_data_preview; get_stack is outside them',
       ),
     );
   });
 
   // SAP refuses a data preview without a record count (`400`, SY 530; on
   // premise and on the cloud, 2026-11-30): the call is refused before it is sent.
-  it('getDataPreview without row_number is refused before any request', async () => {
+  it('get_data_preview without row_number is refused before any request', async () => {
     const t = install();
     const started = await prepare(t, 'amdp');
     t.wire.mode = 'document';
-    const answer = await t.call('HandlerDebugMaintain', {
+    const answer = await t.call('HandlerDebug', {
       ...started,
       kind: 'amdp',
-      operation: 'getDataPreview',
+      action: 'get_data_preview',
       debuggee_id: 'D1',
       variable_name: 'lt_rows',
     });
     assert.deepStrictEqual(t.wire.sent, []);
     assert.equal(answer.isError, true);
     assert.ok(
-      answer.content[0].text.includes('row_number: needed for getDataPreview'),
+      answer.content[0].text.includes(
+        'row_number is required for get_data_preview',
+      ),
     );
   });
 
@@ -961,9 +980,9 @@ describe("the chain is the consumer's", () => {
     const t = install();
     await prepare(t, 'attached');
     t.wire.mode = 'document';
-    const answer = await t.call('HandlerDebugBreakpoints', {
+    const answer = await t.call('HandlerDebug', {
       kind: 'abap',
-      operation: 'setBreakpoints',
+      action: 'set_breakpoints',
       breakpoints: [{ statement: 'WRITE' }],
     });
     assert.deepStrictEqual(t.wire.sent, []);
@@ -972,9 +991,9 @@ describe("the chain is the consumer's", () => {
 
   it('the first abap call fixes the identity; a call stating another is refused before any request', async () => {
     const t = install();
-    const armed = await t.call('HandlerDebugBreakpoints', {
+    const armed = await t.call('HandlerDebug', {
       kind: 'abap',
-      operation: 'setBreakpoints',
+      action: 'set_breakpoints',
       breakpoints: [{ statement: 'WRITE' }],
       request_user: 'other_user',
     });
@@ -990,20 +1009,20 @@ describe("the chain is the consumer's", () => {
       { request_user: 'third_user' },
       { debugging_mode: 'terminal' },
     ]) {
-      const answer = await t.call('HandlerDebugSession', {
+      const answer = await t.call('HandlerDebug', {
         state_handle: handle,
         kind: 'abap',
-        operation: 'listen',
+        action: 'listen',
         hold_seconds: 5,
         ...stated,
       });
       assert.equal(answer.isError, true);
     }
     assert.deepStrictEqual([...t.wire.sent], []);
-    const same = await t.call('HandlerDebugSession', {
+    const same = await t.call('HandlerDebug', {
       state_handle: handle,
       kind: 'abap',
-      operation: 'stopListener',
+      action: 'stop_listener',
       request_user: 'Other_User',
     });
     assert.notEqual(same.isError, true);
@@ -1016,18 +1035,19 @@ describe("the chain is the consumer's", () => {
   // reaches the caller as SAP sent it, a 500 failure with its step.
   const TERMINATE_500 = (subType: string) =>
     `<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="AdiFailed"/><message lang="EN">Debuggee terminated</message><localizedMessage lang="EN">Debuggee terminated</localizedMessage><properties><entry key="com.sap.adt.communicationFramework.subType">${subType}</entry></properties></exc:exception>`;
-  for (const [operation, step, data] of [
+  for (const [action, operation, step, data] of [
     [
+      'terminate_debuggee',
       'terminateDebuggee',
       'terminate debuggee',
       TERMINATE_500('terminateDebuggee'),
     ],
-    ['terminateDebugger', 'terminate debugger', ''],
+    ['terminate_debugger', 'terminateDebugger', 'terminate debugger', ''],
   ]) {
     it(
       format(
         '%s: the 500 SAP answers when it succeeded reaches the caller as SAP sent it',
-        operation,
+        action,
       ),
       async () => {
         const t = install();
@@ -1037,10 +1057,10 @@ describe("the chain is the consumer's", () => {
           url.includes(`method=${operation}`)
             ? { status: 500, data }
             : undefined;
-        const answer = await t.call('HandlerDebugSession', {
+        const answer = await t.call('HandlerDebug', {
           state_handle: handle,
           kind: 'abap',
-          operation,
+          action,
         });
         assert.deepStrictEqual(t.wire.sent, [
           `POST /sap/bc/adt/debugger?method=${operation}`,
@@ -1063,24 +1083,24 @@ describe("the chain is the consumer's", () => {
         method === 'GET' && url === `${MAIN}/MAIN1` ? onBreak : '',
       );
       t.wire.mode = 'document';
-      const started = await t.call('HandlerDebugSession', {
+      const started = await t.call('HandlerDebug', {
         kind: 'amdp',
-        operation: 'start',
+        action: 'start',
       });
       const handle = jsonOf(started).state_handle;
-      await t.call('HandlerDebugBreakpoints', {
+      await t.call('HandlerDebug', {
         state_handle: handle,
         kind: 'amdp',
-        operation: 'syncBreakpoints',
+        action: 'sync_breakpoints',
         breakpoints: [{ object_name: 'class_a', line: 14 }],
       });
       await advanceTimersByTimeAsync(120_000);
       await settle();
       assert.equal(t.wire.sent.length, 2);
-      const events = await t.call('HandlerDebugSession', {
+      const events = await t.call('HandlerDebug', {
         state_handle: handle,
         kind: 'amdp',
-        operation: 'getEvents',
+        action: 'get_events',
       });
       assert.ok(jsonOf(events).events.length > 0);
       await advanceTimersByTimeAsync(120_000);
@@ -1097,10 +1117,10 @@ describe("the chain is the consumer's", () => {
     const handle = (await prepare(t, 'attached')).state_handle;
     const opened = t.wire.opened;
     t.wire.mode = 'document';
-    const second = await t.call('HandlerDebugSession', {
+    const second = await t.call('HandlerDebug', {
       state_handle: handle,
       kind: 'abap',
-      operation: 'attach',
+      action: 'attach',
       debuggee_id: 'DEBUGGEE2',
     });
     assert.notEqual(second.isError, true);
@@ -1109,29 +1129,29 @@ describe("the chain is the consumer's", () => {
     assert.equal(t.wire.opened, opened);
   });
 
-  for (const [kind, operation, extra] of [
+  for (const [kind, action, extra] of [
     ['abap', 'listen', { hold_seconds: 60 }],
-    ['amdp', 'getEvents', {}],
+    ['amdp', 'get_events', {}],
   ] as const) {
     it(
-      format('%s %s while one holds goes to SAP as it is', kind, operation),
+      format('%s %s while one holds goes to SAP as it is', kind, action),
       async () => {
         const t = install();
         const handle =
           kind === 'amdp' ? (await prepare(t, 'amdp')).state_handle : undefined;
         t.wire.mode = 'pending';
-        const first = t.call('HandlerDebugSession', {
+        const first = t.call('HandlerDebug', {
           ...(handle ? { state_handle: handle } : {}),
           kind,
-          operation,
+          action,
           ...extra,
         });
         first.catch(() => undefined);
         await settle();
-        const second = t.call('HandlerDebugSession', {
+        const second = t.call('HandlerDebug', {
           state_handle: handle ?? t.state.handle,
           kind,
-          operation,
+          action,
           ...extra,
         });
         second.catch(() => undefined);
@@ -1148,23 +1168,23 @@ describe("the chain is the consumer's", () => {
       handle: string | undefined,
       kind = 'abap',
     ) =>
-      t.call('HandlerDebugSession', {
+      t.call('HandlerDebug', {
         ...(handle !== undefined ? { state_handle: handle } : {}),
         kind,
-        operation: 'end',
+        action: 'end',
       });
 
     async function listening(t: ReturnType<typeof install>) {
-      const armed = await t.call('HandlerDebugBreakpoints', {
+      const armed = await t.call('HandlerDebug', {
         kind: 'abap',
-        operation: 'setBreakpoints',
+        action: 'set_breakpoints',
         breakpoints: [{ statement: 'WRITE' }],
       });
       const handle = jsonOf(armed).state_handle as string;
-      await t.call('HandlerDebugSession', {
+      await t.call('HandlerDebug', {
         state_handle: handle,
         kind: 'abap',
-        operation: 'listen',
+        action: 'listen',
         hold_seconds: 5,
       });
       return handle;
@@ -1195,10 +1215,10 @@ describe("the chain is the consumer's", () => {
           else {
             handle = await listening(t);
             if (setup === 'attached')
-              await t.call('HandlerDebugSession', {
+              await t.call('HandlerDebug', {
                 state_handle: handle,
                 kind: 'abap',
-                operation: 'attach',
+                action: 'attach',
                 debuggee_id: 'DEBUGGEE1',
               });
           }
@@ -1217,10 +1237,10 @@ describe("the chain is the consumer's", () => {
           assert.equal(t.wire.closed, logoffs);
           assert.equal(t.state.holdsState(), false);
           // The handle is gone: every call on it is not available.
-          const after = await t.call('HandlerDebugStep', {
+          const after = await t.call('HandlerDebug', {
             state_handle: handle,
             kind: setup === 'amdp' ? 'amdp' : 'abap',
-            operation: 'stepOver',
+            action: 'step_over',
             debuggee_id: 'D1',
           });
           assert.equal(after.isError, true);
@@ -1235,18 +1255,18 @@ describe("the chain is the consumer's", () => {
       const handle = await listening(t);
       t.wire.mode = 'document';
       await end(t, handle);
-      const started = await t.call('HandlerDebugSession', {
+      const started = await t.call('HandlerDebug', {
         kind: 'amdp',
-        operation: 'start',
+        action: 'start',
       });
       assert.notEqual(started.isError, true);
       const amdpHandle = jsonOf(started).state_handle as string;
       assert.match(amdpHandle, /^[0-9A-F]{32}$/);
       assert.notEqual(amdpHandle, handle);
       await end(t, amdpHandle, 'amdp');
-      const other = await t.call('HandlerDebugBreakpoints', {
+      const other = await t.call('HandlerDebug', {
         kind: 'abap',
-        operation: 'setBreakpoints',
+        action: 'set_breakpoints',
         breakpoints: [{ statement: 'WRITE' }],
         request_user: 'another_user',
       });
@@ -1268,23 +1288,26 @@ describe("the chain is the consumer's", () => {
       t.wire.mode = 'document';
       const answer = await end(t, undefined);
       assert.equal(answer.isError, true);
-      assert.ok(answer.content[0].text.includes('state is not available'));
+      assert.ok(
+        answer.content[0].text.includes('state_handle is required for end'),
+        answer.content[0].text,
+      );
       assert.deepStrictEqual(t.wire.sent, []);
       assert.equal(t.wire.closed, 0);
       assert.equal(t.state.holdsState(), true);
     });
 
-    it('the kind refusal names the end operation', async () => {
+    it('the kind refusal names the end action', async () => {
       const t = install();
       const started = await prepare(t, 'amdp');
-      const answer = await t.call('HandlerDebugStep', {
+      const answer = await t.call('HandlerDebug', {
         ...started,
         kind: 'abap',
-        operation: 'stepOver',
+        action: 'step_over',
       });
       assert.ok(
         answer.content[0].text.includes(
-          'HandlerDebugSession operation end, with its state_handle, ends it',
+          'HandlerDebug action end, with its state_handle, ends it',
         ),
       );
     });

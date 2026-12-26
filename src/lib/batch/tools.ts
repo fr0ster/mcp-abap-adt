@@ -14,7 +14,7 @@
  *   read (in parallel, once); nothing is sent.
  *
  * The debugger batch (`DebugBatchBegin`, `DebugBatchEnd`, the compact
- * `HandlerDebugBatch`, spec §7) opens on the ABAP stop's connection, or on
+ * `HandlerDebug` batch actions, spec §7) opens on the ABAP stop's connection, or on
  * the AMDP session's command connection at an AMDP break, and executes
  * there; its answers are kept as the communication batch's.
  */

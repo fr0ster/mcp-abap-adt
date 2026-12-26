@@ -117,14 +117,14 @@ until SAP answers — it cannot be cut. `HandlerScript`'s actions `run_get`, `ru
 at most; answers kept in the server's memory until discarded or the session ends):
 [Background runs](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/README.md#background-runs-of-a-class-or-a-program).
 
-**The debugger, under both sets.** Four tools, each for ABAP
-and AMDP (`kind: abap|amdp`); every call sends one SAP request, the one its `operation` names,
-and the consumer chains the calls: `HandlerDebugBreakpoints` (breakpoints and watchpoints),
-`HandlerDebugSession` (check, listen with the caller's `hold_seconds`, stop the listener, attach,
-detach, terminate, settings; AMDP start, events, stop, delete a debuggee; `end`, which logs off
-the debug state and ends its handle), `HandlerDebugStep`
-(the steps, run or jump to a line, the stack position) and `HandlerDebugMaintain` (stack,
-variables, child variables, memory sizes, a snapshot, set a value; an AMDP data preview). The
+**The debugger, under both sets.** One tool, `HandlerDebug`, for ABAP
+and AMDP (`kind: abap|amdp`); every call sends one SAP request, the one its `action` names,
+and the consumer chains the calls: breakpoints and watchpoints; the session (check, listen with
+the caller's `hold_seconds`, stop the listener, attach, detach, terminate, settings; AMDP start,
+events, stop, delete a debuggee; `end`, which logs off the debug state and ends its handle); the
+steps (run or jump to a line, the stack position); the reads and changes at the stop (stack,
+variables, child variables, memory sizes, a snapshot, set a value; an AMDP data preview); and
+the debugger batch (`batch_begin`, `batch_end`, `batch_answers`). The
 first call that opens the debug state answers its `state_handle`. In user mode a
 breakpoint catches every request of the request user (the connected SAP user unless another
 is named): where that must not be possible, deny it (`--deny-actions='HandlerDebug*'`). What a debug session is, what keeps it

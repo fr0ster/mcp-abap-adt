@@ -123,7 +123,7 @@ export const DENY_ACTIONS_ROW: Parameter = actionRow(
   'MCP_DENY_ACTIONS',
   'deny-actions',
   parseDeniedEntry,
-  `Tools or tool actions this server does not register: Tool (DeleteClass), Prefix* (Delete*), * (all), Tool.value (HandlerDelete.CLASS, HandlerActivate.CLAS/OC, HandlerGetData.sql) or Tool.prefix* (HandlerDebugSession.get*). Matched exactly, case included. ${ENTRY_RULE} Default: none.`,
+  `Tools or tool actions this server does not register: Tool (DeleteClass), Prefix* (Delete*), * (all), Tool.value (HandlerDelete.CLASS, HandlerActivate.CLAS/OC, HandlerGetData.sql) or Tool.prefix* (HandlerDebug.get_*). Matched exactly, case included. ${ENTRY_RULE} Default: none.`,
 );
 
 export const SCRIPT_ONLY_ACTIONS_ROW: Parameter = actionRow(

@@ -627,7 +627,7 @@ describe('withoutDenied', () => {
     const groups = groupsOf(compactToolSet);
     const narrowed = withoutDenied(
       groups,
-      denied('HandlerDelete.CLASS', 'HandlerDebugStep'),
+      denied('HandlerDelete.CLASS', 'HandlerDebug'),
     );
     assert.equal(narrowed.length, groups.length);
     for (const [index, group] of narrowed.entries()) {

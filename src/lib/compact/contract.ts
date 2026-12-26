@@ -119,10 +119,11 @@ interface Declared {
 
 /** The fields `contract` declares, its own then the shared, in its order: each from its declaration, none looked up. */
 function declarationsOf<
+  Tool extends `Handler${string}`,
   A extends string,
   O extends string,
   S extends SharedFieldName,
->(contract: CompactGroupContract<`Handler${string}`, A, O, S>): Declared[] {
+>(contract: CompactGroupContract<Tool, A, O, S>): Declared[] {
   const own: Readonly<Record<string, OwnField>> = contract.own;
   const shared: { readonly [K in SharedFieldName]?: SharedField<K> } =
     contract.shared;
@@ -149,13 +150,11 @@ function declarationsOf<
  * one it needs is required in SC12's words.
  */
 export function contractSchema<
+  Tool extends `Handler${string}`,
   A extends string,
   O extends string,
   S extends SharedFieldName,
->(
-  contract: CompactGroupContract<`Handler${string}`, A, O, S>,
-  open: readonly A[],
-) {
+>(contract: CompactGroupContract<Tool, A, O, S>, open: readonly A[]) {
   const takers = (name: string) =>
     open.filter((action) =>
       contract.fields[action].takes.some((field) => field === name),

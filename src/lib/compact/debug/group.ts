@@ -1,8 +1,9 @@
 /**
- * The compact debugger: four tools, served by both compact sets: none starts
- * code, and what they change is a program's runtime. Each covers ABAP and AMDP, and
- * each call sends one `AbapDebugger` / `AmdpDebugger` request, chosen by its
- * `operation`; the consumer chains the calls.
+ * The compact debugger: `HandlerDebug`, served by both compact sets: none
+ * of its actions starts code, and what they change is a program's runtime.
+ * It covers ABAP and AMDP, and each call sends one `AbapDebugger` /
+ * `AmdpDebugger` request, chosen by its `action`; the consumer chains the
+ * calls. Its `batch_*` actions are the debugger batch at the stop.
  *
  * One debug state per instance holds either ABAP or AMDP: a call of one kind
  * is refused while the instance holds the other.
@@ -15,84 +16,45 @@ import {
   BaseHandlerGroup,
   defineOutOfFlowTool,
   type HandlerEntry,
-  stateCreatingCalls,
 } from '../../handlers/index';
+import { ofRunDebugger } from '../../scriptRuns/eligibility';
+import { ABAP_OPENING_ACTIONS, AMDP_OPENING_ACTIONS } from './actions';
 import {
-  excludedFromScripts,
-  ofRunDebugger,
-} from '../../scriptRuns/eligibility';
-import {
-  TOOL_DEFINITION as HandlerDebugBatch_Tool,
-  handleHandlerDebugBatch,
-} from './handleHandlerDebugBatch';
-import {
-  TOOL_DEFINITION as HandlerDebugBreakpoints_Tool,
-  handleHandlerDebugBreakpoints,
-} from './handleHandlerDebugBreakpoints';
-import {
-  TOOL_DEFINITION as HandlerDebugMaintain_Tool,
-  handleHandlerDebugMaintain,
-} from './handleHandlerDebugMaintain';
-import {
-  TOOL_DEFINITION as HandlerDebugSession_Tool,
-  handleHandlerDebugSession,
-} from './handleHandlerDebugSession';
-import {
-  TOOL_DEFINITION as HandlerDebugStep_Tool,
-  handleHandlerDebugStep,
-} from './handleHandlerDebugStep';
+  TOOL_DEFINITION as HandlerDebug_Tool,
+  handleHandlerDebug,
+} from './handleHandlerDebug';
 
 /**
- * The four tools, each paired with its handler by `defineTool`: the compiler
- * checks that a handler takes what its schema declares. Every registration path
- * hands a `(context, args)` handler the call's context.
+ * `HandlerDebug`'s entry, its handler paired by `defineOutOfFlowTool`.
+ * Callable from a script: there the debug state is its run's own; its
+ * `batch_*` actions are not (`scriptExcludedAction`: a script has no batch
+ * owner and calls the steps directly).
  */
 export function compactDebugEntries(): HandlerEntry[] {
-  // Callable from a script: there the debug state is its run's own.
   return ofRunDebugger([
     {
-      ...defineOutOfFlowTool(
-        HandlerDebugBreakpoints_Tool,
-        handleHandlerDebugBreakpoints,
-      ),
-      // The operations that open the debug state (its state_handle answered).
-      // On abap only: an amdp syncBreakpoints works on a started session.
-      createsState: stateCreatingCalls(
-        HandlerDebugBreakpoints_Tool,
-        'operation',
-        ['setBreakpoints', 'syncBreakpoints'],
-        undefined,
-        { argument: 'kind', values: ['abap'] },
-      ),
-    },
-    {
-      ...defineOutOfFlowTool(
-        HandlerDebugSession_Tool,
-        handleHandlerDebugSession,
-      ),
-      // The operations that open the debug state (its state_handle answered).
-      // Each kind's own: abap checkListener, listen, stopListener and attach
-      // fix the debugger identity and open its control connection; amdp
-      // start opens the AMDP session.
+      ...defineOutOfFlowTool(HandlerDebug_Tool, handleHandlerDebug),
+      // The actions that open the debug state (its state_handle answered),
+      // each kind's own: abap check_listener, listen, stop_listener and
+      // attach fix the debugger identity and open its control connection,
+      // set_breakpoints and sync_breakpoints too; amdp start opens the AMDP
+      // session (an amdp sync_breakpoints works on a started one). The
+      // batch_* actions work on the held state, its handle given (SC10).
+      // Stated as data: `stateCreatingCalls` types its `when` argument by
+      // the action argument of a schema that names no other enum.
       createsState: [
-        stateCreatingCalls(
-          HandlerDebugSession_Tool,
-          'operation',
-          ['checkListener', 'listen', 'stopListener', 'attach'],
-          undefined,
-          { argument: 'kind', values: ['abap'] },
-        ),
-        stateCreatingCalls(
-          HandlerDebugSession_Tool,
-          'operation',
-          ['start'],
-          undefined,
-          { argument: 'kind', values: ['amdp'] },
-        ),
+        {
+          argument: 'action',
+          values: ABAP_OPENING_ACTIONS,
+          when: { argument: 'kind', values: ['abap'] },
+        },
+        {
+          argument: 'action',
+          values: AMDP_OPENING_ACTIONS,
+          when: { argument: 'kind', values: ['amdp'] },
+        },
       ],
     },
-    defineOutOfFlowTool(HandlerDebugStep_Tool, handleHandlerDebugStep),
-    defineOutOfFlowTool(HandlerDebugMaintain_Tool, handleHandlerDebugMaintain),
   ]);
 }
 
@@ -101,32 +63,5 @@ export class CompactDebugHandlersGroup extends BaseHandlerGroup {
 
   getHandlers(): HandlerEntry[] {
     return compactDebugEntries();
-  }
-}
-
-/**
- * The debugger batch in both compact sets:
- * `HandlerDebugBatch`, beside the four debugger tools. It works on the ABAP
- * stop's connection and is listed in `DEBUGGER_OWN_CONNECTION_TOOLS`. Not
- * callable from a script: a script has no batch owner and calls the steps
- * directly.
- */
-export function compactDebugBatchEntries(): HandlerEntry[] {
-  return excludedFromScripts('debugger', [
-    {
-      ...defineOutOfFlowTool(HandlerDebugBatch_Tool, handleHandlerDebugBatch),
-      // begin starts the instance's debugger batch recording.
-      createsState: stateCreatingCalls(HandlerDebugBatch_Tool, 'action', [
-        'begin',
-      ]),
-    },
-  ]);
-}
-
-export class CompactDebugBatchHandlersGroup extends BaseHandlerGroup {
-  protected groupName = 'CompactDebugBatchHandlers';
-
-  getHandlers(): HandlerEntry[] {
-    return compactDebugBatchEntries();
   }
 }

@@ -1,7 +1,7 @@
 /**
  * The compact tools a deny list narrows value by value (spec §3.1): the
  * twelve whose `object_type` / `target_type` is projected per variant, the
- * nine with a fixed `action` / `operation` (`HandlerSystem` among them), and
+ * ones with a fixed `action` (`HandlerSystem` among them), and
  * `HandlerGetData` (`sql`).
  * Each states its values per variant, its ADT codes where a code argument
  * takes them (HandlerActivate, HandlerGet), and its definition for the
@@ -73,26 +73,8 @@ import {
   SYSTEM_ACTIONS,
   TRANSPORT_ACTIONS,
 } from '../compact/compactSchemas';
-import {
-  DEBUG_BATCH_ACTIONS,
-  handlerDebugBatchDefinition,
-} from '../compact/debug/handleHandlerDebugBatch';
-import {
-  BREAKPOINT_OPERATIONS,
-  handlerDebugBreakpointsDefinition,
-} from '../compact/debug/handleHandlerDebugBreakpoints';
-import {
-  handlerDebugMaintainDefinition,
-  MAINTAIN_OPERATIONS,
-} from '../compact/debug/handleHandlerDebugMaintain';
-import {
-  handlerDebugSessionDefinition,
-  SESSION_OPERATIONS,
-} from '../compact/debug/handleHandlerDebugSession';
-import {
-  handlerDebugStepDefinition,
-  STEP_OPERATIONS,
-} from '../compact/debug/handleHandlerDebugStep';
+import { DEBUG_ACTIONS } from '../compact/debug/actions';
+import { handlerDebugDefinition } from '../compact/debug/handleHandlerDebug';
 import {
   handlerSessionDefinition,
   SESSION_ACTIONS,
@@ -424,23 +406,11 @@ const NARROWING_LIST: readonly Narrowing[] = [
   fixed('HandlerBatch', BATCH_ACTIONS, (values) =>
     handlerBatchDefinition(keptOf(BATCH_ACTIONS, values)),
   ),
-  fixed('HandlerDebugBatch', DEBUG_BATCH_ACTIONS, (values) =>
-    handlerDebugBatchDefinition(keptOf(DEBUG_BATCH_ACTIONS, values)),
-  ),
   fixed('HandlerSession', SESSION_ACTIONS, (values) =>
     handlerSessionDefinition(keptOf(SESSION_ACTIONS, values)),
   ),
-  fixed('HandlerDebugSession', SESSION_OPERATIONS, (values) =>
-    handlerDebugSessionDefinition(keptOf(SESSION_OPERATIONS, values)),
-  ),
-  fixed('HandlerDebugStep', STEP_OPERATIONS, (values) =>
-    handlerDebugStepDefinition(keptOf(STEP_OPERATIONS, values)),
-  ),
-  fixed('HandlerDebugBreakpoints', BREAKPOINT_OPERATIONS, (values) =>
-    handlerDebugBreakpointsDefinition(keptOf(BREAKPOINT_OPERATIONS, values)),
-  ),
-  fixed('HandlerDebugMaintain', MAINTAIN_OPERATIONS, (values) =>
-    handlerDebugMaintainDefinition(keptOf(MAINTAIN_OPERATIONS, values)),
+  fixed('HandlerDebug', DEBUG_ACTIONS, (values) =>
+    handlerDebugDefinition(keptOf(DEBUG_ACTIONS, values)),
   ),
   fixed('HandlerTransport', TRANSPORT_ACTIONS, (values) =>
     handlerTransportDefinition(keptOf(TRANSPORT_ACTIONS, values)),

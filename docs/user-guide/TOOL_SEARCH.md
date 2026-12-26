@@ -85,9 +85,8 @@ the members the tool offers on the server's declared system type.
 
 Every compact tool an access list narrows by value groups the same way, its
 members the values a deny entry names: the `action` of `HandlerSystem`, `HandlerRepository` and `HandlerVersionHistory`,
-`HandlerAbapGit`, `HandlerAbapGitGet`, `HandlerBatch`, `HandlerDebugBatch` and
-`HandlerSession`; the `operation` of `HandlerDebugSession`, `HandlerDebugStep`,
-`HandlerDebugBreakpoints` and `HandlerDebugMaintain`; `HandlerLock`'s `lock` and
+`HandlerAbapGit`, `HandlerAbapGitGet`, `HandlerBatch`, `HandlerDebug` and
+`HandlerSession`; `HandlerLock`'s `lock` and
 `unlock` beside its object types; and `HandlerGetData`'s two modes, `sql` and
 `table` (the table read, a name only the search table uses). Each keyword sits
 under the value it names, and the `semantic` sentence is a list of one item per

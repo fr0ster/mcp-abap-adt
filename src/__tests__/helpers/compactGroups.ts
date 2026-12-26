@@ -5,6 +5,11 @@
  */
 import type * as z from 'zod';
 import type { AnyGroupContract } from '../../lib/compact/contract';
+import { isDebugAction } from '../../lib/compact/debug/actions';
+import {
+  DEBUG_CONTRACT,
+  handlerDebugDefinition,
+} from '../../lib/compact/debug/handleHandlerDebug';
 import {
   handlerScriptDefinition,
   isScriptAction,
@@ -50,6 +55,14 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
       contract: SCRIPT_CONTRACT,
       schemaOf: (open) =>
         handlerScriptDefinition(open.filter(isScriptAction)).inputSchema,
+    },
+  ],
+  [
+    'HandlerDebug',
+    {
+      contract: DEBUG_CONTRACT,
+      schemaOf: (open) =>
+        handlerDebugDefinition(open.filter(isDebugAction)).inputSchema,
     },
   ],
 ]);

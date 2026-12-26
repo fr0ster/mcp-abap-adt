@@ -12,12 +12,12 @@
  *   names no table and sends nothing) and `object_name` reads.
  * - `HandlerSession`: `open` then `close`; with `close` denied, refused.
  * - the debugger: a line breakpoint in the shared run class set
- *   (`HandlerDebugBreakpoints`), a listen held (`HandlerDebugSession`)
+ *   (`HandlerDebug`), a listen held (`HandlerDebug`)
  *   while the class runs in the background, the debuggee attached, its
- *   stack read in a debugger batch (`HandlerDebugBatch` begin, end) and
- *   directly (`HandlerDebugMaintain`), one step over and a continue
- *   (`HandlerDebugStep`), the breakpoint deleted and the debug state ended;
- *   one operation of each tool denied and refused.
+ *   stack read in a debugger batch (`HandlerDebug` batch_begin, batch_end) and
+ *   directly (`HandlerDebug`), one step over and a continue
+ *   (`HandlerDebug`), the breakpoint deleted and the debug state ended;
+ *   one action of each former tool denied and refused.
  *
  * The data tools are served as hard mode serves them (every set, data tools
  * on). Nothing is created; the debug state is ended in the case's own
@@ -185,38 +185,38 @@ liveSuite(
     });
 
     withRestriction(
-      'the debugger tools, one operation each denied',
+      'the debugger tool, one action of each former tool denied',
       denied(
-        'HandlerDebugSession.terminateDebugger',
-        'HandlerDebugStep.stepJumpToLine',
-        'HandlerDebugBreakpoints.createWatchpoint',
-        'HandlerDebugMaintain.setVariableValue',
-        'HandlerDebugBatch.answers',
+        'HandlerDebug.terminate_debugger',
+        'HandlerDebug.step_jump_to_line',
+        'HandlerDebug.create_watchpoint',
+        'HandlerDebug.set_variable_value',
+        'HandlerDebug.batch_answers',
       ),
       () => {
-        it('each denied operation refused at the parse', async () => {
-          await refusedAtParse('HandlerDebugSession', {
+        it('each denied action refused at the parse', async () => {
+          await refusedAtParse('HandlerDebug', {
             kind: 'abap',
-            operation: 'terminateDebugger',
+            action: 'terminate_debugger',
             state_handle: 'NONE',
           });
-          await refusedAtParse('HandlerDebugStep', {
+          await refusedAtParse('HandlerDebug', {
             kind: 'abap',
-            operation: 'stepJumpToLine',
+            action: 'step_jump_to_line',
             state_handle: 'NONE',
           });
-          await refusedAtParse('HandlerDebugBreakpoints', {
+          await refusedAtParse('HandlerDebug', {
             kind: 'abap',
-            operation: 'createWatchpoint',
+            action: 'create_watchpoint',
             state_handle: 'NONE',
           });
-          await refusedAtParse('HandlerDebugMaintain', {
+          await refusedAtParse('HandlerDebug', {
             kind: 'abap',
-            operation: 'setVariableValue',
+            action: 'set_variable_value',
             state_handle: 'NONE',
           });
-          await refusedAtParse('HandlerDebugBatch', {
-            action: 'answers',
+          await refusedAtParse('HandlerDebug', {
+            action: 'batch_answers',
             state_handle: 'NONE',
           });
         });
@@ -232,10 +232,10 @@ liveSuite(
           }
           const outputLine = lineOfText(source, OUTPUT_TEXT, RUN_CLASS);
           const placed = succeeded(
-            'HandlerDebugBreakpoints setBreakpoints',
-            await livePrepare('HandlerDebugBreakpoints', {
+            'HandlerDebug set_breakpoints',
+            await livePrepare('HandlerDebug', {
               kind: 'abap',
-              operation: 'setBreakpoints',
+              action: 'set_breakpoints',
               breakpoints: [
                 {
                   object_type: 'CLAS',
@@ -251,15 +251,12 @@ liveSuite(
           }
           try {
             // The listen is held while the class runs on a session of its own.
-            const listening: Promise<LiveAnswer> = livePrepare(
-              'HandlerDebugSession',
-              {
-                kind: 'abap',
-                operation: 'listen',
-                state_handle: handle,
-                hold_seconds: 60,
-              },
-            );
+            const listening: Promise<LiveAnswer> = livePrepare('HandlerDebug', {
+              kind: 'abap',
+              action: 'listen',
+              state_handle: handle,
+              hold_seconds: 60,
+            });
             succeeded(
               'HandlerProfileRun in the background',
               await livePrepare('HandlerProfileRun', {
@@ -268,10 +265,7 @@ liveSuite(
                 background: true,
               }),
             );
-            const caught = succeeded(
-              'HandlerDebugSession listen',
-              await listening,
-            );
+            const caught = succeeded('HandlerDebug listen', await listening);
             const debuggee = answerField(caught, 'debuggee_id');
             assert.equal(
               typeof debuggee,
@@ -279,56 +273,56 @@ liveSuite(
               'the listen caught no debuggee',
             );
             succeeded(
-              'HandlerDebugSession attach',
-              await livePrepare('HandlerDebugSession', {
+              'HandlerDebug attach',
+              await livePrepare('HandlerDebug', {
                 kind: 'abap',
-                operation: 'attach',
+                action: 'attach',
                 state_handle: handle,
                 debuggee_id: debuggee,
                 server: answerField(caught, 'server'),
               }),
             );
             succeeded(
-              'HandlerDebugMaintain getStack',
-              await livePrepare('HandlerDebugMaintain', {
+              'HandlerDebug get_stack',
+              await livePrepare('HandlerDebug', {
                 kind: 'abap',
-                operation: 'getStack',
+                action: 'get_stack',
                 state_handle: handle,
               }),
             );
             succeeded(
-              'HandlerDebugBatch begin',
-              await livePrepare('HandlerDebugBatch', {
-                action: 'begin',
+              'HandlerDebug batch_begin',
+              await livePrepare('HandlerDebug', {
+                action: 'batch_begin',
                 state_handle: handle,
               }),
             );
-            await livePrepare('HandlerDebugMaintain', {
+            await livePrepare('HandlerDebug', {
               kind: 'abap',
-              operation: 'getVariables',
+              action: 'get_variables',
               state_handle: handle,
               names: ['LV_X'],
             });
             succeeded(
-              'HandlerDebugBatch end',
-              await livePrepare('HandlerDebugBatch', {
-                action: 'end',
+              'HandlerDebug batch_end',
+              await livePrepare('HandlerDebug', {
+                action: 'batch_end',
                 state_handle: handle,
               }),
             );
             succeeded(
-              'HandlerDebugStep stepOver',
-              await livePrepare('HandlerDebugStep', {
+              'HandlerDebug step_over',
+              await livePrepare('HandlerDebug', {
                 kind: 'abap',
-                operation: 'stepOver',
+                action: 'step_over',
                 state_handle: handle,
               }),
             );
             succeeded(
-              'HandlerDebugStep stepContinue',
-              await livePrepare('HandlerDebugStep', {
+              'HandlerDebug step_continue',
+              await livePrepare('HandlerDebug', {
                 kind: 'abap',
-                operation: 'stepContinue',
+                action: 'step_continue',
                 state_handle: handle,
               }),
             );
@@ -339,10 +333,10 @@ liveSuite(
                 : undefined;
             if (typeof id === 'string') {
               succeeded(
-                'HandlerDebugBreakpoints deleteBreakpoint',
-                await livePrepare('HandlerDebugBreakpoints', {
+                'HandlerDebug delete_breakpoint',
+                await livePrepare('HandlerDebug', {
                   kind: 'abap',
-                  operation: 'deleteBreakpoint',
+                  action: 'delete_breakpoint',
                   state_handle: handle,
                   breakpoint_id: id,
                 }),
@@ -350,10 +344,10 @@ liveSuite(
             }
           } finally {
             succeeded(
-              'HandlerDebugSession end',
-              await livePrepare('HandlerDebugSession', {
+              'HandlerDebug end',
+              await livePrepare('HandlerDebug', {
                 kind: 'abap',
-                operation: 'end',
+                action: 'end',
                 state_handle: handle,
               }),
             );

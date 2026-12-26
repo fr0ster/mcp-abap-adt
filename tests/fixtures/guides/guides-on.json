@@ -2043,29 +2043,9 @@
         "schema": "ecb37b9c6309eb98dd756e4d74326d7108afde8d1adbc47416fb3639be477894"
       },
       {
-        "name": "HandlerDebugBreakpoints",
-        "description": "[debug] Sets the ABAP breakpoints of this debugging identity, syncs the ABAP or AMDP breakpoints, lists the ABAP breakpoints placed, deletes an ABAP breakpoint, creates a watchpoint on a variable, lists the watchpoints, deletes a watchpoint.",
-        "schema": "d9abcaeab0d82dcfb4f30758c5507f351293e02b64f55c863591d67f42b1de4a"
-      },
-      {
-        "name": "HandlerDebugSession",
-        "description": "[debug] Checks whether another debugger holds this identity's debugging, listens for an ABAP debuggee, stops the ABAP listener, attaches an ABAP debuggee, detaches the debugger from the debuggee, terminates the ABAP debuggee, terminates the debugger, sets the debugger settings, starts an AMDP debug session, gets the AMDP session's events, stops the AMDP debug session, deletes an AMDP debuggee, ends the debug state.",
-        "schema": "82f30ae4d8cca632f1f069b5344d3ed29f0014436212018f4ac3555c847b4a81"
-      },
-      {
-        "name": "HandlerDebugStep",
-        "description": "[debug] Steps into the call where the debuggee stands, steps over a statement, steps out of the current call, continues to the next stop, runs to a source position, jumps to a source position, sets the stack frame whose variables are read.",
-        "schema": "762a80dce62ec59447d9f9fc2803713358145920382909a435181e28ad4fe960"
-      },
-      {
-        "name": "HandlerDebugMaintain",
-        "description": "[debug] Gets the debuggee's call stack, gets variables by name, gets a variable's members, gets the debuggee's memory sizes, creates a memory snapshot, sets a variable's value, gets an AMDP table variable's records.",
-        "schema": "54ab805eb450eea6b4454da0e4f9f37370abccaf4b8a31343e4733f7208848f7"
-      },
-      {
-        "name": "HandlerDebugBatch",
-        "description": "[debug] Begins recording the debugger calls at a stopped debuggee, ends the recording and sends the recorded debugger calls together, reads each recorded debugger call's outcome by its number. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).",
-        "schema": "5242ea661dde5c9dc3b3bd135922ddde55bb57a08d219014dc76196ed58123d5"
+        "name": "HandlerDebug",
+        "description": "[debug] Checks whether another debugger holds this identity's debugging, listens for an ABAP debuggee, stops the ABAP listener, attaches an ABAP debuggee, detaches the debugger from the debuggee, terminates the ABAP debuggee, terminates the debugger, sets the debugger settings, starts an AMDP debug session, gets the AMDP session's events, stops the AMDP debug session, deletes an AMDP debuggee, ends the debug state, steps into the call where the debuggee stands, steps over a statement, steps out of the current call, continues the debuggee to its next break, runs to a source position, jumps to a source position, sets the stack frame whose variables are read, sets the ABAP breakpoints of this debugging identity, syncs the ABAP or AMDP breakpoints, lists the ABAP breakpoints placed, deletes an ABAP breakpoint, creates a watchpoint on a variable, lists the watchpoints, deletes a watchpoint, gets the debuggee's call stack, gets variables by name, gets a variable's members, gets the debuggee's memory sizes, creates a memory snapshot, sets a variable's value, gets an AMDP table variable's records, begins recording the debugger calls at a stopped debuggee, ends the recording and sends the recorded debugger calls together, reads each recorded debugger call's outcome by its number.",
+        "schema": "74e5309d8c60987d4f8dfc30e5b7ec8f28d5e53758e89dd10ba70e260c94d1fa"
       },
       {
         "name": "HandlerAbapGitGet",

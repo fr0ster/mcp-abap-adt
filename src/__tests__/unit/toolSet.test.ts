@@ -197,16 +197,7 @@ describe('the four tool sets', () => {
       shape(compact.groups(context, 'stdio', { dataTools: false })),
       [
         { group: 'CompactHandlers', tools: both },
-        {
-          group: 'CompactDebugHandlers',
-          tools: [
-            'HandlerDebugBreakpoints',
-            'HandlerDebugSession',
-            'HandlerDebugStep',
-            'HandlerDebugMaintain',
-          ],
-        },
-        { group: 'CompactDebugBatchHandlers', tools: ['HandlerDebugBatch'] },
+        { group: 'CompactDebugHandlers', tools: ['HandlerDebug'] },
         {
           group: 'CompactAbapGitHandlers',
           tools: ['HandlerAbapGitGet', 'HandlerAbapGit'],
@@ -248,7 +239,6 @@ describe('the four tool sets', () => {
           group: 'CompactDebugHandlers',
           tools: compactDebugEntries().map((e) => e.toolDefinition.name),
         },
-        { group: 'CompactDebugBatchHandlers', tools: ['HandlerDebugBatch'] },
       ],
     );
   });

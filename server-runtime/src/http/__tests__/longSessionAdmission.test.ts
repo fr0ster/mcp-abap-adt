@@ -232,14 +232,14 @@ describe('an empty state_handle is no handle', () => {
 });
 
 /** The compact debugger's opening operation: a listener check (abap). */
-const CHECK_LISTENER = { kind: 'abap', operation: 'checkListener' };
+const CHECK_LISTENER = { kind: 'abap', action: 'check_listener' };
 const debuggerRequests = () =>
   sent().filter((r) => r.url.includes('/debugger'));
 const DEBUG_STATE_HELD = 'this server holds a debug state';
 
 describe('the compact debugger opens its debug state', () => {
   it('without a handle: refused long_session_required, nothing sent', async () => {
-    assertRequired(await s.call('HandlerDebugSession', CHECK_LISTENER));
+    assertRequired(await s.call('HandlerDebug', CHECK_LISTENER));
     assert.deepStrictEqual(sent(), []);
   });
 });
@@ -319,7 +319,7 @@ for (const form of ['argument', 'header'] as const) {
       const handle = await open();
       const checked = await callWith(
         form,
-        'HandlerDebugSession',
+        'HandlerDebug',
         handle,
         CHECK_LISTENER,
       );

@@ -433,7 +433,7 @@ describe('what an example and a narrowed schema say to the model', () => {
     }
   });
 
-  it('under a profile HandlerDebugSession still says that the code to catch is started apart', async () => {
+  it('under a profile HandlerDebug still says that the code to catch is started apart', async () => {
     const full = await viewOf(compactSet);
     for (const profile of ['development', 'support']) {
       const grants = shippedProfiles(full).get(profile);
@@ -441,10 +441,10 @@ describe('what an example and a narrowed schema say to the model', () => {
       const { modelTools } = await viewOf(compactSet, {
         profile: toolProfileOf(profile, grants, 'test'),
       });
-      const tool = modelTools.get('HandlerDebugSession');
+      const tool = modelTools.get('HandlerDebug');
       assert.ok(tool, profile);
       assert.ok(
-        !toolFields(tool).values('operation').includes('start'),
+        !toolFields(tool).values('action').includes('start'),
         'the schema is narrowed',
       );
       const hold = descriptionOf(tool.inputSchema, 'hold_seconds');
@@ -578,10 +578,10 @@ describe('what a profile holds on one family it holds on the other', () => {
     const DEBUG = {
       core: ['DebugListBreakpoints', 'DebugStepToLine', 'DebugSetSettings'],
       compact: [
-        'HandlerDebugBreakpoints.listBreakpoints',
-        'HandlerDebugStep.stepRunToLine',
-        'HandlerDebugSession.setDebuggerSettings',
-        'HandlerDebugSession.terminateDebugger',
+        'HandlerDebug.list_breakpoints',
+        'HandlerDebug.step_run_to_line',
+        'HandlerDebug.set_debugger_settings',
+        'HandlerDebug.terminate_debugger',
       ],
     };
     const EXPECTED = {
@@ -823,9 +823,9 @@ describe('the use cases of development', () => {
         : [
             ['HandlerProfileRun', 'HandlerUnitTestRun'],
             [
-              'HandlerDebugSession.listen',
-              'HandlerDebugMaintain.getVariables',
-              'HandlerDebugStep.stepOver',
+              'HandlerDebug.listen',
+              'HandlerDebug.get_variables',
+              'HandlerDebug.step_over',
             ],
           ];
       const running = DEVELOPMENT.filter((useCase) => {
@@ -925,8 +925,8 @@ describe('the use cases of development', () => {
               'HandlerUnitTestResult',
               'HandlerSystem.atc_run',
               'HandlerSystem.atc_findings',
-              'HandlerDebugSession.listen',
-              'HandlerDebugSession.end',
+              'HandlerDebug.listen',
+              'HandlerDebug.end',
             ]) {
           assert.ok(under.includes(kept), `${transport}: ${kept}`);
         }
@@ -985,7 +985,7 @@ describe('the use cases of support', () => {
     const grants = new Set(PROFILE_PIECES[name].support);
 
     it(`${name}: every one has the debugger, and the profile what no other holds`, () => {
-      const stop = core ? 'DebugStartListener' : 'HandlerDebugSession.listen';
+      const stop = core ? 'DebugStartListener' : 'HandlerDebug.listen';
       for (const useCase of SUPPORT) {
         assert.ok(
           useCase[name].some((call) => grantOf(family, useCase, call) === stop),
@@ -1006,8 +1006,8 @@ describe('the use cases of support', () => {
       for (const member of core
         ? ['MemorySnapshotDelta', 'AmdpDebugGetTable']
         : [
-            'HandlerDebugMaintain.createMemorySnapshot',
-            'HandlerDebugMaintain.getDataPreview',
+            'HandlerDebug.create_memory_snapshot',
+            'HandlerDebug.get_data_preview',
           ]) {
         assert.ok(scripted.includes(member), member);
       }
@@ -1639,8 +1639,8 @@ describe('interfering with a running program', () => {
       { tool: 'DebugTerminate', args: {} },
     ],
     compact: [
-      { tool: 'HandlerDebugMaintain', args: { operation: 'setVariableValue' } },
-      { tool: 'HandlerDebugSession', args: { operation: 'terminateDebuggee' } },
+      { tool: 'HandlerDebug', args: { action: 'set_variable_value' } },
+      { tool: 'HandlerDebug', args: { action: 'terminate_debuggee' } },
     ],
   };
   for (const of of FAMILIES) {
@@ -1922,8 +1922,8 @@ describe('a development profile under ro', () => {
       { tool: 'HandlerUnitTestRun', args: {} },
       { tool: 'HandlerSystem', args: { action: 'atc_run' } },
       {
-        tool: 'HandlerDebugBreakpoints',
-        args: { operation: 'setBreakpoints' },
+        tool: 'HandlerDebug',
+        args: { action: 'set_breakpoints' },
       },
     ],
   };
@@ -1970,9 +1970,9 @@ describe('a development profile under ro', () => {
             'HandlerUnitTestResult',
             'HandlerSystem.atc_run',
             'HandlerSystem.atc_findings',
-            'HandlerDebugSession.listen',
-            'HandlerDebugMaintain.getVariables',
-            'HandlerDebugStep.stepInto',
+            'HandlerDebug.listen',
+            'HandlerDebug.get_variables',
+            'HandlerDebug.step_into',
           ]) {
         assert.ok(under.includes(kept), kept);
       }

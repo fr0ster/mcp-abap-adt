@@ -37,7 +37,7 @@ function runToolsOf(view: ProviderView): {
  * The debugger call that waits, as the script view offers it, where the
  * script can also start its own debug session for it: core's `DebugWait`
  * beside `DebugStartListener` or `DebugTakeOverListener`; compact's
- * `HandlerDebugSession` `listen`, which opens the session itself when no
+ * `HandlerDebug` `listen`, which opens the session itself when no
  * handle is given. `undefined` where the script view offers neither.
  */
 function debuggerWaitOf(view: ProviderView): string | undefined {
@@ -49,10 +49,10 @@ function debuggerWaitOf(view: ProviderView): string | undefined {
       ? '`DebugWait`'
       : undefined;
   }
-  const session = view.scriptTools.get('HandlerDebugSession');
-  return session !== undefined &&
-    toolFields(session).values('operation').includes('listen')
-    ? '`HandlerDebugSession` `listen`'
+  const debug = view.scriptTools.get('HandlerDebug');
+  return debug !== undefined &&
+    toolFields(debug).values('action').includes('listen')
+    ? '`HandlerDebug` `listen`'
     : undefined;
 }
 

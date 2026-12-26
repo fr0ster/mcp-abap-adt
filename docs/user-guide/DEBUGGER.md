@@ -19,7 +19,7 @@ model is listed the tools is the profile's; a script reaches them under every pr
 ```bash
 mcp-abap-adt --profile support --mcp=<destination> --system-type=<onprem|cloud>                # the tools for finding a fault
 mcp-abap-adt --profile full --mcp=<destination> --system-type=<onprem|cloud>                   # every tool of the set, the debugger among them
-mcp-abap-adt-compact --profile support --mcp=<destination> --system-type=<onprem|cloud>        # compact: the four debugger tools and HandlerDebugBatch
+mcp-abap-adt-compact --profile support --mcp=<destination> --system-type=<onprem|cloud>        # compact: the debugger tool HandlerDebug
 ```
 
 In user mode a breakpoint catches every request of the request user — the connected SAP user unless another is named
@@ -168,67 +168,75 @@ ABAP session to another connection (measured on premise and on the cloud,
 
 ## The compact debugger: one request per call
 
-The compact binaries serve four debugger tools, each for ABAP and AMDP (`kind: abap | amdp`).
+The compact binaries serve one debugger tool, `HandlerDebug`, for ABAP and AMDP (`kind: abap | amdp`).
 Every call sends exactly one SAP request — the one `AbapDebugger` / `AmdpDebugger` method its
-`operation` names — and answers what SAP answered. Nothing runs between the calls: no listener
+`action` names — and answers what SAP answered. Nothing runs between the calls: no listener
 polls in the background, a catch is attached only when you call `attach`, and a step reads no
-stack. `listBreakpoints` alone sends nothing: it answers the breakpoints this debug state holds. You
+stack. `list_breakpoints` alone sends nothing: it answers the breakpoints this debug state holds. You
 chain the calls:
 
-| Tool | ABAP operations | AMDP operations |
+| | ABAP actions (`kind: abap`) | AMDP actions (`kind: amdp`) |
 |---|---|---|
-| `HandlerDebugBreakpoints` | `setBreakpoints`, `syncBreakpoints` (`sync_scope` `full` / `partial`), `listBreakpoints`, `deleteBreakpoint`, `createWatchpoint`, `listWatchpoints`, `deleteWatchpoint` | `syncBreakpoints` |
-| `HandlerDebugSession` | `checkListener`, `listen` (`hold_seconds`, required), `stopListener`, `attach` (`debuggee_id`, `server`), `detachDebugger`, `terminateDebuggee`, `terminateDebugger`, `setDebuggerSettings` | `start`, `getEvents`, `stop`, `deleteDebuggee` |
-| `HandlerDebugStep` | `stepInto`, `stepOver`, `stepReturn`, `stepContinue`, `stepRunToLine` / `stepJumpToLine` (`object_type`, `object_name`, `line`, required), `setStackPosition` | `stepOver`, `stepContinue` (`debuggee_id`) |
-| `HandlerDebugMaintain` | `getStack`, `getVariables`, `getChildVariables`, `getMemorySizes`, `createMemorySnapshot`, `setVariableValue` | `getDataPreview` |
+| Breakpoints | `set_breakpoints`, `sync_breakpoints` (`sync_scope` `full` / `partial`), `list_breakpoints`, `delete_breakpoint`, `create_watchpoint`, `list_watchpoints`, `delete_watchpoint` | `sync_breakpoints` |
+| Session | `check_listener`, `listen` (`hold_seconds`, required), `stop_listener`, `attach` (`debuggee_id`, `server`), `detach_debugger`, `terminate_debuggee`, `terminate_debugger`, `set_debugger_settings` | `start`, `get_events`, `stop`, `delete_debuggee` |
+| Steps | `step_into`, `step_over`, `step_return`, `step_continue`, `step_run_to_line` / `step_jump_to_line` (`object_type`, `object_name`, `line`, required), `set_stack_position` | `step_over`, `step_continue` (`debuggee_id`) |
+| At the stop | `get_stack`, `get_variables`, `get_child_variables`, `get_memory_sizes`, `create_memory_snapshot`, `set_variable_value` | `get_data_preview` |
+
+`end` (either kind) ends the debug state, and `batch_begin`, `batch_end` and `batch_answers` are
+the debugger batch (see below). A breakpoint's line holder and a step to a line name the object as
+the other compact tools do: `object_type` `CLASS`, `PROGRAM`, `INCLUDE` or `FUNCTION_MODULE`, a
+class's `include` by its name (omitted: the main source), the function group in `parent_name`.
+`kind` is required by every action but `end` and the batch ones; `state_handle` by every action
+but the opening ones (ABAP `check_listener`, `listen`, `stop_listener`, `attach`,
+`set_breakpoints`, `sync_breakpoints`; AMDP `start`), the batch ones included.
 
 **The ABAP chain:**
 
-1. `HandlerDebugBreakpoints` `setBreakpoints` — opens the debug state (no `state_handle`; over
+1. `HandlerDebug` `set_breakpoints` — opens the debug state (no `state_handle`; over
    Streamable HTTP inside a long session, with its `state_handle`) and answers its `state_handle` with the identity in force (`terminal_id`, `ide_id`,
    `debugging_mode`, `request_user`); every later call takes the handle. The first ABAP call fixes
    the identity: a later call stating another `request_user` or `debugging_mode` is refused before
    any request.
-2. `HandlerDebugSession` `listen` with `hold_seconds` — SAP holds the listen for exactly that many
+2. `HandlerDebug` `listen` with `hold_seconds` — SAP holds the listen for exactly that many
    seconds (measured 2026-10-17) and answers the debuggee it caught (`debuggee_id`, `server`) or
    `caught: false`. A breakpoint stops a program only while a listen is open, so start the
    program while the listen holds; a caught program nobody attaches runs on by itself after about
    30 seconds (measured 2026-10-10). The other calls go on while it holds; a listen sent while
    another holds goes to SAP as it is, and SAP's answer comes back as it came.
-3. `HandlerDebugSession` `attach` with `debuggee_id` and `server` — on the attaching session, which
+3. `HandlerDebug` `attach` with `debuggee_id` and `server` — on the attaching session, which
    the first attach opens and every later attach, step and reading uses.
-4. `HandlerDebugStep` and `HandlerDebugMaintain` — a step answers SAP's step result, and the
-   stopped position is read from the stack (`getStack`): the step answer carries no position
+4. The steps and the reads at the stop — a step answers SAP's step result, and the
+   stopped position is read from the stack (`get_stack`): the step answer carries no position
    (measured 2026-10-17). A step answers `ended` when SAP reports the program's end.
-   `stepRunToLine` / `stepJumpToLine` need the line's address; it is refused before any request
+   `step_run_to_line` / `step_jump_to_line` need the line's address; it is refused before any request
    without `object_type`, `object_name` and `line`.
-5. To leave the program: `stepContinue`; `HandlerDebugSession` `detachDebugger`, which sends
+5. To leave the program: `step_continue`; `HandlerDebug` `detach_debugger`, which sends
    `detachDebugger` without a debuggee id on the attaching session — the debuggee is released and
    the program runs on (measured 2026-10-17; with an id SAP answers `200` and releases nothing);
-   `terminateDebuggee`, which ends it; or `terminateDebugger`, which frees the debugger.
+   `terminate_debuggee`, which ends it; or `terminate_debugger`, which frees the debugger.
    SAP answers `terminateDebuggee` and `terminateDebugger` with a `500` when they succeed (measured
    2026-10-17), and the tool passes SAP's answer on as it came: a failure with its `status` and
    step (`terminate debuggee`, `terminate debugger`). The success shows in the next answer, which
    is `noSessionAttached`, or in the program's end.
-6. `HandlerDebugSession` `end` with the `state_handle`.
+6. `HandlerDebug` `end` with the `state_handle`.
 
-**The closing chain:** `detachDebugger` (no id, on the attaching session) → `end`. `end` (either
+**The closing chain:** `detach_debugger` (no id, on the attaching session) → `end`. `end` (either
 kind) logs off each connection the debug state opened, one logoff each — the attaching session,
 the listener, the control connection, the AMDP sessions — and sends nothing else. Then the debug
 state and its handle end: the handle answers `state is not available`, and a new debug state of
 either kind, under any identity, can open. What a logoff does, measured 2026-10-17: the attaching
 session's logoff releases a stopped debuggee at once, and the program runs on; the logoff of both
 AMDP sessions ends the AMDP debug session (measured with no suspended AMDP debuggee). The user's
-breakpoints stay set until removed (`deleteBreakpoint`, or `stopListener`), as in an editor; they
+breakpoints stay set until removed (`delete_breakpoint`, or `stop_listener`), as in an editor; they
 are the SAP user's, and the next listen of that user catches at them. To remove them, send
-`HandlerDebugBreakpoints` `deleteBreakpoint` or `HandlerDebugSession` `stopListener` before
+`HandlerDebug` `delete_breakpoint` or `HandlerDebug` `stop_listener` before
 `end`.
 
-**The AMDP chain:** `HandlerDebugSession` `start` (answers `main_id`; `take_over: true` ends an
-AMDP session of this user left behind) → `HandlerDebugBreakpoints` `syncBreakpoints` (answers the
-request id; SAP confirms it in a `SYNC_BREAKPOINTS` event) → run the method → `HandlerDebugSession`
-`getEvents` (a break names its debuggee id) → `HandlerDebugStep` `stepOver` / `stepContinue` and
-`HandlerDebugMaintain` `getDataPreview` with that `debuggee_id` → `deleteDebuggee` (a stop alone
+**The AMDP chain:** `HandlerDebug` `start` (answers `main_id`; `take_over: true` ends an
+AMDP session of this user left behind) → `HandlerDebug` `sync_breakpoints` (answers the
+request id; SAP confirms it in a `SYNC_BREAKPOINTS` event) → run the method → `HandlerDebug`
+`get_events` (a break names its debuggee id) → `HandlerDebug` `step_over` / `step_continue` and
+`HandlerDebug` `get_data_preview` with that `debuggee_id` → `delete_debuggee` (a stop alone
 leaves a suspended debuggee held) → `stop` → `end`.
 
 A call of one kind is refused while the instance holds the other. A failure is the method's error
@@ -248,12 +256,13 @@ or a continue — on the AMDP session's command connection:
 
 | | Full set (`mcp-abap-adt`, `-http`) | Compact (`mcp-abap-adt-compact`, `-compact-http`) |
 |---|---|---|
-| begin | `DebugBatchBegin` | `HandlerDebugBatch` `action: 'begin'` |
-| end | `DebugBatchEnd` | `HandlerDebugBatch` `action: 'end'` |
-| answers | `DebugBatchAnswers` (`number` or `numbers`) | `HandlerDebugBatch` `action: 'answers'` (`number` or `numbers`) |
+| begin | `DebugBatchBegin` | `HandlerDebug` `action: 'batch_begin'` |
+| end | `DebugBatchEnd` | `HandlerDebug` `action: 'batch_end'` |
+| answers | `DebugBatchAnswers` (`number` or `numbers`) | `HandlerDebug` `action: 'batch_answers'` (`number` or `numbers`) |
 
-The batch is the long session's: on stdio the batch tools take
-no `state_handle`; over Streamable HTTP, where every tool declares an optional `state_handle`
+The batch is the long session's: on stdio the full set's batch tools take
+no `state_handle`, and compact `HandlerDebug`'s batch actions take the debug state's (the stop's
+handle); over Streamable HTTP, where every tool declares an optional `state_handle`
 argument, begin runs inside a long session (`SessionOpen` first; without one it is refused
 `long_session_required`), and the handle begin answers — the long session's — goes as that argument (or in the `x-mcp-state-handle` header)
 on every call of the batch, as for the communication batch — see
@@ -263,20 +272,20 @@ on every call of the batch, as for the communication batch — see
 
 | Operation | Full set | Compact |
 |---|---|---|
-| step (into, over, return, continue) | `DebugStep` | `HandlerDebugStep` `stepInto`, `stepOver`, `stepReturn`, `stepContinue` |
-| step to line | `DebugStepToLine` | `HandlerDebugStep` `stepRunToLine` / `stepJumpToLine` (`object_type`, `object_name`, `line` required) |
-| stack | `DebugGetStack` | `HandlerDebugMaintain` `getStack` |
-| variables | `DebugGetVariables` with `names` | `HandlerDebugMaintain` `getVariables` |
-| child variables | `DebugGetVariables` with `parents` | `HandlerDebugMaintain` `getChildVariables` |
-| stack position | `DebugSetStackPosition` | `HandlerDebugStep` `setStackPosition` |
-| set a variable | `DebugSetVariable` | `HandlerDebugMaintain` `setVariableValue` |
+| step (into, over, return, continue) | `DebugStep` | `HandlerDebug` `step_into`, `step_over`, `step_return`, `step_continue` |
+| step to line | `DebugStepToLine` | `HandlerDebug` `step_run_to_line` / `step_jump_to_line` (`object_type`, `object_name`, `line` required) |
+| stack | `DebugGetStack` | `HandlerDebug` `get_stack` |
+| variables | `DebugGetVariables` with `names` | `HandlerDebug` `get_variables` |
+| child variables | `DebugGetVariables` with `parents` | `HandlerDebug` `get_child_variables` |
+| stack position | `DebugSetStackPosition` | `HandlerDebug` `set_stack_position` |
+| set a variable | `DebugSetVariable` | `HandlerDebug` `set_variable_value` |
 
 At an AMDP break, one request each:
 
 | Operation | Full set | Compact |
 |---|---|---|
-| step over, continue | `AmdpDebugStep` `over` / `continue` | `HandlerDebugStep` `kind: 'amdp'`, `stepOver` / `stepContinue` (`debuggee_id` required) |
-| data preview of a table variable | `AmdpDebugGetTable` | `HandlerDebugMaintain` `kind: 'amdp'`, `getDataPreview` (`debuggee_id`, `variable_name`, `row_number` required) |
+| step over, continue | `AmdpDebugStep` `over` / `continue` | `HandlerDebug` `kind: 'amdp'`, `step_over` / `step_continue` (`debuggee_id` required) |
+| data preview of a table variable | `AmdpDebugGetTable` | `HandlerDebug` `kind: 'amdp'`, `get_data_preview` (`debuggee_id`, `variable_name`, `row_number` required) |
 
 Begin picks the stop it works on: the ABAP stop when one is held, else the AMDP break — the full
 set's AMDP session with a stopped debuggee (`AmdpDebugWait` answered `ON_BREAK`), or the compact
@@ -303,7 +312,7 @@ next ordinary debugger call learns it from SAP. At an AMDP break the full set's 
 debuggee until its event read reports the next `ON_BREAK` or `ON_EXECUTION_END`: after a recorded
 step, `AmdpDebugWait` answers where the debuggee went.
 
-**The map stays** readable (`DebugBatchAnswers`, compact `HandlerDebugBatch` `answers`) until the
+**The map stays** readable (`DebugBatchAnswers`, compact `HandlerDebug` `batch_answers`) until the
 next batch's end, the debug state's complete stop or the idle bound: a complete `DebugStop`, or an
 `AmdpDebugStop` that ends the whole debug state, lets the debugger batch's map go with the
 state, so the state's handle ends with the stop and then answers `state is not available`. A
@@ -393,12 +402,12 @@ answers them in (measured on premise (2026-10-11), BASIS 816: refused rows first
 ids renumbered) — so each row pairs exactly with its breakpoint.
 `DebugDeleteBreakpoint` removes one by id, and is refused before anything is sent
 for an id the session does not hold; `DebugListBreakpoints` (compact
-`HandlerDebugBreakpoints` `listBreakpoints`) lists the placed set.
+`HandlerDebug` `list_breakpoints`) lists the placed set.
 
 ## Another user
 
 `request_user` (on `DebugStartListener`, `DebugTakeOverListener`, compact
-`HandlerDebugBreakpoints` and `HandlerDebugSession` with `kind: abap`) names whose requests are caught; omitted,
+`HandlerDebug` with `kind: abap`, on the actions that fix the identity) names whose requests are caught; omitted,
 it is the connected user. The catching user needs `S_DEVELOP` with `DEBUG` and
 activity `90` on the user named; without it the system answers `403`, and the
 answer reaches the model as the system gave it. A request user that does not exist
@@ -541,7 +550,7 @@ listener (server source, BASIS 816, read 2026-10-11); SAP GUI is the route there
 A listener of another IDE id of the same SAP user — an IDE, another server
 instance — is the system's to report and yours to resolve:
 
-- **refuse** (`DebugStartListener`; compact `HandlerDebugSession` `listen` with `take_over` false or omitted, which answers the `409` as it came):
+- **refuse** (`DebugStartListener`; compact `HandlerDebug` `listen` with `take_over` false or omitted, which answers the `409` as it came):
   before anything is changed, the start asks the system whether another debugger
   listens for the user. If one does (`409`), the start is refused: nothing is
   placed, nothing is run, and the other listener keeps listening with its

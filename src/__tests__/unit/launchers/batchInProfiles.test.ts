@@ -67,7 +67,7 @@ const BATCH = {
 } as const;
 const DEBUG_BATCH = {
   core: ['DebugBatchBegin', 'DebugBatchEnd', 'DebugBatchAnswers'],
-  compact: ['HandlerDebugBatch'],
+  compact: ['HandlerDebug'],
 } as const;
 /**
  * A read a batch takes, and what its description says of it: core's its

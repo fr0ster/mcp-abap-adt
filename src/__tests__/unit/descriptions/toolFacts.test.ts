@@ -25,7 +25,7 @@ import {
   compactUpdateSchemaFor,
   SYSTEM_ACTIONS,
 } from '../../../lib/compact/compactSchemas';
-import { TOOL_DEFINITION as HandlerDebugSession } from '../../../lib/compact/debug/handleHandlerDebugSession';
+import { TOOL_DEFINITION as HandlerDebug } from '../../../lib/compact/debug/handleHandlerDebug';
 
 /** The text of the argument `name` of `schema`. */
 function text(schema: z.ZodObject, name: string): string {
@@ -87,7 +87,7 @@ describe('what a model would get wrong is said at the argument', () => {
 
   it('the code a listen waits for is started apart', () => {
     assert.ok(
-      text(HandlerDebugSession.inputSchema, 'hold_seconds').includes(
+      text(HandlerDebug.inputSchema, 'hold_seconds').includes(
         'Start the code to catch by a call of its own while the listen holds.',
       ),
     );

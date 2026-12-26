@@ -28,7 +28,7 @@ const TOOLS = [
   'HandlerDelete',
   'HandlerBatch',
   'DebugBatchBegin',
-  'HandlerDebugBatch',
+  'HandlerDebug',
 ];
 
 const descriptions = new Map(

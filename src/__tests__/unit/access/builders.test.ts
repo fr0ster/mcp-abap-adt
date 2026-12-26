@@ -20,11 +20,7 @@ import { TOOL_DEFINITION as abapGit } from '../../../lib/compact/abapGit/handleH
 import { TOOL_DEFINITION as abapGitGet } from '../../../lib/compact/abapGit/handleHandlerAbapGitGet';
 import { TOOL_DEFINITION as batch } from '../../../lib/compact/batch/handleHandlerBatch';
 import { handlerGetDataDefinition } from '../../../lib/compact/compactSchemas';
-import { TOOL_DEFINITION as debugBatch } from '../../../lib/compact/debug/handleHandlerDebugBatch';
-import { TOOL_DEFINITION as debugBreakpoints } from '../../../lib/compact/debug/handleHandlerDebugBreakpoints';
-import { TOOL_DEFINITION as debugMaintain } from '../../../lib/compact/debug/handleHandlerDebugMaintain';
-import { TOOL_DEFINITION as debugSession } from '../../../lib/compact/debug/handleHandlerDebugSession';
-import { TOOL_DEFINITION as debugStep } from '../../../lib/compact/debug/handleHandlerDebugStep';
+import { TOOL_DEFINITION as debug } from '../../../lib/compact/debug/handleHandlerDebug';
 import { TOOL_DEFINITION as session } from '../../../lib/compact/longSession/handleHandlerSession';
 import {
   handlerScriptDefinition,
@@ -47,12 +43,8 @@ const REGISTERED: ReadonlyMap<string, ToolDefinition> = new Map(
       ...compactDataEntries(),
     ].map((entry) => entry.toolDefinition),
     batch,
-    debugBatch,
+    debug,
     session,
-    debugSession,
-    debugStep,
-    debugBreakpoints,
-    debugMaintain,
     abapGitGet,
     abapGit,
     handlerScriptDefinition(SCRIPT_ACTIONS),
@@ -64,7 +56,7 @@ function dispatchOf(tool: string): string {
   if (tool === 'HandlerProfileRun') return 'target_type';
   if (
     tool === 'HandlerBatch' ||
-    tool === 'HandlerDebugBatch' ||
+    tool === 'HandlerDebug' ||
     tool === 'HandlerSession' ||
     tool === 'HandlerSystem' ||
     tool === 'HandlerRepository' ||
@@ -76,7 +68,6 @@ function dispatchOf(tool: string): string {
   ) {
     return 'action';
   }
-  if (tool.startsWith('HandlerDebug')) return 'operation';
   return 'object_type';
 }
 

@@ -1380,13 +1380,15 @@ for (const [label, start] of [
     });
 
     it('a tool the stated system type does not serve is not counted as closed by the script-only list', async () => {
-      for (const [served, entry] of [
-        [CORE, 'DebugBatchBegin'],
-        [COMPACT, 'HandlerDebugBatch'],
+      // Compact's debugger is one tool now: a script still calls its
+      // actions but the batch ones, so script-only closes it for no one.
+      for (const [served, entry, onprem] of [
+        [CORE, 'DebugBatchBegin', ' (closed for everyone: 1)'],
+        [COMPACT, 'HandlerDebug', ''],
       ] as const) {
         for (const [kind, words] of [
-          ['legacy', `(matching nothing here: ${entry})`],
-          ['onprem', '(closed for everyone: 1)'],
+          ['legacy', ` (matching nothing here: ${entry})`],
+          ['onprem', onprem],
         ] as const) {
           const { lines } = surface(
             await start(served, [
@@ -1398,7 +1400,7 @@ for (const [label, start] of [
           );
           assert.ok(
             lines.some((line) =>
-              line.includes(`script-only-actions 1 ${words}`),
+              line.endsWith(`script-only-actions 1${words}`),
             ),
             lines.join('\n'),
           );

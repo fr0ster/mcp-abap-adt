@@ -18,11 +18,7 @@ import {
   FEED_ACTIONS,
   TRANSPORT_ACTIONS,
 } from '../../../lib/compact/compactSchemas';
-import { DEBUG_BATCH_ACTIONS } from '../../../lib/compact/debug/handleHandlerDebugBatch';
-import { BREAKPOINT_OPERATIONS } from '../../../lib/compact/debug/handleHandlerDebugBreakpoints';
-import { MAINTAIN_OPERATIONS } from '../../../lib/compact/debug/handleHandlerDebugMaintain';
-import { SESSION_OPERATIONS } from '../../../lib/compact/debug/handleHandlerDebugSession';
-import { STEP_OPERATIONS } from '../../../lib/compact/debug/handleHandlerDebugStep';
+import { DEBUG_ACTIONS } from '../../../lib/compact/debug/actions';
 import { SESSION_ACTIONS } from '../../../lib/compact/longSession/handleHandlerSession';
 import { readOnlyHintOf } from '../../../lib/config/readOnlyHint';
 import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
@@ -143,16 +139,7 @@ describe('the facts of each action', () => {
       ['HandlerAbapGit', [...ABAPGIT_GET_ACTIONS, ...ABAPGIT_WRITE_ACTIONS]],
       ['HandlerBatch', BATCH_ACTIONS],
       ['HandlerSession', SESSION_ACTIONS],
-      [
-        'HandlerDebug',
-        [
-          ...SESSION_OPERATIONS,
-          ...STEP_OPERATIONS,
-          ...BREAKPOINT_OPERATIONS,
-          ...MAINTAIN_OPERATIONS,
-          ...DEBUG_BATCH_ACTIONS.map((action) => `batch_${action}`),
-        ],
-      ],
+      ['HandlerDebug', DEBUG_ACTIONS],
     ];
     for (const [group, actions] of named) {
       for (const action of actions) {

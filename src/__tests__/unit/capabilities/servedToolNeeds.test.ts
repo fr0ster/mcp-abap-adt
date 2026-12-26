@@ -104,15 +104,11 @@ describe('the compact tools read their needs from the call', () => {
   });
 
   it('the compact debugger: AMDP for kind amdp, the ABAP debugger else', () => {
-    for (const tool of [
-      'HandlerDebugSession',
-      'HandlerDebugStep',
-      'HandlerDebugBreakpoints',
-      'HandlerDebugMaintain',
-    ]) {
-      assert.deepEqual(needsOf(tool, { kind: 'amdp' }), ['amdp/debugger/main']);
-      assert.deepEqual(needsOf(tool, { kind: 'abap' }), ['debugger']);
-    }
+    const tool = 'HandlerDebug';
+    assert.deepEqual(needsOf(tool, { kind: 'amdp' }), ['amdp/debugger/main']);
+    assert.deepEqual(needsOf(tool, { kind: 'abap' }), ['debugger']);
+    // Its batch actions take no kind: the ABAP debugger, as before.
+    assert.deepEqual(needsOf(tool, { action: 'batch_begin' }), ['debugger']);
   });
 
   it('the compact reads and writes: a class or an interface its collection, another type nothing', () => {

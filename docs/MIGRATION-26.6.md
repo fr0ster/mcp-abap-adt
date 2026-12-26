@@ -525,6 +525,31 @@ file) stops the start: it names nothing among the core or the compact tools, and
 entry from the table. A prefix that covered the old names alone, such as `HandlerBackgroundRun*`, matches no tool
 either; `HandlerScript*` covers every action.
 
+## The compact debugger under one name
+
+Five compact tools are one, `HandlerDebug`, by `action`. A model reads the tool list on every connection, so it needs
+nothing; an old name matters where a person wrote it down: in an access list or a tool profile, and in a script of your
+own that calls the tool.
+
+| Old call | `HandlerDebug` with | Access entry |
+| --- | --- | --- |
+| `HandlerDebugSession`, `HandlerDebugStep`, `HandlerDebugBreakpoints` or `HandlerDebugMaintain` with `operation: "<op>"` | `action: "<op in snake case>"` (`checkListener` → `check_listener`, `stepRunToLine` → `step_run_to_line`, `getDataPreview` → `get_data_preview`, …), the other arguments as before | `HandlerDebug.<action>` |
+| `HandlerDebugBatch` with `action: "begin"` / `"end"` / `"answers"` | `action: "batch_begin"` / `"batch_end"` / `"batch_answers"`, with the debug state's `state_handle` | `HandlerDebug.batch_begin` / `.batch_end` / `.batch_answers` |
+
+A breakpoint's line holder and a step to a line name the object as the other compact tools do: `object_type`
+`CLASS`, `PROGRAM`, `INCLUDE` or `FUNCTION_MODULE` (were `CLAS`, `PROG`, `INCL`, `FUNC`); a class's `include` by its
+name, the main source when omitted (was `main`). `kind` is required by every action but `end` and the batch ones;
+`state_handle` by every action but the opening ones (ABAP `check_listener`, `listen`, `stop_listener`, `attach`,
+`set_breakpoints`, `sync_breakpoints`; AMDP `start`), the batch ones included. A script of your own that matched the
+refusal words "HandlerDebugSession operation end" matches "HandlerDebug action end"; one that matched
+"`<field>: needed for <operation>`" matches "`<field> is required for <action>`". The library header names an action
+with the tool: `@calls HandlerDebug listen`.
+
+An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
+file) stops the start: it names nothing among the core or the compact tools, and the message says so; write the new
+entry from the table. `HandlerDebug*` still covers the whole debugger; a value prefix such as `HandlerDebugSession.get*`
+is now `HandlerDebug.get_*`.
+
 ## The includes of a program (removed tools)
 
 `GetIncludesList` and the `include_tree` action of compact `HandlerRepository` are gone. A program's includes are the

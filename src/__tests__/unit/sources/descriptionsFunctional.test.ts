@@ -113,11 +113,7 @@ const CHANGES_THE_SYSTEM: ReadonlySet<string> = new Set([
   'DebugStop',
   'DebugTakeOverListener',
   'DebugTerminate',
-  'HandlerDebugBatch',
-  'HandlerDebugBreakpoints',
-  'HandlerDebugMaintain',
-  'HandlerDebugSession',
-  'HandlerDebugStep',
+  'HandlerDebug',
   // abapGit: a link, its removal, a pull, a push, a branch switch, and the
   // read of a branch SAP answers by linking and unlinking the repository.
   'LinkAbapGitRepo',
@@ -325,8 +321,7 @@ describe('tool descriptions are purely functional', () => {
       'DebugCreateWatchpoint',
       'DebugDeleteBreakpoint',
       'DebugBatchEnd',
-      'HandlerDebugStep',
-      'HandlerDebugBatch',
+      'HandlerDebug',
     ]) {
       assert.deepEqual([name, marked(name)], [name, false]);
     }

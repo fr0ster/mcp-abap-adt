@@ -357,56 +357,52 @@ describe('which calls create state (spec §2.1)', () => {
     assert.deepEqual([...new Set(missing)], []);
   });
 
-  it('a compact debugger tool declares exactly the operations its state_handle description says open the debug state', () => {
-    const OPENS = ' open the debug state when it is omitted';
+  it('a compact debugger tool declares exactly the actions its state_handle description says answer the handle', () => {
+    // SC10's words: "<the opening actions> answer it when it is omitted".
+    const OPENS = ' answer it when it is omitted';
+    const HEAD = "The handle of this server's state. ";
     let seen = 0;
     for (const [name, entries] of byName) {
+      if (!name.startsWith('HandlerDebug')) continue;
       for (const entry of entries) {
         for (const schema of schemas(entry)) {
           const words = schema.shape.state_handle?.description;
           if (words === undefined || !words.includes(OPENS)) continue;
           seen += 1;
-          const opening = words.slice(0, words.indexOf(OPENS));
-          const named = enumMembers(schema, 'operation').filter((op) =>
-            opening.split(/[\s,.]+/).includes(op),
+          const from = words.indexOf(HEAD);
+          const opening = words.slice(
+            from === -1 ? 0 : from + HEAD.length,
+            words.indexOf(OPENS),
+          );
+          const named = enumMembers(schema, 'action').filter((action) =>
+            opening.split(/[\s,.]+/).includes(action),
           );
           const declared = callsOf(entry);
           assert.ok(
             declared.length > 0,
-            `${name}: opens the debug state and declares no operations`,
+            `${name}: answers the debug state's handle and declares no actions`,
           );
           const values = declared.flatMap((calls) => {
-            assert.equal(calls.argument, 'operation', name);
+            assert.equal(calls.argument, 'action', name);
+            // Each opening action is its kind's.
+            assert.equal(calls.when?.argument, 'kind', name);
             return calls.values;
           });
           assert.deepEqual(
             [...named].sort(),
-            values.filter((op) => named.includes(op)).sort(),
+            values.filter((action) => named.includes(action)).sort(),
             `${name}: ${opening}`,
           );
-          // Every declared operation is an opening one where the schema lists it.
-          const listed = enumMembers(schema, 'operation');
-          for (const op of values) {
-            if (listed.includes(op)) assert.ok(named.includes(op), op);
-          }
-          // Each opening operation is its kind's: the words name the kind
-          // before its operations ("abap …, and amdp …").
-          for (const calls of declared) {
-            const kinds = calls.when?.values ?? [];
-            assert.equal(calls.when?.argument, 'kind', name);
-            for (const op of calls.values.filter((v) => named.includes(v))) {
-              const before = opening.slice(0, opening.indexOf(op));
-              const kind =
-                before.lastIndexOf('amdp') > before.lastIndexOf('abap')
-                  ? 'amdp'
-                  : 'abap';
-              assert.ok(kinds.includes(kind), `${name}: ${op} is ${kind}`);
-            }
+          // Every declared action is an opening one where the schema lists it.
+          const listed = enumMembers(schema, 'action');
+          for (const action of values) {
+            if (listed.includes(action))
+              assert.ok(named.includes(action), action);
           }
         }
       }
     }
-    assert.ok(seen > 0, 'no state_handle says it opens: the signal is gone');
+    assert.ok(seen > 0, 'no state_handle says it answers: the signal is gone');
   });
 
   it('a debugger tool that takes no state_handle declares a creation, unless it begins nothing', () => {

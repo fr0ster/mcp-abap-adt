@@ -110,7 +110,14 @@ function expectPlaced(answer: { content: Array<{ text: string }> }): void {
  */
 const BATCH_BEGUN = {
   full: [START, { tool: 'DebugBatchBegin', args: {} }],
-  compact: [START, { tool: 'HandlerDebug', args: { action: 'batch_begin' } }],
+  compact: [
+    START,
+    {
+      tool: 'HandlerDebug',
+      args: { action: 'batch_begin' },
+      bind: { state_handle: { from: 0, field: 'state_handle' } },
+    },
+  ],
 };
 
 /** The stack read the batch records, as each set calls it. */
@@ -138,7 +145,11 @@ const BATCH_ENDED = {
   full: [...BATCH_RECORDED.full, { tool: 'DebugBatchEnd', args: {} }],
   compact: [
     ...BATCH_RECORDED.compact,
-    { tool: 'HandlerDebug', args: { action: 'batch_end' } },
+    {
+      tool: 'HandlerDebug',
+      args: { action: 'batch_end' },
+      bind: { state_handle: { from: 0, field: 'state_handle' } },
+    },
   ],
 };
 
@@ -307,6 +318,7 @@ describe('onprem', () => {
       before: [START],
       answers: atStop('onprem'),
       args: { action: 'batch_begin' },
+      bind: { state_handle: { from: 0, field: 'state_handle' } },
       expected: 'none',
       ran: expectBatchOn,
     },
@@ -317,6 +329,7 @@ describe('onprem', () => {
       before: BATCH_RECORDED.compact,
       answers: atStop('onprem', [ENVELOPE]),
       args: { action: 'batch_end' },
+      bind: { state_handle: { from: 0, field: 'state_handle' } },
       expected: [
         {
           method: 'POST',
@@ -324,11 +337,11 @@ describe('onprem', () => {
           headers: {
             accept: 'multipart/mixed',
             'content-type':
-              'multipart/mixed; boundary=batch_ab83b764-c4c0-4511-a36d-8aeb9da8020a',
+              'multipart/mixed; boundary=batch_9f904b40-5b54-4260-a995-c42d09eaca64',
             'sap-adt-saplb': 'fetch',
             'x-sap-adt-sessiontype': 'stateful',
-            'sap-adt-connection-id': 'd5abeeed-f1f7-4cb5-abd8-8764d778e367',
-            'sap-adt-request-id': '81d4feb3c19345ada5fa79d9455853fc',
+            'sap-adt-connection-id': 'c7f850ab-3d6b-4814-a27c-99d5f97497c9',
+            'sap-adt-request-id': 'd4745cbeeb7640aea127a77311cda031',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'x-csrf-token': 'csrf-placeholder',
@@ -341,7 +354,7 @@ describe('onprem', () => {
             host: PIN_STAND_HOST,
             connection: 'keep-alive',
           },
-          body: '--batch_ab83b764-c4c0-4511-a36d-8aeb9da8020a\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/debugger/stack?emode=_&semanticURIs=true HTTP/1.1\r\nAccept: application/xml\r\nX-sap-adt-sessiontype: stateful\r\n\r\n\r\n\r\n--batch_ab83b764-c4c0-4511-a36d-8aeb9da8020a--\r\n',
+          body: '--batch_9f904b40-5b54-4260-a995-c42d09eaca64\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/debugger/stack?emode=_&semanticURIs=true HTTP/1.1\r\nAccept: application/xml\r\nX-sap-adt-sessiontype: stateful\r\n\r\n\r\n\r\n--batch_9f904b40-5b54-4260-a995-c42d09eaca64--\r\n',
         },
       ],
       ran: expectOneSent,
@@ -353,6 +366,7 @@ describe('onprem', () => {
       before: BATCH_ENDED.compact,
       answers: atStop('onprem', [ENVELOPE]),
       args: { action: 'batch_answers', number: 1 },
+      bind: { state_handle: { from: 0, field: 'state_handle' } },
       expected: 'none',
       ran: expectStackAnswered,
     },
@@ -872,6 +886,7 @@ describe('cloud', () => {
       before: [START],
       answers: atStop('cloud'),
       args: { action: 'batch_begin' },
+      bind: { state_handle: { from: 0, field: 'state_handle' } },
       expected: 'none',
       ran: expectBatchOn,
     },
@@ -882,6 +897,7 @@ describe('cloud', () => {
       before: BATCH_RECORDED.compact,
       answers: atStop('cloud', [ENVELOPE]),
       args: { action: 'batch_end' },
+      bind: { state_handle: { from: 0, field: 'state_handle' } },
       expected: [
         {
           method: 'POST',
@@ -889,12 +905,12 @@ describe('cloud', () => {
           headers: {
             accept: 'multipart/mixed',
             'content-type':
-              'multipart/mixed; boundary=batch_4e243375-4c45-4dd0-af59-4fb054c18ba5',
+              'multipart/mixed; boundary=batch_1a2218b0-b800-40a5-ac8e-5b6406297e4b',
             'sap-adt-saplb': 'fetch',
             'x-sap-security-session': 'use',
             'x-sap-adt-sessiontype': 'stateful',
-            'sap-adt-connection-id': 'e1bca0dc-4e1c-438e-a6ae-e591b1eb0e0e',
-            'sap-adt-request-id': '1a3bf1950f274307a8f290b6c1bdd5b7',
+            'sap-adt-connection-id': '413e8ec3-fc0e-4b05-ae24-ab65ceb70a49',
+            'sap-adt-request-id': 'd322ca705c404d71a3cd9bc420de163b',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'x-csrf-token': 'csrf-placeholder',
@@ -907,7 +923,7 @@ describe('cloud', () => {
             host: PIN_STAND_HOST,
             connection: 'keep-alive',
           },
-          body: '--batch_4e243375-4c45-4dd0-af59-4fb054c18ba5\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/debugger/stack?emode=_&semanticURIs=true HTTP/1.1\r\nAccept: application/xml\r\nX-sap-adt-sessiontype: stateful\r\n\r\n\r\n\r\n--batch_4e243375-4c45-4dd0-af59-4fb054c18ba5--\r\n',
+          body: '--batch_1a2218b0-b800-40a5-ac8e-5b6406297e4b\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/debugger/stack?emode=_&semanticURIs=true HTTP/1.1\r\nAccept: application/xml\r\nX-sap-adt-sessiontype: stateful\r\n\r\n\r\n\r\n--batch_1a2218b0-b800-40a5-ac8e-5b6406297e4b--\r\n',
         },
       ],
       ran: expectOneSent,
@@ -919,6 +935,7 @@ describe('cloud', () => {
       before: BATCH_ENDED.compact,
       answers: atStop('cloud', [ENVELOPE]),
       args: { action: 'batch_answers', number: 1 },
+      bind: { state_handle: { from: 0, field: 'state_handle' } },
       expected: 'none',
       ran: expectStackAnswered,
     },

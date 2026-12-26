@@ -13,7 +13,11 @@
 import * as z from 'zod';
 import type { OutOfFlowContext } from '../../debugger/access';
 import { settingsFields } from '../../debugger/index';
-import { pairsPurpose, toolDescription } from '../../description/index';
+import {
+  pairsPurpose,
+  stateHandleAnswered,
+  toolDescription,
+} from '../../description/index';
 import { FACTS } from '../actionFacts';
 import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS } from '../fieldTexts';
@@ -361,6 +365,11 @@ export function handlerDebugDefinition(actions: readonly DebugAction[]) {
     description: toolDescription({
       tag: 'debug',
       purpose: pairsPurpose(actions.map((action) => TEXTS.pairs[action])),
+      // An opening action answers the debug state's handle (SC10): every
+      // later call of the state carries it.
+      ...(actions.some((action) => OPENING_ACTIONS.includes(action))
+        ? { notes: [stateHandleAnswered] }
+        : {}),
     }),
     inputSchema: contractSchema(DEBUG_CONTRACT, actions),
     members: actions,

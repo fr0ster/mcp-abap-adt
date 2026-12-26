@@ -786,80 +786,77 @@ export const FIELD_TEXTS = {
     object_name: "The object's name.",
     object_package_name: "The object's package.",
     object_files: 'The files of the object to commit.',
-    file_name: 'The file name.',
-    file_path: 'The file path.',
-    file_local_state: "The file's local state.",
-    file_remote_state: "The file's remote state.",
+    file_name: 'Its name.',
+    file_path: 'Its path.',
+    file_local_state: 'Its local state.',
+    file_remote_state: 'Its remote state.',
     person_name: 'The name.',
     person_email: 'The e-mail address.',
-    overwrite_type: "The object's type, as modified_objects answers it.",
-    overwrite_name: "The object's name, as modified_objects answers it.",
+    overwrite_type:
+      "The object's type, as the list of modified objects answers it.",
+    overwrite_name:
+      "The object's name, as the list of modified objects answers it.",
 
-    action_words_write: {
+    action: 'The operation, required',
+    action_words: {
+      repos: 'repos (the linked repositories)',
+      external_repo: 'external_repo (what a remote repository offers)',
+      modified_objects: 'modified_objects (what an import would change)',
+      staging: 'staging (what changed)',
+      checks: "checks (the repository's connection to its remote)",
+      file: 'file (one file of the repository)',
+      error_log: "error_log (a run's log)",
+      branch_info:
+        'branch_info (one remote branch for a package, SAP links and unlinks to answer it)',
       link: 'link (link a package to a remote repository)',
       unlink: "unlink (end a repository's binding to its package)",
       pull: 'pull (import the remote branch)',
       push: 'push (commit and push chosen objects)',
       switch_branch: "switch_branch (switch or create the repository's branch)",
-      branch_info:
-        'branch_info (one remote branch for a package, SAP links and unlinks to answer it)',
     },
-    write_pairs: {
+    pairs: {
+      repos: 'reads the linked abapGit repositories',
+      external_repo: 'checks a remote repository',
+      modified_objects: 'reads what an import would change',
+      staging: "reads a repository's staging",
+      checks: "checks a repository's connection to its remote",
+      file: 'reads a repository file',
+      error_log: "reads a run's error log",
+      branch_info: "reads a remote branch's information",
       link: 'links a package to a remote repository',
       unlink: 'unlinks a repository from its package',
       pull: 'pulls a repository',
       push: 'pushes a commit to a remote branch',
       switch_branch: "switches a repository's branch",
-      branch_info: "reads a remote branch's information",
     },
-    by_action: {
-      repository_key: {
-        unlink: 'required, the repository.',
-        pull: 'required, the repository.',
-        push: 'required, the repository.',
-        switch_branch: 'required, the repository.',
-      },
-      package_name: {
-        link: 'required, the package linked.',
-        branch_info: 'required, the package SAP links to answer.',
-      },
-      url: {
-        link: 'required, the remote repository URL over HTTPS.',
-        branch_info: 'required, the remote repository URL over HTTPS.',
-      },
-      branch: {
-        link: 'required, the branch linked.',
-        switch_branch: 'required, the branch switched to.',
-        branch_info: 'required, the branch read.',
-      },
-      transport_request: {
-        link: 'the transport request that records the objects written.',
-        pull: 'the transport request that records the objects written.',
-      },
-      objects: {
-        push: 'required, the objects and files to commit, as staging with detail "medium" answers them.',
-      },
-      comment: {
-        push: 'required, the commit message.',
-      },
-      author: {
-        push: 'required, the commit author: name and email.',
-      },
-      committer: {
-        push: 'required, the committer: name and email.',
-      },
-      create: {
-        switch_branch:
-          'required, true creates the branch in the remote when it does not exist.',
-      },
-
-      folder_logic: {
-        link: 'cloud: how folders map to subpackages.',
-      },
-      overwrite: {
-        pull: 'cloud: the objects of modified_objects to overwrite with their remote version, each once, by type and name; a name the list holds under two types is refused, within one list or across both: SAP matches by name within each list, so a collision inside one list could take an object not named. SAP selects by name when its job runs, against the list as it stands then: of the objects outside the selection, the remote-only adds and updates are imported, and every other one (changes in the system, remote deletions, objects of other packages) keeps its system state; SAP leaves a package warning with action 5 (delete and re-create) out of every pull. Without it the job takes every other listed object.',
-      },
-    },
+    repository_key:
+      'The key of a linked repository, as the repository list answers it; where it is optional, only the repository with this key is listed.',
+    package_name:
+      'The ABAP package the repository is linked to, or that the call links; where it is optional, only the repository linked to this package is listed.',
+    url: 'The remote repository URL over HTTPS, without a user, a password, a query or a fragment.',
+    branch:
+      'The branch, as the check of the remote repository lists it (for example refs/heads/main).',
+    filename:
+      'The name, as the read of staged changes lists it (for example zcl_demo.clas.abap).',
+    version:
+      "Which version of the file: local (the system's) or remote (the remote branch's).",
+    app_log_key:
+      "The run log key the repository list answers for the repository's last run.",
+    transport_request:
+      'The transport request that records the objects written.',
+    folder_logic:
+      "How the repository's folders map to subpackages; omitted, SAP's default.",
+    overwrite:
+      'The objects the list of modified objects holds, to overwrite with their remote version, each once, by type and name; a name the list holds under two types is refused, within one list or across both: SAP matches by name within each list, so a collision inside one list could take an object not named. SAP selects by name when its job runs, against the list as it stands then: of the objects outside the selection, the remote-only adds and updates are imported, and every other one (changes in the system, remote deletions, objects of other packages) keeps its system state; SAP leaves a package warning with action 5 (delete and re-create) out of every import. Without it the job takes every other listed object.',
+    objects:
+      'The objects and files to commit, each as the read of staged changes with detail medium answers it.',
+    comment: 'The commit message.',
+    author:
+      "The commit author: name and email (the read of staged changes answers this system's proposal).",
+    committer:
+      "The committer: name and email (the read of staged changes answers this system's proposal).",
+    create:
+      'true creates the branch in the remote when it does not exist; false switches to an existing branch only.',
   },
   HandlerScript: {
     ...SCRIPT,
@@ -1316,55 +1313,6 @@ export const FIELD_TEXTS = {
   },
   HandlerLeftoverSessionLogoff: {
     handle: 'The handle of a leftover session, as the list answers it.',
-  },
-
-  HandlerAbapGitGet: {
-    action_words_get: {
-      repos: 'repos (the linked repositories)',
-      external_repo: 'external_repo (what a remote repository offers)',
-      modified_objects: 'modified_objects (what a pull would change)',
-      staging: 'staging (what changed)',
-      checks: "checks (the repository's connection to its remote)",
-      file: 'file (one file of the repository)',
-      error_log: "error_log (a run's log)",
-    },
-    get_pairs: {
-      repos: 'reads the linked abapGit repositories',
-      external_repo: 'checks a remote repository',
-      modified_objects: 'reads what a pull would change',
-      staging: "reads a repository's staging",
-      checks: "checks a repository's connection to its remote",
-      file: 'reads a repository file',
-      error_log: "reads a run's error log",
-    },
-    by_action: {
-      repository_key: {
-        repos: 'only the repository with this key.',
-        modified_objects: 'required, the repository.',
-        staging: 'required, the repository.',
-        checks: 'required, the repository.',
-        file: 'required, the repository.',
-        error_log: 'required, the repository.',
-      },
-      package_name: {
-        repos: 'only the repository linked to this package.',
-      },
-      url: {
-        external_repo:
-          'required, the remote repository URL over HTTPS, without a user, a password, a query or a fragment.',
-      },
-      filename: {
-        file: 'required, the file name.',
-      },
-      version: {
-        file: "required, local (the system's) or remote (the remote branch's).",
-      },
-
-      app_log_key: {
-        error_log:
-          "required, the run log key the repository list answers for the repository's last run.",
-      },
-    },
   },
 
   HandlerRepositoryActions: {

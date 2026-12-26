@@ -1,9 +1,10 @@
 /**
- * The compact abapGit tools (spec §4.2, T6.6): `HandlerAbapGitGet` in the
- * compact and compact read-only sets, `HandlerAbapGit` in the compact set;
- * each variant's enum holds only what that system kind serves; each action
- * is deniable; each action reaches its full tool's path with the same
- * handoff — the same request, the same answer.
+ * The compact abapGit tool (spec §7, §12): `HandlerAbapGit` in the compact
+ * set with every action, in the compact read-only set with the reads alone
+ * (`branch_info` counted as a read), hinted there; each variant's enum
+ * holds only what that system kind serves; each action is deniable; each
+ * action reaches its full tool's path with the same handoff — the same
+ * request, the same answer.
  */
 
 import assert from 'node:assert/strict';
@@ -55,86 +56,102 @@ function compactEntries(readOnly: boolean): HandlerEntry[] {
     .flatMap((group) => group.getHandlers());
 }
 
-function compactEntry(name: string): HandlerEntry {
-  const found = compactEntries(false).find(
+function compactEntry(name: string, readOnly = false): HandlerEntry {
+  const found = compactEntries(readOnly).find(
     (entry) => entry.toolDefinition.name === name,
   );
   assert.ok(found, name);
   return found;
 }
 
+const ALL_ACTIONS = [
+  'repos',
+  'external_repo',
+  'modified_objects',
+  'staging',
+  'checks',
+  'file',
+  'error_log',
+  'branch_info',
+  'link',
+  'unlink',
+  'pull',
+  'push',
+  'switch_branch',
+] as const;
+
 /** The values `action` takes in `definition` on `kind`. */
 function actionsOn(definition: ToolDefinition, kind: 'onprem' | 'cloud') {
   const schema =
     definition.variants?.[kind].inputSchema ?? definition.inputSchema;
-  const values: string[] = [];
-  for (const candidate of [
-    'repos',
-    'external_repo',
-    'modified_objects',
-    'staging',
-    'checks',
-    'file',
-    'error_log',
-    'link',
-    'unlink',
-    'pull',
-    'push',
-    'switch_branch',
-    'branch_info',
-  ]) {
-    const action = schema.shape.action;
-    if (action?.safeParse(candidate).success === true) values.push(candidate);
-  }
-  return values;
+  const action = schema.shape.action;
+  return ALL_ACTIONS.filter(
+    (candidate) => action?.safeParse(candidate).success === true,
+  );
 }
 
-describe('the compact abapGit tools: registration', () => {
-  it('the compact set registers both, the compact read-only set the reads alone', () => {
+const ONPREM_READS = ['repos', 'external_repo', 'staging', 'checks', 'file'];
+const CLOUD_READS = [
+  'repos',
+  'external_repo',
+  'modified_objects',
+  'staging',
+  'checks',
+  'file',
+  'error_log',
+  'branch_info',
+];
+
+describe('the compact abapGit tool: registration', () => {
+  it('both compact sets register HandlerAbapGit alone', () => {
     const names = (readOnly: boolean) =>
       compactEntries(readOnly)
         .map((entry) => entry.toolDefinition.name)
         .filter((name) => name.startsWith('HandlerAbapGit'));
-    assert.deepEqual(names(false).sort(), [
-      'HandlerAbapGit',
-      'HandlerAbapGitGet',
-    ]);
-    assert.deepEqual(names(true), ['HandlerAbapGitGet']);
+    assert.deepEqual(names(false), ['HandlerAbapGit']);
+    assert.deepEqual(names(true), ['HandlerAbapGit']);
   });
 
   it('each enum holds only what its system kind serves', () => {
-    const get = compactEntry('HandlerAbapGitGet').toolDefinition;
-    assert.deepEqual(actionsOn(get, 'onprem'), [
-      'repos',
-      'external_repo',
-      'staging',
-      'checks',
-      'file',
-    ]);
-    assert.deepEqual(actionsOn(get, 'cloud'), [
-      'repos',
-      'external_repo',
-      'modified_objects',
-      'staging',
-      'checks',
-      'file',
-      'error_log',
-    ]);
-    const write = compactEntry('HandlerAbapGit').toolDefinition;
-    assert.deepEqual(actionsOn(write, 'onprem'), [
+    const tool = compactEntry('HandlerAbapGit').toolDefinition;
+    assert.deepEqual(actionsOn(tool, 'onprem'), [
+      ...ONPREM_READS,
       'link',
       'unlink',
       'pull',
       'push',
       'switch_branch',
     ]);
-    assert.deepEqual(actionsOn(write, 'cloud'), [
+    assert.deepEqual(actionsOn(tool, 'cloud'), [
+      ...CLOUD_READS,
       'link',
       'unlink',
       'pull',
       'push',
-      'branch_info',
     ]);
+    assert.equal(tool.readOnlyHint, undefined);
+    assert.equal(tool.description.startsWith('[read-only]'), false);
+  });
+
+  it('ro serves the reads alone, branch_info included, tagged and hinted', () => {
+    const tool = compactEntry('HandlerAbapGit', true).toolDefinition;
+    assert.deepEqual(actionsOn(tool, 'onprem'), ONPREM_READS);
+    assert.deepEqual(actionsOn(tool, 'cloud'), CLOUD_READS);
+    assert.equal(tool.readOnlyHint, true);
+    assert.equal(tool.description.startsWith('[read-only]'), true);
+  });
+
+  it('ro refuses a write before any tool runs', async () => {
+    const sap = stubSap();
+    declareSystemKind(sap.connection, 'onprem');
+    await assert.rejects(
+      compactEntry('HandlerAbapGit', true).call(contextOn(sap.connection, R1), {
+        action: 'unlink',
+        repository_key: REPO_KEY,
+      }),
+      /HandlerAbapGit/,
+    );
+    assert.equal(sap.sent.length, 0);
   });
 
   it("a property no offered action takes is left out; folder_logic is cloud's link's", () => {
@@ -143,21 +160,29 @@ describe('the compact abapGit tools: registration', () => {
         (definition.variants?.[kind].inputSchema ?? definition.inputSchema)
           .shape,
       );
-    const get = compactEntry('HandlerAbapGitGet').toolDefinition;
-    assert.equal(keys(get, 'onprem').includes('app_log_key'), false);
-    assert.equal(keys(get, 'cloud').includes('app_log_key'), true);
-    const write = compactEntry('HandlerAbapGit').toolDefinition;
-    assert.equal(keys(write, 'onprem').includes('folder_logic'), false);
-    assert.equal(keys(write, 'cloud').includes('folder_logic'), true);
-    assert.equal(keys(write, 'onprem').includes('create'), true);
-    assert.equal(keys(write, 'cloud').includes('create'), false);
-    assert.equal(keys(write, 'onprem').includes('overwrite'), false);
-    assert.equal(keys(write, 'cloud').includes('overwrite'), true);
+    const tool = compactEntry('HandlerAbapGit').toolDefinition;
+    assert.equal(keys(tool, 'onprem').includes('app_log_key'), false);
+    assert.equal(keys(tool, 'cloud').includes('app_log_key'), true);
+    assert.equal(keys(tool, 'onprem').includes('folder_logic'), false);
+    assert.equal(keys(tool, 'cloud').includes('folder_logic'), true);
+    assert.equal(keys(tool, 'onprem').includes('create'), true);
+    assert.equal(keys(tool, 'cloud').includes('create'), false);
+    assert.equal(keys(tool, 'onprem').includes('overwrite'), false);
+    assert.equal(keys(tool, 'cloud').includes('overwrite'), true);
+    assert.equal(keys(tool, 'onprem').includes('background'), true);
+    assert.equal(keys(tool, 'cloud').includes('background'), false);
+    const ro = compactEntry('HandlerAbapGit', true).toolDefinition;
+    for (const kind of ['onprem', 'cloud'] as const) {
+      for (const write of ['transport_request', 'objects', 'background']) {
+        assert.equal(keys(ro, kind).includes(write), false, `${kind} ${write}`);
+      }
+    }
   });
 
   it('each action is deniable: the narrowed enum leaves the denied one out', () => {
     const narrowing = NARROWINGS.get('HandlerAbapGit');
     assert.ok(narrowing);
+    assert.equal(NARROWINGS.get('HandlerAbapGitGet'), undefined);
     for (const kind of ['onprem', 'cloud'] as const) {
       const kept = narrowing.values(kind).filter((value) => value !== 'push');
       const narrowed = narrowing.definition(kind, kept, undefined);
@@ -169,17 +194,24 @@ describe('the compact abapGit tools: registration', () => {
         narrowed.inputSchema.shape.action?.safeParse('pull').success,
         true,
       );
-      assert.equal(narrowed.description.includes('push('), false);
+      assert.equal(narrowed.description.includes('push'), false);
     }
-    const get = NARROWINGS.get('HandlerAbapGitGet');
-    assert.ok(get);
-    assert.deepEqual(get.values('onprem'), [
-      'repos',
-      'external_repo',
-      'staging',
-      'checks',
-      'file',
-    ]);
+  });
+
+  it("a narrowing of ro's definition never gives it a write back", () => {
+    const narrowing = NARROWINGS.get('HandlerAbapGit');
+    assert.ok(narrowing);
+    const ro = compactEntry('HandlerAbapGit', true).toolDefinition;
+    const narrowed = narrowing.definition(
+      'onprem',
+      ['repos', 'link', 'push'],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      ro,
+    );
+    assert.deepEqual(narrowed.members, ['repos']);
   });
 });
 
@@ -194,7 +226,6 @@ const URL_ROUTE: AbapGitAdmission = {
 
 /** Each action, its arguments, its admission and what SAP answers. */
 const CASES: ReadonlyArray<{
-  readonly compact: 'HandlerAbapGitGet' | 'HandlerAbapGit';
   readonly action: string;
   readonly kind: 'onprem' | 'cloud';
   readonly args: ToolArgs;
@@ -203,7 +234,6 @@ const CASES: ReadonlyArray<{
   readonly status?: number;
 }> = [
   {
-    compact: 'HandlerAbapGitGet',
     action: 'repos',
     kind: 'onprem',
     args: { repository_key: REPO_KEY, detail: 'medium' },
@@ -211,7 +241,6 @@ const CASES: ReadonlyArray<{
     data: reposDocument,
   },
   {
-    compact: 'HandlerAbapGitGet',
     action: 'external_repo',
     kind: 'onprem',
     args: { url: REPO_URL },
@@ -219,7 +248,6 @@ const CASES: ReadonlyArray<{
     data: externalRepo(),
   },
   {
-    compact: 'HandlerAbapGitGet',
     action: 'modified_objects',
     kind: 'cloud',
     args: { repository_key: REPO_KEY, detail: 'full' },
@@ -227,7 +255,6 @@ const CASES: ReadonlyArray<{
     data: modifiedObjects,
   },
   {
-    compact: 'HandlerAbapGitGet',
     action: 'staging',
     kind: 'onprem',
     args: { repository_key: REPO_KEY, detail: 'medium' },
@@ -235,7 +262,6 @@ const CASES: ReadonlyArray<{
     data: staging,
   },
   {
-    compact: 'HandlerAbapGitGet',
     action: 'checks',
     kind: 'cloud',
     args: { repository_key: REPO_KEY },
@@ -244,7 +270,6 @@ const CASES: ReadonlyArray<{
     status: 500,
   },
   {
-    compact: 'HandlerAbapGitGet',
     action: 'file',
     kind: 'onprem',
     args: { repository_key: REPO_KEY, filename: 'f.abap', version: 'remote' },
@@ -252,7 +277,6 @@ const CASES: ReadonlyArray<{
     data: 'REPORT z.',
   },
   {
-    compact: 'HandlerAbapGitGet',
     action: 'error_log',
     kind: 'cloud',
     args: { repository_key: REPO_KEY, app_log_key: ADMITTED_REPO.appLogKey },
@@ -260,7 +284,6 @@ const CASES: ReadonlyArray<{
     data: objectResults,
   },
   {
-    compact: 'HandlerAbapGit',
     action: 'link',
     kind: 'cloud',
     args: {
@@ -273,7 +296,6 @@ const CASES: ReadonlyArray<{
     data: noObjects,
   },
   {
-    compact: 'HandlerAbapGit',
     action: 'unlink',
     kind: 'onprem',
     args: { repository_key: REPO_KEY },
@@ -281,7 +303,6 @@ const CASES: ReadonlyArray<{
     data: '',
   },
   {
-    compact: 'HandlerAbapGit',
     action: 'pull',
     kind: 'cloud',
     args: { repository_key: REPO_KEY, transport_request: 'DEVK900001' },
@@ -290,7 +311,6 @@ const CASES: ReadonlyArray<{
     status: 202,
   },
   {
-    compact: 'HandlerAbapGit',
     action: 'push',
     kind: 'onprem',
     args: {
@@ -304,7 +324,6 @@ const CASES: ReadonlyArray<{
     data: '',
   },
   {
-    compact: 'HandlerAbapGit',
     action: 'switch_branch',
     kind: 'onprem',
     args: { repository_key: REPO_KEY, branch: 'refs/heads/x', create: true },
@@ -312,7 +331,6 @@ const CASES: ReadonlyArray<{
     data: '',
   },
   {
-    compact: 'HandlerAbapGit',
     action: 'branch_info',
     kind: 'cloud',
     args: {
@@ -364,16 +382,16 @@ async function runEntry(
   };
 }
 
-describe('the compact abapGit tools: each action is its full tool', () => {
+describe('the compact abapGit tool: each action is its full tool', () => {
   for (const each of CASES) {
-    it(`${each.compact} ${each.action} sends and answers as ${FULL_TOOL[each.action]}`, async () => {
+    it(`HandlerAbapGit ${each.action} sends and answers as ${FULL_TOOL[each.action]}`, async () => {
       const fullName = FULL_TOOL[each.action];
       const full = [...abapGitReadEntries(), ...abapGitWriteEntries()].find(
         (entry) => entry.toolDefinition.name === fullName,
       );
       assert.ok(full, fullName);
       const viaFull = await runEntry(full, each, each.args);
-      const viaCompact = await runEntry(compactEntry(each.compact), each, {
+      const viaCompact = await runEntry(compactEntry('HandlerAbapGit'), each, {
         action: each.action,
         ...each.args,
       });
@@ -419,15 +437,29 @@ describe('the compact abapGit tools: each action is its full tool', () => {
     assert.deepEqual(viaCompact, viaFull);
   });
 
-  it("an action's missing argument is refused naming its full tool, nothing sent", async () => {
+  it("an action's missing argument is refused in SC12's words, nothing sent", async () => {
     const sap = stubSap();
     declareSystemKind(sap.connection, 'onprem');
     await assert.rejects(
-      compactEntry('HandlerAbapGitGet').call(contextOn(sap.connection, R1), {
+      compactEntry('HandlerAbapGit').call(contextOn(sap.connection, R1), {
         action: 'file',
         repository_key: REPO_KEY,
       }),
-      /GetAbapGitFile/,
+      /filename is required for file/,
+    );
+    assert.equal(sap.sent.length, 0);
+  });
+
+  it('an argument the action does not take is refused, nothing sent', async () => {
+    const sap = stubSap();
+    declareSystemKind(sap.connection, 'onprem');
+    await assert.rejects(
+      compactEntry('HandlerAbapGit').call(contextOn(sap.connection, R1), {
+        action: 'checks',
+        repository_key: REPO_KEY,
+        detail: 'full',
+      }),
+      /detail is not an argument of action checks/,
     );
     assert.equal(sap.sent.length, 0);
   });

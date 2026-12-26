@@ -385,7 +385,7 @@ describe('background on the abapGit writes: a real dispatch', () => {
     }
   });
 
-  it("a compact background link records the package, also beside a repository key; a stdio close logs the run's connection off", async () => {
+  it("a compact background link records the package; a stdio close logs the run's connection off", async () => {
     const runs = new RecordingRuns();
     const s = await stdio(sap, runs);
     const held = sap.hold(isLink);
@@ -393,7 +393,6 @@ describe('background on the abapGit writes: a real dispatch', () => {
       const started = await s.call('HandlerAbapGit', {
         action: 'link',
         package_name: 'zpkg_git',
-        repository_key: REPO_KEY,
         url: 'https://git.example.invalid/team/repo.git',
         branch: 'refs/heads/main',
         background: true,

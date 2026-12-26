@@ -8396,7 +8396,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             field: 'action',
             values: ['object_list'],
           },
-          { tool: 'HandlerAbapGitGet' },
           { tool: 'HandlerAbapGit' },
         ],
       },
@@ -10996,13 +10995,13 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
         calls: [
-          { tool: 'HandlerAbapGitGet', value: 'repos', inScript: true },
-          { tool: 'HandlerAbapGitGet', value: 'external_repo', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'repos', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'external_repo', inScript: true },
           { tool: 'HandlerAbapGit', value: 'link', inScript: true },
-          { tool: 'HandlerAbapGitGet', value: 'checks', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'checks', inScript: true },
           { tool: 'HandlerAbapGit', value: 'pull', inScript: true },
-          { tool: 'HandlerAbapGitGet', value: 'staging', inScript: true },
-          { tool: 'HandlerAbapGitGet', value: 'file', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'staging', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'file', inScript: true },
           { tool: 'HandlerAbapGit', value: 'push', inScript: true },
           { tool: 'HandlerAbapGit', value: 'switch_branch', inScript: true },
           { tool: 'HandlerAbapGit', value: 'unlink', inScript: true },
@@ -13114,22 +13113,17 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         actions: ['check'],
         objects: ['rap'],
       },
-      HandlerAbapGitGet: {
+      HandlerAbapGit: {
         groups: ['package'],
         actions: ['git'],
         objects: ['package'],
-        call: "mcp.call('HandlerAbapGitGet', { action: 'repos' })",
+        call: "mcp.call('HandlerAbapGit', { action: 'repos' })",
         examples: [
           {
             text: "{ action: 'repos' }",
             arguments: [{ name: 'action', value: 'repos' }],
           },
         ],
-      },
-      HandlerAbapGit: {
-        groups: ['package'],
-        actions: ['git'],
-        objects: ['package'],
       },
       HandlerTransport: {
         groups: ['transport'],

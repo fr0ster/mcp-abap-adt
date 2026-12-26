@@ -948,14 +948,14 @@ for (const transportName of [
         // HandlerBatch, and on
         // stdio the leftover-session list and logoff (no set serves a resume);
         // without --enable-data-tools, not HandlerGetData: 28 of the 29;
-        // HandlerAbapGitGet and HandlerAbapGit, always listed; HandlerScript
+        // HandlerAbapGit, always listed; HandlerScript
         // (the script runs and the background runs) and the five resource tools
         // (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
         // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
         // and HandlerDumpView (26.6.0): one fewer.
         assert.equal(
           compact.tools.length,
-          27 + 4 + 1 + 1 + 2 + 6 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
+          27 + 4 + 1 + 1 + 1 + 6 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
         );
         {
           const actual = compact.tools;
@@ -972,7 +972,7 @@ for (const transportName of [
         // four debugger tools and HandlerDebugBatch (2026-12-19),
         // HandlerBatch, and on stdio the
         // leftover-session list and logoff; without --enable-data-tools, not
-        // HandlerGetData: 18 of the 19; HandlerAbapGitGet, always listed;
+        // HandlerGetData: 18 of the 19; HandlerAbapGit (its reads), always listed;
         // HandlerScript (the script runs and the background runs of the long
         // reads) and the five resource
         // tools (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool

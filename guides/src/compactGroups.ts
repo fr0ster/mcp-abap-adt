@@ -175,7 +175,6 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     ...objectTools(['PACKAGE'], WHOLE_TOOLS),
     system(['package_tree']),
     repository(['object_list']),
-    { tool: 'HandlerAbapGitGet' },
     { tool: 'HandlerAbapGit' },
   ],
   transport: [

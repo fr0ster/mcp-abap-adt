@@ -252,7 +252,7 @@ function page(entries, surfaces) {
             : half === 'batch'
               ? '**Half:** batch mode of `@mcp-abap-adt/lib`, in every compact binary\n\n'
               : half === 'abapgit'
-                ? '**Half:** abapGit tools of `@mcp-abap-adt/lib` (`HandlerAbapGitGet` in every compact binary, `HandlerAbapGit` under `--set rw` alone), always listed; a call on a system whose discovery does not list abapGit is refused `abapgit_not_served`\n\n'
+                ? '**Half:** abapGit tools of `@mcp-abap-adt/lib` (`HandlerAbapGit` in every compact binary: its reads under `--set ro`, every action under `--set rw`), always listed; a call on a system whose discovery does not list abapGit is refused `abapgit_not_served`\n\n'
                 : half === 'readonly'
                   ? '**Half:** `@mcp-abap-adt/compact-readonly-entries`\n\n'
                   : half === 'data'
@@ -327,8 +327,8 @@ function compactPage(modules) {
     // Batch mode lives in lib (`src/lib/compact/batch`), served by every
     // compact binary.
     ...batch.compactBatchEntries().map((entry) => ({ half: 'batch', entry })),
-    // abapGit lives in lib (`src/lib/compact/abapGit`): HandlerAbapGitGet in
-    // every compact binary, HandlerAbapGit under --set rw; listed
+    // abapGit lives in lib (`src/lib/compact/abapGit`): HandlerAbapGit in
+    // every compact binary, its reads alone under --set ro; listed
     // where the system's discovery serves abapGit.
     ...abapGit
       .compactAbapGitEntries('all')

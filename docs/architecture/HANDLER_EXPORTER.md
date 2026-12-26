@@ -90,7 +90,7 @@ full abapGit tool (`ListAbapGitRepos` … `GetAbapGitErrorLog`, as `fullToolSet`
 `includeAbapGit: 'reads'` the reads alone (as `fullReadOnlyToolSet`), on every path —
 `getHandlerEntries()`, `getToolNames()`, `registerOnServer` and `createRegistry()`; absent or
 `false`, none (since 26.5.4; before it the exporter handed out no abapGit tool). Denied actions
-remove them as any tool. The compact `HandlerAbapGitGet` / `HandlerAbapGit` are not the exporter's.
+remove them as any tool. The compact `HandlerAbapGit` is not the exporter's.
 
 Every abapGit call on the exporter's own paths — an entry of `getHandlerEntries()`, a tool
 `registerOnServer` registered, and a script run's call through either — is admitted as the server

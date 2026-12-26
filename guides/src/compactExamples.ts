@@ -156,7 +156,7 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     },
     { action: 'sort_and_compress', transport_number: '<task number>' },
   ],
-  HandlerAbapGitGet: [{ action: 'repos' }],
+  HandlerAbapGit: [{ action: 'repos' }],
   HandlerProfileList: [{}],
   HandlerProfileView: [{ trace_id_or_uri: '<trace id>', view: 'hitlist' }],
   HandlerProfileRun: [

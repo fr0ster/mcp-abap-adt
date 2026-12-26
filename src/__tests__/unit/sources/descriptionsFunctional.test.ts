@@ -165,9 +165,18 @@ function readOnlyByName(name: string): boolean {
   return !changesRepositoryObject(name) && !CHANGES_THE_SYSTEM.has(name);
 }
 
-/** Whether `tool` changes nothing in the system, and so must carry `[read-only]` (beside its `[runtime]`, `[debug]` or `[session]` marker). */
-function mustBeMarkedReadOnly(tool: ServedTool): boolean {
-  return readOnlyByName(tool.name);
+/**
+ * The tools that serve their reads alone in a read-only set: there they
+ * change nothing (compact's HandlerAbapGit, 2026-12-26).
+ */
+const READS_ALONE_UNDER_RO: ReadonlySet<string> = new Set(['HandlerAbapGit']);
+
+/** Whether `tool`, served in `kind`, changes nothing in the system, and so must carry `[read-only]` (beside its `[runtime]`, `[debug]` or `[session]` marker). */
+function mustBeMarkedReadOnly(tool: ServedTool, kind: ToolSetKind): boolean {
+  return (
+    readOnlyByName(tool.name) ||
+    (kind.endsWith('-ro') && READS_ALONE_UNDER_RO.has(tool.name))
+  );
 }
 
 /** The identifiers of `text`: runs of letters, digits and underscores. */
@@ -276,7 +285,8 @@ describe('tool descriptions are purely functional', () => {
       inputSchema: {},
       outputSchema: undefined,
     });
-    const marked = (name: string) => mustBeMarkedReadOnly(tool(name, 'x'));
+    const marked = (name: string) =>
+      mustBeMarkedReadOnly(tool(name, 'x'), 'core');
     for (const name of [
       'GetClass',
       'GetBackgroundRun',
@@ -369,7 +379,7 @@ describe('tool descriptions are purely functional', () => {
           }
         }
         if (
-          mustBeMarkedReadOnly(tool) !==
+          mustBeMarkedReadOnly(tool, kind) !==
           tool.description.startsWith('[read-only]')
         ) {
           add(unmarked, tool.name);
@@ -520,7 +530,7 @@ describe('a ro set serves the reads, and what debugs or runs code', () => {
         .filter(
           (tool) =>
             !debugsOrRuns(tool.name) &&
-            (!mustBeMarkedReadOnly(tool) ||
+            (!mustBeMarkedReadOnly(tool, kind) ||
               !tool.description.startsWith('[read-only]')),
         )
         .map((tool) => tool.name);

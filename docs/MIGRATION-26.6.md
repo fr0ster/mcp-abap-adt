@@ -525,6 +525,24 @@ file) stops the start: it names nothing among the core or the compact tools, and
 entry from the table. A prefix that covered the old names alone, such as `HandlerBackgroundRun*`, matches no tool
 either; `HandlerScript*` covers every action.
 
+## Compact abapGit reads and writes under one name
+
+`HandlerAbapGitGet` is gone: its reads are actions of `HandlerAbapGit`, beside the writes. An old name matters where
+a person wrote it down: in an access list or a tool profile, and in a script of your own that calls the tool.
+
+| Old call | `HandlerAbapGit` with | Access entry |
+| --- | --- | --- |
+| `HandlerAbapGitGet` with `action: "<read>"` (`repos`, `external_repo`, `modified_objects`, `staging`, `checks`, `file`, `error_log`) | the same `action` and arguments | `HandlerAbapGit.<read>` |
+| `HandlerAbapGit` with a write or `branch_info` | unchanged | unchanged |
+
+`--set ro` serves `HandlerAbapGit` with its reads alone, `branch_info` among them on the cloud, hinted read-only; the
+writes are not served there. A field one action needs is refused as `<field> is required for <action>`, and a field
+the chosen action does not take as `<field> is not an argument of action <action>`: a call that carried an unused
+argument (a `repository_key` beside `link`) is refused now.
+
+An access entry naming `HandlerAbapGitGet` (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of
+the YAML file) stops the start: it names nothing among the core or the compact tools; write `HandlerAbapGit.<read>`.
+
 ## The includes of a program (removed tools)
 
 `GetIncludesList` and the `include_tree` action of compact `HandlerRepository` are gone. A program's includes are the

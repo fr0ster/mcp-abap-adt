@@ -2068,14 +2068,9 @@
         "schema": "5242ea661dde5c9dc3b3bd135922ddde55bb57a08d219014dc76196ed58123d5"
       },
       {
-        "name": "HandlerAbapGitGet",
-        "description": "[read-only] Reads the linked abapGit repositories, checks a remote repository, reads a repository's staging, checks a repository's connection to its remote, reads a repository file.",
-        "schema": "0ee94e361d445db7a86b16ede1c18a43e4b7f4c43fadb01dfd12fac685f8e9c0"
-      },
-      {
         "name": "HandlerAbapGit",
-        "description": "Links a package (DEVC) to a remote repository, unlinks a repository from its package (DEVC), pulls a repository, pushes a commit to a remote branch, switches a repository's branch.",
-        "schema": "877d848f3788afafc936711e56860a1fb82fbf8a4719c12ed35bf1da3b5a44f1"
+        "description": "Reads the linked abapGit repositories, checks a remote repository, reads a repository's staging, checks a repository's connection to its remote, reads a repository file, links a package (DEVC) to a remote repository, unlinks a repository from its package (DEVC), pulls a repository, pushes a commit to a remote branch, switches a repository's branch.",
+        "schema": "a1990c16dbdd1c76a470b09732dd23bcd0c7309501d41742ea8384702126ddac"
       },
       {
         "name": "HandlerScript",

@@ -1,7 +1,7 @@
 /**
  * The abapGit tools are always listed (plan T6.9, owner 2026-11-23): a
  * server on the live system lists them per system kind — the full set and
- * compact `HandlerAbapGitGet` / `HandlerAbapGit`, and the read set in `-ro` —
+ * compact `HandlerAbapGit`, and the read set in `-ro` —
  * and the listing sends nothing to SAP. Whether the system serves abapGit is
  * decided at call time only (`abapGit.live.test.ts`).
  *
@@ -32,7 +32,6 @@ const LISTED: Readonly<Record<SystemKind, readonly string[]>> = {
     'CheckAbapGitRepo',
     'GetAbapGitFile',
     'SwitchAbapGitBranch',
-    'HandlerAbapGitGet',
     'HandlerAbapGit',
   ],
   cloud: [
@@ -48,7 +47,6 @@ const LISTED: Readonly<Record<SystemKind, readonly string[]>> = {
     'CheckAbapGitRepo',
     'GetAbapGitFile',
     'GetAbapGitErrorLog',
-    'HandlerAbapGitGet',
     'HandlerAbapGit',
   ],
 };

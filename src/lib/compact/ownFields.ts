@@ -3,7 +3,6 @@
  * texts (`fieldTexts.ts`): the same types as core's, never core's objects.
  */
 import * as z from 'zod';
-import { ABAPGIT_DETAIL_LEVELS } from '../abapGit/formats';
 import { DETAIL_LEVELS } from '../detail/levels';
 import { READ_VERSIONS } from '../handlers/readVersion';
 import { FIELD_TEXTS } from './fieldTexts';
@@ -58,12 +57,6 @@ export const PART_DETAIL_FIELD = z
   .default('terse')
   .optional()
   .describe(FIELD_TEXTS.common.detail_terse_full);
-
-/** An abapGit read's `detail`: every level but raw. */
-export const ABAPGIT_DETAIL_FIELD = z
-  .enum(ABAPGIT_DETAIL_LEVELS)
-  .optional()
-  .describe(FIELD_TEXTS.common.detail_no_raw);
 
 /** The `state_handle` a Streamable HTTP host declares on every compact tool. */
 export const COMPACT_STATE_HANDLE_WORDS = FIELD_TEXTS.common.state_handle;

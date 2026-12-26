@@ -132,6 +132,7 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerBackgroundRunGet', 'HandlerScript'],
   ['HandlerBackgroundRunList', 'HandlerScript'],
   ['HandlerBackgroundRunDiscard', 'HandlerScript'],
+  ['HandlerAbapGitGet', 'HandlerAbapGit'],
 ]);
 
 /**
@@ -1922,6 +1923,20 @@ describe('ro bounds the model, its scripts and its background runs', {
         },
       ]),
       ['UseProfile', { name: 'full' }],
+      // Compact's HandlerAbapGit is served under ro with its reads alone
+      // (2026-12-26): its writes are tried by action.
+      ...(family === 'compact'
+        ? ([
+            [
+              'HandlerAbapGit',
+              {
+                action: 'pull',
+                repository_key: 'ZSET_PROBE',
+                background: true,
+              },
+            ],
+          ] as const)
+        : []),
     ];
 
     /** No way in is open under what `client` is served now. */
@@ -1991,8 +2006,9 @@ return JSON.parse(answer.content[0].text)${resultRead};`),
     }
 
     it(`${family}: the writes tried are real tools of rw`, () => {
-      // Compact's three transport tools of the record are one (RENAMED).
-      assert.ok(writes.length >= 8, writes.join());
+      // Compact's three transport tools of the record are one (RENAMED);
+      // HandlerAbapGit is served under ro too, its writes tried by action.
+      assert.ok(writes.length >= (family === 'core' ? 8 : 7), writes.join());
       for (const name of family === 'core'
         ? [
             'CreateClass',
@@ -2012,7 +2028,6 @@ return JSON.parse(answer.content[0].text)${resultRead};`),
             'HandlerActivate',
             'HandlerLock',
             'HandlerTransport',
-            'HandlerAbapGit',
           ]) {
         assert.ok(writes.includes(name), name);
       }

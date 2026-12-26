@@ -1,6 +1,6 @@
 /**
- * The compact abapGit tools (spec §4.2): `HandlerAbapGitGet` in the compact
- * and compact read-only sets, `HandlerAbapGit` in the compact set alone.
+ * The compact abapGit tool (spec §7): `HandlerAbapGit` in the compact set
+ * with every action, in the compact read-only set with the reads alone.
  * Listed where the system's discovery serves abapGit; every call goes
  * through the server's admission first.
  */
@@ -10,31 +10,25 @@ import {
   type HandlerContext,
   type HandlerEntry,
 } from '../../handlers/index';
+import type { AbapGitScope } from './definitions';
 import {
-  TOOL_DEFINITION as HandlerAbapGit_Tool,
   handleHandlerAbapGit,
+  handlerAbapGitToolDefinition,
 } from './handleHandlerAbapGit';
-import {
-  TOOL_DEFINITION as HandlerAbapGitGet_Tool,
-  handleHandlerAbapGitGet,
-} from './handleHandlerAbapGitGet';
 
-export function compactAbapGitEntries(scope: 'all' | 'reads'): HandlerEntry[] {
+export function compactAbapGitEntries(scope: AbapGitScope): HandlerEntry[] {
   return [
-    defineTool(HandlerAbapGitGet_Tool, handleHandlerAbapGitGet),
-    ...(scope === 'all'
-      ? [defineTool(HandlerAbapGit_Tool, handleHandlerAbapGit)]
-      : []),
+    defineTool(handlerAbapGitToolDefinition(scope), handleHandlerAbapGit),
   ];
 }
 
 export class CompactAbapGitHandlersGroup extends BaseHandlerGroup {
   protected groupName = 'CompactAbapGitHandlers';
 
-  /** `reads`: `HandlerAbapGitGet` alone, for the compact read-only set. */
+  /** `reads`: the reads alone, for the compact read-only set. */
   constructor(
     context: HandlerContext,
-    private readonly scope: 'all' | 'reads' = 'all',
+    private readonly scope: AbapGitScope = 'all',
   ) {
     super(context);
   }

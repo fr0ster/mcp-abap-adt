@@ -773,7 +773,6 @@
       "tools": [
         "DiscardResource",
         "HandlerAbapGit",
-        "HandlerAbapGitGet",
         "HandlerActivate",
         "HandlerBatch",
         "HandlerCdsUnitTestResult",
@@ -1379,7 +1378,7 @@
     "compact-ro": {
       "tools": [
         "DiscardResource",
-        "HandlerAbapGitGet",
+        "HandlerAbapGit",
         "HandlerBatch",
         "HandlerCdsUnitTestResult",
         "HandlerCdsUnitTestStatus",
@@ -2404,7 +2403,6 @@
       "tools": [
         "DiscardResource",
         "HandlerAbapGit",
-        "HandlerAbapGitGet",
         "HandlerActivate",
         "HandlerBatch",
         "HandlerCdsUnitTestResult",
@@ -2958,7 +2956,7 @@
     "compact-ro": {
       "tools": [
         "DiscardResource",
-        "HandlerAbapGitGet",
+        "HandlerAbapGit",
         "HandlerBatch",
         "HandlerCdsUnitTestResult",
         "HandlerCdsUnitTestStatus",
@@ -3309,7 +3307,6 @@
       "tools": [
         "DiscardResource",
         "HandlerAbapGit",
-        "HandlerAbapGitGet",
         "HandlerBatch",
         "HandlerLeftoverSessionList",
         "HandlerLeftoverSessionLogoff",
@@ -3327,7 +3324,7 @@
     "compact-ro": {
       "tools": [
         "DiscardResource",
-        "HandlerAbapGitGet",
+        "HandlerAbapGit",
         "HandlerBatch",
         "HandlerLeftoverSessionList",
         "HandlerLeftoverSessionLogoff",

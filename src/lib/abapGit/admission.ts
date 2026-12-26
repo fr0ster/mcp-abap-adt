@@ -142,7 +142,7 @@ const FULL_OPERATIONS: Readonly<Record<string, AbapGitOperation>> = {
 
 /** The compact tools' actions, each named as its operation. */
 const COMPACT_ACTIONS: Readonly<Record<string, readonly AbapGitOperation[]>> = {
-  HandlerAbapGitGet: [
+  HandlerAbapGit: [
     'repos',
     'external_repo',
     'modified_objects',
@@ -150,14 +150,12 @@ const COMPACT_ACTIONS: Readonly<Record<string, readonly AbapGitOperation[]>> = {
     'checks',
     'file',
     'error_log',
-  ],
-  HandlerAbapGit: [
+    'branch_info',
     'link',
     'unlink',
     'pull',
     'push',
     'switch_branch',
-    'branch_info',
   ],
 };
 

@@ -209,7 +209,7 @@ describe('the four tool sets', () => {
         { group: 'CompactDebugBatchHandlers', tools: ['HandlerDebugBatch'] },
         {
           group: 'CompactAbapGitHandlers',
-          tools: ['HandlerAbapGitGet', 'HandlerAbapGit'],
+          tools: ['HandlerAbapGit'],
         },
         { group: 'CompactScriptHandlers', tools: ['HandlerScript'] },
         {
@@ -229,7 +229,7 @@ describe('the four tool sets', () => {
       shape(compactRo.groups(context, 'stdio', { dataTools: false })),
       [
         { group: 'CompactReadOnlyHandlers', tools: half },
-        { group: 'CompactAbapGitHandlers', tools: ['HandlerAbapGitGet'] },
+        { group: 'CompactAbapGitHandlers', tools: ['HandlerAbapGit'] },
         { group: 'CompactScriptHandlers', tools: ['HandlerScript'] },
         { group: 'CompactBatchHandlers', tools: ['HandlerBatch'] },
         {

@@ -30,10 +30,9 @@ import {
 } from '../adtProjections';
 import { acceptedOf } from '../adtTypeCode';
 import {
-  ABAPGIT_GET_ON,
-  ABAPGIT_WRITE_ON,
+  ABAPGIT_ON,
   handlerAbapGitDefinitionFor,
-  handlerAbapGitGetDefinitionFor,
+  isAbapGitRead,
 } from '../compact/abapGit/definitions';
 import {
   BATCH_ACTIONS,
@@ -482,21 +481,29 @@ const NARROWING_LIST: readonly Narrowing[] = [
       handlerSystemDefinitionFor(variant, keptOf(SYSTEM_ACTIONS, values)),
   },
   // The abapGit actions differ by kind: each variant's enum holds what that
-  // system serves.
-  {
-    tool: 'HandlerAbapGitGet',
-    values: (variant) => ABAPGIT_GET_ON[variant],
-    definition: (variant, values) =>
-      handlerAbapGitGetDefinitionFor(keptOf(ABAPGIT_GET_ON[variant], values)),
-  },
+  // system serves. The read-only set's definition (tagged, its reads alone)
+  // stays reads alone: a narrowing never gives it a write back.
   {
     tool: 'HandlerAbapGit',
-    values: (variant) => ABAPGIT_WRITE_ON[variant],
-    definition: (variant, values) =>
-      handlerAbapGitDefinitionFor(
+    values: (variant) => ABAPGIT_ON[variant],
+    definition: (
+      variant,
+      values,
+      _codes,
+      _actions,
+      _unnamed,
+      _pair,
+      original,
+    ) => {
+      const kept = keptOf(ABAPGIT_ON[variant], values);
+      return handlerAbapGitDefinitionFor(
         variant,
-        keptOf(ABAPGIT_WRITE_ON[variant], values),
-      ),
+        original !== undefined &&
+          opensWithTag(original.description, 'read-only')
+          ? kept.filter(isAbapGitRead)
+          : kept,
+      );
+    },
   },
   {
     tool: 'HandlerGetData',

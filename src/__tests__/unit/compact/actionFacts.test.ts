@@ -8,10 +8,7 @@ import { describe, it } from 'node:test';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { withoutDenied } from '../../../lib/access/withoutDenied';
-import {
-  ABAPGIT_GET_ACTIONS,
-  ABAPGIT_WRITE_ACTIONS,
-} from '../../../lib/compact/abapGit/definitions';
+import { ABAPGIT_ACTIONS } from '../../../lib/compact/abapGit/definitions';
 import { ACTION_FACTS, hintOfActions } from '../../../lib/compact/actionFacts';
 import { BATCH_ACTIONS } from '../../../lib/compact/batch/handleHandlerBatch';
 import {
@@ -140,7 +137,7 @@ describe('the facts of each action', () => {
     const named: readonly (readonly [string, readonly string[]])[] = [
       ['HandlerFeed', FEED_ACTIONS],
       ['HandlerTransport', TRANSPORT_ACTIONS],
-      ['HandlerAbapGit', [...ABAPGIT_GET_ACTIONS, ...ABAPGIT_WRITE_ACTIONS]],
+      ['HandlerAbapGit', ABAPGIT_ACTIONS],
       ['HandlerBatch', BATCH_ACTIONS],
       ['HandlerSession', SESSION_ACTIONS],
       [

@@ -48,6 +48,7 @@ import {
   sharedJsonTypeOf,
   sharedValuesOf,
 } from '../../../lib/compact/sharedFields';
+import { levelWords } from '../../../lib/strategies/detail';
 import { compactToolSetsOf } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import {
@@ -458,6 +459,24 @@ function sharedEnding(name: SharedFieldName): string | undefined {
   }
 }
 
+/** The detail levels in the order the shared words name them. */
+const LEVEL_ORDER = ['terse', 'medium', 'full', 'raw'] as const;
+
+/** `text` without its leading `<a>, <b>: ` (`fieldPrefix`), when it has one. */
+function withoutActionsNamed(text: string): string {
+  const colon = text.indexOf(': ');
+  if (colon < 0) return text;
+  const named = text.slice(0, colon);
+  const actionsOnly = [...named].every(
+    (character) =>
+      (character >= 'a' && character <= 'z') ||
+      character === '_' ||
+      character === ',' ||
+      character === ' ',
+  );
+  return actionsOnly ? text.slice(colon + 2) : text;
+}
+
 /** The faults of one shared property, as listed under `at`. */
 function sharedFaults(
   at: string,
@@ -483,13 +502,24 @@ function sharedFaults(
     }
   }
   const text = textOf(property);
-  const ending = sharedEnding(name);
+  // SC6: a detail of fewer levels says the shared words of those it offers.
+  const offered = LEVEL_ORDER.filter((level) =>
+    stringsOf(memberOf(property, 'enum')).includes(level),
+  );
+  const ending =
+    name === 'detail' && offered.length > 0
+      ? levelWords(offered)
+      : sharedEnding(name);
   const injected =
     name === 'state_handle' && text === COMPACT_STATE_HANDLE_WORDS;
   if (ending !== undefined && !injected && !text.endsWith(ending)) {
     faults.push(`${at}: not the shared words (§12.2)`);
   }
-  if (name === 'background' && !text.startsWith(SHARED_TEXTS.background.lead)) {
+  // SC6/SC8: the lead follows the actions that take the field, when named.
+  if (
+    name === 'background' &&
+    !withoutActionsNamed(text).startsWith(SHARED_TEXTS.background.lead)
+  ) {
     faults.push(`${at}: not the shared lead (SC8)`);
   }
   return faults;
@@ -653,10 +683,15 @@ function batchTable(): ReadonlyMap<string, ReadonlySet<string> | 'every'> {
 }
 
 /** The faults of a moved group's listing against its contract, at the actions open there. */
-function contractFaults(tool: Frozen, transport: Start['transport']): string[] {
+function contractFaults(
+  tool: Frozen,
+  transport: Start['transport'],
+  kind: Start['kind'],
+): string[] {
   const group = compactGroupOf(tool.name);
-  const contract =
-    group === undefined ? undefined : MOVED_CONTRACTS.get(group)?.contract;
+  const moved = group === undefined ? undefined : MOVED_CONTRACTS.get(group);
+  // A group whose fields differ by kind is held to that kind's contract.
+  const contract = moved?.kinds?.[kind] ?? moved?.contract;
   if (contract === undefined) return [];
   const schema = recordOf(tool.inputSchema);
   const properties = recordOf(schema.properties);
@@ -863,7 +898,7 @@ describe('the compact tool contract (spec §12) over every group and matrix star
       const faults: string[] = [];
       const tools = listings.get(start.where) ?? [];
       for (const tool of tools) {
-        for (const fault of contractFaults(tool, start.transport)) {
+        for (const fault of contractFaults(tool, start.transport, start.kind)) {
           faults.push(`${tool.name}: ${fault}`);
         }
       }

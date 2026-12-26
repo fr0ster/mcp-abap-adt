@@ -234,6 +234,18 @@ export function sharedEnum<K extends SharedEnumName>(
   return declared(name, z.enum(values), () => ENUM_TEXTS[name]);
 }
 
+/**
+ * `detail` (SC6) with `levels`, a subset of its enum where the group takes
+ * fewer, and `words`: the table's text naming only those levels (the
+ * `levelWords` of `levels`, as every tool's detail text does).
+ */
+export function sharedDetail(
+  levels: readonly SharedValue<'detail'>[],
+  words: string,
+): SharedField<'detail'> {
+  return declared('detail', z.enum(levels), () => words);
+}
+
 /** The shared string field `name`. */
 export function sharedString<K extends keyof typeof STRINGS>(
   name: K,

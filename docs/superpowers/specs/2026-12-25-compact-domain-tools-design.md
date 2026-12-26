@@ -139,7 +139,7 @@ narrowing sets the flag on the narrowed definition it registers.
 | HandlerGet | parts `activation_status`, `activation_results` | HandlerObject.activation_status / activation_results | `HandlerObject.activation_status` |
 | HandlerGet | types `UNIT_TEST`, `CDS_UNIT_TEST` | **removed** (dup R§2.1) → HandlerTest.unit_result / cds_result | — |
 | HandlerGet | types `LOCAL_TEST_CLASS`, `LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS` | **removed** (D5) → HandlerGet.CLASS + `include` | — |
-| HandlerGet | PACKAGE part `contents` | **removed** (dup R§2.5) → HandlerSearch.package_tree | — |
+| HandlerGet | PACKAGE part `contents` | **kept**: a flat list with uri and tech_name, a different answer from HandlerSearch.package_tree's tree (T12a check C1; owner 2026-12-26) | — |
 | HandlerGetPartial | CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE | HandlerGet part `outline` (browse: `outline_view`, element filters, paging) and part `elements` (targets, `read` + `unit_name`, `list`); the line range → part `source` with `start_line`/`end_line` | `HandlerGet.TYPE.outline`, `HandlerGet.TYPE.elements` |
 | HandlerVersionHistory | list / source / diff × 20 kinds | HandlerGet parts `versions`, `version_source`, `version_diff`; kinds as upper-case `object_type`; `transformation`, `access_control` → new types TRANSFORMATION, ACCESS_CONTROL serving only these parts; `enhancement` → ENHANCEMENT_IMPLEMENTATION | `HandlerGet.TYPE.versions` |
 | HandlerCreate | 22 types | HandlerObject.create | `HandlerObject.create.TYPE` |
@@ -211,8 +211,8 @@ Changed fields:
   - These names disappear **from compact only**. The resource, guide, script and UseProfile names remain core
     tools.
 - Values: `HandlerGet` types `UNIT_TEST`, `CDS_UNIT_TEST` and `LOCAL_*`; parts `node_structure`,
-  `virtual_folders`, `activation_status` and `activation_results` (the last three move); PACKAGE `contents` with
-  its `max_results`; `HandlerUpdate` / `HandlerDelete` types `LOCAL_*` and `UNIT_TEST`; the Create/Update `name`
+  `virtual_folders`, `activation_status` and `activation_results` (the last three move); Get `max_results` (PACKAGE
+  `contents` keeps its own limit); `HandlerUpdate` / `HandlerDelete` types `LOCAL_*` and `UNIT_TEST`; the Create/Update `name`
   field.
 - Exports from `@mcp-abap-adt/lib` (`src/lib/compact/index.ts`), per R§5.6: `handlerDebug*Definition`,
   `compactUnitTest*Schema`, `compactProfile*Schema`, `compactServiceBinding*Schema`,
@@ -283,10 +283,11 @@ Changed fields:
 
 ## 11. Open items left to the builder (each settled in its task, with evidence in the commit)
 
-- O1. Settled (§12, C1): `HandlerSearch.package_tree` stays, Get PACKAGE `contents` goes; answer parity is checked
-  in T12a, and a difference goes to the owner.
+- O1. Settled (owner 2026-12-26, after T12a's check C1): both stay. `HandlerSearch.package_tree` answers a nested
+  tree; `HandlerGet` PACKAGE `contents` answers a flat list with `uri`, `tech_name` and `not_loaded` (what
+  `corpus.js` and `development.js` read); different answers, not two routes to one.
 - O2. Settled (§12, A4): `transaction` → Get; `describe`, `type_info`, `structures` stay in Search; `structures`
-  goes only if T12a finds its answer equal to Get `fields`.
+  stays: T12a's check A4 found it the tree of a structure's includes, not the field list.
   - R§2.5 keeps `HandlerGet` PACKAGE `contents` and drops `package_tree`. D1 names "package" in Search.
   - Default: keep `HandlerSearch.package_tree` (11 references in the use cases and guides) and remove
     `HandlerGet` PACKAGE `contents` (2 scripts, `corpus.js` and `development.js`).
@@ -496,7 +497,7 @@ field definitions are imported, never re-declared, and one test runs every group
 
 - **Decision.**
   - A count limit is spelled `max_<what it counts>` in snake_case. Search `maxResults` becomes `max_results`.
-  - Get `max_results` ("accepted for compatibility", PACKAGE contents) goes with that part (C1).
+  - Get `max_results` ("accepted for compatibility") is renamed by its count, PACKAGE `contents` kept (C1).
   - `max_hits`, `max_hits_per_object`, `max_item_count`, `max_findings`, `max_rows` and `max_depth` stay: each
     names a different count.
   - Pagination is `limit` + `offset`.

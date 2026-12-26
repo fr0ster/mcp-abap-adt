@@ -280,12 +280,11 @@ Proof for each:
 - What changes:
   - Add the parts `outline`, `elements`, `versions`, `version_source` and `version_diff`, and the type
     `TRANSACTION`.
-  - Drop `UNIT_TEST`, `CDS_UNIT_TEST`, the `LOCAL_*` types, `node_structure` and PACKAGE `contents` (with
-    `max_results`). The activation parts move to T21; `virtual_folders` leaves in T17.
+  - Drop `UNIT_TEST`, `CDS_UNIT_TEST`, the `LOCAL_*` types, and `node_structure`; PACKAGE `contents` stays
+    (owner 2026-12-26). The activation parts move to T21; `virtual_folders` leaves in T17.
   - The part axis is wired into the grants; a field only closed parts use drops from the narrowed definition
     (D4, owner 2026-12-26), and HandlerGetPartial's `read`/`list` enums narrow with its parts.
   - One name field: `object_type` + `object_name` replace the per-type name fields (owner 2026-12-25); a nested object's holder is `parent_name` (T12a table, SC2–SC4). Every library script and use case calling HandlerGet with a per-type name moves in this task.
-  - PACKAGE `contents` removed (parity proven in T12a); library scripts calling it move to `package_tree` (in HandlerSearch from T17).
 - Scripts:
   - `corpus.js`, `classes.js` (GetPartial);
   - `development.js`, `impact.js`, `corpus.js` (VersionHistory);
@@ -307,7 +306,7 @@ Proof for each:
   - `browse` from `virtual_folders`.
 - `package_tree` and `browse` (from Get `virtual_folders`) arrive; no MOVED row. Apply SC2/SC3/SC7/SC9 renames (where-used `parent_type`, search_object `query`, `max_results`, `objects[]`).
 - Scripts: `read-enhancements.js`, `corpus.js`, `impact.js`, `read-class-enhancement.js`, `development.js`
-  (`HandlerSystem`), and `corpus.js`/`development.js` if PACKAGE `contents` goes.
+  (`HandlerSystem`).
 - Tests:
   - the search unit tests;
   - `src/handlers/search/readonly/handleGetObjectsList.ts` tests;

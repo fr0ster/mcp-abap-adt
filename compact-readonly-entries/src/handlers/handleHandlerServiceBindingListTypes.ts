@@ -1,18 +1,20 @@
 import {
-  compactOf,
   compactServiceBindingListTypesSchema,
+  PURPOSE_TEXTS,
+  purpose,
+  toolDescription,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
-import {
-  handleListServiceBindingTypes,
-  READ_DEFINITIONS,
-} from '@mcp-abap-adt/lib/handlers/read';
+import { handleListServiceBindingTypes } from '@mcp-abap-adt/lib/handlers/read';
 import type * as z from 'zod';
 
 export const TOOL_DEFINITION = {
   name: 'HandlerServiceBindingListTypes',
   available_in: ['onprem', 'cloud'] as const,
-  description: compactOf(READ_DEFINITIONS.ListServiceBindingTypes.description),
+  description: toolDescription({
+    tag: 'read-only',
+    purpose: purpose(PURPOSE_TEXTS.HandlerServiceBindingListTypes),
+  }),
   inputSchema: compactServiceBindingListTypesSchema,
 } as const;
 

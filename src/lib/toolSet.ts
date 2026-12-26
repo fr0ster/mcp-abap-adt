@@ -101,6 +101,7 @@ import {
   CompactHandlersGroup,
 } from './compact/group';
 import { CompactLongSessionHandlersGroup } from './compact/longSession/group';
+import { COMPACT_STATE_HANDLE_WORDS } from './compact/ownFields';
 import { CompactScriptRunHandlersGroup } from './compact/scriptRuns/group';
 import {
   CompactLeftoverSessionHandlersGroup,
@@ -438,12 +439,21 @@ export function streamableHttpSurface(
       .filter((entry) => !stdio.has(entry.toolDefinition.name))
       .map((entry) => ({
         ...entry.toolDefinition,
-        inputSchema: withStateHandle(entry.toolDefinition.inputSchema),
+        inputSchema: withStateHandle(
+          entry.toolDefinition.inputSchema,
+          stateHandleWordsOf(toolSet),
+        ),
       })),
     stdioOnly: [...stdio].filter((name) => !httpNames.has(name)),
-    stateHandleWords: STATE_HANDLE_ARGUMENT_WORDS,
+    stateHandleWords: stateHandleWordsOf(toolSet),
   };
 }
+
+/** What the `state_handle` of `toolSet`'s HTTP tools says: its family's words. */
+const stateHandleWordsOf = (toolSet: ToolSet): string =>
+  familyOf(toolSet) === 'compact'
+    ? COMPACT_STATE_HANDLE_WORDS
+    : STATE_HANDLE_ARGUMENT_WORDS;
 
 /** The runtime session files, and so the leftover-session tools, are stdio's. */
 const servesLeftoverSessions = (transport: ServedTransport): boolean =>

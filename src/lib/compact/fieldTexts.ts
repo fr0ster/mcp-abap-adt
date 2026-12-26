@@ -1,0 +1,1603 @@
+/**
+ * Compact's own texts (spec M1): every field text and purpose a compact tool
+ * shows that it once read from a core object or a text it shared with core,
+ * copied here and kept by compact alone. No module outside compact imports
+ * this table (`compactOwnTexts.test.ts`), so editing a text here changes the
+ * compact `tools/list` and never core's: core keeps its own words where they
+ * were.
+ *
+ * Keyed by group and field; until the groups exist, by today's tool name.
+ * `common` holds the texts several compact tools state alike. A text is the
+ * field's words alone: the tool that serves it may scope it by its actions
+ * (`atc_run: …`).
+ */
+
+/** The background words of compact's long reads, before what each read adds. */
+const LONG_BACKGROUND =
+  'Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.';
+
+/** The background words of compact's runs. */
+const RUN_BACKGROUND =
+  'When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerBackgroundRunGet, and remove it with HandlerBackgroundRunDiscard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.';
+
+/** A line target's words: a breakpoint's line and a step's target. */
+const LINE = {
+  object_type: 'For a line: CLAS, PROG, INCL or FUNC.',
+  object_name: 'For a line: the object holding it.',
+  line: 'For a line: the line in the object source.',
+  include:
+    'For a class: definitions, implementations, macros or testclasses; the main source when omitted.',
+  parent_name: 'For a function module: its function group.',
+};
+
+/** The handle of the debug state a call works on. */
+const STATE_HANDLE =
+  'Opaque handle identifying the server-held state this operation works on.';
+
+/** What a script run takes, alone or as one of several. */
+const SCRIPT = {
+  script:
+    "The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.",
+  script_uri:
+    "The uri WriteScript gave, or of another resource of kind script (WriteResource with kind script gives one, ListResources lists them), or another script URI the server's store reads. Supply either script or script_uri.",
+  args: 'A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.',
+};
+
+export const FIELD_TEXTS = {
+  common: {
+    long_background: LONG_BACKGROUND,
+    run_background: RUN_BACKGROUND,
+    version:
+      '"active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.',
+    start_line:
+      'First line of the source to answer, from 1. Without it, from the first line.',
+    end_line:
+      'Last line of the source to answer, included. Without it, to the last line.',
+
+    MESSAGE_CLASS_NAME:
+      'Message class name (for a message, the class holding it).',
+    MESSAGE_NUMBER: 'Message number, as SAP writes it, such as "001".',
+    msgtext: 'Message text. May contain placeholders &1 &2 &3 &4 (or &).',
+    self_explanatory:
+      'Mark the message as self-explanatory (no long text needed).',
+    object_name:
+      'Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names.',
+
+    detail:
+      '"terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.',
+    detail_terse_full:
+      '"terse" (default) identifiers and summaries; "full" whole answer.',
+    detail_no_raw:
+      '"terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer.',
+
+    state_handle:
+      'The state_handle HandlerSession open answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused.',
+  },
+  HandlerCreate: {
+    master_language:
+      "Original language of the created object (e.g. EN, DE). Absent, the session language (SAP_LANGUAGE or x-sap-language) is used; with none, SAP's logon language applies.",
+    abap_language_version:
+      'The form\'s ABAP language version: "cloudDevelopment" for a form printed through the released form API, "standard" otherwise. Absent, SAP\'s default (standard). Taken by ADOBE_FORM create.',
+
+    class_name: 'ABAP class name.',
+    behavior_definition:
+      'Behavior definition the implementation is for (BEHAVIOR_IMPLEMENTATION, required there).',
+    program_name: 'ABAP program name.',
+    domain_name: 'ABAP domain name.',
+    function_module_name: 'ABAP function module name.',
+    function_group_name: 'ABAP function group name.',
+    package_name: 'ABAP package name.',
+    ddl_name: 'DDL source name (CDS view, AMDP table function, etc.).',
+    description: 'Human-readable object description.',
+    transport_request: 'Transport request id (if required by system).',
+    super_package:
+      'PACKAGE create. Optional: the package this package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other).',
+    package_type: 'Package type (PACKAGE create).',
+    software_component: 'Software component (PACKAGE create).',
+    transport_layer: 'Transport layer (PACKAGE create).',
+    record_changes: 'Record changes (PACKAGE create).',
+    application_component: 'Application component (PACKAGE create).',
+    superclass: 'Superclass name (CLASS create).',
+    final: 'Mark the class final (CLASS create).',
+    create_protected: 'Protected constructor (CLASS create).',
+    application: 'Application area (PROGRAM create).',
+    table_name: 'Table name.',
+    structure_name: 'Structure name.',
+    data_element_name: 'Data element name.',
+    interface_name: 'Interface name.',
+    include_name: 'Include name.',
+    type_group_name: 'Type group name, up to 5 characters.',
+    adobe_form_name: 'Adobe form name, up to 30 characters.',
+    table_type_name: 'Table type name.',
+    service_definition_name: 'Service definition name.',
+    service_binding_name: 'Service binding name.',
+    service_name:
+      'Service name of the binding (SERVICE_BINDING create); the binding name when absent.',
+    service_version:
+      'Service version of the binding (SERVICE_BINDING create); 0001 when absent.',
+    binding_variant:
+      'Binding variant (SERVICE_BINDING create); ODATA_V4_UI when absent.',
+    generic_name:
+      'Object name for handlers that require a generic `name` (behavior definition, metadata extension).',
+    implementation_type: 'Behavior definition implementation type.',
+
+    class_name_behavior:
+      'A behavior implementation is named by its behavior pool class.',
+    function_group_of_module: 'For a function module, its function group.',
+    service_definition_of_binding:
+      'For a service binding, the definition it binds.',
+  },
+  HandlerUpdate: {
+    data_provider:
+      'The service definition the form reads its data from (its leading entity supports #OUTPUT_FORM_DATA_PROVIDER).',
+    layout: 'The layout, a whole XDP document (UTF-8).',
+    data_class:
+      'Data class. The value help lists APPL0 (master data), APPL1 (transaction data), APPL2 (organization and customizing) and DDIM, DFACT, DODS; SAP checks the value when the table is activated.',
+    size_category: 'Size category, a digit from 0 to 9.',
+    buffering: 'Buffering; each field given replaces the stored one.',
+    buffering_allowed:
+      'Whether buffering is allowed: N (not allowed), X (allowed), A (allowed but switched off).',
+    buffering_type:
+      'Buffering type: P (single records), G (generic area), X (fully buffered).',
+    buffering_area_key_fields:
+      'Number of key fields of a generic area; goes with type G, given here or stored.',
+    storage_type: 'Storage type.',
+    sharing_type: 'Sharing type.',
+    load_unit: 'Load unit.',
+    translation:
+      'Translation value; the translation flags keep their stored values.',
+    logging_enabled: 'Whether changes to the table data are logged.',
+    is_writable_by_amdp:
+      'TABLE_SETTINGS on the cloud: true allows AMDP writes; activation then needs buffering N, logging off and no replacement object.',
+    symbols: 'The text symbols: the whole list; symbols left out are deleted.',
+    symbolKey: 'Symbol key, up to 3 characters.',
+    symbolText: 'Symbol text, up to its maximum length.',
+    symbolMaxLength: 'Maximum length of the text.',
+    selections:
+      'The selection texts (programs and function groups): the whole list; texts left out are deleted.',
+    selectionName:
+      'Name of the parameter or select-option, up to 8 characters.',
+    selectionText: 'Selection text, up to 30 characters.',
+    selectionDdicReference:
+      "true takes the dictionary field's label as the text, in place of text.",
+    headings:
+      'The list header and four column headers (programs and function groups); a heading given empty or left out is deleted.',
+
+    include_part:
+      'The part of an INCLUDE written: source (when absent) its source, metadata its metadata document. Taken by INCLUDE alone.',
+    description:
+      'The new short description of a message class, or the long description of a message.',
+    lock_handle:
+      'The lock handle of the object (for a class include, of the class): the write is sent under it.',
+    transport_request:
+      "Transport request id, sent as the write's corrNr (the types whose description names it).",
+    class_name: 'ABAP class name.',
+    program_name: 'ABAP program name.',
+    domain_name: 'ABAP domain name.',
+    function_module_name: 'ABAP function module name.',
+    function_group_name: 'ABAP function group name.',
+    package_name: 'ABAP package name.',
+    ddl_name: 'DDL source name (CDS view, AMDP table function, etc.).',
+    ddl_source: 'Complete DDL source code (for DDL update).',
+    table_name: 'Table name.',
+    structure_name: 'Structure name.',
+    data_element_name: 'Data element name.',
+    interface_name: 'Interface name.',
+    include_name: 'Include name.',
+    type_group_name: 'Type group name, up to 5 characters.',
+    adobe_form_name: 'Adobe form name, up to 30 characters.',
+    table_type_name: 'Table type name.',
+    service_definition_name: 'Service definition name.',
+    service_binding_name: 'Service binding name.',
+    service_name:
+      'Published service name (SERVICE_BINDING, an OData V2 binding).',
+    service_version:
+      'Published service version (SERVICE_BINDING, an OData V2 binding). Default 0001.',
+    generic_name:
+      'Object name for handlers that require a generic `name` (behavior definition, metadata extension).',
+    ddl_code: 'Complete DDL source code of the table or structure.',
+    implementation_code: 'Behavior implementation methods source code.',
+    test_class_source: 'ABAP source of the local test classes of a unit test.',
+    test_class_code: 'Updated source for the local test class.',
+    local_types_code: 'Updated source for class local types.',
+    definitions_code: 'Updated source for class local definitions.',
+    macros_code: 'Updated source for class local macros.',
+    binding_variant: 'Service binding variant (service binding update).',
+    desired_publication_state:
+      'Target publication state (service binding update).',
+
+    lock_handle_own:
+      ' Required, except for a message class or a message, whose update takes its own locks.',
+    source_code_lead: 'The content written: the source',
+    source_code_metadata:
+      ', or the whole metadata document for a type written as one',
+    source_code_include:
+      ', or for an INCLUDE with part metadata its metadata document',
+    implementation_code_class:
+      ' The main source of the behavior pool is written as CLASS.',
+    part_lead: 'The part written:',
+    part_include:
+      'for an INCLUDE source (when absent) its source, metadata its metadata document',
+    part_form:
+      "for an ADOBE_FORM (required) metadata its metadata document as read back (source_code), layout its XDP (layout), source its data provider (data_provider); SAP keeps a form's writes only in this order: metadata, layout, source",
+    part_alone: ' No other type takes it.',
+  },
+  HandlerGetPartial: {
+    address_type: 'ADT element type.',
+    address_include: 'ADT include address.',
+    address_scope: 'Enclosing names, outermost first.',
+    address_occurrence: 'Ordinal of same-event handlers in the include.',
+    address: 'Short addresses must match uniquely.',
+    ref: 'Verbatim outline ref.',
+    source_of:
+      'Parts view: ADT element types whose source comes with the elements.',
+
+    element_types: 'Index or parts view: keep these ADT element types.',
+    element_name:
+      'Index or parts view: exact element name or a * mask, case ignored.',
+    parent:
+      'Index or parts view: keep children of this enclosing element name, case ignored.',
+    view: 'Outline view. Without a filter or page size, defaults to kinds (counts by type and include). With a filter or page size, defaults to index (element names and source addresses or refs where available). Parts includes element interfaces.',
+    limit: 'Maximum number of elements in an index page.',
+    offset:
+      'Zero-based index offset. Requires limit. Use next_offset from the previous page with the same filters.',
+    occurrence:
+      'With an event read: which block of a repeated event name in its include, from 1, as list gives it.',
+    include:
+      'With an event read: the include list names the event under, for a name found in several includes.',
+    local_class:
+      "With a method read: the local or test class the method belongs to, as list names it; omit for the class's own methods.",
+    object_name: 'ABAP object name.',
+    function_group_name:
+      'Enclosing function group of a function module; without it, the group the repository search names.',
+    start_line:
+      "First line to read: with targets counted from the element (1 its first line); with read the include line, as list and the answer's first_line give it.",
+    end_line: 'Inclusive last line to read, in the numbering start_line uses.',
+
+    read_none: 'One unit by name; the types served have none.',
+    read_lead: 'One unit by name instead of targets:',
+    read_lines:
+      'With it start_line and end_line are include lines, as list gives them.',
+    read_of_group: 'its group with name the module',
+    read_group: 'with name the module',
+    name_bare: "With read: the unit's name.",
+    name_lead: 'With a read that names its unit',
+    name_units: {
+      method: 'a method',
+      event: 'an event',
+      form: 'a form',
+      module: 'a function module',
+    },
+    name_module:
+      ' (a function module read of a FUNCTION_MODULE: its object_name, the same name optional here)',
+    name_tail: ": the unit's name",
+    list_none: 'Unit names; the types served have none.',
+    list_lead: 'Unit names with their include and first and last line:',
+    targets:
+      "Element addresses, each the element's ADT type and name as the outline gives them, or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.",
+  },
+  HandlerUpdatePartial: {
+    part_diff:
+      'Hunk line 1 is first_line (e.g. @@ -1,3 +1,3 @@), not include numbering.',
+    include_diff: "Hunk line 1 is the include's first line.",
+
+    object_name: 'ABAP object name, as the part was read.',
+    function_group_name:
+      'Enclosing function group of a function module; without it, the group the repository search names.',
+    include:
+      "The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.",
+    source_hash:
+      'The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.',
+    version:
+      "The version the diff rests on: active (default), or inactive for one's own unactivated change.",
+    edits: 'The edits to apply, at least one, each to its own place.',
+    lock_handle:
+      "The handle of the lock held on the include's object: the class for any of its includes; the program, interface, include or function module for its own source; for an include of a function group the include, locked as FUNCTION_INCLUDE with its function_group_name.",
+    transport_request:
+      'Transport request number, not a task. Required for transportable packages.',
+  },
+  HandlerSystem: {
+    source_object_type:
+      'ADT object type: a code, or the main type before its slash.',
+    source_object_name: 'Name of the object.',
+    atc_objects:
+      'The objects to check. One run may cover several; each needs a name and a type.',
+    atc_object_name: 'Object name.',
+    atc_object_type:
+      'Object type. "package" checks everything inside the package. An include is checked as the object that owns it. "function_include" needs function_group; "class_include" needs include_kind, with name the class.',
+    atc_function_group:
+      'For type "function_include" only: the function group the include belongs to. Refused on any other type.',
+    atc_include_kind:
+      'For type "class_include" only: which include of the class named by name. Refused on any other type.',
+    check_variant:
+      "ATC check variant. Omitted, the system's own default variant is used.",
+    max_findings:
+      "Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.",
+    wait: 'Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.',
+
+    search_object_type:
+      "Optional: restrict the search to one type: a name of the system's object types list — a main type, an alias of one subtype or a group — or an ADT type code, which stands for the name that selects it, either case; or a name standing for a code, written in lower case, read as its code: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a search name or a code first, so VIEW is the dictionary views; it is a name only when it is neither (CLASS is class). A logical database's program (SAPDB<ldb>) is filed as LDBA, not PROG: search it with LDBA or untyped.",
+    where_used_type: {
+      lead: 'Type of the ABAP object: an ADT type code of the where-used scope (either case), or a name standing for one.',
+      rest: "A function module and a message (MSAG/NN) are named as object_name says. PROG/PX is a program's or a function group's text elements; container says which. A name is written in lower case: view is a CDS view (DDLS/DF). A value in upper case is a code, a main type or a search name of the system's object types list first, so VIEW is the dictionary views (VIEW/DV); it is a name only when it is none of these (CLASS is class). A main type, the part of a code before its slash, stands for its code when exactly one code of the scope has it. In upper case, a search name of the system's object types list stands for the code its list item has.",
+    },
+
+    object_name:
+      "Name of the ABAP object; a function module as 'GROUP|FM_NAME' or its name alone; a message as 'CLASS|NUMBER'",
+    object_type: 'Type of the ABAP object, as object_type takes it',
+    container:
+      'With object_type PROG/PX, required: whose text elements they are, program or function_group. Taken by PROG/PX alone.',
+    in_object_type: 'Its type as the where-used answer names it',
+    in_object_name: 'Its name',
+
+    action_words: {
+      search_source:
+        'search_source (ABAP source text in the objects named, a program with its includes, or in packages when its location is unknown)',
+      search_object: 'search_object (objects by name or mask)',
+      where_used: 'where_used (the objects that use an object)',
+      package_tree: 'package_tree (a package tree)',
+      transports: 'transports (transport requests)',
+      atc_run: 'atc_run (start an ATC run)',
+      atc_status: 'atc_status (the status of an ATC run)',
+      atc_findings: 'atc_findings (the findings of an ATC run)',
+      atc_results: 'atc_results (the stored ATC results)',
+      atc_result: 'atc_result (one stored ATC result)',
+      keyword_documentation:
+        'keyword_documentation (the ABAP keyword documentation)',
+    },
+    system_pairs: {
+      search_source:
+        'searches ABAP source for text in the objects named, a program with its includes, or in packages when its object is unknown',
+      search_object: 'finds repository objects by name',
+      where_used: 'finds where a repository object is used',
+      package_tree: 'reads a package with its subpackages and their objects',
+      transports: "reads a user's transports",
+      atc_run: 'runs ATC checks on objects and packages',
+      atc_status: 'reads the status of an ATC run',
+      atc_findings: "reads an ATC run's findings",
+      atc_results: 'reads the stored ATC results',
+      atc_result: 'reads one stored ATC result with its findings',
+      keyword_documentation: 'reads the ABAP keyword documentation',
+    },
+    by_action: {
+      query: {
+        search_source:
+          'primary substring to match (case-insensitive, ABAP CS).',
+        keyword_documentation:
+          'a word or phrase to search the documentation for; give query or topic, not both.',
+      },
+      topic: {
+        keyword_documentation:
+          'a topic name, as a documentation link of an earlier answer carries it (its object); give query or topic, not both.',
+      },
+      topic_version: {
+        keyword_documentation:
+          'the version that documentation link carries, sent as given; taken only with topic.',
+      },
+      language: {
+        keyword_documentation:
+          "the documentation's language, as a link carries it or as asked; without it, the system's default answers.",
+      },
+      query2: {
+        search_source:
+          'a second substring; when set, both query and query2 must appear on the same line.',
+      },
+      exclude: {
+        search_source:
+          'substrings; a line containing any of them is dropped. Absent, no line is dropped.',
+      },
+      packages: {
+        search_source:
+          'packages to scan (give this or source_objects), each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.',
+      },
+      include_subpackages: {
+        search_source: 'recurse into subpackages (default true).',
+        package_tree: 'expand subpackages recursively (default true).',
+      },
+      object_filter: {
+        search_source:
+          'glob applied to object names within each package (e.g. "Z*").',
+      },
+      object_types: {
+        search_source:
+          'object types to scan, by main type; PROG scans programs with their includes (default all of them).',
+      },
+      search_object_types: {
+        search_object:
+          'several types at once, each one object_type takes: one search per type, the objects found answered together; give this or object_type.',
+      },
+      source_objects: {
+        search_source:
+          'the objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its modules and includes; a class with its local includes; any other with its source. Each hit names its include or part. Not with include_subpackages, object_filter or object_types.',
+      },
+      exclude_comments: {
+        search_source:
+          "skip col-1 '*' and full-line '\"' comment lines (default false).",
+      },
+      max_hits_per_object: {
+        search_source: 'the most hits answered per object; absent, every hit.',
+      },
+      max_hits: {
+        search_source:
+          'the most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. Absent, every object is read and every hit answered.',
+      },
+      answer: {
+        search_source:
+          'what each hit is answered as: lines (the default at detail terse), snippets (the default at medium and full) or objects.',
+      },
+      version: {
+        search_source: 'the version every source is read at (default active).',
+      },
+      object_name: {
+        search_object: "object name or mask (e.g. 'MARA*').",
+        where_used:
+          "name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone, a message (MSAG/NN) as 'CLASS|NUMBER'; a use by a name held in a variable is not listed.",
+      },
+      container: {
+        where_used:
+          'with object_type PROG/PX, required: whose text elements they are, program or function_group; taken by PROG/PX alone.',
+      },
+      maxResults: {
+        search_object: 'most results to read; absent, SAP gives at most 200.',
+      },
+      objects: {
+        where_used:
+          'several objects, read together (give this or object_name and object_type); the type filters apply to every object.',
+      },
+      enable_all_types: {
+        where_used:
+          'true selects every object type of the where-used scope (default false, the SAP default scope).',
+      },
+      enable_only_types: {
+        where_used:
+          "the only ADT object types searched, codes of the object's where-used scope.",
+      },
+      disable_types: {
+        where_used: 'ADT object types removed from the scope.',
+      },
+      in_object: {
+        where_used:
+          'one object that uses it, as a where-used answer names it (type and name): the answer is then its usages only, each with its method or section and source line; once per using object whose code lines are wanted.',
+      },
+      object_identifiers: {
+        where_used:
+          'the usages whose source lines are wanted, each by its object_identifier as an answer at detail full gives it: only the lines are read, no list, a few per call (4 was fastest, measured); taken alone, not with an object, objects, in_object or a type filter.',
+      },
+      package_name: {
+        package_tree: 'package name (give this or package_names).',
+      },
+      package_names: {
+        package_tree:
+          'several package names, read together (give this or package_name).',
+      },
+      max_depth: {
+        package_tree: 'maximum depth of the walk; absent, every level.',
+      },
+      include_descriptions: {
+        package_tree:
+          "each object's description in the answer (default false).",
+      },
+      debug: {
+        package_tree:
+          'diagnostic metadata in the answer (counts, types, hierarchy; default false).',
+      },
+      user: {
+        transports:
+          "the SAP user id whose requests are listed (default the session's user).",
+      },
+      modifiable_only: {
+        transports: 'only modifiable (unreleased) requests (default true).',
+      },
+      run_id: {
+        atc_status: 'run id an ATC run that did not wait answered.',
+      },
+      worklist_id: {
+        atc_findings: 'worklist identifier an ATC run answered.',
+      },
+      created_by: {
+        atc_results: 'whose results: a user name, or * for every user.',
+      },
+      central_only: {
+        atc_results: 'true lists central results only.',
+      },
+      age_min: {
+        atc_results: 'youngest age to list, in days.',
+      },
+      age_max: {
+        atc_results: 'oldest age to list, in days.',
+      },
+      display_id: {
+        atc_result: 'display ID of a stored ATC result.',
+      },
+    },
+  },
+  HandlerActivate: {
+    parent: {
+      lead: 'The function group the object belongs to; its address is built from it.',
+      required: 'Required for',
+      include: 'a function include',
+      function_module: 'a function module',
+      and: ' and ',
+      module:
+        'A function module may leave it out: then the group the repository search names.',
+      texts:
+        'With PROG/PX, the function group whose text elements are activated.',
+    },
+
+    codeType: 'ADT object type code.',
+    object_name:
+      'Object name (single form). A function module is named GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.',
+    function_group_name:
+      "A function module's function group (single form, FUNCTION_MODULE).",
+    objects: 'The objects activated together (list form).',
+    name: 'Object name.',
+    uri: 'Optional ADT object URI.',
+    preaudit: 'Run pre-audit checks before activation.',
+
+    object_adt_type: 'ADT object type code of the object (single form).',
+    object_type: 'ABAP object type, in the single form.',
+  },
+  HandlerRepository: {
+    transaction_name: 'Name of the ABAP transaction.',
+    max_item_count:
+      'Most object types to read. Absent: SAP gives at most 100; the largest count it accepts is 2147483647.',
+    parent_type: 'Parent object type.',
+    parent_name: 'Parent object name. Give with parent_type, or use objects.',
+    with_short_descriptions:
+      "With detail medium or full: read each object's description from its metadata (default: true).",
+    structure_name: 'Structure name (or give structure_names).',
+    structure_names:
+      'Several structure names, read together (give this or structure_name).',
+    version:
+      '"active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.',
+    include_extensions:
+      'Also find extension (append) structures via where-used. Default true. Set false to skip the (slower) where-used lookups and return includes only.',
+    type_name: 'Name of the ABAP type.',
+    include_structure_fallback:
+      'When true (default), the name is also read as a DDIC structure; false leaves the structure read out.',
+  },
+  HandlerVersionHistory: {
+    object_name: 'Object name.',
+    function_group_name:
+      'Owning group of a function module. GROUP|MODULE in object_name also identifies it.',
+    content_uri:
+      "Content address from the object's version history on the connected system.",
+    content_uri_from:
+      "Content address of the OLD/base version from the object's version history on the connected system.",
+    content_uri_to:
+      "Content address of the NEW/compare version from the object's version history on the connected system.",
+  },
+  HandlerProfileView: {
+    name: 'Mode "raw": keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.',
+    limit:
+      'Mode "raw": most items of the view in one page, after the name filter; absent, every item.',
+    offset:
+      'Mode "raw": zero-based position of the page in the items kept. Requires limit. Use next_offset from the previous page with the same filters.',
+
+    trace_id_or_uri: 'Profiler trace id or URI.',
+    view: 'Profiler trace view kind.',
+    mode: '"raw" returns the parsed trace payload as-is (default). "analyze" returns a compact summary instead — totals plus the top-ranked entries — via the same trace view.',
+    top: 'Number of top-ranked rows to include when mode is "analyze"; absent, every row, ranked. Ignored for mode "raw".',
+    with_system_events: 'Include system events in analysis.',
+    id: 'Optional statement/access id.',
+    with_details: 'Include detailed payload.',
+    auto_drill_down_threshold: 'Auto drill-down threshold.',
+
+    pairs: {
+      read: 'reads a profiler trace view',
+      analyze: 'analyzes a profiler trace view',
+    },
+  },
+  HandlerUnitTestRun: {
+    target:
+      'What the run covers: an object (kind object, name, type) or a package (kind package, name, include_subpackages).',
+    kind: 'object: one object, named by name and type. package: one package, named by name.',
+    name: 'Name of the object or the package.',
+    type: "Run object type of the object (kind object; required there). FUNC runs the ABAP Unit tests of the module's whole function group.",
+    include_subpackages:
+      "Whether the run covers the package's subpackages too (kind package; required there).",
+
+    tests:
+      'Test classes to run, each named by its global class and its local test class (exactly one of tests and target).',
+    container_class: 'Productive class containing tests.',
+    test_class: 'Local/unit test class.',
+    runner:
+      'async (default): starts the run and returns its run_id, whose status and result are read by run_id; suited to long suites. sync (tests only): one request that runs every test class of each container_class and returns the finished result. A target run is async.',
+    title: 'Run title shown in ABAP Unit test logs; sent by the async runner.',
+    context: 'Run context label; sent by the async runner.',
+    scope: 'ABAP Unit test scope flags.',
+    own_tests: 'Include own tests.',
+    foreign_tests: 'Include foreign tests.',
+    add_foreign_tests_as_preview:
+      'Preview foreign tests without full inclusion.',
+    risk_level: 'Allowed risk levels.',
+    harmless: 'Allow harmless tests.',
+    dangerous: 'Allow dangerous tests.',
+    critical: 'Allow critical tests.',
+    duration: 'Allowed duration classes.',
+    short: 'Allow short tests.',
+    medium: 'Allow medium tests.',
+    long: 'Allow long tests.',
+  },
+  HandlerDebugBreakpoints: {
+    ...LINE,
+    exception_class: 'Stops where an exception of this class is raised.',
+    statement: 'Stops at every ABAP statement of this keyword.',
+    message: 'Stops where this message is sent: message class, number, type.',
+    condition:
+      'A line breakpoint only: stops only when this ABAP condition holds.',
+
+    state_handle:
+      "The handle of this server's debug state; every operation takes it.",
+    sync_scope:
+      'abap syncBreakpoints: full replaces every breakpoint of the set; partial replaces those of the objects in sync_objects and takes line breakpoints.',
+    sync_objects:
+      'abap syncBreakpoints with sync_scope partial: the ADT URIs of the objects whose breakpoints are replaced.',
+    breakpoint_id: 'abap deleteBreakpoint: the id SAP gave the breakpoint.',
+    variable_name: 'abap createWatchpoint: the variable watched.',
+    watchpoint_condition:
+      'abap createWatchpoint: the ABAP condition the watchpoint stops on.',
+    watchpoint_id: 'abap deleteWatchpoint: the id SAP gave the watchpoint.',
+    operation:
+      'The one request: abap setBreakpoints, syncBreakpoints, listBreakpoints, deleteBreakpoint, createWatchpoint, listWatchpoints or deleteWatchpoint; amdp syncBreakpoints.',
+    breakpoints:
+      'setBreakpoints and syncBreakpoints: abap a line, an exception class, an ABAP statement or a message, a line breakpoint may carry a condition; amdp object_name (the class) and line of each, an empty list clears them.',
+
+    pairs: {
+      setBreakpoints: 'sets the ABAP breakpoints of this debugging identity',
+      syncBreakpoints: 'syncs the ABAP or AMDP breakpoints',
+      listBreakpoints: 'lists the ABAP breakpoints placed',
+      deleteBreakpoint: 'deletes an ABAP breakpoint',
+      createWatchpoint: 'creates a watchpoint on a variable',
+      listWatchpoints: 'lists the watchpoints',
+      deleteWatchpoint: 'deletes a watchpoint',
+    },
+  },
+  HandlerDebugStep: {
+    ...LINE,
+    state_handle: STATE_HANDLE,
+    position: "abap setStackPosition: the frame's position in the stack.",
+    debuggee_id: 'amdp: the debuggee id of the break event.',
+    operation:
+      'The one request: abap stepInto, stepOver, stepReturn, stepContinue, stepRunToLine, stepJumpToLine or setStackPosition; amdp stepOver or stepContinue.',
+
+    pairs: {
+      stepInto: 'steps into the call where the debuggee stands',
+      stepOver: 'steps over a statement',
+      stepReturn: 'steps out of the current call',
+      stepContinue: 'continues to the next stop',
+      stepRunToLine: 'runs to a source position',
+      stepJumpToLine: 'jumps to a source position',
+      setStackPosition: 'sets the stack frame whose variables are read',
+    },
+  },
+  HandlerDebugMaintain: {
+    state_handle: STATE_HANDLE,
+    names: 'abap getVariables: the variables read.',
+    parents:
+      'abap getChildVariables: the ids whose members are read; @ROOT, the scopes, when omitted.',
+    value: 'abap setVariableValue: the new value.',
+    debuggee_id: 'amdp getDataPreview: the debuggee id of the break event.',
+    query:
+      'amdp getDataPreview: a SELECT over the table variable; every column when omitted.',
+    row_number:
+      'amdp getDataPreview: how many rows SAP answers, at least 1; SAP requires it.',
+    operation:
+      'What the call does: abap getStack (the stack), getVariables (variables by name), getChildVariables (child variables), getMemorySizes (memory sizes), createMemorySnapshot (a snapshot) or setVariableValue (set a value); amdp getDataPreview (the data preview of a table variable).',
+    variable_name:
+      'abap setVariableValue: the variable set. amdp getDataPreview: the table variable read.',
+
+    pairs: {
+      getStack: "gets the debuggee's call stack",
+      getVariables: 'gets variables by name',
+      getChildVariables: "gets a variable's members",
+      getMemorySizes: "gets the debuggee's memory sizes",
+      createMemorySnapshot: 'creates a memory snapshot',
+      setVariableValue: "sets a variable's value",
+      getDataPreview: "gets an AMDP table variable's records",
+    },
+  },
+  HandlerDebugSession: {
+    system_debugging:
+      'Steps into system programs and stops at breakpoints there.',
+    update_debugging: 'Debugs update tasks.',
+    create_exception_object:
+      'Creates the exception object even where a CATCH does not ask for it.',
+    background_rfc: 'Debugs background RFC calls.',
+    shared_object_debugging: 'Debugs shared objects.',
+
+    hold_seconds:
+      'abap listen: how long SAP holds the listen, in seconds; SAP answers at a catch or when the hold ends. Start the code to catch by a call of its own while the listen holds.',
+    settings:
+      'abap setDebuggerSettings: the settings sent; a field left out keeps its value.',
+    state_handle:
+      "The handle of this server's debug state; every operation takes it.",
+    operation:
+      'The one request: abap checkListener, listen, stopListener, attach, detachDebugger, terminateDebuggee, terminateDebugger or setDebuggerSettings; amdp start, getEvents, stop or deleteDebuggee. end, for either kind, logs off the debug state.',
+    take_over:
+      'abap listen: true displaces another debugger listening for the same user; false, or omitted, answers its 409. amdp start: true ends an AMDP session of this user left behind.',
+    debuggee_id:
+      'abap attach: the debuggee_id listen answered. amdp deleteDebuggee: the debuggee id of a break event.',
+    server:
+      "abap attach: the debuggee's application server, as listen answered it.",
+
+    pairs: {
+      checkListener:
+        "checks whether another debugger holds this identity's debugging",
+      listen: 'listens for an ABAP debuggee',
+      stopListener: 'stops the ABAP listener',
+      attach: 'attaches an ABAP debuggee',
+      detachDebugger: 'detaches the debugger from the debuggee',
+      terminateDebuggee: 'terminates the ABAP debuggee',
+      terminateDebugger: 'terminates the debugger',
+      setDebuggerSettings: 'sets the debugger settings',
+      start: 'starts an AMDP debug session',
+      getEvents: "gets the AMDP session's events",
+      stop: 'stops the AMDP debug session',
+      deleteDebuggee: 'deletes an AMDP debuggee',
+      end: 'ends the debug state',
+    },
+  },
+  HandlerAbapGit: {
+    object_wbkey: "The object's workbench key.",
+    object_version: "The object's version.",
+    object_uri: "The object's ADT URI.",
+    object_type: "The object's ADT type.",
+    object_name: "The object's name.",
+    object_package_name: "The object's package.",
+    object_files: 'The files of the object to commit.',
+    file_name: 'The file name.',
+    file_path: 'The file path.',
+    file_local_state: "The file's local state.",
+    file_remote_state: "The file's remote state.",
+    person_name: 'The name.',
+    person_email: 'The e-mail address.',
+    overwrite_type: "The object's type, as modified_objects answers it.",
+    overwrite_name: "The object's name, as modified_objects answers it.",
+
+    action_words_write: {
+      link: 'link (link a package to a remote repository)',
+      unlink: "unlink (end a repository's binding to its package)",
+      pull: 'pull (import the remote branch)',
+      push: 'push (commit and push chosen objects)',
+      switch_branch: "switch_branch (switch or create the repository's branch)",
+      branch_info:
+        'branch_info (one remote branch for a package, SAP links and unlinks to answer it)',
+    },
+    write_pairs: {
+      link: 'links a package to a remote repository',
+      unlink: 'unlinks a repository from its package',
+      pull: 'pulls a repository',
+      push: 'pushes a commit to a remote branch',
+      switch_branch: "switches a repository's branch",
+      branch_info: "reads a remote branch's information",
+    },
+    by_action: {
+      repository_key: {
+        unlink: 'required, the repository.',
+        pull: 'required, the repository.',
+        push: 'required, the repository.',
+        switch_branch: 'required, the repository.',
+      },
+      package_name: {
+        link: 'required, the package linked.',
+        branch_info: 'required, the package SAP links to answer.',
+      },
+      url: {
+        link: 'required, the remote repository URL over HTTPS.',
+        branch_info: 'required, the remote repository URL over HTTPS.',
+      },
+      branch: {
+        link: 'required, the branch linked.',
+        switch_branch: 'required, the branch switched to.',
+        branch_info: 'required, the branch read.',
+      },
+      transport_request: {
+        link: 'the transport request that records the objects written.',
+        pull: 'the transport request that records the objects written.',
+      },
+      objects: {
+        push: 'required, the objects and files to commit, as staging with detail "medium" answers them.',
+      },
+      comment: {
+        push: 'required, the commit message.',
+      },
+      author: {
+        push: 'required, the commit author: name and email.',
+      },
+      committer: {
+        push: 'required, the committer: name and email.',
+      },
+      create: {
+        switch_branch:
+          'required, true creates the branch in the remote when it does not exist.',
+      },
+
+      folder_logic: {
+        link: 'cloud: how folders map to subpackages.',
+      },
+      overwrite: {
+        pull: 'cloud: the objects of modified_objects to overwrite with their remote version, each once, by type and name; a name the list holds under two types is refused, within one list or across both: SAP matches by name within each list, so a collision inside one list could take an object not named. SAP selects by name when its job runs, against the list as it stands then: of the objects outside the selection, the remote-only adds and updates are imported, and every other one (changes in the system, remote deletions, objects of other packages) keeps its system state; SAP leaves a package warning with action 5 (delete and re-create) out of every pull. Without it the job takes every other listed object.',
+      },
+    },
+  },
+  HandlerScriptRun: {
+    ...SCRIPT,
+    wait: "Absent or true: the call waits and answers once the run ended, with the run as it ended (its state, result or error, calls and log); the client's per-tool time limit bounds that wait, and a call cut by it stops its run. false: the call answers as soon as the run started, with its handle; the run goes on, and its handle reads it.",
+  },
+  HandlerScriptRuns: {
+    ...SCRIPT,
+    runs: 'The programs to run, at least one, each with script or script_uri and args; the result lists their runs in this order.',
+  },
+  HandlerScriptStop: {
+    handle: 'The handle a script run was started with.',
+  },
+  HandlerScriptGet: {
+    handle:
+      "The handle a script run was started with; without it, this session's script runs are listed.",
+  },
+
+  HandlerBackgroundRunDiscard: {
+    run_handle: 'The run_handle a background run answered at its start.',
+  },
+  HandlerBackgroundRunGet: {
+    run_handle: 'The run_handle a background run answered at its start.',
+  },
+  HandlerBatch: {
+    number:
+      'answers only: one batch number to read (an integer of at least 1); give this or numbers, not both.',
+    numbers:
+      'answers only: several batch numbers to read, answered in the order given; give this or number, not both.',
+
+    pairs: {
+      begin: 'begins recording the calls of the tools that allow it',
+      end: 'ends the recording and sends the recorded calls to SAP together',
+      answers: "reads each recorded call's answer by its number",
+    },
+
+    action_words: {
+      begin: 'begin: switch into batch mode',
+      end: 'end: send the recorded calls and leave batch mode',
+      answers:
+        "answers: read the last batch's answers by number (with number or numbers)",
+    },
+  },
+  HandlerGet: {
+    package_name: 'Package name.',
+    package_names:
+      "Several package names (part contents), read together, as GetPackageContents answers them: at detail terse each package's rows under its '# asked' line, else one entry per package, in the order given.",
+    max_results:
+      'Accepted for compatibility (part contents): every member is answered.',
+    include_descriptions:
+      "Include each member's description (part contents). The walk's levels are then read as single requests, several at a time, rather than in ADT batch envelopes.",
+    class_name: 'Class name.',
+    interface_name: 'Interface name.',
+    program_name: 'Program name.',
+    program:
+      'Main program for INCLUDE enhancement bindings; omit to use the context SAP provides.',
+    include_name: 'Include name.',
+    enhancement_name:
+      'Name of the enhancement implementation: a source code plug-in (source, metadata) or a BAdI implementation (metadata).',
+    enhancement_spot:
+      'Name of the enhancement spot. The classes that implement its BAdI are among the users of the interface of the BAdI.',
+    text_object:
+      'Text object (TDOBJECT) of a long text, such as VBBK; the other text types set their own.',
+    text_name:
+      'Text name (TDNAME) of a SAPscript text, or a pattern with * for any characters.',
+    text_id:
+      "Text ID (TDID): DEF a form's definition, TXT its texts, ST a standard text. Not given: every ID.",
+    text_language:
+      "SAP's one-character language key (TDSPRAS) as stored. Not given: every language.",
+    log_number: 'Log number of an application log (LOGNUMBER).',
+    log_object: 'Log object (SLG0), or a pattern with * for any characters.',
+    log_subobject: 'Log subobject, or a pattern with *.',
+    log_external_id: "A log's external ID (EXTNUMBER), or a pattern with *.",
+    log_program: 'Program that wrote the log (ALPROG), or a pattern with *.',
+    log_transaction:
+      'Transaction code of the log (ALTCODE), or a pattern with *.',
+    log_user: 'User who wrote the log (ALUSER), or a pattern with *.',
+    log_date_from: 'Logs written on or after this date (ALDATE), YYYYMMDD.',
+    log_date_to: 'Logs written on or before this date (ALDATE), YYYYMMDD.',
+    log_language:
+      "SAP's one-character language key of the message texts (T100). Not given: no texts.",
+    log_messages:
+      'Default true: each log with its messages. false: the headers alone.',
+    variant_name:
+      'Variant name, or a pattern with *. Not given: every variant.',
+    variant_language:
+      "SAP's one-character language key of the variant texts (VARIT). Not given: no texts.",
+    variant_values:
+      'Default true: each variant with its values. false: the headers alone.',
+    type_group_name: 'Type group name, up to 5 characters.',
+    adobe_form_name: 'Adobe form name, up to 30 characters.',
+    domain_name: 'Domain name.',
+    data_element_name: 'Data element name.',
+    table_name: 'Table name.',
+    structure_name: 'Structure name.',
+    table_type_name: 'Table type name.',
+    ddl_name: 'DDL source name.',
+    function_module_name:
+      'Function module name: GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.',
+    function_group_name: 'Function group name.',
+    behavior_definition_name: 'Behavior definition name.',
+    behavior_implementation_name: 'Behavior implementation name.',
+    metadata_extension_name: 'Metadata extension name.',
+    service_definition_name: 'Service definition name.',
+    service_binding_name: 'Service binding name.',
+    transport_number:
+      'Transport request or task number (TRANSPORT). A request lists the entries of all its tasks; a task lists its own. With part metadata: the request or task itself.',
+    with_long_polling:
+      'With part activation_status: when true, the status read is held by SAP until the activation run ends, and answers its final status.',
+    response_format: 'Response format for SERVICE_BINDING reads.',
+    object_adt_type:
+      'ADT type code of the object (object_structure) or of the parent node (node_structure).',
+    object_name:
+      'Object name (object_structure) or parent name (node_structure); with object_type, the object read, in place of its own name argument (package_name, class_name, …): one of the two, or both naming the same object.',
+    node_id: 'Node id to expand (node_structure); the root when absent.',
+    with_short_descriptions: 'Include short descriptions (node_structure).',
+    object_search_pattern: 'Object name pattern (virtual_folders).',
+    preselection: 'Facet preselections (virtual_folders).',
+    facet: 'Facet name.',
+    values: 'Facet values.',
+    facet_order: 'Facet order (virtual_folders).',
+    with_versions: 'Include versions (virtual_folders).',
+    ignore_short_descriptions:
+      'Leave out short descriptions (virtual_folders).',
+    part_allowed:
+      'The part served for an explicitly allowed object type or ADT code.',
+    include:
+      'Include of a CLASS to read in place of its main source, with part source or size: definitions (local definitions), implementations (local types and implementations), macros, testclasses (local test classes). start_line and end_line then count in that include.',
+    objects:
+      'Enhancement hosts (part enhancements), used instead of a single object.',
+    include_nested:
+      'With part enhancements, also read nested program or function group includes. Those of function modules are left out: read each by the name of its include: L, the name of the group, U and the number of the module.',
+    max_includes:
+      'With include_nested true, the number of nested includes to read. Use 0 to read none.',
+    detailed:
+      'With part enhancements, select full detail when detail is omitted.',
+
+    coded_part_words:
+      'object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions)',
+    folder_part_words:
+      'virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions).',
+
+    text_parts:
+      'The text elements parts to read: symbols, selections, headings',
+    text_parts_class: '; a class has symbols only',
+    text_parts_default: '. Default: every part of the object.',
+    text_parts_language:
+      " A program's text elements are read in its original language.",
+    function_group_of_module:
+      "For a function module, its group, beside the module's name.",
+    run_id_lead: 'Run id:',
+    run_id_unit: ' a unit test run or',
+    run_id_activation:
+      ' an activation run (parts activation_status, activation_results).',
+    named_parts: {
+      source: 'source (the source alone)',
+      metadata: 'metadata (the ADT metadata document alone)',
+      urls: 'urls (the service and preview URLs)',
+      contents: 'contents (the objects a package holds)',
+      fields:
+        'fields (the full field list of a table or structure, includes and appends resolved, one call)',
+      layout: 'layout (the XDP of an Adobe form, null when it has none)',
+      schema: 'schema (the XSD of the data provider of an Adobe form)',
+    },
+    part_lead: 'The part to read:',
+    part_each:
+      '; each object type answers the parts it has, and a part outside them is answered with the list of its parts.',
+    part_coded: 'Three parts read the repository by ADT address:',
+    part_folder: 'One part reads the repository by ADT address:',
+    part_activation:
+      'Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced).',
+    part_size:
+      'Size returns the source address, bytes, lines, source_hash and etag without its text.',
+    part_absent_sourceless:
+      'Absent: the object itself — its source, or its metadata for a type with no source.',
+    part_absent_source: 'Absent: the object itself — its source.',
+    part_action_log:
+      'action_log: the events of a request or task, its objects added and taken out among them.',
+    part_enhancements:
+      'enhancements: active plug-in bindings; supports multiple hosts and nested includes.',
+    part_enhancements_class:
+      ' A class enhancement (ENHO/XH) is not listed: it is among the users of the class.',
+    part_main_programs: "main_programs: the include's main programs.",
+    part_draft:
+      'draft: whether each part of the object holds an unactivated change, and whose.',
+  },
+  HandlerDelete: {
+    package_name: 'ABAP package name.',
+    class_name: 'ABAP class name.',
+    program_name: 'ABAP program name.',
+    domain_name: 'ABAP domain name.',
+    function_module_name: 'ABAP function module name.',
+    function_group_name: 'ABAP function group name.',
+    ddl_name: 'DDL source name (CDS view, AMDP table function, etc.).',
+    transport_request:
+      'Transport request id, sent with the deletion (or the include write).',
+    table_name: 'Table name.',
+    structure_name: 'Structure name.',
+    data_element_name: 'Data element name.',
+    interface_name: 'Interface name.',
+    include_name: 'Include name.',
+    type_group_name: 'Type group name, up to 5 characters.',
+    adobe_form_name: 'Adobe form name, up to 30 characters.',
+    table_type_name: 'Table type name.',
+    service_definition_name: 'Service definition name.',
+    service_binding_name: 'Service binding name.',
+    behavior_definition_name: 'Behavior definition name.',
+    behavior_implementation_name: 'Behavior implementation name.',
+    metadata_extension_name: 'Metadata extension name.',
+
+    lock_handle_include:
+      'The lock handle of the class, for a class include or a unit test: the include is written empty under it.',
+    lock_handle_type_group:
+      ' The lock handle of the type group (TYPE_GROUP): it is deleted under it.',
+    lock_handle_form:
+      ' The lock handle of the Adobe form (ADOBE_FORM): it is deleted under it.',
+  },
+  HandlerUnitTestStatus: {
+    run_id: 'Unit test run id.',
+    with_long_polling: 'Use long polling while waiting for completion.',
+  },
+  HandlerUnitTestResult: {
+    run_id: 'Unit test run id.',
+    with_navigation_uris: 'Include ADT navigation URIs in the result payload.',
+    format: 'Result format.',
+  },
+  HandlerProfileSchedule: {
+    description: 'Profiler trace description.',
+    all_procedural_units: 'Trace all procedural units.',
+    all_misc_abap_statements: 'Trace miscellaneous ABAP statements.',
+    all_internal_table_events: 'Trace internal table events.',
+    all_dynpro_events: 'Trace dynpro events.',
+    aggregate: 'Aggregate profiling data.',
+    explicit_on_off: 'Use explicit on/off trace sections.',
+    with_rfc_tracing: 'Enable RFC tracing.',
+    all_system_kernel_events: 'Trace system kernel events.',
+    sql_trace: 'Enable SQL trace.',
+    all_db_events: 'Trace all DB events.',
+    max_size_for_trace_file: 'Maximum trace file size.',
+    amdp_trace: 'Enable AMDP tracing.',
+    max_time_for_tracing: 'Maximum tracing time.',
+  },
+  HandlerProfileRun: {
+    class_name: 'Class to run.',
+    program_name: 'Program to run.',
+    profiler_id:
+      'The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.',
+    target_type: 'Run target kind.',
+
+    pairs: {
+      class: 'runs an ABAP class',
+      program: 'runs an ABAP report',
+    },
+  },
+  HandlerFeed: {
+    feed_type:
+      'Which runtime feed to list. Default "dumps" (ABAP short dumps). "system_messages" and "gateway_errors" read the other two ADT runtime feeds through the same call.',
+    user: 'Entries of this user.',
+    runtime_error: 'Dumps whose runtime error contains this text, in any case.',
+    exception: 'Dumps whose exception class contains this text, in any case.',
+    object_name:
+      'Dumps whose terminated object name contains this text, in any case.',
+    package: 'Dumps whose object package contains this text, in any case.',
+    component:
+      'Dumps whose application component contains this text, in any case.',
+    service:
+      'Gateway errors of this service (its technical name), exact match. Gateway errors only.',
+    top: 'Entries the page holds, 1 to 100 (SAP answers 100 when top is absent).',
+    from: 'Start of time range (YYYYMMDDHHMMSS, UTC). The gateway_errors feed ignores it and serves only its newest errors: where they do not reach from, the errors are read from the log tables /IWFND/SU_ERRLOG and /IWBEP/SU_ERRLOG when the table lists allow them (# route sql), else the answer says first it is partial (# partial).',
+    to: "End of time range (YYYYMMDDHHMMSS), inclusive: the page holds the entries up to that second; a previous answer's next_to is the next page's to, and that page starts at the boundary second, inclusive.",
+    link: "The link of a dump or Gateway error, as a feed page gives it: a dump's dump_id or URI, or a Gateway error's link. Or give opid with detail_kind (at detail full).",
+    opid: "A Gateway error's opid, as a feed page gives it: with detail_kind, that error's detail.",
+    detail_kind:
+      "The Gateway error's detail_kind, as a feed page gives it. Required with opid.",
+    dump_view:
+      'For a dump: "summary" — runtime error, exception, terminated program, time, user and termination position; "default" (default) — that summary and the parsed dump; "formatted" — the dump as formatted text: without dump_sections the summary and the index of its sections, with dump_sections those sections.',
+    dump_sections:
+      'With dump_view "formatted": the sections to read — their indexes, as the formatted view without dump_sections numbers them — or "all" for the whole text (it runs to hundreds of kilobytes).',
+
+    feed_action_words: {
+      list: 'list (one page of a feed)',
+      view: 'view (one dump or Gateway error, by its link)',
+    },
+    feed_pairs: {
+      list: 'lists one page of the dumps, system messages or SAP Gateway errors, newest first',
+      view: 'reads one dump or Gateway error by its link from a feed page',
+    },
+  },
+  HandlerServiceBindingListTypes: {
+    response_format: 'Response format for protocol types list.',
+  },
+  HandlerServiceBindingValidate: {
+    service_binding_name: 'Service binding name to validate.',
+    service_definition_name: 'Service definition name to pair with binding.',
+    service_binding_version: 'Service binding version.',
+    package_name: "The binding's package, which the validation checks.",
+    description: 'Binding description.',
+  },
+  HandlerTransport: {
+    object_name: 'Object name.',
+    object_type:
+      'Object-directory type (the type of its object directory entry), not an ADT type code.',
+    position:
+      "Position of the object's entry in the source task's object list, as HandlerGet with object_type TRANSPORT and the task as transport_number lists it.",
+    pgmid: "Program id. Defaults to R3TR, a workbench object's.",
+
+    transport_action_words: {
+      create_request:
+        'create_request (a transport request with its first task)',
+      create_task: 'create_task (one more task under a request)',
+      add_object: 'add_object (record an existing object on a task)',
+      remove_object: "remove_object (take an object's entry off a task)",
+      move_objects: 'move_objects (entries from one task to another)',
+      sort_and_compress:
+        "sort_and_compress (sort a task's entries and merge its duplicates)",
+    },
+    task_type_words:
+      "the task's type: S Development/Correction (default), R Repair, X Unclassified, which takes no objects on premise.",
+    object_name_words: 'required, object name.',
+    object_type_words:
+      'required, object-directory type (the type of its object directory entry), not an ADT type code.',
+    pgmid_words: "program id; default R3TR, a workbench object's.",
+    transport_pairs: {
+      create_request:
+        'creates a workbench or customizing transport with its first task, of the type asked',
+      create_task:
+        'creates a task of the type asked under an existing transport, owned by the SAP user named',
+      add_object:
+        "adds an existing ABAP object to a transport task, so it travels with the task's transport",
+      remove_object:
+        "removes a named object from a transport task, at its position among the task's objects",
+      move_objects:
+        'moves objects from one transport task to another, each at its position in the task it leaves',
+      sort_and_compress:
+        'sorts the objects of a transport task and merges its duplicates',
+    },
+    by_action: {
+      description: {
+        create_request: 'required, its description.',
+      },
+      transport_type: {
+        create_request: 'workbench (default) or customizing.',
+      },
+      target_system: {
+        create_request: 'target system id.',
+      },
+      owner: {
+        create_request: 'its owner, an SAP user id; default the current user.',
+      },
+      transport_number: {
+        create_task:
+          'required, number of the request it is created under, never of a task.',
+        add_object: 'required, number of the task.',
+        remove_object: 'required, number of the task.',
+        move_objects: 'required, number of the task that holds the entries.',
+        sort_and_compress: 'required, number of the task.',
+      },
+      target_user: {
+        create_task: 'required, its owner, an SAP user id; none is assumed.',
+      },
+      position: {
+        remove_object:
+          "required, position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the same transport_number lists it. SAP accepts a removal whose object and position match no entry and removes nothing: the task's objects read afterwards show the result.",
+      },
+      target_number: {
+        move_objects: 'required, number of the task the entries move to.',
+      },
+      objects: {
+        move_objects:
+          'required, the entries to move, at least one — each with object_name, object_type, position (in the source task) and an optional pgmid.',
+      },
+    },
+  },
+  HandlerValidate: {
+    object_name:
+      'Required object name; a function module is named GROUP|MODULE.',
+    package_name:
+      'Package of the object to validate; object_type says which types require it.',
+    super_package: 'Super package of the package to validate (PACKAGE).',
+    superclass: 'Superclass of the class to validate (CLASS).',
+    description:
+      'Object description used during validation; object_type says which types require it.',
+    behavior_definition:
+      'Behavior definition the behavior implementation is for (BEHAVIOR_IMPLEMENTATION).',
+    root_entity:
+      'CDS root entity of the behavior definition to validate. Required for BEHAVIOR_DEFINITION.',
+    implementation_type:
+      'Implementation type of the behavior definition to validate (Managed, Unmanaged, Abstract or Projection). Required for BEHAVIOR_DEFINITION.',
+    service_definition_name:
+      'Required when object_type=SERVICE_BINDING. Service definition paired with the binding.',
+    service_binding_version:
+      'Optional service binding version for SERVICE_BINDING.',
+
+    object_name_service_binding:
+      ' For SERVICE_BINDING, the service binding name.',
+  },
+  HandlerLock: {
+    action:
+      'lock (default): lock the object for editing; unlock: release the lock lock_handle names.',
+    lock_handle: 'unlock: the lock handle the lock gave.',
+    super_package:
+      "PACKAGE: accepted for compatibility; the lock uses the package's name.",
+    function_group_name:
+      'FUNCTION_INCLUDE: the function group of the include. Required with it.',
+    object_name:
+      'Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names; a function include by the include alone, its function group in function_group_name.',
+    lock_action: 'lock (default): lock the object for editing.',
+    unlock_action: 'unlock: release the lock lock_handle names.',
+
+    pool: 'A behavior implementation is locked by the lock of its class.',
+  },
+  HandlerCheckRun: {
+    version: 'Version to syntax-check.',
+    source_code:
+      'Source to check instead of the saved one; nothing is saved; object_type says which types take it.',
+  },
+  HandlerGetData: {
+    max_rows:
+      'Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.',
+    sql_query:
+      'ABAP SQL SELECT naming the columns, conditions and order to read.',
+    sql_only_query: 'ABAP SQL SELECT to read.',
+  },
+  HandlerDebugBatch: {
+    number: 'answers: one batch number to read, at least 1.',
+    numbers:
+      'answers: several batch numbers to read, each at least 1, answered in the order given.',
+
+    pairs: {
+      begin: 'begins recording the debugger calls at a stopped debuggee',
+      end: 'ends the recording and sends the recorded debugger calls together',
+      answers: "reads each recorded debugger call's outcome by its number",
+    },
+
+    action_words: {
+      begin:
+        'begin starts the debugger batch on the stopped ABAP debuggee or at the AMDP break',
+      end: 'end sends the recorded calls and ends it',
+      answers:
+        "answers reads the last batch's answers by number, with number or numbers",
+    },
+  },
+  debug: {
+    kind: 'abap works with the ABAP debugger; amdp with the AMDP debugger of SQLScript methods.',
+    request_user:
+      'abap, user mode: the SAP user whose requests the breakpoints and the listener catch; the connected SAP user when omitted. The first abap call of a debug state fixes it.',
+    debugging_mode:
+      "abap: user (when omitted) catches every request of the request user; terminal catches the requests that carry this debug state's terminal_id and ide_id. The first abap call of a debug state fixes it.",
+
+    state_handle_lead: "The handle of this server's debug state.",
+    state_handle_tail:
+      'open the debug state when it is omitted and answer its handle; every other operation takes it.',
+  },
+  HandlerLeftoverSessionLogoff: {
+    handle: 'The handle of a leftover session, as the list answers it.',
+  },
+
+  HandlerAbapGitGet: {
+    action_words_get: {
+      repos: 'repos (the linked repositories)',
+      external_repo: 'external_repo (what a remote repository offers)',
+      modified_objects: 'modified_objects (what a pull would change)',
+      staging: 'staging (what changed)',
+      checks: "checks (the repository's connection to its remote)",
+      file: 'file (one file of the repository)',
+      error_log: "error_log (a run's log)",
+    },
+    get_pairs: {
+      repos: 'reads the linked abapGit repositories',
+      external_repo: 'checks a remote repository',
+      modified_objects: 'reads what a pull would change',
+      staging: "reads a repository's staging",
+      checks: "checks a repository's connection to its remote",
+      file: 'reads a repository file',
+      error_log: "reads a run's error log",
+    },
+    by_action: {
+      repository_key: {
+        repos: 'only the repository with this key.',
+        modified_objects: 'required, the repository.',
+        staging: 'required, the repository.',
+        checks: 'required, the repository.',
+        file: 'required, the repository.',
+        error_log: 'required, the repository.',
+      },
+      package_name: {
+        repos: 'only the repository linked to this package.',
+      },
+      url: {
+        external_repo:
+          'required, the remote repository URL over HTTPS, without a user, a password, a query or a fragment.',
+      },
+      filename: {
+        file: 'required, the file name.',
+      },
+      version: {
+        file: "required, local (the system's) or remote (the remote branch's).",
+      },
+
+      app_log_key: {
+        error_log:
+          "required, the run log key the repository list answers for the repository's last run.",
+      },
+    },
+  },
+
+  HandlerRepositoryActions: {
+    targets: {
+      inactive_objects: {
+        purpose: 'List the system’s inactive repository objects.',
+      },
+      transaction: {
+        purpose: 'Read the properties of a transaction code (TCODE).',
+        requires: 'Give transaction_name.',
+      },
+      adt_types: {
+        purpose: 'Discover ADT repository type codes.',
+      },
+      describe: {
+        purpose: 'Describe repository objects by their known names.',
+        requires: 'Give objects, each with name and optional type.',
+      },
+      object_list: {
+        purpose: 'List every object inside a program, class or function group.',
+        requires:
+          'Give parent_type and parent_name, or objects with those fields.',
+      },
+      structures: {
+        purpose: 'Find which DDIC structures are nested or appended.',
+        requires: 'Give structure_name or structure_names.',
+      },
+      type_info: {
+        purpose: 'Look up a type when the DDIC kind is unknown.',
+        requires: 'Give type_name.',
+      },
+    },
+    entries_with: 'entries with',
+    statement:
+      'Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects and DDIC types.',
+  },
+  HandlerVersionHistoryActions: {
+    targets: {
+      list: {
+        purpose: 'List an object’s historical versions.',
+        requires: 'Give object_type and object_name.',
+      },
+      source: {
+        purpose: 'Read one historical version by its content URI.',
+        requires: 'Give object_type and content_uri.',
+      },
+      diff: {
+        purpose: 'Compare two historical versions by their content URIs.',
+        requires: 'Give object_type, content_uri_from and content_uri_to.',
+      },
+    },
+    kind: 'Repository kind.',
+    kind_enhancement: 'The list reads an enhancement as a source code plug-in.',
+    kind_class_includes:
+      'Read the versions of class-enhancement includes as include.',
+    kind_includes: 'Read enhancement versions listed by include as include.',
+    kind_content: 'For content reads, use the kind named in the list.',
+    statement:
+      'Lists an object’s historical versions, reads one version or compares two versions.',
+  },
+
+  HandlerSession: {
+    pairs: {
+      open: 'opens a long session on this server',
+      close: 'closes a long session',
+    },
+    action_words: {
+      open: 'open: open a long session and answer its state_handle.',
+      close:
+        'close: close the long session the state_handle names (its script runs stopped); refused while it holds a lock, which is released first.',
+    },
+  },
+};
+
+/**
+ * The purposes of the compact tools that once took a full tool's: one
+ * sentence of the function each, as `purpose` mints it.
+ */
+export const PURPOSE_TEXTS = {
+  HandlerUnitTestRun:
+    "Runs the ABAP Unit tests of chosen test classes, of a repository object or of a package, giving the run's id at once or the finished result of the test classes.",
+  HandlerUnitTestResult: 'Reads the result of an ABAP Unit test run by its id.',
+  HandlerCdsUnitTestResult:
+    'Reads the result of a CDS unit test run by its id.',
+  HandlerScriptRun:
+    "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available.",
+  HandlerScriptRuns:
+    'Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended.',
+  HandlerScriptStop:
+    "Stops one of this session's script runs by its handle, or discards a script run that has ended.",
+  HandlerScriptGet:
+    "Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs.",
+  HandlerBackgroundRunGet:
+    "Reads one of this session's background runs by its run handle, with the answer of a run that has ended.",
+  HandlerBackgroundRunList:
+    "Lists this session's background runs, running, finished and cancelled.",
+  HandlerBackgroundRunDiscard:
+    "Discards a background run by its run handle: a running read is cancelled and its session logged off, an ended run's answer deleted.",
+  HandlerLeftoverSessionList:
+    "Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks.",
+  HandlerLeftoverSessionLogoff:
+    'Logs off a leftover SAP session by its handle, releasing every lock it holds and deleting its record.',
+  HandlerServiceBindingListTypes:
+    'Lists the service binding types the system offers, such as OData V2 and OData V4, in the format asked.',
+  HandlerServiceBindingValidate:
+    "Validates a new OData service binding for a service definition, in the package and version given, by SAP's transport check of its name and package.",
+  HandlerUnitTestStatus: 'Reads the status of an ABAP Unit test run by its id.',
+  HandlerCdsUnitTestStatus:
+    'Reads the status of a CDS unit test run by its id.',
+  HandlerProfileList: 'Lists the ABAP profiler traces recorded in the system.',
+  HandlerProfileSchedule:
+    'Schedules an ABAP profiler trace for a later profiled run of a class or a report, with the parameters given.',
+};
+
+/**
+ * The purposes of the tools that route on `object_type`: what the tool does
+ * to a repository object, never which types it takes — the types are the
+ * schema's enum. A member whose call does something other than its verb
+ * says so in `OBJECT_TYPE_TEXTS`.
+ */
+export const ROUTED_PURPOSE_TEXTS = {
+  HandlerCreate: 'Creates a repository object of the type object_type names.',
+  HandlerGet:
+    'reads a repository object of the type object_type names, or the part of it asked',
+  HandlerGetDraft:
+    'reads whether a repository object holds an unactivated change, and whose',
+  HandlerGetStructure: "reads a repository object's tree",
+  HandlerGetNode: 'reads a repository browser node',
+  HandlerGetFolders: 'reads virtual folders',
+  HandlerGetActivationStatus: "reads an activation run's status",
+  HandlerGetActivationResults: "reads an activation run's results",
+  HandlerGetBindings:
+    'reads the active enhancement bindings of a repository object',
+  HandlerGetPartial:
+    'Reads the structure of a source object, chosen elements of it, or a chosen range of it.',
+  HandlerUpdate: 'Updates a repository object of the type object_type names.',
+  HandlerUpdatePartial:
+    'Updates part of a source object under the lock object_type names, by a unified diff relative to the part or to the whole source it lies in.',
+  HandlerDelete: 'Deletes a repository object of the type object_type names.',
+  HandlerDeletionCheck:
+    'Checks whether a repository object of the type object_type names can be deleted.',
+  HandlerLock: 'a repository object of the type object_type names for editing',
+  HandlerValidate:
+    'Validates the name of a new repository object of the type object_type names.',
+  HandlerCheckRun:
+    'Checks the syntax of a repository object of the type object_type names.',
+  HandlerActivate:
+    'Activates a repository object of the type object_type names, another object by its ADT type, or several objects together.',
+} as const;
+
+/**
+ * Each routed tool's `object_type` words: `base`, then a sentence for each
+ * offered member whose call does something its verb does not say. A
+ * member's sentence is shown only where the member is offered.
+ */
+export const OBJECT_TYPE_TEXTS = {
+  HandlerGet: {
+    base: 'ABAP object type.',
+    facts: {
+      SERVICE_BINDING:
+        'SERVICE_BINDING reads the binding definition, metadata and URLs, not source code.',
+      CDS_UNIT_TEST: "CDS_UNIT_TEST reads a CDS unit test run's result.",
+      UNIT_TEST: "UNIT_TEST reads an ABAP Unit run's result.",
+    },
+  },
+  HandlerCreate: { base: 'ABAP object type.', facts: {} },
+  HandlerUpdate: {
+    base: 'ABAP object type.',
+    facts: {
+      SERVICE_BINDING: 'SERVICE_BINDING publishes or unpublishes the binding.',
+      MESSAGE_CLASS:
+        'MESSAGE_CLASS updates its description under a lock of its own.',
+      MESSAGE_CLASS_MESSAGE:
+        'MESSAGE_CLASS_MESSAGE updates one message under locks of its own, creating it when the message class lacks it.',
+    },
+  },
+  HandlerDelete: {
+    base: 'Object type.',
+    facts: {
+      CDS_UNIT_TEST:
+        "CDS_UNIT_TEST deletes the CDS view's global test class whole.",
+      MESSAGE_CLASS: 'MESSAGE_CLASS deletes its messages with it.',
+    },
+  },
+  HandlerDeletionCheck: {
+    base: 'Object type.',
+    facts: {
+      CDS_UNIT_TEST: "CDS_UNIT_TEST checks the CDS view's global test class.",
+      MESSAGE_CLASS: 'MESSAGE_CLASS checks it with all its messages.',
+    },
+  },
+  HandlerValidate: {
+    base: 'Type of the new object whose name is validated.',
+    facts: {
+      FUNCTION_MODULE: 'FUNCTION_MODULE requires description.',
+      BEHAVIOR_DEFINITION:
+        'BEHAVIOR_DEFINITION requires package_name and description.',
+      BEHAVIOR_IMPLEMENTATION: 'BEHAVIOR_IMPLEMENTATION requires package_name.',
+      METADATA_EXTENSION:
+        'METADATA_EXTENSION requires package_name and description.',
+      SERVICE_BINDING: 'SERVICE_BINDING requires package_name.',
+    },
+  },
+  HandlerLock: { base: 'Object type.', facts: {} },
+  HandlerCheckRun: {
+    base: 'Object type.',
+    facts: {
+      CLASS: 'CLASS takes source_code.',
+      STRUCTURE: 'STRUCTURE takes source_code.',
+      DDL: 'DDL takes source_code.',
+    },
+  },
+  HandlerGetPartial: {
+    base: 'ABAP object type. For a function module outline, browse its function group.',
+    facts: {
+      CLASS:
+        'CLASS: its structure (interfaces, attributes, methods, events, types, macros, local classes), chosen elements, its methods listed, its definition or one method by name.',
+      INTERFACE:
+        'INTERFACE: its structure (types, attributes, methods, events) or chosen elements.',
+      PROGRAM:
+        'PROGRAM: its structure (includes, data, types, forms, events, local classes, macros, screens), chosen elements, its events or forms listed, its main source or one event or form by name.',
+      INCLUDE:
+        'INCLUDE: the structure of the program or function group it belongs to, or its chosen elements.',
+      FUNCTION_GROUP:
+        'FUNCTION_GROUP: its structure (function modules, includes, data, forms, dialog modules, screens) or chosen elements.',
+      FUNCTION_MODULE:
+        'FUNCTION_MODULE: its source code or a range of it, or its parameters.',
+    },
+  },
+  HandlerUpdatePartial: {
+    base: 'The type whose lock the write runs under.',
+    facts: {
+      CLASS:
+        'CLASS: a class or its local includes, under the lock of the class.',
+      FUNCTION_GROUP:
+        'FUNCTION_GROUP: an include of the group, under the lock of that include, locked as FUNCTION_INCLUDE.',
+    },
+  },
+} satisfies Record<string, ObjectTypeTexts>;
+
+/** A routed tool's `object_type` words. */
+interface ObjectTypeTexts {
+  readonly base: string;
+  readonly facts: Readonly<Record<string, string>>;
+}
+
+/** `tool`'s `object_type` words for the `members` it offers. */
+export function objectTypeText(
+  tool: keyof typeof OBJECT_TYPE_TEXTS,
+  members: readonly string[],
+): string {
+  const texts: ObjectTypeTexts = OBJECT_TYPE_TEXTS[tool];
+  const facts = members.flatMap((member) => {
+    const fact = texts.facts[member];
+    return fact === undefined ? [] : [fact];
+  });
+  return [texts.base, ...facts].join(' ');
+}
+
+/**
+ * The notes of compact's script runs, in compact's words: what a program
+ * may call, saved runs, long runs and large results.
+ */
+export const SCRIPT_NOTE_TEXTS = {
+  /** HandlerBatch's one statement of which calls record: no other tool says it. */
+  batchRule:
+    'In batch mode a call that can be recorded is answered by a number, its answer read after the batch ends; any other call is refused.',
+  callable:
+    "In the program, mcp.call(name, args) calls a tool and resolves to its result. The session-bound tools (long and leftover sessions, the debugger batch), the background-run tools and the script tools stay outside the program; it may start a script and wait for it, down to the server's nesting depth.",
+  savedRun:
+    'Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.',
+  longRun:
+    "A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit.",
+  largeAnswer:
+    "A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning.",
+  leftoverLogoffMark:
+    "Each session's logoff is written-unanswered when its ended process wrote the logoff before SAP's answer arrived, so SAP has very probably ended it, and unwritten otherwise.",
+};

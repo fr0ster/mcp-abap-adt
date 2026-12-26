@@ -708,13 +708,12 @@ describe('HandlerUpdatePartial: the schema', () => {
     }
   });
 
-  it('the description names the lock each type writes under', () => {
-    const text = TOOL_DEFINITION.description;
+  it('the object_type words name the lock each type writes under', () => {
+    const text =
+      TOOL_DEFINITION.inputSchema.shape.object_type.description ?? '';
     for (const words of [
-      'or of its local includes under the lock of the class',
-      'updates part of the main source of a program (PROG) under its lock',
-      'part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE',
-      'updates part of a function module (FUGR) under the lock of the function module',
+      'CLASS: a class or its local includes, under the lock of the class.',
+      'FUNCTION_GROUP: an include of the group, under the lock of that include, locked as FUNCTION_INCLUDE.',
     ]) {
       assert.ok(text.includes(words), `${words}\n${text}`);
     }

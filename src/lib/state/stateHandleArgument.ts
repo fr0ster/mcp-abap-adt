@@ -23,16 +23,20 @@ export function withoutStateHandle(args: ToolArgs): ToolArgs {
 }
 
 /**
- * `inputSchema` with an optional string `state_handle` added. A schema that
- * already declares `state_handle` (the debugger's) is answered as it is,
- * required where it is required.
+ * `inputSchema` with an optional string `state_handle` added, described by
+ * `words` (the family's own; core's by default). A schema that already
+ * declares `state_handle` (the debugger's) is answered as it is, required
+ * where it is required.
  */
-export function withStateHandle(inputSchema: z.ZodObject): z.ZodObject {
+export function withStateHandle(
+  inputSchema: z.ZodObject,
+  words: string = STATE_HANDLE_ARGUMENT_WORDS,
+): z.ZodObject {
   if (Object.keys(inputSchema.shape).includes('state_handle')) {
     return inputSchema;
   }
   const extended = inputSchema.extend({
-    state_handle: z.string().optional().describe(STATE_HANDLE_ARGUMENT_WORDS),
+    state_handle: z.string().optional().describe(words),
   });
   // What the schema states of its listing (`listedClosed`) holds for this one.
   const stated = inputSchema.meta();

@@ -77,11 +77,11 @@ for (const variant of ['onprem', 'cloud'] as const) {
           .split('no source (')
           .join('');
         for (const each of every) {
-          // A part is named as `<part> (`; `size` opens its sentence.
+          // A part is named as `<part> (` or `<part>:`; `size` opens its sentence.
           const named =
             each === 'size'
               ? words.includes('size returns')
-              : words.includes(`${each} (`);
+              : words.includes(`${each} (`) || words.includes(`${each}:`);
           assert.equal(named, part.enum.includes(each), each);
         }
       });

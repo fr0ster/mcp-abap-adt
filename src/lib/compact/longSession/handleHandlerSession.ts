@@ -7,6 +7,7 @@ import {
 import type { HandlerContext } from '../../handlers/index';
 import { listedValues } from '../../handlers/listedValues';
 import { closeLongSession, openLongSession } from '../../longSession/tools';
+import { FIELD_TEXTS } from '../fieldTexts';
 import { textsOf } from '../memberTexts';
 
 /** `HandlerSession`'s actions. */
@@ -14,10 +15,8 @@ export const SESSION_ACTIONS = ['open', 'close'] as const;
 type SessionAction = (typeof SESSION_ACTIONS)[number];
 
 /** Each action as an action and object pair (owner). */
-const PAIRS: { readonly [K in SessionAction]: string } = {
-  open: 'opens a long session on this server',
-  close: 'closes a long session',
-};
+const PAIRS: { readonly [K in SessionAction]: string } =
+  FIELD_TEXTS.HandlerSession.pairs;
 
 /** `HandlerSession`'s parts with `actions`: each action by its function. */
 export function handlerSessionParts(
@@ -29,13 +28,11 @@ export function handlerSessionParts(
   };
 }
 
-const ACTION_WORDS: ReadonlyArray<readonly [SessionAction, string]> = [
-  ['open', 'open: open a long session and answer its state_handle.'],
-  [
-    'close',
-    'close: close the long session the state_handle names (its script runs stopped); refused while it holds a lock, which is released first.',
-  ],
-];
+const ACTION_WORDS: ReadonlyArray<readonly [SessionAction, string]> =
+  SESSION_ACTIONS.map((action) => [
+    action,
+    FIELD_TEXTS.HandlerSession.action_words[action],
+  ]);
 
 /** `HandlerSession`'s description and schema with `actions`. */
 export function handlerSessionDefinition(actions: readonly SessionAction[]) {

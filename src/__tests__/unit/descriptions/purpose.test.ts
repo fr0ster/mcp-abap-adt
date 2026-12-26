@@ -8,11 +8,8 @@
 
 import assert from 'node:assert/strict';
 import { after, before, describe, it, mock } from 'node:test';
-import { servedDescription } from '../../../embeddable/BaseMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import {
-  batchable,
-  compactOf,
   longRunning,
   pairsPurpose,
   partsOfDescription,
@@ -30,13 +27,50 @@ import {
   SERVED_STARTS,
 } from '../../helpers/servedTools';
 import {
+  BATCH_RULE_TOOL,
+  compactFaults,
   detailFaults,
+  ENUM_WORD_EXEMPTIONS,
   FORM_MARKERS,
   noteFaults,
   PURPOSE_LIMIT,
+  parameterTypeFaults,
   purposeFaults,
   TAGS,
+  typeEnumsOf,
+  WHAT_COMES_BACK,
 } from './descriptionRules';
+
+/** The `object_type` values a listed schema offers at its top level. */
+function objectTypesOf(inputSchema: unknown): string[] {
+  const field = memberOf(memberOf(inputSchema, 'properties'), 'object_type');
+  const values = memberOf(field, 'enum');
+  return Array.isArray(values)
+    ? values.filter((value): value is string => typeof value === 'string')
+    : [];
+}
+
+/** A compact fault list without the words of what comes back: compact may say them. */
+function withoutComesBack(faults: readonly string[]): string[] {
+  return faults.filter(
+    (fault) => !WHAT_COMES_BACK.some((word) => fault === `says "${word}"`),
+  );
+}
+
+/** Every parameter text of a listed schema, with where it sits. */
+function parameterTextsOf(
+  value: unknown,
+  at: string,
+  into: Array<readonly [string, string]>,
+): void {
+  if (typeof value !== 'object' || value === null) return;
+  for (const key of Object.keys(value)) {
+    const member: unknown = Reflect.get(value, key);
+    if (key === 'description' && typeof member === 'string') {
+      into.push([at, member]);
+    } else parameterTextsOf(member, `${at}.${key}`, into);
+  }
+}
 
 /** A member of a listed schema (outside the type system), or none. */
 function memberOf(value: unknown, key: string): unknown {
@@ -156,6 +190,125 @@ describe('the purpose rules', () => {
   });
 });
 
+describe('the compact rules', () => {
+  const TYPES = ['CLASS', 'FUNCTION_GROUP', 'PACKAGE', 'STRUCTURE'];
+
+  it('refuses an object_type value said as a word, a word run read for its underscores', () => {
+    assert.deepStrictEqual(
+      compactFaults('HandlerCreate', 'Creates a class or a program.', TYPES),
+      ['names the type CLASS as a word'],
+    );
+    assert.deepStrictEqual(
+      compactFaults('HandlerCreate', 'Creates a function group.', TYPES),
+      ['names the type FUNCTION_GROUP as a word'],
+    );
+    // A word inside another is no match: classes, subpackage.
+    assert.deepStrictEqual(
+      compactFaults('HandlerCreate', 'Creates classes in a subpackage.', TYPES),
+      [],
+    );
+  });
+
+  it("passes a tool's exempt word, and that word only", () => {
+    assert.deepStrictEqual(ENUM_WORD_EXEMPTIONS, {
+      HandlerUpdatePartial: ['INCLUDE'],
+    });
+    assert.deepStrictEqual(
+      compactFaults(
+        'HandlerGet',
+        "Reads a repository object's structure.",
+        TYPES,
+      ),
+      ['names the type STRUCTURE as a word'],
+    );
+    assert.deepStrictEqual(
+      compactFaults('HandlerCreate', 'Creates a structure.', TYPES),
+      ['names the type STRUCTURE as a word'],
+    );
+  });
+
+  it('refuses "every X but Y" and "any X but Y"', () => {
+    assert.equal(
+      compactFaults('HandlerFeed', 'Reads every feed but the dumps.', [])
+        .length,
+      1,
+    );
+    assert.equal(
+      compactFaults('HandlerFeed', 'When object_type is any value but X.', [])
+        .length,
+      1,
+    );
+    assert.deepStrictEqual(
+      compactFaults('HandlerFeed', 'Reads every feed of the system.', []),
+      [],
+    );
+  });
+
+  it(`states the batch rule in ${BATCH_RULE_TOOL} alone`, () => {
+    const rule = 'In batch mode a call that cannot be recorded is refused.';
+    assert.deepStrictEqual(compactFaults(BATCH_RULE_TOOL, rule, []), []);
+    assert.deepStrictEqual(compactFaults('HandlerGet', rule, []), [
+      'states the batch rule ("batch mode")',
+    ]);
+    assert.deepStrictEqual(
+      compactFaults('HandlerGet', 'Recordable: a call is numbered.', []),
+      ['states the batch rule ("recordable")'],
+    );
+  });
+
+  it('refuses a parameter text listing types, listing codes, or giving an example of a type', () => {
+    const TYPES = [new Set(['CLASS', 'PROGRAM', 'INTERFACE'])];
+    assert.deepStrictEqual(
+      parameterTypeFaults('Required for CLASS and PROGRAM.', TYPES),
+      ['lists the types CLASS, PROGRAM: "Required for CLASS and PROGRAM."'],
+    );
+    assert.deepStrictEqual(
+      parameterTypeFaults('Codes of the scope, CLAS/OC or PROG/P.', TYPES),
+      [
+        'lists the type codes CLAS/OC, PROG/P: "Codes of the scope, CLAS/OC or PROG/P."',
+      ],
+    );
+    assert.deepStrictEqual(
+      parameterTypeFaults('The code of the object (e.g. CLAS/OC).', TYPES),
+      ['gives an example of a type: "The code of the object (e.g. CLAS/OC)."'],
+    );
+    assert.deepStrictEqual(
+      parameterTypeFaults('A type such as INTERFACE.', TYPES),
+      ['gives an example of a type: "A type such as INTERFACE."'],
+    );
+  });
+
+  it('passes a fact of one value in each clause', () => {
+    const TYPES = [new Set(['CLASS', 'PROGRAM'])];
+    assert.deepStrictEqual(
+      parameterTypeFaults(
+        'For CLASS, the class name; for PROGRAM, the program. With PROG/PX, the group.',
+        TYPES,
+      ),
+      [],
+    );
+    assert.deepStrictEqual(
+      parameterTypeFaults('A name like the one listed.', TYPES),
+      [],
+    );
+  });
+
+  it('says what comes back in one sentence at most', () => {
+    assert.deepStrictEqual(
+      compactFaults('HandlerFeed', 'Reads the feeds. Each comes as a row.', []),
+      [],
+    );
+    assert.deepStrictEqual(
+      compactFaults(
+        'HandlerFeed',
+        'Reads the feeds as rows. Each row has fields.',
+        [],
+      ),
+      ['says what comes back in 2 sentences'],
+    );
+  });
+});
+
 describe('the notes and the tags', () => {
   it('the long-running note says no word of form', () => {
     assert.deepStrictEqual(noteFaults(longRunning.text, 'long'), []);
@@ -224,26 +377,10 @@ describe('the description builder', () => {
     assert.ok(purposeFaults(many.text).length > 0);
   });
 
-  it("assembles a compact tool from the full tool's parts, a part of its own replacing one", () => {
-    const full = toolDescription({
-      tag: 'read-only',
-      purpose: purpose('Reads one SAP run by its id.'),
-      notes: [longRunning],
-    });
-    assert.equal(compactOf(full), full);
-    const own = compactOf(full, { notes: [] });
-    assert.deepStrictEqual(partsOfDescription(own)?.notes, []);
-    assert.equal(
-      partsOfDescription(own)?.purpose,
-      partsOfDescription(full)?.purpose,
-    );
-    assert.throws(() => compactOf('Written whole.'), /not assembled/);
-  });
-
   it('keeps each part of an assembled description, by its text', () => {
     const parts = {
       purpose: purpose('Reads a class.'),
-      notes: [batchable('GetClass')],
+      notes: [longRunning],
     };
     const text = toolDescription(parts);
     assert.equal(partsOfDescription(text), parts);
@@ -350,32 +487,6 @@ describe("a purpose opens with the verb of the tool's own action", () => {
   });
 });
 
-describe('the batch sentence of an assembled description is its note', () => {
-  const parts = {
-    tag: 'read-only' as const,
-    purpose: purpose('Reads a class.'),
-  };
-
-  it('served where batches are recorded: assembled again with its batchable note', () => {
-    const own = { ...parts, purpose: purpose('Reads one batched class.') };
-    const served = servedDescription(toolDescription(own), 'GetClass', true);
-    // Assembled, not appended: its parts are known by its text — checked
-    // before anything else assembles the same text.
-    assert.deepStrictEqual(partsOfDescription(served)?.notes, [
-      batchable('GetClass'),
-    ]);
-    assert.equal(
-      served,
-      toolDescription({ ...own, notes: [batchable('GetClass')] }),
-    );
-  });
-
-  it('served elsewhere as it was assembled', () => {
-    const text = toolDescription(parts);
-    assert.equal(servedDescription(text, 'GetClass', false), text);
-  });
-});
-
 describe('every served tool is assembled', () => {
   let standIn: AdtStandIn;
   const listings: Listing[] = [];
@@ -461,19 +572,45 @@ describe('every served tool is assembled', () => {
   it('each served tool is assembled, and keeps the rules', () => {
     const faults: string[] = [];
     for (const listing of listings) {
+      const compact = listing.bin.includes('compact');
       for (const tool of listing.tools) {
         const parts = partsOfDescription(tool.description ?? '');
         if (parts === undefined) {
           faults.push(`${tool.name}: written whole`);
           continue;
         }
+        // The compact rules (owner, 2026-12-25): no type said as a word,
+        // no "every X but Y", the batch rule in HandlerBatch alone, and the
+        // words of what comes back allowed, in one sentence at most.
+        if (compact) {
+          for (const fault of compactFaults(
+            tool.name,
+            tool.description ?? '',
+            objectTypesOf(tool.inputSchema),
+          )) {
+            faults.push(`${tool.name}: ${fault}`);
+          }
+        }
+        // Types live in the schema (owner, 2026-12-25): no compact
+        // parameter text lists types or codes, or gives an example of one.
+        if (compact) {
+          const enums = typeEnumsOf(tool.inputSchema);
+          const texts: Array<readonly [string, string]> = [];
+          parameterTextsOf(tool.inputSchema, tool.name, texts);
+          for (const [where, text] of texts) {
+            for (const fault of parameterTypeFaults(text, enums)) {
+              faults.push(`${where}: ${fault}`);
+            }
+          }
+        }
+        const allowed = (each: string[]) =>
+          compact ? withoutComesBack(each) : each;
         // Served exactly as assembled: nothing appended at registration.
         if (toolDescription(parts) !== tool.description) {
           faults.push(`${tool.name}: served text is not its assembled text`);
         }
-        for (const fault of purposeFaults(
-          parts.purpose.text,
-          parts.purpose.types,
+        for (const fault of allowed(
+          purposeFaults(parts.purpose.text, parts.purpose.types),
         )) {
           faults.push(`${tool.name}: its purpose ${fault}`);
         }
@@ -492,7 +629,7 @@ describe('every served tool is assembled', () => {
         }
         for (const note of parts.notes ?? []) {
           const kind = note === longRunning ? 'long' : 'batch';
-          for (const fault of noteFaults(note.text, kind)) {
+          for (const fault of allowed(noteFaults(note.text, kind))) {
             faults.push(`${tool.name}: its note ${fault}`);
           }
         }

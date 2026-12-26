@@ -19,6 +19,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it, mock } from 'node:test';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { COMPACT_STATE_HANDLE_WORDS } from '../../../lib/compact/ownFields';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import {
   binOf,
@@ -33,6 +34,13 @@ import { type DeclaredType, declare } from '../../helpers/servedTools';
 /** The words of the declared `state_handle` (spec §1). */
 const STATE_HANDLE_WORDS =
   'The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused.';
+
+/** The words of the declared `state_handle` on a binary of `kind`: compact's own, core's otherwise. */
+function stateHandleWordsOf(kind: string): string {
+  return kind.startsWith('compact')
+    ? COMPACT_STATE_HANDLE_WORDS
+    : STATE_HANDLE_WORDS;
+}
 
 /** The tools a stdio process serves and an HTTP one does not: its leftover sessions. */
 const STDIO_ONLY: ReadonlySet<string> = new Set([
@@ -143,7 +151,7 @@ describe('the schemas each binary registers', () => {
                 name,
                 state_handle: {
                   type: 'string',
-                  description: STATE_HANDLE_WORDS,
+                  description: stateHandleWordsOf(kind),
                 },
                 required: false,
               },
@@ -164,7 +172,10 @@ describe('the schemas each binary registers', () => {
             { name, state_handle: schema.properties?.state_handle },
             {
               name,
-              state_handle: { type: 'string', description: STATE_HANDLE_WORDS },
+              state_handle: {
+                type: 'string',
+                description: stateHandleWordsOf(kind),
+              },
             },
           );
           // The declaration and nothing else: optional, every other key as stdio's.

@@ -25,18 +25,18 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Reads the metadata and contents of a package (DEVC), reads the metadata of a domain (DOMA), a data element (DTEL), a table type (TTYP), a function group (FUGR), an enhancement spot (ENHS), a message class (MSAG) or a message of a message class (MSAG), reads the source code, metadata and components of a table (TABL) or a structure (TABL), reads the source code and metadata of a CDS view (DDLS), a service definition (SRVD), a class (CLAS), a program (PROG), an include (PROG), a type group, an Adobe form, an interface (INTF), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX) or an enhancement implementation (ENHO), reads the binding definition, metadata and URLs of a service binding (SRVB), reads the local test classes of a class (CLAS), the local types of a class (CLAS), the local definitions of a class (CLAS), the local macros of a class (CLAS), the technical settings of a table (TABL), the text elements of a function group (FUGR) or the text elements of a class (CLAS), reads an ABAP Unit run's result, reads a CDS unit test run's result, reads the objects and header of a transport, reads the text elements of a program (PROG) in its original language, reads the texts of a SAPscript form, a SAPscript style or a standard text, reads the long texts of any other text object, reads application logs with their messages, reads a program's variants with their values, reads the active enhancement bindings of a class (CLAS), a program (PROG), an include (PROG) or a function group (FUGR), reads the main programs (PROG) of an include (PROG), reads whether a repository object holds an unactivated change, and whose, reads a repository object's structure, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
+**Description:** [read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads a repository object's tree, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
 - `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. Applies to the repository reads: an object read by object_type, and the parts enhancements, object_structure, node_structure, virtual_folders.
-- `object_type` — ABAP object type for routed compact operation.
+- `object_type` — ABAP object type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code. UNIT_TEST reads an ABAP Unit run's result. CDS_UNIT_TEST reads a CDS unit test run's result.
 - `message_class_name` — Message class name (for a message, the class holding it).
 - `msgno` — Message number, as SAP writes it, such as "001".
-- `part` — The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds), fields (the full field list of a table or structure, includes and appends resolved, one call), layout (the XDP of an Adobe form, null when it has none), schema (the XSD of the data provider of an Adobe form); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced). Size returns the source address, bytes, lines, source_hash and etag without its text. Absent: the object itself — its source, or its metadata for a type with no source (PACKAGE, DOMAIN, DATA_ELEMENT, TABLE_TYPE, ENHANCEMENT_SPOT, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE). action_log (TRANSPORT): the events of a request or task, its objects added and taken out among them. enhancements (CLASS, PROGRAM, INCLUDE, FUNCTION_GROUP): active plug-in bindings; supports multiple hosts and nested includes. A class enhancement (ENHO/XH) is not listed: it is among the users of the class. main_programs (INCLUDE): the include's main programs. draft (PROGRAM, INCLUDE, INTERFACE, CLASS, BEHAVIOR_IMPLEMENTATION, FUNCTION_MODULE, FUNCTION_GROUP, DDL, BEHAVIOR_DEFINITION, METADATA_EXTENSION, SERVICE_DEFINITION, TABLE, STRUCTURE, DOMAIN, DATA_ELEMENT, TABLE_TYPE): whether each part of the object holds an unactivated change, and whose.
-- `parts` — The text elements parts to read (PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS): symbols, selections, headings; a class has symbols only. Default: every part of the object.
+- `part` — The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds), fields (the full field list of a table or structure, includes and appends resolved, one call), layout (the XDP of an Adobe form, null when it has none), schema (the XSD of the data provider of an Adobe form); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced). Size returns the source address, bytes, lines, source_hash and etag without its text. Absent: the object itself — its source, or its metadata for a type with no source. action_log: the events of a request or task, its objects added and taken out among them. enhancements: active plug-in bindings; supports multiple hosts and nested includes. A class enhancement (ENHO/XH) is not listed: it is among the users of the class. main_programs: the include's main programs. draft: whether each part of the object holds an unactivated change, and whose.
+- `parts` — The text elements parts to read: symbols, selections, headings; a class has symbols only. Default: every part of the object. A program's text elements are read in its original language.
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `package_name` — Package name.
 - `package_names` — Several package names (part contents), read together, as GetPackageContents answers them: at detail terse each package's rows under its '# asked' line, else one entry per package, in the order given.
@@ -76,14 +76,14 @@ per request.
 - `table_type_name` — Table type name.
 - `ddl_name` — DDL source name.
 - `function_module_name` — Function module name: GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.
-- `function_group_name` — Function group name (FUNCTION_GROUP; FUNCTION_MODULE given as the module's name).
+- `function_group_name` — Function group name. For a function module, its group, beside the module's name.
 - `behavior_definition_name` — Behavior definition name.
 - `behavior_implementation_name` — Behavior implementation name.
 - `metadata_extension_name` — Metadata extension name.
 - `service_definition_name` — Service definition name.
 - `service_binding_name` — Service binding name.
 - `transport_number` — Transport request or task number (TRANSPORT). A request lists the entries of all its tasks; a task lists its own. With part metadata: the request or task itself.
-- `run_id` — Run id: a unit test run (UNIT_TEST, CDS_UNIT_TEST) or an activation run (parts activation_status, activation_results).
+- `run_id` — Run id: a unit test run or an activation run (parts activation_status, activation_results).
 - `with_long_polling` — With part activation_status: when true, the status read is held by SAP until the activation run ends, and answers its final status.
 - `response_format` — Response format for SERVICE_BINDING reads.
 - `version` — "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -104,16 +104,16 @@ per request.
 - `detailed` — With part enhancements, select full detail when detail is omitted.
 - `include` — Include of a CLASS to read in place of its main source, with part source or size: definitions (local definitions), implementations (local types and implementations), macros, testclasses (local test classes). start_line and end_line then count in that include.
 
-**On ABAP Cloud (`cloud`):** [read-only] Reads the metadata and contents of a package (DEVC), reads the metadata of a domain (DOMA), a data element (DTEL), a table type (TTYP), a function group (FUGR), an enhancement spot (ENHS), a message class (MSAG) or a message of a message class (MSAG), reads the source code, metadata and components of a table (TABL) or a structure (TABL), reads the source code and metadata of a CDS view (DDLS), a service definition (SRVD), a class (CLAS), a program (PROG), an include (PROG), a type group, an interface (INTF), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX) or an enhancement implementation (ENHO), reads the binding definition, metadata and URLs of a service binding (SRVB), reads the local test classes of a class (CLAS), the local types of a class (CLAS), the local definitions of a class (CLAS), the local macros of a class (CLAS), the technical settings of a table (TABL), the text elements of a function group (FUGR) or the text elements of a class (CLAS), reads an ABAP Unit run's result, reads a CDS unit test run's result, reads the objects and header of a transport, reads the text elements of a program (PROG) in its original language, reads the texts of a SAPscript form, a SAPscript style or a standard text, reads the long texts of any other text object, reads application logs with their messages, reads a program's variants with their values, reads the active enhancement bindings of a class (CLAS), a program (PROG), an include (PROG) or a function group (FUGR), reads whether a repository object holds an unactivated change, and whose, reads a repository object's structure, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
+**On ABAP Cloud (`cloud`):** [read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads a repository object's tree, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
 
 **Parameters (`cloud`):**
 
 - `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. Applies to the repository reads: an object read by object_type, and the parts enhancements, object_structure, node_structure, virtual_folders.
-- `object_type` — ABAP object type for routed compact operation.
+- `object_type` — ABAP object type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code. UNIT_TEST reads an ABAP Unit run's result. CDS_UNIT_TEST reads a CDS unit test run's result.
 - `message_class_name` — Message class name (for a message, the class holding it).
 - `msgno` — Message number, as SAP writes it, such as "001".
-- `part` — The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds), fields (the full field list of a table or structure, includes and appends resolved, one call); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced). Size returns the source address, bytes, lines, source_hash and etag without its text. Absent: the object itself — its source, or its metadata for a type with no source (PACKAGE, DOMAIN, DATA_ELEMENT, TABLE_TYPE, ENHANCEMENT_SPOT, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE). action_log (TRANSPORT): the events of a request or task, its objects added and taken out among them. enhancements (CLASS, PROGRAM, INCLUDE, FUNCTION_GROUP): active plug-in bindings; supports multiple hosts and nested includes. A class enhancement (ENHO/XH) is not listed: it is among the users of the class. main_programs (INCLUDE): the include's main programs. draft (INTERFACE, CLASS, BEHAVIOR_IMPLEMENTATION, FUNCTION_MODULE, FUNCTION_GROUP, DDL, BEHAVIOR_DEFINITION, METADATA_EXTENSION, SERVICE_DEFINITION, TABLE, STRUCTURE, DOMAIN, DATA_ELEMENT, TABLE_TYPE): whether each part of the object holds an unactivated change, and whose.
-- `parts` — The text elements parts to read (PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS): symbols, selections, headings; a class has symbols only. Default: every part of the object.
+- `part` — The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds), fields (the full field list of a table or structure, includes and appends resolved, one call); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced). Size returns the source address, bytes, lines, source_hash and etag without its text. Absent: the object itself — its source, or its metadata for a type with no source. action_log: the events of a request or task, its objects added and taken out among them. enhancements: active plug-in bindings; supports multiple hosts and nested includes. A class enhancement (ENHO/XH) is not listed: it is among the users of the class. main_programs: the include's main programs. draft: whether each part of the object holds an unactivated change, and whose.
+- `parts` — The text elements parts to read: symbols, selections, headings; a class has symbols only. Default: every part of the object. A program's text elements are read in its original language.
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `package_name` — Package name.
 - `package_names` — Several package names (part contents), read together, as GetPackageContents answers them: at detail terse each package's rows under its '# asked' line, else one entry per package, in the order given.
@@ -152,14 +152,14 @@ per request.
 - `table_type_name` — Table type name.
 - `ddl_name` — DDL source name.
 - `function_module_name` — Function module name: GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.
-- `function_group_name` — Function group name (FUNCTION_GROUP; FUNCTION_MODULE given as the module's name).
+- `function_group_name` — Function group name. For a function module, its group, beside the module's name.
 - `behavior_definition_name` — Behavior definition name.
 - `behavior_implementation_name` — Behavior implementation name.
 - `metadata_extension_name` — Metadata extension name.
 - `service_definition_name` — Service definition name.
 - `service_binding_name` — Service binding name.
 - `transport_number` — Transport request or task number (TRANSPORT). A request lists the entries of all its tasks; a task lists its own. With part metadata: the request or task itself.
-- `run_id` — Run id: a unit test run (UNIT_TEST, CDS_UNIT_TEST) or an activation run (parts activation_status, activation_results).
+- `run_id` — Run id: a unit test run or an activation run (parts activation_status, activation_results).
 - `with_long_polling` — With part activation_status: when true, the status read is held by SAP until the activation run ends, and answers its final status.
 - `response_format` — Response format for SERVICE_BINDING reads.
 - `version` — "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -184,17 +184,17 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Reads the structure of a class (CLAS): its interfaces (INTF), attributes, methods, events, types, macros and local classes, reads chosen methods and other elements of a class (CLAS), lists the methods of a class (CLAS) and reads its definition or one method by name, reads the structure of an interface (INTF): its types, attributes, methods and events, reads chosen elements of an interface (INTF), reads the structure of a program (PROG): its includes (PROG), data, types, forms, events, local classes, macros and screens, reads chosen forms and other elements of a program (PROG), lists the events or forms of a program (PROG) and reads its main source or one event or form by name, reads the structure of the program (PROG) or function group (FUGR) an include (PROG) belongs to, reads chosen elements of an include (PROG), reads the structure of a function group (FUGR): its function modules (FUGR), includes (PROG), data, forms, dialog modules and screens, reads chosen elements of a function group (FUGR), reads the source code of a function module (FUGR) or a chosen range of it, reads the parameters of a function module (FUGR).
+**Description:** [read-only] Reads the structure of a source object, chosen elements of it, or a chosen range of it.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `object_type` (required) — ABAP object type. For a function module outline, browse its function group.
+- `object_type` (required) — ABAP object type. For a function module outline, browse its function group. CLASS: its structure (interfaces, attributes, methods, events, types, macros, local classes), chosen elements, its methods listed, its definition or one method by name. INTERFACE: its structure (types, attributes, methods, events) or chosen elements. PROGRAM: its structure (includes, data, types, forms, events, local classes, macros, screens), chosen elements, its events or forms listed, its main source or one event or form by name. INCLUDE: the structure of the program or function group it belongs to, or its chosen elements. FUNCTION_GROUP: its structure (function modules, includes, data, forms, dialog modules, screens) or chosen elements. FUNCTION_MODULE: its source code or a range of it, or its parameters.
 - `object_name` (required) — ABAP object name.
 - `function_group_name` — Enclosing function group of a function module; without it, the group the repository search names.
 - `version` — "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
-- `targets` — Element addresses, each the element's type and name (a form PROG/PU, a method CLAS/OM, a function module FUGR/FF, …), or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.
+- `targets` — Element addresses, each the element's ADT type and name as the outline gives them, or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.
 - `start_line` — First line to read: with targets counted from the element (1 its first line); with read the include line, as list and the answer's first_line give it.
 - `end_line` — Inclusive last line to read, in the numbering start_line uses.
 - `detail` — "terse" (default) identifiers and summaries; "full" whole answer.
@@ -205,8 +205,8 @@ per request.
 - `view` — Outline view. Without a filter or page size, defaults to kinds (counts by type and include). With a filter or page size, defaults to index (element names and source addresses or refs where available). Parts includes element interfaces.
 - `limit` — Maximum number of elements in an index page.
 - `offset` — Zero-based index offset. Requires limit. Use next_offset from the previous page with the same filters.
-- `read` — One unit by name instead of targets: CLASS_DEFINITION of a CLASS; METHOD_DEFINITION of a CLASS; METHOD_BODY of a CLASS; MAIN_PROGRAM of a PROGRAM; EVENT_BODY of a PROGRAM; FORM_BODY of a PROGRAM; FUNCTION_MODULE_SIGNATURE of a FUNCTION_MODULE or FUNCTION_GROUP with name the module; FUNCTION_MODULE_BODY of a FUNCTION_MODULE or FUNCTION_GROUP with name the module. With it start_line and end_line are include lines, as list gives them.
-- `name` — With read METHOD_DEFINITION, METHOD_BODY, EVENT_BODY, FORM_BODY, FUNCTION_MODULE_SIGNATURE, FUNCTION_MODULE_BODY: the unit's name (a function module read of a FUNCTION_MODULE: its object_name, the same name optional here).
+- `read` — One unit by name instead of targets: CLASS_DEFINITION of a CLASS; METHOD_DEFINITION of a CLASS; METHOD_BODY of a CLASS; MAIN_PROGRAM of a PROGRAM; EVENT_BODY of a PROGRAM; FORM_BODY of a PROGRAM; FUNCTION_MODULE_SIGNATURE of a FUNCTION_MODULE or its group with name the module; FUNCTION_MODULE_BODY of a FUNCTION_MODULE or its group with name the module. With it start_line and end_line are include lines, as list gives them.
+- `name` — With a read that names its unit (a method, an event, a form, a function module): the unit's name (a function module read of a FUNCTION_MODULE: its object_name, the same name optional here).
 - `occurrence` — With an event read: which block of a repeated event name in its include, from 1, as list gives it.
 - `include` — With an event read: the include list names the event under, for a name found in several includes.
 - `local_class` — With a method read: the local or test class the method belongs to, as list names it; omit for the class's own methods.
@@ -233,7 +233,7 @@ per request.
 - `packages` — search_source: packages to scan (give this or source_objects), each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.
 - `include_subpackages` — search_source: recurse into subpackages (default true). package_tree: expand subpackages recursively (default true).
 - `object_filter` — search_source: glob applied to object names within each package (e.g. "Z*").
-- `object_types` — search_source: object types to scan, by main type: PROG (programs and program includes), FUGR, CLAS, INTF, DDLS, BDEF, DDLX, SRVD (default all of them).
+- `object_types` — search_source: object types to scan, by main type; PROG scans programs with their includes (default all of them).
 - `search_object_types` — search_object: several types at once, each one object_type takes: one search per type, the objects found answered together; give this or object_type.
 - `source_objects` — search_source: the objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its modules and includes; a class with its local includes; any other with its source. Each hit names its include or part. Not with include_subpackages, object_filter or object_types.
 - `exclude_comments` — search_source: skip col-1 '*' and full-line '"' comment lines (default false).
@@ -242,67 +242,14 @@ per request.
 - `answer` — search_source: what each hit is answered as: lines (the default at detail terse), snippets (the default at medium and full) or objects.
 - `version` — search_source: the version every source is read at (default active).
 - `object_name` — search_object: object name or mask (e.g. 'MARA*'). where_used: name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone, a message (MSAG/NN) as 'CLASS|NUMBER'; a use by a name held in a variable is not listed.
-- `object_type` — search_object: Optional: restrict the search to one type: a name of the system's object types list — a main type (e.g. CLAS, DEVC, TABL), an alias of one subtype (e.g. STRU for structures, DTAB for database tables, FUNC for function modules) or a group — or an ADT type code, which stands for the name that selects it (e.g. TABL/DS for STRU, FUGR/FF for FUNC, ENHO/XHH for ENHO), either case; or a name standing for a code, written in lower case (e.g. class, structure, table, function), read as its code: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a search name or a code first, so VIEW is the dictionary views; it is a name only when it is neither (CLASS is class). A logical database's program (SAPDB<ldb>) is filed as LDBA, not PROG: search it with LDBA or untyped. where_used: Type of the ABAP object: an ADT type code (either case), or a name standing for one (in brackets after it): CLAS/OC (class), INTF/OI (interface), PROG/P (program), PROG/I (include), FUGR/F (functiongroup), FUGR/FF (function, functionmodule, function_module, func), DEVC/K (package), DDLS/DF (view), VIEW/DV (dbview), TABL/DT (table), TABL/DS (structure, stru), TTYP/DA, DOMA/DD (domain), DTEL/DE (dataelement), DCLS/DL, BDEF/BDO, DDLX/EX, SRVD/SRV, SRVB/SVB, DSFD/SCF, DSFI/SFI, XSLT/VT, MSAG/N, MSAG/NN, FTG2/FT, AUTH, ENHO/XHH, ENHO/XHB, ENHS/XSB, TYPE/DG, SFPF/5F, PROG/PX. A function module and a message (MSAG/NN) are named as object_name says. PROG/PX is a program's or a function group's text elements; container says which. A name is written in lower case: view is a CDS view (DDLS/DF). A value in upper case is a code, a main type or a search name of the system's object types list first, so VIEW is the dictionary views (VIEW/DV); it is a name only when it is none of these (CLASS is class). A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS).
+- `object_type` — search_object: Optional: restrict the search to one type: a name of the system's object types list — a main type, an alias of one subtype or a group — or an ADT type code, which stands for the name that selects it, either case; or a name standing for a code, written in lower case, read as its code: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a search name or a code first, so VIEW is the dictionary views; it is a name only when it is neither (CLASS is class). A logical database's program (SAPDB<ldb>) is filed as LDBA, not PROG: search it with LDBA or untyped. where_used: Type of the ABAP object: an ADT type code of the where-used scope (either case), or a name standing for one. A function module and a message (MSAG/NN) are named as object_name says. PROG/PX is a program's or a function group's text elements; container says which. A name is written in lower case: view is a CDS view (DDLS/DF). A value in upper case is a code, a main type or a search name of the system's object types list first, so VIEW is the dictionary views (VIEW/DV); it is a name only when it is none of these (CLASS is class). A main type, the part of a code before its slash, stands for its code when exactly one code of the scope has it. In upper case, a search name of the system's object types list stands for the code its list item has.
 - `container` — where_used: with object_type PROG/PX, required: whose text elements they are, program or function_group; taken by PROG/PX alone.
 - `maxResults` — search_object: most results to read; absent, SAP gives at most 200.
 - `detail` — search_source, search_object, where_used, package_tree, transports, atc_findings, atc_results, atc_result, keyword_documentation: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `objects` — where_used: several objects, read together (give this or object_name and object_type); the type filters apply to every object.
 - `enable_all_types` — where_used: true selects every object type of the where-used scope (default false, the SAP default scope).
-- `enable_only_types` — where_used: the only ADT object types searched, codes of the object's where-used scope (e.g. 'CLAS/OC', 'DDLS/DF').
-- `disable_types` — where_used: ADT object types removed from the scope (e.g. ['CLAS/OC']).
-- `in_object` — where_used: one object that uses it, as a where-used answer names it (type and name): the answer is then its usages only, each with its method or section and source line; once per using object whose code lines are wanted.
-- `object_identifiers` — where_used: the usages whose source lines are wanted, each by its object_identifier as an answer at detail full gives it: only the lines are read, no list, a few per call (4 was fastest, measured); taken alone, not with an object, objects, in_object or a type filter.
-- `package_name` — package_tree: package name (give this or package_names).
-- `package_names` — package_tree: several package names, read together (give this or package_name).
-- `max_depth` — package_tree: maximum depth of the walk; absent, every level.
-- `include_descriptions` — package_tree: each object's description in the answer (default false).
-- `debug` — package_tree: diagnostic metadata in the answer (counts, types, hierarchy; default false).
-- `user` — transports: the SAP user id whose requests are listed (default the session's user).
-- `modifiable_only` — transports: only modifiable (unreleased) requests (default true).
-- `atc_objects` — atc_run: The objects to check. One run may cover several; each needs a name and a type.
-- `check_variant` — atc_run: ATC check variant. Omitted, the system's own default variant is used.
-- `max_findings` — atc_run: Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.
-- `wait` — atc_run: Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.
-- `run_id` — atc_status: run id an ATC run that did not wait answered.
-- `worklist_id` — atc_findings: worklist identifier an ATC run answered.
-- `created_by` — atc_results: whose results: a user name, or * for every user.
-- `central_only` — atc_results: true lists central results only.
-- `age_min` — atc_results: youngest age to list, in days.
-- `age_max` — atc_results: oldest age to list, in days.
-- `display_id` — atc_result: display ID of a stored ATC result.
-
-**On ABAP Cloud (`cloud`):** [read-only] Searches ABAP source for text in the objects named, a program (PROG) with its includes (PROG), or in packages (DEVC) when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run and its status answer in the call, on the instance's connection. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.
-
-**Parameters (`cloud`):**
-
-- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. atc_run and atc_status answer in the call, and true is refused there.
-- `action` (required) — The read or ATC run: search_source (ABAP source text in the objects named, a program with its includes, or in packages when its location is unknown), search_object (objects by name or mask), where_used (the objects that use an object), package_tree (a package tree), transports (transport requests), atc_run (start an ATC run), atc_status (the status of an ATC run), atc_findings (the findings of an ATC run), atc_results (the stored ATC results), atc_result (one stored ATC result), keyword_documentation (the ABAP keyword documentation).
-- `query` — search_source: primary substring to match (case-insensitive, ABAP CS). keyword_documentation: a word or phrase to search the documentation for; give query or topic, not both.
-- `topic` — keyword_documentation: a topic name, as a documentation link of an earlier answer carries it (its object); give query or topic, not both.
-- `topic_version` — keyword_documentation: the version that documentation link carries, sent as given; taken only with topic.
-- `language` — keyword_documentation: the documentation's language, as a link carries it or as asked; without it, the system's default answers.
-- `query2` — search_source: a second substring; when set, both query and query2 must appear on the same line.
-- `exclude` — search_source: substrings; a line containing any of them is dropped. Absent, no line is dropped.
-- `packages` — search_source: packages to scan (give this or source_objects), each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.
-- `include_subpackages` — search_source: recurse into subpackages (default true). package_tree: expand subpackages recursively (default true).
-- `object_filter` — search_source: glob applied to object names within each package (e.g. "Z*").
-- `object_types` — search_source: object types to scan, by main type: PROG (programs and program includes), FUGR, CLAS, INTF, DDLS, BDEF, DDLX, SRVD (default all of them).
-- `search_object_types` — search_object: several types at once, each one object_type takes: one search per type, the objects found answered together; give this or object_type.
-- `source_objects` — search_source: the objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its modules and includes; a class with its local includes; any other with its source. Each hit names its include or part. Not with include_subpackages, object_filter or object_types.
-- `exclude_comments` — search_source: skip col-1 '*' and full-line '"' comment lines (default false).
-- `max_hits_per_object` — search_source: the most hits answered per object; absent, every hit.
-- `max_hits` — search_source: the most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. Absent, every object is read and every hit answered.
-- `answer` — search_source: what each hit is answered as: lines (the default at detail terse), snippets (the default at medium and full) or objects.
-- `version` — search_source: the version every source is read at (default active).
-- `object_name` — search_object: object name or mask (e.g. 'MARA*'). where_used: name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone, a message (MSAG/NN) as 'CLASS|NUMBER'; a use by a name held in a variable is not listed.
-- `object_type` — search_object: Optional: restrict the search to one type: a name of the system's object types list — a main type (e.g. CLAS, DEVC, TABL), an alias of one subtype (e.g. STRU for structures, DTAB for database tables, FUNC for function modules) or a group — or an ADT type code, which stands for the name that selects it (e.g. TABL/DS for STRU, FUGR/FF for FUNC, ENHO/XHH for ENHO), either case; or a name standing for a code, written in lower case (e.g. class, structure, table, function), read as its code: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a search name or a code first, so VIEW is the dictionary views; it is a name only when it is neither (CLASS is class). A logical database's program (SAPDB<ldb>) is filed as LDBA, not PROG: search it with LDBA or untyped. where_used: Type of the ABAP object: an ADT type code (either case), or a name standing for one (in brackets after it): CLAS/OC (class), INTF/OI (interface), PROG/P (program), PROG/I (include), FUGR/F (functiongroup), FUGR/FF (function, functionmodule, function_module, func), DEVC/K (package), DDLS/DF (view), VIEW/DV (dbview), TABL/DT (table), TABL/DS (structure, stru), TTYP/DA, DOMA/DD (domain), DTEL/DE (dataelement), DCLS/DL, BDEF/BDO, DDLX/EX, SRVD/SRV, SRVB/SVB, DSFD/SCF, DSFI/SFI, XSLT/VT, MSAG/N, MSAG/NN, FTG2/FT, AUTH, ENHO/XHH, ENHO/XHB, ENHS/XSB, TYPE/DG, PROG/PX. A function module and a message (MSAG/NN) are named as object_name says. PROG/PX is a program's or a function group's text elements; container says which. A name is written in lower case: view is a CDS view (DDLS/DF). A value in upper case is a code, a main type or a search name of the system's object types list first, so VIEW is the dictionary views (VIEW/DV); it is a name only when it is none of these (CLASS is class). A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS).
-- `container` — where_used: with object_type PROG/PX, required: whose text elements they are, program or function_group; taken by PROG/PX alone.
-- `maxResults` — search_object: most results to read; absent, SAP gives at most 200.
-- `detail` — search_source, search_object, where_used, package_tree, transports, atc_findings, atc_results, atc_result, keyword_documentation: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `objects` — where_used: several objects, read together (give this or object_name and object_type); the type filters apply to every object.
-- `enable_all_types` — where_used: true selects every object type of the where-used scope (default false, the SAP default scope).
-- `enable_only_types` — where_used: the only ADT object types searched, codes of the object's where-used scope (e.g. 'CLAS/OC', 'DDLS/DF').
-- `disable_types` — where_used: ADT object types removed from the scope (e.g. ['CLAS/OC']).
+- `enable_only_types` — where_used: the only ADT object types searched, codes of the object's where-used scope.
+- `disable_types` — where_used: ADT object types removed from the scope.
 - `in_object` — where_used: one object that uses it, as a where-used answer names it (type and name): the answer is then its usages only, each with its method or section and source line; once per using object whose code lines are wanted.
 - `object_identifiers` — where_used: the usages whose source lines are wanted, each by its object_identifier as an answer at detail full gives it: only the lines are read, no list, a few per call (4 was fastest, measured); taken alone, not with an object, objects, in_object or a type filter.
 - `package_name` — package_tree: package name (give this or package_names).
@@ -336,17 +283,17 @@ per request.
 
 - `action` (required) — inactive_objects: List the system’s inactive repository objects. transaction: Read the properties of a transaction code (TCODE). Give transaction_name. adt_types: Discover ADT repository type codes. describe: Describe repository objects by their known names. Give objects, each with name and optional type. object_list: List every object inside a program, class or function group. Give parent_type and parent_name, or objects with those fields. structures: Find which DDIC structures are nested or appended. Give structure_name or structure_names. type_info: Look up a type when the DDIC kind is unknown. Give type_name.
 - `detail` — inactive_objects, transaction, adt_types, describe, object_list, structures: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `transaction_name` — transaction: Name of the ABAP transaction
+- `transaction_name` — transaction: Name of the ABAP transaction.
 - `max_item_count` — adt_types: Most object types to read. Absent: SAP gives at most 100; the largest count it accepts is 2147483647.
 - `objects` — describe: entries with name, type. object_list: entries with parent_type, parent_name.
 - `parent_name` — object_list: Parent object name. Give with parent_type, or use objects.
-- `parent_type` — object_list: [read-only] Parent object type (e.g. PROG/P, FUGR)
-- `with_short_descriptions` — object_list: [read-only] With detail medium or full: read each object's description from its metadata (default: true)
+- `parent_type` — object_list: Parent object type.
+- `with_short_descriptions` — object_list: With detail medium or full: read each object's description from its metadata (default: true).
 - `structure_name` — structures: Structure name (or give structure_names).
 - `structure_names` — structures: Several structure names, read together (give this or structure_name).
 - `version` — structures: "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
-- `include_extensions` — structures: [read-only] Also find extension (append) structures via where-used (objects that `extend type <this> with …`). Default true. Set false to skip the (slower) where-used lookups and return includes only.
-- `type_name` — type_info: Name of the ABAP type
+- `include_extensions` — structures: Also find extension (append) structures via where-used. Default true. Set false to skip the (slower) where-used lookups and return includes only.
+- `type_name` — type_info: Name of the ABAP type.
 - `include_structure_fallback` — type_info: When true (default), the name is also read as a DDIC structure; false leaves the structure read out.
 - `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. Applies only to describe, object_list, structures.
 
@@ -386,34 +333,18 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Validates the name of a new class (CLAS), program (PROG), include (PROG), type group, Adobe form, interface (INTF), function group (FUGR), function module (FUGR), table (TABL), structure (TABL), table type (TTYP), CDS view (DDLS), domain (DOMA), data element (DTEL), package (DEVC), behavior definition (BDEF), behavior implementation (CLAS), metadata extension (DDLX) or service binding (SRVB).
+**Description:** [read-only] Validates the name of a new repository object of the type object_type names.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `object_type` (required) — Object type to validate before create. Supported: CLASS, PROGRAM, INCLUDE, TYPE_GROUP, ADOBE_FORM, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_BINDING.
-- `object_name` (required) — Required object name. For SERVICE_BINDING this is the service binding name; a function module is named GROUP|MODULE.
-- `package_name` — Package of the object to validate. Required for BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION and SERVICE_BINDING.
+- `object_type` (required) — Type of the new object whose name is validated. FUNCTION_MODULE requires description. BEHAVIOR_DEFINITION requires package_name and description. BEHAVIOR_IMPLEMENTATION requires package_name. METADATA_EXTENSION requires package_name and description. SERVICE_BINDING requires package_name.
+- `object_name` (required) — Required object name; a function module is named GROUP|MODULE. For SERVICE_BINDING, the service binding name.
+- `package_name` — Package of the object to validate; object_type says which types require it.
 - `super_package` — Super package of the package to validate (PACKAGE).
 - `superclass` — Superclass of the class to validate (CLASS).
-- `description` — Object description used during validation. Required for FUNCTION_MODULE, BEHAVIOR_DEFINITION and METADATA_EXTENSION.
-- `behavior_definition` — Behavior definition the behavior implementation is for (BEHAVIOR_IMPLEMENTATION).
-- `root_entity` — CDS root entity of the behavior definition to validate. Required for BEHAVIOR_DEFINITION.
-- `implementation_type` — Implementation type of the behavior definition to validate (Managed, Unmanaged, Abstract or Projection). Required for BEHAVIOR_DEFINITION.
-- `service_definition_name` — Required when object_type=SERVICE_BINDING. Service definition paired with the binding.
-- `service_binding_version` — Optional service binding version for SERVICE_BINDING.
-
-**On ABAP Cloud (`cloud`):** [read-only] Validates the name of a new class (CLAS), type group, interface (INTF), function group (FUGR), function module (FUGR), table (TABL), structure (TABL), table type (TTYP), CDS view (DDLS), domain (DOMA), data element (DTEL), package (DEVC), behavior definition (BDEF), behavior implementation (CLAS), metadata extension (DDLX) or service binding (SRVB).
-
-**Parameters (`cloud`):**
-
-- `object_type` (required) — Object type to validate before create. Supported: CLASS, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_BINDING.
-- `object_name` (required) — Required object name. For SERVICE_BINDING this is the service binding name; a function module is named GROUP|MODULE.
-- `package_name` — Package of the object to validate. Required for BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION and SERVICE_BINDING.
-- `super_package` — Super package of the package to validate (PACKAGE).
-- `superclass` — Superclass of the class to validate (CLASS).
-- `description` — Object description used during validation. Required for FUNCTION_MODULE, BEHAVIOR_DEFINITION and METADATA_EXTENSION.
+- `description` — Object description used during validation; object_type says which types require it.
 - `behavior_definition` — Behavior definition the behavior implementation is for (BEHAVIOR_IMPLEMENTATION).
 - `root_entity` — CDS root entity of the behavior definition to validate. Required for BEHAVIOR_DEFINITION.
 - `implementation_type` — Implementation type of the behavior definition to validate (Managed, Unmanaged, Abstract or Projection). Required for BEHAVIOR_DEFINITION.
@@ -424,28 +355,28 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Checks the syntax of a class (CLAS), a program (PROG), an interface (INTF), a function group (FUGR), a function module (FUGR), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a domain (DOMA), a data element (DTEL), a package (DEVC), a behavior definition (BDEF) or a metadata extension (DDLX).
+**Description:** [read-only] Checks the syntax of a repository object of the type object_type names.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `object_type` (required) — Object type. Supported: CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, METADATA_EXTENSION.
+- `object_type` (required) — Object type. CLASS takes source_code. STRUCTURE takes source_code. DDL takes source_code.
 - `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names.
 - `version` — Version to syntax-check.
-- `source_code` — Source to check instead of the saved one; nothing is saved. CLASS, STRUCTURE and DDL only.
+- `source_code` — Source to check instead of the saved one; nothing is saved; object_type says which types take it.
 
 ### HandlerDeletionCheck
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Checks whether a package (DEVC), a domain (DOMA), a data element (DTEL), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a service definition (SRVD), a service binding (SRVB), a class (CLAS), the global test class (CLAS) of a CDS view (DDLS), a program (PROG), an include (PROG), an interface (INTF), a function group (FUGR), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX) or a message class (MSAG) with all its messages can be deleted.
+**Description:** [read-only] Checks whether a repository object of the type object_type names can be deleted.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `object_type` (required) — Object type. Supported: PACKAGE, DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, TABLE_TYPE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, CDS_UNIT_TEST, PROGRAM, INCLUDE, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, MESSAGE_CLASS.
+- `object_type` (required) — Object type. CDS_UNIT_TEST checks the CDS view's global test class. MESSAGE_CLASS checks it with all its messages.
 - `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names.
 
 ### HandlerUnitTestStatus
@@ -535,9 +466,9 @@ per request.
 - `id` — Optional statement/access id.
 - `with_details` — Include detailed payload.
 - `auto_drill_down_threshold` — Auto drill-down threshold.
-- `name` — Mode "raw": Keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.
-- `limit` — Mode "raw": Most items of the view in one page, after the name filter; absent, every item.
-- `offset` — Mode "raw": Zero-based position of the page in the items kept. Requires limit. Use next_offset from the previous page with the same filters.
+- `name` — Mode "raw": keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.
+- `limit` — Mode "raw": most items of the view in one page, after the name filter; absent, every item.
+- `offset` — Mode "raw": zero-based position of the page in the items kept. Requires limit. Use next_offset from the previous page with the same filters.
 
 ### HandlerFeed
 
@@ -617,23 +548,23 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Creates a package (DEVC), a domain (DOMA), a data element (DTEL), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a service definition (SRVD), a service binding (SRVB), a class (CLAS), a program (PROG), an include (PROG), a type group, an Adobe form, an interface (INTF), a function group (FUGR), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX), a message class (MSAG) or a message of a message class (MSAG).
+**Description:** Creates a repository object of the type object_type names.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `object_type` (required) — ABAP object type for routed compact operation.
+- `object_type` (required) — ABAP object type.
 - `message_class_name` — Message class name (for a message, the class holding it).
 - `msgno` — Message number, as SAP writes it, such as "001".
 - `msgtext` — Message text. May contain placeholders &1 &2 &3 &4 (or &).
 - `self_explanatory` — Mark the message as self-explanatory (no long text needed).
-- `class_name` — ABAP class name (CLASS, BEHAVIOR_IMPLEMENTATION).
+- `class_name` — ABAP class name. A behavior implementation is named by its behavior pool class.
 - `behavior_definition` — Behavior definition the implementation is for (BEHAVIOR_IMPLEMENTATION, required there).
 - `program_name` — ABAP program name.
 - `domain_name` — ABAP domain name.
 - `function_module_name` — ABAP function module name.
-- `function_group_name` — ABAP function group name (FUNCTION_GROUP; the group of a FUNCTION_MODULE).
+- `function_group_name` — ABAP function group name. For a function module, its function group.
 - `package_name` — ABAP package name.
 - `ddl_name` — DDL source name (CDS view, AMDP table function, etc.).
 - `description` — Human-readable object description.
@@ -656,9 +587,9 @@ per request.
 - `include_name` — Include name.
 - `type_group_name` — Type group name, up to 5 characters.
 - `adobe_form_name` — Adobe form name, up to 30 characters.
-- `abap_language_version` — The form's ABAP language version: "cloudDevelopment" for a form printed through the released form API, "standard" otherwise. Absent, SAP's default (standard). (ADOBE_FORM create)
+- `abap_language_version` — The form's ABAP language version: "cloudDevelopment" for a form printed through the released form API, "standard" otherwise. Absent, SAP's default (standard). Taken by ADOBE_FORM create.
 - `table_type_name` — Table type name.
-- `service_definition_name` — Service definition name (SERVICE_DEFINITION; the definition a SERVICE_BINDING binds).
+- `service_definition_name` — Service definition name. For a service binding, the definition it binds.
 - `service_binding_name` — Service binding name.
 - `service_name` — Service name of the binding (SERVICE_BINDING create); the binding name when absent.
 - `service_version` — Service version of the binding (SERVICE_BINDING create); 0001 when absent.
@@ -667,20 +598,20 @@ per request.
 - `implementation_type` — Behavior definition implementation type.
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
-**On ABAP Cloud (`cloud`):** Creates a package (DEVC), a domain (DOMA), a data element (DTEL), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a service definition (SRVD), a service binding (SRVB), a class (CLAS), an interface (INTF), a function group (FUGR), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX), a message class (MSAG) or a message of a message class (MSAG).
+**On ABAP Cloud (`cloud`):** Creates a repository object of the type object_type names.
 
 **Parameters (`cloud`):**
 
-- `object_type` (required) — ABAP object type for routed compact operation.
+- `object_type` (required) — ABAP object type.
 - `message_class_name` — Message class name (for a message, the class holding it).
 - `msgno` — Message number, as SAP writes it, such as "001".
 - `msgtext` — Message text. May contain placeholders &1 &2 &3 &4 (or &).
 - `self_explanatory` — Mark the message as self-explanatory (no long text needed).
-- `class_name` — ABAP class name (CLASS, BEHAVIOR_IMPLEMENTATION).
+- `class_name` — ABAP class name. A behavior implementation is named by its behavior pool class.
 - `behavior_definition` — Behavior definition the implementation is for (BEHAVIOR_IMPLEMENTATION, required there).
 - `domain_name` — ABAP domain name.
 - `function_module_name` — ABAP function module name.
-- `function_group_name` — ABAP function group name (FUNCTION_GROUP; the group of a FUNCTION_MODULE).
+- `function_group_name` — ABAP function group name. For a function module, its function group.
 - `package_name` — ABAP package name.
 - `ddl_name` — DDL source name (CDS view, AMDP table function, etc.).
 - `description` — Human-readable object description.
@@ -700,7 +631,7 @@ per request.
 - `data_element_name` — Data element name.
 - `interface_name` — Interface name.
 - `table_type_name` — Table type name.
-- `service_definition_name` — Service definition name (SERVICE_DEFINITION; the definition a SERVICE_BINDING binds).
+- `service_definition_name` — Service definition name. For a service binding, the definition it binds.
 - `service_binding_name` — Service binding name.
 - `service_name` — Service name of the binding (SERVICE_BINDING create); the binding name when absent.
 - `service_version` — Service version of the binding (SERVICE_BINDING create); 0001 when absent.
@@ -713,20 +644,20 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Updates a package (DEVC), a domain (DOMA), a data element (DTEL), a table type (TTYP), a function group (FUGR), a table (TABL), a structure (TABL), a CDS view (DDLS), a service definition (SRVD), a class (CLAS), the local test classes of a class (CLAS), the local types of a class (CLAS), the local definitions of a class (CLAS), the local macros of a class (CLAS), the unit tests of a class (CLAS), the unit tests of a CDS view (DDLS), a program (PROG), an include (PROG), a type group, an Adobe form, an interface (INTF), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX), the technical settings of a table (TABL), the text elements of a program (PROG), the text elements of a function group (FUGR) or the text elements of a class (CLAS), publishes or unpublishes a service binding (SRVB), updates the description of a message class (MSAG) under a lock of its own, updates a message of a message class (MSAG) under locks of its own, creating it when the message class lacks it. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
+**Description:** Updates a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `object_type` (required) — ABAP object type for routed compact operation.
+- `object_type` (required) — ABAP object type. SERVICE_BINDING publishes or unpublishes the binding. MESSAGE_CLASS updates its description under a lock of its own. MESSAGE_CLASS_MESSAGE updates one message under locks of its own, creating it when the message class lacks it.
 - `message_class_name` — Message class name (for a message, the class holding it).
 - `msgno` — Message number, as SAP writes it, such as "001".
 - `msgtext` — Message text. May contain placeholders &1 &2 &3 &4 (or &).
 - `self_explanatory` — Mark the message as self-explanatory (no long text needed).
 - `description` — The new short description of a message class, or the long description of a message.
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `lock_handle` — The lock handle of the object (for a class include, of the class): the write is sent under it. Required, except for MESSAGE_CLASS and MESSAGE_CLASS_MESSAGE, whose update takes its own locks.
+- `lock_handle` — The lock handle of the object (for a class include, of the class): the write is sent under it. Required, except for a message class or a message, whose update takes its own locks.
 - `transport_request` — Transport request id, sent as the write's corrNr (the types whose description names it).
 - `class_name` — ABAP class name.
 - `program_name` — ABAP program name.
@@ -735,8 +666,8 @@ per request.
 - `function_group_name` — ABAP function group name.
 - `package_name` — ABAP package name.
 - `ddl_name` — DDL source name (CDS view, AMDP table function, etc.).
-- `source_code` — The content written: the source, or for PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE_TYPE and INCLUDE with part metadata the whole metadata document.
-- `part` — The part written: for an INCLUDE source (when absent) its source, metadata its metadata document; for an ADOBE_FORM (required) metadata its metadata document as read back (source_code), layout its XDP (layout), source its data provider (data_provider); SAP keeps a form's writes only in this order: metadata, layout, source. Taken by INCLUDE and ADOBE_FORM alone.
+- `source_code` — The content written: the source, or the whole metadata document for a type written as one, or for an INCLUDE with part metadata its metadata document.
+- `part` — The part written: for an INCLUDE source (when absent) its source, metadata its metadata document; for an ADOBE_FORM (required) metadata its metadata document as read back (source_code), layout its XDP (layout), source its data provider (data_provider); SAP keeps a form's writes only in this order: metadata, layout, source. No other type takes it.
 - `ddl_source` — Complete DDL source code (for DDL update).
 - `table_name` — Table name.
 - `structure_name` — Structure name.
@@ -753,9 +684,9 @@ per request.
 - `service_name` — Published service name (SERVICE_BINDING, an OData V2 binding).
 - `service_version` — Published service version (SERVICE_BINDING, an OData V2 binding). Default 0001.
 - `name` — Object name for handlers that require a generic `name` (behavior definition, metadata extension).
-- `ddl_code` — Complete DDL source code (for TABLE/STRUCTURE update).
+- `ddl_code` — Complete DDL source code of the table or structure.
 - `implementation_code` — Behavior implementation methods source code. The main source of the behavior pool is written as CLASS.
-- `test_class_source` — ABAP source of the local test classes (UNIT_TEST and CDS_UNIT_TEST update).
+- `test_class_source` — ABAP source of the local test classes of a unit test.
 - `test_class_code` — Updated source for the local test class.
 - `local_types_code` — Updated source for class local types.
 - `definitions_code` — Updated source for class local definitions.
@@ -775,18 +706,18 @@ per request.
 - `selections` — The selection texts (programs and function groups): the whole list; texts left out are deleted.
 - `headings` — The list header and four column headers (programs and function groups); a heading given empty or left out is deleted.
 
-**On ABAP Cloud (`cloud`):** Updates a package (DEVC), a domain (DOMA), a data element (DTEL), a table type (TTYP), a function group (FUGR), a table (TABL), a structure (TABL), a CDS view (DDLS), a service definition (SRVD), a class (CLAS), the local test classes of a class (CLAS), the local types of a class (CLAS), the local definitions of a class (CLAS), the local macros of a class (CLAS), the unit tests of a class (CLAS), the unit tests of a CDS view (DDLS), an interface (INTF), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX), the technical settings of a table (TABL), the text elements of a function group (FUGR) or the text elements of a class (CLAS), publishes or unpublishes a service binding (SRVB), updates the description of a message class (MSAG) under a lock of its own, updates a message of a message class (MSAG) under locks of its own, creating it when the message class lacks it. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
+**On ABAP Cloud (`cloud`):** Updates a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
 
 **Parameters (`cloud`):**
 
-- `object_type` (required) — ABAP object type for routed compact operation.
+- `object_type` (required) — ABAP object type. SERVICE_BINDING publishes or unpublishes the binding. MESSAGE_CLASS updates its description under a lock of its own. MESSAGE_CLASS_MESSAGE updates one message under locks of its own, creating it when the message class lacks it.
 - `message_class_name` — Message class name (for a message, the class holding it).
 - `msgno` — Message number, as SAP writes it, such as "001".
 - `msgtext` — Message text. May contain placeholders &1 &2 &3 &4 (or &).
 - `self_explanatory` — Mark the message as self-explanatory (no long text needed).
 - `description` — The new short description of a message class, or the long description of a message.
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `lock_handle` — The lock handle of the object (for a class include, of the class): the write is sent under it. Required, except for MESSAGE_CLASS and MESSAGE_CLASS_MESSAGE, whose update takes its own locks.
+- `lock_handle` — The lock handle of the object (for a class include, of the class): the write is sent under it. Required, except for a message class or a message, whose update takes its own locks.
 - `transport_request` — Transport request id, sent as the write's corrNr (the types whose description names it).
 - `class_name` — ABAP class name.
 - `domain_name` — ABAP domain name.
@@ -794,7 +725,7 @@ per request.
 - `function_group_name` — ABAP function group name.
 - `package_name` — ABAP package name.
 - `ddl_name` — DDL source name (CDS view, AMDP table function, etc.).
-- `source_code` — The content written: the source, or for PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE_TYPE and INCLUDE with part metadata the whole metadata document.
+- `source_code` — The content written: the source, or the whole metadata document for a type written as one, or for an INCLUDE with part metadata its metadata document.
 - `ddl_source` — Complete DDL source code (for DDL update).
 - `table_name` — Table name.
 - `structure_name` — Structure name.
@@ -806,9 +737,9 @@ per request.
 - `service_name` — Published service name (SERVICE_BINDING, an OData V2 binding).
 - `service_version` — Published service version (SERVICE_BINDING, an OData V2 binding). Default 0001.
 - `name` — Object name for handlers that require a generic `name` (behavior definition, metadata extension).
-- `ddl_code` — Complete DDL source code (for TABLE/STRUCTURE update).
+- `ddl_code` — Complete DDL source code of the table or structure.
 - `implementation_code` — Behavior implementation methods source code. The main source of the behavior pool is written as CLASS.
-- `test_class_source` — ABAP source of the local test classes (UNIT_TEST and CDS_UNIT_TEST update).
+- `test_class_source` — ABAP source of the local test classes of a unit test.
 - `test_class_code` — Updated source for the local test class.
 - `local_types_code` — Updated source for class local types.
 - `definitions_code` — Updated source for class local definitions.
@@ -832,27 +763,13 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of the main source of a program (PROG) under its lock, updates part of an include (PROG) under the lock of the include, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
+**Description:** Updates part of a source object under the lock object_type names, by a unified diff relative to the part or to the whole source it lies in. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `object_type` (required) — ABAP object type, as the part was read.
-- `object_name` (required) — ABAP object name, as the part was read.
-- `function_group_name` — Enclosing function group of a function module; without it, the group the repository search names.
-- `include` (required) — The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.
-- `source_hash` (required) — The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.
-- `version` — The version the diff rests on: active (default), or inactive for one's own unactivated change.
-- `edits` (required) — The edits to apply, at least one, each to its own place.
-- `lock_handle` (required) — The handle of the lock held on the include's object: the class for any of its includes; the program, interface, include or function module for its own source; for an include of a function group the include, locked as FUNCTION_INCLUDE with its function_group_name.
-- `transport_request` — Transport request number, not a task. Required for transportable packages.
-
-**On ABAP Cloud (`cloud`):** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
-
-**Parameters (`cloud`):**
-
-- `object_type` (required) — ABAP object type, as the part was read.
+- `object_type` (required) — The type whose lock the write runs under. CLASS: a class or its local includes, under the lock of the class. FUNCTION_GROUP: an include of the group, under the lock of that include, locked as FUNCTION_INCLUDE. As the part was read.
 - `object_name` (required) — ABAP object name, as the part was read.
 - `function_group_name` — Enclosing function group of a function module; without it, the group the repository search names.
 - `include` (required) — The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.
@@ -866,17 +783,17 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Deletes a package (DEVC), a domain (DOMA), a data element (DTEL), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a service definition (SRVD), a service binding (SRVB), a class (CLAS), the global test class (CLAS) of a CDS view (DDLS), a program (PROG), an include (PROG), a type group, an Adobe form, an interface (INTF), a function group (FUGR), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX), the local test classes of a class (CLAS), the local types of a class (CLAS), the local definitions of a class (CLAS), the local macros of a class (CLAS), the unit tests of a class (CLAS), a message class (MSAG) with all its messages or a message of a message class (MSAG). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
+**Description:** Deletes a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `object_type` (required) — Object type. Supported: PACKAGE, DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, TABLE_TYPE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, CDS_UNIT_TEST, PROGRAM, INCLUDE, TYPE_GROUP, ADOBE_FORM, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, UNIT_TEST, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE.
+- `object_type` (required) — Object type. CDS_UNIT_TEST deletes the CDS view's global test class whole. MESSAGE_CLASS deletes its messages with it.
 - `message_class_name` — Message class name (for a message, the class holding it).
 - `msgno` — Message number, as SAP writes it, such as "001".
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `lock_handle` — The lock handle of the class (LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, UNIT_TEST): the include is written empty under it. The lock handle of the type group (TYPE_GROUP): it is deleted under it. The lock handle of the Adobe form (ADOBE_FORM): it is deleted under it.
+- `lock_handle` — The lock handle of the class, for a class include or a unit test: the include is written empty under it. The lock handle of the type group (TYPE_GROUP): it is deleted under it. The lock handle of the Adobe form (ADOBE_FORM): it is deleted under it.
 - `package_name` — ABAP package name.
 - `class_name` — ABAP class name.
 - `program_name` — ABAP program name.
@@ -899,15 +816,15 @@ per request.
 - `behavior_implementation_name` — Behavior implementation name.
 - `metadata_extension_name` — Metadata extension name.
 
-**On ABAP Cloud (`cloud`):** Deletes a package (DEVC), a domain (DOMA), a data element (DTEL), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a service definition (SRVD), a service binding (SRVB), a class (CLAS), the global test class (CLAS) of a CDS view (DDLS), an interface (INTF), a function group (FUGR), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX), the local test classes of a class (CLAS), the local types of a class (CLAS), the local definitions of a class (CLAS), the local macros of a class (CLAS), the unit tests of a class (CLAS), a message class (MSAG) with all its messages or a message of a message class (MSAG). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
+**On ABAP Cloud (`cloud`):** Deletes a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
 
 **Parameters (`cloud`):**
 
-- `object_type` (required) — Object type. Supported: PACKAGE, DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, TABLE_TYPE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, CDS_UNIT_TEST, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, UNIT_TEST, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE.
+- `object_type` (required) — Object type. CDS_UNIT_TEST deletes the CDS view's global test class whole. MESSAGE_CLASS deletes its messages with it.
 - `message_class_name` — Message class name (for a message, the class holding it).
 - `msgno` — Message number, as SAP writes it, such as "001".
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `lock_handle` — The lock handle of the class (LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, UNIT_TEST): the include is written empty under it. The lock handle of the type group (TYPE_GROUP): it is deleted under it. The lock handle of the Adobe form (ADOBE_FORM): it is deleted under it.
+- `lock_handle` — The lock handle of the class, for a class include or a unit test: the include is written empty under it. The lock handle of the type group (TYPE_GROUP): it is deleted under it. The lock handle of the Adobe form (ADOBE_FORM): it is deleted under it.
 - `package_name` — ABAP package name.
 - `class_name` — ABAP class name.
 - `domain_name` — ABAP domain name.
@@ -930,29 +847,17 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Activates a class (CLAS), a program (PROG), an include (PROG), a type group, an Adobe form, an interface (INTF), a function group (FUGR), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a domain (DOMA), a data element (DTEL), a behavior definition (BDEF), a metadata extension (DDLX), a package (DEVC), a service definition (SRVD), a service binding (SRVB), a function module (FUGR), a behavior implementation (CLAS), the text elements of a program (PROG), the text elements of a function group (FUGR) or the text elements of a class (CLAS), activates another object by its ADT type, activates several objects together.
+**Description:** Activates a repository object of the type object_type names, another object by its ADT type, or several objects together.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `object_type` — ABAP object type for routed compact operation. Names the object's type in the single form.
+- `object_type` — ABAP object type, in the single form.
 - `object_name` — Object name (single form). A function module is named GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.
 - `function_group_name` — A function module's function group (single form, FUNCTION_MODULE).
-- `object_adt_type` — ADT object type code (e.g. CLAS/OC, PROG/P) of the object (single form).
-- `parentName` — With object_adt_type (single form): The function group the object belongs to; its address is built from it. Required for FUGR/FF (function, functionmodule, function_module, func), FUGR/I. A function module (FUGR/FF) may leave it out: then the group the repository search names. With PROG/PX, the function group whose text elements are activated.
-- `objects` — The objects activated together (list form).
-- `preaudit` — Run pre-audit checks before activation.
-
-**On ABAP Cloud (`cloud`):** Activates a class (CLAS), an interface (INTF), a function group (FUGR), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a domain (DOMA), a data element (DTEL), a behavior definition (BDEF), a metadata extension (DDLX), a package (DEVC), a service definition (SRVD), a service binding (SRVB), a function module (FUGR), a behavior implementation (CLAS), the text elements of a function group (FUGR) or the text elements of a class (CLAS), activates another object by its ADT type, activates several objects together.
-
-**Parameters (`cloud`):**
-
-- `object_type` — ABAP object type for routed compact operation. Names the object's type in the single form.
-- `object_name` — Object name (single form). A function module is named GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.
-- `function_group_name` — A function module's function group (single form, FUNCTION_MODULE).
-- `object_adt_type` — ADT object type code (e.g. CLAS/OC, PROG/P) of the object (single form).
-- `parentName` — With object_adt_type (single form): The function group the object belongs to; its address is built from it. Required for FUGR/FF (function, functionmodule, function_module, func), FUGR/I. A function module (FUGR/FF) may leave it out: then the group the repository search names. With PROG/PX, the function group whose text elements are activated.
+- `object_adt_type` — ADT object type code of the object (single form).
+- `parentName` — With object_adt_type (single form): The function group the object belongs to; its address is built from it. Required for a function include and a function module. A function module may leave it out: then the group the repository search names. With PROG/PX, the function group whose text elements are activated.
 - `objects` — The objects activated together (list form).
 - `preaudit` — Run pre-audit checks before activation.
 
@@ -975,7 +880,7 @@ per request.
 - `target_user` — create_task: required, its owner, an SAP user id; none is assumed.
 - `task_type` — create_request, create_task: the task's type: S Development/Correction (default), R Repair, X Unclassified, which takes no objects on premise.
 - `object_name` — add_object, remove_object: required, object name.
-- `object_type` — add_object, remove_object: required, object-directory type — CLAS, FUGR, TABL, DOMA — not an ADT type code like CLAS/OC.
+- `object_type` — add_object, remove_object: required, object-directory type (the type of its object directory entry), not an ADT type code.
 - `position` — remove_object: required, position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the same transport_number lists it. SAP accepts a removal whose object and position match no entry and removes nothing: the task's objects read afterwards show the result.
 - `pgmid` — add_object, remove_object: program id; default R3TR, a workbench object's.
 - `target_number` — move_objects: required, number of the task the entries move to.
@@ -986,24 +891,13 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Locks or unlocks a class (CLAS), a program (PROG), an include (PROG), a type group, an Adobe form, an interface (INTF), a function group (FUGR), a function module (FUGR), an include (FUGR) of a function group (FUGR), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a domain (DOMA), a data element (DTEL), a package (DEVC), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX), a service definition (SRVD), a service binding (SRVB), the technical settings of a table (TABL), the text elements of a program (PROG), the text elements of a function group (FUGR) or the text elements of a class (CLAS) for editing. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).
+**Description:** Locks or unlocks a repository object of the type object_type names for editing. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `object_type` (required) — Object type. Supported: CLASS, PROGRAM, INCLUDE, TYPE_GROUP, ADOBE_FORM, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, FUNCTION_INCLUDE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS. The lock of a BEHAVIOR_IMPLEMENTATION is that of its CLASS.
-- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names; a function include by the include alone, its function group in function_group_name.
-- `action` — lock (default): lock the object for editing; unlock: release the lock lock_handle names.
-- `lock_handle` — unlock: the lock handle the lock gave.
-- `super_package` — PACKAGE: accepted for compatibility; the lock uses the package's name.
-- `function_group_name` — FUNCTION_INCLUDE: the function group of the include. Required with it.
-
-**On ABAP Cloud (`cloud`):** Locks or unlocks a class (CLAS), an interface (INTF), a function group (FUGR), a function module (FUGR), an include (FUGR) of a function group (FUGR), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a domain (DOMA), a data element (DTEL), a package (DEVC), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX), a service definition (SRVD), a service binding (SRVB), the technical settings of a table (TABL), the text elements of a function group (FUGR) or the text elements of a class (CLAS) for editing. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).
-
-**Parameters (`cloud`):**
-
-- `object_type` (required) — Object type. Supported: CLASS, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, FUNCTION_INCLUDE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, TABLE_SETTINGS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS. The lock of a BEHAVIOR_IMPLEMENTATION is that of its CLASS.
+- `object_type` (required) — Object type. A behavior implementation is locked by the lock of its class.
 - `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names; a function include by the include alone, its function group in function_group_name.
 - `action` — lock (default): lock the object for editing; unlock: release the lock lock_handle names.
 - `lock_handle` — unlock: the lock handle the lock gave.
@@ -1243,7 +1137,7 @@ per request.
 
 **Half:** batch mode of `@mcp-abap-adt/lib`, in every compact binary
 
-**Description:** [read-only] Begins recording the calls of the tools that allow it, ends the recording and sends the recorded calls to SAP together, reads each recorded call's answer by its number. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).
+**Description:** [read-only] Begins recording the calls of the tools that allow it, ends the recording and sends the recorded calls to SAP together, reads each recorded call's answer by its number. In batch mode a call that can be recorded is answered by a number, its answer read after the batch ends; any other call is refused. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).
 
 **Available in:** all
 
@@ -1317,7 +1211,7 @@ per request.
 - `url` — link: required, the remote repository URL over HTTPS. branch_info: required, the remote repository URL over HTTPS.
 - `branch` — link: required, the branch linked. branch_info: required, the branch read.
 - `transport_request` — link: the transport request that records the objects written. pull: the transport request that records the objects written.
-- `folder_logic` — link: cloud: how folders map to subpackages, FULL or PREFIX.
+- `folder_logic` — link: cloud: how folders map to subpackages.
 - `objects` — push: required, the objects and files to commit, as staging with detail "medium" answers them.
 - `overwrite` — pull: cloud: the objects of modified_objects to overwrite with their remote version, each once, by type and name; a name the list holds under two types is refused, within one list or across both: SAP matches by name within each list, so a collision inside one list could take an object not named. SAP selects by name when its job runs, against the list as it stands then: of the objects outside the selection, the remote-only adds and updates are imported, and every other one (changes in the system, remote deletions, objects of other packages) keeps its system state; SAP leaves a package warning with action 5 (delete and re-create) out of every pull. Without it the job takes every other listed object.
 - `comment` — push: required, the commit message.
@@ -1329,7 +1223,7 @@ per request.
 
 `mcp-abap-adt-compact-http` (Streamable HTTP) serves the tools of `mcp-abap-adt-compact` without `HandlerLeftoverSessionList`, `HandlerLeftoverSessionLogoff`, which are stdio's only, and beside them:
 
-- **The `state_handle` argument.** Every tool it serves declares one more, optional argument, `state_handle` (string): "The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio binary declares it; the parameters listed per tool above are the stdio ones, without it.
+- **The `state_handle` argument.** Every tool it serves declares one more, optional argument, `state_handle` (string): "The state_handle HandlerSession open answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio binary declares it; the parameters listed per tool above are the stdio ones, without it.
 - **The long session:** `HandlerSession`, served by no stdio binary. Its parameters below are the ones this binary registers, `state_handle` included.
 
 ### HandlerSession (Streamable HTTP)
@@ -1339,5 +1233,5 @@ per request.
 **Parameters:**
 
 - `action` (required) — open: open a long session and answer its state_handle. close: close the long session the state_handle names (its script runs stopped); refused while it holds a lock, which is released first.
-- `state_handle` — The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused.
+- `state_handle` — The state_handle HandlerSession open answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused.
 

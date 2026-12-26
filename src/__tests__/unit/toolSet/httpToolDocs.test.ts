@@ -27,6 +27,7 @@ import {
   compactDebugBatchEntries,
   compactDebugEntries,
 } from '../../../lib/compact/debug/group';
+import { COMPACT_STATE_HANDLE_WORDS } from '../../../lib/compact/ownFields';
 import { compactLeftoverSessionEntries } from '../../../lib/compact/session/group';
 import { STATE_HANDLE_ARGUMENT_WORDS } from '../../../lib/state/stateHandleArgument';
 import {
@@ -192,7 +193,7 @@ describe('the compact tool page (compact docs:tools)', () => {
       streamableHttpSurface(compactHttpRoSet, { dataTools: true }),
     ]);
     assert.ok(section.includes('`state_handle`'));
-    assert.ok(section.includes(STATE_HANDLE_ARGUMENT_WORDS));
+    assert.ok(section.includes(COMPACT_STATE_HANDLE_WORDS));
     assert.ok(section.includes('HandlerSession'));
     assert.ok(section.includes('mcp-abap-adt-compact-http'));
     assert.ok(COMPACT.includes(section));
@@ -201,7 +202,7 @@ describe('the compact tool page (compact docs:tools)', () => {
   it('its stdio part lists no HandlerSession and no longer says HTTP serves the stdio set minus the leftover tools alone', () => {
     const part = stdioPart(COMPACT);
     assert.ok(!part.includes('### HandlerSession'));
-    assert.ok(!part.includes(STATE_HANDLE_ARGUMENT_WORDS));
+    assert.ok(!part.includes(COMPACT_STATE_HANDLE_WORDS));
     assert.ok(
       !COMPACT.includes(
         'each with its `-ro`, the same without the leftover-session tools)',

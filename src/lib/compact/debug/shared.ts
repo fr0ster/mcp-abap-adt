@@ -9,6 +9,7 @@ import {
   requireDebugger,
 } from '../../debugger/index';
 import type { DetailArgs } from '../../strategies/detail';
+import { FIELD_TEXTS } from '../fieldTexts';
 
 /**
  * The compact debugger: four tools, each covering ABAP and AMDP; every call is
@@ -17,11 +18,7 @@ import type { DetailArgs } from '../../strategies/detail';
 export type DebugKind = 'abap' | 'amdp';
 
 export const KIND_PROPERTY = {
-  kind: z
-    .enum(['abap', 'amdp'])
-    .describe(
-      'abap works with the ABAP debugger; amdp with the AMDP debugger of SQLScript methods.',
-    ),
+  kind: z.enum(['abap', 'amdp']).describe(FIELD_TEXTS.debug.kind),
 };
 
 /** The handle on a tool some of whose operations open the debug state: `opening` names them. */
@@ -31,24 +28,17 @@ export function openingStateHandleProperty(opening: string) {
       .string()
       .optional()
       .describe(
-        `The handle of this server's debug state. ${opening} open the debug state when it is omitted and answer its handle; every other operation takes it.`,
+        `${FIELD_TEXTS.debug.state_handle_lead} ${opening} ${FIELD_TEXTS.debug.state_handle_tail}`,
       ),
   };
 }
 
 export const IDENTITY_PROPERTIES = {
-  request_user: z
-    .string()
-    .optional()
-    .describe(
-      'abap, user mode: the SAP user whose requests the breakpoints and the listener catch; the connected SAP user when omitted. The first abap call of a debug state fixes it.',
-    ),
+  request_user: z.string().optional().describe(FIELD_TEXTS.debug.request_user),
   debugging_mode: z
     .enum(['user', 'terminal'])
     .optional()
-    .describe(
-      "abap: user (when omitted) catches every request of the request user; terminal catches the requests that carry this debug state's terminal_id and ide_id. The first abap call of a debug state fixes it.",
-    ),
+    .describe(FIELD_TEXTS.debug.debugging_mode),
 };
 
 /** A call of one kind is refused while the instance holds the other. */

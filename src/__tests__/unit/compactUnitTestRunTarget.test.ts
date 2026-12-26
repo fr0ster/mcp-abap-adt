@@ -208,8 +208,8 @@ describe('HandlerUnitTestRun: refused before anything is sent', () => {
 });
 
 describe("HandlerUnitTestRun's schema", () => {
-  it("takes target as RunAbapUnit's own schema piece: the same fields and words", () => {
-    assert.equal(compactUnitTestRunSchema.shape.target, RUN_TARGET_OPTIONAL);
+  it("takes target in RunAbapUnit's shape, built in compact's own words: the same fields and words today", () => {
+    assert.notEqual(compactUnitTestRunSchema.shape.target, RUN_TARGET_OPTIONAL);
     assert.equal(RUN_ABAP_UNIT.inputSchema.shape.target, RUN_TARGET_FIELD);
     assert.deepStrictEqual(
       jsonAt(listedJson(compactUnitTestRunSchema), 'target'),

@@ -3,10 +3,7 @@
  * sentence and the shared notes — the function alone. See `toolDescription`.
  */
 
-export {
-  assembledParts,
-  compactOf,
-} from './compact';
+export { assembledParts } from './compact';
 export {
   activateTool,
   checkTool,
@@ -30,7 +27,6 @@ export {
 } from './librarySection';
 export {
   atcRunInCall,
-  batchable,
   classLocalIncludes,
   enhancementAnchors,
   enhancementHosts,
@@ -41,6 +37,7 @@ export {
   longRunning,
   type Note,
   outlineViews,
+  ownNote,
   programIncludes,
   resourceListingFrame,
   scriptCallableTools,

@@ -1,7 +1,7 @@
 import * as z from 'zod';
 import type { OutOfFlowContext } from '../../debugger/access';
 import {
-  SETTINGS_OBJECT,
+  settingsFields,
   settingsFromArgs,
   terseAmdpEvent,
 } from '../../debugger/index';
@@ -11,8 +11,9 @@ import {
   toolDescription,
 } from '../../description/index';
 import { listedValues } from '../../handlers/listedValues';
-import { DETAIL_SHAPE } from '../../strategies/detail';
+import { FIELD_TEXTS } from '../fieldTexts';
 import { either, listed } from '../memberTexts';
+import { COMPACT_DETAIL_SHAPE } from '../ownFields';
 import {
   endAnswer,
   IDENTITY_PROPERTIES,
@@ -23,6 +24,11 @@ import {
   openingStateHandleProperty,
   refuseOperation,
 } from './shared';
+
+/** The debugger settings, in compact's words. */
+const SETTINGS_OBJECT = z.object(
+  settingsFields(FIELD_TEXTS.HandlerDebugSession),
+);
 
 const ABAP_OPERATIONS = [
   'checkListener',
@@ -52,22 +58,8 @@ export const SESSION_OPERATIONS = [
 type SessionOperation = (typeof SESSION_OPERATIONS)[number];
 
 /** Each operation as an action and object pair (owner). */
-const PAIRS: { readonly [K in SessionOperation]: string } = {
-  checkListener:
-    "checks whether another debugger holds this identity's debugging",
-  listen: 'listens for an ABAP debuggee',
-  stopListener: 'stops the ABAP listener',
-  attach: 'attaches an ABAP debuggee',
-  detachDebugger: 'detaches the debugger from the debuggee',
-  terminateDebuggee: 'terminates the ABAP debuggee',
-  terminateDebugger: 'terminates the debugger',
-  setDebuggerSettings: 'sets the debugger settings',
-  start: 'starts an AMDP debug session',
-  getEvents: "gets the AMDP session's events",
-  stop: 'stops the AMDP debug session',
-  deleteDebuggee: 'deletes an AMDP debuggee',
-  end: 'ends the debug state',
-};
+const PAIRS: { readonly [K in SessionOperation]: string } =
+  FIELD_TEXTS.HandlerDebugSession.pairs;
 
 /** `HandlerDebugSession`'s parts with `operations`: each by its function. */
 export function handlerDebugSessionParts(
@@ -143,9 +135,7 @@ export function handlerDebugSessionDefinition(
               .int()
               .min(0)
               .optional()
-              .describe(
-                'abap listen: how long SAP holds the listen, in seconds; SAP answers at a catch or when the hold ends. Start the code to catch by a call of its own while the listen holds.',
-              ),
+              .describe(FIELD_TEXTS.HandlerDebugSession.hold_seconds),
           }
         : {}),
       ...(takeOver.length > 0
@@ -171,12 +161,12 @@ export function handlerDebugSessionDefinition(
       ...(has('setDebuggerSettings')
         ? {
             settings: SETTINGS_OBJECT.optional().describe(
-              'abap setDebuggerSettings: the settings sent; a field left out keeps its value.',
+              FIELD_TEXTS.HandlerDebugSession.settings,
             ),
           }
         : {}),
       ...IDENTITY_PROPERTIES,
-      ...DETAIL_SHAPE,
+      ...COMPACT_DETAIL_SHAPE,
     }),
   };
 }
@@ -186,9 +176,7 @@ const OWN_STATE_HANDLE = {
   state_handle: z
     .string()
     .optional()
-    .describe(
-      "The handle of this server's debug state; every operation takes it.",
-    ),
+    .describe(FIELD_TEXTS.HandlerDebugSession.state_handle),
 };
 
 export const TOOL_DEFINITION = {
@@ -209,40 +197,30 @@ export const TOOL_DEFINITION = {
         'deleteDebuggee',
         END,
       ])
-      .describe(
-        'The one request: abap checkListener, listen, stopListener, attach, detachDebugger, terminateDebuggee, terminateDebugger or setDebuggerSettings; amdp start, getEvents, stop or deleteDebuggee. end, for either kind, logs off the debug state.',
-      ),
+      .describe(FIELD_TEXTS.HandlerDebugSession.operation),
     hold_seconds: z
       .number()
       .int()
       .min(0)
       .optional()
-      .describe(
-        'abap listen: how long SAP holds the listen, in seconds; SAP answers at a catch or when the hold ends. Start the code to catch by a call of its own while the listen holds.',
-      ),
+      .describe(FIELD_TEXTS.HandlerDebugSession.hold_seconds),
     take_over: z
       .boolean()
       .optional()
-      .describe(
-        'abap listen: true displaces another debugger listening for the same user; false, or omitted, answers its 409. amdp start: true ends an AMDP session of this user left behind.',
-      ),
+      .describe(FIELD_TEXTS.HandlerDebugSession.take_over),
     debuggee_id: z
       .string()
       .optional()
-      .describe(
-        'abap attach: the debuggee_id listen answered. amdp deleteDebuggee: the debuggee id of a break event.',
-      ),
+      .describe(FIELD_TEXTS.HandlerDebugSession.debuggee_id),
     server: z
       .string()
       .optional()
-      .describe(
-        "abap attach: the debuggee's application server, as listen answered it.",
-      ),
+      .describe(FIELD_TEXTS.HandlerDebugSession.server),
     settings: SETTINGS_OBJECT.optional().describe(
-      'abap setDebuggerSettings: the settings sent; a field left out keeps its value.',
+      FIELD_TEXTS.HandlerDebugSession.settings,
     ),
     ...IDENTITY_PROPERTIES,
-    ...DETAIL_SHAPE,
+    ...COMPACT_DETAIL_SHAPE,
   }),
 } as const;
 

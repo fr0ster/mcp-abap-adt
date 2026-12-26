@@ -28,11 +28,18 @@ import { binaryClient } from '../../helpers/servedTools';
 
 const VARIANTS: readonly ProjectionVariant[] = ['onprem', 'cloud'];
 
-/** A listed property as compared: its type and value rules, without its words and default. */
-function typeOf(node: JsonSchema | boolean | undefined): unknown {
-  if (node === undefined || typeof node === 'boolean') return node;
-  const { description: _words, default: _default, ...rest } = node;
-  return rest;
+/**
+ * A listed property as compared: its type and value rules, without its
+ * words — at every depth: compact words its items itself — and its default.
+ */
+function typeOf(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(typeOf);
+  if (typeof node !== 'object' || node === null) return node;
+  return Object.fromEntries(
+    Object.entries(node)
+      .filter(([key]) => key !== 'description' && key !== 'default')
+      .map(([key, value]) => [key, typeOf(value)]),
+  );
 }
 
 /** The listed properties of `schema`, by name. */

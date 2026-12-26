@@ -68,7 +68,7 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     "read-class-enhancement's type of a class enhancement in a where-used list, as SAP answers it: ADT does not expose the type, so no table holds it; the script keeps the users of that type.",
   ],
   [
-    'src/lib/compact/compactSchemas.ts:ENHO/XH',
+    'src/lib/compact/fieldTexts.ts:ENHO/XH',
     'The same words on compact: a class enhancement is not listed, by the type SAP answers for it; no table holds it.',
   ],
   [

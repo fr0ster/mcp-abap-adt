@@ -63,10 +63,53 @@ export const CREATE_FIELD = z
     'true creates the branch in the remote when it does not exist; false switches to an existing branch only.',
   );
 
-const PERSON = z.object({
-  name: z.string().describe('The name.'),
-  email: z.string().describe('The e-mail address.'),
-});
+/** The words of the abapGit fields that hold objects: each tool family passes its own. */
+export interface AbapGitWords {
+  readonly object_wbkey: string;
+  readonly object_version: string;
+  readonly object_uri: string;
+  readonly object_type: string;
+  readonly object_name: string;
+  readonly object_package_name: string;
+  readonly object_files: string;
+  readonly file_name: string;
+  readonly file_path: string;
+  readonly file_local_state: string;
+  readonly file_remote_state: string;
+  readonly person_name: string;
+  readonly person_email: string;
+  readonly overwrite_type: string;
+  readonly overwrite_name: string;
+}
+
+/** The full tools' own words. */
+const ABAPGIT_WORDS: AbapGitWords = {
+  object_wbkey: "The object's workbench key.",
+  object_version: "The object's version.",
+  object_uri: "The object's ADT URI.",
+  object_type: "The object's ADT type.",
+  object_name: "The object's name.",
+  object_package_name: "The object's package.",
+  object_files: 'The files of the object to commit.',
+  file_name: 'The file name.',
+  file_path: 'The file path.',
+  file_local_state: "The file's local state.",
+  file_remote_state: "The file's remote state.",
+  person_name: 'The name.',
+  person_email: 'The e-mail address.',
+  overwrite_type: "The object's type, as GetAbapGitModifiedObjects answers it.",
+  overwrite_name: "The object's name, as GetAbapGitModifiedObjects answers it.",
+};
+
+/** A commit's author or committer, in `words`. */
+export function personField(words: AbapGitWords) {
+  return z.object({
+    name: z.string().describe(words.person_name),
+    email: z.string().describe(words.person_email),
+  });
+}
+
+const PERSON = personField(ABAPGIT_WORDS);
 
 export const AUTHOR_FIELD = PERSON.describe(
   'The commit author: name and email (GetAbapGitStaging answers the proposal of this system).',
@@ -78,22 +121,34 @@ export const COMMITTER_FIELD = PERSON.describe(
 
 export const COMMENT_FIELD = z.string().describe('The commit message.');
 
-const STAGED_FILE = z.object({
-  name: z.string().describe('The file name.'),
-  path: z.string().describe('The file path.'),
-  local_state: z.string().describe("The file's local state."),
-  remote_state: z.string().describe("The file's remote state."),
-});
+/** One staged object, in `words`. */
+function stagedObject(words: AbapGitWords) {
+  return z.object({
+    wbkey: z.string().describe(words.object_wbkey),
+    version: z.string().describe(words.object_version),
+    uri: z.string().describe(words.object_uri),
+    type: z.string().describe(words.object_type),
+    name: z.string().describe(words.object_name),
+    package_name: z.string().describe(words.object_package_name),
+    files: z
+      .array(
+        z.object({
+          name: z.string().describe(words.file_name),
+          path: z.string().describe(words.file_path),
+          local_state: z.string().describe(words.file_local_state),
+          remote_state: z.string().describe(words.file_remote_state),
+        }),
+      )
+      .describe(words.object_files),
+  });
+}
 
-const STAGED_OBJECT = z.object({
-  wbkey: z.string().describe("The object's workbench key."),
-  version: z.string().describe("The object's version."),
-  uri: z.string().describe("The object's ADT URI."),
-  type: z.string().describe("The object's ADT type."),
-  name: z.string().describe("The object's name."),
-  package_name: z.string().describe("The object's package."),
-  files: z.array(STAGED_FILE).describe('The files of the object to commit.'),
-});
+const STAGED_OBJECT = stagedObject(ABAPGIT_WORDS);
+
+/** The objects of a push, in `words`; without words of its own. */
+export function objectsField(words: AbapGitWords) {
+  return z.array(stagedObject(words));
+}
 
 export const OBJECTS_FIELD = z
   .array(STAGED_OBJECT)
@@ -101,16 +156,20 @@ export const OBJECTS_FIELD = z
     'The objects and files to commit, each as GetAbapGitStaging with detail "medium" answers it.',
   );
 
-const OVERWRITE_OBJECT = z.object({
-  type: z
-    .string()
-    .min(1)
-    .describe("The object's type, as GetAbapGitModifiedObjects answers it."),
-  name: z
-    .string()
-    .min(1)
-    .describe("The object's name, as GetAbapGitModifiedObjects answers it."),
-});
+/** One object a pull overwrites, in `words`. */
+function overwriteObject(words: AbapGitWords) {
+  return z.object({
+    type: z.string().min(1).describe(words.overwrite_type),
+    name: z.string().min(1).describe(words.overwrite_name),
+  });
+}
+
+const OVERWRITE_OBJECT = overwriteObject(ABAPGIT_WORDS);
+
+/** The objects a pull overwrites, in `words`; without words of its own. */
+export function overwriteField(words: AbapGitWords) {
+  return z.array(overwriteObject(words)).min(1);
+}
 
 export const OVERWRITE_FIELD = z
   .array(OVERWRITE_OBJECT)

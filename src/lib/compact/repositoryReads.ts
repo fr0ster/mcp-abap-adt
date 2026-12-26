@@ -14,9 +14,10 @@ import { schemaOn, type ToolDefinition } from '../handlers/interfaces';
 import { listedValues } from '../handlers/listedValues';
 import { READ_DEFINITIONS as D } from '../handlers/readDefinitions';
 import { isStrictJsonObject } from '../json';
-import { COMPACT_LONG_BACKGROUND_FIELD, isLongTool } from '../longTools';
-import { DETAIL_SHAPE } from '../strategies/detail';
+import { isLongTool } from '../longTools';
 import { byVariant } from '../variantDefinition';
+import { FIELD_TEXTS } from './fieldTexts';
+import { COMPACT_DETAIL_SHAPE, LONG_BACKGROUND_FIELD } from './ownFields';
 
 type ReadTarget = {
   readonly definition: ToolDefinition<z.ZodObject<Record<string, z.ZodType>>>;
@@ -27,36 +28,37 @@ type ReadTarget = {
 const REPOSITORY_TARGETS = {
   inactive_objects: {
     definition: D.GetInactiveObjects,
-    purpose: 'List the system’s inactive repository objects.',
+    purpose:
+      FIELD_TEXTS.HandlerRepositoryActions.targets.inactive_objects.purpose,
   },
   transaction: {
     definition: D.GetTransaction,
-    purpose: 'Read the properties of a transaction code (TCODE).',
-    requires: 'Give transaction_name.',
+    purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.transaction.purpose,
+    requires: FIELD_TEXTS.HandlerRepositoryActions.targets.transaction.requires,
   },
   adt_types: {
     definition: D.GetAdtTypes,
-    purpose: 'Discover ADT repository type codes.',
+    purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.adt_types.purpose,
   },
   describe: {
     definition: D.DescribeByList,
-    purpose: 'Describe repository objects by their known names.',
-    requires: 'Give objects, each with name and optional type.',
+    purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.describe.purpose,
+    requires: FIELD_TEXTS.HandlerRepositoryActions.targets.describe.requires,
   },
   object_list: {
     definition: D.GetObjectsList,
-    purpose: 'List every object inside a program, class or function group.',
-    requires: 'Give parent_type and parent_name, or objects with those fields.',
+    purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.object_list.purpose,
+    requires: FIELD_TEXTS.HandlerRepositoryActions.targets.object_list.requires,
   },
   structures: {
     definition: D.GetStructuresList,
-    purpose: 'Find which DDIC structures are nested or appended.',
-    requires: 'Give structure_name or structure_names.',
+    purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.structures.purpose,
+    requires: FIELD_TEXTS.HandlerRepositoryActions.targets.structures.requires,
   },
   type_info: {
     definition: D.GetTypeInfo,
-    purpose: 'Look up a type when the DDIC kind is unknown.',
-    requires: 'Give type_name.',
+    purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.type_info.purpose,
+    requires: FIELD_TEXTS.HandlerRepositoryActions.targets.type_info.requires,
   },
 } satisfies Readonly<Record<string, ReadTarget>>;
 
@@ -65,18 +67,18 @@ export type RepositoryAction = keyof typeof REPOSITORY_TARGETS;
 const VERSION_TARGETS = {
   list: {
     definition: D.GetObjectVersions,
-    purpose: 'List an object’s historical versions.',
-    requires: 'Give object_type and object_name.',
+    purpose: FIELD_TEXTS.HandlerVersionHistoryActions.targets.list.purpose,
+    requires: FIELD_TEXTS.HandlerVersionHistoryActions.targets.list.requires,
   },
   source: {
     definition: D.GetObjectVersionSource,
-    purpose: 'Read one historical version by its content URI.',
-    requires: 'Give object_type and content_uri.',
+    purpose: FIELD_TEXTS.HandlerVersionHistoryActions.targets.source.purpose,
+    requires: FIELD_TEXTS.HandlerVersionHistoryActions.targets.source.requires,
   },
   diff: {
     definition: D.GetObjectVersionDiff,
-    purpose: 'Compare two historical versions by their content URIs.',
-    requires: 'Give object_type, content_uri_from and content_uri_to.',
+    purpose: FIELD_TEXTS.HandlerVersionHistoryActions.targets.diff.purpose,
+    requires: FIELD_TEXTS.HandlerVersionHistoryActions.targets.diff.requires,
   },
 } satisfies Readonly<Record<string, ReadTarget>>;
 
@@ -171,14 +173,15 @@ function readSchema<A extends string>(
   targets: Readonly<Record<A, ReadTarget>>,
   options: {
     readonly fields?: Readonly<Record<string, z.ZodType>>;
-    readonly descriptions?: Readonly<Record<string, string>>;
+    /** Each field's words, compact's own (`fieldTexts.ts`); `detail` takes the shared level words. */
+    readonly texts: Readonly<Record<string, string>>;
     readonly takes?: (action: A, key: string) => boolean;
     readonly rules?: (action: A) => Rule;
     readonly coreArguments?: (
       action: A,
       args: Readonly<Record<string, unknown>>,
     ) => Readonly<Record<string, unknown>>;
-  } = {},
+  },
 ) {
   const takes = (action: A, key: string) =>
     options.takes?.(action, key) !== false;
@@ -202,7 +205,7 @@ function readSchema<A extends string>(
     if (first === undefined) continue;
     const shape =
       (key === 'detail'
-        ? withoutDefault(DETAIL_SHAPE.detail)
+        ? withoutDefault(COMPACT_DETAIL_SHAPE.detail)
         : options.fields?.[key]) ??
       (rest.length === 0
         ? withoutDefault(first)
@@ -215,7 +218,7 @@ function readSchema<A extends string>(
     );
     const field = required ? shape : shape.optional();
     const words =
-      options.descriptions?.[key] ?? shape.description ?? first.description;
+      key === 'detail' ? FIELD_TEXTS.common.detail : options.texts[key];
     const users = actions.filter((action) => {
       const schema = schemas.get(action);
       return (
@@ -304,8 +307,8 @@ function readSchema<A extends string>(
           .looseObject({
             action,
             ...properties,
-            background: COMPACT_LONG_BACKGROUND_FIELD.describe(
-              COMPACT_LONG_BACKGROUND_FIELD.description +
+            background: LONG_BACKGROUND_FIELD.describe(
+              FIELD_TEXTS.common.long_background +
                 ' Applies only to ' +
                 actions
                   .filter((action) =>
@@ -419,7 +422,9 @@ export function repositoryDefinitionFor(
           const fields = OBJECT_ITEM_FIELDS[action];
           return fields === undefined
             ? []
-            : [`${action}: entries with ${fields.join(', ')}.`];
+            : [
+                `${action}: ${FIELD_TEXTS.HandlerRepositoryActions.entries_with} ${fields.join(', ')}.`,
+              ];
         })
         .join(' '),
     );
@@ -427,14 +432,11 @@ export function repositoryDefinitionFor(
     ...readStatement(
       actions,
       REPOSITORY_TARGETS,
-      'Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects and DDIC types.',
+      FIELD_TEXTS.HandlerRepositoryActions.statement,
     ),
     inputSchema: readSchema(variant, actions, REPOSITORY_TARGETS, {
       fields: { objects },
-      descriptions: {
-        parent_name:
-          'Parent object name. Give with parent_type, or use objects.',
-      },
+      texts: FIELD_TEXTS.HandlerRepository,
       takes: (_action, key) => repositoryTakes(key),
       rules: (action) => repositoryRule(variant, action),
       coreArguments: repositoryCoreArguments,
@@ -473,34 +475,30 @@ export function versionHistoryDefinitionFor(
     actions.some(
       (action) => action !== 'list' && allowsPair('include', action),
     );
-  const kindWords = ['Repository kind.'];
+  const V = FIELD_TEXTS.HandlerVersionHistoryActions;
+  const kindWords = [V.kind];
   if (listsEnhancements) {
-    kindWords.push('The list reads an enhancement as a source code plug-in.');
+    kindWords.push(V.kind_enhancement);
     if (readsIncludes) {
       kindWords.push(
-        keptKinds.includes('class')
-          ? 'Read the versions of class-enhancement includes as include.'
-          : 'Read enhancement versions listed by include as include.',
+        keptKinds.includes('class') ? V.kind_class_includes : V.kind_includes,
       );
     }
   }
   if (actions.some((action) => action !== 'list')) {
-    kindWords.push('For content reads, use the kind named in the list.');
+    kindWords.push(V.kind_content);
   }
   return {
     ...readStatement(
       actions,
       VERSION_TARGETS,
-      'Lists an object’s historical versions, reads one version or compares two versions.',
+      FIELD_TEXTS.HandlerVersionHistoryActions.statement,
     ),
     inputSchema: readSchema(variant, actions, VERSION_TARGETS, {
       fields: {
         object_type: z.enum(keptKinds).describe(kindWords.join(' ')),
       },
-      descriptions: {
-        function_group_name:
-          'Owning group of a function module. GROUP|MODULE in object_name also identifies it.',
-      },
+      texts: FIELD_TEXTS.HandlerVersionHistory,
       takes: (action, key) =>
         key !== 'function_group_name' ||
         (allowsPair('function_module', action) &&

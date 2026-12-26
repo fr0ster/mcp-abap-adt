@@ -1909,23 +1909,23 @@
     "tools": [
       {
         "name": "HandlerGet",
-        "description": "[read-only] Reads the metadata and contents of a package (DEVC), reads the metadata of a domain (DOMA), a data element (DTEL), a table type (TTYP), a function group (FUGR), an enhancement spot (ENHS), a message class (MSAG) or a message of a message class (MSAG), reads the source code, metadata and components of a table (TABL) or a structure (TABL), reads the source code and metadata of a CDS view (DDLS), a service definition (SRVD), a class (CLAS), a program (PROG), an include (PROG), a type group, an Adobe form, an interface (INTF), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX) or an enhancement implementation (ENHO), reads the binding definition, metadata and URLs of a service binding (SRVB), reads the local test classes of a class (CLAS), the local types of a class (CLAS), the local definitions of a class (CLAS), the local macros of a class (CLAS), the technical settings of a table (TABL), the text elements of a function group (FUGR) or the text elements of a class (CLAS), reads an ABAP Unit run's result, reads a CDS unit test run's result, reads the objects and header of a transport, reads the text elements of a program (PROG) in its original language, reads the texts of a SAPscript form, a SAPscript style or a standard text, reads the long texts of any other text object, reads application logs with their messages, reads a program's variants with their values, reads the active enhancement bindings of a class (CLAS), a program (PROG), an include (PROG) or a function group (FUGR), reads the main programs (PROG) of an include (PROG), reads whether a repository object holds an unactivated change, and whose, reads a repository object's structure, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "cf90e64ccb76d77bca3c440b9a2ef5932dabca9dbff73e73f7ef93519b148815"
+        "description": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads a repository object's tree, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "a0641a90b6f9ffe0ed7e75ebcb58d9ac7678cd81c2729695f7aec46785e8eeef"
       },
       {
         "name": "HandlerGetPartial",
-        "description": "[read-only] Reads the structure of a class (CLAS): its interfaces (INTF), attributes, methods, events, types, macros and local classes, reads chosen methods and other elements of a class (CLAS), lists the methods of a class (CLAS) and reads its definition or one method by name, reads the structure of an interface (INTF): its types, attributes, methods and events, reads chosen elements of an interface (INTF), reads the structure of a program (PROG): its includes (PROG), data, types, forms, events, local classes, macros and screens, reads chosen forms and other elements of a program (PROG), lists the events or forms of a program (PROG) and reads its main source or one event or form by name, reads the structure of the program (PROG) or function group (FUGR) an include (PROG) belongs to, reads chosen elements of an include (PROG), reads the structure of a function group (FUGR): its function modules (FUGR), includes (PROG), data, forms, dialog modules and screens, reads chosen elements of a function group (FUGR), reads the source code of a function module (FUGR) or a chosen range of it, reads the parameters of a function module (FUGR).",
-        "schema": "b1c5abe83d139fe8fc70d28d39d352022dc2debce4d0821f931a421e25e950d7"
+        "description": "[read-only] Reads the structure of a source object, chosen elements of it, or a chosen range of it.",
+        "schema": "ee4f205e1487505b735134c5139b5e189694c4e17b70fe44df4bb113e3b82aed"
       },
       {
         "name": "HandlerSystem",
         "description": "[read-only] Searches ABAP source for text in the objects named, a program (PROG) with its includes (PROG), or in packages (DEVC) when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
-        "schema": "efcdfc769195c84e784382744ce51e7ed50edbb215143ceba82d510ca02ce2d7"
+        "schema": "024be8356ebaef6b4bcd79e7511aa29649e04acbaf54387c9cb6516a17a7f959"
       },
       {
         "name": "HandlerRepository",
         "description": "[read-only] Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects and DDIC types. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "a84e5e846c3a5b2567f222839557c4a4418f27adb073eb49c6f788336d7c6caa"
+        "schema": "e0243998f7b3cad050b733f09bdc4e39630555883e13e65c149e8cccc886c939"
       },
       {
         "name": "HandlerVersionHistory",
@@ -1934,18 +1934,18 @@
       },
       {
         "name": "HandlerValidate",
-        "description": "[read-only] Validates the name of a new class (CLAS), program (PROG), include (PROG), type group, Adobe form, interface (INTF), function group (FUGR), function module (FUGR), table (TABL), structure (TABL), table type (TTYP), CDS view (DDLS), domain (DOMA), data element (DTEL), package (DEVC), behavior definition (BDEF), behavior implementation (CLAS), metadata extension (DDLX) or service binding (SRVB).",
-        "schema": "00e401230e5d5a185b150b38666f6cc676cdb029432c5d132fdadb7f05cec295"
+        "description": "[read-only] Validates the name of a new repository object of the type object_type names.",
+        "schema": "d96fdaf72a44bef07a7903b189e18439481bf387e67e5affe5a11b9b5bcb9ceb"
       },
       {
         "name": "HandlerCheckRun",
-        "description": "[read-only] Checks the syntax of a class (CLAS), a program (PROG), an interface (INTF), a function group (FUGR), a function module (FUGR), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a domain (DOMA), a data element (DTEL), a package (DEVC), a behavior definition (BDEF) or a metadata extension (DDLX).",
-        "schema": "99c7c403e16853a7296bacd456a28e72a8ae425674ec5346db01544cdcabd62f"
+        "description": "[read-only] Checks the syntax of a repository object of the type object_type names.",
+        "schema": "ca6fbdfaa21ce73a89a4c8b5335800931a5e09c14711c6782d43a782fcb2a8bd"
       },
       {
         "name": "HandlerDeletionCheck",
-        "description": "[read-only] Checks whether a package (DEVC), a domain (DOMA), a data element (DTEL), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a service definition (SRVD), a service binding (SRVB), a class (CLAS), the global test class (CLAS) of a CDS view (DDLS), a program (PROG), an include (PROG), an interface (INTF), a function group (FUGR), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX) or a message class (MSAG) with all its messages can be deleted.",
-        "schema": "b5f2fd10ea44934e796dfe51366ca58d062404c2f3d15f5edd992a1b94f74fc8"
+        "description": "[read-only] Checks whether a repository object of the type object_type names can be deleted.",
+        "schema": "f1dacaee20677a6e52bbd80bfb027b3dc4f70b7aa53a1a9360120f1c435d3d32"
       },
       {
         "name": "HandlerUnitTestStatus",
@@ -1975,7 +1975,7 @@
       {
         "name": "HandlerProfileView",
         "description": "[read-only] Reads a profiler trace view, analyzes a profiler trace view. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "9a92a7b4beb17dba5b00419235295693089d759db375b86cacde1e258d99e44a"
+        "schema": "ac63511a88b1184c4dd30975d5877b90749e3a6fa79fa9371f11ffd82ea0cece"
       },
       {
         "name": "HandlerFeed",
@@ -1994,43 +1994,43 @@
       },
       {
         "name": "HandlerCreate",
-        "description": "Creates a package (DEVC), a domain (DOMA), a data element (DTEL), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a service definition (SRVD), a service binding (SRVB), a class (CLAS), a program (PROG), an include (PROG), a type group, an Adobe form, an interface (INTF), a function group (FUGR), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX), a message class (MSAG) or a message of a message class (MSAG).",
-        "schema": "40e01053ebb3abd3ac718283a95c71d8dcb9f50da79655db23ec1fa76c800dd3"
+        "description": "Creates a repository object of the type object_type names.",
+        "schema": "8748fa9c9246990b9893c00614d9d1f2cc194a1411af3792402058941b067361"
       },
       {
         "name": "HandlerUpdate",
-        "description": "Updates a package (DEVC), a domain (DOMA), a data element (DTEL), a table type (TTYP), a function group (FUGR), a table (TABL), a structure (TABL), a CDS view (DDLS), a service definition (SRVD), a class (CLAS), the local test classes of a class (CLAS), the local types of a class (CLAS), the local definitions of a class (CLAS), the local macros of a class (CLAS), the unit tests of a class (CLAS), the unit tests of a CDS view (DDLS), a program (PROG), an include (PROG), a type group, an Adobe form, an interface (INTF), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX), the technical settings of a table (TABL), the text elements of a program (PROG), the text elements of a function group (FUGR) or the text elements of a class (CLAS), publishes or unpublishes a service binding (SRVB), updates the description of a message class (MSAG) under a lock of its own, updates a message of a message class (MSAG) under locks of its own, creating it when the message class lacks it. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
-        "schema": "e4a87f3f7d57fb4e7bb0d4348daa4517df0908598c0440fb5dca166b9c90d9f6"
+        "description": "Updates a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
+        "schema": "0d966e3e4f73d41195200ef80f65c7b37b32f3d16373df0704f20a3c67ba913b"
       },
       {
         "name": "HandlerUpdatePartial",
-        "description": "Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of the main source of a program (PROG) under its lock, updates part of an include (PROG) under the lock of the include, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
-        "schema": "4920b7987bd16ce5ddc7a05024446fdac2ca158c7998eb71892ea6c255a9a2c6"
+        "description": "Updates part of a source object under the lock object_type names, by a unified diff relative to the part or to the whole source it lies in. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
+        "schema": "934002df8ce050a88325764b3c48f8926f14c71d15dfb128c3d5daa6a2ae11df"
       },
       {
         "name": "HandlerDelete",
-        "description": "Deletes a package (DEVC), a domain (DOMA), a data element (DTEL), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a service definition (SRVD), a service binding (SRVB), a class (CLAS), the global test class (CLAS) of a CDS view (DDLS), a program (PROG), an include (PROG), a type group, an Adobe form, an interface (INTF), a function group (FUGR), a function module (FUGR), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX), the local test classes of a class (CLAS), the local types of a class (CLAS), the local definitions of a class (CLAS), the local macros of a class (CLAS), the unit tests of a class (CLAS), a message class (MSAG) with all its messages or a message of a message class (MSAG). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
-        "schema": "9912f4ad019f499429cc3a3c0ddef544fecb9bd179cf0b078ded5ae7dbde48c1"
+        "description": "Deletes a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
+        "schema": "298c43c28ac2d6cceb36062373dc13468a7696114e45f3dd1215591c4330a810"
       },
       {
         "name": "HandlerActivate",
-        "description": "Activates a class (CLAS), a program (PROG), an include (PROG), a type group, an Adobe form, an interface (INTF), a function group (FUGR), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a domain (DOMA), a data element (DTEL), a behavior definition (BDEF), a metadata extension (DDLX), a package (DEVC), a service definition (SRVD), a service binding (SRVB), a function module (FUGR), a behavior implementation (CLAS), the text elements of a program (PROG), the text elements of a function group (FUGR) or the text elements of a class (CLAS), activates another object by its ADT type, activates several objects together.",
-        "schema": "276d173e75450f2985e2647f7942fbbaff14b09e8bff92313b8a678534ac208f"
+        "description": "Activates a repository object of the type object_type names, another object by its ADT type, or several objects together.",
+        "schema": "3304f87eb1efe87443e8d9bc118d2f3fdda8a02e5d39648fc1d5a10b58ce48c4"
       },
       {
         "name": "HandlerTransport",
         "description": "Creates a workbench or customizing transport with its first task, of the type asked, creates a task of the type asked under an existing transport, owned by the SAP user named, adds an existing ABAP object to a transport task, so it travels with the task's transport, removes a named object from a transport task, at its position among the task's objects, moves objects from one transport task to another, each at its position in the task it leaves, sorts the objects of a transport task and merges its duplicates.",
-        "schema": "f00d34b98bd6961aacbe0857ec51957d87d35269f9a2a7579244cc349fa006f4"
+        "schema": "fd4fc2fe841c55ea0a6964079a825d64f4d326f11632bc038c6f72803b8ad28d"
       },
       {
         "name": "HandlerLock",
-        "description": "Locks or unlocks a class (CLAS), a program (PROG), an include (PROG), a type group, an Adobe form, an interface (INTF), a function group (FUGR), a function module (FUGR), an include (FUGR) of a function group (FUGR), a table (TABL), a structure (TABL), a table type (TTYP), a CDS view (DDLS), a domain (DOMA), a data element (DTEL), a package (DEVC), a behavior definition (BDEF), a behavior implementation (CLAS), a metadata extension (DDLX), a service definition (SRVD), a service binding (SRVB), the technical settings of a table (TABL), the text elements of a program (PROG), the text elements of a function group (FUGR) or the text elements of a class (CLAS) for editing. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).",
-        "schema": "c485f6b715d7bc59705c1430582764673284cb16b1bd6ca61614523519c54f70"
+        "description": "Locks or unlocks a repository object of the type object_type names for editing. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).",
+        "schema": "5ecdd68ebab77268a9e8378cdf892c1ed7099dcf3414cc1a6c55d3c3c47df117"
       },
       {
         "name": "HandlerUnitTestRun",
         "description": "Runs the ABAP Unit tests of chosen test classes, of a repository object or of a package (DEVC), giving the run's id at once or the finished result of the test classes.",
-        "schema": "d1dd3e0c1d56aee5b510739f75cdd501bde3745f106e7e9a535dce334b91701f"
+        "schema": "5103d5a967100092d3ef24d79e9f51e8fceeb25cc9334f47725a4de68d60619d"
       },
       {
         "name": "HandlerProfileSchedule",
@@ -2079,12 +2079,12 @@
       },
       {
         "name": "HandlerScriptRun",
-        "description": "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. Ready scripts are found by FindScript, where served, from the words of the task, each with its args: look there first, before you write a program of your own. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.",
+        "description": "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. Ready scripts are found by FindScript, where served, from the words of the task, each with its args: look there first, before you write a program of your own. In the program, mcp.call(name, args) calls a tool and resolves to its result. The session-bound tools (long and leftover sessions, the debugger batch), the background-run tools and the script tools stay outside the program; it may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.",
         "schema": "73c55226532883d601a9665bf48721b71621fcb68f47d676a6c97f153c273a65"
       },
       {
         "name": "HandlerScriptRuns",
-        "description": "Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. Ready scripts are found by FindScript, where served, from the words of the task, each with its args: look there first, before you write a program of your own. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0. At most 16 run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.",
+        "description": "Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. Ready scripts are found by FindScript, where served, from the words of the task, each with its args: look there first, before you write a program of your own. In the program, mcp.call(name, args) calls a tool and resolves to its result. The session-bound tools (long and leftover sessions, the debugger batch), the background-run tools and the script tools stay outside the program; it may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0. At most 16 run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.",
         "schema": "2af51bb361920dcc7e58b661f6eaffc469a1798192388a6730ae4c7c5d178a90"
       },
       {
@@ -2109,7 +2109,7 @@
       },
       {
         "name": "HandlerBatch",
-        "description": "[read-only] Begins recording the calls of the tools that allow it, ends the recording and sends the recorded calls to SAP together, reads each recorded call's answer by its number. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).",
+        "description": "[read-only] Begins recording the calls of the tools that allow it, ends the recording and sends the recorded calls to SAP together, reads each recorded call's answer by its number. In batch mode a call that can be recorded is answered by a number, its answer read after the batch ends; any other call is refused. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).",
         "schema": "90c05c066cb3b2c560e3cb07e5e29403850657e6ca697929104f8372ae752ec3"
       },
       {

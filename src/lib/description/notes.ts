@@ -1,9 +1,9 @@
 /**
  * The shared sentences a tool's description ends with, each a typed note —
- * the words of `withLongToolAdvice` and `withBatchSentence`, unchanged.
+ * the words of `withLongToolAdvice`, unchanged.
  */
 
-import { batchSentence, envelopeSentence } from '../batch/sentence';
+import { envelopeSentence } from '../batch/sentence';
 import { LONG_TOOL_ADVICE } from '../longTools';
 import type { ToolFields } from '../schemaFields';
 import { ELEMENT_TYPES } from '../sourceParts/elementTypes';
@@ -22,6 +22,15 @@ export class Note {
     void token;
     void this.#note;
   }
+}
+
+/**
+ * A note in a tool family's own words (compact's text table,
+ * `src/lib/compact/fieldTexts.ts`): a sentence of the description like any
+ * other, with no kind of its own.
+ */
+export function ownNote(text: string): Note {
+  return new Note(minted, text);
 }
 
 /** A tool that runs on an ABAP session of its own, answered by a run handle. */
@@ -225,11 +234,6 @@ const callBoundNotes = new WeakSet<Note>();
 /** Whether `note` is a call's bound note (`scriptRunsParallel`), whatever its bound. */
 export function isScriptRunsParallel(note: Note): boolean {
   return callBoundNotes.has(note);
-}
-
-/** Whether and how `tool` runs in batch mode, in the values `fields` offers: those of the schema it is served with. */
-export function batchable(tool: string, fields?: ToolFields): Note {
-  return new Note(minted, batchSentence(tool, fields));
 }
 
 /** Whether and how `tool` is recorded into a read envelope, in the values `fields` offers: its note, or none for a tool no core entry admits. */

@@ -213,11 +213,13 @@ describe('the provider view', () => {
       assert.equal(read.description.includes('envelope_handle'), taken);
       return taken;
     };
+    // Compact says nothing of recording in a read: HandlerBatch states the
+    // rule once, so no view's HandlerGet describes it, whatever is callable.
     const compact = (tools: ProviderView['modelTools']): boolean =>
       tools.get('HandlerGet')?.description?.includes('ecordable') === true;
-    for (const [set, offers, needed] of [
-      [fullToolSet, core, pair],
-      [compactSet, compact, actions],
+    for (const [set, offers, needed, describes] of [
+      [fullToolSet, core, pair, true],
+      [compactSet, compact, actions, false],
     ] as const) {
       const offered = async (served: Served) => {
         const view = await viewOf(set, {
@@ -235,8 +237,8 @@ describe('the provider view', () => {
         };
       };
       assert.deepEqual(await offered({}), {
-        model: true,
-        script: true,
+        model: describes,
+        script: describes,
         called: true,
       });
       for (const one of needed) {
@@ -247,7 +249,7 @@ describe('the provider view', () => {
         );
         assert.deepEqual(
           await offered({ scriptOnly: [one] }),
-          { model: false, script: true, called: true },
+          { model: false, script: describes, called: true },
           `${one} for scripts alone`,
         );
       }

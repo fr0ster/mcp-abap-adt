@@ -5,11 +5,7 @@
  * assembled parts — its purpose and its facts — so the two cannot drift.
  */
 
-import {
-  type DescriptionParts,
-  partsOfDescription,
-  toolDescription,
-} from './toolDescription';
+import { type DescriptionParts, partsOfDescription } from './toolDescription';
 
 /**
  * The parts a full tool's description was assembled from. Every full tool
@@ -24,16 +20,4 @@ export function assembledParts(description: string): DescriptionParts {
     );
   }
   return parts;
-}
-
-/**
- * A compact tool that does what one full tool does: that tool's parts
- * (its batch note is the serving server's, never a definition's); `own`
- * replaces a part where the compact tool's differs (its purpose, its notes).
- */
-export function compactOf(
-  description: string,
-  own: Partial<DescriptionParts> = {},
-): string {
-  return toolDescription({ ...assembledParts(description), ...own });
 }

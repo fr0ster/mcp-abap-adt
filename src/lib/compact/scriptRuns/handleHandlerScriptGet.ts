@@ -1,15 +1,18 @@
 import type * as z from 'zod';
-import {
-  GET_SCRIPT_RUN_SCHEMA,
-  TOOL_DEFINITION as GetScriptRun,
-} from '../../../handlers/script_run/handleGetScriptRun';
-import { compactOf } from '../../description/index';
+import { purpose, toolDescription } from '../../description/index';
 import type { HandlerContext } from '../../handlers/index';
 import { answerScriptGet } from '../../scriptRuns/answers';
 
+import { PURPOSE_TEXTS } from '../fieldTexts';
+import { GET_SCRIPT_RUN_SCHEMA, SCRIPT_LARGE_ANSWER } from './ownTexts';
+
 export const TOOL_DEFINITION = {
   name: 'HandlerScriptGet',
-  description: compactOf(GetScriptRun.description),
+  description: toolDescription({
+    tag: 'read-only',
+    purpose: purpose(PURPOSE_TEXTS.HandlerScriptGet),
+    notes: [SCRIPT_LARGE_ANSWER],
+  }),
   inputSchema: GET_SCRIPT_RUN_SCHEMA,
 } as const;
 

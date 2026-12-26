@@ -107,7 +107,8 @@ describe('what a model would get wrong is said at the argument', () => {
   });
 
   it('a behavior pool is locked and its main source written as a class', () => {
-    const lock = 'The lock of a BEHAVIOR_IMPLEMENTATION is that of its CLASS.';
+    const lock =
+      'A behavior implementation is locked by the lock of its class.';
     const main = 'The main source of the behavior pool is written as CLASS.';
     const locked = COMPACT_LOCK.onprem;
     const updated = COMPACT_UPDATE.onprem;

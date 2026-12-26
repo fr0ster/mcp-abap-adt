@@ -493,12 +493,10 @@ them go when the run ends.
 `AdtBatchConnection`, numbered in the order made — and refuses every other call. Batch mode is the
 compact sets' (`HandlerBatch`, `CompactBatchHandlersGroup`); the full sets serve none. Its end takes the
 instance's connection in its turn, holds it for the whole `execute()`, and every recorded handler then
-builds its answer from what SAP answered; batch mode ends whatever fails. Where the instance has a
-batch owner and serves `HandlerBatch` (an entry marked `communicationBatch`) with both `begin` and `end`, every tool's description, as registered, ends with one sentence (`src/lib/batch/sentence.ts`)
-saying how a call of it behaves in batch mode: "Recordable: …", "When <arguments>, recordable: …"
-(the arguments in words, from the table's `when` and `connection`) or "Runs outside batch mode.". It names only the values
-the tool's own served schema offers (`src/lib/schemaFields.ts`), and no form that has none left, so it follows the variant, the profile and the
-restrictions without reading them; the envelope sentence of the core sets is built the same way. See [Batch Mode](../user-guide/BATCH_MODE.md).
+builds its answer from what SAP answered; batch mode ends whatever fails. No tool's description says
+whether a call of it records: `HandlerBatch`'s description states the rule once (a call that can be
+recorded is answered by a number, one that cannot is refused `batch_not_recordable`), and the
+eligibility table decides each call. See [Batch Mode](../user-guide/BATCH_MODE.md).
 
 #### Transport Servers
 

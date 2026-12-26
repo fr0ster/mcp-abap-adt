@@ -1,6 +1,8 @@
 import {
-  compactOf,
   compactProfileListSchema,
+  PURPOSE_TEXTS,
+  purpose,
+  toolDescription,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import {
@@ -12,9 +14,10 @@ import type * as z from 'zod';
 export const TOOL_DEFINITION = {
   name: 'HandlerProfileList',
   available_in: ['onprem', 'cloud'] as const,
-  description: compactOf(
-    READ_DEFINITIONS.RuntimeListProfilerTraceFiles.description,
-  ),
+  description: toolDescription({
+    tag: 'read-only',
+    purpose: purpose(PURPOSE_TEXTS.HandlerProfileList),
+  }),
   inputSchema: compactProfileListSchema,
   listing: READ_DEFINITIONS.RuntimeListProfilerTraceFiles.listing,
 } as const;

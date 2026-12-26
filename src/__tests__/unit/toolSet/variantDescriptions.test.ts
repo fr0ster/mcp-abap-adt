@@ -15,7 +15,6 @@ import { compactToolSet } from '../../../../compact/src/launcher';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { envelopedDescription } from '../../../embeddable/BaseMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
-import { withBatchSentence } from '../../../lib/batch/sentence';
 import type { ServerVariant } from '../../../lib/clients';
 import type { ToolDefinition } from '../../../lib/handlers/interfaces';
 import { schemaFields } from '../../../lib/schemaFields';
@@ -144,7 +143,6 @@ describe('each declared variant’s tools carry that variant’s description', (
           if (definition.variants !== undefined) varying += 1;
           const accepted: readonly (string | undefined)[] = [
             served.description,
-            withBatchSentence(served.description, tool.name),
             // A core read an envelope admits ends with its envelope note, in
             // the values its schema offers on this variant.
             envelopedDescription(

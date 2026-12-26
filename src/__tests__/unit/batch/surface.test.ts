@@ -1,8 +1,8 @@
 /**
  * The batch tools on the surface (spec §3): batch mode is the compact sets'
  * (`HandlerBatch`), the full sets serve none and describe none; the schemas
- * and descriptions, the sentence every other compact tool's description ends
- * with, and `HandlerBatch` working on no connection for `begin` / `answers`.
+ * and descriptions — the batch rule in HandlerBatch's alone, no other tool's
+ * description saying whether it records — and `HandlerBatch` working on no connection for `begin` / `answers`.
  */
 
 import assert from 'node:assert/strict';
@@ -82,6 +82,8 @@ const RECORDABLE_TAIL =
   'recordable: in batch mode a call is recorded under the next number, and its answer comes back under that number after the batch ends.';
 const ELIGIBLE_WORDS = `Recordable: ${RECORDABLE_TAIL.slice('recordable: '.length)}`;
 const OUTSIDE_WORDS = 'Runs outside batch mode.';
+const RULE_WORDS =
+  'In batch mode a call that can be recorded is answered by a number, its answer read after the batch ends; any other call is refused.';
 
 class SurfaceServer extends BaseMcpServer {
   constructor(
@@ -218,7 +220,7 @@ describe('the batch tools on the surface', () => {
   )) {
     it(
       format(
-        "every tool's description in %s ends with its sentence (recordable, recordable for some arguments, outside batch mode)",
+        "no tool's description in %s says whether it records: HandlerBatch states the rule",
         kind,
       ),
       async () => {
@@ -232,63 +234,20 @@ describe('the batch tools on the surface', () => {
         );
         const { tools } = await client.listTools();
         assert.ok(tools.length > 10);
-        for (const tool of tools) {
-          const description = tool.description ?? '';
-          if (isBatchTool(tool.name)) {
-            assert.ok(!description.includes(RECORDABLE_TAIL));
-            assert.ok(!description.includes(OUTSIDE_WORDS));
-            continue;
-          }
-          assert.deepStrictEqual(
-            {
-              tool: tool.name,
-              ends: description.endsWith(` ${batchSentence(tool.name)}`),
-            },
-            {
-              tool: tool.name,
-              ends: true,
-            },
-          );
-        }
-        const byName = new Map(tools.map((t) => [t.name, t.description ?? '']));
-        if (kind === 'compact') {
-          // Recordable for every call, for some arguments, and outside batch mode.
-          assert.equal(
-            byName.get('HandlerProfileList')?.endsWith(` ${ELIGIBLE_WORDS}`),
-            true,
-          );
-          assert.ok(
-            byName
-              .get('HandlerLock')
-              ?.includes(
-                'action is lock (absent reads as lock) and object_type is one of CLASS,',
-              ),
-          );
-          assert.ok(
-            byName
-              .get('HandlerLock')
-              ?.includes(
-                'action is unlock and object_type is PACKAGE and lock_handle is given and the connection is HTTP',
-              ),
-          );
-          assert.ok(
-            byName
-              .get('HandlerGet')
-              ?.includes('part is source (absent reads as source)'),
-          );
-          for (const name of [
-            'HandlerDebugStep',
-            'HandlerBackgroundRunGet',
-            'HandlerLeftoverSessionList',
-          ]) {
-            assert.deepStrictEqual(
-              {
-                name,
-                ends: byName.get(name)?.endsWith(` ${OUTSIDE_WORDS}`),
-              },
-              { name, ends: true },
-            );
-          }
+        assert.deepStrictEqual(
+          tools
+            .filter(
+              (t) =>
+                (t.description ?? '').includes(RECORDABLE_TAIL) ||
+                (t.description ?? '').includes(OUTSIDE_WORDS) ||
+                (t.description ?? '').includes(` ${batchSentence(t.name)}`),
+            )
+            .map((t) => t.name),
+          [],
+        );
+        const batch = tools.find((t) => t.name === 'HandlerBatch');
+        if (batch !== undefined) {
+          assert.ok((batch.description ?? '').includes(RULE_WORDS));
         }
       },
     );
@@ -313,7 +272,7 @@ describe('the batch tools on the surface', () => {
     const byName = new Map(tools.map((t) => [t.name, t.description]));
     assert.equal(
       byName.get('HandlerBatch'),
-      `[read-only] ${PURPOSE_WORDS} ${HANDLE_WORDS}`,
+      `[read-only] ${PURPOSE_WORDS} ${RULE_WORDS} ${HANDLE_WORDS}`,
     );
   });
 

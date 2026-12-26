@@ -35,8 +35,8 @@ import {
   LONG_SESSION_LOCKED_WORDS,
   LONG_SESSION_REQUIRED_WORDS,
 } from '../../../lib/auth/serverRefusal';
+import { COMPACT_STATE_HANDLE_WORDS } from '../../../lib/compact/ownFields';
 import { noopLogger } from '../../../lib/handlerLogger';
-import { STATE_HANDLE_ARGUMENT_WORDS } from '../../../lib/state/stateHandleArgument';
 import { compactToolSetOf, registryOf } from '../../../lib/toolSet';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { stateSystemKind } from '../../helpers/systemKind';
@@ -123,9 +123,9 @@ describe('stateHandleArgument', () => {
     for (const [name, property] of listed) {
       assert.ok(property !== undefined, `${name} declares no state_handle`);
       if (own.includes(name)) {
-        assert.notEqual(property.description, STATE_HANDLE_ARGUMENT_WORDS);
+        assert.notEqual(property.description, COMPACT_STATE_HANDLE_WORDS);
       } else {
-        assert.equal(property.description, STATE_HANDLE_ARGUMENT_WORDS);
+        assert.equal(property.description, COMPACT_STATE_HANDLE_WORDS);
       }
     }
   });

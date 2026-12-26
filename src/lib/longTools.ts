@@ -122,21 +122,11 @@ export const LONG_TOOL_IN_CALL_ADVICE =
 export const LONG_BACKGROUND_DESCRIPTION =
   'Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.';
 
-/** The `background` property of a listed compact tool. */
-export const COMPACT_LONG_BACKGROUND_DESCRIPTION =
-  'Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.';
-
 /** The `background` field of a listed full tool's zod input schema. */
 export const LONG_BACKGROUND_FIELD = z
   .boolean()
   .optional()
   .describe(LONG_BACKGROUND_DESCRIPTION);
-
-/** The `background` field of a listed compact tool's zod input schema. */
-export const COMPACT_LONG_BACKGROUND_FIELD = z
-  .boolean()
-  .optional()
-  .describe(COMPACT_LONG_BACKGROUND_DESCRIPTION);
 
 /**
  * A listed read's `background`: `false` when not given (the default: the

@@ -1080,7 +1080,7 @@ describe('RunScripts and HandlerScriptRuns', () => {
     }
   });
 
-  it("RunScripts' purpose, RunScript's notes; HandlerScriptRuns states the same", () => {
+  it("RunScripts' purpose, RunScript's notes; HandlerScriptRuns states its own words", () => {
     const full = entryNamed('RunScripts').toolDefinition.description;
     const parts = partsOfDescription(full);
     assert.equal(
@@ -1094,10 +1094,13 @@ describe('RunScripts and HandlerScriptRuns', () => {
       parts?.notes?.map((note) => note.text),
       runScript?.notes?.map((note) => note.text),
     );
-    assert.equal(
+    // Compact's texts are its own (src/lib/compact/fieldTexts.ts): the same
+    // purpose today, its notes in its own words.
+    const compact = partsOfDescription(
       entryNamed('HandlerScriptRuns').toolDefinition.description,
-      full,
     );
+    assert.equal(compact?.purpose.text, parts?.purpose.text);
+    assert.equal(compact?.notes?.length, runScript?.notes?.length);
   });
 
   for (const [kind, tool] of PLURAL) {

@@ -2,9 +2,8 @@ import * as z from 'zod';
 import type { OutOfFlowContext } from '../../debugger/access';
 import {
   debugBatchRecorder,
-  LINE_TARGET_PROPERTIES,
+  lineProperties,
   lineUriOf,
-  STATE_HANDLE_PROPERTY,
   terseOnceStep,
 } from '../../debugger/index';
 import {
@@ -13,9 +12,18 @@ import {
   toolDescription,
 } from '../../description/index';
 import { listedValues } from '../../handlers/listedValues';
-import { DETAIL_SHAPE } from '../../strategies/detail';
+import { FIELD_TEXTS } from '../fieldTexts';
 import { either } from '../memberTexts';
+import { COMPACT_DETAIL_SHAPE } from '../ownFields';
 import { KIND_PROPERTY, needed, onceAnswer, refuseOperation } from './shared';
+
+/** The handle of the debug state, in compact's words. */
+const STATE_HANDLE_PROPERTY = {
+  state_handle: z.string().describe(FIELD_TEXTS.HandlerDebugStep.state_handle),
+};
+
+/** A step's target line, in compact's words. */
+const LINE_TARGET_PROPERTIES = lineProperties(FIELD_TEXTS.HandlerDebugStep);
 
 const ABAP_OPERATIONS = [
   'stepInto',
@@ -33,15 +41,8 @@ export const STEP_OPERATIONS = [...ABAP_OPERATIONS] as const;
 type StepOperation = (typeof STEP_OPERATIONS)[number];
 
 /** Each operation as an action and object pair (owner). */
-const PAIRS: { readonly [K in StepOperation]: string } = {
-  stepInto: 'steps into the call where the debuggee stands',
-  stepOver: 'steps over a statement',
-  stepReturn: 'steps out of the current call',
-  stepContinue: 'continues to the next stop',
-  stepRunToLine: 'runs to a source position',
-  stepJumpToLine: 'jumps to a source position',
-  setStackPosition: 'sets the stack frame whose variables are read',
-};
+const PAIRS: { readonly [K in StepOperation]: string } =
+  FIELD_TEXTS.HandlerDebugStep.pairs;
 
 /** `HandlerDebugStep`'s parts with `operations`: each by its function. */
 export function handlerDebugStepParts(
@@ -84,9 +85,7 @@ export function handlerDebugStepDefinition(
               .number()
               .int()
               .optional()
-              .describe(
-                "abap setStackPosition: the frame's position in the stack.",
-              ),
+              .describe(FIELD_TEXTS.HandlerDebugStep.position),
           }
         : {}),
       ...(amdp.length > 0
@@ -94,10 +93,10 @@ export function handlerDebugStepDefinition(
             debuggee_id: z
               .string()
               .optional()
-              .describe('amdp: the debuggee id of the break event.'),
+              .describe(FIELD_TEXTS.HandlerDebugStep.debuggee_id),
           }
         : {}),
-      ...DETAIL_SHAPE,
+      ...COMPACT_DETAIL_SHAPE,
     }),
   };
 }
@@ -110,19 +109,19 @@ export const TOOL_DEFINITION = {
     ...STATE_HANDLE_PROPERTY,
     ...KIND_PROPERTY,
     operation: listedValues(STEP_OPERATIONS).describe(
-      'The one request: abap stepInto, stepOver, stepReturn, stepContinue, stepRunToLine, stepJumpToLine or setStackPosition; amdp stepOver or stepContinue.',
+      FIELD_TEXTS.HandlerDebugStep.operation,
     ),
     ...LINE_TARGET_PROPERTIES,
     position: z
       .number()
       .int()
       .optional()
-      .describe("abap setStackPosition: the frame's position in the stack."),
+      .describe(FIELD_TEXTS.HandlerDebugStep.position),
     debuggee_id: z
       .string()
       .optional()
-      .describe('amdp: the debuggee id of the break event.'),
-    ...DETAIL_SHAPE,
+      .describe(FIELD_TEXTS.HandlerDebugStep.debuggee_id),
+    ...COMPACT_DETAIL_SHAPE,
   }),
 } as const;
 

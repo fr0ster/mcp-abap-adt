@@ -1,16 +1,19 @@
 import * as z from 'zod';
-import { TOOL_DEFINITION as LogoffLeftoverSession } from '../../../handlers/leftover_session/session/handleLogoffLeftoverSession';
-import { compactOf } from '../../description/index';
+import { purpose, toolDescription } from '../../description/index';
 import type { HandlerContext } from '../../handlers/index';
 import { answerLeftoverLogoff } from '../../leftoverSessions/answers';
 
+import { FIELD_TEXTS, PURPOSE_TEXTS } from '../fieldTexts';
+
 export const TOOL_DEFINITION = {
   name: 'HandlerLeftoverSessionLogoff',
-  description: compactOf(LogoffLeftoverSession.description),
+  description: toolDescription({
+    purpose: purpose(PURPOSE_TEXTS.HandlerLeftoverSessionLogoff),
+  }),
   inputSchema: z.object({
     handle: z
       .string()
-      .describe('The handle of a leftover session, as the list answers it.'),
+      .describe(FIELD_TEXTS.HandlerLeftoverSessionLogoff.handle),
   }),
 } as const;
 

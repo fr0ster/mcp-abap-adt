@@ -1,24 +1,20 @@
+import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import {
-  ADOBE_FORM_DATA_PROVIDER_WORDS,
-  ADOBE_FORM_LANGUAGE_VERSION_WORDS,
   ADOBE_FORM_LANGUAGE_VERSIONS,
-  ADOBE_FORM_LAYOUT_WORDS,
   ADOBE_FORM_LOCKED_PARTS,
 } from '../../handlers/adobe_form/adobeFormFields';
+import { runAtcSchema } from '../../handlers/atc/high/handleRunATC';
+import { settingsFields as settingsFieldsIn } from '../../handlers/table/tableSettingsFields';
 import {
-  AMDP_FLAG,
-  SETTINGS_SHAPE,
-} from '../../handlers/table/tableSettingsFields';
-import {
-  HEADINGS,
-  SELECTIONS,
-  SYMBOLS,
+  headingsField,
+  selectionsField,
+  symbolsField,
   PARTS as TEXT_ELEMENTS_PARTS,
 } from '../../handlers/text_elements/textElementsShared';
-import { RUN_TARGET_OPTIONAL } from '../../handlers/unit_test/shared/runTarget';
+import { runTargetField } from '../../handlers/unit_test/shared/runTarget';
 import {
-  type ACTIVATION_CODES,
+  ACTIVATION_CODES,
   COMPACT_ACTIVATE,
   COMPACT_CHECK,
   COMPACT_CREATE,
@@ -30,11 +26,8 @@ import {
   COMPACT_UPDATE,
   COMPACT_VALIDATE,
   type ProjectionVariant,
-  supported,
-  whereUsedTypeDescription,
 } from '../adtProjections';
-import { activationParentDescription } from '../adtTypeCode';
-import { COMPACT_BACKGROUND_FIELD } from '../backgroundRuns/tools';
+import { parentedCodesOf } from '../adtTypeCode';
 import {
   atcRunInCall,
   type DescriptionParts,
@@ -60,21 +53,12 @@ import {
 import type { ToolArgs, ToolDefinition } from '../handlers/interfaces';
 import { listedValues } from '../handlers/listedValues';
 import { READ_DEFINITIONS } from '../handlers/readDefinitions';
-import { READ_VERSION_FIELD } from '../handlers/readVersion';
-import { END_LINE_FIELD, START_LINE_FIELD } from '../handlers/sourceRange';
 import { LONG_TEXT_KIND_NAMES } from '../longTexts/kinds';
-import {
-  COMPACT_LONG_BACKGROUND_DESCRIPTION,
-  COMPACT_LONG_BACKGROUND_FIELD,
-} from '../longTools';
-import { MASTER_LANGUAGE_DESCRIPTION } from '../masterLanguage';
 import { ANSWER_LEVELS } from '../search-source/answerLevel';
-import { SEARCH_SOURCE_OBJECT } from '../search-source/objectsField';
+import { searchSourceObject } from '../search-source/objectsField';
 import { SCAN_OBJECT_TYPES } from '../search-source/packageEnumerator';
-import { SEARCH_TYPE_DESCRIPTION } from '../searchTypes';
-import { DETAIL_SHAPE, DETAIL_WORDS } from '../strategies/detail';
+
 import { FEED_PAGE_MAX } from '../strategies/feedPages';
-import { TRACE_WINDOW_SHAPE } from '../strategies/traceWindow';
 import {
   compactSystemOutputSchema,
   outputSchemaField,
@@ -84,8 +68,17 @@ import {
   type CompactObjectType,
   isMessageClassType,
 } from './compactObjectTypes';
-import { exampleCodes, type Left, leftOf, listed, when } from './memberTexts';
+import { FIELD_TEXTS, objectTypeText } from './fieldTexts';
+import { type Left, leftOf, when } from './memberTexts';
 import { ownArgumentsRule } from './messageArguments';
+import {
+  COMPACT_DETAIL_SHAPE,
+  END_LINE_FIELD,
+  LONG_BACKGROUND_FIELD,
+  RUN_BACKGROUND_FIELD,
+  START_LINE_FIELD,
+  VERSION_FIELD,
+} from './ownFields';
 import {
   COMPACT_ACTION_LOG_MEMBERS,
   COMPACT_CONTENTS_MEMBERS,
@@ -105,7 +98,7 @@ import { isSourceless, isSourcelessName, SOURCELESS } from './sourceless';
  */
 const objectTypeOf = <const M extends readonly string[]>(
   members: M,
-  description = 'ABAP object type for routed compact operation.',
+  description: string,
 ) => listedValues(members).optional().describe(description);
 
 /**
@@ -206,21 +199,18 @@ function offered<P extends object, M extends string>(
 const MESSAGE_CLASS_NAME = z
   .string()
   .optional()
-  .describe('Message class name (for a message, the class holding it).');
+  .describe(FIELD_TEXTS.common.MESSAGE_CLASS_NAME);
 const MESSAGE_NUMBER = z
   .string()
   .optional()
-  .describe('Message number, as SAP writes it, such as "001".');
+  .describe(FIELD_TEXTS.common.MESSAGE_NUMBER);
 const MESSAGE_WRITE_FIELDS = {
   msgno: MESSAGE_NUMBER,
-  msgtext: z
-    .string()
-    .optional()
-    .describe('Message text. May contain placeholders &1 &2 &3 &4 (or &).'),
+  msgtext: z.string().optional().describe(FIELD_TEXTS.common.msgtext),
   self_explanatory: z
     .boolean()
     .optional()
-    .describe('Mark the message as self-explanatory (no long text needed).'),
+    .describe(FIELD_TEXTS.common.self_explanatory),
 };
 
 /**
@@ -236,115 +226,133 @@ const CREATE_PROPERTIES = {
   class_name: z
     .string()
     .optional()
-    .describe('ABAP class name (CLASS, BEHAVIOR_IMPLEMENTATION).'),
+    .describe(FIELD_TEXTS.HandlerCreate.class_name),
   behavior_definition: z
     .string()
     .optional()
-    .describe(
-      'Behavior definition the implementation is for (BEHAVIOR_IMPLEMENTATION, required there).',
-    ),
-  program_name: z.string().optional().describe('ABAP program name.'),
-  domain_name: z.string().optional().describe('ABAP domain name.'),
+    .describe(FIELD_TEXTS.HandlerCreate.behavior_definition),
+  program_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerCreate.program_name),
+  domain_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerCreate.domain_name),
   function_module_name: z
     .string()
     .optional()
-    .describe('ABAP function module name.'),
+    .describe(FIELD_TEXTS.HandlerCreate.function_module_name),
   function_group_name: z
     .string()
     .optional()
-    .describe(
-      'ABAP function group name (FUNCTION_GROUP; the group of a FUNCTION_MODULE).',
-    ),
-  package_name: z.string().optional().describe('ABAP package name.'),
-  ddl_name: z
+    .describe(FIELD_TEXTS.HandlerCreate.function_group_name),
+  package_name: z
     .string()
     .optional()
-    .describe('DDL source name (CDS view, AMDP table function, etc.).'),
+    .describe(FIELD_TEXTS.HandlerCreate.package_name),
+  ddl_name: z.string().optional().describe(FIELD_TEXTS.HandlerCreate.ddl_name),
   description: z
     .string()
     .optional()
-    .describe('Human-readable object description.'),
+    .describe(FIELD_TEXTS.HandlerCreate.description),
   transport_request: z
     .string()
     .optional()
-    .describe('Transport request id (if required by system).'),
-  master_language: z.string().optional().describe(MASTER_LANGUAGE_DESCRIPTION),
+    .describe(FIELD_TEXTS.HandlerCreate.transport_request),
+  master_language: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerCreate.master_language),
   super_package: z
     .string()
     .optional()
-    .describe(
-      'PACKAGE create. Optional: the package this package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other).',
-    ),
+    .describe(FIELD_TEXTS.HandlerCreate.super_package),
   package_type: z
     .string()
     .optional()
-    .describe('Package type (PACKAGE create).'),
+    .describe(FIELD_TEXTS.HandlerCreate.package_type),
   software_component: z
     .string()
     .optional()
-    .describe('Software component (PACKAGE create).'),
+    .describe(FIELD_TEXTS.HandlerCreate.software_component),
   transport_layer: z
     .string()
     .optional()
-    .describe('Transport layer (PACKAGE create).'),
+    .describe(FIELD_TEXTS.HandlerCreate.transport_layer),
   record_changes: z
     .boolean()
     .optional()
-    .describe('Record changes (PACKAGE create).'),
+    .describe(FIELD_TEXTS.HandlerCreate.record_changes),
   application_component: z
     .string()
     .optional()
-    .describe('Application component (PACKAGE create).'),
-  superclass: z.string().optional().describe('Superclass name (CLASS create).'),
-  final: z
-    .boolean()
+    .describe(FIELD_TEXTS.HandlerCreate.application_component),
+  superclass: z
+    .string()
     .optional()
-    .describe('Mark the class final (CLASS create).'),
+    .describe(FIELD_TEXTS.HandlerCreate.superclass),
+  final: z.boolean().optional().describe(FIELD_TEXTS.HandlerCreate.final),
   create_protected: z
     .boolean()
     .optional()
-    .describe('Protected constructor (CLASS create).'),
+    .describe(FIELD_TEXTS.HandlerCreate.create_protected),
   application: z
     .string()
     .optional()
-    .describe('Application area (PROGRAM create).'),
-  table_name: z.string().optional().describe('Table name.'),
-  structure_name: z.string().optional().describe('Structure name.'),
-  data_element_name: z.string().optional().describe('Data element name.'),
-  interface_name: z.string().optional().describe('Interface name.'),
-  include_name: z.string().optional().describe('Include name.'),
+    .describe(FIELD_TEXTS.HandlerCreate.application),
+  table_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerCreate.table_name),
+  structure_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerCreate.structure_name),
+  data_element_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerCreate.data_element_name),
+  interface_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerCreate.interface_name),
+  include_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerCreate.include_name),
   type_group_name: z
     .string()
     .optional()
-    .describe('Type group name, up to 5 characters.'),
+    .describe(FIELD_TEXTS.HandlerCreate.type_group_name),
   adobe_form_name: z
     .string()
     .optional()
-    .describe('Adobe form name, up to 30 characters.'),
+    .describe(FIELD_TEXTS.HandlerCreate.adobe_form_name),
   abap_language_version: z
     .enum(ADOBE_FORM_LANGUAGE_VERSIONS)
     .optional()
-    .describe(`${ADOBE_FORM_LANGUAGE_VERSION_WORDS} (ADOBE_FORM create)`),
-  table_type_name: z.string().optional().describe('Table type name.'),
+    .describe(FIELD_TEXTS.HandlerCreate.abap_language_version),
+  table_type_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerCreate.table_type_name),
   service_definition_name: z
     .string()
     .optional()
-    .describe(
-      'Service definition name (SERVICE_DEFINITION; the definition a SERVICE_BINDING binds).',
-    ),
-  service_binding_name: z.string().optional().describe('Service binding name.'),
+    .describe(FIELD_TEXTS.HandlerCreate.service_definition_name),
+  service_binding_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerCreate.service_binding_name),
   service_name: z
     .string()
     .optional()
-    .describe(
-      'Service name of the binding (SERVICE_BINDING create); the binding name when absent.',
-    ),
+    .describe(FIELD_TEXTS.HandlerCreate.service_name),
   service_version: z
     .string()
     .optional()
-    .describe(
-      'Service version of the binding (SERVICE_BINDING create); 0001 when absent.',
-    ),
+    .describe(FIELD_TEXTS.HandlerCreate.service_version),
   binding_variant: z
     .enum([
       'ODATA_V2_UI',
@@ -353,20 +361,13 @@ const CREATE_PROPERTIES = {
       'ODATA_V4_WEB_API',
     ])
     .optional()
-    .describe(
-      'Binding variant (SERVICE_BINDING create); ODATA_V4_UI when absent.',
-    ),
-  name: z
-    .string()
-    .optional()
-    .describe(
-      'Object name for handlers that require a generic `name` (behavior definition, metadata extension).',
-    ),
+    .describe(FIELD_TEXTS.HandlerCreate.binding_variant),
+  name: z.string().optional().describe(FIELD_TEXTS.HandlerCreate.generic_name),
   implementation_type: z
     .enum(['Managed', 'Unmanaged', 'Abstract', 'Projection'])
     .optional()
-    .describe('Behavior definition implementation type.'),
-  ...DETAIL_SHAPE,
+    .describe(FIELD_TEXTS.HandlerCreate.implementation_type),
+  ...COMPACT_DETAIL_SHAPE,
 };
 
 /** A member of `HandlerCreate`'s `object_type`. */
@@ -447,20 +448,11 @@ export const COMPACT_CREATE_TAKES = takesOf<
 
 /** HandlerCreate's texts that name more than one member. */
 function createTexts(left: Left) {
-  const groupOf = [
-    ...(left.has('FUNCTION_GROUP') ? ['FUNCTION_GROUP'] : []),
-    ...(left.has('FUNCTION_MODULE') ? ['the group of a FUNCTION_MODULE'] : []),
-  ];
-  const definitionOf = [
-    ...(left.has('SERVICE_DEFINITION') ? ['SERVICE_DEFINITION'] : []),
-    ...(left.has('SERVICE_BINDING')
-      ? ['the definition a SERVICE_BINDING binds']
-      : []),
-  ];
+  const T = FIELD_TEXTS.HandlerCreate;
   return {
-    class_name: `ABAP class name (${left.of<CreateMember>(['CLASS', 'BEHAVIOR_IMPLEMENTATION']).join(', ')}).`,
-    function_group_name: `ABAP function group name (${groupOf.join('; ')}).`,
-    service_definition_name: `Service definition name (${definitionOf.join('; ')}).`,
+    class_name: `${T.class_name}${when(left.has('BEHAVIOR_IMPLEMENTATION'), ` ${T.class_name_behavior}`)}`,
+    function_group_name: `${T.function_group_name}${when(left.has('FUNCTION_MODULE'), ` ${T.function_group_of_module}`)}`,
+    service_definition_name: `${T.service_definition_name}${when(left.has('SERVICE_BINDING'), ` ${T.service_definition_of_binding}`)}`,
   };
 }
 
@@ -469,7 +461,10 @@ export function compactCreateSchemaFor<const M extends readonly CreateMember[]>(
   full: readonly CreateMember[] = members,
 ) {
   const properties = {
-    object_type: objectTypeOf(members),
+    object_type: objectTypeOf(
+      members,
+      objectTypeText('HandlerCreate', members),
+    ),
     ...redescribed(CREATE_PROPERTIES, createTexts(leftOf(full, members))),
   } as const;
   return createArguments('HandlerCreate', {
@@ -507,12 +502,10 @@ const READ_PARTS = [
 ] as const;
 
 /** The parts that read an object by its ADT type code and name. */
-const CODED_PART_WORDS =
-  'object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions)';
+const CODED_PART_WORDS = FIELD_TEXTS.HandlerGet.coded_part_words;
 
 /** The part that reads the repository by a search of its own. */
-const FOLDER_PART_WORDS =
-  'virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions).';
+const FOLDER_PART_WORDS = FIELD_TEXTS.HandlerGet.folder_part_words;
 
 /** What a narrowed HandlerGet can still read a part of. */
 interface PartsLeft {
@@ -531,23 +524,20 @@ function anyOf(
 }
 
 /** The parts of an object named by its type, with what each reads, where one of `members` has it. */
-const NAMED_PART_WORDS = [
-  ['source', 'source (the source alone)'],
-  ['metadata', 'metadata (the ADT metadata document alone)'],
-  ['urls', 'urls (the service and preview URLs)'],
-  ['contents', 'contents (the objects a package holds)'],
-  [
-    'fields',
-    'fields (the full field list of a table or structure, includes and appends resolved, one call)',
-  ],
-  ['layout', 'layout (the XDP of an Adobe form, null when it has none)'],
-  ['schema', 'schema (the XSD of the data provider of an Adobe form)'],
+const NAMED_PARTS = [
+  'source',
+  'metadata',
+  'urls',
+  'contents',
+  'fields',
+  'layout',
+  'schema',
 ] as const;
 
 /** Whether one of `members` answers `part`, a part of an object named by its type. */
 function hasNamedPart(
   members: readonly ReadMember[],
-  part: (typeof NAMED_PART_WORDS)[number][0] | 'size',
+  part: (typeof NAMED_PARTS)[number] | 'size',
 ): boolean {
   switch (part) {
     case 'source':
@@ -570,31 +560,27 @@ function hasNamedPart(
 
 /** The parts `part` lists, in words, where what `left` says can be read. */
 function readPartWords({ members, codes }: PartsLeft): string {
-  const named = NAMED_PART_WORDS.filter(([part]) =>
-    hasNamedPart(members, part),
-  ).map(([, words]) => words);
+  const T = FIELD_TEXTS.HandlerGet;
+  const named = NAMED_PARTS.filter((part) => hasNamedPart(members, part)).map(
+    (part) => T.named_parts[part],
+  );
   return [
-    named.length > 0
-      ? `The part to read: ${named.join(', ')}; each object type answers the parts it has, and a part outside them is answered with the list of its parts.`
-      : 'The part to read.',
-    codes
-      ? `Three parts read the repository by ADT address: ${CODED_PART_WORDS} and ${FOLDER_PART_WORDS}`
-      : `One part reads the repository by ADT address: ${FOLDER_PART_WORDS}`,
-    'Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced).',
-    ...(hasNamedPart(members, 'size')
-      ? [
-          'Size returns the source address, bytes, lines, source_hash and etag without its text.',
-        ]
+    ...(named.length > 0
+      ? [`${T.part_lead} ${named.join(', ')}${T.part_each}`]
       : []),
+    codes
+      ? `${T.part_coded} ${CODED_PART_WORDS} and ${FOLDER_PART_WORDS}`
+      : `${T.part_folder} ${FOLDER_PART_WORDS}`,
+    T.part_activation,
+    ...(hasNamedPart(members, 'size') ? [T.part_size] : []),
   ].join(' ');
 }
 
-/** What an absent part reads, naming the types with no source that are offered. */
+/** What an absent part reads: the metadata of a type with no source, where one is offered. */
 function absentPartWords(types: readonly string[]): string {
-  const sourceless = types.filter(isSourcelessName);
-  return sourceless.length > 0
-    ? `Absent: the object itself — its source, or its metadata for a type with no source (${sourceless.join(', ')}).`
-    : 'Absent: the object itself — its source.';
+  return types.some(isSourcelessName)
+    ? FIELD_TEXTS.HandlerGet.part_absent_sourceless
+    : FIELD_TEXTS.HandlerGet.part_absent_source;
 }
 
 // No schema default: the part a call names none of is the type's
@@ -675,8 +661,8 @@ function getBackground(left: Left, members: readonly string[]) {
       : served.length <= SHORT_TYPE_LIST
         ? `object_type ${served.join(', ')}, and `
         : 'an object read by object_type, and ';
-  return COMPACT_LONG_BACKGROUND_FIELD.describe(
-    `${COMPACT_LONG_BACKGROUND_DESCRIPTION} Applies to the repository reads: ${named}the parts ${parts.join(', ')}.`,
+  return LONG_BACKGROUND_FIELD.describe(
+    `${FIELD_TEXTS.common.long_background} Applies to the repository reads: ${named}the parts ${parts.join(', ')}.`,
   );
 }
 
@@ -687,264 +673,227 @@ const GET_PROPERTIES = {
   parts: z
     .array(z.enum(TEXT_ELEMENTS_PARTS))
     .min(1)
-    .optional()
-    .describe(
-      'The text elements parts to read (PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS): symbols, selections, headings; a class has symbols only. Default: every part of the object.',
-    ),
+    // Described where its members are known (`getTexts`).
+    .optional(),
   // The level of a read a changed full tool answers (compact parity): a
   // package's contents, an include's main programs, a transport's entries
   // and its own document, an object's structure. Leave omissions visible
   // for enhancement reads, where detailed supplies the default.
-  detail: z.enum(DETAIL_LEVELS).optional().describe(DETAIL_WORDS),
-  package_name: z.string().optional().describe('Package name.'),
+  detail: z.enum(DETAIL_LEVELS).optional().describe(FIELD_TEXTS.common.detail),
+  package_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerGet.package_name),
   package_names: z
     .array(z.string())
     .optional()
-    .describe(
-      "Several package names (part contents), read together, as GetPackageContents answers them: at detail terse each package's rows under its '# asked' line, else one entry per package, in the order given.",
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.package_names),
   max_results: z
     .number()
     .optional()
-    .describe(
-      'Accepted for compatibility (part contents): every member is answered.',
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.max_results),
   include_descriptions: z
     .boolean()
     .default(false)
     .optional()
-    .describe(
-      "Include each member's description (part contents). The walk's levels are then read as single requests, several at a time, rather than in ADT batch envelopes.",
-    ),
-  class_name: z.string().optional().describe('Class name.'),
-  interface_name: z.string().optional().describe('Interface name.'),
-  program_name: z.string().optional().describe('Program name.'),
+    .describe(FIELD_TEXTS.HandlerGet.include_descriptions),
+  class_name: z.string().optional().describe(FIELD_TEXTS.HandlerGet.class_name),
+  interface_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerGet.interface_name),
+  program_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerGet.program_name),
   program: z
     .string()
     .trim()
     .min(1)
     .optional()
-    .describe(
-      'Main program for INCLUDE enhancement bindings; omit to use the context SAP provides.',
-    ),
-  include_name: z.string().optional().describe('Include name.'),
+    .describe(FIELD_TEXTS.HandlerGet.program),
+  include_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerGet.include_name),
   enhancement_name: z
     .string()
     .optional()
-    .describe(
-      'Name of the enhancement implementation: a source code plug-in (source, metadata) or a BAdI implementation (metadata).',
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.enhancement_name),
   enhancement_spot: z
     .string()
     .optional()
-    .describe(
-      'Name of the enhancement spot. The classes that implement its BAdI are among the users of the interface of the BAdI.',
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.enhancement_spot),
   // SAPscript texts (FORM, STYLE, STANDARD_TEXT, LONG_TEXT): GetLongText's
   // selection, the same read.
   text_object: z
     .string()
     .optional()
-    .describe(
-      'Text object (TDOBJECT) of a long text, such as VBBK; the other text types set their own.',
-    ),
-  text_name: z
-    .string()
-    .optional()
-    .describe(
-      'Text name (TDNAME) of a SAPscript text, or a pattern with * for any characters.',
-    ),
-  text_id: z
-    .string()
-    .optional()
-    .describe(
-      "Text ID (TDID): DEF a form's definition, TXT its texts, ST a standard text. Not given: every ID.",
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.text_object),
+  text_name: z.string().optional().describe(FIELD_TEXTS.HandlerGet.text_name),
+  text_id: z.string().optional().describe(FIELD_TEXTS.HandlerGet.text_id),
   text_language: z
     .string()
     .optional()
-    .describe(
-      "SAP's one-character language key (TDSPRAS) as stored. Not given: every language.",
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.text_language),
   // Application logs (APPLICATION_LOG): GetApplicationLog's selection, the same read.
-  log_number: z
-    .string()
-    .optional()
-    .describe('Log number of an application log (LOGNUMBER).'),
-  log_object: z
-    .string()
-    .optional()
-    .describe('Log object (SLG0), or a pattern with * for any characters.'),
+  log_number: z.string().optional().describe(FIELD_TEXTS.HandlerGet.log_number),
+  log_object: z.string().optional().describe(FIELD_TEXTS.HandlerGet.log_object),
   log_subobject: z
     .string()
     .optional()
-    .describe('Log subobject, or a pattern with *.'),
+    .describe(FIELD_TEXTS.HandlerGet.log_subobject),
   log_external_id: z
     .string()
     .optional()
-    .describe("A log's external ID (EXTNUMBER), or a pattern with *."),
+    .describe(FIELD_TEXTS.HandlerGet.log_external_id),
   log_program: z
     .string()
     .optional()
-    .describe('Program that wrote the log (ALPROG), or a pattern with *.'),
+    .describe(FIELD_TEXTS.HandlerGet.log_program),
   log_transaction: z
     .string()
     .optional()
-    .describe('Transaction code of the log (ALTCODE), or a pattern with *.'),
-  log_user: z
-    .string()
-    .optional()
-    .describe('User who wrote the log (ALUSER), or a pattern with *.'),
+    .describe(FIELD_TEXTS.HandlerGet.log_transaction),
+  log_user: z.string().optional().describe(FIELD_TEXTS.HandlerGet.log_user),
   log_date_from: z
     .string()
     .optional()
-    .describe('Logs written on or after this date (ALDATE), YYYYMMDD.'),
+    .describe(FIELD_TEXTS.HandlerGet.log_date_from),
   log_date_to: z
     .string()
     .optional()
-    .describe('Logs written on or before this date (ALDATE), YYYYMMDD.'),
+    .describe(FIELD_TEXTS.HandlerGet.log_date_to),
   log_language: z
     .string()
     .optional()
-    .describe(
-      "SAP's one-character language key of the message texts (T100). Not given: no texts.",
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.log_language),
   log_messages: z
     .boolean()
     .optional()
-    .describe(
-      'Default true: each log with its messages. false: the headers alone.',
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.log_messages),
   // Program variants (PROGRAM_VARIANT): GetProgramVariant's selection, the same read; the program is program_name.
   variant_name: z
     .string()
     .optional()
-    .describe('Variant name, or a pattern with *. Not given: every variant.'),
+    .describe(FIELD_TEXTS.HandlerGet.variant_name),
   variant_language: z
     .string()
     .optional()
-    .describe(
-      "SAP's one-character language key of the variant texts (VARIT). Not given: no texts.",
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.variant_language),
   variant_values: z
     .boolean()
     .optional()
-    .describe(
-      'Default true: each variant with its values. false: the headers alone.',
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.variant_values),
   type_group_name: z
     .string()
     .optional()
-    .describe('Type group name, up to 5 characters.'),
+    .describe(FIELD_TEXTS.HandlerGet.type_group_name),
   adobe_form_name: z
     .string()
     .optional()
-    .describe('Adobe form name, up to 30 characters.'),
-  domain_name: z.string().optional().describe('Domain name.'),
-  data_element_name: z.string().optional().describe('Data element name.'),
-  table_name: z.string().optional().describe('Table name.'),
-  structure_name: z.string().optional().describe('Structure name.'),
-  table_type_name: z.string().optional().describe('Table type name.'),
-  ddl_name: z.string().optional().describe('DDL source name.'),
+    .describe(FIELD_TEXTS.HandlerGet.adobe_form_name),
+  domain_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerGet.domain_name),
+  data_element_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerGet.data_element_name),
+  table_name: z.string().optional().describe(FIELD_TEXTS.HandlerGet.table_name),
+  structure_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerGet.structure_name),
+  table_type_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerGet.table_type_name),
+  ddl_name: z.string().optional().describe(FIELD_TEXTS.HandlerGet.ddl_name),
   function_module_name: z
     .string()
     .optional()
-    .describe(
-      'Function module name: GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.',
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.function_module_name),
   function_group_name: z
     .string()
     .optional()
-    .describe(
-      "Function group name (FUNCTION_GROUP; FUNCTION_MODULE given as the module's name).",
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.function_group_name),
   behavior_definition_name: z
     .string()
     .optional()
-    .describe('Behavior definition name.'),
+    .describe(FIELD_TEXTS.HandlerGet.behavior_definition_name),
   behavior_implementation_name: z
     .string()
     .optional()
-    .describe('Behavior implementation name.'),
+    .describe(FIELD_TEXTS.HandlerGet.behavior_implementation_name),
   metadata_extension_name: z
     .string()
     .optional()
-    .describe('Metadata extension name.'),
+    .describe(FIELD_TEXTS.HandlerGet.metadata_extension_name),
   service_definition_name: z
     .string()
     .optional()
-    .describe('Service definition name.'),
-  service_binding_name: z.string().optional().describe('Service binding name.'),
+    .describe(FIELD_TEXTS.HandlerGet.service_definition_name),
+  service_binding_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerGet.service_binding_name),
   transport_number: z
     .string()
     .optional()
-    .describe(
-      'Transport request or task number (TRANSPORT). A request lists the entries of all its tasks; a task lists its own. With part metadata: the request or task itself.',
-    ),
-  run_id: z
-    .string()
-    .optional()
-    .describe(
-      'Run id: a unit test run (UNIT_TEST, CDS_UNIT_TEST) or an activation run (parts activation_status, activation_results).',
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.transport_number),
+  // Described where its members are known (`getTexts`).
+  run_id: z.string().optional(),
   with_long_polling: z
     .boolean()
     .optional()
-    .describe(
-      'With part activation_status: when true, the status read is held by SAP until the activation run ends, and answers its final status.',
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.with_long_polling),
   response_format: z
     .enum(['xml', 'json', 'plain'])
     .optional()
-    .describe('Response format for SERVICE_BINDING reads.'),
-  version: READ_VERSION_FIELD,
+    .describe(FIELD_TEXTS.HandlerGet.response_format),
+  version: VERSION_FIELD,
   object_adt_type: z
     .string()
     .optional()
-    .describe(
-      'ADT type code of the object (object_structure) or of the parent node (node_structure).',
-    ),
+    .describe(FIELD_TEXTS.HandlerGet.object_adt_type),
   object_name: z
     .string()
     .optional()
-    .describe(
-      'Object name (object_structure) or parent name (node_structure); with object_type, the object read, in place of its own name argument (package_name, class_name, …): one of the two, or both naming the same object.',
-    ),
-  node_id: z
-    .string()
-    .optional()
-    .describe('Node id to expand (node_structure); the root when absent.'),
+    .describe(FIELD_TEXTS.HandlerGet.object_name),
+  node_id: z.string().optional().describe(FIELD_TEXTS.HandlerGet.node_id),
   start_line: START_LINE_FIELD,
   end_line: END_LINE_FIELD,
   with_short_descriptions: z
     .boolean()
     .optional()
-    .describe('Include short descriptions (node_structure).'),
+    .describe(FIELD_TEXTS.HandlerGet.with_short_descriptions),
   object_search_pattern: z
     .string()
     .optional()
-    .describe('Object name pattern (virtual_folders).'),
+    .describe(FIELD_TEXTS.HandlerGet.object_search_pattern),
   preselection: z
     .array(
       z.object({
-        facet: z.string().describe('Facet name.'),
-        values: z.array(z.string()).describe('Facet values.'),
+        facet: z.string().describe(FIELD_TEXTS.HandlerGet.facet),
+        values: z.array(z.string()).describe(FIELD_TEXTS.HandlerGet.values),
       }),
     )
     .optional()
-    .describe('Facet preselections (virtual_folders).'),
+    .describe(FIELD_TEXTS.HandlerGet.preselection),
   facet_order: z
     .array(z.string())
     .optional()
-    .describe('Facet order (virtual_folders).'),
+    .describe(FIELD_TEXTS.HandlerGet.facet_order),
   with_versions: z
     .boolean()
     .optional()
-    .describe('Include versions (virtual_folders).'),
+    .describe(FIELD_TEXTS.HandlerGet.with_versions),
   ignore_short_descriptions: z
     .boolean()
     .optional()
-    .describe('Leave out short descriptions (virtual_folders).'),
+    .describe(FIELD_TEXTS.HandlerGet.ignore_short_descriptions),
 };
 
 /** A member of `HandlerGet`'s `object_type`. */
@@ -1011,31 +960,18 @@ function readPartFor(
     return z
       .enum(served)
       .optional()
-      .describe(
-        'The part served for an explicitly allowed object type or ADT code.',
-      );
+      .describe(FIELD_TEXTS.HandlerGet.part_allowed);
   }
+  const T = FIELD_TEXTS.HandlerGet;
   const words = [
-    ...(actionLog.length > 0
-      ? [
-          `action_log (${actionLog.join(', ')}): the events of a request or task, its objects added and taken out among them.`,
-        ]
-      : []),
+    ...(actionLog.length > 0 ? [T.part_action_log] : []),
     ...(enhancementHosts.length > 0
       ? [
-          `enhancements (${enhancementHosts.join(', ')}): active plug-in bindings; supports multiple hosts and nested includes.${when(enhancementHosts.includes('CLASS'), ' A class enhancement (ENHO/XH) is not listed: it is among the users of the class.')}`,
+          `${T.part_enhancements}${when(enhancementHosts.includes('CLASS'), T.part_enhancements_class)}`,
         ]
       : []),
-    ...(mainPrograms.length > 0
-      ? [
-          `main_programs (${mainPrograms.join(', ')}): the include's main programs.`,
-        ]
-      : []),
-    ...(draftTypes.length > 0
-      ? [
-          `draft (${draftTypes.join(', ')}): whether each part of the object holds an unactivated change, and whose.`,
-        ]
-      : []),
+    ...(mainPrograms.length > 0 ? [T.part_main_programs] : []),
+    ...(draftTypes.length > 0 ? [T.part_draft] : []),
   ];
   return z
     .enum(served)
@@ -1177,22 +1113,12 @@ const WITHOUT_CLASS_INCLUDES = {
 
 /** HandlerGet's texts that name more than one member. */
 function getTexts(left: Left) {
-  const groupOf = [
-    ...(left.has('FUNCTION_GROUP') ? ['FUNCTION_GROUP'] : []),
-    ...(left.has('FUNCTION_MODULE')
-      ? ["FUNCTION_MODULE given as the module's name"]
-      : []),
-  ];
+  const T = FIELD_TEXTS.HandlerGet;
   const runs = left.of<ReadMember>(['UNIT_TEST', 'CDS_UNIT_TEST']);
-  const texts = left.of<ReadMember>([
-    'PROGRAM_TEXT_ELEMENTS',
-    'FUNCTION_GROUP_TEXT_ELEMENTS',
-    'CLASS_TEXT_ELEMENTS',
-  ]);
   return {
-    parts: `The text elements parts to read (${texts.join(', ')}): symbols, selections, headings${texts.includes('CLASS_TEXT_ELEMENTS') ? '; a class has symbols only' : ''}. Default: every part of the object.`,
-    function_group_name: `Function group name (${groupOf.join('; ')}).`,
-    run_id: `Run id: ${runs.length > 0 ? `a unit test run (${runs.join(', ')}) or ` : ''}an activation run (parts activation_status, activation_results).`,
+    parts: `${T.text_parts}${when(left.has('CLASS_TEXT_ELEMENTS'), T.text_parts_class)}${T.text_parts_default}${when(left.has('PROGRAM_TEXT_ELEMENTS'), T.text_parts_language)}`,
+    function_group_name: `${T.function_group_name}${when(left.has('FUNCTION_MODULE'), ` ${T.function_group_of_module}`)}`,
+    run_id: `${T.run_id_lead}${when(runs.length > 0, T.run_id_unit)}${T.run_id_activation}`,
   };
 }
 
@@ -1205,7 +1131,7 @@ function getParts<const M extends readonly ReadMember[]>(
   const left = leftOf(full, members);
   const properties = {
     background: getBackground(left, members),
-    object_type: objectTypeOf(members),
+    object_type: objectTypeOf(members, objectTypeText('HandlerGet', members)),
     ...redescribed(GET_PROPERTIES, getTexts(left)),
     ...enhancementFieldsOf(members),
     ...classIncludeFieldOf(members),
@@ -1215,7 +1141,7 @@ function getParts<const M extends readonly ReadMember[]>(
       ? {}
       : {
           object_adt_type: codeEnum(codes).describe(
-            'ADT type code of the object (object_structure) or of the parent node (node_structure).',
+            FIELD_TEXTS.HandlerGet.object_adt_type,
           ),
         };
   return {
@@ -1237,9 +1163,7 @@ function classIncludeFieldOf(members: readonly ReadMember[]) {
     include: z
       .enum(classIncludesOf(members))
       .optional()
-      .describe(
-        'Include of a CLASS to read in place of its main source, with part source or size: definitions (local definitions), implementations (local types and implementations), macros, testclasses (local test classes). start_line and end_line then count in that include.',
-      ),
+      .describe(FIELD_TEXTS.HandlerGet.include),
   };
 }
 
@@ -1257,29 +1181,18 @@ function enhancementFieldsOf(members: readonly ReadMember[]) {
       )
       .min(1)
       .optional()
-      .describe(
-        'Enhancement hosts (part enhancements), used instead of a single object.',
-      ),
+      .describe(FIELD_TEXTS.HandlerGet.objects),
     include_nested: z
       .boolean()
       .optional()
-      .describe(
-        'With part enhancements, also read nested program or function group includes. Those of function modules are left out: read each by the name of its include: L, the name of the group, U and the number of the module.',
-      ),
+      .describe(FIELD_TEXTS.HandlerGet.include_nested),
     max_includes: z
       .number()
       .int()
       .nonnegative()
       .optional()
-      .describe(
-        'With include_nested true, the number of nested includes to read. Use 0 to read none.',
-      ),
-    detailed: z
-      .boolean()
-      .optional()
-      .describe(
-        'With part enhancements, select full detail when detail is omitted.',
-      ),
+      .describe(FIELD_TEXTS.HandlerGet.max_includes),
+    detailed: z.boolean().optional().describe(FIELD_TEXTS.HandlerGet.detailed),
   };
 }
 
@@ -1391,8 +1304,7 @@ export const compactGetSchema = compactGetSchemaWithNamesFor(
 
 /** UpdateTableSettings' settings, each written over the stored one (TABLE_SETTINGS). */
 function settingsFields() {
-  const { table_name: _name, ...settings } = SETTINGS_SHAPE;
-  return settings;
+  return settingsFieldsIn(FIELD_TEXTS.HandlerUpdate);
 }
 
 /**
@@ -1408,23 +1320,14 @@ function updatePartField(
       z.ZodEnum<{ [P in (typeof ADOBE_FORM_LOCKED_PARTS)[number]]: P }>
     >
   | z.ZodOptional<z.ZodEnum<{ source: 'source'; metadata: 'metadata' }>> {
-  const includeWords =
-    'for an INCLUDE source (when absent) its source, metadata its metadata document';
-  const formWords =
-    "for an ADOBE_FORM (required) metadata its metadata document as read back (source_code), layout its XDP (layout), source its data provider (data_provider); SAP keeps a form's writes only in this order: metadata, layout, source";
-  const taken = [
-    ...(include ? ['INCLUDE'] : []),
-    ...(form ? ['ADOBE_FORM'] : []),
-  ];
-  const words = `The part written: ${[...(include ? [includeWords] : []), ...(form ? [formWords] : [])].join('; ')}. Taken by ${listed(taken)} alone.`;
+  const T = FIELD_TEXTS.HandlerUpdate;
+  const words = `${T.part_lead} ${[...(include ? [T.part_include] : []), ...(form ? [T.part_form] : [])].join('; ')}.${T.part_alone}`;
   return form
     ? z.enum(ADOBE_FORM_LOCKED_PARTS).optional().describe(words)
     : z
         .enum(['source', 'metadata'])
         .optional()
-        .describe(
-          'The part of an INCLUDE written: source (when absent) its source, metadata its metadata document. Taken by INCLUDE alone.',
-        );
+        .describe(FIELD_TEXTS.HandlerUpdate.include_part);
 }
 
 const UPDATE_PROPERTIES = {
@@ -1433,126 +1336,134 @@ const UPDATE_PROPERTIES = {
   description: z
     .string()
     .optional()
-    .describe(
-      'The new short description of a message class, or the long description of a message.',
-    ),
-  ...DETAIL_SHAPE,
+    .describe(FIELD_TEXTS.HandlerUpdate.description),
+  ...COMPACT_DETAIL_SHAPE,
   lock_handle: z
     .string()
     .optional()
-    .describe(
-      'The lock handle of the object (for a class include, of the class): the write is sent under it.',
-    ),
+    .describe(FIELD_TEXTS.HandlerUpdate.lock_handle),
   transport_request: z
     .string()
     .optional()
-    .describe(
-      "Transport request id, sent as the write's corrNr (the types whose description names it).",
-    ),
-  class_name: z.string().optional().describe('ABAP class name.'),
-  program_name: z.string().optional().describe('ABAP program name.'),
-  domain_name: z.string().optional().describe('ABAP domain name.'),
+    .describe(FIELD_TEXTS.HandlerUpdate.transport_request),
+  class_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerUpdate.class_name),
+  program_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerUpdate.program_name),
+  domain_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerUpdate.domain_name),
   function_module_name: z
     .string()
     .optional()
-    .describe('ABAP function module name.'),
+    .describe(FIELD_TEXTS.HandlerUpdate.function_module_name),
   function_group_name: z
     .string()
     .optional()
-    .describe('ABAP function group name.'),
-  package_name: z.string().optional().describe('ABAP package name.'),
-  ddl_name: z
+    .describe(FIELD_TEXTS.HandlerUpdate.function_group_name),
+  package_name: z
     .string()
     .optional()
-    .describe('DDL source name (CDS view, AMDP table function, etc.).'),
-  source_code: z
-    .string()
-    .optional()
-    .describe(
-      'The content written: the source, or for PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE_TYPE and INCLUDE with part metadata the whole metadata document.',
-    ),
+    .describe(FIELD_TEXTS.HandlerUpdate.package_name),
+  ddl_name: z.string().optional().describe(FIELD_TEXTS.HandlerUpdate.ddl_name),
+  // Described where its members are known (`updateTexts`).
+  source_code: z.string().optional(),
   part: updatePartField(true, true),
   ddl_source: z
     .string()
     .optional()
-    .describe('Complete DDL source code (for DDL update).'),
-  table_name: z.string().optional().describe('Table name.'),
-  structure_name: z.string().optional().describe('Structure name.'),
-  data_element_name: z.string().optional().describe('Data element name.'),
-  interface_name: z.string().optional().describe('Interface name.'),
-  include_name: z.string().optional().describe('Include name.'),
+    .describe(FIELD_TEXTS.HandlerUpdate.ddl_source),
+  table_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerUpdate.table_name),
+  structure_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerUpdate.structure_name),
+  data_element_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerUpdate.data_element_name),
+  interface_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerUpdate.interface_name),
+  include_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerUpdate.include_name),
   type_group_name: z
     .string()
     .optional()
-    .describe('Type group name, up to 5 characters.'),
+    .describe(FIELD_TEXTS.HandlerUpdate.type_group_name),
   adobe_form_name: z
     .string()
     .optional()
-    .describe('Adobe form name, up to 30 characters.'),
+    .describe(FIELD_TEXTS.HandlerUpdate.adobe_form_name),
   data_provider: z
     .string()
     .optional()
     .describe(
-      `${ADOBE_FORM_DATA_PROVIDER_WORDS} The content of ADOBE_FORM part source: the tool sets it in the inactive source.`,
+      `${FIELD_TEXTS.HandlerUpdate.data_provider} The content of ADOBE_FORM part source: the tool sets it in the inactive source.`,
     ),
   layout: z
     .string()
     .optional()
     .describe(
-      `${ADOBE_FORM_LAYOUT_WORDS} The content of ADOBE_FORM part layout, replacing the form's.`,
+      `${FIELD_TEXTS.HandlerUpdate.layout} The content of ADOBE_FORM part layout, replacing the form's.`,
     ),
-  table_type_name: z.string().optional().describe('Table type name.'),
+  table_type_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerUpdate.table_type_name),
   service_definition_name: z
     .string()
     .optional()
-    .describe('Service definition name.'),
-  service_binding_name: z.string().optional().describe('Service binding name.'),
+    .describe(FIELD_TEXTS.HandlerUpdate.service_definition_name),
+  service_binding_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerUpdate.service_binding_name),
   service_name: z
     .string()
     .optional()
-    .describe('Published service name (SERVICE_BINDING, an OData V2 binding).'),
+    .describe(FIELD_TEXTS.HandlerUpdate.service_name),
   service_version: z
     .string()
     .optional()
-    .describe(
-      'Published service version (SERVICE_BINDING, an OData V2 binding). Default 0001.',
-    ),
-  name: z
-    .string()
-    .optional()
-    .describe(
-      'Object name for handlers that require a generic `name` (behavior definition, metadata extension).',
-    ),
-  ddl_code: z
-    .string()
-    .optional()
-    .describe('Complete DDL source code (for TABLE/STRUCTURE update).'),
+    .describe(FIELD_TEXTS.HandlerUpdate.service_version),
+  name: z.string().optional().describe(FIELD_TEXTS.HandlerUpdate.generic_name),
+  ddl_code: z.string().optional().describe(FIELD_TEXTS.HandlerUpdate.ddl_code),
   implementation_code: z
     .string()
     .optional()
-    .describe('Behavior implementation methods source code.'),
+    .describe(FIELD_TEXTS.HandlerUpdate.implementation_code),
   test_class_source: z
     .string()
     .optional()
-    .describe(
-      'ABAP source of the local test classes (UNIT_TEST and CDS_UNIT_TEST update).',
-    ),
+    .describe(FIELD_TEXTS.HandlerUpdate.test_class_source),
   test_class_code: z
     .string()
     .optional()
-    .describe('Updated source for the local test class.'),
+    .describe(FIELD_TEXTS.HandlerUpdate.test_class_code),
   local_types_code: z
     .string()
     .optional()
-    .describe('Updated source for class local types.'),
+    .describe(FIELD_TEXTS.HandlerUpdate.local_types_code),
   definitions_code: z
     .string()
     .optional()
-    .describe('Updated source for class local definitions.'),
+    .describe(FIELD_TEXTS.HandlerUpdate.definitions_code),
   macros_code: z
     .string()
     .optional()
-    .describe('Updated source for class local macros.'),
+    .describe(FIELD_TEXTS.HandlerUpdate.macros_code),
   binding_variant: z
     .enum([
       'ODATA_V2_UI',
@@ -1561,18 +1472,19 @@ const UPDATE_PROPERTIES = {
       'ODATA_V4_WEB_API',
     ])
     .optional()
-    .describe('Service binding variant (service binding update).'),
+    .describe(FIELD_TEXTS.HandlerUpdate.binding_variant),
   desired_publication_state: z
     .enum(['published', 'unpublished'])
     .optional()
-    .describe('Target publication state (service binding update).'),
+    .describe(FIELD_TEXTS.HandlerUpdate.desired_publication_state),
   ...settingsFields(),
-  is_writable_by_amdp: AMDP_FLAG.describe(
-    `TABLE_SETTINGS on the cloud: ${AMDP_FLAG.description ?? ''}`,
-  ),
-  symbols: SYMBOLS,
-  selections: SELECTIONS,
-  headings: HEADINGS,
+  is_writable_by_amdp: z
+    .boolean()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerUpdate.is_writable_by_amdp),
+  symbols: symbolsField(FIELD_TEXTS.HandlerUpdate),
+  selections: selectionsField(FIELD_TEXTS.HandlerUpdate),
+  headings: headingsField(FIELD_TEXTS.HandlerUpdate),
 };
 
 /** A member of `HandlerUpdate`'s `object_type`. */
@@ -1811,26 +1723,24 @@ export const COMPACT_UPDATE_TAKES = takesOf<
 
 /** HandlerUpdate's texts that name more than one member. */
 function updateTexts(left: Left) {
-  const metadata = [
-    ...left.of<UpdateMember>([
+  const T = FIELD_TEXTS.HandlerUpdate;
+  const metadata =
+    left.of<UpdateMember>([
       'PACKAGE',
       'DOMAIN',
       'DATA_ELEMENT',
       'FUNCTION_GROUP',
       'TABLE_TYPE',
-    ]),
-    ...(left.has('INCLUDE') ? ['INCLUDE with part metadata'] : []),
-  ];
-  const ownLocks = left.of<UpdateMember>([
-    'MESSAGE_CLASS',
-    'MESSAGE_CLASS_MESSAGE',
-  ]);
+    ]).length > 0;
+  const ownLocks =
+    left.of<UpdateMember>(['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE']).length >
+    0;
   return {
-    lock_handle: `The lock handle of the object (for a class include, of the class): the write is sent under it.${when(ownLocks.length > 0, ` Required, except for ${listed(ownLocks)}, whose update takes its own locks.`)}`,
-    source_code: `The content written: the source${when(metadata.length > 0, `, or for ${listed(metadata)} the whole metadata document`)}.`,
-    ddl_code: `Complete DDL source code (for ${left.of<UpdateMember>(['TABLE', 'STRUCTURE']).join('/')} update).`,
-    implementation_code: `Behavior implementation methods source code.${when(left.has('CLASS'), ' The main source of the behavior pool is written as CLASS.')}`,
-    test_class_source: `ABAP source of the local test classes (${listed(left.of<UpdateMember>(['UNIT_TEST', 'CDS_UNIT_TEST']))} update).`,
+    lock_handle: `${T.lock_handle}${when(ownLocks, T.lock_handle_own)}`,
+    source_code: `${T.source_code_lead}${when(metadata, T.source_code_metadata)}${when(left.has('INCLUDE'), T.source_code_include)}.`,
+    ddl_code: T.ddl_code,
+    implementation_code: `${T.implementation_code}${when(left.has('CLASS'), T.implementation_code_class)}`,
+    test_class_source: T.test_class_source,
   };
 }
 
@@ -1839,7 +1749,10 @@ export function compactUpdateSchemaFor<const M extends readonly UpdateMember[]>(
   full: readonly UpdateMember[] = members,
 ) {
   const properties = {
-    object_type: objectTypeOf(members),
+    object_type: objectTypeOf(
+      members,
+      objectTypeText('HandlerUpdate', members),
+    ),
     ...redescribed(UPDATE_PROPERTIES, updateTexts(leftOf(full, members))),
     part: updatePartField(
       members.some((member) => member === 'INCLUDE'),
@@ -1903,66 +1816,90 @@ export const DELETABLE_TYPES = [
 const DELETE_PROPERTIES = {
   message_class_name: MESSAGE_CLASS_NAME,
   msgno: MESSAGE_NUMBER,
-  ...DETAIL_SHAPE,
-  lock_handle: z
+  ...COMPACT_DETAIL_SHAPE,
+  // Described where its members are known (`deleteTexts`).
+  lock_handle: z.string().optional(),
+  package_name: z
     .string()
     .optional()
-    .describe(
-      'The lock handle of the class (LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, UNIT_TEST): the include is written empty under it.',
-    ),
-  package_name: z.string().optional().describe('ABAP package name.'),
-  class_name: z.string().optional().describe('ABAP class name.'),
-  program_name: z.string().optional().describe('ABAP program name.'),
-  domain_name: z.string().optional().describe('ABAP domain name.'),
+    .describe(FIELD_TEXTS.HandlerDelete.package_name),
+  class_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerDelete.class_name),
+  program_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerDelete.program_name),
+  domain_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerDelete.domain_name),
   function_module_name: z
     .string()
     .optional()
-    .describe('ABAP function module name.'),
+    .describe(FIELD_TEXTS.HandlerDelete.function_module_name),
   function_group_name: z
     .string()
     .optional()
-    .describe('ABAP function group name.'),
-  ddl_name: z
-    .string()
-    .optional()
-    .describe('DDL source name (CDS view, AMDP table function, etc.).'),
+    .describe(FIELD_TEXTS.HandlerDelete.function_group_name),
+  ddl_name: z.string().optional().describe(FIELD_TEXTS.HandlerDelete.ddl_name),
   transport_request: z
     .string()
     .optional()
-    .describe(
-      'Transport request id, sent with the deletion (or the include write).',
-    ),
-  table_name: z.string().optional().describe('Table name.'),
-  structure_name: z.string().optional().describe('Structure name.'),
-  data_element_name: z.string().optional().describe('Data element name.'),
-  interface_name: z.string().optional().describe('Interface name.'),
-  include_name: z.string().optional().describe('Include name.'),
+    .describe(FIELD_TEXTS.HandlerDelete.transport_request),
+  table_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerDelete.table_name),
+  structure_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerDelete.structure_name),
+  data_element_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerDelete.data_element_name),
+  interface_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerDelete.interface_name),
+  include_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerDelete.include_name),
   type_group_name: z
     .string()
     .optional()
-    .describe('Type group name, up to 5 characters.'),
+    .describe(FIELD_TEXTS.HandlerDelete.type_group_name),
   adobe_form_name: z
     .string()
     .optional()
-    .describe('Adobe form name, up to 30 characters.'),
-  table_type_name: z.string().optional().describe('Table type name.'),
+    .describe(FIELD_TEXTS.HandlerDelete.adobe_form_name),
+  table_type_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerDelete.table_type_name),
   service_definition_name: z
     .string()
     .optional()
-    .describe('Service definition name.'),
-  service_binding_name: z.string().optional().describe('Service binding name.'),
+    .describe(FIELD_TEXTS.HandlerDelete.service_definition_name),
+  service_binding_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerDelete.service_binding_name),
   behavior_definition_name: z
     .string()
     .optional()
-    .describe('Behavior definition name.'),
+    .describe(FIELD_TEXTS.HandlerDelete.behavior_definition_name),
   behavior_implementation_name: z
     .string()
     .optional()
-    .describe('Behavior implementation name.'),
+    .describe(FIELD_TEXTS.HandlerDelete.behavior_implementation_name),
   metadata_extension_name: z
     .string()
     .optional()
-    .describe('Metadata extension name.'),
+    .describe(FIELD_TEXTS.HandlerDelete.metadata_extension_name),
 };
 
 /** A type a deletion request removes. */
@@ -2047,20 +1984,9 @@ export const COMPACT_DELETE_TAKES = takesOf<
 
 /** HandlerDelete's texts that name more than one member. */
 function deleteTexts(left: Left) {
+  const T = FIELD_TEXTS.HandlerDelete;
   return {
-    lock_handle: [
-      `The lock handle of the class (${left.of(EMPTIED_INCLUDE_TYPES).join(', ')}): the include is written empty under it.`,
-      ...(left.has('TYPE_GROUP')
-        ? [
-            'The lock handle of the type group (TYPE_GROUP): it is deleted under it.',
-          ]
-        : []),
-      ...(left.has('ADOBE_FORM')
-        ? [
-            'The lock handle of the Adobe form (ADOBE_FORM): it is deleted under it.',
-          ]
-        : []),
-    ].join(' '),
+    lock_handle: `${T.lock_handle_include}${when(left.has('TYPE_GROUP'), T.lock_handle_type_group)}${when(left.has('ADOBE_FORM'), T.lock_handle_form)}`,
   };
 }
 
@@ -2071,7 +1997,7 @@ export function compactDeleteSchemaFor<const M extends readonly DeleteMember[]>(
   const properties = {
     object_type: listedValues(members)
       .optional()
-      .describe(`Object type. ${supported(members)}`),
+      .describe(objectTypeText('HandlerDelete', members)),
     ...redescribed(DELETE_PROPERTIES, deleteTexts(leftOf(full, members))),
   } as const;
   return listedClosed(
@@ -2092,129 +2018,177 @@ export const compactUnitTestRunSchema = z.object({
       z.object({
         container_class: z
           .string()
-          .describe('Productive class containing tests.'),
-        test_class: z.string().describe('Local/unit test class.'),
+          .describe(FIELD_TEXTS.HandlerUnitTestRun.container_class),
+        test_class: z
+          .string()
+          .describe(FIELD_TEXTS.HandlerUnitTestRun.test_class),
       }),
     )
     .optional()
-    .describe(
-      'Test classes to run, each named by its global class and its local test class (exactly one of tests and target).',
-    ),
-  target: RUN_TARGET_OPTIONAL,
+    .describe(FIELD_TEXTS.HandlerUnitTestRun.tests),
+  target: runTargetField(FIELD_TEXTS.HandlerUnitTestRun).optional(),
   runner: z
     .enum(['async', 'sync'])
     .default('async')
     .optional()
-    .describe(
-      'async (default): starts the run and returns its run_id, whose status and result are read by run_id; suited to long suites. sync (tests only): one request that runs every test class of each container_class and returns the finished result. A target run is async.',
-    ),
-  title: z
-    .string()
-    .optional()
-    .describe(
-      'Run title shown in ABAP Unit test logs; sent by the async runner.',
-    ),
+    .describe(FIELD_TEXTS.HandlerUnitTestRun.runner),
+  title: z.string().optional().describe(FIELD_TEXTS.HandlerUnitTestRun.title),
   context: z
     .string()
     .optional()
-    .describe('Run context label; sent by the async runner.'),
+    .describe(FIELD_TEXTS.HandlerUnitTestRun.context),
   scope: z
     .object({
-      own_tests: z.boolean().optional().describe('Include own tests.'),
-      foreign_tests: z.boolean().optional().describe('Include foreign tests.'),
+      own_tests: z
+        .boolean()
+        .optional()
+        .describe(FIELD_TEXTS.HandlerUnitTestRun.own_tests),
+      foreign_tests: z
+        .boolean()
+        .optional()
+        .describe(FIELD_TEXTS.HandlerUnitTestRun.foreign_tests),
       add_foreign_tests_as_preview: z
         .boolean()
         .optional()
-        .describe('Preview foreign tests without full inclusion.'),
+        .describe(FIELD_TEXTS.HandlerUnitTestRun.add_foreign_tests_as_preview),
     })
     .optional()
-    .describe('ABAP Unit test scope flags.'),
+    .describe(FIELD_TEXTS.HandlerUnitTestRun.scope),
   risk_level: z
     .object({
-      harmless: z.boolean().optional().describe('Allow harmless tests.'),
-      dangerous: z.boolean().optional().describe('Allow dangerous tests.'),
-      critical: z.boolean().optional().describe('Allow critical tests.'),
+      harmless: z
+        .boolean()
+        .optional()
+        .describe(FIELD_TEXTS.HandlerUnitTestRun.harmless),
+      dangerous: z
+        .boolean()
+        .optional()
+        .describe(FIELD_TEXTS.HandlerUnitTestRun.dangerous),
+      critical: z
+        .boolean()
+        .optional()
+        .describe(FIELD_TEXTS.HandlerUnitTestRun.critical),
     })
     .optional()
-    .describe('Allowed risk levels.'),
+    .describe(FIELD_TEXTS.HandlerUnitTestRun.risk_level),
   duration: z
     .object({
-      short: z.boolean().optional().describe('Allow short tests.'),
-      medium: z.boolean().optional().describe('Allow medium tests.'),
-      long: z.boolean().optional().describe('Allow long tests.'),
+      short: z
+        .boolean()
+        .optional()
+        .describe(FIELD_TEXTS.HandlerUnitTestRun.short),
+      medium: z
+        .boolean()
+        .optional()
+        .describe(FIELD_TEXTS.HandlerUnitTestRun.medium),
+      long: z
+        .boolean()
+        .optional()
+        .describe(FIELD_TEXTS.HandlerUnitTestRun.long),
     })
     .optional()
-    .describe('Allowed duration classes.'),
+    .describe(FIELD_TEXTS.HandlerUnitTestRun.duration),
 });
 
 export const compactUnitTestStatusSchema = z.object({
-  run_id: z.string().describe('Unit test run id.'),
+  run_id: z.string().describe(FIELD_TEXTS.HandlerUnitTestStatus.run_id),
   with_long_polling: z
     .boolean()
     .default(true)
     .optional()
-    .describe('Use long polling while waiting for completion.'),
+    .describe(FIELD_TEXTS.HandlerUnitTestStatus.with_long_polling),
 });
 
 export const compactUnitTestResultSchema = z.object({
-  run_id: z.string().describe('Unit test run id.'),
+  run_id: z.string().describe(FIELD_TEXTS.HandlerUnitTestResult.run_id),
   with_navigation_uris: z
     .boolean()
     .default(false)
     .optional()
-    .describe('Include ADT navigation URIs in the result payload.'),
-  format: z.enum(['abapunit', 'junit']).optional().describe('Result format.'),
-  ...DETAIL_SHAPE,
+    .describe(FIELD_TEXTS.HandlerUnitTestResult.with_navigation_uris),
+  format: z
+    .enum(['abapunit', 'junit'])
+    .optional()
+    .describe(FIELD_TEXTS.HandlerUnitTestResult.format),
+  ...COMPACT_DETAIL_SHAPE,
 });
 
 export const compactCdsUnitTestStatusSchema = compactUnitTestStatusSchema;
 export const compactCdsUnitTestResultSchema = compactUnitTestResultSchema;
 
 export const compactProfileScheduleSchema = z.object({
-  description: z.string().optional().describe('Profiler trace description.'),
+  description: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.description),
   all_procedural_units: z
     .boolean()
     .optional()
-    .describe('Trace all procedural units.'),
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.all_procedural_units),
   all_misc_abap_statements: z
     .boolean()
     .optional()
-    .describe('Trace miscellaneous ABAP statements.'),
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.all_misc_abap_statements),
   all_internal_table_events: z
     .boolean()
     .optional()
-    .describe('Trace internal table events.'),
-  all_dynpro_events: z.boolean().optional().describe('Trace dynpro events.'),
-  aggregate: z.boolean().optional().describe('Aggregate profiling data.'),
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.all_internal_table_events),
+  all_dynpro_events: z
+    .boolean()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.all_dynpro_events),
+  aggregate: z
+    .boolean()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.aggregate),
   explicit_on_off: z
     .boolean()
     .optional()
-    .describe('Use explicit on/off trace sections.'),
-  with_rfc_tracing: z.boolean().optional().describe('Enable RFC tracing.'),
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.explicit_on_off),
+  with_rfc_tracing: z
+    .boolean()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.with_rfc_tracing),
   all_system_kernel_events: z
     .boolean()
     .optional()
-    .describe('Trace system kernel events.'),
-  sql_trace: z.boolean().optional().describe('Enable SQL trace.'),
-  all_db_events: z.boolean().optional().describe('Trace all DB events.'),
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.all_system_kernel_events),
+  sql_trace: z
+    .boolean()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.sql_trace),
+  all_db_events: z
+    .boolean()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.all_db_events),
   max_size_for_trace_file: z
     .number()
     .optional()
-    .describe('Maximum trace file size.'),
-  amdp_trace: z.boolean().optional().describe('Enable AMDP tracing.'),
-  max_time_for_tracing: z.number().optional().describe('Maximum tracing time.'),
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.max_size_for_trace_file),
+  amdp_trace: z
+    .boolean()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.amdp_trace),
+  max_time_for_tracing: z
+    .number()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerProfileSchedule.max_time_for_tracing),
 });
 
 const PROFILE_RUN_PROPERTIES = {
-  class_name: z.string().optional().describe('Class to run.'),
-  program_name: z.string().optional().describe('Program to run.'),
+  class_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerProfileRun.class_name),
+  program_name: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerProfileRun.program_name),
   profiler_id: z
     .string()
     .optional()
-    .describe(
-      'The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.',
-    ),
-  background: COMPACT_BACKGROUND_FIELD,
+    .describe(FIELD_TEXTS.HandlerProfileRun.profiler_id),
+  background: RUN_BACKGROUND_FIELD,
 };
 
 /** A member of `HandlerProfileRun`'s `target_type`. */
@@ -2236,7 +2210,9 @@ export function compactProfileRunSchemaFor<
   const M extends readonly ProfileMember[],
 >(members: M) {
   const properties = {
-    target_type: listedValues(members).optional().describe('Run target kind.'),
+    target_type: listedValues(members)
+      .optional()
+      .describe(FIELD_TEXTS.HandlerProfileRun.target_type),
     ...PROFILE_RUN_PROPERTIES,
   } as const;
   return z.object({
@@ -2249,108 +2225,73 @@ export const compactProfileRunSchema = compactProfileRunSchemaFor(
   COMPACT_PROFILE.onprem,
 );
 
-export const compactProfileListSchema = z.object({ ...DETAIL_SHAPE });
+export const compactProfileListSchema = z.object({ ...COMPACT_DETAIL_SHAPE });
 
 export const compactProfileViewSchema = z.object({
-  background: COMPACT_LONG_BACKGROUND_FIELD,
+  background: LONG_BACKGROUND_FIELD,
   trace_id_or_uri: requiredText(
     'Parameter "trace_id_or_uri" is required',
-  ).describe('Profiler trace id or URI.'),
+  ).describe(FIELD_TEXTS.HandlerProfileView.trace_id_or_uri),
   view: z
     .enum(['hitlist', 'statements', 'db_accesses'])
-    .describe('Profiler trace view kind.'),
+    .describe(FIELD_TEXTS.HandlerProfileView.view),
   mode: z
     .enum(['raw', 'analyze'])
     .default('raw')
     .optional()
-    .describe(
-      '"raw" returns the parsed trace payload as-is (default). "analyze" returns a compact summary instead — totals plus the top-ranked entries — via the same trace view.',
-    ),
-  top: z
-    .number()
-    .optional()
-    .describe(
-      'Number of top-ranked rows to include when mode is "analyze"; absent, every row, ranked. Ignored for mode "raw".',
-    ),
+    .describe(FIELD_TEXTS.HandlerProfileView.mode),
+  top: z.number().optional().describe(FIELD_TEXTS.HandlerProfileView.top),
   with_system_events: z
     .boolean()
     .optional()
-    .describe('Include system events in analysis.'),
-  id: z.number().optional().describe('Optional statement/access id.'),
-  with_details: z.boolean().optional().describe('Include detailed payload.'),
+    .describe(FIELD_TEXTS.HandlerProfileView.with_system_events),
+  id: z.number().optional().describe(FIELD_TEXTS.HandlerProfileView.id),
+  with_details: z
+    .boolean()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerProfileView.with_details),
   auto_drill_down_threshold: z
     .number()
     .optional()
-    .describe('Auto drill-down threshold.'),
-  name: TRACE_WINDOW_SHAPE.name.describe(
-    `Mode "raw": ${TRACE_WINDOW_SHAPE.name.description ?? ''}`,
-  ),
-  limit: TRACE_WINDOW_SHAPE.limit.describe(
-    `Mode "raw": ${TRACE_WINDOW_SHAPE.limit.description ?? ''}`,
-  ),
-  offset: TRACE_WINDOW_SHAPE.offset.describe(
-    `Mode "raw": ${TRACE_WINDOW_SHAPE.offset.description ?? ''}`,
-  ),
+    .describe(FIELD_TEXTS.HandlerProfileView.auto_drill_down_threshold),
+  name: z.string().optional().describe(FIELD_TEXTS.HandlerProfileView.name),
+  limit: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerProfileView.limit),
+  offset: z
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerProfileView.offset),
 });
 
 /** `HandlerFeed`'s arguments of `list`, and `detail`. */
 const DUMP_LIST_FIELDS = {
-  ...DETAIL_SHAPE,
+  ...COMPACT_DETAIL_SHAPE,
   feed_type: z
     .enum(['dumps', 'system_messages', 'gateway_errors'])
     .optional()
-    .describe(
-      'Which runtime feed to list. Default "dumps" (ABAP short dumps). "system_messages" and "gateway_errors" read the other two ADT runtime feeds through the same call.',
-    ),
-  user: z.string().optional().describe('Entries of this user.'),
+    .describe(FIELD_TEXTS.HandlerFeed.feed_type),
+  user: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.user),
   runtime_error: z
     .string()
     .optional()
-    .describe('Dumps whose runtime error contains this text, in any case.'),
-  exception: z
-    .string()
-    .optional()
-    .describe('Dumps whose exception class contains this text, in any case.'),
+    .describe(FIELD_TEXTS.HandlerFeed.runtime_error),
+  exception: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.exception),
   object_name: z
     .string()
     .optional()
-    .describe(
-      'Dumps whose terminated object name contains this text, in any case.',
-    ),
-  package: z
-    .string()
-    .optional()
-    .describe('Dumps whose object package contains this text, in any case.'),
-  component: z
-    .string()
-    .optional()
-    .describe(
-      'Dumps whose application component contains this text, in any case.',
-    ),
-  service: z
-    .string()
-    .optional()
-    .describe(
-      'Gateway errors of this service (its technical name), exact match. Gateway errors only.',
-    ),
-  top: z
-    .number()
-    .optional()
-    .describe(
-      'Entries the page holds, 1 to 100 (SAP answers 100 when top is absent).',
-    ),
-  from: z
-    .string()
-    .optional()
-    .describe(
-      'Start of time range (YYYYMMDDHHMMSS, UTC). The gateway_errors feed ignores it and serves only its newest errors: where they do not reach from, the errors are read from the log tables /IWFND/SU_ERRLOG and /IWBEP/SU_ERRLOG when the table lists allow them (# route sql), else the answer says first it is partial (# partial).',
-    ),
-  to: z
-    .string()
-    .optional()
-    .describe(
-      "End of time range (YYYYMMDDHHMMSS), inclusive: the page holds the entries up to that second; a previous answer's next_to is the next page's to, and that page starts at the boundary second, inclusive.",
-    ),
+    .describe(FIELD_TEXTS.HandlerFeed.object_name),
+  package: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.package),
+  component: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.component),
+  service: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.service),
+  top: z.number().optional().describe(FIELD_TEXTS.HandlerFeed.top),
+  from: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.from),
+  to: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.to),
 };
 
 /** The refusal of a `top` outside one page. */
@@ -2392,43 +2333,25 @@ export type FeedAction = (typeof FEED_ACTIONS)[number];
 
 /** The arguments `view` takes beside `action`, `detail` and `background`. */
 const FEED_VIEW_FIELDS = {
-  link: z
-    .string()
-    .optional()
-    .describe(
-      "The link of a dump or Gateway error, as a feed page gives it: a dump's dump_id or URI, or a Gateway error's link. Or give opid with detail_kind (at detail full).",
-    ),
-  opid: z
-    .string()
-    .optional()
-    .describe(
-      "A Gateway error's opid, as a feed page gives it: with detail_kind, that error's detail.",
-    ),
+  link: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.link),
+  opid: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.opid),
   detail_kind: z
     .string()
     .optional()
-    .describe(
-      "The Gateway error's detail_kind, as a feed page gives it. Required with opid.",
-    ),
+    .describe(FIELD_TEXTS.HandlerFeed.detail_kind),
   dump_view: z
     .enum(['default', 'summary', 'formatted'])
     .optional()
-    .describe(
-      'For a dump: "summary" — runtime error, exception, terminated program, time, user and termination position; "default" (default) — that summary and the parsed dump; "formatted" — the dump as formatted text: without dump_sections the summary and the index of its sections, with dump_sections those sections.',
-    ),
+    .describe(FIELD_TEXTS.HandlerFeed.dump_view),
   dump_sections: z
     .union([z.array(z.number().int().min(0)), z.literal('all')])
     .optional()
-    .describe(
-      'With dump_view "formatted": the sections to read — their indexes, as the formatted view without dump_sections numbers them — or "all" for the whole text (it runs to hundreds of kilobytes).',
-    ),
+    .describe(FIELD_TEXTS.HandlerFeed.dump_sections),
 };
 
 /** Each action's words in `action`'s description. */
-const FEED_ACTION_WORDS: Readonly<Record<FeedAction, string>> = {
-  list: 'list (one page of a feed)',
-  view: 'view (one dump or Gateway error, by its link)',
-};
+const FEED_ACTION_WORDS: Readonly<Record<FeedAction, string>> =
+  FIELD_TEXTS.HandlerFeed.feed_action_words;
 
 /** `HandlerFeed`'s properties with `actions` named in `action`, before the takes leave some out. */
 function allFeedProperties(actions: readonly FeedAction[]) {
@@ -2526,18 +2449,14 @@ function feedRule(args: FeedArgs, ctx: z.RefinementCtx): void {
 function feedSchemaFor(actions: readonly FeedAction[]) {
   const inCall = feedInCall(actions);
   return withInCallSchema(
-    inCall
-      .extend({ background: COMPACT_LONG_BACKGROUND_FIELD })
-      .superRefine(feedRule),
+    inCall.extend({ background: LONG_BACKGROUND_FIELD }).superRefine(feedRule),
     inCall.superRefine(feedRule),
   );
 }
 
 /** Each action as an action and object pair. */
-const FEED_PAIRS: Readonly<Record<FeedAction, string>> = {
-  list: 'lists one page of the dumps, system messages or SAP Gateway errors, newest first',
-  view: 'reads one dump or Gateway error by its link from a feed page',
-};
+const FEED_PAIRS: Readonly<Record<FeedAction, string>> =
+  FIELD_TEXTS.HandlerFeed.feed_pairs;
 
 /** `HandlerFeed`'s description, schema and members with `actions`. */
 export function handlerFeedDefinition(actions: readonly FeedAction[]) {
@@ -2560,24 +2479,31 @@ export const compactServiceBindingListTypesSchema = z.object({
     .enum(['xml', 'json', 'plain'])
     .default('xml')
     .optional()
-    .describe('Response format for protocol types list.'),
+    .describe(FIELD_TEXTS.HandlerServiceBindingListTypes.response_format),
 });
 
 export const compactServiceBindingValidateSchema = z.object({
   service_binding_name: z
     .string()
-    .describe('Service binding name to validate.'),
+    .describe(FIELD_TEXTS.HandlerServiceBindingValidate.service_binding_name),
   service_definition_name: z
     .string()
-    .describe('Service definition name to pair with binding.'),
+    .describe(
+      FIELD_TEXTS.HandlerServiceBindingValidate.service_definition_name,
+    ),
   service_binding_version: z
     .string()
     .optional()
-    .describe('Service binding version.'),
+    .describe(
+      FIELD_TEXTS.HandlerServiceBindingValidate.service_binding_version,
+    ),
   package_name: z
     .string()
-    .describe("The binding's package, which the validation checks."),
-  description: z.string().optional().describe('Binding description.'),
+    .describe(FIELD_TEXTS.HandlerServiceBindingValidate.package_name),
+  description: z
+    .string()
+    .optional()
+    .describe(FIELD_TEXTS.HandlerServiceBindingValidate.description),
 });
 
 /** `HandlerTransport`'s actions, each one full tool's write. */
@@ -2600,37 +2526,21 @@ export type TransportAction = (typeof TRANSPORT_ACTIONS)[number];
  * key it does not take is refused by name.
  */
 const compactMovedTransportEntry = createArguments('an entry of objects', {
-  object_name: z.string().describe('Object name.'),
-  object_type: z
-    .string()
-    .describe(
-      'Object-directory type — CLAS, FUGR, TABL, DOMA — not an ADT type code like CLAS/OC.',
-    ),
-  position: z
-    .string()
-    .describe(
-      "Position of the object's entry in the source task's object list, as HandlerGet with object_type TRANSPORT and the task as transport_number lists it.",
-    ),
+  object_name: z.string().describe(FIELD_TEXTS.HandlerTransport.object_name),
+  object_type: z.string().describe(FIELD_TEXTS.HandlerTransport.object_type),
+  position: z.string().describe(FIELD_TEXTS.HandlerTransport.position),
   pgmid: z
     .string()
     .default('R3TR')
     .optional()
-    .describe("Program id. Defaults to R3TR, a workbench object's."),
+    .describe(FIELD_TEXTS.HandlerTransport.pgmid),
 });
 
 /** Each action as `action` lists it. */
-const TRANSPORT_ACTION_WORDS: Readonly<Record<TransportAction, string>> = {
-  create_request: 'create_request (a transport request with its first task)',
-  create_task: 'create_task (one more task under a request)',
-  add_object: 'add_object (record an existing object on a task)',
-  remove_object: "remove_object (take an object's entry off a task)",
-  move_objects: 'move_objects (entries from one task to another)',
-  sort_and_compress:
-    "sort_and_compress (sort a task's entries and merge its duplicates)",
-};
+const TRANSPORT_ACTION_WORDS: Readonly<Record<TransportAction, string>> =
+  FIELD_TEXTS.HandlerTransport.transport_action_words;
 
-const TASK_TYPE_WORDS =
-  "the task's type: S Development/Correction (default), R Repair, X Unclassified, which takes no objects on premise.";
+const TASK_TYPE_WORDS = FIELD_TEXTS.HandlerTransport.task_type_words;
 
 /** Every argument an action of `HandlerTransport` takes, its words naming those of `actions` that take it. */
 function transportProperties(actions: readonly TransportAction[]) {
@@ -2644,49 +2554,35 @@ function transportProperties(actions: readonly TransportAction[]) {
       .string()
       .optional()
       .describe(
-        said(actions, { create_request: 'required, its description.' }),
+        said(actions, FIELD_TEXTS.HandlerTransport.by_action.description),
       ),
     transport_type: z
       .enum(['workbench', 'customizing'])
       .optional()
       .describe(
-        said(actions, {
-          create_request: 'workbench (default) or customizing.',
-        }),
+        said(actions, FIELD_TEXTS.HandlerTransport.by_action.transport_type),
       ),
     target_system: z
       .string()
       .optional()
-      .describe(said(actions, { create_request: 'target system id.' })),
+      .describe(
+        said(actions, FIELD_TEXTS.HandlerTransport.by_action.target_system),
+      ),
     owner: z
       .string()
       .optional()
-      .describe(
-        said(actions, {
-          create_request:
-            'its owner, an SAP user id; default the current user.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerTransport.by_action.owner)),
     transport_number: z
       .string()
       .optional()
       .describe(
-        said(actions, {
-          create_task:
-            'required, number of the request it is created under, never of a task.',
-          add_object: 'required, number of the task.',
-          remove_object: 'required, number of the task.',
-          move_objects: 'required, number of the task that holds the entries.',
-          sort_and_compress: 'required, number of the task.',
-        }),
+        said(actions, FIELD_TEXTS.HandlerTransport.by_action.transport_number),
       ),
     target_user: z
       .string()
       .optional()
       .describe(
-        said(actions, {
-          create_task: 'required, its owner, an SAP user id; none is assumed.',
-        }),
+        said(actions, FIELD_TEXTS.HandlerTransport.by_action.target_user),
       ),
     task_type: z
       .enum(['S', 'R', 'X'])
@@ -2700,47 +2596,31 @@ function transportProperties(actions: readonly TransportAction[]) {
     object_name: z
       .string()
       .optional()
-      .describe(ofObject('required, object name.')),
+      .describe(ofObject(FIELD_TEXTS.HandlerTransport.object_name_words)),
     object_type: z
       .string()
       .optional()
-      .describe(
-        ofObject(
-          'required, object-directory type — CLAS, FUGR, TABL, DOMA — not an ADT type code like CLAS/OC.',
-        ),
-      ),
+      .describe(ofObject(FIELD_TEXTS.HandlerTransport.object_type_words)),
     position: z
       .string()
       .optional()
-      .describe(
-        said(actions, {
-          remove_object:
-            "required, position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the same transport_number lists it. SAP accepts a removal whose object and position match no entry and removes nothing: the task's objects read afterwards show the result.",
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerTransport.by_action.position)),
     pgmid: z
       .string()
       .optional()
-      .describe(ofObject("program id; default R3TR, a workbench object's.")),
+      .describe(ofObject(FIELD_TEXTS.HandlerTransport.pgmid_words)),
     target_number: z
       .string()
       .optional()
       .describe(
-        said(actions, {
-          move_objects: 'required, number of the task the entries move to.',
-        }),
+        said(actions, FIELD_TEXTS.HandlerTransport.by_action.target_number),
       ),
     objects: z
       .array(compactMovedTransportEntry)
       .min(1)
       .optional()
-      .describe(
-        said(actions, {
-          move_objects:
-            'required, the entries to move, at least one — each with object_name, object_type, position (in the source task) and an optional pgmid.',
-        }),
-      ),
-    ...DETAIL_SHAPE,
+      .describe(said(actions, FIELD_TEXTS.HandlerTransport.by_action.objects)),
+    ...COMPACT_DETAIL_SHAPE,
   } as const;
 }
 
@@ -2827,20 +2707,8 @@ function transportRule(
 }
 
 /** Each action as an action and object pair (owner). */
-const TRANSPORT_PAIRS: Readonly<Record<TransportAction, string>> = {
-  create_request:
-    'creates a workbench or customizing transport with its first task, of the type asked',
-  create_task:
-    'creates a task of the type asked under an existing transport, owned by the SAP user named',
-  add_object:
-    "adds an existing ABAP object to a transport task, so it travels with the task's transport",
-  remove_object:
-    "removes a named object from a transport task, at its position among the task's objects",
-  move_objects:
-    'moves objects from one transport task to another, each at its position in the task it leaves',
-  sort_and_compress:
-    'sorts the objects of a transport task and merges its duplicates',
-};
+const TRANSPORT_PAIRS: Readonly<Record<TransportAction, string>> =
+  FIELD_TEXTS.HandlerTransport.transport_pairs;
 
 /** `HandlerTransport`'s schema with every action. */
 export const compactTransportSchema = createArguments(
@@ -2889,73 +2757,55 @@ export function handlerTransportDefinition(
 
 const lifecycleObjectSchema = <const M extends readonly string[]>(
   types: M,
+  tool: 'HandlerDeletionCheck' | 'HandlerLock' | 'HandlerCheckRun',
 ) => ({
   object_type: listedValues(types)
     .optional()
-    .describe(`Object type. ${supported(types)}`),
-  object_name: z
-    .string()
-    .optional()
-    .describe(
-      'Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names.',
-    ),
+    .describe(objectTypeText(tool, types)),
+  object_name: z.string().optional().describe(FIELD_TEXTS.common.object_name),
 });
 
 const VALIDATE_PROPERTIES = {
   object_name: z
     .string()
     .optional()
-    .describe(
-      'Required object name. For SERVICE_BINDING this is the service binding name; a function module is named GROUP|MODULE, or alone: then the group the repository search names.',
-    ),
+    .describe(FIELD_TEXTS.HandlerValidate.object_name),
   package_name: z
     .string()
     .optional()
-    .describe(
-      'Package of the object to validate. Required for BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION and SERVICE_BINDING.',
-    ),
+    .describe(FIELD_TEXTS.HandlerValidate.package_name),
   super_package: z
     .string()
     .optional()
-    .describe('Super package of the package to validate (PACKAGE).'),
+    .describe(FIELD_TEXTS.HandlerValidate.super_package),
   superclass: z
     .string()
     .optional()
-    .describe('Superclass of the class to validate (CLASS).'),
+    .describe(FIELD_TEXTS.HandlerValidate.superclass),
   description: z
     .string()
     .optional()
-    .describe(
-      'Object description used during validation. Required for FUNCTION_MODULE, BEHAVIOR_DEFINITION and METADATA_EXTENSION.',
-    ),
+    .describe(FIELD_TEXTS.HandlerValidate.description),
   behavior_definition: z
     .string()
     .optional()
-    .describe(
-      'Behavior definition the behavior implementation is for (BEHAVIOR_IMPLEMENTATION).',
-    ),
+    .describe(FIELD_TEXTS.HandlerValidate.behavior_definition),
   root_entity: z
     .string()
     .optional()
-    .describe(
-      'CDS root entity of the behavior definition to validate. Required for BEHAVIOR_DEFINITION.',
-    ),
+    .describe(FIELD_TEXTS.HandlerValidate.root_entity),
   implementation_type: z
     .string()
     .optional()
-    .describe(
-      'Implementation type of the behavior definition to validate (Managed, Unmanaged, Abstract or Projection). Required for BEHAVIOR_DEFINITION.',
-    ),
+    .describe(FIELD_TEXTS.HandlerValidate.implementation_type),
   service_definition_name: z
     .string()
     .optional()
-    .describe(
-      'Required when object_type=SERVICE_BINDING. Service definition paired with the binding.',
-    ),
+    .describe(FIELD_TEXTS.HandlerValidate.service_definition_name),
   service_binding_version: z
     .string()
     .optional()
-    .describe('Optional service binding version for SERVICE_BINDING.'),
+    .describe(FIELD_TEXTS.HandlerValidate.service_binding_version),
 };
 
 /** A member of `HandlerValidate`'s `object_type`. */
@@ -2982,21 +2832,11 @@ export const COMPACT_VALIDATE_TAKES = takesOf<
 
 /** HandlerValidate's texts that name more than one member. */
 function validateTexts(left: Left) {
-  const packaged = left.of<ValidateMember>([
-    'BEHAVIOR_DEFINITION',
-    'BEHAVIOR_IMPLEMENTATION',
-    'METADATA_EXTENSION',
-    'SERVICE_BINDING',
-  ]);
-  const described = left.of<ValidateMember>([
-    'FUNCTION_MODULE',
-    'BEHAVIOR_DEFINITION',
-    'METADATA_EXTENSION',
-  ]);
+  const T = FIELD_TEXTS.HandlerValidate;
   return {
-    object_name: `Required object name.${when(left.has('SERVICE_BINDING'), ' For SERVICE_BINDING this is the service binding name;')} ${left.has('SERVICE_BINDING') ? 'a' : 'A'} function module is named GROUP|MODULE.`,
-    package_name: `Package of the object to validate.${when(packaged.length > 0, ` Required for ${listed(packaged)}.`)}`,
-    description: `Object description used during validation.${when(described.length > 0, ` Required for ${listed(described)}.`)}`,
+    object_name: `${T.object_name}${when(left.has('SERVICE_BINDING'), T.object_name_service_binding)}`,
+    package_name: T.package_name,
+    description: T.description,
   };
 }
 
@@ -3006,7 +2846,7 @@ export function compactValidateSchemaFor<
   const properties = {
     object_type: listedValues(members)
       .optional()
-      .describe(`Object type to validate before create. ${supported(members)}`),
+      .describe(objectTypeText('HandlerValidate', members)),
     ...redescribed(VALIDATE_PROPERTIES, validateTexts(leftOf(full, members))),
   } as const;
   return z.object({
@@ -3034,7 +2874,7 @@ export function compactDeletionCheckSchemaFor<
   const M extends readonly DeletionCheckMember[],
 >(members: M) {
   const properties = {
-    ...lifecycleObjectSchema(members),
+    ...lifecycleObjectSchema(members, 'HandlerDeletionCheck'),
   } as const;
   return z.object({
     ...offered(properties, COMPACT_DELETION_CHECK_TAKES, members),
@@ -3060,25 +2900,19 @@ const LOCK_PROPERTIES = {
     .enum(LOCK_ACTIONS)
     .default('lock')
     .optional()
-    .describe(
-      'lock (default): lock the object for editing; unlock: release the lock lock_handle names.',
-    ),
+    .describe(FIELD_TEXTS.HandlerLock.action),
   lock_handle: z
     .string()
     .optional()
-    .describe('unlock: the lock handle the lock gave.'),
+    .describe(FIELD_TEXTS.HandlerLock.lock_handle),
   super_package: z
     .string()
     .optional()
-    .describe(
-      "PACKAGE: accepted for compatibility; the lock uses the package's name.",
-    ),
+    .describe(FIELD_TEXTS.HandlerLock.super_package),
   function_group_name: z
     .string()
     .optional()
-    .describe(
-      'FUNCTION_INCLUDE: the function group of the include. Required with it.',
-    ),
+    .describe(FIELD_TEXTS.HandlerLock.function_group_name),
 };
 
 /** A member of `HandlerLock`'s `object_type`. */
@@ -3101,24 +2935,20 @@ export const COMPACT_LOCK_TAKES = takesOf<
 
 /** HandlerLock's fields for `members`, before its rule. */
 function lockObject<const M extends readonly LockMember[]>(members: M) {
-  const lifecycle = lifecycleObjectSchema(members);
+  const lifecycle = lifecycleObjectSchema(members, 'HandlerLock');
   // Both members lock the one class: said where both are left.
   const pool =
     members.some((member) => member === 'BEHAVIOR_IMPLEMENTATION') &&
     members.some((member) => member === 'CLASS');
-  const typeWords = `Object type. ${supported(members)}`;
+  const typeWords = objectTypeText('HandlerLock', members);
   const properties = {
     ...lifecycle,
     object_type: lifecycle.object_type.describe(
-      pool
-        ? `${typeWords} The lock of a BEHAVIOR_IMPLEMENTATION is that of its CLASS.`
-        : typeWords,
+      pool ? `${typeWords} ${FIELD_TEXTS.HandlerLock.pool}` : typeWords,
     ),
     // A function include is named alone, its group beside it.
     object_name: members.some((member) => member === 'FUNCTION_INCLUDE')
-      ? lifecycle.object_name.describe(
-          'Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names; a function include by the include alone, its function group in function_group_name.',
-        )
+      ? lifecycle.object_name.describe(FIELD_TEXTS.HandlerLock.object_name)
       : lifecycle.object_name,
     ...LOCK_PROPERTIES,
   } as const;
@@ -3180,15 +3010,13 @@ export function compactLockSchemaOf(
           .enum(['lock'])
           .default('lock')
           .optional()
-          .describe('lock (default): lock the object for editing.'),
+          .describe(FIELD_TEXTS.HandlerLock.lock_action),
       });
   }
   return lockObject(members).extend({
-    action: z
-      .enum(['unlock'])
-      .describe('unlock: release the lock lock_handle names.'),
+    action: z.enum(['unlock']).describe(FIELD_TEXTS.HandlerLock.unlock_action),
     lock_handle: requiredText(UNLOCK_NEEDS_HANDLE_WORDS).describe(
-      'unlock: the lock handle the lock gave.',
+      FIELD_TEXTS.HandlerLock.lock_handle,
     ),
   });
 }
@@ -3200,13 +3028,11 @@ const CHECK_RUN_PROPERTIES = {
     .enum(['active', 'inactive'])
     .default('active')
     .optional()
-    .describe('Version to syntax-check.'),
+    .describe(FIELD_TEXTS.HandlerCheckRun.version),
   source_code: z
     .string()
     .optional()
-    .describe(
-      'Source to check instead of the saved one; nothing is saved. CLASS, STRUCTURE and DDL only.',
-    ),
+    .describe(FIELD_TEXTS.HandlerCheckRun.source_code),
 };
 
 /** A member of `HandlerCheckRun`'s `object_type`. */
@@ -3230,17 +3056,15 @@ export const COMPACT_CHECK_TAKES = takesOf<
 });
 
 /** HandlerCheckRun's texts that name more than one member. */
-function checkRunTexts(left: Left) {
-  return {
-    source_code: `Source to check instead of the saved one; nothing is saved. ${listed(left.of<CheckMember>(['CLASS', 'STRUCTURE', 'DDL']))} only.`,
-  };
+function checkRunTexts(_left: Left) {
+  return { source_code: FIELD_TEXTS.HandlerCheckRun.source_code };
 }
 
 export function compactCheckRunSchemaFor<
   const M extends readonly CheckMember[],
 >(members: M, full: readonly CheckMember[] = members) {
   const properties = {
-    ...lifecycleObjectSchema(members),
+    ...lifecycleObjectSchema(members, 'HandlerCheckRun'),
     ...redescribed(CHECK_RUN_PROPERTIES, checkRunTexts(leftOf(full, members))),
   } as const;
   return z.object({
@@ -3255,52 +3079,62 @@ export const compactCheckRunSchema = compactCheckRunSchemaFor(
   COMPACT_CHECK.onprem,
 );
 
-/** The codes `object_adt_type`'s description names as its examples. */
-const ADT_TYPE_EXAMPLES: readonly (typeof ACTIVATION_CODES.onprem)[number][] = [
-  'CLAS/OC',
-  'PROG/P',
-];
+/** A function group's text elements: the one code whose parent words differ. */
+const FUNCTION_GROUP_TEXTS = 'PROG/PX' satisfies AdtTypeCode;
 
 /** A member of `HandlerActivate`'s `object_type`. */
 type ActivateMember = (typeof COMPACT_ACTIVATE.onprem)[number];
+
+/**
+ * What `parentName` says beside an activation's object type: the parts of a
+ * function group that need it, where `codes` (or the variant) offers them.
+ */
+function activationParent(
+  variant: ProjectionVariant,
+  codes?: readonly string[],
+): string {
+  const T = FIELD_TEXTS.HandlerActivate.parent;
+  const parented = parentedCodesOf(ACTIVATION_CODES[variant]).filter(
+    (code) => codes === undefined || codes.includes(code),
+  );
+  const required = [
+    ...(parented.some((code) => code === 'FUGR/I') ? [T.include] : []),
+    ...(parented.some((code) => code === 'FUGR/FF') ? [T.function_module] : []),
+  ];
+  const texts =
+    codes === undefined || codes.includes(FUNCTION_GROUP_TEXTS)
+      ? ` ${T.texts}`
+      : '';
+  return `${T.lead}${when(required.length > 0, ` ${T.required} ${required.join(T.and)}.`)}${when(
+    parented.some((code) => code === 'FUGR/FF'),
+    ` ${T.module}`,
+  )}${texts}`;
+}
 
 function activateProperties<const M extends readonly ActivateMember[]>(
   members: M,
   variant: ProjectionVariant,
   codes?: readonly string[],
 ) {
-  const parent = activationParentDescription(variant, codes);
-  const examples =
-    codes === undefined
-      ? 'CLAS/OC, PROG/P'
-      : exampleCodes(ADT_TYPE_EXAMPLES, codes, 2).join(', ');
+  const parent = activationParent(variant, codes);
   const codeType =
     codes === undefined
-      ? z.string().describe('ADT object type code.')
-      : listedValues(codes).describe('ADT object type code.');
+      ? z.string().describe(FIELD_TEXTS.HandlerActivate.codeType)
+      : listedValues(codes).describe(FIELD_TEXTS.HandlerActivate.codeType);
   return {
-    object_type: objectTypeOf(
-      members,
-      "ABAP object type for routed compact operation. Names the object's type in the single form.",
-    ),
+    object_type: objectTypeOf(members, FIELD_TEXTS.HandlerActivate.object_type),
     object_name: z
       .string()
       .optional()
-      .describe(
-        'Object name (single form). A function module is named GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.',
-      ),
+      .describe(FIELD_TEXTS.HandlerActivate.object_name),
     function_group_name: z
       .string()
       .optional()
-      .describe(
-        "A function module's function group (single form, FUNCTION_MODULE).",
-      ),
+      .describe(FIELD_TEXTS.HandlerActivate.function_group_name),
     object_adt_type: (codes === undefined
       ? z.string().optional()
       : codeEnum(codes)
-    ).describe(
-      `ADT object type code (e.g. ${examples}) of the object (single form).`,
-    ),
+    ).describe(FIELD_TEXTS.HandlerActivate.object_adt_type),
     parentName: z
       .string()
       .optional()
@@ -3308,18 +3142,18 @@ function activateProperties<const M extends readonly ActivateMember[]>(
     objects: z
       .array(
         z.object({
-          name: z.string().describe('Object name.'),
+          name: z.string().describe(FIELD_TEXTS.HandlerActivate.name),
           type: codeType,
-          uri: z.string().optional().describe('Optional ADT object URI.'),
+          uri: z.string().optional().describe(FIELD_TEXTS.HandlerActivate.uri),
           parentName: z.string().optional().describe(parent),
         }),
       )
       .optional()
-      .describe('The objects activated together (list form).'),
+      .describe(FIELD_TEXTS.HandlerActivate.objects),
     preaudit: z
       .boolean()
       .optional()
-      .describe('Run pre-audit checks before activation.'),
+      .describe(FIELD_TEXTS.HandlerActivate.preaudit),
   } as const;
 }
 
@@ -3469,21 +3303,8 @@ function said<A extends string>(
 }
 
 /** Each action as `action` lists it. */
-const ACTION_WORDS: Readonly<Record<SystemAction, string>> = {
-  search_source:
-    'search_source (ABAP source text in the objects named, a program with its includes, or in packages when its location is unknown)',
-  search_object: 'search_object (objects by name or mask)',
-  where_used: 'where_used (the objects that use an object)',
-  package_tree: 'package_tree (a package tree)',
-  transports: 'transports (transport requests)',
-  atc_run: 'atc_run (start an ATC run)',
-  atc_status: 'atc_status (the status of an ATC run)',
-  atc_findings: 'atc_findings (the findings of an ATC run)',
-  atc_results: 'atc_results (the stored ATC results)',
-  atc_result: 'atc_result (one stored ATC result)',
-  keyword_documentation:
-    'keyword_documentation (the ABAP keyword documentation)',
-};
+const ACTION_WORDS: Readonly<Record<SystemAction, string>> =
+  FIELD_TEXTS.HandlerSystem.action_words;
 
 /**
  * Every property an action of `HandlerSystem` takes on `variant`, each typed
@@ -3495,13 +3316,13 @@ function systemProperties(
   variant: ProjectionVariant,
   actions: readonly SystemAction[],
 ) {
-  const atc = READ_DEFINITIONS.RunATC.variants[variant].inputSchema.shape;
+  const atc = runAtcSchema(variant, FIELD_TEXTS.HandlerSystem).shape;
   return {
     background: actions.some(isAtcRun)
-      ? COMPACT_LONG_BACKGROUND_FIELD.describe(
-          `${COMPACT_LONG_BACKGROUND_DESCRIPTION} ${actions.filter(isAtcRun).join(' and ')} answer in the call, and true is refused there.`,
+      ? LONG_BACKGROUND_FIELD.describe(
+          `${FIELD_TEXTS.common.long_background} ${actions.filter(isAtcRun).join(' and ')} answer in the call, and true is refused there.`,
         )
-      : COMPACT_LONG_BACKGROUND_FIELD,
+      : LONG_BACKGROUND_FIELD,
     action: listedValues(actions).describe(
       `The read or ATC run: ${actions.map((action) => ACTION_WORDS[action]).join(', ')}.`,
     ),
@@ -3509,95 +3330,51 @@ function systemProperties(
       .string()
       .min(1)
       .optional()
-      .describe(
-        said(actions, {
-          search_source:
-            'primary substring to match (case-insensitive, ABAP CS).',
-          keyword_documentation:
-            'a word or phrase to search the documentation for; give query or topic, not both.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.query)),
     topic: z
       .string()
       .optional()
-      .describe(
-        said(actions, {
-          keyword_documentation:
-            'a topic name, as a documentation link of an earlier answer carries it (its object); give query or topic, not both.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.topic)),
     topic_version: z
       .string()
       .optional()
       .describe(
-        said(actions, {
-          keyword_documentation:
-            'the version that documentation link carries, sent as given; taken only with topic.',
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.topic_version),
       ),
     language: z
       .string()
       .optional()
-      .describe(
-        said(actions, {
-          keyword_documentation:
-            "the documentation's language, as a link carries it or as asked; without it, the system's default answers.",
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.language)),
     query2: z
       .string()
       .optional()
-      .describe(
-        said(actions, {
-          search_source:
-            'a second substring; when set, both query and query2 must appear on the same line.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.query2)),
     exclude: z
       .array(z.string())
       .optional()
-      .describe(
-        said(actions, {
-          search_source:
-            'substrings; a line containing any of them is dropped. Absent, no line is dropped.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.exclude)),
     packages: z
       .array(z.string().min(1))
       .min(1)
       .optional()
-      .describe(
-        said(actions, {
-          search_source:
-            'packages to scan (give this or source_objects), each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.packages)),
     include_subpackages: z
       .boolean()
       .optional()
       .describe(
-        said(actions, {
-          search_source: 'recurse into subpackages (default true).',
-          package_tree: 'expand subpackages recursively (default true).',
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.include_subpackages),
       ),
     object_filter: z
       .string()
       .optional()
       .describe(
-        said(actions, {
-          search_source:
-            'glob applied to object names within each package (e.g. "Z*").',
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.object_filter),
       ),
     object_types: z
       .array(z.enum(SCAN_OBJECT_TYPES))
       .optional()
       .describe(
-        said(actions, {
-          search_source:
-            'object types to scan, by main type: PROG (programs and program includes), FUGR, CLAS, INTF, DDLS, BDEF, DDLX, SRVD (default all of them).',
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.object_types),
       ),
     // SearchObject's several types have values of their own beside
     // SearchSource's scan types, so they are given as search_object_types and
@@ -3607,32 +3384,28 @@ function systemProperties(
       .min(1)
       .optional()
       .describe(
-        said(actions, {
-          search_object:
-            'several types at once, each one object_type takes: one search per type, the objects found answered together; give this or object_type.',
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.search_object_types),
       ),
     // SearchSource's objects have a shape of their own beside where_used's,
     // so they are given as source_objects and handed on as the objects that
     // tool reads.
     source_objects: z
-      .array(SEARCH_SOURCE_OBJECT)
+      .array(
+        searchSourceObject({
+          object_type: FIELD_TEXTS.HandlerSystem.source_object_type,
+          object_name: FIELD_TEXTS.HandlerSystem.source_object_name,
+        }),
+      )
       .min(1)
       .optional()
       .describe(
-        said(actions, {
-          search_source:
-            'the objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its modules and includes; a class with its local includes; any other with its source. Each hit names its include or part. Not with include_subpackages, object_filter or object_types.',
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.source_objects),
       ),
     exclude_comments: z
       .boolean()
       .optional()
       .describe(
-        said(actions, {
-          search_source:
-            "skip col-1 '*' and full-line '\"' comment lines (default false).",
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.exclude_comments),
       ),
     max_hits_per_object: z
       .number()
@@ -3640,90 +3413,57 @@ function systemProperties(
       .min(1)
       .optional()
       .describe(
-        said(actions, {
-          search_source:
-            'the most hits answered per object; absent, every hit.',
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.max_hits_per_object),
       ),
     max_hits: z
       .number()
       .int()
       .min(1)
       .optional()
-      .describe(
-        said(actions, {
-          search_source:
-            'the most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. Absent, every object is read and every hit answered.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.max_hits)),
     answer: z
       .enum(ANSWER_LEVELS)
       .optional()
-      .describe(
-        said(actions, {
-          search_source:
-            'what each hit is answered as: lines (the default at detail terse), snippets (the default at medium and full) or objects.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.answer)),
     version: z
       .enum(['active', 'inactive', 'workingArea'])
       .optional()
-      .describe(
-        said(actions, {
-          search_source:
-            'the version every source is read at (default active).',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.version)),
     object_name: z
       .string()
       .optional()
-      .describe(
-        said(actions, {
-          search_object: "object name or mask (e.g. 'MARA*').",
-          where_used:
-            "name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone, a message (MSAG/NN) as 'CLASS|NUMBER'; a use by a name held in a variable is not listed.",
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.object_name)),
     object_type: z
       .string()
       .optional()
       .describe(
         said(actions, {
-          search_object: SEARCH_TYPE_DESCRIPTION,
-          where_used: whereUsedTypeDescription(variant),
+          search_object: FIELD_TEXTS.HandlerSystem.search_object_type,
+          where_used: `${FIELD_TEXTS.HandlerSystem.where_used_type.lead} ${FIELD_TEXTS.HandlerSystem.where_used_type.rest}`,
         }),
       ),
     container: z
       .enum(['program', 'function_group'])
       .optional()
-      .describe(
-        said(actions, {
-          where_used:
-            'with object_type PROG/PX, required: whose text elements they are, program or function_group; taken by PROG/PX alone.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.container)),
     maxResults: z
       .number()
       .optional()
-      .describe(
-        said(actions, {
-          search_object: 'most results to read; absent, SAP gives at most 200.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.maxResults)),
     detail: z
       .enum(DETAIL_LEVELS)
       .optional()
       .describe(
         said(actions, {
-          search_source: DETAIL_WORDS,
-          search_object: DETAIL_WORDS,
-          where_used: DETAIL_WORDS,
-          package_tree: DETAIL_WORDS,
-          transports: DETAIL_WORDS,
-          atc_findings: DETAIL_WORDS,
-          atc_results: DETAIL_WORDS,
-          atc_result: DETAIL_WORDS,
-          keyword_documentation: DETAIL_WORDS,
+          search_source: FIELD_TEXTS.common.detail,
+          search_object: FIELD_TEXTS.common.detail,
+          where_used: FIELD_TEXTS.common.detail,
+          package_tree: FIELD_TEXTS.common.detail,
+          transports: FIELD_TEXTS.common.detail,
+          atc_findings: FIELD_TEXTS.common.detail,
+          atc_results: FIELD_TEXTS.common.detail,
+          atc_result: FIELD_TEXTS.common.detail,
+          keyword_documentation: FIELD_TEXTS.common.detail,
         }),
       ),
     objects: z
@@ -3731,53 +3471,35 @@ function systemProperties(
         z.object({
           object_name: z
             .string()
-            .describe(
-              "Name of the ABAP object; a function module as 'GROUP|FM_NAME' or its name alone; a message as 'CLASS|NUMBER'",
-            ),
+            .describe(FIELD_TEXTS.HandlerSystem.object_name),
           object_type: z
             .string()
-            .describe('Type of the ABAP object, as object_type takes it'),
+            .describe(FIELD_TEXTS.HandlerSystem.object_type),
           container: z
             .enum(['program', 'function_group'])
             .optional()
-            .describe(
-              'With object_type PROG/PX, required: whose text elements they are, program or function_group. Taken by PROG/PX alone.',
-            ),
+            .describe(FIELD_TEXTS.HandlerSystem.container),
         }),
       )
       .optional()
-      .describe(
-        said(actions, {
-          where_used:
-            'several objects, read together (give this or object_name and object_type); the type filters apply to every object.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.objects)),
     enable_all_types: z
       .boolean()
       .optional()
       .describe(
-        said(actions, {
-          where_used:
-            'true selects every object type of the where-used scope (default false, the SAP default scope).',
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.enable_all_types),
       ),
     enable_only_types: z
       .array(z.string())
       .optional()
       .describe(
-        said(actions, {
-          where_used:
-            "the only ADT object types searched, codes of the object's where-used scope (e.g. 'CLAS/OC', 'DDLS/DF').",
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.enable_only_types),
       ),
     disable_types: z
       .array(z.string())
       .optional()
       .describe(
-        said(actions, {
-          where_used:
-            "ADT object types removed from the scope (e.g. ['CLAS/OC']).",
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.disable_types),
       ),
     in_object: z
       .object({
@@ -3785,151 +3507,107 @@ function systemProperties(
           .string()
           .trim()
           .min(1)
-          .describe(
-            'Its type as the where-used answer names it, e.g. CLAS/OC, PROG/P, FUGR/F',
-          ),
-        object_name: z.string().trim().min(1).describe('Its name'),
+          .describe(FIELD_TEXTS.HandlerSystem.in_object_type),
+        object_name: z
+          .string()
+          .trim()
+          .min(1)
+          .describe(FIELD_TEXTS.HandlerSystem.in_object_name),
       })
       .optional()
-      .describe(
-        said(actions, {
-          where_used:
-            'one object that uses it, as a where-used answer names it (type and name): the answer is then its usages only, each with its method or section and source line; once per using object whose code lines are wanted.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.in_object)),
     object_identifiers: z
       .array(z.string().min(1))
       .min(1)
       .optional()
       .describe(
-        said(actions, {
-          where_used:
-            'the usages whose source lines are wanted, each by its object_identifier as an answer at detail full gives it: only the lines are read, no list, a few per call (4 was fastest, measured); taken alone, not with an object, objects, in_object or a type filter.',
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.object_identifiers),
       ),
     package_name: z
       .string()
       .optional()
       .describe(
-        said(actions, {
-          package_tree: 'package name (give this or package_names).',
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.package_name),
       ),
     package_names: z
       .array(z.string())
       .optional()
       .describe(
-        said(actions, {
-          package_tree:
-            'several package names, read together (give this or package_name).',
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.package_names),
       ),
     max_depth: z
       .number()
       .int()
       .optional()
-      .describe(
-        said(actions, {
-          package_tree: 'maximum depth of the walk; absent, every level.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.max_depth)),
     include_descriptions: z
       .boolean()
       .optional()
       .describe(
-        said(actions, {
-          package_tree:
-            "each object's description in the answer (default false).",
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.include_descriptions),
       ),
     debug: z
       .boolean()
       .optional()
-      .describe(
-        said(actions, {
-          package_tree:
-            'diagnostic metadata in the answer (counts, types, hierarchy; default false).',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.debug)),
     user: z
       .string()
       .optional()
-      .describe(
-        said(actions, {
-          transports:
-            "the SAP user id whose requests are listed (default the session's user).",
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.user)),
     modifiable_only: z
       .boolean()
       .optional()
       .describe(
-        said(actions, {
-          transports: 'only modifiable (unreleased) requests (default true).',
-        }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.modifiable_only),
       ),
     atc_objects: atc.objects
       .optional()
-      .describe(said(actions, { atc_run: atc.objects.description ?? '' })),
+      .describe(
+        said(actions, { atc_run: FIELD_TEXTS.HandlerSystem.atc_objects }),
+      ),
     check_variant: atc.check_variant.describe(
-      said(actions, { atc_run: atc.check_variant.description ?? '' }),
+      said(actions, { atc_run: FIELD_TEXTS.HandlerSystem.check_variant }),
     ),
     max_findings: atc.max_findings.describe(
-      said(actions, { atc_run: atc.max_findings.description ?? '' }),
+      said(actions, { atc_run: FIELD_TEXTS.HandlerSystem.max_findings }),
     ),
     wait: z
       .boolean()
       .optional()
-      .describe(said(actions, { atc_run: atc.wait.description ?? '' })),
+      .describe(said(actions, { atc_run: FIELD_TEXTS.HandlerSystem.wait })),
     run_id: READ_DEFINITIONS.GetATCRunStatus.inputSchema.shape.run_id
       .optional()
-      .describe(
-        said(actions, {
-          atc_status: 'run id an ATC run that did not wait answered.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.run_id)),
     worklist_id: z
       .string()
       .optional()
-      .describe(
-        said(actions, {
-          atc_findings: 'worklist identifier an ATC run answered.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.worklist_id)),
     created_by: z
       .string()
       .optional()
-      .describe(
-        said(actions, {
-          atc_results: 'whose results: a user name, or * for every user.',
-        }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.created_by)),
     central_only: z
       .boolean()
       .optional()
       .describe(
-        said(actions, { atc_results: 'true lists central results only.' }),
+        said(actions, FIELD_TEXTS.HandlerSystem.by_action.central_only),
       ),
     age_min: z
       .number()
       .int()
       .min(0)
       .optional()
-      .describe(
-        said(actions, { atc_results: 'youngest age to list, in days.' }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.age_min)),
     age_max: z
       .number()
       .int()
       .min(0)
       .optional()
-      .describe(said(actions, { atc_results: 'oldest age to list, in days.' })),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.age_max)),
     display_id: z
       .string()
       .optional()
-      .describe(
-        said(actions, { atc_result: 'display ID of a stored ATC result.' }),
-      ),
+      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.display_id)),
   } as const;
 }
 
@@ -4183,20 +3861,8 @@ export function systemTargetArgs(
 }
 
 /** What each read gives, in the purpose's words. */
-const SYSTEM_PAIRS: Readonly<Record<SystemAction, string>> = {
-  search_source:
-    'searches ABAP source for text in the objects named, a program with its includes, or in packages when its object is unknown',
-  search_object: 'finds repository objects by name',
-  where_used: 'finds where a repository object is used',
-  package_tree: 'reads a package with its subpackages and their objects',
-  transports: "reads a user's transports",
-  atc_run: 'runs ATC checks on objects and packages',
-  atc_status: 'reads the status of an ATC run',
-  atc_findings: "reads an ATC run's findings",
-  atc_results: 'reads the stored ATC results',
-  atc_result: 'reads one stored ATC result with its findings',
-  keyword_documentation: 'reads the ABAP keyword documentation',
-};
+const SYSTEM_PAIRS: Readonly<Record<SystemAction, string>> =
+  FIELD_TEXTS.HandlerSystem.system_pairs;
 
 /**
  * `HandlerSystem`'s parts with `actions`: what its actions find and read,
@@ -4271,15 +3937,11 @@ function getDataProperties(sql: boolean) {
  * largest it accepts.
  */
 const MAX_ROWS = {
-  max_rows: z
-    .number()
-    .describe(
-      'Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.',
-    ),
+  max_rows: z.number().describe(FIELD_TEXTS.HandlerGetData.max_rows),
 };
 
 /** `detail`, the data tools' own: how much of the rows' answer to return. */
-const DATA_DETAIL = { detail: DETAIL_SHAPE.detail };
+const DATA_DETAIL = { detail: COMPACT_DETAIL_SHAPE.detail };
 
 /** Rows of a table or CDS view, or of an SQL SELECT. */
 /** What `HandlerGetData` reads: `sql_query` when stated, else `object_name`; one of them. */
@@ -4302,16 +3964,14 @@ const GET_DATA_FIELDS = {
   sql_query: z
     .string()
     .optional()
-    .describe(
-      'ABAP SQL SELECT naming the columns, conditions and order to read.',
-    ),
+    .describe(FIELD_TEXTS.HandlerGetData.sql_query),
   ...MAX_ROWS,
   ...DATA_DETAIL,
 };
 
 export const compactGetDataSchema = withInCallSchema(
   z
-    .object({ background: COMPACT_LONG_BACKGROUND_FIELD, ...GET_DATA_FIELDS })
+    .object({ background: LONG_BACKGROUND_FIELD, ...GET_DATA_FIELDS })
     .superRefine(oneDataRead),
   z.object(GET_DATA_FIELDS).superRefine(oneDataRead),
 );
@@ -4351,7 +4011,7 @@ export function handlerGetDataWithSqlDefinition() {
 export function handlerGetDataSqlOnlyDefinition() {
   const schema = z.object({
     sql_query: requiredText('sql_query is required').describe(
-      'ABAP SQL SELECT to read.',
+      FIELD_TEXTS.HandlerGetData.sql_only_query,
     ),
     ...MAX_ROWS,
     ...DATA_DETAIL,
@@ -4363,7 +4023,7 @@ export function handlerGetDataSqlOnlyDefinition() {
       notes: [longRunning],
     }),
     inputSchema: withInCallSchema(
-      schema.extend({ background: COMPACT_LONG_BACKGROUND_FIELD }),
+      schema.extend({ background: LONG_BACKGROUND_FIELD }),
       schema,
     ),
   };
@@ -4382,7 +4042,7 @@ export function handlerGetDataWithoutSqlDefinition() {
     inputSchema: withInCallSchema(
       z
         .object({
-          background: COMPACT_LONG_BACKGROUND_FIELD,
+          background: LONG_BACKGROUND_FIELD,
           ...GET_TABLE_DATA_FIELDS,
         })
         .superRefine(oneDataRead),

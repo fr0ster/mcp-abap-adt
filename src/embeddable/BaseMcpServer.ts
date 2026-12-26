@@ -132,13 +132,13 @@ import { partsPerEnvelopeOf } from '../lib/batch/phases.js';
 import {
   envelopeSentence,
   OUTSIDE_BATCH_SENTENCE,
-  withBatchSentence,
 } from '../lib/batch/sentence.js';
 import {
   type CapabilityMap,
   UNKNOWN_CAPABILITIES,
 } from '../lib/capabilities/capabilityMap.js';
 import { CompactBackgroundRunHandlersGroup } from '../lib/compact/backgroundRuns/group.js';
+import { COMPACT_STATE_HANDLE_WORDS } from '../lib/compact/ownFields.js';
 import { CompactScriptRunHandlersGroup } from '../lib/compact/scriptRuns/group.js';
 import {
   namedByHintList,
@@ -161,7 +161,6 @@ import {
 import type { BreakpointConflict } from '../lib/debugger/ids.js';
 import { recordableInDebugBatch } from '../lib/debugger/ownConnectionTools.js';
 import {
-  batchable,
   partsOfDescription,
   sessionKeyHeld,
   stateHandleAnswered,
@@ -306,7 +305,7 @@ import {
   type StartFacts,
   StartSelections,
 } from '../lib/resources/startSelections.js';
-import { schemaFields, type ToolFields } from '../lib/schemaFields.js';
+import { schemaFields } from '../lib/schemaFields.js';
 import {
   detachedContext,
   type ScriptRunSnapshot,
@@ -942,6 +941,8 @@ export abstract class BaseMcpServer extends McpServer {
 
   /** Whether every tool declares `state_handle` (`stateHandleArgument` option). */
   private readonly stateHandleArgument: boolean;
+  /** What that `state_handle` says: the family's own words. */
+  private readonly stateHandleWords: string;
 
   /**
    * Whether a client's cancellation reaches a call of the tools that run
@@ -1622,6 +1623,10 @@ export abstract class BaseMcpServer extends McpServer {
     this.readBufferOnlyWhileHolding =
       options.readBufferOnlyWhileHolding === true;
     this.stateHandleArgument = options.stateHandleArgument === true;
+    this.stateHandleWords =
+      setKind === 'compact'
+        ? COMPACT_STATE_HANDLE_WORDS
+        : STATE_HANDLE_ARGUMENT_WORDS;
     this.clientCancelReachesCall = options.transportCloseEndsSession !== false;
     this.promptsServed = options.prompts !== false;
     this.toolPromptsServed = options.toolPrompts === true;
@@ -3579,7 +3584,7 @@ export abstract class BaseMcpServer extends McpServer {
               state_handle: z
                 .string()
                 .optional()
-                .describe(STATE_HANDLE_ARGUMENT_WORDS),
+                .describe(this.stateHandleWords),
             },
           },
           (args, { signal }) =>
@@ -4363,9 +4368,8 @@ export abstract class BaseMcpServer extends McpServer {
       this.scriptViewTools = new Map(this.modelViewTools);
     }
     // Where the instance has a batch owner and its set serves the
-    // communication batch, begun and sent, every tool's description but a batch tool's
-    // ends with its batch sentence (spec §3); a set without batch mode
-    // describes none.
+    // communication batch, begun and sent, a recordable call is answered by
+    // its number; no description says which calls record (HandlerBatch does).
     if (!beside) {
       this.servesCommunicationBatch = servesBatchIn(groups);
     }
@@ -4415,7 +4419,7 @@ export abstract class BaseMcpServer extends McpServer {
         if (scriptGroups === undefined) {
           this.scriptSiteTools?.set(toolName, tool.site);
         }
-        const description = this.modelDescriptionOf(tool, sentenced);
+        const description = this.modelDescriptionOf(tool);
         // The tool as a provider sees it: as registered, below.
         const viewTool = viewToolOf(
           toolName,
@@ -4559,8 +4563,6 @@ export abstract class BaseMcpServer extends McpServer {
     if (scriptGroups !== undefined) {
       // The script's map: the same site tools, registered with nothing —
       // tools/list, the prompts and a direct call see the model's alone.
-      const recordsInBatch =
-        this.batch !== undefined && servesBatchIn(scriptGroups);
       const flags = {
         servesEnvelopes: servesEnvelopesIn(scriptGroups),
         served: servedNames(scriptGroups),
@@ -4577,7 +4579,7 @@ export abstract class BaseMcpServer extends McpServer {
             name,
             viewToolOf(
               name,
-              this.modelDescriptionOf(tool, recordsInBatch),
+              this.modelDescriptionOf(tool),
               tool.site.inputSchema,
               tool.listed.search,
               tool.listed.outputSchema,
@@ -4596,21 +4598,16 @@ export abstract class BaseMcpServer extends McpServer {
 
   /**
    * The description a view lists `tool` with, the model's and the script's: the
-   * variant's, with its batch sentence where `sentenced` and the tool does
-   * not run beside the batch, and its envelope sentence where it stands
-   * beside the read envelopes.
+   * variant's, with its envelope sentence where it stands beside the read
+   * envelopes. No tool carries a batch sentence: which calls record is
+   * HandlerBatch's to say, once, and a call that cannot record is refused
+   * `batch_not_recordable`.
    */
   private modelDescriptionOf(
     tool: NonNullable<ReturnType<BaseMcpServer['siteToolOf']>>,
-    sentenced: boolean,
   ): string {
     const name = tool.site.entry.toolDefinition.name;
-    const served = servedDescription(
-      tool.listed.description,
-      name,
-      sentenced && !runsBesideBatch(name),
-      schemaFields(tool.withHandle),
-    );
+    const served = tool.listed.description;
     return tool.enveloping === undefined
       ? served
       : envelopeSurfaceOf({
@@ -4714,7 +4711,7 @@ export abstract class BaseMcpServer extends McpServer {
     // its own, or one it cannot extend, is registered as it is and
     // its arguments reach the handler as they came.
     const withHandle = this.stateHandleArgument
-      ? withStateHandle(listed.inputSchema)
+      ? withStateHandle(listed.inputSchema, this.stateHandleWords)
       : listed.inputSchema;
     const declared = withHandle !== listed.inputSchema;
     // The core sets' tools beside the read envelopes (spec §5.2): an
@@ -6178,30 +6175,6 @@ function destinationContextOf(
   if (context.masterSystem) stated.masterSystem = context.masterSystem;
   if (context.masterLanguage) stated.masterLanguage = context.masterLanguage;
   return stated;
-}
-
-/**
- * The description a tool is served with: where the server records batches,
- * its batch sentence too, in the values `fields` — those of the schema it is
- * served with — offers. An assembled description gets it as its
- * `batchable` note, assembled again — so what is served is exactly an
- * assembled text (plan step 10.1); one not yet assembled has it appended,
- * as before (until its group of step 10.7 moves it).
- */
-export function servedDescription(
-  description: string,
-  tool: string,
-  batched: boolean,
-  fields?: ToolFields,
-): string {
-  if (!batched) return description;
-  const parts = partsOfDescription(description);
-  return parts === undefined
-    ? withBatchSentence(description, tool, fields)
-    : toolDescription({
-        ...parts,
-        notes: [...(parts.notes ?? []), batchable(tool, fields)],
-      });
 }
 
 /**

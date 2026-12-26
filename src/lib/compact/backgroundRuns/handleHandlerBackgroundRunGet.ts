@@ -1,16 +1,20 @@
 import * as z from 'zod';
-import { TOOL_DEFINITION as GetBackgroundRun } from '../../../handlers/background_run/readonly/handleGetBackgroundRun';
 import { answerBackgroundGet } from '../../backgroundRuns/answers';
-import { compactOf } from '../../description/index';
+import { purpose, toolDescription } from '../../description/index';
 import type { HandlerContext } from '../../handlers/index';
+
+import { FIELD_TEXTS, PURPOSE_TEXTS } from '../fieldTexts';
 
 export const TOOL_DEFINITION = {
   name: 'HandlerBackgroundRunGet',
-  description: compactOf(GetBackgroundRun.description),
+  description: toolDescription({
+    tag: 'read-only',
+    purpose: purpose(PURPOSE_TEXTS.HandlerBackgroundRunGet),
+  }),
   inputSchema: z.object({
     run_handle: z
       .string()
-      .describe('The run_handle a background run answered at its start.'),
+      .describe(FIELD_TEXTS.HandlerBackgroundRunGet.run_handle),
   }),
 } as const;
 

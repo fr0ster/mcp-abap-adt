@@ -44,52 +44,82 @@ export const OBJECT_NAME_FIELD = z
   .min(1, 'object_name is required')
   .describe('Name of the program, function group or class.');
 
-export const SYMBOLS = z
-  .array(
-    z.object({
-      key: z.string().describe('Symbol key, up to 3 characters.'),
-      text: z.string().describe('Symbol text, up to its maximum length.'),
-      max_length: z
-        .number()
-        .int()
-        .positive()
-        .describe('Maximum length of the text.'),
-    }),
-  )
-  .optional()
-  .describe('The text symbols: the whole list; symbols left out are deleted.');
+/** The words of the text-element fields: each tool family passes its own. */
+export interface TextElementsWords {
+  readonly symbols: string;
+  readonly symbolKey: string;
+  readonly symbolText: string;
+  readonly symbolMaxLength: string;
+  readonly selections: string;
+  readonly selectionName: string;
+  readonly selectionText: string;
+  readonly selectionDdicReference: string;
+  readonly headings: string;
+}
 
-export const SELECTIONS = z
-  .array(
-    z.object({
-      name: z
-        .string()
-        .describe(
-          'Name of the parameter or select-option, up to 8 characters.',
-        ),
-      text: z.string().describe('Selection text, up to 30 characters.'),
-      ddic_reference: z
-        .boolean()
-        .optional()
-        .describe(
-          "true takes the dictionary field's label as the text, in place of text.",
-        ),
-    }),
-  )
-  .optional()
-  .describe(
+/** Core's words of the text-element fields. */
+export const TEXT_ELEMENTS_WORDS: TextElementsWords = {
+  symbols: 'The text symbols: the whole list; symbols left out are deleted.',
+  symbolKey: 'Symbol key, up to 3 characters.',
+  symbolText: 'Symbol text, up to its maximum length.',
+  symbolMaxLength: 'Maximum length of the text.',
+  selections:
     'The selection texts (programs and function groups): the whole list; texts left out are deleted.',
-  );
-
-export const HEADINGS = z
-  .object({
-    list_header: z.string().optional(),
-    column_header_1: z.string().optional(),
-    column_header_2: z.string().optional(),
-    column_header_3: z.string().optional(),
-    column_header_4: z.string().optional(),
-  })
-  .optional()
-  .describe(
+  selectionName: 'Name of the parameter or select-option, up to 8 characters.',
+  selectionText: 'Selection text, up to 30 characters.',
+  selectionDdicReference:
+    "true takes the dictionary field's label as the text, in place of text.",
+  headings:
     'The list header and four column headers (programs and function groups); a heading given empty or left out is deleted.',
-  );
+};
+
+/** The `symbols` field, in `words`. */
+export function symbolsField(words: TextElementsWords) {
+  return z
+    .array(
+      z.object({
+        key: z.string().describe(words.symbolKey),
+        text: z.string().describe(words.symbolText),
+        max_length: z.number().int().positive().describe(words.symbolMaxLength),
+      }),
+    )
+    .optional()
+    .describe(words.symbols);
+}
+
+/** The `selections` field, in `words`. */
+export function selectionsField(words: TextElementsWords) {
+  return z
+    .array(
+      z.object({
+        name: z.string().describe(words.selectionName),
+        text: z.string().describe(words.selectionText),
+        ddic_reference: z
+          .boolean()
+          .optional()
+          .describe(words.selectionDdicReference),
+      }),
+    )
+    .optional()
+    .describe(words.selections);
+}
+
+/** The `headings` field, in `words`. */
+export function headingsField(words: TextElementsWords) {
+  return z
+    .object({
+      list_header: z.string().optional(),
+      column_header_1: z.string().optional(),
+      column_header_2: z.string().optional(),
+      column_header_3: z.string().optional(),
+      column_header_4: z.string().optional(),
+    })
+    .optional()
+    .describe(words.headings);
+}
+
+export const SYMBOLS = symbolsField(TEXT_ELEMENTS_WORDS);
+
+export const SELECTIONS = selectionsField(TEXT_ELEMENTS_WORDS);
+
+export const HEADINGS = headingsField(TEXT_ELEMENTS_WORDS);

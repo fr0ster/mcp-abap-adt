@@ -54,37 +54,57 @@ export const LINE_WORDS = {
   parent_name: 'For a function module: its function group.',
 } as const;
 
-const LINE_PROPERTIES = {
-  object_type: z.string().optional().describe(LINE_WORDS.object_type),
-  object_name: z.string().optional().describe(LINE_WORDS.object_name),
-  line: z.number().int().optional().describe(LINE_WORDS.line),
-  include: z.string().optional().describe(LINE_WORDS.include),
-  parent_name: z.string().optional().describe(LINE_WORDS.parent_name),
-};
+/** A line's fields, in `words`. */
+export function lineProperties(
+  words: Readonly<Record<keyof typeof LINE_WORDS, string>>,
+) {
+  return {
+    object_type: z.string().optional().describe(words.object_type),
+    object_name: z.string().optional().describe(words.object_name),
+    line: z.number().int().optional().describe(words.line),
+    include: z.string().optional().describe(words.include),
+    parent_name: z.string().optional().describe(words.parent_name),
+  };
+}
+
+const LINE_PROPERTIES = lineProperties(LINE_WORDS);
 export const LINE_TARGET_PROPERTIES = LINE_PROPERTIES;
 
+/** The words of a breakpoint's fields: each tool family passes its own. */
+export interface BreakpointWords
+  extends Record<keyof typeof LINE_WORDS, string> {
+  readonly exception_class: string;
+  readonly statement: string;
+  readonly message: string;
+  readonly condition: string;
+}
+
+/** The debugger tools' own words of a breakpoint. */
+const BREAKPOINT_WORDS: BreakpointWords = {
+  ...LINE_WORDS,
+  exception_class: 'Stops where an exception of this class is raised.',
+  statement: 'Stops at every ABAP statement of this keyword.',
+  message: 'Stops where this message is sent: message class, number, type.',
+  condition:
+    'A line breakpoint only: stops only when this ABAP condition holds.',
+};
+
+/** One breakpoint of a tool's `breakpoints`, in `words`. */
+export function breakpointItem(words: BreakpointWords) {
+  return z.object({
+    ...lineProperties(words),
+    exception_class: z.string().optional().describe(words.exception_class),
+    statement: z.string().optional().describe(words.statement),
+    message: z
+      .object({ id: z.string(), number: z.string(), type: z.string() })
+      .optional()
+      .describe(words.message),
+    condition: z.string().optional().describe(words.condition),
+  });
+}
+
 /** One breakpoint of a tool's `breakpoints`. */
-export const BREAKPOINT_ITEM = z.object({
-  ...LINE_PROPERTIES,
-  exception_class: z
-    .string()
-    .optional()
-    .describe('Stops where an exception of this class is raised.'),
-  statement: z
-    .string()
-    .optional()
-    .describe('Stops at every ABAP statement of this keyword.'),
-  message: z
-    .object({ id: z.string(), number: z.string(), type: z.string() })
-    .optional()
-    .describe('Stops where this message is sent: message class, number, type.'),
-  condition: z
-    .string()
-    .optional()
-    .describe(
-      'A line breakpoint only: stops only when this ABAP condition holds.',
-    ),
-});
+export const BREAKPOINT_ITEM = breakpointItem(BREAKPOINT_WORDS);
 
 /** The words of `breakpoints` where any number is taken. */
 export const BREAKPOINTS_WORDS = `Breakpoints: a line, an exception class, an ABAP statement or a message; a line breakpoint may carry a condition. ${SHARED_SET_SENTENCE}`;
@@ -143,27 +163,44 @@ export const DEBUGGING_MODE_PROPERTY = {
     ),
 };
 
-export const SETTINGS_FIELDS = {
-  system_debugging: z
-    .boolean()
-    .optional()
-    .describe('Steps into system programs and stops at breakpoints there.'),
-  update_debugging: z.boolean().optional().describe('Debugs update tasks.'),
-  create_exception_object: z
-    .boolean()
-    .optional()
-    .describe(
-      'Creates the exception object even where a CATCH does not ask for it.',
-    ),
-  background_rfc: z
-    .boolean()
-    .optional()
-    .describe('Debugs background RFC calls.'),
-  shared_object_debugging: z
-    .boolean()
-    .optional()
-    .describe('Debugs shared objects.'),
+/** The words of the debugger settings: each tool family passes its own. */
+export interface SettingsWords {
+  readonly system_debugging: string;
+  readonly update_debugging: string;
+  readonly create_exception_object: string;
+  readonly background_rfc: string;
+  readonly shared_object_debugging: string;
+}
+
+/** The debugger tools' own words of the settings. */
+const SETTINGS_WORDS: SettingsWords = {
+  system_debugging:
+    'Steps into system programs and stops at breakpoints there.',
+  update_debugging: 'Debugs update tasks.',
+  create_exception_object:
+    'Creates the exception object even where a CATCH does not ask for it.',
+  background_rfc: 'Debugs background RFC calls.',
+  shared_object_debugging: 'Debugs shared objects.',
 };
+
+/** The debugger settings' fields, in `words`. */
+export function settingsFields(words: SettingsWords) {
+  return {
+    system_debugging: z.boolean().optional().describe(words.system_debugging),
+    update_debugging: z.boolean().optional().describe(words.update_debugging),
+    create_exception_object: z
+      .boolean()
+      .optional()
+      .describe(words.create_exception_object),
+    background_rfc: z.boolean().optional().describe(words.background_rfc),
+    shared_object_debugging: z
+      .boolean()
+      .optional()
+      .describe(words.shared_object_debugging),
+  };
+}
+
+export const SETTINGS_FIELDS = settingsFields(SETTINGS_WORDS);
 
 /** The debugger settings as one object of the arguments. */
 export const SETTINGS_OBJECT = z.object(SETTINGS_FIELDS);

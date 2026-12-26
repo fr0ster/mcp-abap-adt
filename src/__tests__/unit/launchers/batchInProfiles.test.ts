@@ -35,10 +35,7 @@ import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/core
 import { launch as launchStdio } from '../../../../server-runtime/src/stdio/launcher';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { batchEntries } from '../../../lib/batch/eligibility';
-import {
-  ENVELOPE_SENTENCE,
-  RECORDABLE_SENTENCE,
-} from '../../../lib/batch/sentence';
+import { ENVELOPE_SENTENCE } from '../../../lib/batch/sentence';
 import {
   compactToolSetsOf,
   coreToolSets,
@@ -73,17 +70,23 @@ const DEBUG_BATCH = {
   compact: ['HandlerDebugBatch'],
 } as const;
 /**
- * A read a batch takes, and what its description says of it: compact's has
- * its condition in front.
+ * A read a batch takes, and what its description says of it: core's its
+ * envelope sentence; compact's nothing of the batch — HandlerBatch alone
+ * states the rule (`BATCH_RULE`).
  */
 const READ = {
   core: { tool: 'GetClass', args: {}, sentence: ENVELOPE_SENTENCE },
   compact: {
     tool: 'HandlerGet',
     args: { object_type: 'CLASS' },
-    sentence: RECORDABLE_SENTENCE.slice('Recordable'.length),
+    sentence: undefined,
   },
 } as const;
+
+/** HandlerBatch's statement of the batch rule, and the words no other compact tool says. */
+const BATCH_RULE =
+  'In batch mode a call that can be recorded is answered by a number, its answer read after the batch ends; any other call is refused.';
+const BATCH_WORDS = ['in batch mode', 'recordable', 'Runs outside'];
 const Schema = z.object({
   properties: z.record(
     z.string(),
@@ -421,10 +424,17 @@ for (const transport of ['stdio', 'http'] as const) {
               );
             }
             const { tool, sentence } = READ[family];
-            assert.ok(
-              listed.get(tool)?.description?.includes(sentence),
-              listed.get(tool)?.description,
-            );
+            const description = listed.get(tool)?.description ?? '';
+            if (sentence === undefined) {
+              for (const words of BATCH_WORDS) {
+                assert.ok(!description.includes(words), description);
+              }
+              assert.ok(
+                listed.get('HandlerBatch')?.description?.includes(BATCH_RULE),
+              );
+            } else {
+              assert.ok(description.includes(sentence), description);
+            }
             const answers = await readTogether(client, family, transport);
             assert.deepEqual(
               answers.map(({ number, isError }) => [number, isError === true]),
@@ -520,20 +530,12 @@ describe('a read offers recording only where a batch can be opened and sent', ()
   }
 });
 
-describe('a restriction leaves no form in the batch sentence that cannot be recorded', () => {
-  for (const [allowed, tool, expected] of [
-    ['HandlerCheckRun.FUNCTION_MODULE', 'HandlerCheckRun', 'Runs outside'],
-    [
-      'HandlerActivate.PACKAGE',
-      'HandlerActivate',
-      'When objects is absent and object_type is PACKAGE, recordable',
-    ],
-    ['HandlerActivate.FUNCTION_MODULE', 'HandlerActivate', 'Runs outside'],
-    [
-      'HandlerVersionHistory.table_type',
-      'HandlerVersionHistory',
-      'When action is list, recordable',
-    ],
+describe('under a restriction no compact description says whether it records', () => {
+  for (const [allowed, tool] of [
+    ['HandlerCheckRun.FUNCTION_MODULE', 'HandlerCheckRun'],
+    ['HandlerActivate.PACKAGE', 'HandlerActivate'],
+    ['HandlerActivate.FUNCTION_MODULE', 'HandlerActivate'],
+    ['HandlerVersionHistory.table_type', 'HandlerVersionHistory'],
   ] as const) {
     it(allowed, async () => {
       const { tools } = await listedWith(
@@ -541,8 +543,10 @@ describe('a restriction leaves no form in the batch sentence that cannot be reco
         allowing(allowed, 'HandlerBatch'),
       );
       const description = tools.get(tool)?.description ?? '';
-      assert.ok(description.includes(expected), description);
-      assert.ok(!description.includes('any value but'), description);
+      assert.ok(description !== '', tool);
+      for (const words of [...BATCH_WORDS, 'any value but']) {
+        assert.ok(!description.includes(words), description);
+      }
     });
   }
 });
@@ -600,11 +604,15 @@ for (const family of ['core', 'compact'] as const) {
         try {
           const { tools } = await client.listTools();
           const { faults, checked } = namedUnserved(family, tools);
-          assert.ok(checked > 0);
           assert.deepEqual(faults, []);
-          if (family === 'compact') {
+          if (family === 'core') {
+            assert.ok(checked > 0);
+          } else {
+            // Compact describes no batch: HandlerBatch states the rule.
             const get = tools.find(({ name }) => name === 'HandlerGet');
-            assert.match(get?.description ?? '', /When part is source .*CLASS/);
+            for (const words of BATCH_WORDS) {
+              assert.ok(!(get?.description ?? '').includes(words));
+            }
           }
         } finally {
           await stop();

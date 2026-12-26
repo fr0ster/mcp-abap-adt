@@ -24,7 +24,6 @@ export {
 } from '../adtTypeCode.js';
 export {
   assembledParts,
-  compactOf,
   longRunning,
   pairsPurpose,
   purpose,
@@ -155,6 +154,7 @@ export { handlerDebugBreakpointsDefinition } from './debug/handleHandlerDebugBre
 export { handlerDebugMaintainDefinition } from './debug/handleHandlerDebugMaintain.js';
 export { handlerDebugSessionDefinition } from './debug/handleHandlerDebugSession.js';
 export { handlerDebugStepDefinition } from './debug/handleHandlerDebugStep.js';
+export { FIELD_TEXTS, PURPOSE_TEXTS } from './fieldTexts.js';
 export type { HeldLockAnswer, NotUnlockedAnswer } from './lockAnswers.js';
 export { handlerSessionDefinition } from './longSession/handleHandlerSession.js';
 export {

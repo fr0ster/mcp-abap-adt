@@ -195,16 +195,6 @@ function schemaWithoutBackground(
     : schema;
 }
 
-/** The `background` property of compact's run tool. */
-const COMPACT_BACKGROUND_WORDS =
-  'When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerBackgroundRunGet, and remove it with HandlerBackgroundRunDiscard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.';
-
-/** The `background` field of compact's run tool's zod input schema. */
-export const COMPACT_BACKGROUND_FIELD = z
-  .boolean()
-  .optional()
-  .describe(COMPACT_BACKGROUND_WORDS);
-
 /**
  * The call's `background`: `true` asks for a background run; `undefined` or
  * `false` is an ordinary run; `null` is a value that is not a boolean.

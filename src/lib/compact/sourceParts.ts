@@ -2,18 +2,17 @@ import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import type { ProjectionVariant } from '../adtProjections';
 import {
-  pairsPurpose,
+  purpose,
   sourcePartUpdate,
   toolDescription,
   underLock,
 } from '../description';
 import { nonBlankText, requiredText } from '../handlers/argumentRules';
-import { ELEMENT_TYPES } from '../sourceParts/elementTypes';
 import { OUTLINE_VIEW_SHAPE } from '../sourceParts/outlineViews';
 import {
   editField,
-  PART_DETAIL_SHAPE,
   SOURCE_PART_SHAPE,
+  targetField,
 } from '../sourceParts/schema';
 import type { WritableRow } from '../sourceParts/writableIncludes';
 import {
@@ -21,6 +20,13 @@ import {
   outputSchemaField,
 } from '../structuredAnswers/compact';
 import type { CompactObjectType } from './compactObjectTypes';
+import {
+  FIELD_TEXTS,
+  objectTypeText,
+  ROUTED_PURPOSE_TEXTS,
+} from './fieldTexts';
+import { when } from './memberTexts';
+import { PART_DETAIL_FIELD, VERSION_FIELD } from './ownFields';
 
 export const COMPACT_PARTIAL_TYPES = [
   'CLASS',
@@ -84,6 +90,21 @@ export const PARTIAL_READS = {
 >;
 export type PartialRead = keyof typeof PARTIAL_READS;
 
+/** The unit a read names, in the words of `name`. */
+const UNIT_OF = {
+  CLASS_DEFINITION: 'method',
+  METHOD_DEFINITION: 'method',
+  METHOD_BODY: 'method',
+  MAIN_PROGRAM: 'event',
+  EVENT_BODY: 'event',
+  FORM_BODY: 'form',
+  FUNCTION_MODULE_SIGNATURE: 'module',
+  FUNCTION_MODULE_BODY: 'module',
+} as const satisfies Record<
+  PartialRead,
+  keyof typeof FIELD_TEXTS.HandlerGetPartial.name_units
+>;
+
 /** The units `HandlerGetPartial` lists (`list`): names with their include and lines. */
 export const PARTIAL_LISTS = {
   METHODS: 'CLASS',
@@ -104,69 +125,36 @@ function keysOf<K extends string>(record: Readonly<Record<K, unknown>>): K[] {
   return keys;
 }
 
-/** Each type's reads as action and object pairs (owner): its outline, then its elements. */
-const PARTIAL_PAIRS: {
-  readonly [K in (typeof COMPACT_PARTIAL_TYPES)[number]]: readonly string[];
-} = {
-  CLASS: [
-    'reads the structure of a class: its interfaces, attributes, methods, events, types, macros and local classes',
-    'reads chosen methods and other elements of a class',
-    'lists the methods of a class and reads its definition or one method by name',
-  ],
-  INTERFACE: [
-    'reads the structure of an interface: its types, attributes, methods and events',
-    'reads chosen elements of an interface',
-  ],
-  PROGRAM: [
-    'reads the structure of a program: its includes, data, types, forms, events, local classes, macros and screens',
-    'reads chosen forms and other elements of a program',
-    'lists the events or forms of a program and reads its main source or one event or form by name',
-  ],
-  INCLUDE: [
-    'reads the structure of the program or function group an include belongs to',
-    'reads chosen elements of an include',
-  ],
-  FUNCTION_GROUP: [
-    'reads the structure of a function group: its function modules, includes, data, forms, dialog modules and screens',
-    'reads chosen elements of a function group',
-  ],
-  FUNCTION_MODULE: [
-    'reads the source code of a function module or a chosen range of it',
-    'reads the parameters of a function module',
-  ],
-};
-
 const partialOutlineFields = {
   element_types: OUTLINE_VIEW_SHAPE.element_types.describe(
-    'Index or parts view: keep these ADT element types.',
+    FIELD_TEXTS.HandlerGetPartial.element_types,
   ),
   element_name: OUTLINE_VIEW_SHAPE.element_name.describe(
-    'Index or parts view: exact element name or a * mask, case ignored.',
+    FIELD_TEXTS.HandlerGetPartial.element_name,
   ),
   parent: OUTLINE_VIEW_SHAPE.parent.describe(
-    'Index or parts view: keep children of this enclosing element name, case ignored.',
+    FIELD_TEXTS.HandlerGetPartial.parent,
   ),
-  source_of: OUTLINE_VIEW_SHAPE.source_of,
+  source_of: z
+    .array(z.string())
+    .optional()
+    .describe(FIELD_TEXTS.HandlerGetPartial.source_of),
   view: z
     .enum(['index', 'kinds', 'parts'])
     .optional()
-    .describe(
-      'Outline view. Without a filter or page size, defaults to kinds (counts by type and include). With a filter or page size, defaults to index (element names and source addresses or refs where available). Parts includes element interfaces.',
-    ),
+    .describe(FIELD_TEXTS.HandlerGetPartial.view),
   limit: z
     .number()
     .int()
     .positive()
     .optional()
-    .describe('Maximum number of elements in an index page.'),
+    .describe(FIELD_TEXTS.HandlerGetPartial.limit),
   offset: z
     .number()
     .int()
     .nonnegative()
     .optional()
-    .describe(
-      'Zero-based index offset. Requires limit. Use next_offset from the previous page with the same filters.',
-    ),
+    .describe(FIELD_TEXTS.HandlerGetPartial.offset),
 };
 
 type PartialOutlineFields = z.output<z.ZodObject<typeof partialOutlineFields>>;
@@ -191,9 +179,14 @@ export function partialOutlineViewOf(
 /** What a read is of, in words: its types, a function group's module named. */
 function readOf(read: PartialRead, kept: readonly string[]): string {
   const types = PARTIAL_READS[read].types.filter((type) => kept.includes(type));
+  const T = FIELD_TEXTS.HandlerGetPartial;
   return types
     .map((type) =>
-      type === 'FUNCTION_GROUP' ? `${type} with name the module` : type,
+      type !== 'FUNCTION_GROUP'
+        ? type
+        : types.some((other) => other === 'FUNCTION_MODULE')
+          ? T.read_of_group
+          : `${type} ${T.read_group}`,
     )
     .join(' or ');
 }
@@ -212,47 +205,43 @@ function granularFields(kept: readonly string[]) {
     kept.includes(PARTIAL_LISTS[list]),
   );
   const named = reads.filter((read) => PARTIAL_READS[read].name !== 'none');
+  const T = FIELD_TEXTS.HandlerGetPartial;
+  const units = [...new Set(named.map((read) => T.name_units[UNIT_OF[read]]))];
   return {
     read: z
       .enum(reads)
       .optional()
       .describe(
         reads.length === 0
-          ? 'One unit by name; the types served have none.'
-          : `One unit by name instead of targets: ${reads.map((read) => `${read} of a ${readOf(read, kept)}`).join('; ')}. With it start_line and end_line are include lines, as list gives them.`,
+          ? T.read_none
+          : `${T.read_lead} ${reads.map((read) => `${read} of a ${readOf(read, kept)}`).join('; ')}. ${T.read_lines}`,
       ),
     name: nonBlankText('name must not be blank').describe(
       named.length === 0
-        ? "With read: the unit's name."
-        : `With read ${named.join(', ')}: the unit's name${kept.includes('FUNCTION_MODULE') && named.some((read) => PARTIAL_READS[read].name === 'group') ? ' (a function module read of a FUNCTION_MODULE: its object_name, the same name optional here)' : ''}.`,
+        ? T.name_bare
+        : `${T.name_lead} (${units.join(', ')})${T.name_tail}${when(kept.includes('FUNCTION_MODULE') && named.some((read) => PARTIAL_READS[read].name === 'group'), T.name_module)}.`,
     ),
     occurrence: z
       .number()
       .int()
       .min(1)
       .optional()
-      .describe(
-        'With an event read: which block of a repeated event name in its include, from 1, as list gives it.',
-      ),
+      .describe(FIELD_TEXTS.HandlerGetPartial.occurrence),
     include: z
       .string()
       .optional()
-      .describe(
-        'With an event read: the include list names the event under, for a name found in several includes.',
-      ),
+      .describe(FIELD_TEXTS.HandlerGetPartial.include),
     local_class: z
       .string()
       .optional()
-      .describe(
-        "With a method read: the local or test class the method belongs to, as list names it; omit for the class's own methods.",
-      ),
+      .describe(FIELD_TEXTS.HandlerGetPartial.local_class),
     list: z
       .enum(lists)
       .optional()
       .describe(
         lists.length === 0
-          ? 'Unit names; the types served have none.'
-          : `Unit names with their include and first and last line: ${lists.map((list) => `${list} of a ${PARTIAL_LISTS[list]}`).join('; ')}.`,
+          ? T.list_none
+          : `${T.list_lead} ${lists.map((list) => `${list} of a ${PARTIAL_LISTS[list]}`).join('; ')}.`,
       ),
   };
 }
@@ -362,30 +351,30 @@ export function handlerGetPartialDefinitionFor(
       object_type: z
         .enum(COMPACT_PARTIAL_TYPES.filter((type) => values.includes(type)))
         .describe(
-          'ABAP object type. For a function module outline, browse its function group.',
+          objectTypeText(
+            'HandlerGetPartial',
+            COMPACT_PARTIAL_TYPES.filter((type) => values.includes(type)),
+          ),
         ),
       object_name: requiredText('object_name is required').describe(
-        'ABAP object name.',
+        FIELD_TEXTS.HandlerGetPartial.object_name,
       ),
       function_group_name: nonBlankText(
         'function_group_name must not be blank',
-      ).describe(
-        'Enclosing function group of a function module; without it, the group the repository search names.',
-      ),
-      version: SOURCE_PART_SHAPE.version,
-      targets: SOURCE_PART_SHAPE.targets
+      ).describe(FIELD_TEXTS.HandlerGetPartial.function_group_name),
+      version: VERSION_FIELD,
+      targets: z
+        .array(targetField(FIELD_TEXTS.HandlerGetPartial))
         .min(1)
         .optional()
-        .describe(
-          `Element addresses, each the element's type and name (a form ${ELEMENT_TYPES.programForm}, a method ${ELEMENT_TYPES.classMethod}, a function module FUGR/FF, …), or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.`,
-        ),
+        .describe(FIELD_TEXTS.HandlerGetPartial.targets),
       start_line: SOURCE_PART_SHAPE.start_line.describe(
-        "First line to read: with targets counted from the element (1 its first line); with read the include line, as list and the answer's first_line give it.",
+        FIELD_TEXTS.HandlerGetPartial.start_line,
       ),
       end_line: SOURCE_PART_SHAPE.end_line.describe(
-        'Inclusive last line to read, in the numbering start_line uses.',
+        FIELD_TEXTS.HandlerGetPartial.end_line,
       ),
-      detail: PART_DETAIL_SHAPE.detail,
+      detail: PART_DETAIL_FIELD,
       ...partialOutlineFields,
       ...granularFields(
         COMPACT_PARTIAL_TYPES.filter((type) => values.includes(type)),
@@ -459,11 +448,7 @@ export function handlerGetPartialDefinitionFor(
   return {
     description: toolDescription({
       tag: 'read-only',
-      purpose: pairsPurpose(
-        COMPACT_PARTIAL_TYPES.filter((type) => values.includes(type)).flatMap(
-          (type) => PARTIAL_PAIRS[type],
-        ),
-      ),
+      purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerGetPartial),
     }),
     inputSchema,
     ...outputSchemaField(
@@ -487,26 +472,6 @@ export const COMPACT_UPDATE_PARTIAL = {
   onprem: COMPACT_PARTIAL_TYPES,
   cloud: ['CLASS', 'INTERFACE', 'FUNCTION_GROUP', 'FUNCTION_MODULE'],
 } as const satisfies Record<ProjectionVariant, readonly PartialType[]>;
-
-/**
- * Each type's write as its action and object pair, naming the object whose
- * lock the write runs under (spec §3, §8): a class's local includes under the
- * class's lock; a function group's include under its own, locked as
- * `FUNCTION_INCLUDE`; every other object under itself. Each object is written
- * under its own compact type: a program's include as `INCLUDE`, a function
- * module as `FUNCTION_MODULE` (`COMPACT_PARTIAL_ROWS`).
- */
-const UPDATE_PARTIAL_PAIRS: { readonly [K in PartialType]: string } = {
-  CLASS:
-    'updates part of a class or of its local includes under the lock of the class',
-  INTERFACE: 'updates part of an interface under the lock of the interface',
-  PROGRAM: 'updates part of the main source of a program under its lock',
-  INCLUDE: 'updates part of an include under the lock of the include',
-  FUNCTION_GROUP:
-    'updates part of an include of a function group under the lock of that include, locked as FUNCTION_INCLUDE',
-  FUNCTION_MODULE:
-    'updates part of a function module under the lock of the function module',
-};
 
 /**
  * The rows of spec §3 each compact type writes: every object under its own
@@ -546,53 +511,38 @@ export function handlerUpdatePartialDefinitionFor(
   const inputSchema = z.object({
     object_type: z
       .enum(members)
-      .describe('ABAP object type, as the part was read.'),
+      .describe(
+        `${objectTypeText('HandlerUpdatePartial', members)} As the part was read.`,
+      ),
     object_name: requiredText('object_name is required').describe(
-      'ABAP object name, as the part was read.',
+      FIELD_TEXTS.HandlerUpdatePartial.object_name,
     ),
     function_group_name: nonBlankText(
       'function_group_name must not be blank',
-    ).describe(
-      'Enclosing function group of a function module; without it, the group the repository search names.',
-    ),
-    include: z
-      .string()
-      .describe(
-        "The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.",
-      ),
+    ).describe(FIELD_TEXTS.HandlerUpdatePartial.function_group_name),
+    include: z.string().describe(FIELD_TEXTS.HandlerUpdatePartial.include),
     source_hash: z
       .string()
-      .describe(
-        'The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.',
-      ),
+      .describe(FIELD_TEXTS.HandlerUpdatePartial.source_hash),
     version: z
       .enum(['active', 'inactive'])
       .default('active')
       .optional()
-      .describe(
-        "The version the diff rests on: active (default), or inactive for one's own unactivated change.",
-      ),
+      .describe(FIELD_TEXTS.HandlerUpdatePartial.version),
     edits: z
-      .array(editField())
-      .describe('The edits to apply, at least one, each to its own place.'),
+      .array(editField(FIELD_TEXTS.HandlerUpdatePartial))
+      .describe(FIELD_TEXTS.HandlerUpdatePartial.edits),
     lock_handle: requiredText(
       'lock_handle is required: lock the object first and pass the handle the lock gave.',
-    ).describe(
-      "The handle of the lock held on the include's object: the class for any of its includes; the program, interface, include or function module for its own source; for an include of a function group the include, locked as FUNCTION_INCLUDE with its function_group_name.",
-    ),
+    ).describe(FIELD_TEXTS.HandlerUpdatePartial.lock_handle),
     transport_request: z
       .string()
       .optional()
-      .describe(
-        'Transport request number, not a task. Required for transportable packages.',
-      ),
+      .describe(FIELD_TEXTS.HandlerUpdatePartial.transport_request),
   });
   return {
     description: toolDescription({
-      purpose: pairsPurpose(
-        members.map((type) => UPDATE_PARTIAL_PAIRS[type]),
-        ', by a unified diff of the part or of its include.',
-      ),
+      purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerUpdatePartial),
       notes: [sourcePartUpdate, underLock],
     }),
     inputSchema,

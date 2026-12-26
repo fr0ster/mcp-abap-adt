@@ -233,3 +233,252 @@ export const TAGS: readonly string[] = [
   '[low-level]',
   '[debug]',
 ];
+
+/**
+ * The words of what comes back a compact description may use (owner,
+ * 2026-12-25): in one sentence at most, never a word of how the tool works.
+ */
+export const WHAT_COMES_BACK: readonly string[] = [
+  'list of',
+  'field',
+  'fields',
+  'row',
+  'rows',
+  'column',
+  'columns',
+  'entry',
+  'entries',
+  'json',
+  'tree',
+  'flat',
+  'array',
+];
+
+/** The words of the batch rule: HandlerBatch alone states it. */
+export const BATCH_RULE_WORDS: readonly string[] = [
+  'batch mode',
+  'recordable',
+  'recorded under',
+];
+
+/** The one compact tool that states the batch rule. */
+export const BATCH_RULE_TOOL = 'HandlerBatch';
+
+/**
+ * The `object_type` values a compact tool's description may say as words
+ * (`_` read as a space): each a word with a meaning of its own there, not
+ * the type. HandlerUpdatePartial names its own `include` argument.
+ */
+export const ENUM_WORD_EXEMPTIONS: Readonly<Record<string, readonly string[]>> =
+  {
+    HandlerUpdatePartial: ['INCLUDE'],
+  };
+
+/** `phrase` (words split by spaces) as a run of `words`, or not. */
+function holdsPhrase(words: readonly string[], phrase: string): boolean {
+  const wanted = phrase.split(' ').filter((word) => word !== '');
+  if (wanted.length === 0) return false;
+  for (let at = 0; at + wanted.length <= words.length; at += 1) {
+    if (wanted.every((word, i) => words[at + i] === word)) return true;
+  }
+  return false;
+}
+
+/** The sentences of `text`: split after a full stop followed by white space. */
+export function sentencesOf(text: string): string[] {
+  const sentences: string[] = [];
+  let current = '';
+  const characters = [...text];
+  characters.forEach((character, i) => {
+    current += character;
+    const next = characters[i + 1];
+    if (character === '.' && (next === undefined || next.trim() === '')) {
+      if (current.trim() !== '') sentences.push(current.trim());
+      current = '';
+    }
+  });
+  if (current.trim() !== '') sentences.push(current.trim());
+  return sentences;
+}
+
+/**
+ * What breaks the compact rules in `tool`'s whole `description`: an
+ * `object_type` value said as words (`objectTypes`, its exemptions
+ * excepted), an "every … but" or "any … but" phrasing, the batch rule
+ * outside HandlerBatch, and the words of what comes back in more than one
+ * sentence.
+ */
+export function compactFaults(
+  tool: string,
+  description: string,
+  objectTypes: readonly string[],
+): string[] {
+  const faults: string[] = [];
+  const words = wordsOf(description);
+  const exempt = ENUM_WORD_EXEMPTIONS[tool] ?? [];
+  for (const value of objectTypes) {
+    if (exempt.includes(value)) continue;
+    const phrase = value.toLowerCase().split('_').join(' ');
+    if (holdsPhrase(words, phrase)) {
+      faults.push(`names the type ${value} as a word`);
+    }
+  }
+  words.forEach((word, at) => {
+    if (word !== 'every' && word !== 'any') return;
+    const but = words.slice(at + 1, at + 6).indexOf('but');
+    if (but >= 0) {
+      faults.push(
+        `says "${words.slice(at, at + but + 2).join(' ')}": "every X but Y"`,
+      );
+    }
+  });
+  const lower = description.toLowerCase();
+  if (tool !== BATCH_RULE_TOOL) {
+    for (const marker of BATCH_RULE_WORDS) {
+      if (lower.includes(marker))
+        faults.push(`states the batch rule ("${marker}")`);
+    }
+  }
+  const comesBack = sentencesOf(description).filter((sentence) =>
+    markersIn(sentence).some((marker) => WHAT_COMES_BACK.includes(marker)),
+  );
+  if (comesBack.length > 1) {
+    faults.push(`says what comes back in ${comesBack.length} sentences`);
+  }
+  return faults;
+}
+
+/** The words of `text` a type may be: letters, digits, `_` and `/` runs, a closing `/` dropped. */
+function typeWordsOf(text: string): string[] {
+  const words: string[] = [];
+  let current = '';
+  const flush = () => {
+    const word = current.endsWith('/') ? current.slice(0, -1) : current;
+    if (word !== '') words.push(word);
+    current = '';
+  };
+  for (const character of text) {
+    const kept =
+      (character >= 'A' && character <= 'Z') ||
+      (character >= 'a' && character <= 'z') ||
+      (character >= '0' && character <= '9') ||
+      character === '_' ||
+      character === '/';
+    if (kept) current += character;
+    else flush();
+  }
+  flush();
+  return words;
+}
+
+/** Whether `word` is an ADT type code: four capitals or digits, a slash, one or two capitals. */
+export function isTypeCode(word: string): boolean {
+  const capital = (character: string) => character >= 'A' && character <= 'Z';
+  const [main, sub, ...rest] = word.split('/');
+  return (
+    rest.length === 0 &&
+    main !== undefined &&
+    sub !== undefined &&
+    main.length === 4 &&
+    [...main].every(
+      (character) =>
+        capital(character) || (character >= '0' && character <= '9'),
+    ) &&
+    sub.length >= 1 &&
+    sub.length <= 2 &&
+    [...sub].every(capital)
+  );
+}
+
+/** The words that open an example. */
+const EXAMPLE_WORDS: readonly (readonly string[])[] = [
+  ['e', 'g'],
+  ['such', 'as'],
+  ['like'],
+];
+
+/** The clauses of a parameter text: split after `.`, `;` or `:` before white space, never inside "e.g.". */
+function clausesOf(text: string): string[] {
+  const clauses: string[] = [];
+  let current = '';
+  const characters = [...text];
+  characters.forEach((character, at) => {
+    current += character;
+    const next = characters[at + 1];
+    const ends =
+      (character === '.' || character === ';' || character === ':') &&
+      (next === undefined || next.trim() === '') &&
+      !current.endsWith('e.g.');
+    if (ends) {
+      if (current.trim() !== '') clauses.push(current.trim());
+      current = '';
+    }
+  });
+  if (current.trim() !== '') clauses.push(current.trim());
+  return clauses;
+}
+
+/** Every set of capitalised `enum` values in a JSON schema: each enum one set. */
+export function typeEnumsOf(schema: unknown): ReadonlySet<string>[] {
+  const sets: ReadonlySet<string>[] = [];
+  const walk = (value: unknown): void => {
+    if (typeof value !== 'object' || value === null) return;
+    const values: unknown = Reflect.get(value, 'enum');
+    if (Array.isArray(values)) {
+      const typed = values.filter(
+        (each): each is string =>
+          typeof each === 'string' &&
+          each.length >= 2 &&
+          each === each.toUpperCase() &&
+          each !== each.toLowerCase(),
+      );
+      if (typed.length > 0) sets.push(new Set(typed));
+    }
+    for (const key of Object.keys(value)) walk(Reflect.get(value, key));
+  };
+  walk(schema);
+  return sets;
+}
+
+/**
+ * What breaks the types-in-schema rule (owner, 2026-12-25) in one compact
+ * parameter text: a clause naming two values of one of the tool's enums
+ * (`enums`), two ADT type codes, or an example of a type ("e.g.", "such as",
+ * "like" before a value or a code). One value per clause stays: a fact of
+ * that value.
+ */
+export function parameterTypeFaults(
+  text: string,
+  enums: readonly ReadonlySet<string>[],
+): string[] {
+  const faults: string[] = [];
+  for (const clause of clausesOf(text)) {
+    const words = typeWordsOf(clause);
+    for (const values of enums) {
+      const named = [...new Set(words.filter((word) => values.has(word)))];
+      if (named.length >= 2) {
+        faults.push(`lists the types ${named.join(', ')}: "${clause}"`);
+      }
+    }
+    const codes = [...new Set(words.filter(isTypeCode))];
+    if (codes.length >= 2) {
+      faults.push(`lists the type codes ${codes.join(', ')}: "${clause}"`);
+    }
+    const lower = words.map((word) => word.toLowerCase());
+    lower.forEach((_word, at) => {
+      for (const opener of EXAMPLE_WORDS) {
+        if (!opener.every((part, i) => lower[at + i] === part)) continue;
+        const after = words.slice(at + opener.length, at + opener.length + 3);
+        if (
+          after.some(
+            (word) =>
+              isTypeCode(word) || enums.some((values) => values.has(word)),
+          )
+        ) {
+          faults.push(`gives an example of a type: "${clause}"`);
+        }
+      }
+    });
+  }
+  return faults;
+}

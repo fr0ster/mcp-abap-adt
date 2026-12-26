@@ -14,12 +14,14 @@ import { asksNumbers } from '../../batch/batchTools';
 import { answersOf, beginBatch, endBatch } from '../../batch/tools';
 import {
   type DescriptionParts,
+  ownNote,
   pairsPurpose,
   stateHandleAnswered,
   toolDescription,
 } from '../../description/index';
 import type { HandlerContext, ToolArgs } from '../../handlers/index';
 import { listedValues } from '../../handlers/listedValues';
+import { FIELD_TEXTS, SCRIPT_NOTE_TEXTS } from '../fieldTexts';
 import { textsOf } from '../memberTexts';
 
 /** `HandlerBatch`'s actions. */
@@ -27,11 +29,8 @@ export const BATCH_ACTIONS = ['begin', 'end', 'answers'] as const;
 type BatchAction = (typeof BATCH_ACTIONS)[number];
 
 /** Each action as an action and object pair (owner). */
-const PAIRS: { readonly [K in BatchAction]: string } = {
-  begin: 'begins recording the calls of the tools that allow it',
-  end: 'ends the recording and sends the recorded calls to SAP together',
-  answers: "reads each recorded call's answer by its number",
-};
+const PAIRS: { readonly [K in BatchAction]: string } =
+  FIELD_TEXTS.HandlerBatch.pairs;
 
 /** `HandlerBatch`'s parts with `actions`: each action by its function. */
 export function handlerBatchParts(
@@ -40,19 +39,16 @@ export function handlerBatchParts(
   return {
     tag: 'read-only',
     purpose: pairsPurpose(actions.map((action) => PAIRS[action])),
-    ...(actions.includes('begin') ? { notes: [stateHandleAnswered] } : {}),
+    ...(actions.includes('begin')
+      ? { notes: [ownNote(SCRIPT_NOTE_TEXTS.batchRule), stateHandleAnswered] }
+      : {}),
   };
 }
 
 /** Each action's words in `action`'s description. */
-const ACTION_WORDS: ReadonlyArray<readonly [BatchAction, string]> = [
-  ['begin', 'begin: switch into batch mode'],
-  ['end', 'end: send the recorded calls and leave batch mode'],
-  [
-    'answers',
-    "answers: read the last batch's answers by number (with number or numbers)",
-  ],
-];
+const ACTION_WORDS: ReadonlyArray<readonly [BatchAction, string]> = (
+  ['begin', 'end', 'answers'] as const
+).map((action) => [action, FIELD_TEXTS.HandlerBatch.action_words[action]]);
 
 const NUMBER_PROPERTIES = {
   number: z
@@ -60,16 +56,12 @@ const NUMBER_PROPERTIES = {
     .int()
     .min(1)
     .optional()
-    .describe(
-      'answers only: one batch number to read (an integer of at least 1); give this or numbers, not both.',
-    ),
+    .describe(FIELD_TEXTS.HandlerBatch.number),
   numbers: z
     .array(z.number().int().min(1))
     .min(1)
     .optional()
-    .describe(
-      'answers only: several batch numbers to read, answered in the order given; give this or number, not both.',
-    ),
+    .describe(FIELD_TEXTS.HandlerBatch.numbers),
 };
 
 /**

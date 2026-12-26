@@ -1,18 +1,20 @@
 import {
-  compactOf,
   compactUnitTestStatusSchema,
+  PURPOSE_TEXTS,
+  purpose,
+  toolDescription,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
-import {
-  handleGetUnitTestStatus,
-  READ_DEFINITIONS,
-} from '@mcp-abap-adt/lib/handlers/read';
+import { handleGetUnitTestStatus } from '@mcp-abap-adt/lib/handlers/read';
 import type * as z from 'zod';
 
 export const TOOL_DEFINITION = {
   name: 'HandlerUnitTestStatus',
   available_in: ['onprem', 'cloud'] as const,
-  description: compactOf(READ_DEFINITIONS.GetUnitTestStatus.description),
+  description: toolDescription({
+    tag: 'read-only',
+    purpose: purpose(PURPOSE_TEXTS.HandlerUnitTestStatus),
+  }),
   inputSchema: compactUnitTestStatusSchema,
 } as const;
 

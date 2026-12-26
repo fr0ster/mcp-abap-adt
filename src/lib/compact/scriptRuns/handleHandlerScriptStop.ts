@@ -1,15 +1,17 @@
 import type * as z from 'zod';
-import {
-  STOP_SCRIPT_SCHEMA,
-  TOOL_DEFINITION as StopScript,
-} from '../../../handlers/script_run/handleStopScript';
-import { compactOf } from '../../description/index';
+import { purpose, toolDescription } from '../../description/index';
 import type { HandlerContext } from '../../handlers/index';
 import { answerScriptStop } from '../../scriptRuns/answers';
 
+import { PURPOSE_TEXTS } from '../fieldTexts';
+import { STOP_SCRIPT_SCHEMA } from './ownTexts';
+
 export const TOOL_DEFINITION = {
   name: 'HandlerScriptStop',
-  description: compactOf(StopScript.description),
+  description: toolDescription({
+    tag: 'read-only',
+    purpose: purpose(PURPOSE_TEXTS.HandlerScriptStop),
+  }),
   inputSchema: STOP_SCRIPT_SCHEMA,
 } as const;
 

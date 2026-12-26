@@ -223,8 +223,13 @@ describe('activation codes that need a parent are servable through the schema', 
         assert.notEqual(parent, undefined);
         const description = parent?.description;
         assert.ok(typeof description === 'string');
-        for (const value of parentedOn(variant)) {
-          assert.ok(description.includes(value));
+        // Core lists the codes and names; compact names the objects in
+        // words, its types living in the schema (owner, 2026-12-25).
+        const wanted = _argument.startsWith('Handler')
+          ? ['a function include', 'a function module']
+          : parentedOn(variant);
+        for (const value of wanted) {
+          assert.ok(description.includes(value), value);
         }
         assert.ok(description.includes('Required for'));
       },

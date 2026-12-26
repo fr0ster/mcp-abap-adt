@@ -115,6 +115,9 @@ const COMPACT_SOURCES: Readonly<
   'src/lib/compact/compactSchemas.ts': {
     none: 'the compact schemas: they name the tools in their words alone',
   },
+  'src/lib/compact/fieldTexts.ts': {
+    none: "compact's text table: it names the tools in its words alone",
+  },
 };
 
 /**

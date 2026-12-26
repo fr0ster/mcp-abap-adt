@@ -30,37 +30,55 @@ const TARGET_KINDS: readonly AbapUnitRunTarget['kind'][] = [
   'package',
 ];
 
-const RUN_TARGET_WORDS =
-  'What the run covers: an object (kind object, name, type) or a package (kind package, name, include_subpackages).';
+/** The words of a run target's fields: each tool family passes its own. */
+export interface RunTargetWords {
+  readonly target: string;
+  readonly kind: string;
+  readonly name: string;
+  readonly type: string;
+  readonly include_subpackages: string;
+}
 
-/** A run target's own fields, as a zod object. */
-const RUN_TARGET_OBJECT = z.object({
-  kind: z
-    .enum(TARGET_KINDS)
-    .describe(
-      'object: one object, named by name and type. package: one package, named by name.',
-    ),
-  name: z.string().describe('Name of the object or the package.'),
-  type: z
-    .enum(ABAP_UNIT_RUN_OBJECT_TYPES)
-    .optional()
-    .describe(
-      "Run object type of the object (kind object; required there). FUNC runs the ABAP Unit tests of the module's whole function group.",
-    ),
-  include_subpackages: z
-    .boolean()
-    .optional()
-    .describe(
-      "Whether the run covers the package's subpackages too (kind package; required there).",
-    ),
-});
+/** Core's words of a run target. */
+const RUN_TARGET_WORDS: RunTargetWords = {
+  target:
+    'What the run covers: an object (kind object, name, type) or a package (kind package, name, include_subpackages).',
+  kind: 'object: one object, named by name and type. package: one package, named by name.',
+  name: 'Name of the object or the package.',
+  type: "Run object type of the object (kind object; required there). FUNC runs the ABAP Unit tests of the module's whole function group.",
+  include_subpackages:
+    "Whether the run covers the package's subpackages too (kind package; required there).",
+};
+
+/** A run target's own fields, as a zod object, in `words`. */
+function runTargetObject(words: RunTargetWords) {
+  return z.object({
+    kind: z.enum(TARGET_KINDS).describe(words.kind),
+    name: z.string().describe(words.name),
+    type: z.enum(ABAP_UNIT_RUN_OBJECT_TYPES).optional().describe(words.type),
+    include_subpackages: z
+      .boolean()
+      .optional()
+      .describe(words.include_subpackages),
+  });
+}
+
+const RUN_TARGET_OBJECT = runTargetObject(RUN_TARGET_WORDS);
+
+/** The `target` field in `words`, required; `.optional()` where a tool takes it so. */
+export function runTargetField(words: RunTargetWords) {
+  return runTargetObject(words).describe(words.target);
+}
 
 /** The `target` field of a tool that runs ABAP Unit by a run target, as a zod schema; required where it is declared. */
-export const RUN_TARGET_FIELD = RUN_TARGET_OBJECT.describe(RUN_TARGET_WORDS);
+export const RUN_TARGET_FIELD = RUN_TARGET_OBJECT.describe(
+  RUN_TARGET_WORDS.target,
+);
 
 /** The `target` field where a tool takes it optionally. */
-export const RUN_TARGET_OPTIONAL =
-  RUN_TARGET_OBJECT.optional().describe(RUN_TARGET_WORDS);
+export const RUN_TARGET_OPTIONAL = RUN_TARGET_OBJECT.optional().describe(
+  RUN_TARGET_WORDS.target,
+);
 
 /** The `target` argument as the schema above declares it. */
 export type RunTargetArgs = z.output<typeof RUN_TARGET_OBJECT>;

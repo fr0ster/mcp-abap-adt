@@ -30,32 +30,34 @@ const RUN_SCRIPT_PARTS = {
  * of `RunScripts` does: `script` or `script_uri` (exactly one,
  * `exactlyOneSource`), `args`.
  */
-export const RUN_SCRIPT_SOURCE_FIELDS = {
-  script: z
-    .string()
-    .describe(
-      "The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.",
-    )
-    .optional(),
-  script_uri: z
-    .string()
-    .min(1)
-    .describe(
-      "The uri WriteScript gave, or of another resource of kind script (WriteResource with kind script gives one, ListResources lists them), or another script URI the server's store reads. Supply either script or script_uri.",
-    )
-    .optional(),
-  // Checked as it is by the JSON rule (`isStrictJsonObject`: plain
-  // objects, finite numbers, no cycle) and listed as an open object: no
-  // `$ref` in the tool's schema, and a member named `__proto__` kept.
-  args: z
-    .unknown()
-    .refine(isStrictJsonObject, { message: 'args must be a JSON object' })
-    .meta({ type: 'object', additionalProperties: true })
-    .describe(
-      'A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.',
-    )
-    .optional(),
-} as const;
+export function runScriptSourceFields(words: {
+  readonly script: string;
+  readonly script_uri: string;
+  readonly args: string;
+}) {
+  return {
+    script: z.string().describe(words.script).optional(),
+    script_uri: z.string().min(1).describe(words.script_uri).optional(),
+    // Checked as it is by the JSON rule (`isStrictJsonObject`: plain
+    // objects, finite numbers, no cycle) and listed as an open object: no
+    // `$ref` in the tool's schema, and a member named `__proto__` kept.
+    args: z
+      .unknown()
+      .refine(isStrictJsonObject, { message: 'args must be a JSON object' })
+      .meta({ type: 'object', additionalProperties: true })
+      .describe(words.args)
+      .optional(),
+  } as const;
+}
+
+/** RunScript's own words of a script's source and args. */
+export const RUN_SCRIPT_SOURCE_FIELDS = runScriptSourceFields({
+  script:
+    "The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.",
+  script_uri:
+    "The uri WriteScript gave, or of another resource of kind script (WriteResource with kind script gives one, ListResources lists them), or another script URI the server's store reads. Supply either script or script_uri.",
+  args: 'A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.',
+});
 
 /** Whether exactly one of `script` and `script_uri` is given. */
 export function exactlyOneSource({

@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { FIELD_TEXTS } from '../fieldTexts';
 /**
  * `HandlerDebugBatch`: the debugger batch in the compact set, one tool for
  * the three actions — `begin`, `end`, `answers` — each as the full set's
@@ -25,11 +26,8 @@ export const DEBUG_BATCH_ACTIONS = ['begin', 'end', 'answers'] as const;
 type DebugBatchAction = (typeof DEBUG_BATCH_ACTIONS)[number];
 
 /** Each action as an action and object pair (owner). */
-const PAIRS: { readonly [K in DebugBatchAction]: string } = {
-  begin: 'begins recording the debugger calls at a stopped debuggee',
-  end: 'ends the recording and sends the recorded debugger calls together',
-  answers: "reads each recorded debugger call's outcome by its number",
-};
+const PAIRS: { readonly [K in DebugBatchAction]: string } =
+  FIELD_TEXTS.HandlerDebugBatch.pairs;
 
 /** `HandlerDebugBatch`'s parts with `actions`: each action by its function. */
 export function handlerDebugBatchParts(
@@ -43,17 +41,9 @@ export function handlerDebugBatchParts(
 }
 
 /** Each action's words in `action`'s description. */
-const ACTION_WORDS: ReadonlyArray<readonly [DebugBatchAction, string]> = [
-  [
-    'begin',
-    'begin starts the debugger batch on the stopped ABAP debuggee or at the AMDP break',
-  ],
-  ['end', 'end sends the recorded calls and ends it'],
-  [
-    'answers',
-    "answers reads the last batch's answers by number, with number or numbers",
-  ],
-];
+const ACTION_WORDS: ReadonlyArray<readonly [DebugBatchAction, string]> = (
+  ['begin', 'end', 'answers'] as const
+).map((action) => [action, FIELD_TEXTS.HandlerDebugBatch.action_words[action]]);
 
 const NUMBER_PROPERTIES = {
   number: z
@@ -61,14 +51,12 @@ const NUMBER_PROPERTIES = {
     .int()
     .min(1)
     .optional()
-    .describe('answers: one batch number to read, at least 1.'),
+    .describe(FIELD_TEXTS.HandlerDebugBatch.number),
   numbers: z
     .array(z.number().int().min(1))
     .min(1)
     .optional()
-    .describe(
-      'answers: several batch numbers to read, each at least 1, answered in the order given.',
-    ),
+    .describe(FIELD_TEXTS.HandlerDebugBatch.numbers),
 };
 
 /** The action's description: the actions' words, the last after "; ". */

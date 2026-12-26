@@ -15,30 +15,29 @@
 import * as z from 'zod';
 import {
   APP_LOG_KEY_FIELD,
-  AUTHOR_FIELD,
   BRANCH_FIELD,
   COMMENT_FIELD,
-  COMMITTER_FIELD,
   CREATE_FIELD,
   FILENAME_FIELD,
   FOLDER_LOGIC_FIELD,
-  OBJECTS_FIELD,
-  OVERWRITE_FIELD,
+  objectsField,
+  overwriteField,
   PACKAGE_NAME_FIELD,
+  personField,
   REPOSITORY_KEY_FIELD,
   TRANSPORT_REQUEST_FIELD,
   URL_FIELD,
   VERSION_FIELD,
 } from '../../abapGit/arguments';
-import { ABAPGIT_DETAIL_SHAPE } from '../../abapGit/formats';
 import type { ProjectionVariant } from '../../adtProjections';
-import { COMPACT_BACKGROUND_FIELD } from '../../backgroundRuns/tools';
 import {
   type DescriptionParts,
   pairsPurpose,
   toolDescription,
 } from '../../description/index';
 import { listedValues } from '../../handlers/listedValues';
+import { FIELD_TEXTS } from '../fieldTexts';
+import { ABAPGIT_DETAIL_FIELD, RUN_BACKGROUND_FIELD } from '../ownFields';
 
 /** `HandlerAbapGitGet`'s actions, each a full read. */
 export const ABAPGIT_GET_ACTIONS = [
@@ -129,28 +128,14 @@ function offered<P extends object, A extends string>(
   return kept;
 }
 
-const ACTION_WORDS_GET: Readonly<Record<AbapGitGetAction, string>> = {
-  repos: 'repos (the linked repositories)',
-  external_repo: 'external_repo (what a remote repository offers)',
-  modified_objects: 'modified_objects (what a pull would change)',
-  staging: 'staging (what changed)',
-  checks: "checks (the repository's connection to its remote)",
-  file: 'file (one file of the repository)',
-  error_log: "error_log (a run's log)",
-};
+const ACTION_WORDS_GET: Readonly<Record<AbapGitGetAction, string>> =
+  FIELD_TEXTS.HandlerAbapGitGet.action_words_get;
 
-const ACTION_WORDS_WRITE: Readonly<Record<AbapGitWriteAction, string>> = {
-  link: 'link (link a package to a remote repository)',
-  unlink: "unlink (end a repository's binding to its package)",
-  pull: 'pull (import the remote branch)',
-  push: 'push (commit and push chosen objects)',
-  switch_branch: "switch_branch (switch or create the repository's branch)",
-  branch_info:
-    'branch_info (one remote branch for a package, SAP links and unlinks to answer it)',
-};
+const ACTION_WORDS_WRITE: Readonly<Record<AbapGitWriteAction, string>> =
+  FIELD_TEXTS.HandlerAbapGit.action_words_write;
 
 /** The words of `detail`: the full tools' own. */
-const ABAPGIT_DETAIL_WORDS = ABAPGIT_DETAIL_SHAPE.detail.description ?? '';
+const ABAPGIT_DETAIL_WORDS = FIELD_TEXTS.common.detail_no_raw;
 
 /** Every property `HandlerAbapGitGet` takes on `actions`. */
 function getProperties(actions: readonly AbapGitGetAction[]) {
@@ -159,39 +144,24 @@ function getProperties(actions: readonly AbapGitGetAction[]) {
       `The read: ${actions.map((action) => ACTION_WORDS_GET[action]).join(', ')}.`,
     ),
     repository_key: REPOSITORY_KEY_FIELD.optional().describe(
-      said(actions, {
-        repos: 'only the repository with this key.',
-        modified_objects: 'required, the repository.',
-        staging: 'required, the repository.',
-        checks: 'required, the repository.',
-        file: 'required, the repository.',
-        error_log: 'required, the repository.',
-      }),
+      said(actions, FIELD_TEXTS.HandlerAbapGitGet.by_action.repository_key),
     ),
     package_name: PACKAGE_NAME_FIELD.optional().describe(
-      said(actions, { repos: 'only the repository linked to this package.' }),
+      said(actions, FIELD_TEXTS.HandlerAbapGitGet.by_action.package_name),
     ),
     url: URL_FIELD.optional().describe(
-      said(actions, {
-        external_repo:
-          'required, the remote repository URL over HTTPS, without a user, a password, a query or a fragment.',
-      }),
+      said(actions, FIELD_TEXTS.HandlerAbapGitGet.by_action.url),
     ),
     filename: FILENAME_FIELD.optional().describe(
-      said(actions, { file: 'required, the file name.' }),
+      said(actions, FIELD_TEXTS.HandlerAbapGitGet.by_action.filename),
     ),
     version: VERSION_FIELD.optional().describe(
-      said(actions, {
-        file: "required, local (the system's) or remote (the remote branch's).",
-      }),
+      said(actions, FIELD_TEXTS.HandlerAbapGitGet.by_action.version),
     ),
     app_log_key: APP_LOG_KEY_FIELD.optional().describe(
-      said(actions, {
-        error_log:
-          "required, the run log key the repository list answers for the repository's last run.",
-      }),
+      said(actions, FIELD_TEXTS.HandlerAbapGitGet.by_action.app_log_key),
     ),
-    detail: ABAPGIT_DETAIL_SHAPE.detail.describe(
+    detail: ABAPGIT_DETAIL_FIELD.describe(
       said(actions, {
         repos: ABAPGIT_DETAIL_WORDS,
         external_repo: ABAPGIT_DETAIL_WORDS,
@@ -217,7 +187,7 @@ const GET_TAKES: { readonly [A in AbapGitGetAction]: readonly GetProperty[] } =
   };
 
 /** The words of `background` on premise: the compact run tool's own. */
-const ON_PREMISE_BACKGROUND_WORDS = COMPACT_BACKGROUND_FIELD.description ?? '';
+const ON_PREMISE_BACKGROUND_WORDS = RUN_BACKGROUND_FIELD.description ?? '';
 
 /** Every property `HandlerAbapGit` takes on `actions`. */
 function writeProperties(actions: readonly AbapGitWriteAction[]) {
@@ -226,72 +196,45 @@ function writeProperties(actions: readonly AbapGitWriteAction[]) {
       `The write: ${actions.map((action) => ACTION_WORDS_WRITE[action]).join(', ')}.`,
     ),
     repository_key: REPOSITORY_KEY_FIELD.optional().describe(
-      said(actions, {
-        unlink: 'required, the repository.',
-        pull: 'required, the repository.',
-        push: 'required, the repository.',
-        switch_branch: 'required, the repository.',
-      }),
+      said(actions, FIELD_TEXTS.HandlerAbapGit.by_action.repository_key),
     ),
     package_name: PACKAGE_NAME_FIELD.optional().describe(
-      said(actions, {
-        link: 'required, the package linked.',
-        branch_info: 'required, the package SAP links to answer.',
-      }),
+      said(actions, FIELD_TEXTS.HandlerAbapGit.by_action.package_name),
     ),
     url: URL_FIELD.optional().describe(
-      said(actions, {
-        link: 'required, the remote repository URL over HTTPS.',
-        branch_info: 'required, the remote repository URL over HTTPS.',
-      }),
+      said(actions, FIELD_TEXTS.HandlerAbapGit.by_action.url),
     ),
     branch: BRANCH_FIELD.optional().describe(
-      said(actions, {
-        link: 'required, the branch linked.',
-        switch_branch: 'required, the branch switched to.',
-        branch_info: 'required, the branch read.',
-      }),
+      said(actions, FIELD_TEXTS.HandlerAbapGit.by_action.branch),
     ),
     transport_request: TRANSPORT_REQUEST_FIELD.describe(
-      said(actions, {
-        link: 'the transport request that records the objects written.',
-        pull: 'the transport request that records the objects written.',
-      }),
+      said(actions, FIELD_TEXTS.HandlerAbapGit.by_action.transport_request),
     ),
     folder_logic: FOLDER_LOGIC_FIELD.describe(
-      said(actions, {
-        link: 'cloud: how folders map to subpackages, FULL or PREFIX.',
-      }),
+      said(actions, FIELD_TEXTS.HandlerAbapGit.by_action.folder_logic),
     ),
-    objects: OBJECTS_FIELD.optional().describe(
-      said(actions, {
-        push: 'required, the objects and files to commit, as staging with detail "medium" answers them.',
-      }),
-    ),
-    overwrite: OVERWRITE_FIELD.optional().describe(
-      said(actions, {
-        pull: 'cloud: the objects of modified_objects to overwrite with their remote version, each once, by type and name; a name the list holds under two types is refused, within one list or across both: SAP matches by name within each list, so a collision inside one list could take an object not named. SAP selects by name when its job runs, against the list as it stands then: of the objects outside the selection, the remote-only adds and updates are imported, and every other one (changes in the system, remote deletions, objects of other packages) keeps its system state; SAP leaves a package warning with action 5 (delete and re-create) out of every pull. Without it the job takes every other listed object.',
-      }),
-    ),
+    objects: objectsField(FIELD_TEXTS.HandlerAbapGit)
+      .optional()
+      .describe(said(actions, FIELD_TEXTS.HandlerAbapGit.by_action.objects)),
+    overwrite: overwriteField(FIELD_TEXTS.HandlerAbapGit)
+      .optional()
+      .describe(said(actions, FIELD_TEXTS.HandlerAbapGit.by_action.overwrite)),
     comment: COMMENT_FIELD.optional().describe(
-      said(actions, { push: 'required, the commit message.' }),
+      said(actions, FIELD_TEXTS.HandlerAbapGit.by_action.comment),
     ),
-    author: AUTHOR_FIELD.optional().describe(
-      said(actions, { push: 'required, the commit author: name and email.' }),
-    ),
-    committer: COMMITTER_FIELD.optional().describe(
-      said(actions, { push: 'required, the committer: name and email.' }),
-    ),
+    author: personField(FIELD_TEXTS.HandlerAbapGit)
+      .optional()
+      .describe(said(actions, FIELD_TEXTS.HandlerAbapGit.by_action.author)),
+    committer: personField(FIELD_TEXTS.HandlerAbapGit)
+      .optional()
+      .describe(said(actions, FIELD_TEXTS.HandlerAbapGit.by_action.committer)),
     create: CREATE_FIELD.optional().describe(
-      said(actions, {
-        switch_branch:
-          'required, true creates the branch in the remote when it does not exist.',
-      }),
+      said(actions, FIELD_TEXTS.HandlerAbapGit.by_action.create),
     ),
-    detail: ABAPGIT_DETAIL_SHAPE.detail.describe(
+    detail: ABAPGIT_DETAIL_FIELD.describe(
       said(actions, { branch_info: ABAPGIT_DETAIL_WORDS }),
     ),
-    background: COMPACT_BACKGROUND_FIELD.describe(
+    background: RUN_BACKGROUND_FIELD.describe(
       said(actions, {
         link: ON_PREMISE_BACKGROUND_WORDS,
         pull: ON_PREMISE_BACKGROUND_WORDS,
@@ -345,25 +288,12 @@ function writeTakes(variant: ProjectionVariant): {
 }
 
 /** Each read as an action and object pair (owner). */
-const GET_PAIRS: Readonly<Record<AbapGitGetAction, string>> = {
-  repos: 'reads the linked abapGit repositories',
-  external_repo: 'checks a remote repository',
-  modified_objects: 'reads what a pull would change',
-  staging: "reads a repository's staging",
-  checks: "checks a repository's connection to its remote",
-  file: 'reads a repository file',
-  error_log: "reads a run's error log",
-};
+const GET_PAIRS: Readonly<Record<AbapGitGetAction, string>> =
+  FIELD_TEXTS.HandlerAbapGitGet.get_pairs;
 
 /** Each write as an action and object pair (owner). */
-const WRITE_PAIRS: Readonly<Record<AbapGitWriteAction, string>> = {
-  link: 'links a package to a remote repository',
-  unlink: 'unlinks a repository from its package',
-  pull: 'pulls a repository',
-  push: 'pushes a commit to a remote branch',
-  switch_branch: "switches a repository's branch",
-  branch_info: "reads a remote branch's information",
-};
+const WRITE_PAIRS: Readonly<Record<AbapGitWriteAction, string>> =
+  FIELD_TEXTS.HandlerAbapGit.write_pairs;
 
 /** `HandlerAbapGitGet`'s parts on `actions`: each read by its full tool's parts. */
 export function handlerAbapGitGetParts(

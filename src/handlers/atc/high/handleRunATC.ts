@@ -44,6 +44,36 @@ export type EveryClassIncludeKindListed = Holds<
   Covers<AtcClassIncludeKind, (typeof CLASS_INCLUDE_KINDS)[number]>
 >;
 
+/** The words of RunATC's fields: each tool family passes its own. */
+export interface RunAtcWords {
+  readonly atc_objects: string;
+  readonly atc_object_name: string;
+  readonly atc_object_type: string;
+  readonly atc_function_group: string;
+  readonly atc_include_kind: string;
+  readonly check_variant: string;
+  readonly max_findings: string;
+  readonly wait: string;
+}
+
+/** RunATC's own words. */
+const RUN_ATC_WORDS: RunAtcWords = {
+  atc_objects:
+    'The objects to check. One run may cover several; each needs a name and a type.',
+  atc_object_name: 'Object name.',
+  atc_object_type:
+    'Object type. "package" checks everything inside the package. An include is checked as the object that owns it. "function_include" needs function_group; "class_include" needs include_kind, with name the class.',
+  atc_function_group:
+    'For type "function_include" only: the function group the include belongs to. Refused on any other type.',
+  atc_include_kind:
+    'For type "class_include" only: which include of the class named by name. Refused on any other type.',
+  check_variant:
+    "ATC check variant. Omitted, the system's own default variant is used.",
+  max_findings:
+    "Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.",
+  wait: 'Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.',
+};
+
 /**
  * An ATC run is three calls, and the client says so.
  *
@@ -78,57 +108,39 @@ export const TOOL_DEFINITION = {
   })),
 } as const;
 
-/** RunATC's input on `variant`: its object types are the variant's. */
-function runAtcSchema(variant: ProjectionVariant) {
+/** RunATC's input on `variant`, in `words`: its object types are the variant's. */
+export function runAtcSchema(
+  variant: ProjectionVariant,
+  words: RunAtcWords = RUN_ATC_WORDS,
+) {
   return z.object({
     objects: z
       .array(
         z.object({
-          name: z.string().describe('Object name.'),
+          name: z.string().describe(words.atc_object_name),
           type: z
             .enum(ATC_OBJECT_TYPES[variant])
-            .describe(
-              'Object type. "package" checks everything inside the package. An include is checked as the object that owns it. "function_include" needs function_group; "class_include" needs include_kind, with name the class.',
-            ),
+            .describe(words.atc_object_type),
           function_group: z
             .string()
             .optional()
-            .describe(
-              'For type "function_include" only: the function group the include belongs to. Refused on any other type.',
-            ),
+            .describe(words.atc_function_group),
           include_kind: z
             .enum(CLASS_INCLUDE_KINDS)
             .optional()
-            .describe(
-              'For type "class_include" only: which include of the class named by name. Refused on any other type.',
-            ),
+            .describe(words.atc_include_kind),
         }),
       )
       .min(1)
-      .describe(
-        'The objects to check. One run may cover several; each needs a name and a type.',
-      ),
-    check_variant: z
-      .string()
-      .optional()
-      .describe(
-        "ATC check variant. Omitted, the system's own default variant is used.",
-      ),
+      .describe(words.atc_objects),
+    check_variant: z.string().optional().describe(words.check_variant),
     max_findings: z
       .number()
       .int()
       .min(1)
       .optional()
-      .describe(
-        "Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.",
-      ),
-    wait: z
-      .boolean()
-      .default(false)
-      .optional()
-      .describe(
-        'Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.',
-      ),
+      .describe(words.max_findings),
+    wait: z.boolean().default(false).optional().describe(words.wait),
   });
 }
 

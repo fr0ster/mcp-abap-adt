@@ -1,7 +1,7 @@
 import * as z from 'zod';
 import type { OutOfFlowContext } from '../../debugger/access';
 import {
-  BREAKPOINT_ITEM,
+  breakpointItem,
   breakpointsFromArgs,
   readXmlDocument,
 } from '../../debugger/index';
@@ -11,8 +11,13 @@ import {
   toolDescription,
 } from '../../description/index';
 import { listedValues } from '../../handlers/listedValues';
-import { DETAIL_SHAPE } from '../../strategies/detail';
+import { FIELD_TEXTS } from '../fieldTexts';
 import { either, listed } from '../memberTexts';
+import { COMPACT_DETAIL_SHAPE } from '../ownFields';
+
+/** One breakpoint, in compact's words. */
+const BREAKPOINT_ITEM = breakpointItem(FIELD_TEXTS.HandlerDebugBreakpoints);
+
 import {
   IDENTITY_PROPERTIES,
   identityOf,
@@ -39,15 +44,8 @@ export const BREAKPOINT_OPERATIONS = [...ABAP_OPERATIONS] as const;
 type BreakpointOperation = (typeof BREAKPOINT_OPERATIONS)[number];
 
 /** Each operation as an action and object pair (owner). */
-const PAIRS: { readonly [K in BreakpointOperation]: string } = {
-  setBreakpoints: 'sets the ABAP breakpoints of this debugging identity',
-  syncBreakpoints: 'syncs the ABAP or AMDP breakpoints',
-  listBreakpoints: 'lists the ABAP breakpoints placed',
-  deleteBreakpoint: 'deletes an ABAP breakpoint',
-  createWatchpoint: 'creates a watchpoint on a variable',
-  listWatchpoints: 'lists the watchpoints',
-  deleteWatchpoint: 'deletes a watchpoint',
-};
+const PAIRS: { readonly [K in BreakpointOperation]: string } =
+  FIELD_TEXTS.HandlerDebugBreakpoints.pairs;
 
 /** `HandlerDebugBreakpoints`' parts with `operations`: each by its function. */
 export function handlerDebugBreakpointsParts(
@@ -101,7 +99,7 @@ export function handlerDebugBreakpointsDefinition(
       ...(has('createWatchpoint') ? CREATE_WATCHPOINT_PROPERTIES : {}),
       ...(has('deleteWatchpoint') ? DELETE_WATCHPOINT_PROPERTIES : {}),
       ...IDENTITY_PROPERTIES,
-      ...DETAIL_SHAPE,
+      ...COMPACT_DETAIL_SHAPE,
     }),
   };
 }
@@ -111,51 +109,43 @@ const OWN_STATE_HANDLE = {
   state_handle: z
     .string()
     .optional()
-    .describe(
-      "The handle of this server's debug state; every operation takes it.",
-    ),
+    .describe(FIELD_TEXTS.HandlerDebugBreakpoints.state_handle),
 };
 
 const SYNC_PROPERTIES = {
   sync_scope: z
     .enum(['full', 'partial'])
     .optional()
-    .describe(
-      'abap syncBreakpoints: full replaces every breakpoint of the set; partial replaces those of the objects in sync_objects and takes line breakpoints.',
-    ),
+    .describe(FIELD_TEXTS.HandlerDebugBreakpoints.sync_scope),
   sync_objects: z
     .array(z.string())
     .optional()
-    .describe(
-      'abap syncBreakpoints with sync_scope partial: the ADT URIs of the objects whose breakpoints are replaced.',
-    ),
+    .describe(FIELD_TEXTS.HandlerDebugBreakpoints.sync_objects),
 };
 
 const DELETE_BREAKPOINT_PROPERTIES = {
   breakpoint_id: z
     .string()
     .optional()
-    .describe('abap deleteBreakpoint: the id SAP gave the breakpoint.'),
+    .describe(FIELD_TEXTS.HandlerDebugBreakpoints.breakpoint_id),
 };
 
 const CREATE_WATCHPOINT_PROPERTIES = {
   variable_name: z
     .string()
     .optional()
-    .describe('abap createWatchpoint: the variable watched.'),
+    .describe(FIELD_TEXTS.HandlerDebugBreakpoints.variable_name),
   condition: z
     .string()
     .optional()
-    .describe(
-      'abap createWatchpoint: the ABAP condition the watchpoint stops on.',
-    ),
+    .describe(FIELD_TEXTS.HandlerDebugBreakpoints.watchpoint_condition),
 };
 
 const DELETE_WATCHPOINT_PROPERTIES = {
   watchpoint_id: z
     .string()
     .optional()
-    .describe('abap deleteWatchpoint: the id SAP gave the watchpoint.'),
+    .describe(FIELD_TEXTS.HandlerDebugBreakpoints.watchpoint_id),
 };
 
 export const TOOL_DEFINITION = {
@@ -169,51 +159,39 @@ export const TOOL_DEFINITION = {
     ...KIND_PROPERTY,
     operation: z
       .enum(BREAKPOINT_OPERATIONS)
-      .describe(
-        'The one request: abap setBreakpoints, syncBreakpoints, listBreakpoints, deleteBreakpoint, createWatchpoint, listWatchpoints or deleteWatchpoint; amdp syncBreakpoints.',
-      ),
+      .describe(FIELD_TEXTS.HandlerDebugBreakpoints.operation),
     breakpoints: z
       .array(BREAKPOINT_ITEM)
       .optional()
-      .describe(
-        'setBreakpoints and syncBreakpoints: abap a line, an exception class, an ABAP statement or a message, a line breakpoint may carry a condition; amdp object_name (the class) and line of each, an empty list clears them.',
-      )
+      .describe(FIELD_TEXTS.HandlerDebugBreakpoints.breakpoints)
       .optional()
-      .describe(
-        'setBreakpoints and syncBreakpoints: abap a line, an exception class, an ABAP statement or a message, a line breakpoint may carry a condition; amdp object_name (the class) and line of each, an empty list clears them.',
-      ),
+      .describe(FIELD_TEXTS.HandlerDebugBreakpoints.breakpoints),
     sync_scope: z
       .enum(['full', 'partial'])
       .optional()
-      .describe(
-        'abap syncBreakpoints: full replaces every breakpoint of the set; partial replaces those of the objects in sync_objects and takes line breakpoints.',
-      ),
+      .describe(FIELD_TEXTS.HandlerDebugBreakpoints.sync_scope),
     sync_objects: z
       .array(z.string())
       .optional()
-      .describe(
-        'abap syncBreakpoints with sync_scope partial: the ADT URIs of the objects whose breakpoints are replaced.',
-      ),
+      .describe(FIELD_TEXTS.HandlerDebugBreakpoints.sync_objects),
     breakpoint_id: z
       .string()
       .optional()
-      .describe('abap deleteBreakpoint: the id SAP gave the breakpoint.'),
+      .describe(FIELD_TEXTS.HandlerDebugBreakpoints.breakpoint_id),
     variable_name: z
       .string()
       .optional()
-      .describe('abap createWatchpoint: the variable watched.'),
+      .describe(FIELD_TEXTS.HandlerDebugBreakpoints.variable_name),
     condition: z
       .string()
       .optional()
-      .describe(
-        'abap createWatchpoint: the ABAP condition the watchpoint stops on.',
-      ),
+      .describe(FIELD_TEXTS.HandlerDebugBreakpoints.watchpoint_condition),
     watchpoint_id: z
       .string()
       .optional()
-      .describe('abap deleteWatchpoint: the id SAP gave the watchpoint.'),
+      .describe(FIELD_TEXTS.HandlerDebugBreakpoints.watchpoint_id),
     ...IDENTITY_PROPERTIES,
-    ...DETAIL_SHAPE,
+    ...COMPACT_DETAIL_SHAPE,
   }),
 } as const;
 

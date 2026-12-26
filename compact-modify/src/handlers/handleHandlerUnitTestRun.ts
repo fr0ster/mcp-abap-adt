@@ -1,18 +1,16 @@
 import {
+  COMPACT_START_RUN_PARTS,
   compactUnitTestRunSchema,
   toolDescription,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
-import {
-  handleStartUnitTestRun,
-  START_RUN_PARTS,
-} from '@mcp-abap-adt/lib/handlers/write';
+import { handleStartUnitTestRun } from '@mcp-abap-adt/lib/handlers/write';
 import type * as z from 'zod';
 
 export const TOOL_DEFINITION = {
   name: 'HandlerUnitTestRun',
   available_in: ['onprem', 'cloud'] as const,
-  description: toolDescription(START_RUN_PARTS),
+  description: toolDescription(COMPACT_START_RUN_PARTS),
   inputSchema: compactUnitTestRunSchema,
 } as const;
 

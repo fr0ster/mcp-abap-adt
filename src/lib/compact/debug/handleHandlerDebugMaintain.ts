@@ -5,7 +5,6 @@ import {
   placeOf,
   readMemorySizes,
   readXmlDocument,
-  STATE_HANDLE_PROPERTY,
   terseFrames,
   terseMemorySizes,
   terseVariables,
@@ -16,9 +15,17 @@ import {
   toolDescription,
 } from '../../description/index';
 import { listedValues } from '../../handlers/listedValues';
-import { DETAIL_SHAPE } from '../../strategies/detail';
+import { FIELD_TEXTS } from '../fieldTexts';
 import { either, textsOf } from '../memberTexts';
+import { COMPACT_DETAIL_SHAPE } from '../ownFields';
 import { KIND_PROPERTY, needed, onceAnswer, refuseOperation } from './shared';
+
+/** The handle of the debug state, in compact's words. */
+const STATE_HANDLE_PROPERTY = {
+  state_handle: z
+    .string()
+    .describe(FIELD_TEXTS.HandlerDebugMaintain.state_handle),
+};
 
 const ABAP_OPERATIONS = [
   'getStack',
@@ -38,15 +45,8 @@ export const MAINTAIN_OPERATIONS = [
 type MaintainOperation = (typeof MAINTAIN_OPERATIONS)[number];
 
 /** Each operation as an action and object pair (owner). */
-const PAIRS: { readonly [K in MaintainOperation]: string } = {
-  getStack: "gets the debuggee's call stack",
-  getVariables: 'gets variables by name',
-  getChildVariables: "gets a variable's members",
-  getMemorySizes: "gets the debuggee's memory sizes",
-  createMemorySnapshot: 'creates a memory snapshot',
-  setVariableValue: "sets a variable's value",
-  getDataPreview: "gets an AMDP table variable's records",
-};
+const PAIRS: { readonly [K in MaintainOperation]: string } =
+  FIELD_TEXTS.HandlerDebugMaintain.pairs;
 
 /** `HandlerDebugMaintain`'s parts with `operations`: each by its function. */
 export function handlerDebugMaintainParts(
@@ -102,7 +102,7 @@ export function handlerDebugMaintainDefinition(
             names: z
               .array(z.string())
               .optional()
-              .describe('abap getVariables: the variables read.'),
+              .describe(FIELD_TEXTS.HandlerDebugMaintain.names),
           }
         : {}),
       ...(operations.includes('getChildVariables')
@@ -110,9 +110,7 @@ export function handlerDebugMaintainDefinition(
             parents: z
               .array(z.string())
               .optional()
-              .describe(
-                'abap getChildVariables: the ids whose members are read; @ROOT, the scopes, when omitted.',
-              ),
+              .describe(FIELD_TEXTS.HandlerDebugMaintain.parents),
           }
         : {}),
       ...(variableName.length > 0
@@ -128,11 +126,11 @@ export function handlerDebugMaintainDefinition(
             value: z
               .string()
               .optional()
-              .describe('abap setVariableValue: the new value.'),
+              .describe(FIELD_TEXTS.HandlerDebugMaintain.value),
           }
         : {}),
       ...(preview ? PREVIEW_PROPERTIES : {}),
-      ...DETAIL_SHAPE,
+      ...COMPACT_DETAIL_SHAPE,
     }),
   };
 }
@@ -141,21 +139,14 @@ const PREVIEW_PROPERTIES = {
   debuggee_id: z
     .string()
     .optional()
-    .describe('amdp getDataPreview: the debuggee id of the break event.'),
-  query: z
-    .string()
-    .optional()
-    .describe(
-      'amdp getDataPreview: a SELECT over the table variable; every column when omitted.',
-    ),
+    .describe(FIELD_TEXTS.HandlerDebugMaintain.debuggee_id),
+  query: z.string().optional().describe(FIELD_TEXTS.HandlerDebugMaintain.query),
   row_number: z
     .number()
     .int()
     .min(1)
     .optional()
-    .describe(
-      'amdp getDataPreview: how many rows SAP answers, at least 1; SAP requires it.',
-    ),
+    .describe(FIELD_TEXTS.HandlerDebugMaintain.row_number),
 };
 
 export const TOOL_DEFINITION = {
@@ -166,30 +157,26 @@ export const TOOL_DEFINITION = {
     ...STATE_HANDLE_PROPERTY,
     ...KIND_PROPERTY,
     operation: listedValues(MAINTAIN_OPERATIONS).describe(
-      'What the call does: abap getStack (the stack), getVariables (variables by name), getChildVariables (child variables), getMemorySizes (memory sizes), createMemorySnapshot (a snapshot) or setVariableValue (set a value); amdp getDataPreview (the data preview of a table variable).',
+      FIELD_TEXTS.HandlerDebugMaintain.operation,
     ),
     names: z
       .array(z.string())
       .optional()
-      .describe('abap getVariables: the variables read.'),
+      .describe(FIELD_TEXTS.HandlerDebugMaintain.names),
     parents: z
       .array(z.string())
       .optional()
-      .describe(
-        'abap getChildVariables: the ids whose members are read; @ROOT, the scopes, when omitted.',
-      ),
+      .describe(FIELD_TEXTS.HandlerDebugMaintain.parents),
     variable_name: z
       .string()
       .optional()
-      .describe(
-        'abap setVariableValue: the variable set. amdp getDataPreview: the table variable read.',
-      ),
+      .describe(FIELD_TEXTS.HandlerDebugMaintain.variable_name),
     value: z
       .string()
       .optional()
-      .describe('abap setVariableValue: the new value.'),
+      .describe(FIELD_TEXTS.HandlerDebugMaintain.value),
     ...PREVIEW_PROPERTIES,
-    ...DETAIL_SHAPE,
+    ...COMPACT_DETAIL_SHAPE,
   }),
 } as const;
 

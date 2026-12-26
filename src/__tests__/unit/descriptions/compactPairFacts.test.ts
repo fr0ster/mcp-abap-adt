@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type * as z from 'zod';
 import { TOOL_DEFINITION as GetObjectDraft } from '../../../handlers/common/readonly/handleGetObjectDraft';
 import { TOOL_DEFINITION as GetFunctionInclude } from '../../../handlers/function_include/readonly/handleGetFunctionInclude';
 import { TOOL_DEFINITION as GetInclude } from '../../../handlers/include/readonly/handleGetInclude';
@@ -27,20 +28,51 @@ import {
 import { withTypeCodes } from '../../../lib/description/purpose';
 import { listedJson } from '../../helpers/listedJson';
 
+/** `tool`'s object_type words where it offers `members`. */
+function typeWordsOf(
+  tool:
+    | 'HandlerDelete'
+    | 'HandlerDeletionCheck'
+    | 'HandlerGet'
+    | 'HandlerUpdate',
+  members: readonly string[],
+): string {
+  const narrowing = NARROWINGS.get(tool);
+  assert.ok(narrowing !== undefined, tool);
+  return objectTypeWordsOf(narrowing.definition('onprem', members, undefined));
+}
+
+/** The object_type words of a listed definition. */
+function objectTypeWordsOf(definition: {
+  readonly inputSchema: z.ZodType;
+}): string {
+  const field = listedJson(definition.inputSchema).properties?.object_type;
+  assert.ok(field !== undefined && typeof field !== 'boolean');
+  return field.description ?? '';
+}
+
 const DRAFT_PAIR =
   'reads whether a repository object holds an unactivated change, and whose';
 
 describe('the compact pairs say what each route does', () => {
-  it('CDS_UNIT_TEST is deleted, and checked for deletion, as the global test class of a CDS view', () => {
+  it('CDS_UNIT_TEST is deleted, and checked for deletion, as the global test class of a CDS view: its object_type words say so', () => {
+    for (const [tool, words] of [
+      ['HandlerDelete', "deletes the CDS view's global test class whole"],
+      ['HandlerDeletionCheck', "checks the CDS view's global test class"],
+    ] as const) {
+      const text = typeWordsOf(tool, ['CDS_UNIT_TEST']);
+      assert.ok(text.includes(`CDS_UNIT_TEST ${words}`), text);
+      // Said only where the member is offered.
+      assert.equal(
+        typeWordsOf(tool, ['CLASS']).includes('CDS_UNIT_TEST'),
+        false,
+      );
+    }
     for (const variant of ['onprem', 'cloud'] as const) {
       for (const text of [
         compactDeleteDescription(variant),
         compactDeletionCheckDescription(variant),
       ]) {
-        assert.ok(
-          text.includes('the global test class (CLAS) of a CDS view (DDLS)'),
-          text,
-        );
         assert.equal(text.includes('unit tests of a CDS view'), false, text);
       }
     }
@@ -89,30 +121,35 @@ describe('the compact pairs say what each route does', () => {
     );
   });
 
-  it('HandlerGet reads the binding definition of a service binding, not its source code', () => {
+  it('HandlerGet reads the binding definition of a service binding, not its source code: its object_type words say so', () => {
+    const text = typeWordsOf('HandlerGet', ['SERVICE_BINDING']);
+    assert.ok(
+      text.includes(
+        'SERVICE_BINDING reads the binding definition, metadata and URLs, not source code.',
+      ),
+      text,
+    );
     for (const variant of ['onprem', 'cloud'] as const) {
-      const text = compactGetDescription(variant);
-      assert.ok(
-        text.includes(
-          'reads the binding definition, metadata and URLs of a service binding (SRVB)',
-        ),
-        text,
-      );
       assert.equal(
-        text.includes('reads the source code of a service binding'),
+        compactGetDescription(variant).includes(
+          'reads the source code of a service binding',
+        ),
         false,
       );
     }
   });
 
-  it('HandlerUpdate publishes or unpublishes a service binding', () => {
+  it('HandlerUpdate publishes or unpublishes a service binding: its object_type words say so', () => {
+    const text = typeWordsOf('HandlerUpdate', ['SERVICE_BINDING']);
+    assert.ok(
+      text.includes('SERVICE_BINDING publishes or unpublishes the binding.'),
+      text,
+    );
     for (const variant of ['onprem', 'cloud'] as const) {
-      const text = compactUpdateDescription(variant);
-      assert.ok(
-        text.includes('publishes or unpublishes a service binding (SRVB)'),
-        text,
+      assert.equal(
+        compactUpdateDescription(variant).includes('updates a service binding'),
+        false,
       );
-      assert.equal(text.includes('updates a service binding'), false);
     }
   });
 
@@ -146,38 +183,31 @@ describe('the outline words name the structure each read gives', () => {
   const outlines = [
     [
       'CLASS',
-      'reads the structure of a class: its interfaces, attributes, methods, events, types, macros and local classes',
+      'CLASS: its structure (interfaces, attributes, methods, events, types, macros, local classes)',
     ],
     [
       'INTERFACE',
-      'reads the structure of an interface: its types, attributes, methods and events',
+      'INTERFACE: its structure (types, attributes, methods, events)',
     ],
     [
       'PROGRAM',
-      'reads the structure of a program: its includes, data, types, forms, events, local classes, macros and screens',
+      'PROGRAM: its structure (includes, data, types, forms, events, local classes, macros, screens)',
     ],
     [
       'INCLUDE',
-      'reads the structure of the program or function group an include belongs to',
+      'INCLUDE: the structure of the program or function group it belongs to',
     ],
     [
       'FUNCTION_GROUP',
-      'reads the structure of a function group: its function modules, includes, data, forms, dialog modules and screens',
+      'FUNCTION_GROUP: its structure (function modules, includes, data, forms, dialog modules, screens)',
     ],
   ] as const;
 
   for (const [type, words] of outlines) {
     it(`HandlerGetPartial ${type}: ${words}`, () => {
-      // The assembled text carries type codes after the words they name.
-      const text = handlerGetPartialDefinitionFor([type]).description.replace(
-        / \([A-Z/]+\)/g,
-        '',
-      );
-      // The description opens the first pair with a capital.
-      assert.ok(
-        text.includes(words.replace(/^r/, 'R')) || text.includes(words),
-        text,
-      );
+      // The object_type words of the type, where the type is offered.
+      const text = objectTypeWordsOf(handlerGetPartialDefinitionFor([type]));
+      assert.ok(text.includes(words), text);
       assert.equal(text.includes('reads the outline of'), false, text);
     });
   }
@@ -198,12 +228,9 @@ describe('the outline words name the structure each read gives', () => {
 });
 
 describe('"structure of" is the structure of another thing, not a DDIC structure', () => {
-  it('HandlerGetPartial reads "the structure of a class (CLAS)": no TABL', () => {
+  it('HandlerGetPartial reads "the structure of a source object": no TABL', () => {
     const text = handlerGetPartialDefinitionFor(['CLASS']).description;
-    assert.ok(
-      text.includes('Reads the structure of a class (CLAS): its interfaces'),
-      text,
-    );
+    assert.ok(text.includes('Reads the structure of a source object'), text);
     assert.equal(text.includes('(TABL)'), false, text);
   });
 

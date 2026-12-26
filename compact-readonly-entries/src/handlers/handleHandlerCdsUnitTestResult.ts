@@ -1,18 +1,16 @@
 import {
+  COMPACT_RESULT_ONCE_PARTS,
   compactCdsUnitTestResultSchema,
   toolDescription,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
-import {
-  handleGetCdsUnitTestResultOnce,
-  RESULT_ONCE_PARTS,
-} from '@mcp-abap-adt/lib/handlers/read';
+import { handleGetCdsUnitTestResultOnce } from '@mcp-abap-adt/lib/handlers/read';
 import type * as z from 'zod';
 
 export const TOOL_DEFINITION = {
   name: 'HandlerCdsUnitTestResult',
   available_in: ['onprem', 'cloud'] as const,
-  description: toolDescription(RESULT_ONCE_PARTS.cds),
+  description: toolDescription(COMPACT_RESULT_ONCE_PARTS.cds),
   inputSchema: compactCdsUnitTestResultSchema,
 } as const;
 

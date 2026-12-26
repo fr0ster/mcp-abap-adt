@@ -242,17 +242,6 @@ const formsOf = (
   fields: ToolFields | undefined,
 ): string => entries.map((entry) => entryWords(entry, fields)).join('; or ');
 
-/** `description` with `tool`'s batch sentence appended. */
-export function withBatchSentence(
-  description: string,
-  tool: string,
-  fields?: ToolFields,
-): string {
-  const sentence = batchSentence(tool, fields);
-  const trimmed = description.trimEnd();
-  return trimmed.length === 0 ? sentence : `${trimmed} ${sentence}`;
-}
-
 /**
  * The sentence of a core tool every call of which an envelope records
  * (spec §5.1): with `envelope_handle`, the call is recorded, not sent.

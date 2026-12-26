@@ -1,5 +1,6 @@
 import {
   compactProfileViewSchema,
+  FIELD_TEXTS,
   longRunning,
   pairsPurpose,
   toolDescription,
@@ -17,8 +18,8 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: pairsPurpose([
-      'reads a profiler trace view',
-      'analyzes a profiler trace view',
+      FIELD_TEXTS.HandlerProfileView.pairs.read,
+      FIELD_TEXTS.HandlerProfileView.pairs.analyze,
     ]),
     notes: [longRunning],
   }),

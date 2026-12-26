@@ -25,130 +25,16 @@ import {
   toolDescription,
   underLock,
   unlockUnderLock,
-  withArticle,
 } from '../description/index';
-import { codedPairsPurpose, withTypeCodes } from '../description/purpose';
+import { purpose } from '../description/purpose';
 import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
-import {
-  type CompactObjectType,
-  isMessageClassType,
-} from './compactObjectTypes';
+import { isMessageClassType } from './compactObjectTypes';
 import { LOCK_ACTIONS } from './compactSchemas';
-import { either, leftOf } from './memberTexts';
+import { FIELD_TEXTS, PURPOSE_TEXTS, ROUTED_PURPOSE_TEXTS } from './fieldTexts';
 import { isEnhancementHost } from './readParts';
 
 /** Each member as the description names it, with the arguments it takes. */
 type Tokens<M extends string> = { readonly [K in M]: string };
-
-/** Each object type in words, as a purpose names it. */
-const TYPE_WORDS: { readonly [K in CompactObjectType]: string } = {
-  PACKAGE: 'package',
-  DOMAIN: 'domain',
-  DATA_ELEMENT: 'data element',
-  TRANSPORT: 'transport',
-  TABLE: 'table',
-  STRUCTURE: 'structure',
-  TABLE_TYPE: 'table type',
-  DDL: 'CDS view',
-  SERVICE_DEFINITION: 'service definition',
-  SERVICE_BINDING: 'service binding',
-  CLASS: 'class',
-  UNIT_TEST: 'the unit tests of a class',
-  CDS_UNIT_TEST: 'the unit tests of a CDS view',
-  LOCAL_TEST_CLASS: 'the local test classes of a class',
-  LOCAL_TYPES: 'the local types of a class',
-  LOCAL_DEFINITIONS: 'the local definitions of a class',
-  LOCAL_MACROS: 'the local macros of a class',
-  PROGRAM: 'program',
-  INCLUDE: 'include',
-  TYPE_GROUP: 'type group',
-  ADOBE_FORM: 'Adobe form',
-  INTERFACE: 'interface',
-  FUNCTION_GROUP: 'function group',
-  FUNCTION_MODULE: 'function module',
-  FUNCTION_INCLUDE: 'include of a function group',
-  BEHAVIOR_DEFINITION: 'behavior definition',
-  BEHAVIOR_IMPLEMENTATION: 'behavior implementation',
-  METADATA_EXTENSION: 'metadata extension',
-  MESSAGE_CLASS: 'message class',
-  MESSAGE_CLASS_MESSAGE: 'message of a message class',
-  RUNTIME_PROFILE: 'profiler trace',
-  RUNTIME_DUMP: 'short dump',
-  PROGRAM_TEXT_ELEMENTS: 'the text elements of a program',
-  FUNCTION_GROUP_TEXT_ELEMENTS: 'the text elements of a function group',
-  CLASS_TEXT_ELEMENTS: 'the text elements of a class',
-  TABLE_SETTINGS: 'the technical settings of a table',
-  ENHANCEMENT_IMPLEMENTATION: 'enhancement implementation',
-  ENHANCEMENT_SPOT: 'enhancement spot',
-  FORM: 'SAPscript form',
-  STYLE: 'SAPscript style',
-  STANDARD_TEXT: 'standard text',
-  LONG_TEXT: 'long text',
-  APPLICATION_LOG: 'application log',
-  PROGRAM_VARIANT: 'program variant',
-};
-
-/** A pair whose objects carry their type codes already. */
-interface CodedPair {
-  readonly coded: string;
-}
-
-/** The purpose of `pairs`: each plain pair coded as a whole, a coded one as it is. */
-function purposeOf(pairs: ReadonlyArray<string | CodedPair>, after = '.') {
-  return codedPairsPurpose(
-    pairs.map((pair) =>
-      typeof pair === 'string' ? withTypeCodes(pair) : pair.coded,
-    ),
-    after,
-  );
-}
-
-/**
- * An object type in words with its article and its type code, coded alone:
- * in a list of several, a later noun would otherwise take the code of a
- * word an earlier one holds (`a message of a message class`), and an
- * include the code of a function group named after it (`withTypeCodes`).
- */
-function codedObject(word: string): string {
-  return withTypeCodes(withArticle(word));
-}
-
-/**
- * One pair for every object type: `verb` once, then each type in words, with
- * its article, as alternatives (`creates a class, a program or an include`);
- * none when no type is left. `own` replaces a member's words.
- */
-function pairsOf(
-  verb: string,
-  members: readonly CompactObjectType[],
-  own: Partial<Record<CompactObjectType, string>> = {},
-  after = '',
-): CodedPair[] {
-  const words = typeWords(members, own);
-  return words.length === 0
-    ? []
-    : [{ coded: `${verb} ${either(words.map(codedObject))}${after}` }];
-}
-
-/** The object types `members` names, in words, each once; `own` replaces a member's words. */
-function typeWords(
-  members: readonly CompactObjectType[],
-  own: Partial<Record<CompactObjectType, string>> = {},
-): string[] {
-  return [
-    ...new Set(members.map((member) => own[member] ?? TYPE_WORDS[member])),
-  ];
-}
-
-/**
- * The members a deletion removes as another object than the type words
- * say: CDS_UNIT_TEST is the CDS view's global test class, deleted whole
- * (`deletionTargets.ts`).
- */
-const DELETION_WORDS: Partial<Record<CompactObjectType, string>> = {
-  CDS_UNIT_TEST: 'the global test class (CLAS) of a CDS view',
-  MESSAGE_CLASS: 'message class with all its messages',
-};
 
 type CreateMember = (typeof COMPACT_CREATE.onprem)[number];
 
@@ -193,10 +79,10 @@ export function createToken(member: CreateMember): string {
 /** HandlerCreate's parts on `variant`, naming `members` (default: all the variant's). */
 export function compactCreateParts(
   variant: ProjectionVariant,
-  members: readonly CreateMember[] = COMPACT_CREATE[variant],
+  _members: readonly CreateMember[] = COMPACT_CREATE[variant],
 ): DescriptionParts {
   return {
-    purpose: purposeOf(pairsOf('creates', members)),
+    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerCreate),
   };
 }
 
@@ -264,122 +150,6 @@ export function readToken(member: ReadMember): string {
   return READ_TOKENS[member];
 }
 
-/** The members whose word names a part of an object: read as it is, not by its source. */
-const PART_WORDS: readonly ReadMember[] = [
-  'LOCAL_TEST_CLASS',
-  'LOCAL_TYPES',
-  'LOCAL_DEFINITIONS',
-  'LOCAL_MACROS',
-  'TABLE_SETTINGS',
-  'PROGRAM_TEXT_ELEMENTS',
-  'FUNCTION_GROUP_TEXT_ELEMENTS',
-  'CLASS_TEXT_ELEMENTS',
-];
-
-/** The members whose one part is their metadata. */
-const METADATA_ONLY: readonly ReadMember[] = [
-  'DOMAIN',
-  'DATA_ELEMENT',
-  'FUNCTION_GROUP',
-  'TABLE_TYPE',
-  'MESSAGE_CLASS',
-  'MESSAGE_CLASS_MESSAGE',
-];
-
-/**
- * What HandlerGet reads of `member`: the parts of its object, in words
- * (`source code and metadata`), or a pair of its own.
- */
-type ReadWords = { readonly parts: string } | { readonly pair: string };
-
-function readWords(member: ReadMember): ReadWords {
-  switch (member) {
-    case 'PACKAGE':
-      return { parts: 'metadata and contents' };
-    case 'TABLE':
-    case 'STRUCTURE':
-      // part fields: every component, includes and appends resolved.
-      return { parts: 'source code, metadata and components' };
-    case 'TRANSPORT':
-      return { parts: 'objects and header' };
-    case 'SERVICE_BINDING':
-      // Its source part is the binding definition (GetServiceBinding).
-      return { parts: 'binding definition, metadata and URLs' };
-    case 'UNIT_TEST':
-      return { pair: "reads an ABAP Unit run's result" };
-    case 'CDS_UNIT_TEST':
-      return { pair: "reads a CDS unit test run's result" };
-    case 'ENHANCEMENT_IMPLEMENTATION':
-      // A source code plug-in has both, a BAdI implementation metadata alone.
-      return { parts: 'source code and metadata' };
-    case 'ENHANCEMENT_SPOT':
-      return { parts: 'metadata' };
-    case 'FORM':
-    case 'STYLE':
-    case 'STANDARD_TEXT':
-      // Its header and lines, as GetLongText answers them.
-      return { parts: 'texts' };
-    case 'LONG_TEXT':
-      return { pair: 'reads the long texts of any other text object' };
-    case 'APPLICATION_LOG':
-      // Its header and messages, as GetApplicationLog answers them.
-      return { pair: 'reads application logs with their messages' };
-    case 'PROGRAM_VARIANT':
-      // Its header and values, as GetProgramVariant answers them.
-      return { pair: "reads a program's variants with their values" };
-    case 'PROGRAM_TEXT_ELEMENTS':
-      return {
-        pair: 'reads the text elements of a program in its original language',
-      };
-    default:
-      // Its word names the part already (`the local types of a class`).
-      if (PART_WORDS.includes(member)) return { parts: '' };
-      if (METADATA_ONLY.includes(member)) return { parts: 'metadata' };
-      return { parts: 'source code and metadata' };
-  }
-}
-
-/**
- * What HandlerGet reads of `members`: one pair per set of parts, naming every
- * object type that has them, at the place of the first; the members whose
- * word names a part of an object (`the local types of a class`) in one pair;
- * a member with a pair of its own in its place.
- */
-function readPairs(members: readonly ReadMember[]): Array<string | CodedPair> {
-  const groups = new Map<string, string[]>();
-  const order: ReadWords[] = [];
-  for (const member of members) {
-    const words = readWords(member);
-    if ('pair' in words) {
-      order.push(words);
-      continue;
-    }
-    const group = groups.get(words.parts);
-    const word = codedObject(TYPE_WORDS[member]);
-    if (group === undefined) {
-      groups.set(words.parts, [word]);
-      order.push(words);
-    } else if (!group.includes(word)) {
-      group.push(word);
-    }
-  }
-  return order.map((entry) => {
-    if ('pair' in entry) return entry.pair;
-    const objects = either(groups.get(entry.parts) ?? []);
-    return {
-      coded:
-        entry.parts === ''
-          ? `reads ${objects}`
-          : `reads the ${entry.parts} of ${objects}`,
-    };
-  });
-}
-
-/** The members left on `variant`. */
-function left(variant: ProjectionVariant, members: readonly ReadMember[]) {
-  return leftOf(COMPACT_READ[variant], members);
-}
-
 /** HandlerGet's parts on `variant`: one pair per object type and part it reads. */
 export function compactGetParts(
   variant: ProjectionVariant,
@@ -391,34 +161,28 @@ export function compactGetParts(
 ): DescriptionParts {
   return {
     tag: 'read-only',
-    purpose: purposeOf([
-      ...readPairs(members),
-      ...pairsOf(
-        'reads the active enhancement bindings of',
-        members.filter(isEnhancementHost),
-      ),
-      ...(variant === 'onprem' && left(variant, members).has('INCLUDE')
-        ? ['reads the main programs of an include']
+    purpose: pairsPurpose([
+      ...(members.length === 0 ? [] : [ROUTED_PURPOSE_TEXTS.HandlerGet]),
+      ...(members.some(isEnhancementHost)
+        ? [ROUTED_PURPOSE_TEXTS.HandlerGetBindings]
         : []),
       // The draft part, served while a type it reads is left.
       ...(HANDLER_GET_DRAFT_TYPES[variant].some((type) =>
         members.some((member) => member === type),
       )
-        ? [
-            'reads whether a repository object holds an unactivated change, and whose',
-          ]
+        ? [ROUTED_PURPOSE_TEXTS.HandlerGetDraft]
         : []),
       ...(parts.coded
         ? [
-            "reads a repository object's structure",
-            'reads a repository browser node',
+            ROUTED_PURPOSE_TEXTS.HandlerGetStructure,
+            ROUTED_PURPOSE_TEXTS.HandlerGetNode,
           ]
         : []),
       ...(parts.unnamed
         ? [
-            'reads virtual folders',
-            "reads an activation run's status",
-            "reads an activation run's results",
+            ROUTED_PURPOSE_TEXTS.HandlerGetFolders,
+            ROUTED_PURPOSE_TEXTS.HandlerGetActivationStatus,
+            ROUTED_PURPOSE_TEXTS.HandlerGetActivationResults,
           ]
         : []),
     ]),
@@ -498,35 +262,14 @@ export function updateToken(member: UpdateMember): string {
   return UPDATE_TOKENS[member];
 }
 
-/** The HandlerUpdate members whose write is not an update of the object: each with its own pair. */
-const UPDATE_SPECIALS: Partial<Record<UpdateMember, string | CodedPair>> = {
-  SERVICE_BINDING: 'publishes or unpublishes a service binding',
-  MESSAGE_CLASS:
-    'updates the description of a message class under a lock of its own',
-  // Coded as written: a second "message class" would take the code of a class.
-  MESSAGE_CLASS_MESSAGE: {
-    coded:
-      'updates a message of a message class (MSAG) under locks of its own, creating it when the message class lacks it',
-  },
-};
-
 /** HandlerUpdate's parts on `variant`, naming `members` (default: all the variant's). */
 export function compactUpdateParts(
   variant: ProjectionVariant,
   members: readonly UpdateMember[] = COMPACT_UPDATE[variant],
 ): DescriptionParts {
   return {
-    // A service binding's write is its publication request.
-    purpose: purposeOf([
-      ...pairsOf(
-        'updates',
-        members.filter((member) => !(member in UPDATE_SPECIALS)),
-      ),
-      ...members.flatMap((member) => {
-        const special = UPDATE_SPECIALS[member];
-        return special === undefined ? [] : [special];
-      }),
-    ]),
+    // A member whose write is not an update says so in its object_type words.
+    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerUpdate),
     notes: members.some((member) => !isMessageClassType(member))
       ? [underLock]
       : [],
@@ -591,10 +334,10 @@ export function deleteToken(member: DeleteMember): string {
 /** HandlerDelete's parts on `variant`, naming `members` (default: all the variant's). */
 export function compactDeleteParts(
   variant: ProjectionVariant,
-  members: readonly DeleteMember[] = COMPACT_DELETE[variant],
+  _members: readonly DeleteMember[] = COMPACT_DELETE[variant],
 ): DescriptionParts {
   return {
-    purpose: purposeOf(pairsOf('deletes', members, DELETION_WORDS)),
+    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerDelete),
     notes: [underLock],
   };
 }
@@ -637,7 +380,7 @@ type LockAction = (typeof LOCK_ACTIONS)[number];
  */
 export function compactLockParts(
   variant: ProjectionVariant,
-  members: readonly LockMember[] = COMPACT_LOCK[variant],
+  _members: readonly LockMember[] = COMPACT_LOCK[variant],
   actions: readonly LockAction[] = LOCK_ACTIONS,
 ): DescriptionParts {
   const locks = actions.includes('lock');
@@ -645,7 +388,9 @@ export function compactLockParts(
   const verb =
     locks && unlocks ? 'locks or unlocks' : locks ? 'locks' : 'unlocks';
   return {
-    purpose: purposeOf(pairsOf(verb, members), ' for editing.'),
+    purpose: purpose(
+      `${verb.charAt(0).toUpperCase()}${verb.slice(1)} ${ROUTED_PURPOSE_TEXTS.HandlerLock}.`,
+    ),
     notes: [
       ...(locks ? [lockAnswersStateHandle] : []),
       ...(unlocks ? [unlockUnderLock] : []),
@@ -692,19 +437,11 @@ export function validateToken(member: ValidateMember): string {
 /** HandlerValidate's parts on `variant`, naming `members` (default: all the variant's). */
 export function compactValidateParts(
   variant: ProjectionVariant,
-  members: readonly ValidateMember[] = COMPACT_VALIDATE[variant],
+  _members: readonly ValidateMember[] = COMPACT_VALIDATE[variant],
 ): DescriptionParts {
   return {
     tag: 'read-only',
-    purpose: purposeOf(
-      typeWords(members).length === 0
-        ? []
-        : [
-            {
-              coded: `validates the name of a new ${either(typeWords(members).map(withTypeCodes))}`,
-            },
-          ],
-    ),
+    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerValidate),
   };
 }
 
@@ -733,11 +470,11 @@ export function checkToken(member: CheckMember): string {
 /** HandlerCheckRun's parts on `variant`, naming `members` (default: all the variant's). */
 export function compactCheckRunParts(
   variant: ProjectionVariant,
-  members: readonly CheckMember[] = COMPACT_CHECK[variant],
+  _members: readonly CheckMember[] = COMPACT_CHECK[variant],
 ): DescriptionParts {
   return {
     tag: 'read-only',
-    purpose: purposeOf(pairsOf('checks the syntax of', members)),
+    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerCheckRun),
   };
 }
 
@@ -763,13 +500,11 @@ export function deletionCheckToken(member: DeletionCheckMember): string {
 /** HandlerDeletionCheck's parts on `variant`, naming `given` (default: all the variant's). */
 export function compactDeletionCheckParts(
   variant: ProjectionVariant,
-  given: readonly DeletionCheckMember[] = COMPACT_DELETION_CHECK[variant],
+  _given: readonly DeletionCheckMember[] = COMPACT_DELETION_CHECK[variant],
 ): DescriptionParts {
   return {
     tag: 'read-only',
-    purpose: purposeOf(
-      pairsOf('checks whether', given, DELETION_WORDS, ' can be deleted'),
-    ),
+    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerDeletionCheck),
   };
 }
 
@@ -797,14 +532,10 @@ export function activateToken(member: ActivateMember): string {
 /** HandlerActivate's parts on `variant`, naming `members` (default: all the variant's). */
 export function compactActivateParts(
   variant: ProjectionVariant,
-  members: readonly ActivateMember[] = COMPACT_ACTIVATE[variant],
+  _members: readonly ActivateMember[] = COMPACT_ACTIVATE[variant],
 ): DescriptionParts {
   return {
-    purpose: purposeOf([
-      ...pairsOf('activates', members),
-      'activates another object by its ADT type',
-      'activates several objects together',
-    ]),
+    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerActivate),
   };
 }
 
@@ -826,7 +557,9 @@ export function compactProfileRunParts(
   return {
     purpose: pairsPurpose(
       members.map((member) =>
-        member === 'CLASS' ? 'runs an ABAP class' : 'runs an ABAP report',
+        member === 'CLASS'
+          ? FIELD_TEXTS.HandlerProfileRun.pairs.class
+          : FIELD_TEXTS.HandlerProfileRun.pairs.program,
       ),
     ),
   };
@@ -885,3 +618,20 @@ export function memberTokens(
   };
   return `object_type required: ${tokens[tool]().join(', ')}.`;
 }
+
+/** HandlerUnitTestResult's and HandlerCdsUnitTestResult's parts, in compact's words. */
+export const COMPACT_RESULT_ONCE_PARTS = {
+  abap: {
+    tag: 'read-only',
+    purpose: purpose(PURPOSE_TEXTS.HandlerUnitTestResult),
+  },
+  cds: {
+    tag: 'read-only',
+    purpose: purpose(PURPOSE_TEXTS.HandlerCdsUnitTestResult),
+  },
+} as const satisfies Readonly<Record<string, DescriptionParts>>;
+
+/** HandlerUnitTestRun's parts, in compact's words. */
+export const COMPACT_START_RUN_PARTS: DescriptionParts = {
+  purpose: purpose(PURPOSE_TEXTS.HandlerUnitTestRun),
+};

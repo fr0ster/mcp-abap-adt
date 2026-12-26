@@ -1,5 +1,7 @@
 # Compact in 14 domain tools — design (26.6.0)
 
+
+> Naming (owner 2026-12-26): the read group is `HandlerRead` (until now `HandlerGet` in this text) and the write group `HandlerWrite` (until now `HandlerWrite`). Wave 2 builds them under the new names; where this document says `HandlerGet` as a *group* or `HandlerWrite`, read `HandlerRead` / `HandlerWrite`. Today's compact tool `HandlerGet` is one of HandlerRead's sources.
 Status: draft for the owner. Source: the analyst's report `agent-compact14/report.md` (cited "R§n") and the
 owner's decisions of 2026-12-25, which are binding. Worktree read: `.worktrees/bf-compact` (HEAD 5999f586f plus
 the staged trims).
@@ -14,7 +16,7 @@ object types and parts) instead of adding tools. Core is not touched.
 
 ## 2. Goals
 
-- G1. Compact serves only these 14 tools: `HandlerGet`, `HandlerObject`, `HandlerSearch`, `HandlerGetData`,
+- G1. Compact serves only these 14 tools: `HandlerGet`, `HandlerWrite`, `HandlerSearch`, `HandlerGetData`,
   `HandlerFeed`, `HandlerTest`, `HandlerProfile`, `HandlerDebug`, `HandlerTransport`, `HandlerAbapGit`,
   `HandlerScript`, `HandlerSession`, `HandlerHelp` and `HandlerBatch`. This holds for every profile, set
   (ro/rw), system kind and transport.
@@ -63,7 +65,7 @@ object types and parts) instead of adding tools. Core is not touched.
 
 - D1. The 14 groups and their scope:
   - `HandlerGet`: reads.
-  - `HandlerObject`: create, update, delete, delete_check, lock/unlock, validate, activate, plus the
+  - `HandlerWrite`: create, update, delete, delete_check, lock/unlock, validate, activate, plus the
     activation reads.
   - `HandlerSearch`: object and source search, where-used, package, keyword documentation, virtual folders,
     the repository object list.
@@ -83,7 +85,7 @@ object types and parts) instead of adding tools. Core is not touched.
 - D3. Every duplicate in R§2 is removed. One route remains for each operation.
 - D4. A compact profile narrows actions, types and parts only. A group appears when the profile opens one of
   its actions. Compact profiles have their own declared table and are no longer copied from core's use-case
-  tool lists. Under `ro`, an action is served unless it changes a repository object: HandlerObject serves its
+  tool lists. Under `ro`, an action is served unless it changes a repository object: HandlerWrite serves its
   reads (validate, delete_check, binding_types, activation_status, activation_results) and none of its writes
   (owner 2026-12-26; shared contract SC14).
   A field only a closed part uses is left out of the narrowed definition, as for closed actions and types
@@ -91,11 +93,11 @@ object types and parts) instead of adding tools. Core is not touched.
   A profile name means the same in both families: core's and compact's profile of one name serve the same
   objects and the same actions, carried by different tools (owner 2026-12-26). A test proves the sets equal.
 - D5. Naming of the object:
-  - `HandlerObject` takes `object_name`.
+  - `HandlerWrite` takes `object_name`.
   - `HandlerGet` takes `object_type` + `object_name` too (owner 2026-12-25); per-type name fields go. The holder of a nested object is `parent_name` in every group, and the name per type is the shared contract's table (§12, SC2–SC3); the library scripts and bench calls move in T16.
   - The `LOCAL_*` and `UNIT_TEST` types are dropped in compact. The scripts that use them move to CLASS +
     `include`.
-- D6. `delete_check` is an action of `HandlerObject`.
+- D6. `delete_check` is an action of `HandlerWrite`.
 - D7. Grants have two axes: `Tool.action.TYPE` for action groups and `Tool.TYPE.part` for `HandlerGet`.
 - D8. `readOnlyHint` is an optional flag on a definition, and no core definition gains it.
 - D9. The `HandlerScript` action `run` always answers a list.
@@ -136,22 +138,22 @@ narrowing sets the flag on the narrowed definition it registers.
 | HandlerGet | TRANSPORT (one request) | HandlerGet.TRANSPORT (=) | `HandlerGet.TRANSPORT` |
 | HandlerGet | part `node_structure` | **removed** (dup R§2.3) → HandlerSearch.object_list | — |
 | HandlerGet | part `virtual_folders` | HandlerSearch.browse | `HandlerSearch.browse` |
-| HandlerGet | parts `activation_status`, `activation_results` | HandlerObject.activation_status / activation_results | `HandlerObject.activation_status` |
+| HandlerGet | parts `activation_status`, `activation_results` | HandlerWrite.activation_status / activation_results | `HandlerWrite.activation_status` |
 | HandlerGet | types `UNIT_TEST`, `CDS_UNIT_TEST` | **removed** (dup R§2.1) → HandlerTest.unit_result / cds_result | — |
 | HandlerGet | types `LOCAL_TEST_CLASS`, `LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS` | **removed** (D5) → HandlerGet.CLASS + `include` | — |
 | HandlerGet | PACKAGE part `contents` | **removed** → HandlerSearch.package_tree, which gains a flat mode answering what `contents` answers (`package`, `tech_name`, `uri`, `not_loaded`) (owner 2026-12-26; the two callers are unreleased scripts) | — |
 | HandlerGetPartial | CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE | HandlerGet part `outline` (browse: `outline_view`, element filters, paging) and part `elements` (targets, `read` + `unit_name`, `list`); the line range → part `source` with `start_line`/`end_line` | `HandlerGet.TYPE.outline`, `HandlerGet.TYPE.elements` |
 | HandlerVersionHistory | list / source / diff × 20 kinds | HandlerGet parts `versions`, `version_source`, `version_diff`; kinds as upper-case `object_type`; `transformation`, `access_control` → new types TRANSFORMATION, ACCESS_CONTROL serving only these parts; `enhancement` → ENHANCEMENT_IMPLEMENTATION | `HandlerGet.TYPE.versions` |
-| HandlerCreate | 22 types | HandlerObject.create | `HandlerObject.create.TYPE` |
-| HandlerUpdate | 32 types (minus LOCAL_*, UNIT_TEST) | HandlerObject.update (part `source`) | `HandlerObject.update.TYPE` |
-| HandlerUpdatePartial | 6 types | HandlerObject.update (part `edits`) | `HandlerObject.update.TYPE` |
-| HandlerDelete | 28 types (minus LOCAL_*, UNIT_TEST) | HandlerObject.delete | `HandlerObject.delete.TYPE` |
-| HandlerDeletionCheck | 20 types | HandlerObject.delete_check | `HandlerObject.delete_check.TYPE` |
-| HandlerLock | lock / unlock | HandlerObject.lock / unlock | `HandlerObject.lock.TYPE` |
-| HandlerActivate | 23 types, `objects`, `object_adt_type` | HandlerObject.activate | `HandlerObject.activate.TYPE` |
-| HandlerValidate | 19 types | HandlerObject.validate | `HandlerObject.validate.TYPE` |
-| HandlerServiceBindingValidate | — | **removed** (dup R§2.4) → HandlerObject.validate.SERVICE_BINDING | — |
-| HandlerServiceBindingListTypes | — | HandlerObject.binding_types | `HandlerObject.binding_types` |
+| HandlerCreate | 22 types | HandlerWrite.create | `HandlerWrite.create.TYPE` |
+| HandlerUpdate | 32 types (minus LOCAL_*, UNIT_TEST) | HandlerWrite.update (part `source`) | `HandlerWrite.update.TYPE` |
+| HandlerUpdatePartial | 6 types | HandlerWrite.update (part `edits`) | `HandlerWrite.update.TYPE` |
+| HandlerDelete | 28 types (minus LOCAL_*, UNIT_TEST) | HandlerWrite.delete | `HandlerWrite.delete.TYPE` |
+| HandlerDeletionCheck | 20 types | HandlerWrite.delete_check | `HandlerWrite.delete_check.TYPE` |
+| HandlerLock | lock / unlock | HandlerWrite.lock / unlock | `HandlerWrite.lock.TYPE` |
+| HandlerActivate | 23 types, `objects`, `object_adt_type` | HandlerWrite.activate | `HandlerWrite.activate.TYPE` |
+| HandlerValidate | 19 types | HandlerWrite.validate | `HandlerWrite.validate.TYPE` |
+| HandlerServiceBindingValidate | — | **removed** (dup R§2.4) → HandlerWrite.validate.SERVICE_BINDING | — |
+| HandlerServiceBindingListTypes | — | HandlerWrite.binding_types | `HandlerWrite.binding_types` |
 | HandlerSystem | search_source, search_object, where_used | HandlerSearch (=) | `HandlerSearch.<a>` |
 | HandlerSystem | transports (a user's requests) | HandlerSearch.transports | `HandlerSearch.transports` |
 | HandlerSystem | package_tree | HandlerSearch.package_tree | `HandlerSearch.package_tree` |
@@ -189,7 +191,7 @@ narrowing sets the flag on the narrowed definition it registers.
 Changed fields:
 - Debug `operation` → `action`.
 - Debug batch `action` values gain the `batch_` prefix.
-- `HandlerObject` takes `object_name` in place of the per-type names of Create, Update and Delete.
+- `HandlerWrite` takes `object_name` in place of the per-type names of Create, Update and Delete.
 - `HandlerScript` `run` answers a list, also for a single run.
 - The kinds of `HandlerVersionHistory` become upper-case `object_type` values.
 - `HandlerGetPartial`'s selector moves to `part: outline | elements`.

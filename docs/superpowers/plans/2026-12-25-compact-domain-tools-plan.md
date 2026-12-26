@@ -1,5 +1,7 @@
 # Compact in 14 domain tools: implementation plan (26.6.0)
 
+
+> Naming (owner 2026-12-26): the read group is `HandlerRead` (until now `HandlerGet` in this text) and the write group `HandlerWrite` (until now `HandlerWrite`). Wave 2 builds them under the new names; where this document says `HandlerGet` as a *group* or `HandlerWrite`, read `HandlerRead` / `HandlerWrite`. Today's compact tool `HandlerGet` is one of HandlerRead's sources.
 Spec: `spec.md` (beside this file). The plan is a list of steps, not code. Each task names its files, the
 interfaces it touches, the tests that prove it, how to verify it, and a commit point. Agents stage; the
 controller commits. Every task ends green: suite, `check:sources` and the core guard.
@@ -345,7 +347,7 @@ Proof for each:
   - `compactProfileViewWindow.test.ts`.
 - Commit: `feat(compact)!: HandlerProfile holds list, view, run and schedule`.
 
-### T21: HandlerObject
+### T21: HandlerWrite
 - Files:
   - the read half (`handleHandlerDeletionCheck.ts`, `handleHandlerValidate.ts`,
     `handleHandlerServiceBindingListTypes.ts`, and the activation reads from `compactReadRoutes.ts`);
@@ -365,7 +367,7 @@ Proof for each:
 - Live: one workaround script that creates its temporary class in `$TMP`, profiles it and deletes it. This is
   the only write, and it touches only the object the test created. If the controller requires a strictly
   read-only run, skip this check and say so.
-- Commit: `feat(compact)!: HandlerObject holds every object write on object_name`.
+- Commit: `feat(compact)!: HandlerWrite holds every object write on object_name`.
 
 ### T22: HandlerTransport
 - What changes: the actions are unchanged; writes only; not served under `ro`; texts under T8.
@@ -442,7 +444,7 @@ Task count: 27 (T0–T26).
   second names.
 - **Script answers.** `run` with one run must answer a list. The three scripts that read the single shape
   must change in T11.
-- **Header grammar.** `@calls HandlerObject create CLASS` vs `@calls HandlerGet CLASS`: the per-server
+- **Header grammar.** `@calls HandlerWrite create CLASS` vs `@calls HandlerGet CLASS`: the per-server
   catalog (`catalogPerServer.test.ts`) must refuse a script whose call the profile does not serve.
 - **O1 (package walk).** Read PACKAGE `contents` takes `package_names` as a list and `detail: 'full'` in
   `corpus.js` / `development.js`. `package_tree` must take the same before Read's part goes.

@@ -22,7 +22,12 @@ import {
   CompactReadOnlyHandlersGroup,
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
-import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
+import {
+  defineTool,
+  type HandlerContext,
+  type HandlerEntry,
+} from '@mcp-abap-adt/lib/handlers';
+import * as z from 'zod';
 import { CompactHandlersGroup } from '../../../lib/compact/group';
 import { declareSystemKind } from '../../../lib/systemKind';
 
@@ -107,4 +112,152 @@ describe('compact groups read the context of the current request', () => {
       );
     });
   }
+});
+
+/**
+ * One group, `HandlerTest`, from the halves of two packages: the read half
+ * serves two reads, the run half the one run. Built through the production
+ * `defineTool`, each handler answering which half ran.
+ */
+function half(
+  actions: readonly [string, ...string[]],
+  answer: string,
+  more: {
+    readonly shared?: z.ZodType;
+    readonly output?: z.ZodObject;
+    readonly readOnlyHint?: true;
+  } = {},
+) {
+  return (): HandlerEntry[] => [
+    defineTool(
+      {
+        name: 'HandlerTest',
+        description: `the ${answer} half`,
+        inputSchema: z.object({
+          action: z.enum(actions),
+          [`${answer}_field`]: z.string().optional(),
+          ...(more.shared === undefined ? {} : { shared: more.shared }),
+        }),
+        ...(more.output === undefined ? {} : { outputSchema: more.output }),
+        ...(more.readOnlyHint === undefined ? {} : { readOnlyHint: true }),
+      },
+      async () => ({ content: [{ type: 'text', text: answer }] }),
+    ),
+  ];
+}
+const readHalf = half(['syntax', 'unit_status'], 'read');
+const runHalf = half(['unit_run'], 'run');
+
+const actionsOf = (entry: HandlerEntry): string[] => {
+  const field = entry.toolDefinition.inputSchema.shape.action;
+  assert.ok(field instanceof z.ZodEnum);
+  return Object.values(field.enum).map(String);
+};
+
+const textOf = (result: { content?: { text?: string }[] }) =>
+  result.content?.[0]?.text;
+
+describe('one group assembled from the halves of two packages', () => {
+  const context = contextNamed('halves');
+  const toolsOf = (...builders: (() => HandlerEntry[])[]) =>
+    new CompactHandlersGroup(context, builders).getHandlers();
+
+  it('serves one tool whose action enum is the union of the halves', () => {
+    const entries = toolsOf(readHalf, runHalf);
+    assert.equal(entries.length, 1);
+    const definition = entries[0]?.toolDefinition;
+    assert.ok(entries[0]);
+    assert.deepEqual(actionsOf(entries[0]), [
+      'syntax',
+      'unit_status',
+      'unit_run',
+    ]);
+    assert.deepEqual(Object.keys(definition?.inputSchema.shape ?? {}).sort(), [
+      'action',
+      'read_field',
+      'run_field',
+    ]);
+    // A run is no read: the whole group is not hinted.
+    assert.equal(definition?.readOnlyHint, undefined);
+    // Two halves of reads only: the union is hinted.
+    const reads = toolsOf(readHalf, half(['unit_result'], 'more'))[0];
+    assert.equal(reads?.toolDefinition.readOnlyHint, true);
+  });
+
+  it('sends a call to the half that declares its action', async () => {
+    const [entry] = toolsOf(readHalf, runHalf);
+    assert.ok(entry);
+    assert.equal(
+      textOf(await entry.call(context, { action: 'syntax' })),
+      'read',
+    );
+    assert.equal(
+      textOf(await entry.call(context, { action: 'unit_run' })),
+      'run',
+    );
+    await assert.rejects(
+      entry.call(context, { action: 'nothing' }),
+      /Invalid arguments for tool HandlerTest/,
+    );
+  });
+
+  it('serves the read half alone when the run half is missing (a read-only embedding)', async () => {
+    const [entry] = toolsOf(readHalf);
+    assert.ok(entry);
+    assert.deepEqual(actionsOf(entry), ['syntax', 'unit_status']);
+    await assert.rejects(
+      entry.call(context, { action: 'unit_run' }),
+      /Invalid arguments for tool HandlerTest/,
+    );
+  });
+
+  it('refuses two halves declaring the same action, at assembly', () => {
+    assert.throws(
+      () => toolsOf(readHalf, half(['syntax'], 'again')),
+      /HandlerTest: the action syntax is declared by two halves/,
+    );
+  });
+
+  it('allows a field both halves declare alike and refuses one declared differently', () => {
+    const alike = toolsOf(
+      half(['syntax'], 'a', { shared: z.string() }),
+      half(['unit_run'], 'b', { shared: z.string() }),
+    );
+    assert.ok(alike[0]?.toolDefinition.inputSchema.shape.shared);
+    assert.throws(
+      () =>
+        toolsOf(
+          half(['syntax'], 'a', { shared: z.string() }),
+          half(['unit_run'], 'b', { shared: z.number() }),
+        ),
+      /HandlerTest: the field shared is declared differently by two halves/,
+    );
+  });
+
+  it('keeps an output schema the halves share, drops one only a half has, refuses differing ones', () => {
+    const output = z.object({ ok: z.boolean() });
+    const both = toolsOf(
+      half(['syntax'], 'a', { output }),
+      half(['unit_run'], 'b', { output: z.object({ ok: z.boolean() }) }),
+    )[0];
+    assert.ok(both?.toolDefinition.outputSchema);
+    const one = toolsOf(half(['syntax'], 'a', { output }), runHalf)[0];
+    assert.equal(one?.toolDefinition.outputSchema, undefined);
+    assert.throws(
+      () =>
+        toolsOf(
+          half(['syntax'], 'a', { output }),
+          half(['unit_run'], 'b', { output: z.object({ ok: z.string() }) }),
+        ),
+      /HandlerTest: the halves declare different output schemas/,
+    );
+  });
+
+  it('takes the hint from the union of actions, not from a half that carries one', () => {
+    const [entry] = toolsOf(
+      half(['syntax'], 'a', { readOnlyHint: true }),
+      runHalf,
+    );
+    assert.equal(entry?.toolDefinition.readOnlyHint, undefined);
+  });
 });

@@ -221,11 +221,22 @@ describe('a compact tool’s search texts name only the members its variant offe
 
     it(`${kind} on onprem: every tool carries the table's own search texts for the members offered there`, async () => {
       const tools = await listed(set, 'onprem');
+      // This set's own definition: a name two sets serve with other members
+      // (HandlerAbapGit's reads alone under --set ro) is read from its set,
+      // and a tool stated without variants by its members (HandlerSession,
+      // the transport's actions).
+      const own = new Map(
+        registryOf(set, 'stdio', { dataTools: true })
+          .getHandlerGroups()
+          .flatMap((group) => group.getHandlers())
+          .map((entry) => [entry.toolDefinition.name, entry.toolDefinition]),
+      );
       const differing: string[] = [];
       for (const tool of tools) {
+        const definition = own.get(tool.name);
         const text = toolSearchText(
           tool.name,
-          DEFINITIONS.get(tool.name)?.variants?.onprem.members,
+          definition?.variants?.onprem.members ?? definition?.members,
         );
         if (text === undefined) continue;
         const search = searchOf(tool);

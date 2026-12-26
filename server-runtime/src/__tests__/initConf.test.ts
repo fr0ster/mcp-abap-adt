@@ -60,6 +60,7 @@ import {
   compactToolSetsOf,
   coreToolSets,
   familyNames,
+  servableTools,
   type ToolSets,
 } from '@mcp-abap-adt/lib/tool-set';
 import { load } from 'js-yaml';
@@ -206,14 +207,24 @@ describe('the config file --init-conf writes', () => {
           assert.equal(words.startsWith('(w) '), each.writes, each.text);
         }
         const names = new Set(catalogue.map((each) => each.text));
+        const servable = servableTools(binary.tools, binary.table.served);
         for (const [tool, narrowing] of NARROWINGS) {
           if (!names.has(tool)) continue;
+          // A tool whose values are its launch's (HandlerSession, by
+          // transport) lists those this binary serves.
+          const definition = servable.find((each) => each.name === tool);
+          const served =
+            definition === undefined
+              ? undefined
+              : narrowing.servedBy?.(definition);
+          const offered = (value: string) =>
+            served === undefined || served.includes(value);
           for (const variant of ['onprem', 'cloud'] as const) {
-            for (const value of narrowing.values(variant)) {
+            for (const value of narrowing.values(variant).filter(offered)) {
               assert.ok(names.has(`${tool}.${value}`), `${tool}.${value}`);
             }
           }
-          for (const action of narrowing.actions ?? []) {
+          for (const action of (narrowing.actions ?? []).filter(offered)) {
             assert.ok(names.has(`${tool}.${action}`), `${tool}.${action}`);
           }
         }

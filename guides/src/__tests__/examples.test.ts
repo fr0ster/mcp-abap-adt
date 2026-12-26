@@ -30,21 +30,28 @@ afterEach(() => {
   resetProcessLatchForTests();
 });
 
-/** Every compact tool's definition, as the sets register them, and the resource tools. */
-function definitions(): Map<string, ToolDefinition> {
-  const byName = new Map<string, ToolDefinition>();
+/**
+ * Every compact tool's definitions, as the sets register them on each
+ * transport (a tool's actions may be its transport's: HandlerSession), and
+ * the resource tools.
+ */
+function definitions(): Map<string, ToolDefinition[]> {
+  const byName = new Map<string, ToolDefinition[]>();
+  const add = (definition: ToolDefinition) =>
+    byName.set(definition.name, [
+      ...(byName.get(definition.name) ?? []),
+      definition,
+    ]);
   for (const transport of ['stdio', 'http'] as const) {
     const registry = registryOf(compactSet, transport, { dataTools: true });
     for (const group of registry.getHandlerGroups()) {
-      for (const entry of group.getHandlers()) {
-        byName.set(entry.toolDefinition.name, entry.toolDefinition);
-      }
+      for (const entry of group.getHandlers()) add(entry.toolDefinition);
     }
   }
   for (const entry of new ResourceHandlersGroup(
     noConnectionContext(),
   ).getHandlers()) {
-    byName.set(entry.toolDefinition.name, entry.toolDefinition);
+    add(entry.toolDefinition);
   }
   return byName;
 }
@@ -58,11 +65,13 @@ describe('the compact examples', () => {
       ...Object.entries(COMPACT_EXAMPLES),
       ...Object.entries(COMPACT_UNIT_EXAMPLES),
     ]) {
-      const definition = tools.get(tool);
-      assert.ok(definition !== undefined, `${tool} is a compact tool`);
+      const registered = tools.get(tool);
+      assert.ok(registered !== undefined, `${tool} is a compact tool`);
       for (const example of examples) {
         let offered = 0;
-        for (const variant of VARIANTS) {
+        for (const [definition, variant] of registered.flatMap((each) =>
+          VARIANTS.map((variant) => [each, variant] as const),
+        )) {
           const json = z.toJSONSchema(schemaOn(definition, variant), {
             target: 'draft-7',
             io: 'input',

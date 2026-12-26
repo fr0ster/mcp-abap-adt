@@ -146,6 +146,19 @@ const BESIDES: Readonly<Record<string, Besides>> = {
 const ACTION_BESIDES: Readonly<
   Record<string, Readonly<Record<string, Besides>>>
 > = {
+  // Each listing read's own required fields (the contract's run-time
+  // check, `<field> is required for <action>`).
+  HandlerAbapGit: {
+    external_repo: () => ({ url: 'https://example.invalid/repo.git' }),
+    modified_objects: () => ({ repository_key: 'ZX' }),
+    staging: () => ({ repository_key: 'ZX' }),
+    error_log: () => ({ repository_key: 'ZX', app_log_key: 'ZX' }),
+    branch_info: () => ({
+      url: 'https://example.invalid/repo.git',
+      branch: 'main',
+      package_name: 'ZX',
+    }),
+  },
   HandlerSystem: {
     search_source: () => ({ query: 'x', packages: ['ZX'] }),
     search_object: () => ({ object_name: 'ZX' }),

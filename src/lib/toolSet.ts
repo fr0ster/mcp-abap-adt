@@ -1165,6 +1165,12 @@ export interface ServableTool {
   readonly modifyHalf?: true;
   /** Its definition's systems (`available_in`), where it is not served on every one. */
   readonly availableIn?: readonly SapEnvironment[];
+  /**
+   * The members its definitions serve, those of every transport listed
+   * (compact's HandlerSession serves its transport's actions); absent where
+   * a definition states none.
+   */
+  readonly members?: readonly string[];
 }
 
 /**
@@ -1192,7 +1198,20 @@ export function servableTools(
   for (const group of groups) {
     for (const entry of group.getHandlers()) {
       const definition = entry.toolDefinition;
-      if (listed.has(definition.name)) continue;
+      const seen = listed.get(definition.name);
+      if (seen !== undefined) {
+        const more = definition.members;
+        if (seen.members !== undefined && more !== undefined) {
+          listed.set(definition.name, {
+            ...seen,
+            members: [
+              ...seen.members,
+              ...more.filter((member) => !seen.members?.includes(member)),
+            ],
+          });
+        }
+        continue;
+      }
       listed.set(definition.name, {
         name: definition.name,
         description: definition.description,
@@ -1202,6 +1221,9 @@ export function servableTools(
         ...(definition.available_in === undefined
           ? {}
           : { availableIn: definition.available_in }),
+        ...(definition.members === undefined
+          ? {}
+          : { members: definition.members }),
       });
     }
   }
@@ -1295,7 +1317,13 @@ export function actionCatalogue(
     if (narrowing === undefined) return [head];
     const byCode =
       narrowing.codes !== undefined || narrowing.codeOf !== undefined;
-    const values = valuesOnBoth((variant) => narrowing.values(variant)).map(
+    // A tool whose values are its launch's (`servedBy`) lists those served.
+    const served = narrowing.servedBy?.(tool);
+    const offered = (value: string) =>
+      served === undefined || served.includes(value);
+    const values = valuesOnBoth((variant) =>
+      narrowing.values(variant).filter(offered),
+    ).map(
       ({ value, only }): CatalogueEntry => ({
         text: `${tool.name}.${value}`,
         writes,
@@ -1305,6 +1333,7 @@ export function actionCatalogue(
     const actions = (narrowing.actions ?? [])
       .filter(
         (action) =>
+          offered(action) &&
           !values.some((each) => each.text === `${tool.name}.${action}`),
       )
       .map(

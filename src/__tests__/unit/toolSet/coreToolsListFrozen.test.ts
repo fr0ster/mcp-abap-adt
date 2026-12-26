@@ -34,17 +34,15 @@ import {
 } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import {
-  type Digested,
-  firstDifference,
-  listed,
-  recordOf,
-  TRANSPORTS,
-} from '../../helpers/listedTools';
+  CORE_TOOLS_LIST_DIRECTORY,
+  coreDifference,
+  coreToolsListFile,
+  MATRIX_KINDS as KINDS,
+  MATRIX_PROFILES as PROFILES,
+  MATRIX_SETS as SETS,
+} from '../../helpers/coreToolsList';
+import { listed, recordOf, TRANSPORTS } from '../../helpers/listedTools';
 import { repositoryRoot } from '../../helpers/repoRoot';
-
-const PROFILES = ['full', 'tiny', 'analysis', 'development', 'support'];
-const SETS = ['ro', 'rw'] as const;
-const KINDS = ['onprem', 'cloud'] as const;
 
 const compactSets = compactToolSetsOf({
   readOnly: compactReadOnlyEntries,
@@ -59,7 +57,7 @@ const FIXTURES = path.join(
   'fixtures',
   'tools',
 );
-const DIRECTORY = path.join(FIXTURES, 'core-tools-list');
+const DIRECTORY = CORE_TOOLS_LIST_DIRECTORY;
 const SIZES = path.join(FIXTURES, 'compact-sizes-before.json');
 const writing = process.env.WRITE_CORE_TOOLS_LIST === '1';
 
@@ -86,14 +84,6 @@ afterEach(() => {
   process.env = { ...savedEnv };
 });
 
-const fileOf = (
-  profile: string,
-  set: string,
-  kind: string,
-  transport: string,
-): string =>
-  path.join(DIRECTORY, `${profile}-${set}-${kind}-${transport}.json`);
-
 describe('core tools/list is frozen (profile × set × kind × transport)', () => {
   for (const profile of PROFILES) {
     for (const set of SETS) {
@@ -113,7 +103,7 @@ describe('core tools/list is frozen (profile × set × kind × transport)', () =
               now.length > 0,
               'a start that lists nothing proves nothing',
             );
-            const file = fileOf(profile, set, kind, transport);
+            const file = coreToolsListFile(profile, set, kind, transport);
             if (writing) {
               assert.equal(process.env.CI, undefined, 'refused under CI');
               fs.mkdirSync(DIRECTORY, { recursive: true });
@@ -123,13 +113,8 @@ describe('core tools/list is frozen (profile × set × kind × transport)', () =
               );
               return;
             }
-            const was: Digested = JSON.parse(fs.readFileSync(file, 'utf8'));
-            assert.ok(
-              was.tools.length > 0,
-              `${where}: the fixture lists no tool`,
-            );
             assert.equal(
-              firstDifference(recordOf(now), was),
+              coreDifference(now, file, where),
               undefined,
               `${where}: core's tools/list moved`,
             );

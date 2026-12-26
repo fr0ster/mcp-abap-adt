@@ -47,6 +47,20 @@ const BACKGROUND_RESULT_TOOLS = {
   ],
 };
 
+/**
+ * The tools of `family` a shipped profile holds beside its SAP tools,
+ * wherever a launch serves them (`profileGrants`): the guides, the house
+ * tools, the run of a script and the results of a background run.
+ */
+export function heldBeside(family: 'core' | 'compact'): readonly string[] {
+  return [
+    ...GUIDE_TOOLS,
+    ...HOUSE_TOOLS,
+    ...SCRIPT_TOOLS[family],
+    ...BACKGROUND_RESULT_TOOLS[family],
+  ];
+}
+
 /** An include of a function group, its main program among them: no `object_type` of HandlerActivate stands for it. */
 const GROUP_INCLUDE: AdtCodes<'FUGR/I'> = 'FUGR/I';
 

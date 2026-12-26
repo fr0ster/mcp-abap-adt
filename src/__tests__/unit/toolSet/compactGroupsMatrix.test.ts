@@ -1,0 +1,859 @@
+/**
+ * The matrix check of the compact regroup (spec D12, M9; report R§5.4): one
+ * generated test over every compact start — profile × set (`ro`, `rw`) ×
+ * system kind (`onprem`, `cloud`) × transport (`stdio`, `http`), 40 starts
+ * with a deferred logon against the local ADT stand-in; nothing leaves the
+ * machine. Each is started twice: with the data tools
+ * (`--enable-data-tools`), so that `HandlerGetData` is held to the matrix,
+ * and as the default launch, without them. For each start:
+ *
+ * 1. every tool is one of the 14 (`COMPACT_GROUPS`); a finding of a tool
+ *    split over several groups is the group of each action it serves;
+ * 2. a group is served if and only if one of its actions (for `HandlerGet`,
+ *    one of its types) is open: a declared profile serves a group exactly
+ *    where it grants a value of it the launch offers, or holds a tool of it
+ *    beside its SAP tools (`heldBeside`) that the launch serves; no group is
+ *    served with none; on `full rw` every group serves the actions of its
+ *    facts (`ACTION_FACTS`), but those a launch does not have
+ *    (`LAUNCH_ONLY`); and every grant of a declared profile is offered by
+ *    some `full rw` launch;
+ * 3. under `ro`, no write is in any enum, the run halves and what changes
+ *    only the server's own state allowed (spec R4, `SERVED_UNDER_RO`), and
+ *    neither `HandlerObject` nor `HandlerTransport` is served (D4); every
+ *    action a group of the 14 serves is one its facts know (fail closed);
+ * 4. `readOnlyHint` is set exactly where every action left is a read and
+ *    none is ordered (M6); `HandlerGet` and `HandlerGetData`, all reads,
+ *    carry it. It recomputes with the facts production uses
+ *    (`hintOfActions`), so it guards the wiring — that a registration takes
+ *    its hint from the actions it serves — not the facts themselves;
+ * 5. no description says a value of its `object_type` enum as a word, and
+ *    no parameter text lists types (`descriptionRules.ts`);
+ * 6. every call of a use case the start's profile serves is served there;
+ * 7. the size (name, description and input schema, in bytes) is at most
+ *    the recorded ceiling (R5: the measured value), for the starts with the
+ *    data tools;
+ *    7a. no field of a closed part is served (D4) — once T16 lands;
+ * 8. core's `tools/list` of the same start is its record (D10);
+ * and, of R6, a stdio start's `HandlerSession` offers neither `open` nor
+ * `close`.
+ *
+ * Items 1, 2, 7 and 8 run on the starts with the data tools; items 3–6 and
+ * R6 on both.
+ *
+ * Report mode (the regroup is built group by group, T11–T22): items 1, 2
+ * and 7 collect their findings and pass; the last case prints them, per item
+ * and group, as the test's diagnostics. Every other item fails on a finding.
+ *
+ * `WRITE_COMPACT_CEILINGS=1` records today's sizes of the starts with the
+ * data tools as the ceilings in
+ * `tests/fixtures/tools/compact-ceilings-data-tools.json`; refused under CI.
+ */
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
+import {
+  compactDataEntries,
+  compactReadOnlyEntries,
+} from '@mcp-abap-adt/compact-readonly-entries';
+import { COMPACT_PROFILES } from '../../../../guides/src/compactProfiles';
+import { grantOf } from '../../../../guides/src/makeProfiles';
+import { heldBeside, toolName } from '../../../../guides/src/profileGrants';
+import {
+  OWN_WORK,
+  USE_CASE_PROFILES,
+  type UseCaseProfile,
+} from '../../../../guides/src/profileNames';
+import { SHIPPED_USE_CASES } from '../../../../guides/src/useCases';
+import type {
+  UseCase,
+  UseCaseCall,
+} from '../../../../guides/src/useCases/types';
+import { toolFamily } from '../../../../scripts/lib/toolFamilies';
+import { isCompactModify } from '../../../lib/access/compactModifyTools';
+import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { ACTION_FACTS, hintOfActions } from '../../../lib/compact/actionFacts';
+import {
+  compactToolSetsOf,
+  coreToolSets,
+  tinyProfileOptions,
+} from '../../../lib/toolSet';
+import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
+import {
+  COMPACT_GROUPS,
+  type CompactGroup,
+  compactGroupOf,
+  groupsOfName,
+  REGROUPED_INTO,
+} from '../../helpers/compactGroups';
+import {
+  coreDifference,
+  coreToolsListFile,
+  MATRIX_KINDS,
+  MATRIX_PROFILES,
+  MATRIX_SETS,
+} from '../../helpers/coreToolsList';
+import {
+  type Frozen,
+  listed,
+  TRANSPORTS,
+  type Transport,
+} from '../../helpers/listedTools';
+import { repositoryRoot } from '../../helpers/repoRoot';
+import {
+  compactFaults,
+  objectTypesOf,
+  parameterTextsOf,
+  parameterTypeFaults,
+  typeEnumsOf,
+} from '../descriptions/descriptionRules';
+
+const compactSets = compactToolSetsOf({
+  readOnly: compactReadOnlyEntries,
+  data: compactDataEntries,
+  modify: compactModifyEntries,
+  run: compactRunEntries,
+});
+
+const CEILINGS = path.join(
+  repositoryRoot(__dirname),
+  'tests',
+  'fixtures',
+  'tools',
+  'compact-ceilings-data-tools.json',
+);
+const writing = process.env.WRITE_COMPACT_CEILINGS === '1';
+
+/** The tools `--enable-data-tools` adds: a default launch serves none of them. */
+const DATA_TOOLS: readonly CompactGroup[] = ['HandlerGetData'];
+
+// ------------------------------------------------------------------ starts --
+
+type Profile = (typeof MATRIX_PROFILES)[number];
+type SetKind = (typeof MATRIX_SETS)[number];
+type Kind = (typeof MATRIX_KINDS)[number];
+
+interface Start {
+  readonly profile: Profile;
+  readonly set: SetKind;
+  readonly kind: Kind;
+  readonly transport: Transport;
+  /** Whether it serves the data tools (`--enable-data-tools`). */
+  readonly data: boolean;
+  /** `profile set kind transport`, with `data-tools` where it serves them: the start in words, and its key. */
+  readonly where: string;
+}
+
+const startOf = (
+  profile: Profile,
+  set: SetKind,
+  kind: Kind,
+  transport: Transport,
+  data: boolean,
+): Start => ({
+  profile,
+  set,
+  kind,
+  transport,
+  data,
+  where: `${profile} ${set} ${kind} ${transport}${data ? ' data-tools' : ''}`,
+});
+
+const startsWith = (data: boolean): readonly Start[] =>
+  MATRIX_PROFILES.flatMap((profile) =>
+    MATRIX_SETS.flatMap((set) =>
+      MATRIX_KINDS.flatMap((kind) =>
+        TRANSPORTS.map((transport) =>
+          startOf(profile, set, kind, transport, data),
+        ),
+      ),
+    ),
+  );
+
+const DATA_STARTS = startsWith(true);
+const DEFAULT_STARTS = startsWith(false);
+const STARTS: readonly Start[] = [...DATA_STARTS, ...DEFAULT_STARTS];
+
+/** The declared profile of `profile`; `undefined` for `full` and `tiny`. */
+const declaredOf = (profile: Profile): UseCaseProfile | undefined =>
+  USE_CASE_PROFILES.find((each) => each === profile);
+
+// --------------------------------------------------------- reading a tool --
+
+/** A member of a listed value (it came over the wire: outside the type system), or none. */
+function memberOf(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null
+    ? Reflect.get(value, key)
+    : undefined;
+}
+
+/** The string values of the `field` enum of a listed tool's schema; `undefined` where it has no such enum. */
+function enumOf(tool: Frozen, field: string): readonly string[] | undefined {
+  const values = memberOf(
+    memberOf(memberOf(tool.inputSchema, 'properties'), field),
+    'enum',
+  );
+  return Array.isArray(values)
+    ? values.filter((value): value is string => typeof value === 'string')
+    : undefined;
+}
+
+/** The field a group dispatches on: the type for HandlerGet, none for HandlerGetData, else the action. */
+const dispatchOf = (group: CompactGroup): string | undefined =>
+  group === 'HandlerGet'
+    ? 'object_type'
+    : group === 'HandlerGetData'
+      ? undefined
+      : 'action';
+
+const hinted = (tool: Frozen): boolean =>
+  memberOf(tool.annotations, 'readOnlyHint') === true;
+
+const sizeOf = (tools: readonly Frozen[]): number =>
+  tools.reduce(
+    (sum, tool) =>
+      sum +
+      Buffer.byteLength(tool.name) +
+      Buffer.byteLength(tool.description ?? '') +
+      Buffer.byteLength(JSON.stringify(tool.inputSchema)),
+    0,
+  );
+
+// ---------------------------------------------------------------- findings --
+
+/** The items whose findings are reported, not failed, while the regroup is built. */
+type ReportItem = 1 | 2 | 7;
+
+interface Finding {
+  readonly item: ReportItem;
+  /** The group it is for, or the tool's own name where it is none of the 14 and of no group. */
+  readonly group: string;
+  readonly start: string;
+  readonly text: string;
+}
+
+const findings: Finding[] = [];
+
+// ---------------------------------------------------------------- item 2 --
+
+/**
+ * The actions of a group that only some launches have: each with the one
+ * transport or kind it is served on. On `full rw` every other action of a
+ * group's facts is served on every launch.
+ */
+const LAUNCH_ONLY: Partial<
+  Record<
+    CompactGroup,
+    Readonly<
+      Record<string, { readonly transport?: Transport; readonly kind?: Kind }>
+    >
+  >
+> = {
+  // The long session is Streamable HTTP's; the leftover sessions stdio's (spec R6).
+  HandlerSession: {
+    open: { transport: 'http' },
+    close: { transport: 'http' },
+    leftover_list: { transport: 'stdio' },
+    leftover_logoff: { transport: 'stdio' },
+  },
+};
+
+/** The actions of its facts `group` serves on the launch of `start`. */
+function actionsOn(group: CompactGroup, start: Start): readonly string[] {
+  const only = LAUNCH_ONLY[group] ?? {};
+  return [...(ACTION_FACTS.get(group)?.keys() ?? [])].filter((action) => {
+    const on = only[action];
+    return (
+      on === undefined ||
+      ((on.transport === undefined || on.transport === start.transport) &&
+        (on.kind === undefined || on.kind === start.kind))
+    );
+  });
+}
+
+/** The groups a declared profile holds beside its SAP tools, by today's names or the new ones. */
+const HELD_BESIDE: ReadonlySet<CompactGroup> = new Set(
+  heldBeside('compact').flatMap(groupsOfName),
+);
+
+// ---------------------------------------------------------------- item 3 --
+
+/** Why an action that changes something is still served under `ro`. */
+type RoReason =
+  | 'runs code (spec R4)'
+  | 'changes only the server state'
+  | "writes the server's own script resource, no SAP object changes"
+  | 'changes only the debugger state';
+
+/** Each of `actions`, for `why`. */
+const each = (
+  actions: readonly string[],
+  why: RoReason,
+): Readonly<Record<string, RoReason>> =>
+  Object.fromEntries(actions.map((action) => [action, why]));
+
+/**
+ * The actions of the 14 that change something and are still served under
+ * `ro` (ro: no development object in the system changes), each with why.
+ * Every one is an action of its group's facts that is no read (checked).
+ */
+const SERVED_UNDER_RO: Partial<
+  Record<CompactGroup, Readonly<Record<string, RoReason>>>
+> = {
+  HandlerTest: { unit_run: 'runs code (spec R4)' },
+  HandlerProfile: each(['run', 'schedule'], 'runs code (spec R4)'),
+  HandlerScript: {
+    ...each(
+      ['run', 'stop', 'run_discard', 'resource_discard'],
+      'changes only the server state',
+    ),
+    resource_write:
+      "writes the server's own script resource, no SAP object changes",
+  },
+  HandlerHelp: { use_profile: 'changes only the server state' },
+  HandlerBatch: each(
+    ['begin', 'end', 'answers'],
+    'changes only the server state',
+  ),
+  HandlerSession: each(
+    ['open', 'close', 'leftover_logoff'],
+    'changes only the server state',
+  ),
+  HandlerDebug: each(
+    [
+      'checkListener',
+      'listen',
+      'stopListener',
+      'attach',
+      'detachDebugger',
+      'terminateDebuggee',
+      'terminateDebugger',
+      'setDebuggerSettings',
+      'start',
+      'getEvents',
+      'stop',
+      'deleteDebuggee',
+      'end',
+      'stepInto',
+      'stepOver',
+      'stepReturn',
+      'stepContinue',
+      'stepRunToLine',
+      'stepJumpToLine',
+      'setStackPosition',
+      'setBreakpoints',
+      'syncBreakpoints',
+      'listBreakpoints',
+      'deleteBreakpoint',
+      'createWatchpoint',
+      'listWatchpoints',
+      'deleteWatchpoint',
+      'getStack',
+      'getVariables',
+      'getChildVariables',
+      'getMemorySizes',
+      'createMemorySnapshot',
+      'setVariableValue',
+      'getDataPreview',
+      'batch_begin',
+      'batch_end',
+      'batch_answers',
+    ],
+    'changes only the debugger state',
+  ),
+};
+
+/** Today's tools of the run halves, served whole under `ro` until HandlerTest and HandlerProfile replace them. */
+const RO_RUN_TOOLS = [
+  'HandlerUnitTestRun',
+  'HandlerProfileRun',
+  'HandlerProfileSchedule',
+] as const;
+
+/** Whether `action` (absent: the tool whole) of `tool` may be served under `ro` although it changes something. */
+function servedUnderRo(tool: string, action?: string): boolean {
+  const group = compactGroupOf(tool);
+  if (group === undefined) return RO_RUN_TOOLS.some((each) => each === tool);
+  return action !== undefined && SERVED_UNDER_RO[group]?.[action] !== undefined;
+}
+
+// ------------------------------------------------------------- use cases --
+
+const family = toolFamily('compact');
+
+/** The calls a start must serve. */
+function callsOf(
+  start: Start,
+): readonly { readonly useCase: UseCase; readonly call: UseCaseCall }[] {
+  const declared = declaredOf(start.profile);
+  const forLaunch = (call: UseCaseCall): boolean =>
+    (call.system === undefined || call.system === start.kind) &&
+    (start.data || !DATA_TOOLS.some((tool) => tool === call.tool));
+  const calls: { useCase: UseCase; call: UseCaseCall }[] = [];
+  for (const useCase of SHIPPED_USE_CASES) {
+    // A use case's calls are made on the whole set, and on `ro` for one that only reads.
+    const onThisSet = start.set === 'rw' || useCase.group === 'analysis';
+    const ours =
+      start.profile === 'full'
+        ? onThisSet
+        : declared !== undefined && useCase.group === declared && onThisSet;
+    for (const call of useCase.compact) {
+      if (!forLaunch(call)) continue;
+      // A script's call is granted by no profile: the whole set serves it.
+      if (ours && (start.profile === 'full' || call.inScript !== true)) {
+        calls.push({ useCase, call });
+      }
+    }
+  }
+  return calls;
+}
+
+/** The tools of the user's own work, which every profile shows wherever the whole set serves them. */
+const OWN_WORK_TOOLS: readonly string[] = [
+  ...new Set(
+    SHIPPED_USE_CASES.filter(({ group }) => group === OWN_WORK).flatMap(
+      (useCase) => useCase.compact.map(({ tool }) => tool),
+    ),
+  ),
+];
+
+/** Whether `tools` serve `member` (`Tool` or `Tool.value`): the tool, and the value on its dispatch field. */
+function serves(tools: readonly Frozen[], member: string): boolean {
+  const name = toolName(member);
+  const tool = tools.find((each) => each.name === name);
+  if (tool === undefined) return false;
+  const field = family.tools.get(name)?.field;
+  if (field === undefined) return true;
+  const values = enumOf(tool, field) ?? [];
+  return member === name
+    ? values.length > 0
+    : values.includes(member.slice(name.length + 1));
+}
+
+// ------------------------------------------------------------------ matrix --
+
+let standIn: AdtStandIn;
+const savedEnv = { ...process.env };
+const listings = new Map<string, readonly Frozen[]>();
+
+/** What `start` lists; every start is listed before any case runs. */
+function listingOf(start: Start): readonly Frozen[] {
+  const tools = listings.get(start.where);
+  assert.ok(tools !== undefined, `${start.where} was not listed`);
+  return tools;
+}
+
+/** The start of the whole set on the same launch as `start`, on `set` (its own by default). */
+const fullOf = (start: Start, set: SetKind = start.set): readonly Frozen[] =>
+  listingOf(startOf('full', set, start.kind, start.transport, start.data));
+
+before(async () => {
+  standIn = await adtStandIn();
+  for (const name of Object.keys(process.env)) {
+    if (name.startsWith('SAP_') || name.startsWith('MCP_')) {
+      delete process.env[name];
+    }
+  }
+  for (const start of STARTS) {
+    resetProcessLatchForTests();
+    listings.set(
+      start.where,
+      await listed(
+        compactSets,
+        start.transport,
+        start.kind,
+        start.set,
+        start.profile,
+        standIn.url,
+        start.data ? ['--enable-data-tools'] : [],
+      ),
+    );
+  }
+});
+after(async () => {
+  await standIn.close();
+  process.env = { ...savedEnv };
+  resetProcessLatchForTests();
+});
+
+describe('compact groups matrix (profile × set × kind × transport)', () => {
+  it('makes the 40 starts twice, each listing tools', () => {
+    assert.equal(DATA_STARTS.length, 40);
+    assert.equal(DEFAULT_STARTS.length, 40);
+    assert.equal(new Set(STARTS.map(({ where }) => where)).size, 80);
+    for (const start of STARTS) {
+      assert.ok(listingOf(start).length > 0, `${start.where} lists nothing`);
+    }
+  });
+
+  it('knows the facts of every group that has actions, and of no other tool', () => {
+    for (const name of ACTION_FACTS.keys()) {
+      assert.ok(
+        compactGroupOf(name) !== undefined,
+        `${name} is none of the 14`,
+      );
+    }
+    for (const group of COMPACT_GROUPS) {
+      assert.equal(
+        ACTION_FACTS.has(group),
+        dispatchOf(group) === 'action',
+        `${group}: facts of its actions`,
+      );
+    }
+  });
+
+  it('allows under ro only actions of the facts that are no read, and limits only actions of the facts to a launch', () => {
+    const faults: string[] = [];
+    for (const group of COMPACT_GROUPS) {
+      const facts = ACTION_FACTS.get(group);
+      for (const action of Object.keys(SERVED_UNDER_RO[group] ?? {})) {
+        const of = facts?.get(action);
+        if (of === undefined) faults.push(`${group}.${action}: no fact`);
+        else if (of.read) faults.push(`${group}.${action}: a read`);
+      }
+      for (const action of Object.keys(LAUNCH_ONLY[group] ?? {})) {
+        if (facts?.get(action) === undefined) {
+          faults.push(`${group}.${action}: limited to a launch, no fact`);
+        }
+      }
+    }
+    assert.deepEqual(faults, []);
+  });
+
+  for (const declared of USE_CASE_PROFILES) {
+    it(`${declared}: 2. every grant of a group is offered by full rw (report)`, () => {
+      const fullRw = DATA_STARTS.filter(
+        ({ profile, set }) => profile === 'full' && set === 'rw',
+      ).map(listingOf);
+      for (const grant of COMPACT_PROFILES[declared]) {
+        const group = compactGroupOf(toolName(grant));
+        if (group === undefined) continue;
+        const offered = fullRw.some((tools) => {
+          const tool = tools.find(({ name }) => name === group);
+          const field = dispatchOf(group);
+          if (tool === undefined) return false;
+          if (grant === group || field === undefined) return true;
+          const value = grant.slice(group.length + 1).split('.')[0] ?? '';
+          return (enumOf(tool, field) ?? []).includes(value);
+        });
+        if (!offered) {
+          findings.push({
+            item: 2,
+            group,
+            start: `profile ${declared}`,
+            text: `grants ${grant}, which no full rw launch offers`,
+          });
+        }
+      }
+    });
+  }
+
+  const ceilings: { [where: string]: number } = writing
+    ? {}
+    : JSON.parse(fs.readFileSync(CEILINGS, 'utf8'));
+
+  for (const start of STARTS) {
+    const { where } = start;
+
+    if (start.data) {
+      it(`${where}: 1. every tool is one of the 14 (report)`, () => {
+        for (const tool of listingOf(start)) {
+          if (compactGroupOf(tool.name) !== undefined) continue;
+          const into = REGROUPED_INTO[tool.name];
+          const push = (group: string, text: string) =>
+            findings.push({ item: 1, group, start: where, text });
+          if (into === undefined) {
+            push(tool.name, `serves ${tool.name}, of no group`);
+          } else if (typeof into === 'string') {
+            push(into, `serves ${tool.name}`);
+          } else {
+            const byGroup = new Map<string, string[]>();
+            for (const action of enumOf(tool, 'action') ?? []) {
+              const group = into[action] ?? tool.name;
+              byGroup.set(group, [...(byGroup.get(group) ?? []), action]);
+            }
+            for (const [group, actions] of byGroup) {
+              push(group, `serves ${tool.name} ${actions.join(', ')}`);
+            }
+          }
+        }
+      });
+
+      it(`${where}: 2. a group is served iff one of its actions is open (report)`, () => {
+        const tools = listingOf(start);
+        const report = (group: CompactGroup, text: string) =>
+          findings.push({ item: 2, group, start: where, text });
+        for (const tool of tools) {
+          const group = compactGroupOf(tool.name);
+          const field = group === undefined ? undefined : dispatchOf(group);
+          if (group === undefined || field === undefined) continue;
+          if ((enumOf(tool, field) ?? []).length === 0) {
+            report(group, `serves ${group} with no ${field} open`);
+          }
+        }
+        // The whole set: every group, with the actions of its facts this launch has.
+        if (start.profile === 'full' && start.set === 'rw') {
+          for (const group of COMPACT_GROUPS) {
+            const tool = tools.find(({ name }) => name === group);
+            if (tool === undefined) {
+              report(group, `does not serve ${group}`);
+              continue;
+            }
+            if (dispatchOf(group) !== 'action') continue;
+            const served = enumOf(tool, 'action') ?? [];
+            const wanted = actionsOn(group, start);
+            const missing = wanted.filter((action) => !served.includes(action));
+            const extra = served.filter((action) => !wanted.includes(action));
+            if (missing.length > 0) {
+              report(group, `serves ${group} without ${missing.join(', ')}`);
+            }
+            if (extra.length > 0) {
+              report(
+                group,
+                `serves ${group} with ${extra.join(', ')}, which this launch has not`,
+              );
+            }
+          }
+        }
+        const declared = declaredOf(start.profile);
+        const tiny =
+          start.profile === 'tiny'
+            ? tinyProfileOptions(start.transport).modelCeiling
+            : undefined;
+        if (declared === undefined && tiny === undefined) return;
+        const grants = declared === undefined ? [] : COMPACT_PROFILES[declared];
+        const full = fullOf(start);
+        for (const group of COMPACT_GROUPS) {
+          const inFull = full.find(({ name }) => name === group);
+          const field = dispatchOf(group);
+          const offered =
+            inFull === undefined || field === undefined
+              ? []
+              : (enumOf(inFull, field) ?? []);
+          const open =
+            inFull !== undefined &&
+            (tiny !== undefined
+              ? tiny.has(group)
+              : HELD_BESIDE.has(group) ||
+                grants.some(
+                  (grant) =>
+                    toolName(grant) === group &&
+                    (grant === group ||
+                      offered.includes(
+                        grant.slice(group.length + 1).split('.')[0] ?? '',
+                      )),
+                ));
+          const served = tools.some(({ name }) => name === group);
+          if (served && !open) {
+            report(
+              group,
+              `serves ${group}, which the profile opens nothing of on this launch`,
+            );
+          }
+          if (open && !served) {
+            report(
+              group,
+              `does not serve ${group}, which the profile opens on this launch`,
+            );
+          }
+        }
+      });
+    }
+
+    it(`${where}: 3. under ro, no write is in any enum; every action of the 14 is known`, () => {
+      const faults: string[] = [];
+      for (const tool of listingOf(start)) {
+        const group = compactGroupOf(tool.name);
+        const actions = enumOf(tool, 'action');
+        // Fail closed: an action the facts do not know is refused on every start.
+        if (group !== undefined) {
+          for (const action of actions ?? []) {
+            if (ACTION_FACTS.get(group)?.get(action) === undefined) {
+              faults.push(`${group}.${action} is no action of its facts`);
+            }
+          }
+        }
+        if (start.set !== 'ro') continue;
+        if (group === 'HandlerObject' || group === 'HandlerTransport') {
+          faults.push(`${group} is served under ro`);
+        }
+        if (actions === undefined) {
+          if (isCompactModify(tool.name) && !servedUnderRo(tool.name)) {
+            faults.push(`${tool.name} writes`);
+          }
+          continue;
+        }
+        for (const action of actions) {
+          if (
+            isCompactModify(tool.name, action) &&
+            !servedUnderRo(tool.name, action)
+          ) {
+            faults.push(`${tool.name}.${action} writes`);
+          }
+        }
+      }
+      assert.deepEqual(faults, []);
+    });
+
+    it(`${where}: 4. readOnlyHint follows the actions left (M6)`, () => {
+      const faults: string[] = [];
+      for (const tool of listingOf(start)) {
+        const group = compactGroupOf(tool.name);
+        if (group === undefined) continue;
+        const expected =
+          dispatchOf(group) === 'action'
+            ? hintOfActions(group, [enumOf(tool, 'action') ?? []])
+            : true;
+        if (hinted(tool) !== expected) {
+          faults.push(
+            `${group}: readOnlyHint is ${hinted(tool)}, its actions say ${expected}`,
+          );
+        }
+      }
+      assert.deepEqual(faults, []);
+    });
+
+    it(`${where}: 5. no description says an enum value as a word`, () => {
+      const faults: string[] = [];
+      for (const tool of listingOf(start)) {
+        for (const fault of compactFaults(
+          tool.name,
+          tool.description ?? '',
+          objectTypesOf(tool.inputSchema),
+        )) {
+          faults.push(`${tool.name}: ${fault}`);
+        }
+        const enums = typeEnumsOf(tool.inputSchema);
+        const texts: Array<readonly [string, string]> = [];
+        parameterTextsOf(tool.inputSchema, tool.name, texts);
+        for (const [at, text] of texts) {
+          for (const fault of parameterTypeFaults(text, enums)) {
+            faults.push(`${at}: ${fault}`);
+          }
+        }
+      }
+      assert.deepEqual(faults, []);
+    });
+
+    it(`${where}: 6. every use case's call is served`, () => {
+      const tools = listingOf(start);
+      const faults: string[] = [];
+      for (const { useCase, call } of callsOf(start)) {
+        const member = grantOf(family, useCase, call);
+        if (!serves(tools, member)) {
+          faults.push(`the use case ${useCase.name} calls ${member}`);
+        }
+      }
+      // The user's own work is shown under every profile and set, wherever the whole set serves it.
+      const fullRw = fullOf(start, 'rw');
+      for (const tool of OWN_WORK_TOOLS) {
+        if (serves(fullRw, tool) && !serves(tools, tool)) {
+          faults.push(`the user's own work calls ${tool}`);
+        }
+      }
+      assert.deepEqual([...new Set(faults)], []);
+    });
+
+    it(`${where}: R6. a stdio HandlerSession offers neither open nor close`, () => {
+      if (start.transport !== 'stdio') return;
+      const session = listingOf(start).find(
+        ({ name }) => name === 'HandlerSession',
+      );
+      const actions =
+        session === undefined ? [] : (enumOf(session, 'action') ?? []);
+      assert.deepEqual(
+        actions.filter((action) => action === 'open' || action === 'close'),
+        [],
+      );
+    });
+
+    if (!start.data) continue;
+
+    if (!writing) {
+      it(`${where}: 7. the size is at most its ceiling (report)`, () => {
+        const ceiling = ceilings[where];
+        assert.ok(
+          typeof ceiling === 'number',
+          `${where}: no ceiling recorded (WRITE_COMPACT_CEILINGS=1)`,
+        );
+        const size = sizeOf(listingOf(start));
+        if (size > ceiling) {
+          findings.push({
+            item: 7,
+            group: 'all',
+            start: where,
+            text: `lists ${size} bytes, above its ceiling of ${ceiling}`,
+          });
+        }
+      });
+    }
+
+    it.todo(
+      `${where}: 7a. no field of a closed part is served (D4) — once T16 lands`,
+    );
+
+    it(`${where}: 8. core's tools/list is its record`, async () => {
+      resetProcessLatchForTests();
+      const now = await listed(
+        coreToolSets,
+        start.transport,
+        start.kind,
+        start.set,
+        start.profile,
+        standIn.url,
+      );
+      assert.ok(now.length > 0, 'a start that lists nothing proves nothing');
+      assert.equal(
+        coreDifference(
+          now,
+          coreToolsListFile(
+            start.profile,
+            start.set,
+            start.kind,
+            start.transport,
+          ),
+          where,
+        ),
+        undefined,
+        `${where}: core's tools/list moved`,
+      );
+    });
+  }
+
+  // A write-only step: registered only when recording, so no run can pass it vacuously.
+  if (writing)
+    it('records the sizes of today, with the data tools, as the ceilings', () => {
+      assert.equal(process.env.CI, undefined, 'refused under CI');
+      const sizes: { [where: string]: number } = {};
+      for (const start of DATA_STARTS) {
+        sizes[start.where] = sizeOf(listingOf(start));
+      }
+      fs.writeFileSync(CEILINGS, `${JSON.stringify(sizes, undefined, 2)}\n`);
+    });
+
+  it('reports the findings of items 1, 2 and 7, per item and group', (t) => {
+    const items: readonly ReportItem[] = [1, 2, 7];
+    for (const item of items) {
+      const ofItem = findings.filter((finding) => finding.item === item);
+      t.diagnostic(`item ${item}: ${ofItem.length} finding(s)`);
+      const groups = [...new Set(ofItem.map(({ group }) => group))].sort();
+      for (const group of groups) {
+        const ofGroup = ofItem.filter((finding) => finding.group === group);
+        t.diagnostic(`  ${group}: ${ofGroup.length}`);
+        const texts = [...new Set(ofGroup.map(({ text }) => text))].sort();
+        for (const text of texts) {
+          const starts = ofGroup
+            .filter((finding) => finding.text === text)
+            .map(({ start }) => start);
+          t.diagnostic(
+            `    ${text} — on ${starts.length}: ${starts.join(', ')}`,
+          );
+        }
+      }
+    }
+  });
+});

@@ -482,3 +482,34 @@ export function parameterTypeFaults(
   }
   return faults;
 }
+
+/** A member of a listed schema (outside the type system), or none. */
+function memberOf(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null
+    ? Reflect.get(value, key)
+    : undefined;
+}
+
+/** The `object_type` values a listed schema offers at its top level. */
+export function objectTypesOf(inputSchema: unknown): string[] {
+  const field = memberOf(memberOf(inputSchema, 'properties'), 'object_type');
+  const values = memberOf(field, 'enum');
+  return Array.isArray(values)
+    ? values.filter((value): value is string => typeof value === 'string')
+    : [];
+}
+
+/** Every parameter text of a listed schema, with where it sits. */
+export function parameterTextsOf(
+  value: unknown,
+  at: string,
+  into: Array<readonly [string, string]>,
+): void {
+  if (typeof value !== 'object' || value === null) return;
+  for (const key of Object.keys(value)) {
+    const member: unknown = Reflect.get(value, key);
+    if (key === 'description' && typeof member === 'string') {
+      into.push([at, member]);
+    } else parameterTextsOf(member, `${at}.${key}`, into);
+  }
+}

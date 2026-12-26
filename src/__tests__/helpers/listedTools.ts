@@ -135,7 +135,7 @@ export async function startHttp(
   };
 }
 
-/** The tools one start lists, as they are frozen. */
+/** The tools one start lists, as they are frozen; `more` are further arguments of the start. */
 export async function listed(
   tools: ToolSets,
   transport: Transport,
@@ -143,12 +143,14 @@ export async function listed(
   set: string,
   profile: string,
   standInUrl: string,
+  more: readonly string[] = [],
 ): Promise<readonly Frozen[]> {
   resetProcessLatchForTests();
   const argv = [
     `--system-type=${kind}`,
     `--set=${set}`,
     `--profile=${profile}`,
+    ...more,
   ];
   const started =
     transport === 'stdio'

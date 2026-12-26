@@ -220,12 +220,24 @@ Proof for each:
 - Live: `run` of one library script read-only on the on-premise system; the answer is a list of one.
 - Commit: `feat(compact)!: HandlerScript joins scripts, runs, background runs and resources`.
 
+## Order after T11a (owner 2026-12-26)
+- T12a first (the contract), then the groups, in waves of parallel worktrees once the owner agrees: Session, Debug, GetData+Feed, AbapGit, Transport; then Get, Object, Profile, Test (ATC out of HandlerSystem before Search), Search; then Help (FindTool's index of all groups); HandlerScript's remaining part (resources, find, the library scripts' `@calls`) last, written afresh against the final groups (the T11b WIP patch is a map of call sites, not code to apply).
+- Shared files (actionFacts.ts, fieldTexts.ts, compactProfiles.ts, batch-handlers.json, tool-search.json): each group adds its own rows only; fixtures re-recorded once per wave after the merge.
+- Profile alignment (T9b items) after all groups, in T24.
+
 ### T12: HandlerHelp
-- T11b (split from T11, controller 2026-12-26) comes first: HandlerScript's resource part, `find` (today's presence rule), native resources, provider view (`uriRunnable` by served actions), the 19 resource scripts; T11a review M2: `carried` in BaseMcpServer judged by served actions.
 - Files: compact-only definitions calling the handlers of `src/lib/resources/guideTools.ts` and
   `src/lib/access/profileSwitch.ts` (`USE_PROFILE`); `use_profile` is ordered and is absent in full.
 - Tests: `tinyModelTools.test.ts`, the guide tool tests, and the `list_changed` after `use_profile`.
 - Commit: `feat(compact)!: HandlerHelp joins FindTool, the guides and UseProfile`.
+
+### T12a: Shared contract (spec §12)
+- Implements spec §12 (the compact tool contract): `CompactGroupContract` typed in `src/lib/compact/contract.ts`, the shared field definitions imported by every group, one test over every group and matrix start.
+- Files: new `src/lib/compact/objectContract.ts` (typed per CompactObjectType: object_name meaning, parent, include, ADT code; the listed exceptions); `src/lib/compact/fieldTexts.ts` `common` (background lead + tails, detail, state_handle, required-field words, limits); `src/lib/compact/actionFacts.ts` (Search `package_tree`; HandlerBatch read+ordered); `src/lib/access/narrowing.ts` (actions axis for three-token `@calls`, T11a M1, + catalogPerServer case); HandlerBatch's own text (the batch rule once); the matrix's expected Get types/parts (T10 N2).
+- Checks recorded in the commit, each read-only against the stand-in: package_tree vs Get `contents` answers on the corpus/development inputs (C1); `structures` vs Get `fields` (A4); `enhancement` history on ENHANCEMENT_IMPLEMENTATION (C4); a function-group include read as INCLUDE + parent_name (SC4). A difference stops the task and goes to the owner.
+- No group changes shape here: the table is imported by T13–T22.
+- Tests: a unit test over the table (every CompactObjectType has one row; no exception outside the list); the T1 guard; the matrix.
+- Commit: `feat(compact): one shared object and field contract for the 14 groups`.
 
 ### T13: HandlerSession
 - Files:
@@ -259,7 +271,7 @@ Proof for each:
 - Commit: `feat(compact)!: HandlerAbapGit holds reads and writes`.
 
 ### T16: HandlerGet
-- Carried from T10 review N2: a typed expected-types/parts list for HandlerGet in the matrix (today's family minus the §8 removals plus TRANSACTION).
+- Carried from T10 review N2: a typed expected-types/parts list for HandlerGet in the matrix (today's family minus the §8 removals plus TRANSACTION, TRANSFORMATION and ACCESS_CONTROL; history parts on the version kinds; from T12a's table).
 - Files:
   - `compact-readonly-entries/src/handlers/handleHandlerGet.ts`, `compactReadRoutes.ts`,
     `compactPartRoutes.ts`, `compactGetRefusals.ts`;
@@ -268,12 +280,12 @@ Proof for each:
 - What changes:
   - Add the parts `outline`, `elements`, `versions`, `version_source` and `version_diff`, and the type
     `TRANSACTION`.
-  - Drop `UNIT_TEST`, `CDS_UNIT_TEST`, the `LOCAL_*` types, `node_structure` and `virtual_folders`. The
-    activation parts move to T21. `virtual_folders` is removed in T17.
+  - Drop `UNIT_TEST`, `CDS_UNIT_TEST`, the `LOCAL_*` types, `node_structure` and PACKAGE `contents` (with
+    `max_results`). The activation parts move to T21; `virtual_folders` leaves in T17.
   - The part axis is wired into the grants; a field only closed parts use drops from the narrowed definition
     (D4, owner 2026-12-26), and HandlerGetPartial's `read`/`list` enums narrow with its parts.
-  - One name field: `object_type` + `object_name` replace the per-type name fields (owner 2026-12-25); a nested object keeps its container field (function group of a function module, class of a method). Every library script and use case calling HandlerGet with a per-type name moves in this task; the old field names are refused naming `object_name`.
-  - O1 parity check for PACKAGE `contents`. Record the result; the removal happens in T17.
+  - One name field: `object_type` + `object_name` replace the per-type name fields (owner 2026-12-25); a nested object's holder is `parent_name` (T12a table, SC2–SC4). Every library script and use case calling HandlerGet with a per-type name moves in this task.
+  - PACKAGE `contents` removed (parity proven in T12a); library scripts calling it move to `package_tree` (in HandlerSearch from T17).
 - Scripts:
   - `corpus.js`, `classes.js` (GetPartial);
   - `development.js`, `impact.js`, `corpus.js` (VersionHistory);
@@ -293,7 +305,7 @@ Proof for each:
     `compact-readonly-entries`;
   - `src/lib/compact/repositoryReads.ts`;
   - `browse` from `virtual_folders`.
-- O1: apply the parity result from T16. Remove one route and add its MOVED row. O2: record the answer kinds.
+- `package_tree` and `browse` (from Get `virtual_folders`) arrive; no MOVED row. Apply SC2/SC3/SC7/SC9 renames (where-used `parent_type`, search_object `query`, `max_results`, `objects[]`).
 - Scripts: `read-enhancements.js`, `corpus.js`, `impact.js`, `read-class-enhancement.js`, `development.js`
   (`HandlerSystem`), and `corpus.js`/`development.js` if PACKAGE `contents` goes.
 - Tests:
@@ -312,7 +324,7 @@ Proof for each:
   - `handleHandlerCheckRun.ts`, `handleHandlerUnitTestStatus.ts`, `handleHandlerUnitTestResult.ts`,
     `handleHandlerCdsUnitTest*.ts` (read half);
   - `compact-modify/src/handlers/handleHandlerUnitTestRun.ts` (run half);
-  - the ATC actions out of `handleHandlerSystem.ts`.
+  - the ATC actions and their FIELD_TEXTS out of `handleHandlerSystem.ts` (before T17); `atc_objects[]` on compact types and `parent_name`/`include` (SC1, SC3, SC4).
   - Under `ro`, `unit_run` is served as today.
 - Tests:
   - `compactUnitTestRunTarget.test.ts`;
@@ -330,7 +342,6 @@ Proof for each:
 - Commit: `feat(compact)!: HandlerProfile holds list, view, run and schedule`.
 
 ### T21: HandlerObject
-- Carried from T11a review M1: give HandlerObject's narrowing an `actions` axis (or treat no axis as every value offered) so a three-token `@calls` pair is found; add a catalogPerServer case for an unrestricted server.
 - Files:
   - the read half (`handleHandlerDeletionCheck.ts`, `handleHandlerValidate.ts`,
     `handleHandlerServiceBindingListTypes.ts`, and the activation reads from `compactReadRoutes.ts`);
@@ -342,7 +353,7 @@ Proof for each:
 - What changes:
   - `object_name` replaces the per-type names. The mapping to each handler's own field lives in one typed
     table.
-  - Not served under `ro`.
+  - Under `ro` its reads are served, its writes closed (SC14).
 - Scripts: the 9 workaround scripts (`HandlerCreate`, `Update`, `Delete`, `Lock`, `Activate`).
 - Tests:
   - `compact-modify/src/__tests__/*` (create, update, delete, lock and activation single-call tests);
@@ -383,7 +394,7 @@ Proof for each:
   - `docs/MIGRATION-26.6.md`: a new section "Compact in 14 tools", with the old → new table of spec section 7
     for every removed name and changed field (debugger `operation` → `action`, the `batch_*` values,
     `object_name`, the script `run` list, the version-history kinds, `part: edits` / `outline` /
-    `elements`), the MOVED refusal, and what embedders lose;
+    `elements`), the §12 renames, and what embedders lose;
   - the generated `compact/docs/AVAILABLE_TOOLS.md` (`compact/tools/generate-docs.js`);
   - the READMEs: `compact/README.md`, `compact-http/README.md`, `compact-readonly-entries/README.md`,
     `compact-modify/README.md`;
@@ -400,8 +411,8 @@ Proof for each:
 - Steps:
   - The full suite at `--concurrency 2`; `check:sources` alone; the T1 guard.
   - Live, read-only, on the on-premise system with the configured user: one call per group under the
-    `development` and `analysis` profiles, `ro` and `rw`. Old names in an access list stop the start with
-    their replacement. An old name on `tools/call` answers its replacement.
+    `development` and `analysis` profiles, `ro` and `rw`. An old name in an access list stops the start (names
+    nothing); an old name on `tools/call` gets the SDK's answer.
   - Delete the two `docs/superpowers` files from T0, after writing what they still owe into the PR
     description.
 - Commit: `docs(superpowers): compact 14 groups done`.
@@ -419,9 +430,6 @@ Task count: 27 (T0–T26).
   - `HandlerGet.CLASS` covering every part;
   - an action-level deny that leaves a type with no action, so the type leaves the enum;
   - a profile whose grants leave a group with no action, so the group is not served.
-- **MOVED, scoped to the family.** `ReadResource` in a core access list must stay valid. Under compact it must
-  refuse naming `HandlerScript.resource_read`. Prefix entries such as `Handler*` and `HandlerDebug*` must not
-  be reported as moved when the new name is covered (the `movedTo` prefix rule).
 - **Hints under `ro`.** `HandlerTest` and `HandlerProfile` keep their run halves in `ro`. `HandlerAbapGit`
   under `ro` gets the hint. `HandlerHelp` gets it only without `use_profile`.
 - **`object_name` mapping.** Each per-type field of today's Create, Update and Delete must map one to one.

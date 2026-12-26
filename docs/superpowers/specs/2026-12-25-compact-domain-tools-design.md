@@ -22,9 +22,9 @@ object types and parts) instead of adding tools. Core is not touched.
   group/action, or it is removed as a duplicate (section 7).
 - G3. A compact profile is a declared table of `Group.action[.TYPE]` / `Group.TYPE[.part]` grants. A group is
   served when the profile opens at least one of its actions. A profile adds no tool by itself.
-- G4. A name that is removed stops the start when it appears in an access list, and the refusal names its
-  replacement. On `tools/call` and in a script's `mcp.call`, an unknown name answers its replacement. No alias
-  is served.
+- G4. A removed name in an access list stops the start through the generic "names nothing" check. An unknown
+  name on `tools/call` gets the SDK's answer, and in a script's `mcp.call` today's not-offered words. No alias,
+  no MOVED/REMOVED row and no old-name answer (owner 2026-12-26).
 - G5. The compact `tools/list` shrinks toward R§4 column C. A recorded ceiling per profile fails the build if
   it grows.
 - G6. Everything this release changes is documented (sections 8 and 9).
@@ -83,14 +83,16 @@ object types and parts) instead of adding tools. Core is not touched.
 - D3. Every duplicate in R§2 is removed. One route remains for each operation.
 - D4. A compact profile narrows actions, types and parts only. A group appears when the profile opens one of
   its actions. Compact profiles have their own declared table and are no longer copied from core's use-case
-  tool lists. `HandlerObject` is not served under `ro`.
+  tool lists. Under `ro`, an action is served unless it changes a repository object: HandlerObject serves its
+  reads (validate, delete_check, binding_types, activation_status, activation_results) and none of its writes
+  (owner 2026-12-26; shared contract SC14).
   A field only a closed part uses is left out of the narrowed definition, as for closed actions and types
   (owner 2026-12-26).
   A profile name means the same in both families: core's and compact's profile of one name serve the same
   objects and the same actions, carried by different tools (owner 2026-12-26). A test proves the sets equal.
 - D5. Naming of the object:
   - `HandlerObject` takes `object_name`.
-  - `HandlerGet` takes `object_type` + `object_name` too (owner 2026-12-25); per-type name fields go, extra fields stay only where an object is nested (function group of a function module, class of a method); the library scripts and bench calls move in T16.
+  - `HandlerGet` takes `object_type` + `object_name` too (owner 2026-12-25); per-type name fields go. The holder of a nested object is `parent_name` in every group, and the name per type is the shared contract's table (§12, SC2–SC3); the library scripts and bench calls move in T16.
   - The `LOCAL_*` and `UNIT_TEST` types are dropped in compact. The scripts that use them move to CLASS +
     `include`.
 - D6. `delete_check` is an action of `HandlerObject`.
@@ -100,9 +102,7 @@ object types and parts) instead of adding tools. Core is not touched.
 - D10. Core is not touched:
   - Core's tool list and texts are byte-identical. A test asserts this per profile × set × kind × transport.
   - Where compact shares a field text with core today, compact gets its own text.
-- D11. A removed compact name in an access list stops the start and names its replacement (MOVED or REMOVED).
-  The rows apply only under a compact server. An unknown name on `tools/call` and in `mcp.call` answers its
-  replacement.
+- D11. Withdrawn (owner 2026-12-26): no MOVED/REMOVED rows and no old-name answers; see G4.
 - D12. A repo check runs over every compact profile × set (ro/rw) × system kind. It refuses a tool outside the
   14 groups, and a profile that adds a tool in any way other than by opening an action.
 - D13. Descriptions:
@@ -139,9 +139,9 @@ narrowing sets the flag on the narrowed definition it registers.
 | HandlerGet | parts `activation_status`, `activation_results` | HandlerObject.activation_status / activation_results | `HandlerObject.activation_status` |
 | HandlerGet | types `UNIT_TEST`, `CDS_UNIT_TEST` | **removed** (dup R§2.1) → HandlerTest.unit_result / cds_result | — |
 | HandlerGet | types `LOCAL_TEST_CLASS`, `LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS` | **removed** (D5) → HandlerGet.CLASS + `include` | — |
-| HandlerGet | PACKAGE part `contents` | see open item O1 | — |
-| HandlerGetPartial | CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE | HandlerGet parts `outline`, `elements` | `HandlerGet.TYPE.outline` |
-| HandlerVersionHistory | list / source / diff × 20 kinds | HandlerGet parts `versions`, `version_source`, `version_diff`; kinds as upper-case `object_type` | `HandlerGet.TYPE.versions` |
+| HandlerGet | PACKAGE part `contents` | **removed** (dup R§2.5) → HandlerSearch.package_tree | — |
+| HandlerGetPartial | CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE | HandlerGet part `outline` (browse: `outline_view`, element filters, paging) and part `elements` (targets, `read` + `unit_name`, `list`); the line range → part `source` with `start_line`/`end_line` | `HandlerGet.TYPE.outline`, `HandlerGet.TYPE.elements` |
+| HandlerVersionHistory | list / source / diff × 20 kinds | HandlerGet parts `versions`, `version_source`, `version_diff`; kinds as upper-case `object_type`; `transformation`, `access_control` → new types TRANSFORMATION, ACCESS_CONTROL serving only these parts; `enhancement` → ENHANCEMENT_IMPLEMENTATION | `HandlerGet.TYPE.versions` |
 | HandlerCreate | 22 types | HandlerObject.create | `HandlerObject.create.TYPE` |
 | HandlerUpdate | 32 types (minus LOCAL_*, UNIT_TEST) | HandlerObject.update (part `source`) | `HandlerObject.update.TYPE` |
 | HandlerUpdatePartial | 6 types | HandlerObject.update (part `edits`) | `HandlerObject.update.TYPE` |
@@ -154,11 +154,11 @@ narrowing sets the flag on the narrowed definition it registers.
 | HandlerServiceBindingListTypes | — | HandlerObject.binding_types | `HandlerObject.binding_types` |
 | HandlerSystem | search_source, search_object, where_used | HandlerSearch (=) | `HandlerSearch.<a>` |
 | HandlerSystem | transports (a user's requests) | HandlerSearch.transports | `HandlerSearch.transports` |
-| HandlerSystem | package_tree | see open item O1 | — |
+| HandlerSystem | package_tree | HandlerSearch.package_tree | `HandlerSearch.package_tree` |
 | HandlerSystem | keyword_documentation | HandlerSearch.keyword_documentation | `HandlerSearch.keyword_documentation` |
 | HandlerSystem | atc_run, atc_status, atc_findings, atc_results, atc_result | HandlerTest (=) | `HandlerTest.<a>` |
-| HandlerRepository | inactive_objects, adt_types, describe, structures, type_info, object_list, include_tree | HandlerSearch (=) | `HandlerSearch.<a>` |
-| HandlerRepository | transaction | HandlerGet.TRANSACTION (R F3; see O2) | `HandlerGet.TRANSACTION` |
+| HandlerRepository | inactive_objects, adt_types, describe, structures, type_info, object_list | HandlerSearch (=) | `HandlerSearch.<a>` |
+| HandlerRepository | transaction | HandlerGet.TRANSACTION (R F3) | `HandlerGet.TRANSACTION` |
 | HandlerGetData | — | HandlerGetData (=) | `HandlerGetData` |
 | HandlerFeed | list, view | HandlerFeed (=) | `HandlerFeed.<a>` |
 | HandlerCheckRun | 14 types | HandlerTest.syntax | `HandlerTest.syntax.TYPE` |
@@ -211,8 +211,9 @@ Changed fields:
   - These names disappear **from compact only**. The resource, guide, script and UseProfile names remain core
     tools.
 - Values: `HandlerGet` types `UNIT_TEST`, `CDS_UNIT_TEST` and `LOCAL_*`; parts `node_structure`,
-  `virtual_folders`, `activation_status` and `activation_results` (the last three move); one of the two package
-  walks (O1); `HandlerUpdate` / `HandlerDelete` types `LOCAL_*` and `UNIT_TEST`.
+  `virtual_folders`, `activation_status` and `activation_results` (the last three move); PACKAGE `contents` with
+  its `max_results`; `HandlerUpdate` / `HandlerDelete` types `LOCAL_*` and `UNIT_TEST`; the Create/Update `name`
+  field.
 - Exports from `@mcp-abap-adt/lib` (`src/lib/compact/index.ts`), per R§5.6: `handlerDebug*Definition`,
   `compactUnitTest*Schema`, `compactProfile*Schema`, `compactServiceBinding*Schema`,
   `compactDeletionCheckSchema`, the `sourceParts` definitions, `repositoryDefinitionFor`,
@@ -235,15 +236,8 @@ Changed fields:
 - M3. The grant grammar takes up to two values after the tool (`Tool.a.b`), with a `*` prefix on the last
   segment. A grant without a second value covers the whole of its first value, so `HandlerGet.CLASS` covers
   every part of CLASS. Core's entries keep one value.
-- M4. Family-scoped MOVED / REMOVED.
-  - `src/lib/access/deniedActions.ts` `MOVED` gains a family tag, tool → tool moves with values kept, and moves
-    from one name to several actions.
-  - `parseDeniedEntry` takes the set kind.
-  - A REMOVED row names what replaces the duplicate.
-- M5. Unknown names.
-  - Under compact, `tools/call` with a removed name answers its replacement. So does `mcp.call`
-    (`src/lib/scriptRuns/front.ts` `notOfferedWords`).
-  - Nothing is executed for such a call.
+- M4. Withdrawn (owner 2026-12-26; the table was dropped in 8550ac6a0).
+- M5. Withdrawn (owner 2026-12-26): unknown names get the SDK's answer.
 - M6. readOnlyHint per registration.
   - Each action carries today's hint of the tool it came from: the `[read-only]` tag, and whether it appears
     in `ORDERED_TOOLS`.
@@ -277,9 +271,9 @@ Changed fields:
 - R3. Two-axis grants against the existing deny grammar. Today's split on `.` takes one value. ADT codes
   (`CLAS/OC`) contain no `.`, but the parser must stay plain code and must not mistake a code for a second
   axis.
-- R4. Under `ro`, the run halves (`unit_run`, profile `run` / `schedule`) stay served, as today ("ro runs
-  code"), so `HandlerTest` and `HandlerProfile` under `ro` are not read-only. The matrix check states this; it
-  must not count it as a write leak.
+- R4. Under `ro`, what changes no repository object stays served: the runs (`unit_run`, profile `run` /
+  `schedule`), the debugger, the server's own state, and Object's reads. So several groups under `ro` are not
+  read-only. The matrix's `SERVED_UNDER_RO` states each action; it is not a write leak.
 - R5. Size. `HandlerGet` serves more than 60 fields whenever any type is open. Fields of closed parts drop (D4);
   the analysis profile is modelled near R§4 C (about 41 KB) before that. The ceiling records the measured value, not the estimate.
 - R6. HTTP and stdio `HandlerSession` share a name and differ in actions. The matrix runs both transports, so
@@ -289,7 +283,10 @@ Changed fields:
 
 ## 11. Open items left to the builder (each settled in its task, with evidence in the commit)
 
-- O1. **The package walk** is a conflict between the report and the owner's list.
+- O1. Settled (§12, C1): `HandlerSearch.package_tree` stays, Get PACKAGE `contents` goes; answer parity is checked
+  in T12a, and a difference goes to the owner.
+- O2. Settled (§12, A4): `transaction` → Get; `describe`, `type_info`, `structures` stay in Search; `structures`
+  goes only if T12a finds its answer equal to Get `fields`.
   - R§2.5 keeps `HandlerGet` PACKAGE `contents` and drops `package_tree`. D1 names "package" in Search.
   - Default: keep `HandlerSearch.package_tree` (11 references in the use cases and guides) and remove
     `HandlerGet` PACKAGE `contents` (2 scripts, `corpus.js` and `development.js`).
@@ -300,9 +297,323 @@ Changed fields:
   each answer type and records it in the commit. Moving any of the others is a controller decision.
 - O3. **The value-set text of `keyword_documentation`** in Search. Its answer is hits plus a topic text, and
   it stays in Search under D1.
-- O4. **The tools/call path for an unknown name** (SDK `McpServer` dispatch, `server-runtime/src/protocol/`).
-  The builder locates where compact can answer before "not found".
+- O4. Withdrawn (owner 2026-12-26): the SDK answers an unknown name.
 - O5. **The action order in each enum.** Keep today's order where a tool is kept. New groups follow the
   mapping table.
 - O6. **Whether `HandlerProfile` `list`/`view`-only narrowings** (analysis has none) get the hint. They follow
   M6 mechanically.
+
+## 12. The compact tool contract
+
+Every compact group tool meets this contract. A group task fills it with its actions; it never re-decides it.
+The contract is typed in code (`CompactGroupContract`, `src/lib/compact/contract.ts`, task T12a): the shared
+field definitions are imported, never re-declared, and one test runs every group over every matrix start.
+
+### 12.1 Shape
+- One tool per group, named `Handler<Domain>`. Its work is chosen by `action`; the enum lists only the actions
+  served at this start.
+- An action is a verb, or `<noun>_<verb>` inside a group that serves more than one kind of thing
+  (`unit_run`, `resource_read`). One verb means one thing everywhere: `get` reads one, `list` lists,
+  `run` starts a run, `stop` ends a run, `begin`/`end` open and close a state, `status`/`result` read a run.
+- Read and write are separate groups (D1); a read group never serves a write.
+
+### 12.2 Shared fields
+- A field name means one thing in every group. The shared definitions (type, enum, text) are SC1–SC13:
+  `object_type` (compact types; ADT codes and TADIR types only under their own names), `object_name` (always the
+  exact name), `parent_name` / `parent_type` (the holder), `include` / `program_include`, `version`, `detail`,
+  `max_<what>` / `limit` / `offset` / `top`, `background`, `objects[]` items, `state_handle`, `run_id`,
+  `run_handle`, `query`.
+- A group may add fields of its own; it may not give a shared name another type, enum or meaning. The listed
+  exceptions (Feed filters, AbapGit staging items, HandlerTransport TADIR types) are in the shared table.
+
+### 12.3 Required fields
+- The listed schema is flat, no `oneOf`. `required` holds only what every served action needs.
+- A field one action requires is checked at run time and refused in one form: `<field> is required for <action>`.
+  Its text starts `<action>: required.`
+
+### 12.4 Narrowing by profile
+- A profile opens actions, types and parts (`Tool.action`, `Tool.action.TYPE`, `Tool.TYPE.part`).
+- The narrowed definition carries only what the open actions use: the action, type and part enums shrink; a
+  field no open action uses is absent; an enum value no open action takes is absent.
+- Descriptions and field texts speak only of open actions. Types and values live in the schema, never in prose.
+- The narrowed tool is never larger than the tools it replaces in the same profile (checked).
+
+### 12.5 Hints and ro
+- Hints come from the action facts (`ACTION_FACTS`): every action is a read or a write; everything may run in
+  parallel except lock → update → unlock (`ordered`).
+- A tool's `readOnlyHint` is true only when every served action is a read.
+- `ro` closes only changes of repository (dictionary) objects; reads, runs, debugging, profiling and server-own
+  state stay served (SC14).
+
+### 12.6 Batch
+- Whether an action may go in HandlerBatch is stated once per action (the batch table), never in a description.
+
+### 12.7 Answers
+- A partial answer says first what is missing. A refusal names the field or action and what it takes.
+- SAP's answer reaches the model as it is (a conflict, a wrong-kind id).
+
+### 12.8 Same profile, same work
+- A profile name serves the same objects and actions in core and compact (profileParity). Grain is not a
+  difference: compact has HandlerBatch and separate lock/unlock.
+
+### 12.9 Old names
+- None are kept. A config naming an old tool stops the start ("names nothing"); an unknown tool on
+  tools/call gets the SDK's answer.
+
+### 12.10 Shared fields in detail (SC1–SC15)
+
+#### SC1. `object_type`: one vocabulary per field name inside a group
+
+- **Decision.**
+  - **The compact upper-case vocabulary** (`CompactObjectType`, `src/lib/compact/compactObjectTypes.ts`) is the
+    vocabulary of every `object_type` field that names an object a compact type names. That covers Get, Object,
+    Test.syntax, Test `atc_objects[]` (below), Profile.run `target_type`, and the version kinds.
+  - **ADT codes stay** only where the field takes a code set that is wider than the compact types and comes
+    from the system. Such a field carries a name of its own:
+    - `object_adt_type` (Object.activate single form, Get `object_structure`);
+    - Object.activate `objects[].object_adt_type`, renamed from `objects[].type`;
+    - Search `object_types` (the scan filter), `search_object_types`, the where-used `object_type` (a system
+      type name or ADT code, today's rule);
+    - Test `unit_run target.type` (run codes such as `RQRQ/RQ`, `CMPT` and `XSLT/VT`, which have no compact
+      name).
+  - **Object-directory (TADIR) types stay** in HandlerTransport `object_type` / `objects[].object_type`. An
+    entry may be a LIMU sub-object with no compact type, and HandlerTransport has no other `object_type`.
+  - **Test `atc_objects[].type`** (lower-case kinds) moves to the compact vocabulary:
+    - `class`→CLASS, `interface`→INTERFACE, `function_group`→FUNCTION_GROUP, `package`→PACKAGE,
+      `ddl_source`→DDL, `table`→TABLE, `behavior_definition`→BEHAVIOR_DEFINITION, `program`→PROGRAM,
+      `program_include`→INCLUDE, `function_include`→FUNCTION_INCLUDE;
+    - `class_include` becomes CLASS + `include` (SC4);
+    - the item field is renamed `object_type`.
+  - **The Debug line holder** (`object_type` of a step target and of `breakpoints[]`, today free text with
+    "CLAS, PROG, INCL or FUNC" in its prose) becomes a schema enum over the compact vocabulary: CLASS, PROGRAM,
+    INCLUDE, FUNCTION_MODULE. The debugger maps it to the ADT code. The type list leaves the prose.
+- **Why.**
+  - Inside one tool the model then never meets two vocabularies under one name.
+  - A code set wider than the compact types keeps its codes: mapping it would hide objects, and a tool never
+    hides data.
+  - Types go in the schema, not in the prose.
+- **Closes:** F1, and the vocabulary halves of F10 and F23.
+
+#### SC2. `object_name`: the exact name of the object the call is about
+
+- **Decision.**
+  - `object_name` is always the exact name of the object the action works on. Filters and masks never use the
+    name `object_name`.
+  - The composite forms `GROUP|MODULE` and `CLASS|NUMBER` are dropped. The holding object goes in
+    `parent_name` (SC3). This applies in Get, Object, Search where-used and its `objects[]`.
+  - Search `search_object` takes its mask in `query`. Search's `query` already means "what to search for"
+    (search_source, keyword_documentation).
+  - Feed keeps `object_name` and `package` as substring filters. Every Feed field is a filter of the feed
+    query, no Feed field names one object, and T18 keeps Feed's names. The shared table lists this exception.
+  - Per type:
+
+| Type | `object_name` | Other fields that stay (qualifiers, not names) |
+|---|---|---|
+| FUNCTION_MODULE | the module | `parent_name` = function group (optional, else resolved as today) |
+| INCLUDE | the include | `parent_name` = function group for a function-group include |
+| MESSAGE_CLASS_MESSAGE | the message number | `parent_name` = message class; `msgtext` (create/update) |
+| PROGRAM_VARIANT | the variant | `parent_name` = program; `variant_language`, `variant_values` |
+| STANDARD_TEXT, LONG_TEXT | the text name | `text_object`, `text_id`, `text_language` |
+| FORM, STYLE | the form / style | — |
+| APPLICATION_LOG | the log number, for one log | the `log_*` filters, when no number is given (a query, not a name) |
+| TRANSPORT (Get) | the request number | — (HandlerTransport keeps `transport_number`: there the request holds the entry, and `object_name` is the entry) |
+| ENHANCEMENT_IMPLEMENTATION / _SPOT | the implementation / spot | — |
+| *_TEXT_ELEMENTS, TABLE_SETTINGS | the program / class / group / table | — |
+| TRANSACTION | the transaction code | — |
+| BEHAVIOR_IMPLEMENTATION | the class | `behavior_definition` (create) |
+| BEHAVIOR_DEFINITION, METADATA_EXTENSION | the object | — (Create/Update `name` dropped, F3) |
+
+- **Why.** One meaning per name (D5). The rows that have no single name keep their qualifiers as filters, so no
+  read is lost.
+- **Closes:** F2, G3, and part of F3.
+- **Built in:** the new shared table (T12a), which both T16 and T21 import (D2).
+
+#### SC3. One container field: `parent_name` (with `parent_type` where the type is not fixed)
+
+- **Decision.**
+  - `parent_name` is the name of the object that holds the addressed object: the function group of a function
+    module or include, the message class of a message, the program of a variant, the owner of text elements.
+  - It replaces:
+    - `function_group_name` (Get, Object, Lock, VersionHistory, GetPartial);
+    - `parentName` / `objects[].parentName` (Activate);
+    - `atc_objects[].function_group`;
+    - `message_class_name`, `program`, `program_name` where they name the holder.
+  - `parent_type` is given only where the holder's type is not fixed by the object's type. That is Search
+    where-used PROG/PX, which today uses `container` [program|function_group] and becomes `parent_type` [PROG|FUGR],
+    in Search's ADT vocabulary.
+  - Search `object_list`'s `parent_type` / `parent_name` name **the object whose list is read**. They become
+    `object_type` / `object_name`, and its `objects[]` items take the same two fields.
+  - GetPartial's `parent` (an outline filter) becomes `element_parent`, beside `element_types` and
+    `element_name`.
+  - `local_class` stays as it is: it addresses a unit inside the class and does not hold the object.
+  - Debug's line `parent_name` already means this.
+- **Why.** Six spellings are reduced to one. `container` carried a kind, not a name. `parent` collided.
+- **Closes:** F15, G2.
+
+#### SC4. `include`: the class's local include, as an enum; `program_include` for an include by name
+
+- **Decision.**
+  - `include` is the enum [definitions|implementations|macros|testclasses], meaning a CLASS's local include.
+    Omitting it means the main source. It is used in:
+    - Get `source` / `size` / outline / elements;
+    - Object.update with `part: source` (the D5 replacement of LOCAL_*) and `part: edits`;
+    - Test `atc_objects[]` (the old `class_include`);
+    - the Debug line (today's words, now as an enum).
+  - `program_include` is a string: an include by its name inside a PROGRAM or FUNCTION_GROUP. It is used for
+    GetPartial's event-include disambiguation and for UpdatePartial's include of a function group or program.
+    Omitted, it means the object's own source.
+  - `include_name` is not reused. It is an old per-type name field that SC2 retires.
+- **Why.**
+  - Values that are a fixed set get an enum. Names stay a string.
+  - One name per meaning resolves the enum-vs-string clash between Get and UpdatePartial.
+  - D5 needs CLASS + include in both Get and Object.
+- **Closes:** F7, D3, part of G7.
+
+#### SC5. `version` is the ADT state. History is parts, not a version value
+
+- **Decision.**
+  - `version` is [active|inactive|workingArea] wherever an ADT state is read. Test.syntax and Object.update
+    `edits` take the subset [active|inactive]. A value outside the action's subset is refused at run time,
+    naming the subset.
+  - The history is read only through the Get parts `versions`, `version_source` and `version_diff`. These parts
+    do not take `version`, and keep `content_uri`, `content_uri_from` and `content_uri_to`.
+  - AbapGit `file` keeps `version` [local|remote]. HandlerAbapGit has no ADT-state field, and its `objects[]`
+    items are the staging answer copied as given (SC9). The shared table lists this exception.
+- **Closes:** F6.
+
+#### SC6. `detail`: one enum per tool, the union of its served actions
+
+- **Decision.**
+  - `detail` keeps today's four words [terse|medium|full|raw].
+  - Its enum in a narrowed definition is the union of the values that the open actions or parts take. An
+    action or part that takes fewer values refuses the others at run time, naming those it takes:
+    - Get outline / elements take terse|full;
+    - AbapGit takes terse|medium|full.
+  - The field's text is prefixed by the actions that take it (the `search_source: …` precedent).
+- **Closes:** F8.
+
+#### SC7. Count limits
+
+- **Decision.**
+  - A count limit is spelled `max_<what it counts>` in snake_case. Search `maxResults` becomes `max_results`.
+  - Get `max_results` ("accepted for compatibility", PACKAGE contents) goes with that part (C1).
+  - `max_hits`, `max_hits_per_object`, `max_item_count`, `max_findings`, `max_rows` and `max_depth` stay: each
+    names a different count.
+  - Pagination is `limit` + `offset`.
+  - `top` stays where it ranks (Feed, Profile view hitlist).
+- **Why.** Smallest change. Only the camelCase spelling and the compatibility field break the rule.
+- **Closes:** F20.
+
+#### SC8. `background`: one text lead, with an action-scoped tail
+
+- **Decision.** One lead for every group: "Default false: the result comes in the call, however long it takes."
+  The tail is scoped by action and stated only for open actions:
+  - reads (Get, Search, Feed, Profile view, GetData): "true: … run_discard cancels the background run while it
+    runs".
+  - runs (Profile run, AbapGit link): "true: … a started run cannot be stopped".
+  - The HTTP clause is said once.
+  - It lives in `fieldTexts.ts` `common` as one entry with the two tails.
+- **Why.** Absent and `false` behave the same in both cases ("No default: without it the call waits"). Only the
+  cancel sentence really differs.
+- **Closes:** F13.
+
+#### SC9. `objects` items name objects the way the group's single form does
+
+- **Decision.** An `objects[]` item has the group's single-form fields:
+  - Get enhancement hosts: `{object_type, object_name}`;
+  - Search where-used: `{object_type, object_name, parent_type?, parent_name?}`;
+  - Search describe and object_list: `{object_type, object_name}`, which replaces `{name, type, parent_type,
+    parent_name}`;
+  - Object.activate: `{object_adt_type, object_name, parent_name?, uri?}`;
+  - Transport: `{object_type (TADIR), object_name, position?, pgmid?}`.
+  - **Exception, listed in the shared table:** AbapGit `objects[]` is copied verbatim from its own staging answer
+    `{wbkey, version, uri, type, name, package_name, files}`. It is SAP's payload, never typed by the model.
+- **Why.** Search no longer has two item shapes in one field.
+- **Closes:** F10.
+
+#### SC10. `state_handle`: one name, one meaning (the instance's state handle); no new field
+
+- **Decision.**
+  - `state_handle` is the handle of this server instance's state. It is the same value whether a debug opening
+    call or `HandlerSession open` answered it (code facts above).
+  - The merged HandlerDebug declares it once: optional in the schema, required at run time for every action
+    that does not open the debug state, `batch_*` included. Over HTTP the host's injection skips it
+    (`withStateHandle`).
+  - Its text: "The handle of this server's state. The opening actions [enum-scoped] answer it when it is
+    omitted; over Streamable HTTP HandlerSession open answers the same handle. Every other action takes it."
+  - The DebugBatch sentence "as the state_handle argument" folds into this.
+  - The Debug words that name "HandlerDebugSession operation end" become "HandlerDebug action end".
+- **Why.** There is only one handle, so a second name would invent a difference.
+- **Closes:** F11, D8.
+
+#### SC11. `run_id`: one field per group; the action decides the run kind
+
+- **Decision.**
+  - In Test, `run_id` is what the run action answered:
+    - unit_status / unit_result read a unit_run's id;
+    - cds_status / cds_result read the id a CDS unit run answered;
+    - atc_status reads atc_run's id.
+  - In Object, `run_id` is an activation run's id (activation_status / activation_results).
+  - Get loses `run_id` and `with_long_polling` with the activation parts (T21).
+  - A wrong-kind id gets SAP's answer as it is.
+  - Texts are prefixed by action.
+  - `handle` (Script run, Session leftover) and `run_handle` (background run, answered in every group) keep
+    their names.
+- **Closes:** F18, F12.
+
+#### SC12. Required fields: flat schema, per-action run-time check (the T11 precedent)
+
+- **Decision.**
+  - The listed schema has no `oneOf`. `required` holds only what every served action needs (for an action group,
+    `action`). In a narrowed definition it also holds what every open action needs.
+  - Each per-action required field:
+    - is checked at run time, refused as `<field> is required for <action>`;
+    - has a text that starts `<action>: required.`
+  - The required fields that today are schema-required in a merged tool become run-time required. Those
+    fields: Test `run_id` and syntax `object_type`/`object_name`; Profile view `trace_id_or_uri`/`view` and run
+    `target_type`; Help `uri` / `name`; Session `handle`; Debug `kind`, `state_handle`; Object `object_name`, the
+    UpdatePartial four, ServiceBindingValidate's `service_definition_name`/`package_name`.
+- **Closes:** F24, G1.
+
+#### SC13. Rename-only rulings shared across groups
+
+These are field names that collide and are renamed once:
+
+- **FindTool's inner `action` becomes `task`.** Its values stay [read|search|…|batch]: a task word, not a group
+  action. So T12 needs no knowledge of the final verbs (F14, D9).
+- **`name`:**
+  - Create/Update `name` for BDEF/DDLX is dropped (`object_name` names it).
+  - GetPartial's unit `name` becomes `unit_name`.
+  - Profile view `name` (filter) and Help `use_profile` `name` (the tool profile) keep it: one meaning inside
+    each group (F3).
+- **`view`:** GetPartial `view` becomes Get `outline_view`, so Get has no bare `view`. Profile keeps field
+  `view` beside action `view`. These are two fields, `action` and `view`, and they read naturally (F9).
+- **`kind`, `uri`, `scope`, `query`, `description`, `package_*`:**
+  - one meaning inside each group, kept (F4, F16, F17, F19, F21);
+  - `packages` (Search search_source) stays the list of masks, `package_name(s)` the exact packages (F22).
+
+#### SC14. `ro` (owner rule, applied)
+
+- **Decision.**
+  - `ro` serves every action that changes no repository object.
+  - Object's reads are served under `ro`: `validate`, `delete_check`, `binding_types`, `activation_status`,
+    `activation_results`. Its writes are closed: create, update, delete, lock, unlock, activate.
+  - Runs, debugging, profiling and server-own state stay served, as `SERVED_UNDER_RO` already lists them.
+  - Transport writes and AbapGit writes stay closed under `ro`. A request or a pull changes SAP, not server
+    state, and core's `ro` serves neither (D4 family equality; core is not touched).
+  - The D4 equality test proves core `ro` serves the same reads. A mismatch is a compact-table fix, never a core
+    edit.
+- **Closes:** C7, G5.
+
+#### SC15. Group action facts fixed once
+
+`ACTION_FACTS` and the matrix's expected sets are corrected in T12a:
+
+- add `package_tree` to HandlerSearch (C2, G10);
+- HandlerBatch becomes `{ read: true, ordered: true }`. Per M6 it is tagged `[read-only]` and is in
+  `ORDERED_TOOLS`. The result is still no hint, and the matrix reads it as a read under `ro` (G10).
+- the HandlerGet expected types/parts list (T10 N2):
+  - today's family minus §8;
+  - plus TRANSACTION, TRANSFORMATION and ACCESS_CONTROL;
+  - plus the history parts on the version kinds (C4).
+

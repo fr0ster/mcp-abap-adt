@@ -2388,6 +2388,13 @@ const FEED_TAKES = takesOf<FeedProperty, FeedAction>()({
   },
 });
 
+/** Every name `HandlerFeed` declares, `background` included. */
+const FEED_DECLARED: ReadonlySet<string> = new Set([
+  'background',
+  ...FEED_TAKES.every,
+  ...FEED_ACTIONS.flatMap((action) => FEED_TAKES.members[action]),
+]);
+
 /** The in-call schema of `HandlerFeed` with `actions`: only what they take. */
 function feedInCall(actions: readonly FeedAction[]) {
   return createArguments(
@@ -2413,6 +2420,10 @@ function feedRule(args: FeedArgs, ctx: z.RefinementCtx): void {
   ];
   for (const [name, value] of Object.entries(args)) {
     if (value === undefined || taken.includes(name)) continue;
+    // A name the group does not declare is a host's (`withStateHandle` on
+    // Streamable HTTP): the strict schema refuses any other, so the action
+    // does not judge it.
+    if (!FEED_DECLARED.has(name)) continue;
     ctx.addIssue({
       code: 'custom',
       path: [name],
@@ -3535,6 +3546,12 @@ function actionTargetRule(variant: ProjectionVariant | undefined) {
   };
 }
 
+/** Every name `HandlerSystem` declares, its actions' and the shared ones. */
+const SYSTEM_DECLARED: ReadonlySet<string> = new Set([
+  ...COMPACT_SYSTEM_TAKES.every,
+  ...Object.values<readonly string[]>(COMPACT_SYSTEM_TAKES.members).flat(),
+]);
+
 /** The arguments only an ATC run or its status read takes. */
 const ATC_RUN_ARGUMENTS: readonly string[] = [
   ...COMPACT_SYSTEM_TAKES.members.atc_run,
@@ -3562,6 +3579,9 @@ function misplacedAtcArguments(
     if (value === undefined || value === false || taken.includes(name)) {
       continue;
     }
+    // A name the tool does not declare is a host's (`withStateHandle` on
+    // Streamable HTTP), not the action's to refuse.
+    if (!SYSTEM_DECLARED.has(name)) continue;
     // A source search's objects and where-used's have shapes of their own:
     // each is refused where the other is meant, never handed on silently.
     const crossedObjects =

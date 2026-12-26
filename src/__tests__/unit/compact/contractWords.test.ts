@@ -8,12 +8,15 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import * as z from 'zod';
+import { compactToolSet } from '../../../../compact/src/launcher';
 import { handlerSessionDefinition } from '../../../lib/compact/session/handleHandlerSession';
 import {
   compactTransportSchema,
   handlerTransportDefinition,
 } from '../../../lib/compact/transportGroup';
 import { withStateHandle } from '../../../lib/state/stateHandleArgument';
+import { registryOf } from '../../../lib/toolSet';
 
 const refusals = (
   schema: {
@@ -80,5 +83,33 @@ describe('the compact contract refuses in §12.3 words', () => {
       refusals(session, { action: 'close', state_handle: 'h' }),
       [],
     );
+  });
+
+  it('every compact tool on Streamable HTTP takes the host’s state_handle: no tool’s own check refuses it', () => {
+    const refusing: string[] = [];
+    for (const group of registryOf(compactToolSet, 'http', {
+      dataTools: true,
+    }).getHandlerGroups()) {
+      for (const entry of group.getHandlers()) {
+        const definition = entry.toolDefinition;
+        const schema = withStateHandle(definition.inputSchema);
+        const action = schema.shape.action;
+        const actions: readonly (string | undefined)[] =
+          action instanceof z.ZodEnum
+            ? action.options.map(String)
+            : [undefined];
+        for (const each of actions) {
+          const parsed = schema.safeParse({
+            ...(each === undefined ? {} : { action: each }),
+            state_handle: 'h',
+          });
+          const refused = parsed.error?.issues.some(
+            (issue) => issue.path[0] === 'state_handle',
+          );
+          if (refused === true) refusing.push(`${definition.name} ${each}`);
+        }
+      }
+    }
+    assert.deepStrictEqual(refusing, []);
   });
 });

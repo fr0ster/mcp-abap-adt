@@ -271,6 +271,7 @@ Proof for each:
 - Commit: `feat(compact)!: HandlerAbapGit holds reads and writes`.
 
 ### T16: HandlerGet
+- Carried from T12a review M5: fold `NEW_GET_TYPES` into `CompactObjectType` and delete `ContractObjectType`.
 - Carried from T10 review N2: a typed expected-types/parts list for HandlerGet in the matrix (today's family minus the §8 removals plus TRANSACTION, TRANSFORMATION and ACCESS_CONTROL; history parts on the version kinds; from T12a's table).
 - Files:
   - `compact-readonly-entries/src/handlers/handleHandlerGet.ts`, `compactReadRoutes.ts`,
@@ -381,6 +382,7 @@ Proof for each:
 - Commit: `feat(compact)!: removed per-tool exports`.
 
 ### T24: Matrix check enforced, sizes recorded
+- Carried from T12a review M1: `facts` and `batch` in the contract derived from one source (`ACTION_FACTS` a const record, batch-handlers.json), not stated twice.
 - Profile alignment (owner 2026-12-26, after the regroup): CDS unit tests in development of both families and the three CDS reads in core full; trace scheduling in support of both; open in compact BEHAVIOR_IMPLEMENTATION draft, INCLUDE/INTERFACE outline+part, TYPE_GROUP activation, stepJumpToLine; grain rows (envelopes↔batch, lock/unlock, checkListener) are not differences.
 - Carried from T10 review: N3 presence check on `full ro` (read facts plus SERVED_UNDER_RO); N4 a split tool with no action enum gives a finding under its own name; N5 `profileGrants` builds its held-beside part from `heldBeside(family)`.
 - Carried from T10 review (M9): remove compact's per-profile checks in `guides/src/makeProfiles.ts` that the matrix now replaces.

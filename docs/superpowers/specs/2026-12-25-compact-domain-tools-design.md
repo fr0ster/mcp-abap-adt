@@ -332,6 +332,9 @@ field definitions are imported, never re-declared, and one test runs every group
 - The listed schema is flat, no `oneOf`. `required` holds only what every served action needs.
 - A field one action requires is checked at run time and refused in one form: `<field> is required for <action>`.
   Its text starts `<action>: required.`
+- An argument the chosen action does not take is refused in one form: `<field> is not an argument of action
+  <action>` (ruling 2026-12-26, T12a review M6: the flat schema lists every action's fields, so a foreign one is
+  refused, not ignored).
 
 ### 12.4 Narrowing by profile
 - A profile opens actions, types and parts (`Tool.action`, `Tool.action.TYPE`, `Tool.TYPE.part`).

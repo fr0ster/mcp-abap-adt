@@ -1,9 +1,15 @@
 /**
- * The shipped profiles' tools, made from the use cases (`useCases/`) and the
- * clusters (`clusters/`): what `npm run pieces:generate` writes into
- * `profilePieces.ts`, and `useCaseProfiles.test.ts` compares it with. No
- * server runs this: it picks from the finished lists what its set serves
- * (`profiles.ts`).
+ * The shipped profiles' tools: core's made from the use cases (`useCases/`)
+ * and the clusters (`clusters/`), compact's declared (`compactProfiles.ts`)
+ * and checked against the use cases' compact calls. What
+ * `npm run pieces:generate` writes into `profilePieces.ts`, and
+ * `useCaseProfiles.test.ts` compares it with. No server runs this: it picks
+ * from the finished lists what its set serves (`profiles.ts`).
+ *
+ * A declared profile must serve every call of its use cases on every launch
+ * the call is for (`checkCalls` with the table), and every grant of it is
+ * read by the allow grammar's parser and names a member of the family
+ * (`checkDeclared`).
  *
  * A use case's call grants its tool with the cluster of it, whole; a call a
  * script makes grants nothing. The part of a cluster that changes
@@ -24,16 +30,35 @@ import {
   type ProviderView,
   toolFields,
 } from '@mcp-abap-adt/lib/embeddable';
-import { profileOffers, tinyProfileOptions } from '@mcp-abap-adt/lib/tool-set';
+import {
+  parseAllowedEntry,
+  profileOffers,
+  tinyProfileOptions,
+} from '@mcp-abap-adt/lib/tool-set';
 import type { FamilyClusters, ToolCluster } from './clusters/types.js';
+import { COMPACT_PROFILES, type CompactGrant } from './compactProfiles.js';
 import { grantedCodes, profileGrants, toolName } from './profileGrants.js';
 import {
   OWN_WORK,
   USE_CASE_PROFILES,
+  type UseCaseGroup,
   type UseCaseProfile,
 } from './profileNames.js';
 import type { ProfileTools } from './profiles.js';
 import type { SystemKind, UseCase, UseCaseCall } from './useCases/types.js';
+
+/** Profiles declared as a table, instead of made from the use cases: compact's. */
+export type DeclaredProfiles = Readonly<
+  Record<UseCaseProfile, readonly CompactGrant[]>
+>;
+
+/** The declared profiles of `family`: compact's table; none for core, which makes its own. */
+const declaredOf = (family: Family): DeclaredProfiles | undefined =>
+  family === 'compact' ? COMPACT_PROFILES : undefined;
+
+/** The profile of a use case's group; `undefined` for the user's own work. */
+const profileOf = (group: UseCaseGroup): UseCaseProfile | undefined =>
+  USE_CASE_PROFILES.find((profile) => profile === group);
 
 /** The two families a use case states its calls for. */
 export type Family = 'core' | 'compact';
@@ -407,26 +432,61 @@ function holds(members: ReadonlySet<string>, grant: string): boolean {
 /**
  * Checks that every server serves what the use cases call: a call without
  * `system` on both kinds of system, one with it on that kind. The whole set
- * is asked, and for `analysis`, which only reads, the set `ro` too.
+ * is asked, and for `analysis`, which only reads, the set `ro` too. With
+ * `declared` profiles, a use case's call that is not a script's is asked of
+ * its declared profile there: the grants of it the launch serves; one that
+ * names no value of its tool also for the ADT codes it names.
  */
 export function checkCalls(
   family: ToolFamily,
   useCases: readonly UseCase[],
+  declared?: DeclaredProfiles,
 ): void {
   const faults: string[] = [];
   for (const useCase of useCases) {
     for (const call of useCase[family.name]) {
       const member = grantOf(family, useCase, call);
+      const profile =
+        declared === undefined || call.inScript === true
+          ? undefined
+          : profileOf(useCase.group);
+      const grants =
+        declared === undefined || profile === undefined
+          ? undefined
+          : declared[profile];
       const without = family.launches.filter(
         ({ set, systemType, members }) =>
           (set === 'rw' || useCase.group === 'analysis') &&
           systemType !== 'legacy' &&
           (call.system === undefined || call.system === systemType) &&
-          !holds(members, member),
+          !holds(
+            grants === undefined
+              ? members
+              : new Set(grants.filter((grant) => members.has(grant))),
+            member,
+          ),
       );
       if (without.length > 0) {
         faults.push(
-          `the use case ${useCase.name} calls ${member}, which is not served on ${launchWords(family, without)}`,
+          profile === undefined
+            ? `the use case ${useCase.name} calls ${member}, which is not served on ${launchWords(family, without)}`
+            : `the use case ${useCase.name} calls ${member}, which the profile ${profile} does not serve on ${launchWords(family, without)}`,
+        );
+      }
+      if (
+        profile !== undefined &&
+        grants !== undefined &&
+        without.length === 0 &&
+        family.tools.get(member)?.field !== undefined
+      ) {
+        faults.push(
+          ...unnamedFaults(
+            family,
+            profile,
+            new Set(grants),
+            call,
+            `the use case ${useCase.name} calls ${member}`,
+          ),
         );
       }
     }
@@ -556,13 +616,88 @@ export function makeProfile(
   return sorted;
 }
 
-/** The tools of every profile that has use cases, in one family. */
+/**
+ * Checks a family's declared profiles: each is sorted, holds a grant once,
+ * every grant is read by the allow grammar's parser, names a member of the
+ * family and is one its profile may grant; a profile that starts a run
+ * holds what reads its result; and no use case of a profile but support
+ * interferes with a running program, in a script either.
+ */
+export function checkDeclared(
+  family: ToolFamily,
+  clusters: FamilyClusters,
+  useCases: readonly UseCase[],
+  declared: DeclaredProfiles,
+): void {
+  const faults: string[] = [];
+  for (const profile of USE_CASE_PROFILES) {
+    const grants = declared[profile];
+    const where = `the declared profile ${profile} of ${family.name}`;
+    grants.forEach((grant, at) => {
+      const before = grants[at - 1];
+      if (before !== undefined && before >= grant) {
+        faults.push(
+          `${where} lists ${grant} after ${before}: its grants are sorted, each once`,
+        );
+      }
+      // A grant the grammar refuses ends the build with the parser's own words.
+      parseAllowedEntry(grant, where);
+      if (!family.members.has(grant)) {
+        faults.push(`${where} grants ${grant}, which ${family.name} has not`);
+        return;
+      }
+      const refusal = refusalOf(family, clusters, profile, grant);
+      if (refusal !== undefined) {
+        faults.push(`${where} grants ${grant}, which it may not: ${refusal}`);
+      }
+    });
+    const held = new Set(grants);
+    for (const { starts, readBy } of clusters.runs) {
+      if (holds(held, starts) && !holds(held, readBy)) {
+        faults.push(
+          `${where} holds ${starts} and no value of ${readBy}, which reads its result`,
+        );
+      }
+    }
+  }
+  for (const useCase of useCases) {
+    const profile = profileOf(useCase.group);
+    if (profile === undefined || profile === 'support') continue;
+    for (const call of useCase[family.name]) {
+      const called = grantOf(family, useCase, call);
+      if (clusters.supportOnly.includes(called)) {
+        faults.push(
+          `the use case ${useCase.name} calls ${called}${call.inScript === true ? ' in a script' : ''}, which ${profile} does not do: ${INTERFERES}`,
+        );
+      }
+    }
+  }
+  refuseFaults(faults);
+}
+
+/**
+ * The tools of every profile that has use cases, in one family: made from
+ * the use cases and clusters, or, where the family declares them
+ * (`declared`, compact's table by default), the declared ones, checked.
+ */
 export function makeProfiles(
   family: ToolFamily,
   clusters: FamilyClusters,
   useCases: readonly UseCase[],
+  declared: DeclaredProfiles | undefined = declaredOf(family.name),
 ): ProfileTools {
   checkClusters(family, clusters);
+  if (declared !== undefined) {
+    checkDeclared(family, clusters, useCases, declared);
+    checkCalls(family, useCases, declared);
+    const listed: ProfileTools = {
+      analysis: [...declared.analysis],
+      development: [...declared.development],
+      support: [...declared.support],
+    };
+    checkOwnWork(family, useCases, listed);
+    return listed;
+  }
   checkCalls(family, useCases);
   const made: { [profile in UseCaseProfile]?: readonly string[] } = {};
   for (const profile of USE_CASE_PROFILES) {
@@ -635,6 +770,7 @@ export function uncalledMembers(
   family: ToolFamily,
   clusters: FamilyClusters,
   useCases: readonly UseCase[],
+  declared: DeclaredProfiles | undefined = declaredOf(family.name),
 ): readonly {
   readonly cluster: string;
   readonly members: readonly string[];
@@ -646,7 +782,10 @@ export function uncalledMembers(
   );
   const granted = new Set(
     USE_CASE_PROFILES.flatMap(
-      (profile) => makeProfile(family, clusters, useCases, profile) ?? [],
+      (profile) =>
+        declared?.[profile] ??
+        makeProfile(family, clusters, useCases, profile) ??
+        [],
     ),
   );
   return clusters.clusters

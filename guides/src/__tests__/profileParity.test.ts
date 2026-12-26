@@ -1,0 +1,179 @@
+/**
+ * A profile name means the same in core and compact (the owner's rule of
+ * 2026-12-26): `analysis`, `development` and `support` serve the same
+ * operations on the same object types in both families; only the tools that
+ * carry them differ. Compact's profiles are declared (`compactProfiles.ts`),
+ * core's made from the use cases; this compares them through what each core
+ * tool is in compact's members (`coreToCompact.ts`).
+ *
+ * The differences found when the compact profiles were first declared are
+ * listed (`KNOWN_DIFFERENCES`), kept for the owner to decide: any other one
+ * fails, and so does a listed one that is gone.
+ *
+ * Runs in the unit suite: nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { toolFamily } from '../../../scripts/lib/toolFamilies';
+import { COMPACT_PROFILES } from '../compactProfiles';
+import { toolName } from '../profileGrants';
+import { USE_CASE_PROFILES } from '../profileNames';
+import { PROFILE_PIECES } from '../profilePieces';
+import {
+  CORE_TO_COMPACT,
+  CORE_TOOLS,
+  type CompactRoute,
+  type CoreTool,
+  KNOWN_DIFFERENCES,
+  type ProfileDifference,
+} from './coreToCompact';
+
+const core = toolFamily('core');
+const compact = toolFamily('compact');
+
+/** `name` as a key of the mapping; `undefined` for a tool core does not have. */
+const coreTool = (name: string): CoreTool | undefined =>
+  CORE_TOOLS.find((each) => each === name);
+
+/** Whether compact has `member`: one of its members, or a tool it splits. */
+const compactHas = (member: string): boolean =>
+  compact.members.has(member) || compact.tools.get(member)?.field !== undefined;
+
+/** The members a route names: the one, or each alternative. */
+const membersOf = (route: CompactRoute): readonly string[] =>
+  typeof route === 'string' ? [route] : route.anyOf;
+
+/** The route as a difference names it: the member, or its alternatives. */
+const nameOf = (route: CompactRoute): string =>
+  typeof route === 'string' ? route : `any of ${route.anyOf.join(', ')}`;
+
+/** A difference as the comparison sees it, its note left out. */
+const keyOf = ({ profile, member, servedBy }: ProfileDifference): string =>
+  `${profile} ${servedBy} ${member}`;
+
+/**
+ * The differences between the two profiles of one name, sorted: what a core
+ * tool of the profile does that the compact profile does not serve (a core
+ * tool with no compact twin, by its own name), and every compact grant no
+ * core tool of the profile reaches.
+ */
+function differencesOf(
+  profile: ProfileDifference['profile'],
+  coreTools: readonly string[],
+  compactGrants: readonly string[],
+): ProfileDifference[] {
+  const granted = new Set(compactGrants);
+  // A bare tool is served by any value of it the profile holds.
+  const tools = new Set(compactGrants.map(toolName));
+  const served = (member: string): boolean =>
+    granted.has(member) ||
+    (compact.tools.get(member)?.field !== undefined && tools.has(member));
+  const missing = new Set<string>();
+  const reached = new Set<string>();
+  for (const name of coreTools) {
+    const tool = coreTool(name);
+    assert.ok(tool !== undefined, `${profile} grants ${name}, no core tool`);
+    const routes = CORE_TO_COMPACT[tool];
+    if (routes.length === 0) missing.add(tool);
+    for (const route of routes) {
+      const members = membersOf(route);
+      for (const member of members) reached.add(member);
+      if (!members.some(served)) missing.add(nameOf(route));
+    }
+  }
+  return [
+    ...[...missing].map(
+      (member): ProfileDifference => ({ profile, member, servedBy: 'core' }),
+    ),
+    ...compactGrants
+      .filter((member) => !reached.has(member))
+      .map(
+        (member): ProfileDifference => ({
+          profile,
+          member,
+          servedBy: 'compact',
+        }),
+      ),
+  ].sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
+}
+
+describe('a profile serves the same operations and types in core and compact', () => {
+  it('the mapping is keyed by every core tool, and no other', () => {
+    assert.deepEqual([...CORE_TOOLS].sort(), [...core.tools.keys()].sort());
+  });
+
+  it('every mapped value is a member of compact', () => {
+    const unknown = CORE_TOOLS.flatMap((tool) =>
+      CORE_TO_COMPACT[tool]
+        .flatMap(membersOf)
+        .filter((member) => !compactHas(member))
+        .map((member) => `${tool} → ${member}`),
+    );
+    assert.deepEqual(unknown, []);
+  });
+
+  for (const profile of USE_CASE_PROFILES) {
+    it(`${profile}: differs only where the known differences say`, () => {
+      const found = differencesOf(
+        profile,
+        PROFILE_PIECES.core[profile] ?? [],
+        COMPACT_PROFILES[profile],
+      );
+      const known = KNOWN_DIFFERENCES.filter((row) => row.profile === profile);
+      assert.deepEqual(
+        found.map(keyOf),
+        known.map(keyOf).sort((a, b) => a.localeCompare(b)),
+      );
+    });
+  }
+
+  it('a difference no row lists is found', () => {
+    // The rule is load-bearing: a compact grant beside today's, which core's
+    // development reaches by no tool, is reported.
+    const reached = new Set(
+      (PROFILE_PIECES.core.development ?? []).flatMap((name) =>
+        CORE_TO_COMPACT[coreTool(name) ?? 'GetClass'].flatMap(membersOf),
+      ),
+    );
+    const extra = [...compact.members].find(
+      (member) =>
+        !new Set<string>(COMPACT_PROFILES.development).has(member) &&
+        !reached.has(member),
+    );
+    assert.ok(extra !== undefined, 'compact has a member to add');
+    assert.deepEqual(
+      differencesOf('development', PROFILE_PIECES.core.development ?? [], [
+        ...COMPACT_PROFILES.development,
+        extra,
+      ]).filter(
+        (row) =>
+          !KNOWN_DIFFERENCES.some((known) => keyOf(known) === keyOf(row)),
+      ),
+      [{ profile: 'development', member: extra, servedBy: 'compact' }],
+    );
+  });
+
+  it('a core tool with no compact twin is a difference by its own name', () => {
+    const tool = CORE_TOOLS.find((each) => CORE_TO_COMPACT[each].length === 0);
+    assert.ok(tool !== undefined, 'a core tool has no compact twin');
+    assert.deepEqual(differencesOf('analysis', [tool], []), [
+      { profile: 'analysis', member: tool, servedBy: 'core' },
+    ]);
+  });
+
+  it('alternative routes are served by any one of them', () => {
+    const routes = CORE_TOOLS.flatMap((each) =>
+      CORE_TO_COMPACT[each].flatMap((route) =>
+        typeof route === 'string' ? [] : [{ tool: each, route }],
+      ),
+    );
+    const [first] = routes;
+    assert.ok(first !== undefined, 'a row has alternative routes');
+    for (const member of first.route.anyOf) {
+      assert.deepEqual(differencesOf('analysis', [first.tool], [member]), []);
+    }
+    assert.deepEqual(differencesOf('analysis', [first.tool], []), [
+      { profile: 'analysis', member: nameOf(first.route), servedBy: 'core' },
+    ]);
+  });
+});

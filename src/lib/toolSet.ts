@@ -191,6 +191,13 @@ import {
 import { statedCodeRuns, statedSystemKind } from './systemKind';
 
 export type { AccessRestrictions } from './access/accessLists';
+/**
+ * The allow grammar's parser.
+ *
+ * @internal For the repository's own packages: the build that checks the
+ * declared compact profiles (`guides/src/makeProfiles.ts`).
+ */
+export { parseAllowedEntry } from './access/deniedActions';
 export type { ToolProfileSwitch } from './access/profileSwitch';
 export { USE_PROFILE } from './access/profileSwitch';
 export { profileOffers } from './access/toolProfile';

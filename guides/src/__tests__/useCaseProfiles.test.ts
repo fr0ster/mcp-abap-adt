@@ -34,10 +34,12 @@ import { declareSystemKind } from '../../../src/lib/systemKind';
 import { COMPACT_CLUSTERS } from '../clusters/compact';
 import { CORE_CLUSTERS } from '../clusters/core';
 import type { FamilyClusters } from '../clusters/types';
+import { COMPACT_PROFILES, type CompactGrant } from '../compactProfiles';
 import {
   checkCalls,
   checkClusters,
   checkWhole,
+  type DeclaredProfiles,
   type Family,
   grantOf,
   makeProfile,
@@ -1349,9 +1351,122 @@ describe('a call on each launch', () => {
       ]);
     assert.equal(
       failureOf(made(lock)),
-      'the use case a-test-goal calls HandlerLock.PROGRAM, which is not served on cloud stdio rw, cloud http rw',
+      'the use case a-test-goal calls HandlerLock.PROGRAM, which the profile development does not serve on cloud stdio rw, cloud http rw',
     );
     assert.ok(made({ ...lock, system: 'onprem' })());
+  });
+});
+
+describe('the declared compact profiles', () => {
+  /** A grant of the form compact names, of a tool compact has not. */
+  const NOTHING: CompactGrant = 'HandlerNothing';
+  const declared = (changed: Partial<DeclaredProfiles>): DeclaredProfiles => ({
+    ...COMPACT_PROFILES,
+    ...changed,
+  });
+  const make = (profiles: DeclaredProfiles, useCases = SHIPPED_USE_CASES) =>
+    makeProfiles(COMPACT.family, COMPACT.clusters, useCases, profiles);
+
+  it('are what compact makes, and core is made from its use cases', () => {
+    assert.deepEqual(make(COMPACT_PROFILES), PROFILE_PIECES.compact);
+    assert.deepEqual(
+      makeProfiles(CORE.family, CORE.clusters, SHIPPED_USE_CASES),
+      PROFILE_PIECES.core,
+    );
+  });
+
+  it('a use case call its profile does not serve is refused, with the launches', () => {
+    const call: UseCaseCall = {
+      tool: 'HandlerGet',
+      args: { object_type: 'STYLE', object_name: 'ZSTYLE' },
+    };
+    const without = COMPACT_PROFILES.analysis.filter(
+      (grant) => grant !== 'HandlerGet.STYLE',
+    );
+    assert.equal(
+      failureOf(() =>
+        make(declared({ analysis: without }), [
+          useCaseOf('analysis', 'compact', [call]),
+        ]),
+      ),
+      'the use case a-test-goal calls HandlerGet.STYLE, which the profile analysis does not serve on onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw, onprem stdio ro, cloud stdio ro, onprem http ro, cloud http ro',
+    );
+  });
+
+  it('a script call is asked of the family, not of the profile', () => {
+    const call: UseCaseCall = {
+      tool: 'HandlerGet',
+      args: { object_type: 'STYLE', object_name: 'ZSTYLE' },
+      inScript: true,
+    };
+    const without = COMPACT_PROFILES.analysis.filter(
+      (grant) => grant !== 'HandlerGet.STYLE',
+    );
+    assert.ok(
+      make(declared({ analysis: without }), [
+        useCaseOf('analysis', 'compact', [call]),
+      ]),
+    );
+  });
+
+  it('a grant compact has not is refused', () => {
+    assert.equal(
+      failureOf(() =>
+        make(
+          declared({
+            analysis: [...COMPACT_PROFILES.analysis, NOTHING].sort(),
+          }),
+        ),
+      ),
+      'the declared profile analysis of compact grants HandlerNothing, which compact has not',
+    );
+  });
+
+  it('a grant the allow grammar refuses ends the build with its words', () => {
+    const refused = failureOf(() =>
+      make(
+        declared({
+          analysis: [...COMPACT_PROFILES.analysis, 'HandlerZ.CLASS*'],
+        }),
+      ),
+    );
+    assert.ok(
+      refused.startsWith(
+        'Invalid the declared profile analysis of compact entry "HandlerZ.CLASS*": ',
+      ),
+      refused,
+    );
+  });
+
+  it('grants out of order or twice are refused', () => {
+    const [first = 'Handler', second = 'Handler'] = COMPACT_PROFILES.support;
+    assert.equal(
+      failureOf(() =>
+        make(
+          declared({
+            support: [second, first, ...COMPACT_PROFILES.support.slice(2)],
+          }),
+        ),
+      ),
+      `the declared profile support of compact lists ${first} after ${second}: its grants are sorted, each once`,
+    );
+  });
+
+  it('a grant its profile may not hold is refused', () => {
+    const write = COMPACT_PROFILES.development.find(
+      (grant) => !COMPACT.family.reads.has(grant),
+    );
+    assert.ok(write !== undefined);
+    assert.equal(
+      failureOf(() =>
+        make(
+          declared({
+            analysis: [...COMPACT_PROFILES.analysis, write].sort(),
+          }),
+        ),
+      ),
+      `the declared profile analysis of compact grants ${write}, which it may not: it only reads`,
+    );
   });
 });
 

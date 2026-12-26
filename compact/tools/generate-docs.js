@@ -203,7 +203,7 @@ function httpSection(surfaces) {
   let md = `## ${HTTP_HEADING}\n\n`;
   md += `\`${first.binaries.http}\` (Streamable HTTP) serves the tools of \`${first.binaries.stdio}\`${stdioOnly.length === 0 ? '' : ` without ${list(stdioOnly)}, which are stdio's only`}, and beside them:\n\n`;
   md += `- **The \`state_handle\` argument.** Every tool it serves declares one more, optional argument, \`state_handle\` (string): "${first.stateHandleWords}" A tool whose own schema declares \`state_handle\` (the debugger tools) keeps its own declaration, required where it is required. No stdio binary declares it; the parameters listed per tool above are the stdio ones, without it.\n`;
-  md += `- **The long session:** ${list(first.sessionTools.map((tool) => tool.name))}, served by no stdio binary. Its parameters below are the ones this binary registers, \`state_handle\` included.\n\n`;
+  md += `- **The long session:** ${list(first.sessionTools.map((tool) => tool.name))}, served by no stdio binary in this form. Its parameters below are the ones this binary registers, \`state_handle\` included.\n\n`;
   for (const tool of first.sessionTools) {
     md += `### ${tool.name} (Streamable HTTP)\n\n`;
     md += `**Description:** ${tool.description}\n\n`;
@@ -224,13 +224,13 @@ function page(entries, surfaces) {
   md +=
     '- Debugger verbs: `@mcp-abap-adt/compact`, served under `--set ro` and `--set rw` alike\n';
   md +=
-    '- Leftover-session tools: `@mcp-abap-adt/lib`, on stdio only (`mcp-abap-adt-compact`): the list and the logoff in both sets; `-compact-http` serves neither\n';
+    "- `HandlerSession`: `@mcp-abap-adt/lib`, in every compact binary with its transport's actions: on stdio (`mcp-abap-adt-compact`) `leftover_list` and `leftover_logoff`, the leftover sessions, in both sets; on `-compact-http` `open` and `close`, the long session\n";
   md +=
     '- `HandlerScript`: `@mcp-abap-adt/lib`, in every compact binary: its `run`, `stop`, `get` and `list` run and follow script runs where the host gave an owner of them, and its `run_get`, `run_list` and `run_discard` read the long reads called with `background: true` (without it a long read answers its result in the call), and a `HandlerProfileRun` called with `background: true`\n';
   md +=
     "- Batch mode: `HandlerBatch` of `@mcp-abap-adt/lib`, in every compact binary, on every transport. Every other tool's description, as the server lists it, ends with one sentence saying how a call of it behaves in batch mode: recordable, recordable for the arguments it names, or run outside batch mode; the descriptions on this page are the tools' own, without it ([Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md))\n";
   md +=
-    '- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerUnitTestRun`, `HandlerProfileSchedule`, `HandlerProfileRun`), the debugger, `HandlerBatch`, `HandlerScript` and the leftover-session list and logoff. The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session tools, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds\n\n';
+    '- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerUnitTestRun`, `HandlerProfileSchedule`, `HandlerProfileRun`), the debugger, `HandlerBatch`, `HandlerScript` and `HandlerSession` (its `leftover_list` and `leftover_logoff`). The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session actions, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds\n\n';
   md += '## How it works\n\n';
   md +=
     'One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with\n';
@@ -248,7 +248,7 @@ function page(entries, surfaces) {
         : half === 'background'
           ? '**Half:** script runs and background runs of `@mcp-abap-adt/lib` (both sets)\n\n'
           : half === 'session'
-            ? '**Half:** leftover-session tools of `@mcp-abap-adt/lib`, stdio binaries only (the list and the logoff in both)\n\n'
+            ? '**Half:** `HandlerSession` of `@mcp-abap-adt/lib`, as the stdio binaries serve it (the leftover sessions, in both sets); `-compact-http` serves its long session instead\n\n'
             : half === 'batch'
               ? '**Half:** batch mode of `@mcp-abap-adt/lib`, in every compact binary\n\n'
               : half === 'abapgit'
@@ -315,10 +315,10 @@ function compactPage(modules) {
     ...background
       .compactScriptEntries('all')
       .map((entry) => ({ half: 'background', entry })),
-    // The leftover-session tools live in lib (`src/lib/compact/session`),
-    // served by every compact stdio binary.
+    // HandlerSession lives in lib (`src/lib/compact/session`): its stdio
+    // actions here, its HTTP ones in the Streamable HTTP section.
     ...session
-      .compactLeftoverSessionEntries()
+      .compactSessionEntries(['leftover_list', 'leftover_logoff'])
       .map((entry) => ({ half: 'session', entry })),
     // Batch mode lives in lib (`src/lib/compact/batch`), served by every
     // compact binary.

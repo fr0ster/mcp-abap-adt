@@ -28,8 +28,8 @@
  * |---|---|---|
  * | {@link fullToolSet} | `mcp-abap-adt`, `-http` with `--set rw` | readonly (with system and search), high, debug, background runs, the debugger batch; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
  * | {@link fullReadOnlyToolSet} | `mcp-abap-adt`, `-http` with `--set ro` | readonly (with system and search), the debugger and its batch, the class, program and unit-test runs, background runs; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
- * | `compactToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` with `--set rw` | the compact readonly and modify halves, the compact debugger, background runs, `HandlerBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
- * | `compactReadOnlyToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` with `--set ro` | the compact readonly half, the compact debugger, the unit-test, class and program runs, background runs, `HandlerBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
+ * | `compactToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` with `--set rw` | the compact readonly and modify halves, the compact debugger, background runs, `HandlerBatch`; `HandlerSession`: on stdio the leftover-session list and logoff, on Streamable HTTP the long session |
+ * | `compactReadOnlyToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` with `--set ro` | the compact readonly half, the compact debugger, the unit-test, class and program runs, background runs, `HandlerBatch`; `HandlerSession`: on stdio the leftover-session list and logoff, on Streamable HTTP the long session |
  *
  * **The profile `tiny`** (`--profile`, its default; {@link tinyProfileOptions})
  * shows the model only the script-run, guide and resource tools of a set — and
@@ -96,17 +96,14 @@ import {
   type CompactEntryBuilder,
   CompactHandlersGroup,
 } from './compact/group';
-import { CompactLongSessionHandlersGroup } from './compact/longSession/group';
 import { COMPACT_STATE_HANDLE_WORDS } from './compact/ownFields';
 import {
   CompactScriptHandlersGroup,
   servedScriptActions,
 } from './compact/scriptRuns/group';
 import { HANDLER_SCRIPT } from './compact/scriptRuns/handleHandlerScript';
-import {
-  CompactLeftoverSessionHandlersGroup,
-  CompactLeftoverSessionListHandlersGroup,
-} from './compact/session/group';
+import { CompactSessionHandlersGroup } from './compact/session/group';
+import { SESSION_ACTIONS_ON } from './compact/session/handleHandlerSession';
 import type { RemovedParameter } from './config/authParameters';
 import {
   BINARIES,
@@ -429,13 +426,23 @@ export function streamableHttpSurface(
   toolSet: ToolSet,
   served: ServedTools,
 ): StreamableHttpSurface {
-  const stdio = new Set(
-    entriesServed(toolSet, 'stdio', served).map(
-      (entry) => entry.toolDefinition.name,
-    ),
-  );
+  const stdioEntries = entriesServed(toolSet, 'stdio', served);
+  const stdio = new Set(stdioEntries.map((entry) => entry.toolDefinition.name));
   const http = entriesServed(toolSet, 'http', served);
   const httpNames = new Set(http.map((entry) => entry.toolDefinition.name));
+  // A tool both serve with other actions (compact's HandlerSession, spec
+  // R6) counts by its actions: `Tool.action` each.
+  const membersOn = (entries: readonly HandlerEntry[], name: string) =>
+    entries.find((entry) => entry.toolDefinition.name === name)?.toolDefinition
+      .members ?? [];
+  const onlyIn = (
+    entries: readonly HandlerEntry[],
+    other: readonly HandlerEntry[],
+    name: string,
+  ): readonly string[] =>
+    membersOn(entries, name).filter(
+      (member) => !membersOn(other, name).includes(member),
+    );
   return {
     kind: toolSet.kind,
     binaries: {
@@ -443,7 +450,11 @@ export function streamableHttpSurface(
       http: BINARIES.http[familyOf(toolSet)].bin,
     },
     sessionTools: http
-      .filter((entry) => !stdio.has(entry.toolDefinition.name))
+      .filter(
+        (entry) =>
+          !stdio.has(entry.toolDefinition.name) ||
+          onlyIn(http, stdioEntries, entry.toolDefinition.name).length > 0,
+      )
       .map((entry) => ({
         ...entry.toolDefinition,
         inputSchema: withStateHandle(
@@ -451,7 +462,11 @@ export function streamableHttpSurface(
           stateHandleWordsOf(toolSet),
         ),
       })),
-    stdioOnly: [...stdio].filter((name) => !httpNames.has(name)),
+    stdioOnly: [...stdio].flatMap((name) =>
+      httpNames.has(name)
+        ? onlyIn(stdioEntries, http, name).map((member) => `${name}.${member}`)
+        : [name],
+    ),
     stateHandleWords: stateHandleWordsOf(toolSet),
   };
 }
@@ -473,6 +488,13 @@ const servesLeftoverSessions = (transport: ServedTransport): boolean =>
  */
 const servesLongSession = (transport: ServedTransport): boolean =>
   transport === 'http';
+
+/** Compact's `HandlerSession` with the actions of `transport` (spec R6). */
+const compactSessionGroup = (
+  context: HandlerContext,
+  transport: ServedTransport,
+): CompactSessionHandlersGroup =>
+  new CompactSessionHandlersGroup(context, SESSION_ACTIONS_ON[transport]);
 
 /** The help line of the long session, on Streamable HTTP only. */
 const longSessionLine = (
@@ -759,7 +781,7 @@ const compactLines = (transport: ServedTransport): readonly string[] => [
   COMPACT_DEBUG_BATCH_LINE,
   ...leftoverLine(
     transport,
-    'the leftover SAP sessions of an ended process: list, log off',
+    "the leftover SAP sessions of an ended process: HandlerSession (action 'leftover_list', 'leftover_logoff') — listed and logged off",
   ),
   'background runs of the long reads and HandlerProfileRun: read, list, cancel or discard',
   COMPACT_SCRIPT_RUNS_LINE,
@@ -778,7 +800,7 @@ const compactReadOnlyLines = (
   COMPACT_DEBUG_BATCH_LINE,
   ...leftoverLine(
     transport,
-    'the leftover SAP sessions of an ended process: list, log off',
+    "the leftover SAP sessions of an ended process: HandlerSession (action 'leftover_list', 'leftover_logoff') — listed and logged off",
   ),
   'background runs of the long reads and HandlerProfileRun: read, list, cancel or discard',
   COMPACT_SCRIPT_RUNS_LINE,
@@ -819,13 +841,10 @@ export function compactToolSetOf(halves: Omit<CompactHalves, 'run'>): ToolSet {
       // HandlerScript: the script runs, served where the host gave an owner
       // of them, and the background runs of the run tools and long reads.
       new CompactScriptHandlersGroup(context),
-      ...(servesLeftoverSessions(transport)
-        ? [new CompactLeftoverSessionHandlersGroup(context)]
-        : []),
       new CompactBatchHandlersGroup(context),
-      ...(servesLongSession(transport)
-        ? [new CompactLongSessionHandlersGroup(context)]
-        : []),
+      // HandlerSession: the leftover sessions on stdio, the long session on
+      // Streamable HTTP (spec R6).
+      compactSessionGroup(context, transport),
     ],
   };
 }
@@ -850,9 +869,9 @@ function compactReadGroups(
     // reads and of HandlerProfileRun.
     new CompactScriptHandlersGroup(context),
     new CompactBatchHandlersGroup(context),
-    ...(servesLongSession(transport)
-      ? [new CompactLongSessionHandlersGroup(context)]
-      : []),
+    // HandlerSession: the leftover sessions on stdio, the long session on
+    // Streamable HTTP (spec R6).
+    compactSessionGroup(context, transport),
   ];
 }
 
@@ -887,9 +906,6 @@ export function compactReadOnlyToolSetOf(half: CompactReadOnlyHalf): ToolSet {
         }),
     groups: (context, transport, served) => [
       ...compactReadGroups(half, context, transport, served),
-      ...(servesLeftoverSessions(transport)
-        ? [new CompactLeftoverSessionHandlersGroup(context)]
-        : []),
       // What runs code and changes no development object.
       ...(half.run === undefined
         ? []
@@ -940,11 +956,9 @@ export function readOnlyToolNames(): ReadonlySet<string> {
   };
   return new Set([
     ...COMPACT_READ_ONLY_TOOL_NAMES,
-    // The list alone: a logoff ends a session, so it is no read.
-    ...namesIn([
-      new LeftoverSessionListHandlersGroup(context),
-      new CompactLeftoverSessionListHandlersGroup(context),
-    ]),
+    // The list alone: a logoff ends a session, so it is no read. Compact's
+    // HandlerSession is named by its read groups.
+    ...namesIn([new LeftoverSessionListHandlersGroup(context)]),
     ...(['stdio', 'http'] as const).flatMap((transport) => [
       ...namesIn(coreReadGroups(context, transport, served)),
       ...namesIn(compactReadGroups(compactReads, context, transport, served)),

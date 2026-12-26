@@ -1,7 +1,10 @@
 /**
- * The compact leftover-session tools, served by every compact stdio binary:
- * the SAP sessions an ended process left open, listed or logged off by the
- * user. Each works on no connection of the instance (`connectionless`).
+ * Compact's `HandlerSession` (spec §7, R6), served by every compact binary
+ * with the actions of its transport: on stdio the leftover sessions an
+ * ended process left open, listed or logged off by the user; on Streamable
+ * HTTP the long session, opened and closed (#308). It works on no
+ * connection of the instance (`connectionless`); a call of it runs at once
+ * while a batch is open and is never recorded (`runsBesideBatch`).
  */
 import {
   BaseHandlerGroup,
@@ -11,57 +14,36 @@ import {
 } from '../../handlers/index';
 import { excludedFromScripts } from '../../scriptRuns/eligibility';
 import {
-  TOOL_DEFINITION as HandlerLeftoverSessionList_Tool,
-  handleHandlerLeftoverSessionList,
-} from './handleHandlerLeftoverSessionList';
-import {
-  TOOL_DEFINITION as HandlerLeftoverSessionLogoff_Tool,
-  handleHandlerLeftoverSessionLogoff,
-} from './handleHandlerLeftoverSessionLogoff';
+  handleHandlerSession,
+  handlerSessionTool,
+  SESSION_ACTIONS,
+  type SessionAction,
+} from './handleHandlerSession';
 
-export function compactLeftoverSessionEntries(): HandlerEntry[] {
-  return excludedFromScripts(
-    'session',
-    [
-      defineTool(
-        HandlerLeftoverSessionList_Tool,
-        handleHandlerLeftoverSessionList,
-      ),
-      defineTool(
-        HandlerLeftoverSessionLogoff_Tool,
-        handleHandlerLeftoverSessionLogoff,
-      ),
-    ].map((entry) => ({ ...entry, connectionless: true as const })),
-  );
+/** `HandlerSession`'s entry with `actions` served. */
+export function compactSessionEntries(
+  actions: readonly SessionAction[] = SESSION_ACTIONS,
+): HandlerEntry[] {
+  return excludedFromScripts('session', [
+    {
+      ...defineTool(handlerSessionTool(actions), handleHandlerSession),
+      connectionless: true as const,
+    },
+  ]);
 }
 
-export class CompactLeftoverSessionHandlersGroup extends BaseHandlerGroup {
-  protected groupName = 'CompactLeftoverSessionHandlers';
+export class CompactSessionHandlersGroup extends BaseHandlerGroup {
+  protected groupName = 'CompactSessionHandlers';
 
-  constructor(context: HandlerContext) {
+  /** @param actions the actions of the transport served (`SESSION_ACTIONS_ON`) */
+  constructor(
+    context: HandlerContext,
+    private readonly actions: readonly SessionAction[],
+  ) {
     super(context);
   }
 
   getHandlers(): HandlerEntry[] {
-    return compactLeftoverSessionEntries();
-  }
-}
-
-/**
- * The compact leftover-session list alone: the read of the two. The tool sets serve
- * both tools; this one tells which of them is a read.
- */
-export class CompactLeftoverSessionListHandlersGroup extends BaseHandlerGroup {
-  protected groupName = 'CompactLeftoverSessionListHandlers';
-
-  constructor(context: HandlerContext) {
-    super(context);
-  }
-
-  getHandlers(): HandlerEntry[] {
-    return compactLeftoverSessionEntries().filter(
-      (entry) =>
-        entry.toolDefinition.name === HandlerLeftoverSessionList_Tool.name,
-    );
+    return compactSessionEntries(this.actions);
   }
 }

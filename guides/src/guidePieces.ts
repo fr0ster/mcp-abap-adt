@@ -8492,8 +8492,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'DiscardResource' },
           { tool: 'HandlerBatch' },
           { tool: 'HandlerSession' },
-          { tool: 'HandlerLeftoverSessionList' },
-          { tool: 'HandlerLeftoverSessionLogoff' },
           { tool: 'FindGuide' },
           { tool: 'ReadGuide' },
           { tool: 'FindTool' },
@@ -13445,23 +13443,18 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         groups: ['scripts-resources'],
         actions: ['session'],
         objects: ['script', 'resource'],
-      },
-      HandlerLeftoverSessionList: {
-        groups: ['scripts-resources'],
-        actions: ['session'],
-        objects: ['script', 'resource'],
-        call: "mcp.call('HandlerLeftoverSessionList', {})",
-        examples: [{ text: '{}', arguments: [] }],
-      },
-      HandlerLeftoverSessionLogoff: {
-        groups: ['scripts-resources'],
-        actions: ['session'],
-        objects: ['script', 'resource'],
-        call: "mcp.call('HandlerLeftoverSessionLogoff', { handle: '<handle>' })",
+        call: "mcp.call('HandlerSession', { action: 'leftover_list' })",
         examples: [
           {
-            text: "{ handle: '<handle>' }",
-            arguments: [{ name: 'handle', value: '<handle>' }],
+            text: "{ action: 'leftover_list' }",
+            arguments: [{ name: 'action', value: 'leftover_list' }],
+          },
+          {
+            text: "{ action: 'leftover_logoff', handle: '<handle>' }",
+            arguments: [
+              { name: 'action', value: 'leftover_logoff' },
+              { name: 'handle', value: '<handle>' },
+            ],
           },
         ],
       },

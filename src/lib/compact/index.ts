@@ -151,7 +151,6 @@ export {
 } from './compactSchemas.js';
 export { FIELD_TEXTS, PURPOSE_TEXTS } from './fieldTexts.js';
 export type { HeldLockAnswer, NotUnlockedAnswer } from './lockAnswers.js';
-export { handlerSessionDefinition } from './longSession/handleHandlerSession.js';
 export {
   either,
   exampleCodes,
@@ -184,6 +183,7 @@ export {
   type VersionAction,
   versionHistoryDefinition,
 } from './repositoryReads.js';
+export { handlerSessionDefinition } from './session/handleHandlerSession.js';
 export {
   defaultReadPart,
   isSourceless,

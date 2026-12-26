@@ -13,14 +13,17 @@ import { TOOL_DEFINITION as system } from '../../../../compact-readonly-entries/
 import { NARROWINGS } from '../../../lib/access/narrowing';
 import { TOOL_DEFINITION as batch } from '../../../lib/compact/batch/handleHandlerBatch';
 import { TOOL_DEFINITION as debug } from '../../../lib/compact/debug/handleHandlerDebug';
-import { TOOL_DEFINITION as session } from '../../../lib/compact/longSession/handleHandlerSession';
+import {
+  handlerSessionTool,
+  SESSION_ACTIONS,
+} from '../../../lib/compact/session/handleHandlerSession';
 import type { ToolDefinition } from '../../../lib/handlers/interfaces';
 import { type JsonSchema, listedJson } from '../../helpers/listedJson';
 
 const DEFINITIONS: readonly ToolDefinition[] = [
   batch,
   debug,
-  session,
+  handlerSessionTool(SESSION_ACTIONS),
   getData,
   system,
 ];

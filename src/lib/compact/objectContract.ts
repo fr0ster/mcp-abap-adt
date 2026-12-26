@@ -238,7 +238,8 @@ export type ExceptionGroup =
   | 'HandlerAbapGit'
   | 'HandlerTransport'
   | 'HandlerSearch'
-  | 'HandlerDebug';
+  | 'HandlerDebug'
+  | 'HandlerSession';
 
 /**
  * The listed exceptions (spec §12.2, SC2, SC5, SC9, SC1): each group, the
@@ -270,6 +271,11 @@ export const SHARED_EXCEPTIONS = {
   // The data preview's SELECT: one meaning inside the group (SC13), not a search.
   HandlerDebug: {
     query: 'get_data_preview: a SELECT over the AMDP table variable',
+  },
+  // The long session's handle is the host's routing argument, in the host's words (SC10).
+  HandlerSession: {
+    state_handle:
+      'open and close: the long session Streamable HTTP routes the call to',
   },
 } as const satisfies {
   readonly [G in ExceptionGroup]: { readonly [field: string]: string };

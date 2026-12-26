@@ -20,11 +20,14 @@ import { TOOL_DEFINITION as abapGit } from '../../../lib/compact/abapGit/handleH
 import { TOOL_DEFINITION as batch } from '../../../lib/compact/batch/handleHandlerBatch';
 import { handlerGetDataDefinition } from '../../../lib/compact/compactSchemas';
 import { TOOL_DEFINITION as debug } from '../../../lib/compact/debug/handleHandlerDebug';
-import { TOOL_DEFINITION as session } from '../../../lib/compact/longSession/handleHandlerSession';
 import {
   handlerScriptDefinition,
   SCRIPT_ACTIONS,
 } from '../../../lib/compact/scriptRuns/handleHandlerScript';
+import {
+  handlerSessionTool,
+  SESSION_ACTIONS,
+} from '../../../lib/compact/session/handleHandlerSession';
 import type {
   ToolDefinition,
   VariantToolDefinition,
@@ -43,7 +46,7 @@ const REGISTERED: ReadonlyMap<string, ToolDefinition> = new Map(
     ].map((entry) => entry.toolDefinition),
     batch,
     debug,
-    session,
+    handlerSessionTool(SESSION_ACTIONS),
     abapGit,
     handlerScriptDefinition(SCRIPT_ACTIONS),
   ].map((definition) => [definition.name, definition]),
@@ -115,6 +118,8 @@ const tokenCharacter = (c: string | undefined): boolean =>
 const PROSE: ReadonlyArray<readonly [string, string]> = [
   ['DDL', 'Complete DDL source code'],
   ['open', 'an open batch'],
+  // The host's state_handle words: where the handle comes from (HandlerSession).
+  ['open', 'HandlerSession open answered'],
   ['end', "the program's end"],
   ['answers', 'answers with empty content'],
   ['answers', 'answers the number of recorded calls'],

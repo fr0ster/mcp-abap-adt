@@ -139,7 +139,9 @@ describe('the coverage ledger guard', () => {
     // HandlerAbapGit takes HandlerAbapGitGet's reads (2026-12-26): one fewer.
     // HandlerDebug in place of compact's five debugger tools (2026-12-25):
     // four fewer.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 370);
+    // HandlerSession in place of compact's two leftover-session tools
+    // (2026-12-25): two fewer.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 368);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

@@ -69,13 +69,11 @@ export const CREATES_NONE: Readonly<Record<string, string>> = {
   // needs, not state such a call creates (spec §1.2's first row).
   SessionOpen: 'opens the long session',
   SessionClose: 'ends the long session',
-  HandlerSession: 'opens or ends the long session',
+  HandlerSession:
+    "opens or ends the long session, or lists or logs off one of the process's leftover SAP sessions",
   // The leftover SAP sessions are the process's, not a caller's state.
   ListLeftoverSessions: "lists the process's leftover SAP sessions",
   LogoffLeftoverSession: "logs off one of the process's leftover SAP sessions",
-  HandlerLeftoverSessionList: "lists the process's leftover SAP sessions",
-  HandlerLeftoverSessionLogoff:
-    "logs off one of the process's leftover SAP sessions",
   // Envelopes, after their creation.
   ExecuteReadEnvelope: 'executes an envelope created before',
   DiscardReadEnvelope: 'discards an envelope created before',

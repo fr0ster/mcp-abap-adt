@@ -209,10 +209,10 @@ describe('readOnlyHint: the default per set', () => {
       if (description === undefined) absent.push(name);
       else assert.ok(description.startsWith('[read-only]'), name);
     }
-    // Served only where the host keeps background runs, or over HTTP.
+    // Served only where the host keeps background runs, or over HTTP
+    // (compact's HandlerSession is served on stdio with its leftover actions).
     assert.deepEqual(absent.sort(), [
       'DiscardBackgroundRun',
-      'HandlerSession',
       'SessionClose',
       'SessionOpen',
     ]);

@@ -1002,7 +1002,8 @@ for (const [label, start] of [
         [
           COMPACT,
           NOTHING_COMPACT,
-          'HandlerLeftoverSessionLogoff',
+          // Served on both, by its transport's actions (spec R6).
+          'HandlerSession',
           'HandlerSession',
         ],
       ] as const) {
@@ -1417,7 +1418,7 @@ for (const [label, start] of [
         [COMPACT, 'HandlerUpdate.CLASS', ['--set=ro'], 'none'],
         [COMPACT, 'HandlerGetData.sql', [], 'none'],
         [COMPACT, 'HandlerSession.open', [], 'Streamable HTTP'],
-        [COMPACT, 'HandlerLeftoverSessionLogoff', [], 'stdio'],
+        [COMPACT, 'HandlerSession.leftover_logoff', [], 'stdio'],
       ] as const) {
         for (const [, cli] of FORMS) {
           const lines = surface(

@@ -1,7 +1,7 @@
 /**
  * Leftover sessions, live, on both systems: the full set's
  * `ListLeftoverSessions` and `LogoffLeftoverSession` and the compact set's
- * `HandlerLeftoverSessionList` and `HandlerLeftoverSessionLogoff`, through
+ * `HandlerSession` `leftover_list` and `leftover_logoff`, through
  * the server's own dispatch.
  *
  * **Where the calls go.** The leftover tools are stdio's: a server that
@@ -239,18 +239,21 @@ liveSuite(['onprem', 'cloud'], 'Leftover sessions', () => {
     assert.equal(handlesOf(after).includes(handle), false);
   });
 
-  it('HandlerLeftoverSessionList lists a session left behind, HandlerLeftoverSessionLogoff logs it off', async () => {
+  it('HandlerSession leftover_list lists a session left behind, leftover_logoff logs it off', async () => {
     const handle = await current().leave();
-    const listed = await liveCall('HandlerLeftoverSessionList', {});
-    succeeded('HandlerLeftoverSessionList', listed);
+    const listed = await liveCall('HandlerSession', {
+      action: 'leftover_list',
+    });
+    succeeded('HandlerSession leftover_list', listed);
     assert.ok(handlesOf(listed).includes(handle));
-    const loggedOff = await liveCall('HandlerLeftoverSessionLogoff', {
+    const loggedOff = await liveCall('HandlerSession', {
+      action: 'leftover_logoff',
       handle,
     });
-    succeeded('HandlerLeftoverSessionLogoff', loggedOff);
+    succeeded('HandlerSession leftover_logoff', loggedOff);
     const after = succeeded(
-      'HandlerLeftoverSessionList after the logoff',
-      await livePrepare('HandlerLeftoverSessionList', {}),
+      'HandlerSession leftover_list after the logoff',
+      await livePrepare('HandlerSession', { action: 'leftover_list' }),
     );
     assert.equal(handlesOf(after).includes(handle), false);
   });

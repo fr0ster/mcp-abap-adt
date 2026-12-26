@@ -23,6 +23,11 @@ import {
   SCRIPT_CONTRACT,
 } from '../../lib/compact/scriptRuns/handleHandlerScript';
 import {
+  handlerSessionDefinition,
+  isSessionAction,
+  SESSION_CONTRACT,
+} from '../../lib/compact/session/handleHandlerSession';
+import {
   handlerTransportDefinition,
   isTransportAction,
   TRANSPORT_CONTRACT,
@@ -104,6 +109,14 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
       contract: DEBUG_CONTRACT,
       schemaOf: (open) =>
         handlerDebugDefinition(open.filter(isDebugAction)).inputSchema,
+    },
+  ],
+  [
+    'HandlerSession',
+    {
+      contract: SESSION_CONTRACT,
+      schemaOf: (open) =>
+        handlerSessionDefinition(open.filter(isSessionAction)).inputSchema,
     },
   ],
 ]);
@@ -200,8 +213,6 @@ export const REGROUPED_INTO: Readonly<
   WriteResource: 'HandlerScript',
   ListResources: 'HandlerScript',
   DiscardResource: 'HandlerScript',
-  HandlerLeftoverSessionList: 'HandlerSession',
-  HandlerLeftoverSessionLogoff: 'HandlerSession',
   FindTool: 'HandlerHelp',
   FindGuide: 'HandlerHelp',
   ReadGuide: 'HandlerHelp',

@@ -203,11 +203,8 @@ describe('the four tool sets', () => {
           tools: ['HandlerAbapGit'],
         },
         { group: 'CompactScriptHandlers', tools: ['HandlerScript'] },
-        {
-          group: 'CompactLeftoverSessionHandlers',
-          tools: ['HandlerLeftoverSessionList', 'HandlerLeftoverSessionLogoff'],
-        },
         { group: 'CompactBatchHandlers', tools: ['HandlerBatch'] },
+        { group: 'CompactSessionHandlers', tools: ['HandlerSession'] },
       ],
     );
   });
@@ -223,10 +220,7 @@ describe('the four tool sets', () => {
         { group: 'CompactAbapGitHandlers', tools: ['HandlerAbapGit'] },
         { group: 'CompactScriptHandlers', tools: ['HandlerScript'] },
         { group: 'CompactBatchHandlers', tools: ['HandlerBatch'] },
-        {
-          group: 'CompactLeftoverSessionHandlers',
-          tools: ['HandlerLeftoverSessionList', 'HandlerLeftoverSessionLogoff'],
-        },
+        { group: 'CompactSessionHandlers', tools: ['HandlerSession'] },
         {
           group: 'CompactRunHandlers',
           tools: [
@@ -308,12 +302,21 @@ describe('the leftover-session tools are served on stdio only', () => {
     'ListLeftoverSessions',
     'ResumeLeftoverSession',
     'LogoffLeftoverSession',
-    'HandlerLeftoverSessionList',
-    'HandlerLeftoverSessionResume',
-    'HandlerLeftoverSessionLogoff',
+    'HandlerSession.leftover_list',
+    'HandlerSession.leftover_resume',
+    'HandlerSession.leftover_logoff',
   ];
+  // Compact's HandlerSession by its actions (spec R6): `Tool.action` each.
   const leftoverOf = (set: ToolSet, transport: ServedTransport) =>
-    toolsOf(set, transport).filter((n) => LEFTOVER.includes(n));
+    set
+      .groups(context, transport, { dataTools: false })
+      .flatMap((group) => group.getHandlers())
+      .flatMap(({ toolDefinition: { name, members } }) =>
+        name === 'HandlerSession'
+          ? (members ?? []).map((member) => `${name}.${member}`)
+          : [name],
+      )
+      .filter((n) => LEFTOVER.includes(n));
 
   it('stdio: each set keeps the list, a full set the logoff too, and no set a resume', () => {
     assert.deepStrictEqual(
@@ -323,11 +326,11 @@ describe('the leftover-session tools are served on stdio only', () => {
         ['core-ro', ['ListLeftoverSessions', 'LogoffLeftoverSession']],
         [
           'compact',
-          ['HandlerLeftoverSessionList', 'HandlerLeftoverSessionLogoff'],
+          ['HandlerSession.leftover_list', 'HandlerSession.leftover_logoff'],
         ],
         [
           'compact-ro',
-          ['HandlerLeftoverSessionList', 'HandlerLeftoverSessionLogoff'],
+          ['HandlerSession.leftover_list', 'HandlerSession.leftover_logoff'],
         ],
       ],
     );
@@ -383,7 +386,9 @@ describe('the leftover-session tools are served on stdio only', () => {
             },
             {
               kind,
-              rest: toolsOf(set, 'stdio').filter((n) => !LEFTOVER.includes(n)),
+              rest: toolsOf(set, 'stdio').filter(
+                (n) => !LEFTOVER.includes(n) && n !== 'HandlerSession',
+              ),
             },
           );
         }

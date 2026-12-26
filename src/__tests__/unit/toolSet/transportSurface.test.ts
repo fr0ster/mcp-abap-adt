@@ -46,9 +46,14 @@ function stateHandleWordsOf(kind: string): string {
 const STDIO_ONLY: ReadonlySet<string> = new Set([
   'ListLeftoverSessions',
   'LogoffLeftoverSession',
-  'HandlerLeftoverSessionList',
-  'HandlerLeftoverSessionLogoff',
 ]);
+
+/**
+ * The tools both transports serve, each with its transport's actions:
+ * compact's HandlerSession, the leftover sessions on stdio and the long
+ * session on Streamable HTTP (spec R6).
+ */
+const BY_TRANSPORT: ReadonlySet<string> = new Set(['HandlerSession']);
 
 /** Each binary's surface on each transport, as one declared system type lists it. */
 interface Surfaces {
@@ -118,15 +123,18 @@ describe('the schemas each binary registers', () => {
           {
             kind,
             tools: [
-              ...Object.keys(stdioTools).filter(
-                (name) => !STDIO_ONLY.has(name),
-              ),
-              ...SESSION_TOOLS[kind],
+              ...new Set([
+                ...Object.keys(stdioTools).filter(
+                  (name) => !STDIO_ONLY.has(name),
+                ),
+                ...SESSION_TOOLS[kind],
+              ]),
             ].sort(),
           },
           declared,
         );
         for (const tool of Object.values(SESSION_TOOLS).flat()) {
+          if (BY_TRANSPORT.has(tool)) continue;
           assert.equal(stdioTools[tool], undefined, `${declared} ${tool}`);
         }
       }

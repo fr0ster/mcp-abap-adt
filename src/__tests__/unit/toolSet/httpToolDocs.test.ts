@@ -25,7 +25,7 @@ import { compactBatchEntries } from '../../../lib/compact/batch/group';
 import { compactDebugEntries } from '../../../lib/compact/debug/group';
 import { COMPACT_STATE_HANDLE_WORDS } from '../../../lib/compact/ownFields';
 import { compactScriptEntries } from '../../../lib/compact/scriptRuns/group';
-import { compactLeftoverSessionEntries } from '../../../lib/compact/session/group';
+import { compactSessionEntries } from '../../../lib/compact/session/group';
 import { STATE_HANDLE_ARGUMENT_WORDS } from '../../../lib/state/stateHandleArgument';
 import {
   compactReadOnlyToolSetOf,
@@ -91,13 +91,16 @@ describe('the surface a Streamable HTTP binary adds', () => {
     }
   });
 
-  it('the compact sets add HandlerSession', () => {
+  it('the compact sets add HandlerSession with open and close; its leftover actions are stdio only (spec R6)', () => {
     for (const set of [compactHttpSet, compactHttpRoSet]) {
+      const surface = streamableHttpSurface(set, { dataTools: true });
       assert.deepStrictEqual(
-        streamableHttpSurface(set, { dataTools: true }).sessionTools.map(
-          (tool) => tool.name,
-        ),
-        ['HandlerSession'],
+        surface.sessionTools.map((tool) => [tool.name, tool.members]),
+        [['HandlerSession', ['open', 'close']]],
+      );
+      assert.deepStrictEqual(
+        [...surface.stdioOnly],
+        ['HandlerSession.leftover_list', 'HandlerSession.leftover_logoff'],
       );
     }
   });
@@ -196,9 +199,11 @@ describe('the compact tool page (compact docs:tools)', () => {
     assert.ok(COMPACT.includes(section));
   });
 
-  it('its stdio part lists no HandlerSession and no longer says HTTP serves the stdio set minus the leftover tools alone', () => {
+  it('its stdio part lists HandlerSession with its leftover actions alone and no longer says HTTP serves the stdio set minus the leftover tools alone', () => {
     const part = stdioPart(COMPACT);
-    assert.ok(!part.includes('### HandlerSession'));
+    assert.ok(part.includes('### HandlerSession'));
+    assert.ok(part.includes('leftover_list'));
+    assert.ok(!part.includes('open: open a long session'));
     assert.ok(!part.includes(COMPACT_STATE_HANDLE_WORDS));
     assert.ok(
       !COMPACT.includes(
@@ -215,7 +220,7 @@ describe('the compact tool page (compact docs:tools)', () => {
         modify: { compactModifyEntries },
         debug: { compactDebugEntries },
         background: { compactScriptEntries },
-        session: { compactLeftoverSessionEntries },
+        session: { compactSessionEntries },
         batch: { compactBatchEntries },
         abapGit: { compactAbapGitEntries },
         toolSet: {

@@ -58,7 +58,7 @@ once and is never recorded — open leaves the batch open, close drops it.
 **What it serves.** `--set rw` serves every compact tool, the debugger and its batch, the background-run tools,
 `HandlerBatch` and the long session (`HandlerSession`); `--set ro` leaves out those that change a development object.
 `HandlerGetData` comes only with `--enable-data-tools`. There is no `--exposition`: it, or a config file's `exposition`,
-stops the start with a sentence naming the parameters to use. No leftover-session tool and no runtime session file: one
+stops the start with a sentence naming the parameters to use. No leftover-session action (`HandlerSession` serves `open` and `close` here) and no runtime session file: one
 server holds the sessions of many users, so those are `mcp-abap-adt-compact`'s; resuming
 a SAP session here is yours to do if you hold what it takes, otherwise SAP ends it on its own
 timeout: [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#stdio-leftover-sap-sessions-of-a-killed-process). `HandlerProfileRun` takes `background: true`: the call answers at once with a `run_handle` and

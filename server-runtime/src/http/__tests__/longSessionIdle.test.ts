@@ -16,7 +16,8 @@ import type {
   IHandlerGroup,
 } from '@mcp-abap-adt/lib/handlers';
 import type { StatePart } from '@mcp-abap-adt/lib/state';
-import { CompactLongSessionHandlersGroup } from '../../../../src/lib/compact/longSession/group';
+import { CompactSessionHandlersGroup } from '../../../../src/lib/compact/session/group';
+import { SESSION_ACTIONS_ON } from '../../../../src/lib/compact/session/handleHandlerSession';
 import { LongSessionHandlersGroup } from '../../../../src/lib/handlers/groups/LongSessionHandlersGroup';
 import { type HttpStand, httpStand, turns } from './shutdown/harness';
 
@@ -122,7 +123,7 @@ beforeEach(async () => {
     stateIdleMinutes: 30,
     groups: [
       new LongSessionHandlersGroup(placeholder),
-      new CompactLongSessionHandlersGroup(placeholder),
+      new CompactSessionHandlersGroup(placeholder, SESSION_ACTIONS_ON.http),
       slowPartGroup,
     ],
   });

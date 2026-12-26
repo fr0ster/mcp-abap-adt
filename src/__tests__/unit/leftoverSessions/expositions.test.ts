@@ -29,16 +29,33 @@ import {
 } from '../../../lib/toolSet';
 
 const FULL = ['ListLeftoverSessions', 'LogoffLeftoverSession'];
-const COMPACT = ['HandlerLeftoverSessionList', 'HandlerLeftoverSessionLogoff'];
+const COMPACT = [
+  'HandlerSession.leftover_list',
+  'HandlerSession.leftover_logoff',
+];
 const LIST = ['ListLeftoverSessions'];
 
 /** The leftover-session tools among `tools`, a resume of any name included. */
 const leftoverOf = (tools: string[]) =>
-  tools.filter((t) => t.includes('Leftover'));
+  tools.filter((t) => t.includes('Leftover') || t.includes('.leftover_'));
 
+/** Each tool by name; compact's HandlerSession by its actions (spec R6). */
 const namesOf = (
-  groups: { getHandlers(): { toolDefinition: { name: string } }[] }[],
-) => groups.flatMap((g) => g.getHandlers().map((e) => e.toolDefinition.name));
+  groups: {
+    getHandlers(): {
+      toolDefinition: { name: string; members?: readonly string[] };
+    }[];
+  }[],
+) =>
+  groups.flatMap((g) =>
+    g
+      .getHandlers()
+      .flatMap(({ toolDefinition: { name, members } }) =>
+        name === 'HandlerSession'
+          ? (members ?? []).map((member) => `${name}.${member}`)
+          : [name],
+      ),
+  );
 
 describe('the object-oriented handler sets an embedder combines', () => {
   for (const [exposition, expected] of [

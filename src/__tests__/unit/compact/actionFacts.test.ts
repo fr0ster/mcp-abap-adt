@@ -16,7 +16,7 @@ import {
   TRANSPORT_ACTIONS,
 } from '../../../lib/compact/compactSchemas';
 import { DEBUG_ACTIONS } from '../../../lib/compact/debug/actions';
-import { SESSION_ACTIONS } from '../../../lib/compact/longSession/handleHandlerSession';
+import { SESSION_ACTIONS } from '../../../lib/compact/session/handleHandlerSession';
 import { readOnlyHintOf } from '../../../lib/config/readOnlyHint';
 import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
 import type {

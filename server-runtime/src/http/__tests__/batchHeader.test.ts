@@ -24,7 +24,8 @@ import {
   innerRequests,
 } from '../../../../src/__tests__/helpers/batchEnvelope';
 import { CompactBatchHandlersGroup } from '../../../../src/lib/compact/batch/group';
-import { CompactLongSessionHandlersGroup } from '../../../../src/lib/compact/longSession/group';
+import { CompactSessionHandlersGroup } from '../../../../src/lib/compact/session/group';
+import { SESSION_ACTIONS_ON } from '../../../../src/lib/compact/session/handleHandlerSession';
 import { InstancePool } from '../InstancePool.js';
 import {
   basicHeaders,
@@ -77,7 +78,7 @@ beforeEach(async () => {
       echoGroup,
       new CompactReadOnlyHandlersGroup(placeholder),
       new CompactBatchHandlersGroup(placeholder),
-      new CompactLongSessionHandlersGroup(placeholder),
+      new CompactSessionHandlersGroup(placeholder, SESSION_ACTIONS_ON.http),
     ],
   });
   // Each part answers `200` with the inner request it answers, so an answer

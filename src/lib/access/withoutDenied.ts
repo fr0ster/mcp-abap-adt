@@ -409,9 +409,14 @@ function leavesEverything(
 /** `entry` narrowed by its value entries, or left out (`undefined`). */
 function narrowed(
   entry: HandlerEntry,
-  narrowing: Narrowing,
+  given: Narrowing,
   selection: Selection,
 ): HandlerEntry | undefined {
+  // A tool whose served values depend on its launch (compact's
+  // HandlerSession, by transport) is narrowed over the values it serves.
+  const served = given.servedBy?.(entry.toolDefinition);
+  const narrowing: Narrowing =
+    served === undefined ? given : { ...given, values: () => served };
   const { onprem, cloud } = leftOnBoth(narrowing, selection);
   if (onprem.empty && cloud.empty) return undefined;
   // A value list that matched nothing narrows nothing: the original entry
@@ -869,6 +874,7 @@ function matches(
   entry: DeniedEntry,
   tools: readonly string[],
   variants: readonly ProjectionVariant[],
+  served?: ServedValues,
 ): boolean {
   if (entry.value === undefined) {
     return tools.some((tool) => deniesTool(entry, tool));
@@ -879,13 +885,34 @@ function matches(
     return namesPairOf(entry, narrowing, variants);
   const actions = narrowing.actions ?? [];
   if (leftOf(actions, [entry]).length < actions.length) return true;
+  const valuesOn = (variant: ProjectionVariant) =>
+    served?.get(entry.tool) ?? narrowing.values(variant);
   return variants.some(
     (variant) =>
-      leftOf(narrowing.values(variant), [entry]).length <
-        narrowing.values(variant).length ||
+      leftOf(valuesOn(variant), [entry]).length < valuesOn(variant).length ||
       leftOf(narrowing.codes?.(variant) ?? [], [entry]).length <
         (narrowing.codes?.(variant) ?? []).length,
   );
+}
+
+/**
+ * The values a tool of `groups` serves where they depend on its launch
+ * (`Narrowing.servedBy`: compact's HandlerSession, by transport), by name.
+ */
+export type ServedValues = ReadonlyMap<string, readonly string[]>;
+
+/** {@link ServedValues} of `groups`. */
+export function servedValuesOf(groups: readonly IHandlerGroup[]): ServedValues {
+  const served = new Map<string, readonly string[]>();
+  for (const group of groups) {
+    for (const { toolDefinition } of group.getHandlers()) {
+      const values = NARROWINGS.get(toolDefinition.name)?.servedBy?.(
+        toolDefinition,
+      );
+      if (values !== undefined) served.set(toolDefinition.name, values);
+    }
+  }
+  return served;
 }
 
 /** The names of the tools of `groups` listed on `environment`; on none stated, all. */
@@ -919,10 +946,11 @@ export function unmatchedAsNamed(
   tools: readonly string[],
   list: DeniedActions,
   environment?: SapEnvironment | undefined,
+  served?: ServedValues,
 ): readonly string[] {
   const variants = variantsOn(environment);
   return list
-    .filter((entry) => !matches(entry, tools, variants))
+    .filter((entry) => !matches(entry, tools, variants, served))
     .map((entry) => entry.text);
 }
 
@@ -932,7 +960,12 @@ export function unmatchedEntries(
   denied: DeniedActions,
   environment?: SapEnvironment | undefined,
 ): readonly string[] {
-  return unmatchedAmong(toolNamesOf(groups, environment), denied, environment);
+  return unmatchedAmong(
+    toolNamesOf(groups, environment),
+    denied,
+    environment,
+    servedValuesOf(groups),
+  );
 }
 
 /** `unmatchedEntries` against the tools `tools` names. */
@@ -940,6 +973,7 @@ export function unmatchedAmong(
   tools: readonly string[],
   denied: DeniedActions,
   environment?: SapEnvironment | undefined,
+  served?: ServedValues,
 ): readonly string[] {
   const variants = variantsOn(environment);
   // An entry naming the 23.x unlock tool matches through the action it
@@ -948,10 +982,11 @@ export function unmatchedAmong(
   return denied
     .filter(
       (entry) =>
-        !matches(entry, tools, variants) &&
+        !matches(entry, tools, variants, served) &&
         !unlocks.some(
           (unlock) =>
-            unlock.text === entry.text && matches(unlock, tools, variants),
+            unlock.text === entry.text &&
+            matches(unlock, tools, variants, served),
         ),
     )
     .map((entry) => entry.text);

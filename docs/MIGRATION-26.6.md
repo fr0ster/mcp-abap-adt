@@ -135,7 +135,7 @@ mcp-abap-adt --set ro --profile full --deny-actions='Debug*,AmdpDebug*,RuntimeRu
 For `mcp-abap-adt-compact-ro` (over HTTP the same line with `mcp-abap-adt-compact-http`):
 
 ```bash
-mcp-abap-adt-compact --set ro --profile full --deny-actions='HandlerDebug*,HandlerUnitTestRun,HandlerProfileRun,HandlerProfileSchedule,HandlerLeftoverSessionLogoff'
+mcp-abap-adt-compact --set ro --profile full --deny-actions='HandlerDebug*,HandlerUnitTestRun,HandlerProfileRun,HandlerProfileSchedule,HandlerSession.leftover_logoff'
 ```
 
 - The core line serves exactly the tools `mcp-abap-adt-ro` served. The compact line serves those of
@@ -572,6 +572,19 @@ An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script
 file) stops the start: it names nothing among the core or the compact tools, and the message says so; write the new
 entry from the table. `HandlerDebug*` still covers the whole debugger; a value prefix such as `HandlerDebugSession.get*`
 is now `HandlerDebug.get_*`.
+
+## Compact leftover sessions under HandlerSession
+
+The two compact leftover-session tools are actions of `HandlerSession`. Its actions are its transport's: the stdio
+binary (`mcp-abap-adt-compact`) serves the leftover sessions, `mcp-abap-adt-compact-http` the long session, as before.
+
+| Old call | `HandlerSession` with | Access entry |
+| --- | --- | --- |
+| `HandlerLeftoverSessionList` | `action: "leftover_list"` | `HandlerSession.leftover_list` |
+| `HandlerLeftoverSessionLogoff` with `handle` | `action: "leftover_logoff"`, `handle` | `HandlerSession.leftover_logoff` |
+
+An access entry with an old name stops the start: it names nothing among the compact tools; write the new entry from
+the table. `HandlerSession` alone covers every action of the transport.
 
 ## The includes of a program (removed tools)
 

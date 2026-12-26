@@ -200,8 +200,9 @@ Shared steps for each of these tasks:
 Proof for each:
 - the group's unit tests;
 - the existing handler tests, rewired;
-- the T4 answer for one of its old names;
+- a config naming one of its old names stops the start (the generic "names nothing" check; T4 was cancelled);
 - the matrix (T10) shows no finding for that group.
+- the review checks every `ACTION_FACTS` change against spec §7 (the matrix takes its expected actions from that table; T10 review N1).
 
 ### T11: HandlerScript
 - Files:
@@ -257,6 +258,7 @@ Proof for each:
 - Commit: `feat(compact)!: HandlerAbapGit holds reads and writes`.
 
 ### T16: HandlerGet
+- Carried from T10 review N2: a typed expected-types/parts list for HandlerGet in the matrix (today's family minus the §8 removals plus TRANSACTION).
 - Files:
   - `compact-readonly-entries/src/handlers/handleHandlerGet.ts`, `compactReadRoutes.ts`,
     `compactPartRoutes.ts`, `compactGetRefusals.ts`;
@@ -363,6 +365,8 @@ Proof for each:
 - Commit: `feat(compact)!: removed per-tool exports`.
 
 ### T24: Matrix check enforced, sizes recorded
+- Carried from T10 review: N3 presence check on `full ro` (read facts plus SERVED_UNDER_RO); N4 a split tool with no action enum gives a finding under its own name; N5 `profileGrants` builds its held-beside part from `heldBeside(family)`.
+- Carried from T10 review (M9): remove compact's per-profile checks in `guides/src/makeProfiles.ts` that the matrix now replaces.
 - Files: `compactGroupsMatrix.test.ts` (all items enforce); a ceiling fixture of the measured sizes per
   profile × set × kind × transport.
 - Measure:

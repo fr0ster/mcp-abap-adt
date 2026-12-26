@@ -7,6 +7,7 @@
  * denied, nothing changes: the same groups and entries.
  */
 import type { ProjectionVariant } from '../adtProjections.js';
+import { hintOfActions } from '../compact/actionFacts.js';
 import { COMPACT_SOURCE_PART_CODES } from '../compact/sourceParts';
 import { systemKindOf } from '../connectionFactory.js';
 import { withRulesOf } from '../handlers/argumentRules.js';
@@ -483,8 +484,16 @@ function narrowed(
   );
   const available = availableOn(entry.toolDefinition, emptyOn);
   const own = variants.onprem;
+  // A group is hinted by the actions it still serves (M6).
+  const hinted = hintOfActions(
+    entry.toolDefinition.name,
+    VARIANTS.filter((variant) => !emptyOn.has(variant)).map(
+      (variant) => variants[variant].members ?? [],
+    ),
+  );
   const toolDefinition: ToolDefinition = {
     ...entry.toolDefinition,
+    ...(hinted === true ? { readOnlyHint: true as const } : {}),
     description: own.description,
     inputSchema: own.inputSchema,
     ...(own.outputSchema === undefined

@@ -86,6 +86,8 @@ object types and parts) instead of adding tools. Core is not touched.
   tool lists. `HandlerObject` is not served under `ro`.
   A field only a closed part uses is left out of the narrowed definition, as for closed actions and types
   (owner 2026-12-26).
+  A profile name means the same in both families: core's and compact's profile of one name serve the same
+  objects and the same actions, carried by different tools (owner 2026-12-26). A test proves the sets equal.
 - D5. Naming of the object:
   - `HandlerObject` takes `object_name`.
   - `HandlerGet` takes `object_type` + `object_name` too (owner 2026-12-25); per-type name fields go, extra fields stay only where an object is nested (function group of a function module, class of a method); the library scripts and bench calls move in T16.

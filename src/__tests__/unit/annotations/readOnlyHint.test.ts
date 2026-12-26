@@ -174,7 +174,7 @@ describe('readOnlyHint: the default per set', () => {
     [
       'compact-ro',
       ['HandlerGet', 'HandlerGetPartial', 'HandlerSystem', 'HandlerGetData'],
-      ['HandlerScript', 'HandlerBatch', 'HandlerDebugStep'],
+      ['HandlerScript', 'HandlerBatch', 'HandlerDebug'],
     ],
   ];
   for (const [kind, hints, none] of KINDS) {

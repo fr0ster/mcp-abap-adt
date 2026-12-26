@@ -4,7 +4,7 @@
  *
  * A key is the tool, then one `#value` per enum dimension the tool declares,
  * in the fixed order `object_type`, `part`, `operation`, `action`
- * (`HandlerLock#CLASS`, `GetClass#source`, `HandlerDebugStep#stepInto`,
+ * (`HandlerLock#CLASS`, `GetClass#source`, `HandlerDebug#step_into`,
  * `HandlerGet#CLASS#source`). A dimension left out before a later one reads
  * `-` (`HandlerGet#-#object_structure`, a part `handleHandlerGet` routes
  * before any type); one left out at the end is dropped (`HandlerUpdate#CLASS`,
@@ -129,7 +129,9 @@ export function keyOf(tool: string, args: ToolArgs): CoverageKey {
       ? declaredDimensions(tool).filter((dimension) => dimension !== 'action')
       : tool === 'FindTool'
         ? []
-        : tool === 'HandlerRepository' || tool === 'HandlerVersionHistory'
+        : tool === 'HandlerRepository' ||
+            tool === 'HandlerVersionHistory' ||
+            tool === 'HandlerDebug'
           ? (['action'] as const)
           : declaredDimensions(tool);
   return keyFrom(tool, dimensions, (dimension) => {
@@ -224,6 +226,10 @@ const TABLES: Readonly<
     (enums.get('action') ?? []).map(
       (action) => `HandlerVersionHistory#${action}`,
     ),
+  // HandlerDebug routes by action; object_type names a breakpoint's line
+  // holder or a step's target, part of the address, not of the key.
+  HandlerDebug: (_variant, enums) =>
+    (enums.get('action') ?? []).map((action) => `HandlerDebug#${action}`),
   HandlerUpdate: (_variant, enums) => handlerUpdateKeys(enums),
   // HandlerLock's two actions, lock and unlock, share one key per type.
   HandlerLock: (_variant, enums) =>
@@ -283,13 +289,13 @@ export const SENDS_NOTHING: ReadonlySet<CoverageKey> = new Set([
   // The breakpoints the session armed, as it holds them: nothing is read
   // from SAP (`DebugSession.listBreakpoints`).
   'DebugListBreakpoints',
-  'HandlerDebugBreakpoints#listBreakpoints',
+  'HandlerDebug#list_breakpoints',
   // The debugger batch opened on the stop's connection, and its kept answers
   // read: nothing is sent (`beginDebugBatch`, `answersOf`).
   'DebugBatchBegin',
   'DebugBatchAnswers',
-  'HandlerDebugBatch#begin',
-  'HandlerDebugBatch#answers',
+  'HandlerDebug#batch_begin',
+  'HandlerDebug#batch_answers',
   // The leftover sessions this server's destination left, read from the
   // runtime files: nothing is asked of SAP (`BaseMcpServer.leftoverCaller`).
   'ListLeftoverSessions',

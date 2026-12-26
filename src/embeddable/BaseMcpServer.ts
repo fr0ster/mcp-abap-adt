@@ -4542,8 +4542,7 @@ export abstract class BaseMcpServer extends McpServer {
                     )),
               )) ||
             (this.batch !== undefined &&
-              (served.has('DebugBatchBegin') ||
-                served.has('HandlerDebugBatch')) &&
+              (served.has('DebugBatchBegin') || served.has('HandlerDebug')) &&
               (recordableInDebugBatch(name, undefined, 'abap') ||
                 recordableInDebugBatch(name, undefined, 'amdp')))
           )
@@ -5184,7 +5183,7 @@ export abstract class BaseMcpServer extends McpServer {
     // (`long_session_required`), never converted.
     if (!this.callInLongSession()) return false;
     if (
-      this.recordedCalls.batchOpenFor(tool) &&
+      this.recordedCalls.batchOpenFor(tool, args) &&
       !this.recordedCalls.inDebuggerBatch(tool)
     )
       return false;

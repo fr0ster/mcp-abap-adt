@@ -17,8 +17,8 @@ Two forms serve it, on stdio and Streamable HTTP:
 batch-mode sentence; the reads an envelope admits carry the envelope sentence instead.
 
 The debugger has a batch of its own — `DebugBatchBegin` / `DebugBatchEnd` / `DebugBatchAnswers`
-in the full binaries, compact `HandlerDebugBatch` — at an ABAP stop or an AMDP break; its answers
-are read with `DebugBatchAnswers` (compact `HandlerDebugBatch` `answers`), and one batch of either
+in the full binaries, compact `HandlerDebug` `batch_begin` / `batch_end` — at an ABAP stop or an AMDP break; its answers
+are read with `DebugBatchAnswers` (compact `HandlerDebug` `batch_answers`), and one batch of either
 kind is open at a time. See
 [DEBUGGER.md](DEBUGGER.md#the-debugger-batch-several-calls-at-a-stop-in-one-envelope).
 

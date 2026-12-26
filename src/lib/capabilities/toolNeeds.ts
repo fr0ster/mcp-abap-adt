@@ -198,7 +198,7 @@ function handlerProfileRun(args: ToolArgs): Needs {
   return args.target_type === 'CLASS' ? CLASSRUN : PROGRAMRUN;
 }
 
-/** The compact debugger's tools: the AMDP debugger for `kind: amdp`, else the ABAP debugger. */
+/** The compact debugger, `HandlerDebug`: the AMDP debugger for `kind: amdp`, else (its batch actions too) the ABAP debugger. */
 function compactDebugger(args: ToolArgs): Needs {
   return args.kind === 'amdp' ? AMDP_DEBUGGER : DEBUGGER;
 }
@@ -461,11 +461,7 @@ export const SERVED_TOOLS = [
   'HandlerCdsUnitTestStatus',
   'HandlerCheckRun',
   'HandlerCreate',
-  'HandlerDebugBatch',
-  'HandlerDebugBreakpoints',
-  'HandlerDebugMaintain',
-  'HandlerDebugSession',
-  'HandlerDebugStep',
+  'HandlerDebug',
   'HandlerDelete',
   'HandlerDeletionCheck',
   'HandlerFeed',
@@ -842,11 +838,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   HandlerCdsUnitTestStatus: NOTHING,
   HandlerCheckRun: NOTHING,
   HandlerCreate: compactObject,
-  HandlerDebugBatch: DEBUGGER,
-  HandlerDebugBreakpoints: compactDebugger,
-  HandlerDebugMaintain: compactDebugger,
-  HandlerDebugSession: compactDebugger,
-  HandlerDebugStep: compactDebugger,
+  HandlerDebug: compactDebugger,
   HandlerDelete: handlerDelete,
   HandlerDeletionCheck: DELETION_CHECK,
   HandlerFeed: NOTHING,

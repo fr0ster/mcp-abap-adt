@@ -684,12 +684,7 @@ const COMPACT_RW = [
   'HandlerUpdate',
   'HandlerUpdatePartial',
 ];
-const COMPACT_DEBUG = [
-  'HandlerDebugBreakpoints',
-  'HandlerDebugMaintain',
-  'HandlerDebugSession',
-  'HandlerDebugStep',
-];
+const COMPACT_DEBUG = ['HandlerDebug'];
 
 for (const transportName of [
   'stdio',
@@ -944,7 +939,7 @@ for (const transportName of [
             },
           );
         }
-        // compact: 29 entries (HandlerUnlock is HandlerLock's action unlock), the four debugger tools, HandlerDebugBatch,
+        // compact: 29 entries (HandlerUnlock is HandlerLock's action unlock), the debugger tool (HandlerDebug, its batch among its actions),
         // HandlerBatch, and on
         // stdio the leftover-session list and logoff (no set serves a resume);
         // without --enable-data-tools, not HandlerGetData: 28 of the 29;
@@ -955,21 +950,20 @@ for (const transportName of [
         // and HandlerDumpView (26.6.0): one fewer.
         assert.equal(
           compact.tools.length,
-          27 + 4 + 1 + 1 + 1 + 6 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
+          27 + 1 + 1 + 1 + 6 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
         );
         {
           const actual = compact.tools;
           for (const expected of [
             ...COMPACT_RW,
             ...COMPACT_DEBUG,
-            'HandlerDebugBatch',
             'HandlerBatch',
           ]) {
             assert.ok(actual.some((e) => isDeepStrictEqual(e, expected)));
           }
         }
         // compact-ro: the 19 that change nothing, the three run tools, the
-        // four debugger tools and HandlerDebugBatch (2026-12-19),
+        // debugger tool HandlerDebug (2026-12-19; one tool 2026-12-25),
         // HandlerBatch, and on stdio the
         // leftover-session list and logoff; without --enable-data-tools, not
         // HandlerGetData: 18 of the 19; HandlerAbapGit (its reads), always listed;
@@ -980,7 +974,7 @@ for (const transportName of [
         // and HandlerDumpView (26.6.0): one fewer.
         assert.equal(
           compactRo.tools.length,
-          17 + 3 + 4 + 1 + 1 + 1 + 6 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
+          17 + 3 + 1 + 1 + 1 + 6 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
         );
         assert.ok(compactRo.tools.includes('HandlerScript'));
         assert.ok(compactRo.tools.includes('HandlerGet'));

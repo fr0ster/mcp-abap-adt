@@ -104,7 +104,7 @@ export class RecordedCalls {
       },
       batch: {
         owner: this.ports.batch(),
-        openFor: (tool) => this.batchOpenFor(tool),
+        openFor: (tool, args) => this.batchOpenFor(tool, args),
         inDebuggerBatch: (tool) => this.inDebuggerBatch(tool),
         record: (call) => this.recordCall(call),
       },
@@ -112,13 +112,13 @@ export class RecordedCalls {
   }
 
   /**
-   * Whether a call of `tool` meets an open batch: a batch is open and `tool`
-   * is neither a batch tool nor a long-session tool — those run beside it,
-   * at once, never recorded (`runsBesideBatch`).
+   * Whether a call of `tool` with `args` meets an open batch: a batch is
+   * open and the call is neither a batch tool's nor a long-session tool's —
+   * those run beside it, at once, never recorded (`runsBesideBatch`).
    */
-  batchOpenFor(tool: string): boolean {
+  batchOpenFor(tool: string, args?: ToolArgs): boolean {
     const mode = this.ports.batch()?.mode() ?? 'off';
-    return mode !== 'off' && !runsBesideBatch(tool);
+    return mode !== 'off' && !runsBesideBatch(tool, args);
   }
 
   /** Whether a call of `tool` meets the open debugger batch as a debugger tool. */

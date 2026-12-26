@@ -37,7 +37,7 @@
  *   the run ends `stopped`, and the other instance's run answers the probe's
  *   output — the debuggee was released and ran to its end.
  * - *The compact chain.* A script sets a breakpoint and ends its debug
- *   state (`HandlerDebugBreakpoints` `setBreakpoints`, `HandlerDebugSession`
+ *   state (`HandlerDebug` `setBreakpoints`, `HandlerDebug`
  *   `end`): SAP keeps the breakpoint after an end, and the run's cleanup
  *   removes it.
  * - *AMDP.* A script starts an AMDP session with the shared class's run
@@ -791,14 +791,14 @@ return 'let go';
  * keeps the breakpoint after an end. The rows SAP answered are returned.
  */
 const COMPACT_SET_AND_END_SCRIPT = `${SCRIPT_HEAD}
-const set = doc(await mcp.call('HandlerDebugBreakpoints', {
+const set = doc(await mcp.call('HandlerDebug', {
   kind: 'abap',
-  operation: 'setBreakpoints',
+  action: 'set_breakpoints',
   breakpoints: [args.breakpoint],
 }, on(1)));
-const ended = doc(await mcp.call('HandlerDebugSession', {
+const ended = doc(await mcp.call('HandlerDebug', {
   kind: 'abap',
-  operation: 'end',
+  action: 'end',
   state_handle: set.state_handle,
 }, on(1)));
 return { rows: set.value, ended: ended.ended };
@@ -958,12 +958,12 @@ function stateHandleOf(step: string, answer: LiveAnswer): string {
 /** One request of the model's compact debug session on its state. */
 function compactSession(
   state_handle: string,
-  operation: string,
+  action: string,
   more: ToolArgs = {},
 ): Promise<LiveAnswer> {
-  return livePrepare('HandlerDebugSession', {
+  return livePrepare('HandlerDebug', {
     kind: 'abap',
-    operation,
+    action,
     state_handle,
     ...more,
   });
@@ -986,13 +986,13 @@ type Heard =
  */
 async function listenAcrossTheProbe(): Promise<Heard> {
   const checked = succeeded(
-    'HandlerDebugSession checkListener',
-    await livePrepare('HandlerDebugSession', {
+    'HandlerDebug check_listener',
+    await livePrepare('HandlerDebug', {
       kind: 'abap',
-      operation: 'checkListener',
+      action: 'check_listener',
     }),
   );
-  const handle = stateHandleOf('HandlerDebugSession checkListener', checked);
+  const handle = stateHandleOf('HandlerDebug check_listener', checked);
   left.model = handle;
   const runs: InFlight[] = [];
   let caught = false;
@@ -1001,7 +1001,7 @@ async function listenAcrossTheProbe(): Promise<Heard> {
     // listen the probe runs under is one request on an open connection.
     let heard = payloadOf(
       succeeded(
-        'HandlerDebugSession listen (the connection opened)',
+        'HandlerDebug listen (the connection opened)',
         await compactSession(handle, 'listen', { hold_seconds: 1 }),
       ),
     );
@@ -1033,7 +1033,7 @@ async function listenAcrossTheProbe(): Promise<Heard> {
         );
       }
       heard = payloadOf(
-        succeeded('HandlerDebugSession listen', await listening.answered),
+        succeeded('HandlerDebug listen', await listening.answered),
       );
       if (member(heard, 'caught') === false) {
         // Read at once: whether the second run answered before the hold ended.
@@ -1051,15 +1051,15 @@ async function listenAcrossTheProbe(): Promise<Heard> {
     const debuggee = member(heard, 'debuggee_id');
     const server = member(heard, 'server');
     succeeded(
-      'HandlerDebugSession attach',
+      'HandlerDebug attach',
       await compactSession(handle, 'attach', {
         debuggee_id: typeof debuggee === 'string' ? debuggee : '',
         ...(typeof server === 'string' ? { server } : {}),
       }),
     );
     succeeded(
-      'HandlerDebugSession detachDebugger',
-      await compactSession(handle, 'detachDebugger'),
+      'HandlerDebug detach_debugger',
+      await compactSession(handle, 'detach_debugger'),
     );
     for (const run of runs) {
       ranToItsEnd('the probe, let go', await run.answered);
@@ -1069,16 +1069,13 @@ async function listenAcrossTheProbe(): Promise<Heard> {
     try {
       if (caught) {
         succeeded(
-          'HandlerDebugSession stopListener',
-          await compactSession(handle, 'stopListener'),
+          'HandlerDebug stop_listener',
+          await compactSession(handle, 'stop_listener'),
         );
       }
     } finally {
       try {
-        succeeded(
-          'HandlerDebugSession end',
-          await compactSession(handle, 'end'),
-        );
+        succeeded('HandlerDebug end', await compactSession(handle, 'end'));
         left.model = undefined;
       } finally {
         // A run SAP still holds ends by itself: awaited, never left behind.
@@ -1255,16 +1252,16 @@ liveSuite(['onprem'], 'What a script may call', () => {
   it("the model's compact debugger: a breakpoint its end leaves is caught by the next listen of the user, and after the stopListener nothing is", async () => {
     if (!scriptRunsHere()) return;
     const set = succeeded(
-      'HandlerDebugBreakpoints setBreakpoints',
-      await livePrepare('HandlerDebugBreakpoints', {
+      'HandlerDebug set_breakpoints',
+      await livePrepare('HandlerDebug', {
         kind: 'abap',
-        operation: 'setBreakpoints',
+        action: 'set_breakpoints',
         breakpoints: [BREAKPOINT],
       }),
     );
-    const handle = stateHandleOf('HandlerDebugBreakpoints setBreakpoints', set);
+    const handle = stateHandleOf('HandlerDebug set_breakpoints', set);
     left.model = handle;
-    succeeded('HandlerDebugSession end', await compactSession(handle, 'end'));
+    succeeded('HandlerDebug end', await compactSession(handle, 'end'));
     left.model = undefined;
 
     // The end logged off and removed nothing: the breakpoint is the user's,
@@ -1421,9 +1418,9 @@ liveSuite(['onprem'], 'What a script may call', () => {
     const holding = stateHandleOf('DebugStartListener', holder);
     left.other = holding;
 
-    const refused = await livePrepare('HandlerDebugSession', {
+    const refused = await livePrepare('HandlerDebug', {
       kind: 'abap',
-      operation: 'listen',
+      action: 'listen',
       hold_seconds: 5,
     });
     assert.equal(refused.isError, true, refused.text);

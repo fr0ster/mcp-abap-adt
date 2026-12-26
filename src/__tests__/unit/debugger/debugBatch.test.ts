@@ -1,8 +1,8 @@
 /**
  * The debugger batch (spec §7): at an ABAP stop, step, step to line, stack,
  * variables, child variables, stack position and setting a variable are
- * recorded — one request each — and `DebugBatchEnd` / `HandlerDebugBatch`
- * `end` sends them in one debugger envelope on the stop's connection.
+ * recorded — one request each — and `DebugBatchEnd` / `HandlerDebug`
+ * `batch_end` sends them in one debugger envelope on the stop's connection.
  *
  * A real server instance (the SDK client over an in-memory transport) with a
  * batch owner, the shipped debugger and batch tools of the full and the
@@ -41,12 +41,8 @@ import {
 import { endsBatch } from '../../../lib/batch/batchTools';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import { CompactBatchHandlersGroup } from '../../../lib/compact/batch/group';
-import { NUMBER_WITHOUT_ANSWERS_WORDS } from '../../../lib/compact/batch/handleHandlerBatch';
-import {
-  CompactDebugBatchHandlersGroup,
-  CompactDebugHandlersGroup,
-} from '../../../lib/compact/debug/group';
-import { TOOL_DEFINITION as HandlerDebugBatch_Tool } from '../../../lib/compact/debug/handleHandlerDebugBatch';
+import { CompactDebugHandlersGroup } from '../../../lib/compact/debug/group';
+import { TOOL_DEFINITION as HandlerDebug_Tool } from '../../../lib/compact/debug/handleHandlerDebug';
 import {
   AmdpSession,
   DebuggerInstance,
@@ -227,7 +223,6 @@ async function stand(set: SetKind): Promise<Stand> {
         ]
       : [
           new CompactDebugHandlersGroup(placeholder),
-          new CompactDebugBatchHandlersGroup(placeholder),
           new CompactBatchHandlersGroup(placeholder),
         ];
   const server = new DebugBatchServer(
@@ -279,17 +274,22 @@ const debuggerOf = (server: DebugBatchServer) =>
 
 /** The tool names of each set, by kind. */
 const NAMES = {
-  begin: { full: 'DebugBatchBegin', compact: 'HandlerDebugBatch' },
-  end: { full: 'DebugBatchEnd', compact: 'HandlerDebugBatch' },
+  begin: { full: 'DebugBatchBegin', compact: 'HandlerDebug' },
+  end: { full: 'DebugBatchEnd', compact: 'HandlerDebug' },
 } as const;
 
-const beginArgs = (set: SetKind) =>
-  set === 'compact' ? { action: 'begin' } : {};
-const endArgs = (set: SetKind) => (set === 'compact' ? { action: 'end' } : {});
+const beginArgs = (set: SetKind, s: Stand) =>
+  set === 'compact' ? { action: 'batch_begin', state_handle: s.handle() } : {};
+const endArgs = (set: SetKind, s: Stand) =>
+  set === 'compact' ? { action: 'batch_end', state_handle: s.handle() } : {};
 const answersOf = async (s: Stand, set: SetKind, numbers: number[]) =>
   jsonOf(
     set === 'compact'
-      ? await s.call('HandlerDebugBatch', { action: 'answers', numbers })
+      ? await s.call('HandlerDebug', {
+          action: 'batch_answers',
+          state_handle: s.handle(),
+          numbers,
+        })
       : await s.call('DebugBatchAnswers', { numbers }),
   ) as Array<Record<string, any>>;
 
@@ -303,19 +303,19 @@ function stepStackVariables(set: SetKind, handle: string) {
       ] as const)
     : ([
         [
-          'HandlerDebugStep',
-          { state_handle: handle, kind: 'abap', operation: 'stepOver' },
+          'HandlerDebug',
+          { state_handle: handle, kind: 'abap', action: 'step_over' },
         ],
         [
-          'HandlerDebugMaintain',
-          { state_handle: handle, kind: 'abap', operation: 'getStack' },
+          'HandlerDebug',
+          { state_handle: handle, kind: 'abap', action: 'get_stack' },
         ],
         [
-          'HandlerDebugMaintain',
+          'HandlerDebug',
           {
             state_handle: handle,
             kind: 'abap',
-            operation: 'getVariables',
+            action: 'get_variables',
             names: ['lv_a'],
           },
         ],
@@ -352,10 +352,10 @@ for (const set of SETS) {
       await s.close();
     });
 
-    it(`${set === 'full' ? 'DebugBatchEnd' : 'HandlerDebugBatch end'} sends exactly one envelope`, async () => {
+    it(`${set === 'full' ? 'DebugBatchEnd' : 'HandlerDebug batch_end'} sends exactly one envelope`, async () => {
       await s.attach();
       assert.notEqual(
-        (await s.call(NAMES.begin[set], beginArgs(set))).isError,
+        (await s.call(NAMES.begin[set], beginArgs(set, s))).isError,
         true,
       );
       for (const [tool, args] of stepStackVariables(set, s.handle())) {
@@ -363,7 +363,7 @@ for (const set of SETS) {
           content: [],
         });
       }
-      const ended = await settled(s.call(NAMES.end[set], endArgs(set)));
+      const ended = await settled(s.call(NAMES.end[set], endArgs(set, s)));
       assert.notEqual(ended.isError, true);
       const envelopes = s.opened.flatMap((fake) => fake.envelopes);
       assert.equal(envelopes.length, 1);
@@ -371,7 +371,7 @@ for (const set of SETS) {
     });
 
     it('begin needs an ABAP stop', async () => {
-      const answer = await s.call(NAMES.begin[set], beginArgs(set));
+      const answer = await s.call(NAMES.begin[set], beginArgs(set, s));
       assert.equal(answer.isError, true);
       assert.ok(textOf(answer).includes('no debuggee is stopped'));
       assert.equal(s.owner.mode(), 'off');
@@ -379,7 +379,7 @@ for (const set of SETS) {
 
     it("step + stack + variables recorded into one debugger envelope on the stop's connection", async () => {
       await s.attach();
-      const begun = await s.call(NAMES.begin[set], beginArgs(set));
+      const begun = await s.call(NAMES.begin[set], beginArgs(set, s));
       assert.deepStrictEqual(jsonOf(begun), {
         debug_batch: 'on',
         state_handle: s.handle(),
@@ -396,7 +396,7 @@ for (const set of SETS) {
         sentBefore,
       );
       assert.equal(s.opened.flatMap((fake) => fake.envelopes).length, 0);
-      await settled(s.call(NAMES.end[set], endArgs(set)));
+      await settled(s.call(NAMES.end[set], endArgs(set, s)));
       const stop = s.stopConnection();
       assert.equal(stop.envelopes.length, 1);
       const [envelope] = stop.envelopes;
@@ -418,7 +418,7 @@ for (const set of SETS) {
 
     it(`${NAMES.end[set]} answered with fewer parts than requests: batch_parts_mismatch, no map, every number answers it`, async () => {
       await s.attach();
-      await s.call(NAMES.begin[set], beginArgs(set));
+      await s.call(NAMES.begin[set], beginArgs(set, s));
       for (const [tool, args] of stepStackVariables(set, s.handle())) {
         assert.deepStrictEqual(await within(s.call(tool, args)), {
           content: [],
@@ -426,7 +426,7 @@ for (const set of SETS) {
       }
       s.envelope.answer = (parts) =>
         envelopeResponse(parts.slice(0, 2).map(debuggerPart));
-      const ended = await settled(s.call(NAMES.end[set], endArgs(set)));
+      const ended = await settled(s.call(NAMES.end[set], endArgs(set, s)));
       assert.equal(ended.isError, true);
       assert.deepStrictEqual(jsonOf(ended), {
         error: 'batch_parts_mismatch',
@@ -434,9 +434,13 @@ for (const set of SETS) {
       });
       assert.equal(s.owner.mode(), 'off');
       const read = await s.call(
-        set === 'compact' ? 'HandlerDebugBatch' : 'DebugBatchAnswers',
+        set === 'compact' ? 'HandlerDebug' : 'DebugBatchAnswers',
         set === 'compact'
-          ? { action: 'answers', numbers: [1, 2, 3] }
+          ? {
+              action: 'batch_answers',
+              state_handle: s.handle(),
+              numbers: [1, 2, 3],
+            }
           : { numbers: [1, 2, 3] },
       );
       for (const entry of jsonOf(read) as Array<{ content: unknown }>) {
@@ -446,7 +450,7 @@ for (const set of SETS) {
 
     it('the second recorded call is recorded while the first waits', async () => {
       await s.attach();
-      await s.call(NAMES.begin[set], beginArgs(set));
+      await s.call(NAMES.begin[set], beginArgs(set, s));
       const [first, second] = stepStackVariables(set, s.handle());
       assert.deepStrictEqual(await within(s.call(first[0], first[1])), {
         content: [],
@@ -456,7 +460,7 @@ for (const set of SETS) {
         content: [],
       });
       const summary = jsonOf(
-        await settled(s.call(NAMES.end[set], endArgs(set))),
+        await settled(s.call(NAMES.end[set], endArgs(set, s))),
       );
       assert.deepStrictEqual(summary, { recorded: 2, sent: 2, received: 2 });
       assert.equal(s.stopConnection().envelopes[0]?.parts.length, 2);
@@ -473,14 +477,14 @@ for (const set of SETS) {
         inner.url.includes('method=stepOver')
           ? { status: 500, headers: XML, body: ENDED }
           : debuggerPart(inner);
-      await s.call(NAMES.begin[set], beginArgs(set));
+      await s.call(NAMES.begin[set], beginArgs(set, s));
       for (const [tool, args] of stepStackVariables(set, s.handle())) {
         assert.deepStrictEqual(await within(s.call(tool, args)), {
           content: [],
         });
       }
       const summary = jsonOf(
-        await settled(s.call(NAMES.end[set], endArgs(set))),
+        await settled(s.call(NAMES.end[set], endArgs(set, s))),
       );
       assert.deepStrictEqual(summary, { recorded: 3, sent: 3, received: 3 });
       assert.equal(s.owner.mode(), 'off');
@@ -507,12 +511,12 @@ for (const set of SETS) {
 
     it("after the end the debug session opens from the call's own connection, and an ordinary debugger call that opens a connection succeeds", async () => {
       await s.attach();
-      await s.call(NAMES.begin[set], beginArgs(set));
+      await s.call(NAMES.begin[set], beginArgs(set, s));
       const [step] = stepStackVariables(set, s.handle());
       assert.deepStrictEqual(await within(s.call(step[0], step[1])), {
         content: [],
       });
-      await settled(s.call(NAMES.end[set], endArgs(set)));
+      await settled(s.call(NAMES.end[set], endArgs(set, s)));
       // The sessions' origin is the recorded call's own context: an open
       // before any other call binds them goes from the instance's connection.
       const session = s.instance.abap as unknown as {
@@ -526,10 +530,10 @@ for (const set of SETS) {
               state_handle: s.handle(),
               breakpoints: [{ kind: 'statement', statement: 'WRITE' }],
             })
-          : s.call('HandlerDebugSession', {
+          : s.call('HandlerDebug', {
               state_handle: s.handle(),
               kind: 'abap',
-              operation: 'checkListener',
+              action: 'check_listener',
             }),
       );
       assert.ok(!textOf(answer).includes(OPENED_FROM_ELSEWHERE));
@@ -539,8 +543,8 @@ for (const set of SETS) {
 
     it('begin while the debugger batch is open is refused batch_mode_on', async () => {
       await s.attach();
-      await s.call(NAMES.begin[set], beginArgs(set));
-      const again = await s.call(NAMES.begin[set], beginArgs(set));
+      await s.call(NAMES.begin[set], beginArgs(set, s));
+      const again = await s.call(NAMES.begin[set], beginArgs(set, s));
       assert.equal(again.isError, true);
       assert.deepStrictEqual(jsonOf(again), {
         error: 'batch_mode_on',
@@ -558,7 +562,7 @@ for (const set of SETS) {
           begin: ['HandlerBatch', { action: 'begin' }],
           end: ['HandlerBatch', { action: 'end' }],
         };
-        await s.call(NAMES.begin[set], beginArgs(set));
+        await s.call(NAMES.begin[set], beginArgs(set, s));
         const other = await s.call(
           communication.begin[0] as string,
           communication.begin[1] as Record<string, unknown>,
@@ -569,13 +573,13 @@ for (const set of SETS) {
           message: BATCH_MODE_OTHER_WORDS,
         });
         assert.equal(s.owner.mode(), 'debugger');
-        await settled(s.call(NAMES.end[set], endArgs(set)));
+        await settled(s.call(NAMES.end[set], endArgs(set, s)));
         await s.call(
           communication.begin[0] as string,
           communication.begin[1] as Record<string, unknown>,
         );
         assert.equal(s.owner.mode(), 'communication');
-        const debug = await s.call(NAMES.begin[set], beginArgs(set));
+        const debug = await s.call(NAMES.begin[set], beginArgs(set, s));
         assert.equal(debug.isError, true);
         assert.deepStrictEqual(jsonOf(debug), {
           error: 'batch_mode_other',
@@ -586,7 +590,7 @@ for (const set of SETS) {
 
       it('begin while the communication batch is open is refused batch_mode_other, with no stop too', async () => {
         await s.call('HandlerBatch', { action: 'begin' });
-        const debug = await s.call(NAMES.begin[set], beginArgs(set));
+        const debug = await s.call(NAMES.begin[set], beginArgs(set, s));
         assert.deepStrictEqual(jsonOf(debug), {
           error: 'batch_mode_other',
           message: BATCH_MODE_OTHER_WORDS,
@@ -597,7 +601,7 @@ for (const set of SETS) {
 
     it('breakpoint and listener tools refused while open', async () => {
       await s.attach();
-      await s.call(NAMES.begin[set], beginArgs(set));
+      await s.call(NAMES.begin[set], beginArgs(set, s));
       const handle = s.handle();
       const refused: Array<[string, Record<string, unknown>]> =
         set === 'full'
@@ -615,29 +619,29 @@ for (const set of SETS) {
             ]
           : [
               [
-                'HandlerDebugBreakpoints',
+                'HandlerDebug',
                 {
                   state_handle: handle,
                   kind: 'abap',
-                  operation: 'setBreakpoints',
+                  action: 'set_breakpoints',
                   breakpoints: [{ statement: 'WRITE' }],
                 },
               ],
               [
-                'HandlerDebugSession',
+                'HandlerDebug',
                 {
                   state_handle: handle,
                   kind: 'abap',
-                  operation: 'listen',
+                  action: 'listen',
                   hold_seconds: 1,
                 },
               ],
               [
-                'HandlerDebugMaintain',
+                'HandlerDebug',
                 {
                   state_handle: handle,
                   kind: 'abap',
-                  operation: 'getMemorySizes',
+                  action: 'get_memory_sizes',
                 },
               ],
             ];
@@ -655,7 +659,7 @@ for (const set of SETS) {
         sentBefore,
       );
       assert.deepStrictEqual(
-        jsonOf(await settled(s.call(NAMES.end[set], endArgs(set)))),
+        jsonOf(await settled(s.call(NAMES.end[set], endArgs(set, s)))),
         {
           recorded: 0,
           sent: 0,
@@ -697,6 +701,8 @@ describe('a complete DebugStop ends the debugger batch answers with the debug st
  * and the one request it records.
  */
 const LINE = { object_type: 'PROG', object_name: 'ZTEST', line: 3 };
+/** The same line as the compact tool names its holder. */
+const COMPACT_LINE = { ...LINE, object_type: 'PROGRAM' };
 const RECORD_PATHS: Array<{
   path: string;
   full: [string, Record<string, unknown>];
@@ -706,15 +712,15 @@ const RECORD_PATHS: Array<{
   {
     path: 'step',
     full: ['DebugStep', { action: 'into' }],
-    compact: ['HandlerDebugStep', { kind: 'abap', operation: 'stepInto' }],
+    compact: ['HandlerDebug', { kind: 'abap', action: 'step_into' }],
     request: 'POST /sap/bc/adt/debugger?method=stepInto',
   },
   {
     path: 'step to line',
     full: ['DebugStepToLine', { mode: 'run', ...LINE }],
     compact: [
-      'HandlerDebugStep',
-      { kind: 'abap', operation: 'stepRunToLine', ...LINE },
+      'HandlerDebug',
+      { kind: 'abap', action: 'step_run_to_line', ...COMPACT_LINE },
     ],
     request:
       /^POST \/sap\/bc\/adt\/debugger\?method=stepRunToLine&uri=.*ztest.*start%3D3$/,
@@ -722,15 +728,15 @@ const RECORD_PATHS: Array<{
   {
     path: 'stack',
     full: ['DebugGetStack', {}],
-    compact: ['HandlerDebugMaintain', { kind: 'abap', operation: 'getStack' }],
+    compact: ['HandlerDebug', { kind: 'abap', action: 'get_stack' }],
     request: 'GET /sap/bc/adt/debugger/stack?emode=_&semanticURIs=true',
   },
   {
     path: 'variables',
     full: ['DebugGetVariables', { names: ['lv_a'] }],
     compact: [
-      'HandlerDebugMaintain',
-      { kind: 'abap', operation: 'getVariables', names: ['lv_a'] },
+      'HandlerDebug',
+      { kind: 'abap', action: 'get_variables', names: ['lv_a'] },
     ],
     request: 'POST /sap/bc/adt/debugger?method=getVariables',
   },
@@ -738,8 +744,8 @@ const RECORD_PATHS: Array<{
     path: 'child variables',
     full: ['DebugGetVariables', { parents: ['@ROOT'] }],
     compact: [
-      'HandlerDebugMaintain',
-      { kind: 'abap', operation: 'getChildVariables', parents: ['@ROOT'] },
+      'HandlerDebug',
+      { kind: 'abap', action: 'get_child_variables', parents: ['@ROOT'] },
     ],
     request: 'POST /sap/bc/adt/debugger?method=getChildVariables',
   },
@@ -747,8 +753,8 @@ const RECORD_PATHS: Array<{
     path: 'stack position',
     full: ['DebugSetStackPosition', { position: 2 }],
     compact: [
-      'HandlerDebugStep',
-      { kind: 'abap', operation: 'setStackPosition', position: 2 },
+      'HandlerDebug',
+      { kind: 'abap', action: 'set_stack_position', position: 2 },
     ],
     request: 'POST /sap/bc/adt/debugger?method=setStackPosition&position=2',
   },
@@ -756,10 +762,10 @@ const RECORD_PATHS: Array<{
     path: 'set a variable',
     full: ['DebugSetVariable', { name: 'lv_a', value: '7' }],
     compact: [
-      'HandlerDebugMaintain',
+      'HandlerDebug',
       {
         kind: 'abap',
-        operation: 'setVariableValue',
+        action: 'set_variable_value',
         variable_name: 'lv_a',
         value: '7',
       },
@@ -778,7 +784,7 @@ for (const set of SETS) {
           const s = await stand(set);
           try {
             await s.attach();
-            await s.call(NAMES.begin[set], beginArgs(set));
+            await s.call(NAMES.begin[set], beginArgs(set, s));
             const sentBefore = s.opened.map((fake) => fake.directs.length);
             const [tool, args] = p[set];
             assert.deepStrictEqual(
@@ -791,7 +797,7 @@ for (const set of SETS) {
               sentBefore,
             );
             const summary = jsonOf(
-              await settled(s.call(NAMES.end[set], endArgs(set))),
+              await settled(s.call(NAMES.end[set], endArgs(set, s))),
             );
             assert.deepStrictEqual(summary, {
               recorded: 1,
@@ -825,28 +831,37 @@ describe('the debugger batch, compact step to line', () => {
     const s = await stand('compact');
     try {
       await s.attach();
-      await s.call('HandlerDebugBatch', { action: 'begin' });
+      await s.call('HandlerDebug', {
+        action: 'batch_begin',
+        state_handle: s.handle(),
+      });
       for (const missing of ['object_type', 'object_name'] as const) {
         const args: Record<string, unknown> = {
           state_handle: s.handle(),
           kind: 'abap',
-          operation: 'stepRunToLine',
-          object_type: 'PROG',
+          action: 'step_run_to_line',
+          object_type: 'PROGRAM',
           object_name: 'ZTEST',
           line: 3,
         };
         delete args[missing];
-        const answer = await s.call('HandlerDebugStep', args);
+        const answer = await s.call('HandlerDebug', args);
         assert.equal(answer.isError, true);
         assert.ok(
           textOf(answer).includes(
-            'object_type, object_name and line: needed for stepRunToLine',
+            `${missing} is required for step_run_to_line`,
           ),
+          textOf(answer),
         );
       }
       // Refused before anything was recorded: no number, nothing sent.
       assert.deepStrictEqual(
-        jsonOf(await s.call('HandlerDebugBatch', { action: 'end' })),
+        jsonOf(
+          await s.call('HandlerDebug', {
+            action: 'batch_end',
+            state_handle: s.handle(),
+          }),
+        ),
         { recorded: 0, sent: 0, received: 0 },
       );
       assert.equal(s.opened.flatMap((fake) => fake.envelopes).length, 0);
@@ -868,7 +883,7 @@ describe('which sets serve the debugger batch tools', () => {
       groups.flatMap((g) => g.getHandlers().map((e) => e.toolDefinition.name)),
     );
   const context = { connection: undefined as never };
-  it('DebugBatch* only in the core sets, HandlerDebugBatch only in the compact ones', () => {
+  it('DebugBatch* only in the core sets, HandlerDebug only in the compact ones', () => {
     for (const transport of ['stdio', 'http'] as const) {
       const full = namesOf(
         fullToolSet.groups(context, transport, { dataTools: false }),
@@ -890,8 +905,8 @@ describe('which sets serve the debugger batch tools', () => {
       assert.equal(full.has('DebugBatchEnd'), true);
       // The full set's reader of the debugger batch's answers.
       assert.equal(full.has('DebugBatchAnswers'), true);
-      assert.equal(full.has('HandlerDebugBatch'), false);
-      assert.equal(compact.has('HandlerDebugBatch'), true);
+      assert.equal(full.has('HandlerDebug'), false);
+      assert.equal(compact.has('HandlerDebug'), true);
       assert.equal(compact.has('DebugBatchBegin'), false);
       assert.equal(compact.has('DebugBatchEnd'), false);
       assert.equal(compact.has('DebugBatchAnswers'), false);
@@ -918,40 +933,55 @@ describe("DebugBatchAnswers, the full set's reader of the debugger batch", () =>
     assert.equal(schema.safeParse({ numbers: [] }).success, false);
   });
 
-  it('HandlerDebugBatch names its answers action by the same function', () => {
+  it('HandlerDebug names its batch_answers action by the same function', () => {
     assert.ok(
-      HandlerDebugBatch_Tool.description.includes(
+      HandlerDebug_Tool.description.includes(
         "reads each recorded debugger call's outcome by its number",
       ),
-      HandlerDebugBatch_Tool.description,
+      HandlerDebug_Tool.description,
     );
   });
 });
 
 describe('the end of the debugger batch', () => {
-  it("DebugBatchEnd and HandlerDebugBatch with action 'end' end the debugger batch; with numbers it ends none", () => {
+  it("DebugBatchEnd and HandlerDebug with action 'batch_end' end the debugger batch; with numbers it ends none", () => {
     assert.equal(endsBatch('DebugBatchEnd', {}), 'debugger');
-    assert.equal(endsBatch('HandlerDebugBatch', { action: 'end' }), 'debugger');
     assert.equal(
-      endsBatch('HandlerDebugBatch', { action: 'end', number: 1 }),
+      endsBatch('HandlerDebug', { action: 'batch_end' }),
+      'debugger',
+    );
+    assert.equal(
+      endsBatch('HandlerDebug', { action: 'batch_end', number: 1 }),
       undefined,
     );
-    for (const action of ['begin', 'answers', undefined]) {
-      assert.equal(endsBatch('HandlerDebugBatch', { action }), undefined);
+    for (const action of ['batch_begin', 'batch_answers', 'end', undefined]) {
+      assert.equal(endsBatch('HandlerDebug', { action }), undefined);
     }
     assert.equal(endsBatch('HandlerBatch', { action: 'end' }), 'communication');
   });
 
-  it("HandlerDebugBatch action 'end' with a number is refused and the batch stays open", async () => {
+  it("HandlerDebug action 'batch_end' with a number is refused and the batch stays open", async () => {
     const s = await stand('compact');
     try {
       await s.attach();
-      await s.call('HandlerDebugBatch', { action: 'begin' });
+      await s.call('HandlerDebug', {
+        action: 'batch_begin',
+        state_handle: s.handle(),
+      });
       const answer = await settled(
-        s.call('HandlerDebugBatch', { action: 'end', number: 1 }),
+        s.call('HandlerDebug', {
+          action: 'batch_end',
+          state_handle: s.handle(),
+          number: 1,
+        }),
       );
       assert.equal(answer.isError, true);
-      assert.ok(textOf(answer).includes(NUMBER_WITHOUT_ANSWERS_WORDS));
+      assert.ok(
+        textOf(answer).includes(
+          'number is not an argument of action batch_end',
+        ),
+        textOf(answer),
+      );
       assert.equal(s.owner.mode(), 'debugger');
     } finally {
       await s.close();

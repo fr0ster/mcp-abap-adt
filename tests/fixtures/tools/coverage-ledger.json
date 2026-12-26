@@ -1614,21 +1614,21 @@
       "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
-  "HandlerDebugBatch#answers": {
+  "HandlerDebug#batch_answers": {
     "unit": "src/__tests__/unit/pins/debugger.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/debugger.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/debugger.live.test.ts"
     }
   },
-  "HandlerDebugBatch#begin": {
+  "HandlerDebug#batch_begin": {
     "unit": "src/__tests__/unit/pins/debugger.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/debugger.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/debugger.live.test.ts"
     }
   },
-  "HandlerDebugBatch#end": {
+  "HandlerDebug#batch_end": {
     "unit": "src/__tests__/unit/pins/debugger.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/debugger.live.test.ts",

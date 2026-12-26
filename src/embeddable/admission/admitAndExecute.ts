@@ -194,7 +194,7 @@ export interface CallSite {
   };
   readonly batch: {
     readonly owner: InstanceBatch | undefined;
-    openFor(tool: string): boolean;
+    openFor(tool: string, args?: ToolArgs): boolean;
     inDebuggerBatch(tool: string): boolean;
     record(call: BatchRecording): Promise<CallAnswer>;
   };
@@ -546,7 +546,7 @@ async function runCall(
   ) {
     // While a batch is open such a tool is not served: it is
     // neither a batch tool nor recordable.
-    if (site.batch.openFor(entry.toolDefinition.name)) {
+    if (site.batch.openFor(entry.toolDefinition.name, args)) {
       return site.refusalAnswer(
         new ServerRefusal(
           'batch_not_recordable',
@@ -634,7 +634,7 @@ async function runCall(
       // in record order (spec §7).
       const ownConnection =
         recordInto === undefined &&
-        (!site.batch.openFor(entry.toolDefinition.name) ||
+        (!site.batch.openFor(entry.toolDefinition.name, args) ||
           site.batch.inDebuggerBatch(entry.toolDefinition.name)) &&
         worksOnOwnConnection(entry.toolDefinition.name, args, runsInBackground);
       if (!ownConnection) {
@@ -831,7 +831,7 @@ async function runCall(
     }
     // Batch mode (read inside the call's turn): an eligible call is
     // recorded, every other refused — before any handler is chosen.
-    if (site.batch.openFor(entry.toolDefinition.name)) {
+    if (site.batch.openFor(entry.toolDefinition.name, args)) {
       return await site.batch.record({
         tool: entry.toolDefinition.name,
         call: entry.call,

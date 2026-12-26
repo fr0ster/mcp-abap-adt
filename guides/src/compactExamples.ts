@@ -168,7 +168,7 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     { action: 'list', feed_type: 'gateway_errors' },
     { action: 'view', link: '<dump_id or link>' },
   ],
-  HandlerDebugSession: [{ kind: 'abap', operation: 'checkListener' }],
+  HandlerDebug: [{ kind: 'abap', action: 'check_listener' }],
   // By URI only where the caller may run one (`uriRunnable`); else inline.
   HandlerScript: [
     { action: 'run', runs: [{ script_uri: '<script uri>' }] },

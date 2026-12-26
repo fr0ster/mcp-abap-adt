@@ -24,11 +24,7 @@
   "HandlerUnitTestRun",
   "HandlerProfileSchedule",
   "HandlerProfileRun",
-  "HandlerDebugBreakpoints",
-  "HandlerDebugSession",
-  "HandlerDebugStep",
-  "HandlerDebugMaintain",
-  "HandlerDebugBatch",
+  "HandlerDebug",
   "ReadResource",
   "WriteResource",
   "WriteScript",
@@ -160,29 +156,9 @@
    "inputSchema": "83179cbbac18e86376439826517f808c984162425798389c38ed6eba85f26e09",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
-  "HandlerDebugBreakpoints": {
-   "description": "444618ed40efa2763cd11c97ec03c8de25733ee2aaad3d44892c46b0122c2136",
-   "inputSchema": "d9abcaeab0d82dcfb4f30758c5507f351293e02b64f55c863591d67f42b1de4a",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerDebugSession": {
-   "description": "7d5003208d53605f31ad23ca5fc78af875246c9b1b8d4811bce6cb1897bb3645",
-   "inputSchema": "82f30ae4d8cca632f1f069b5344d3ed29f0014436212018f4ac3555c847b4a81",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerDebugStep": {
-   "description": "e986c2caeb2c2cd73a0336d6b888f7412f664983c973334611733f2b49d3c0c9",
-   "inputSchema": "762a80dce62ec59447d9f9fc2803713358145920382909a435181e28ad4fe960",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerDebugMaintain": {
-   "description": "4ec41fd37cc8ca6f1f483a9c3b02262dc440f500a7468154163f25aa8ff091fc",
-   "inputSchema": "54ab805eb450eea6b4454da0e4f9f37370abccaf4b8a31343e4733f7208848f7",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerDebugBatch": {
-   "description": "5e566bdbb5cbced382aeda4d3fc2272a7194469edf89df5d6c15e5cfd8786bdd",
-   "inputSchema": "a6020520f0f3929aab5af868749fee2a87c54d9678f5d870b224a3beaf748a19",
+  "HandlerDebug": {
+   "description": "d5bfd25411db3f92ee27d1e49716f911af2e1281f84e4118fc964991d18e4a07",
+   "inputSchema": "74e5309d8c60987d4f8dfc30e5b7ec8f28d5e53758e89dd10ba70e260c94d1fa",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "ReadResource": {

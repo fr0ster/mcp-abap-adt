@@ -307,13 +307,9 @@ function compactPage(modules) {
     ...modify
       .compactModifyEntries(context)
       .map((entry) => ({ half: 'modify', entry })),
-    // The debugger tools live in lib (`src/lib/compact/debug`), served by
-    // both compact sets.
+    // The debugger tool lives in lib (`src/lib/compact/debug`), served by
+    // both compact sets, its debugger batch among its actions.
     ...debug.compactDebugEntries().map((entry) => ({ half: 'debug', entry })),
-    // The debugger batch beside them (`HandlerDebugBatch`).
-    ...debug
-      .compactDebugBatchEntries()
-      .map((entry) => ({ half: 'debug', entry })),
     // HandlerScript lives in lib (`src/lib/compact/scriptRuns`), served by
     // both compact sets: the script runs and the background runs.
     ...background

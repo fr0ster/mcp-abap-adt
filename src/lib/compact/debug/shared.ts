@@ -1,4 +1,3 @@
-import * as z from 'zod';
 import type { McpResult } from '../../answer';
 import type { DebugExtra, OutOfFlowContext } from '../../debugger/access';
 import {
@@ -9,37 +8,13 @@ import {
   requireDebugger,
 } from '../../debugger/index';
 import type { DetailArgs } from '../../strategies/detail';
-import { FIELD_TEXTS } from '../fieldTexts';
+import { requiredForWords } from '../sharedFields';
 
 /**
- * The compact debugger: four tools, each covering ABAP and AMDP; every call is
- * one `AbapDebugger` / `AmdpDebugger` request, chosen by its `operation`.
+ * The compact debugger, `HandlerDebug`, covering ABAP and AMDP: every call is
+ * one `AbapDebugger` / `AmdpDebugger` request, chosen by its `action`.
  */
 export type DebugKind = 'abap' | 'amdp';
-
-export const KIND_PROPERTY = {
-  kind: z.enum(['abap', 'amdp']).describe(FIELD_TEXTS.debug.kind),
-};
-
-/** The handle on a tool some of whose operations open the debug state: `opening` names them. */
-export function openingStateHandleProperty(opening: string) {
-  return {
-    state_handle: z
-      .string()
-      .optional()
-      .describe(
-        `${FIELD_TEXTS.debug.state_handle_lead} ${opening} ${FIELD_TEXTS.debug.state_handle_tail}`,
-      ),
-  };
-}
-
-export const IDENTITY_PROPERTIES = {
-  request_user: z.string().optional().describe(FIELD_TEXTS.debug.request_user),
-  debugging_mode: z
-    .enum(['user', 'terminal'])
-    .optional()
-    .describe(FIELD_TEXTS.debug.debugging_mode),
-};
 
 /** A call of one kind is refused while the instance holds the other. */
 export function refuseOtherKind(
@@ -51,7 +26,7 @@ export function refuseOtherKind(
   const other = wanted === 'abap' ? held.amdp : held.abap;
   if (other.holdsState()) {
     throw new Error(
-      `a ${wanted === 'abap' ? 'amdp' : 'abap'} debug session is already open on this server; HandlerDebugSession operation end, with its state_handle, ends it`,
+      `a ${wanted === 'abap' ? 'amdp' : 'abap'} debug session is already open on this server; HandlerDebug action end, with its state_handle, ends it`,
     );
   }
 }
@@ -75,7 +50,7 @@ export function debuggerFor(
     // the header opens the debug state here.
     if (context.debugger?.().holdsState())
       throw new Error(
-        'state_handle: this server holds a debug state; the call takes its handle, and HandlerDebugSession operation end ends that state',
+        'state_handle: this server holds a debug state; the call takes its handle, and HandlerDebug action end ends that state',
       );
     d = requireDebugger(context, args, { create: kind });
   } else {
@@ -123,10 +98,17 @@ function heldExtra(context: OutOfFlowContext): DebugExtra {
   };
 }
 
-/** A required argument of one operation, refused before any request when absent. */
-export function needed<T>(value: T | undefined, what: string): T {
+/**
+ * A field `action` requires (the schema refused its absence in SC12's
+ * words), narrowed; a blank string is refused in the same words.
+ */
+export function needed<T>(
+  value: T | undefined,
+  field: string,
+  action: string,
+): T {
   if (value === undefined || (typeof value === 'string' && !value.trim()))
-    throw new Error(what);
+    throw new Error(requiredForWords(field, action));
   return value;
 }
 
@@ -157,14 +139,14 @@ export function onceAnswer<T, P = T>(
     : debugAnswer(args, run, terse, (v) => v, extra, extra);
 }
 
-/** An operation the kind does not take, refused before any request. */
-export function refuseOperation(
+/** An action the kind does not take, refused before any request. */
+export function refuseAction(
   kind: DebugKind,
-  operation: string,
+  action: string,
   takes: readonly string[],
 ): never {
   throw new Error(
-    `operation: kind ${kind} takes ${takes.join(', ')}; ${operation} is outside them`,
+    `action: kind ${kind} takes ${takes.join(', ')}; ${action} is outside them`,
   );
 }
 

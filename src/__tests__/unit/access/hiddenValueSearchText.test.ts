@@ -93,6 +93,32 @@ interface HiddenCase {
   readonly semantic: string;
 }
 
+/** HandlerDebug's whole search texts, every action offered. */
+const DEBUG_KEYWORDS = [
+  'debugger',
+  'debug',
+  'debug session',
+  'start debugging',
+  'stop debugging',
+  'listen',
+  'attach',
+  'breakpoint',
+  'set breakpoint',
+  'watchpoint',
+  'step',
+  'step into',
+  'step over',
+  'continue',
+  'run to line',
+  'call stack',
+  'variables',
+  'change variable',
+  'inspect',
+  'debugger batch',
+  'record debugger calls',
+];
+const DEBUG_SEMANTIC =
+  "The debugger of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, set breakpoints, list the breakpoints, remove a breakpoint, create a watchpoint, list watchpoints, remove a watchpoint, step through the stopped program, select a stack frame, show the call stack, show its variables, show the memory sizes, take a memory snapshot, preview a variable's data, change a variable, cancel an AMDP debuggee, stop listening for a debuggee, record debugger calls and send them together, or end it.";
 const CASES: readonly HiddenCase[] = [
   {
     tool: 'HandlerGetData',
@@ -240,26 +266,6 @@ const CASES: readonly HiddenCase[] = [
       "Batch mode: send the recorded calls together and read the batch's answers.",
   },
   {
-    tool: 'HandlerDebugBatch',
-    environment: 'onprem',
-    whole: {
-      keywords: [
-        'debugger batch',
-        'record debugger calls',
-        'batch',
-        'debugger',
-      ],
-      semantic:
-        'Debugger batch at the stopped program: record debugger calls, send the recorded calls together and read their answers.',
-    },
-    entries: ['HandlerDebugBatch.begin'],
-    label: 'HandlerDebugBatch.begin denied',
-    absent: ['record debugger calls'],
-    phrases: ['record debugger calls'],
-    semantic:
-      'Debugger batch at the stopped program: send the recorded calls together and read their answers.',
-  },
-  {
     tool: 'HandlerSession',
     environment: 'onprem',
     whole: {
@@ -282,121 +288,72 @@ const CASES: readonly HiddenCase[] = [
       'Long session: open one to keep the server instance and its SAP connection for the calls that carry its state_handle.',
   },
   {
-    tool: 'HandlerDebugSession',
+    tool: 'HandlerDebug',
     environment: 'onprem',
     whole: {
-      keywords: [
-        'debug session',
-        'start debugging',
-        'listen',
-        'attach',
-        'debugger',
-        'stop debugging',
-      ],
-      semantic:
-        'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, stop listening for a debuggee, or end it.',
+      keywords: DEBUG_KEYWORDS,
+      semantic: DEBUG_SEMANTIC,
     },
     entries: [
-      'HandlerDebugSession.listen',
-      'HandlerDebugSession.attach',
-      'HandlerDebugSession.start',
+      'HandlerDebug.listen',
+      'HandlerDebug.attach',
+      'HandlerDebug.start',
     ],
-    label: 'HandlerDebugSession listen, attach and start denied',
+    label: 'HandlerDebug listen, attach and start denied',
     absent: ['start debugging', 'listen', 'attach'],
     phrases: ['start it'],
     semantic:
-      'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, stop listening for a debuggee, or end it.',
+      "The debugger of an ABAP program or AMDP method: check whether another debugger holds it, wait for its debuggee, set the debugger settings, set breakpoints, list the breakpoints, remove a breakpoint, create a watchpoint, list watchpoints, remove a watchpoint, step through the stopped program, select a stack frame, show the call stack, show its variables, show the memory sizes, take a memory snapshot, preview a variable's data, change a variable, cancel an AMDP debuggee, stop listening for a debuggee, record debugger calls and send them together, or end it.",
   },
   {
-    tool: 'HandlerDebugSession',
+    tool: 'HandlerDebug',
     environment: 'onprem',
     whole: {
-      keywords: [
-        'debug session',
-        'start debugging',
-        'listen',
-        'attach',
-        'debugger',
-        'stop debugging',
-      ],
-      semantic:
-        'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, stop listening for a debuggee, or end it.',
-    },
-    // `start debugging` is attach's and start's too: it stays.
-    entries: ['HandlerDebugSession.listen'],
-    label: 'HandlerDebugSession.listen alone denied',
-    absent: ['listen'],
-    phrases: [],
-    semantic:
-      'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, stop listening for a debuggee, or end it.',
-  },
-  {
-    tool: 'HandlerDebugStep',
-    environment: 'onprem',
-    whole: {
-      keywords: [
-        'step',
-        'step into',
-        'step over',
-        'continue',
-        'run to line',
-        'debugger',
-      ],
-      semantic:
-        'In the program stopped in the debugger: step through it or select a stack frame.',
-    },
-    entries: ['HandlerDebugStep.stepOver'],
-    label: 'HandlerDebugStep.stepOver denied',
-    absent: ['step over'],
-    phrases: [],
-    semantic:
-      'In the program stopped in the debugger: step through it or select a stack frame.',
-  },
-  {
-    tool: 'HandlerDebugBreakpoints',
-    environment: 'onprem',
-    whole: {
-      keywords: [
-        'breakpoint',
-        'set breakpoint',
-        'watchpoint',
-        'debugger',
-        'debug',
-      ],
-      semantic:
-        'In the debugger, set breakpoints, list the breakpoints, remove a breakpoint, create a watchpoint, list watchpoints or remove a watchpoint.',
+      keywords: DEBUG_KEYWORDS,
+      semantic: DEBUG_SEMANTIC,
     },
     entries: [
-      'HandlerDebugBreakpoints.createWatchpoint',
-      'HandlerDebugBreakpoints.listWatchpoints',
-      'HandlerDebugBreakpoints.deleteWatchpoint',
+      'HandlerDebug.create_watchpoint',
+      'HandlerDebug.list_watchpoints',
+      'HandlerDebug.delete_watchpoint',
     ],
-    label: 'HandlerDebugBreakpoints watchpoint operations denied',
+    label: 'HandlerDebug watchpoint actions denied',
     absent: ['watchpoint'],
     phrases: ['create a watchpoint', 'list watchpoints', 'remove a watchpoint'],
     semantic:
-      'In the debugger, set breakpoints, list the breakpoints or remove a breakpoint.',
+      "The debugger of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, set breakpoints, list the breakpoints, remove a breakpoint, step through the stopped program, select a stack frame, show the call stack, show its variables, show the memory sizes, take a memory snapshot, preview a variable's data, change a variable, cancel an AMDP debuggee, stop listening for a debuggee, record debugger calls and send them together, or end it.",
   },
   {
-    tool: 'HandlerDebugMaintain',
+    tool: 'HandlerDebug',
     environment: 'onprem',
     whole: {
-      keywords: [
-        'call stack',
-        'variables',
-        'change variable',
-        'debugger',
-        'inspect',
-      ],
-      semantic:
-        "For the program stopped in the debugger: show the call stack, show its variables, show the memory sizes, take a memory snapshot, preview a variable's data or change a variable.",
+      keywords: DEBUG_KEYWORDS,
+      semantic: DEBUG_SEMANTIC,
     },
-    entries: ['HandlerDebugMaintain.setVariableValue'],
-    label: 'HandlerDebugMaintain.setVariableValue denied',
+    entries: ['HandlerDebug.set_variable_value'],
+    label: 'HandlerDebug.set_variable_value denied',
     absent: ['change variable'],
     phrases: ['change a variable'],
     semantic:
-      "For the program stopped in the debugger: show the call stack, show its variables, show the memory sizes, take a memory snapshot or preview a variable's data.",
+      "The debugger of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, set breakpoints, list the breakpoints, remove a breakpoint, create a watchpoint, list watchpoints, remove a watchpoint, step through the stopped program, select a stack frame, show the call stack, show its variables, show the memory sizes, take a memory snapshot, preview a variable's data, cancel an AMDP debuggee, stop listening for a debuggee, record debugger calls and send them together, or end it.",
+  },
+  {
+    tool: 'HandlerDebug',
+    environment: 'onprem',
+    whole: {
+      keywords: DEBUG_KEYWORDS,
+      semantic: DEBUG_SEMANTIC,
+    },
+    entries: [
+      'HandlerDebug.batch_begin',
+      'HandlerDebug.batch_end',
+      'HandlerDebug.batch_answers',
+    ],
+    label: 'HandlerDebug batch actions denied',
+    absent: ['record debugger calls'],
+    phrases: ['record debugger calls and send them together'],
+    semantic:
+      "The debugger of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, set breakpoints, list the breakpoints, remove a breakpoint, create a watchpoint, list watchpoints, remove a watchpoint, step through the stopped program, select a stack frame, show the call stack, show its variables, show the memory sizes, take a memory snapshot, preview a variable's data, change a variable, cancel an AMDP debuggee, stop listening for a debuggee, or end it.",
   },
   {
     tool: 'HandlerLock',
@@ -548,9 +505,9 @@ describe('a value with a phrase of its own', () => {
     assert.deepEqual(empty, []);
     const phrases: Record<string, string> = {
       'HandlerAbapGit.modified_objects': 'the modified objects',
-      'HandlerDebugMaintain.getMemorySizes': 'show the memory sizes',
-      'HandlerDebugMaintain.createMemorySnapshot': 'take a memory snapshot',
-      'HandlerDebugMaintain.getDataPreview': "preview a variable's data",
+      'HandlerDebug.get_memory_sizes': 'show the memory sizes',
+      'HandlerDebug.create_memory_snapshot': 'take a memory snapshot',
+      'HandlerDebug.get_data_preview': "preview a variable's data",
     };
     for (const [entry, phrase] of Object.entries(phrases)) {
       const [tool, value] = entry.split('.');
@@ -562,41 +519,33 @@ describe('a value with a phrase of its own', () => {
   });
 });
 
-describe('a tool narrowed to one operation promises only that operation', () => {
-  it('HandlerDebugStep with only setStackPosition offered does not promise stepping', () => {
-    const text = toolSearchText('HandlerDebugStep', ['setStackPosition']);
+describe('a tool narrowed to one action promises only that action', () => {
+  const lead = 'The debugger of an ABAP program or AMDP method: ';
+  it('HandlerDebug with only set_stack_position offered does not promise stepping', () => {
+    const text = toolSearchText('HandlerDebug', ['set_stack_position']);
     assert.ok(text);
     assert.equal(text.keywords.includes('step'), false);
     assert.equal(text.semantic.includes('step'), false);
-    assert.equal(
-      text.semantic,
-      'In the program stopped in the debugger: select a stack frame.',
-    );
+    assert.equal(text.semantic, `${lead}select a stack frame.`);
   });
 
-  it('HandlerDebugStep with a step operation offered keeps "step"', () => {
-    const text = toolSearchText('HandlerDebugStep', ['stepReturn']);
+  it('HandlerDebug with a step action offered keeps "step"', () => {
+    const text = toolSearchText('HandlerDebug', ['step_return']);
     assert.ok(text);
     assert.ok(text.keywords.includes('step'));
-    assert.equal(
-      text.semantic,
-      'In the program stopped in the debugger: step through it.',
-    );
+    assert.equal(text.semantic, `${lead}step through the stopped program.`);
   });
 
-  it('HandlerDebugSession with only deleteDebuggee offered cancels an AMDP debuggee and does not end the session', () => {
-    const text = toolSearchText('HandlerDebugSession', ['deleteDebuggee']);
+  it('HandlerDebug with only delete_debuggee offered cancels an AMDP debuggee and does not end the session', () => {
+    const text = toolSearchText('HandlerDebug', ['delete_debuggee']);
     assert.ok(text);
     assert.equal(text.semantic.includes('end it'), false);
     assert.equal(text.keywords.includes('stop debugging'), false);
-    assert.equal(
-      text.semantic,
-      'A debug session of an ABAP program or AMDP method: cancel an AMDP debuggee.',
-    );
+    assert.equal(text.semantic, `${lead}cancel an AMDP debuggee.`);
   });
 
-  it('HandlerDebugSession with a session-ending operation offered keeps "end it"', () => {
-    const text = toolSearchText('HandlerDebugSession', ['end']);
+  it('HandlerDebug with a session-ending action offered keeps "end it"', () => {
+    const text = toolSearchText('HandlerDebug', ['end']);
     assert.ok(text);
     assert.ok(text.semantic.includes('end it'));
     assert.equal(text.semantic.includes('cancel an AMDP debuggee'), false);
@@ -651,14 +600,14 @@ describe('HandlerAbapGit on ABAP cloud', () => {
   });
 });
 
-describe('HandlerDebugSession.stopListener', () => {
+describe('HandlerDebug.stop_listener', () => {
   it('alone offered stops listening and does not end the session', () => {
-    const text = toolSearchText('HandlerDebugSession', ['stopListener']);
+    const text = toolSearchText('HandlerDebug', ['stop_listener']);
     assert.ok(text);
     assert.equal(text.semantic.includes('end it'), false);
     assert.equal(
       text.semantic,
-      'A debug session of an ABAP program or AMDP method: stop listening for a debuggee.',
+      'The debugger of an ABAP program or AMDP method: stop listening for a debuggee.',
     );
     assert.ok(text.keywords.includes('stop debugging'));
   });

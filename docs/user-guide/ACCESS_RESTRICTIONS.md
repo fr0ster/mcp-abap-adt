@@ -407,7 +407,7 @@ does not see it and cannot call it. No call checks a deny list.
 | `Prefix*` | every tool whose name starts with `Prefix` (`Delete*`) |
 | `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerActivate, HandlerCheckRun, HandlerCreate, HandlerDelete, HandlerDeletionCheck, HandlerGet, HandlerGetPartial, HandlerVersionHistory, HandlerLock (and its `action`: `HandlerLock.lock`, `HandlerLock.unlock`), HandlerUpdate, HandlerUpdatePartial, HandlerValidate), `target_type` (HandlerProfileRun), `action` (HandlerAbapGit, HandlerBatch, HandlerDebugBatch, HandlerRepository, HandlerSession, HandlerSystem, HandlerVersionHistory), `operation` (HandlerDebugSession, HandlerDebugStep, HandlerDebugBreakpoints, HandlerDebugMaintain); and `HandlerGetData.sql`, the `sql_query` mode |
 | `Tool.CODE` | on HandlerActivate and HandlerGet, an ADT type code as the ADT tables write it (`HandlerActivate.CLAS/OC`, `HandlerGet.DDLS/DF`) |
-| `Tool.prefix*` | every value (and, on HandlerActivate and HandlerGet, every code) starting with `prefix` (`HandlerDebugSession.get*`; `HandlerActivate.CLAS*` names `CLASS` and `CLAS/OC`) |
+| `Tool.prefix*` | every value (and, on HandlerActivate and HandlerGet, every code) starting with `prefix` (`HandlerDebug.get_*`; `HandlerActivate.CLAS*` names `CLASS` and `CLAS/OC`) |
 
 - Names match exactly, case included. Malformed: `*` other than at the end, `*.value`,
   more than one `.`, an empty part, a tool part with anything but ASCII letters and digits, a
@@ -427,13 +427,13 @@ does not see it and cannot call it. No call checks a deny list.
   only when all of them are hidden. A script-only value is left out of the model's texts the
   same way; a script's view is not listed and keeps it. Most values of a narrowed tool have
   words: a keyword, a part of the semantic sentence, or both (`HandlerAbapGit.modified_objects`
-  has the keyword `modified objects` and "the modified objects"; `HandlerDebugMaintain`'s memory
-  and data preview operations have their own phrases). `HandlerGetPartial` has no search text per
+  has the keyword `modified objects` and "the modified objects"; `HandlerDebug`'s memory
+  and data preview actions have their own phrases). `HandlerGetPartial` has no search text per
   object type, so narrowing its types changes none. A keyword that names no single value stays
   while any value of the tool is offered; a tool narrowed to one value keeps the words the values
   share, and its sentence keeps only that value's items beside the wording all values share
-  (`HandlerDebugStep.setStackPosition` alone: "select a stack frame", no stepping;
-  `HandlerDebugSession.deleteDebuggee` alone: "cancel an AMDP debuggee", no ending the session).
+  (`HandlerDebug.set_stack_position` alone: "select a stack frame", no stepping;
+  `HandlerDebug.delete_debuggee` alone: "cancel an AMDP debuggee", no ending the session).
   Shared wording stays as written: `HandlerUpdatePartial` narrowed to `INTERFACE` still opens
   with "Change one method, form, module or a few lines of".
 - **An ADT code is a value of its own.** Denying a name leaves its code; `HandlerActivate.CLAS/OC`

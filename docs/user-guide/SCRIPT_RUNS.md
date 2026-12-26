@@ -716,8 +716,8 @@ Every tool this session offers, by the names and arguments its schema states, **
 
 - the tools bound to a session of their own: the long session (`SessionOpen`, `SessionClose`,
   `HandlerSession`) and the leftover-session tools;
-- the debugger batch (`DebugBatchBegin`, `DebugBatchEnd`, `DebugBatchAnswers`,
-  `HandlerDebugBatch`): a script calls the steps directly;
+- the debugger batch (`DebugBatchBegin`, `DebugBatchEnd`, `DebugBatchAnswers`, compact
+  `HandlerDebug` `batch_begin`, `batch_end`, `batch_answers`): a script calls the steps directly;
 - the background-run tools;
 - the script tools, but for `RunScript` (compact `HandlerScript` `run`) in wait mode: `RunScripts`, `GetScriptRun` and `StopScript`
   (compact `HandlerScript` `get`, `list`, `stop` and the background-run actions)
@@ -1013,8 +1013,8 @@ were; `end` sends them on that key's session, and `answers` on the same key read
 ## Debugging from a script
 
 A script has the powers of the model's debugger: every debugger tool of the set — the core
-`Debug*`, `AmdpDebug*` and `MemorySnapshot*` tools, the compact `HandlerDebugBreakpoints`,
-`HandlerDebugSession`, `HandlerDebugStep` and `HandlerDebugMaintain` — with every parameter
+`Debug*`, `AmdpDebug*` and `MemorySnapshot*` tools, the compact `HandlerDebug` but its
+batch actions — with every parameter
 (another request user, take-over, terminal mode, AMDP), under the same allow and deny lists; SAP's
 answers reach the script as they are. The debugger batch tools are not callable
 ([above](#which-tools-a-script-may-call)). What the debugger is and does:

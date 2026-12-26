@@ -570,8 +570,9 @@ describe('readOnlyToolNames', () => {
       ['Debug', 'AmdpDebug', 'HandlerDebug'].some((prefix) =>
         name.startsWith(prefix),
       );
-    // core's 27 and its batch's 3; compact's 4 and its batch's 1.
-    assert.equal(other.filter(isDebugger).length, 35);
+    // core's 27 and its batch's 3; compact's one, HandlerDebug, its batch
+    // among its actions.
+    assert.equal(other.filter(isDebugger).length, 31);
     assert.deepEqual(
       other.filter((name) => !isDebugger(name)).sort(),
       [

@@ -122,13 +122,10 @@ describe('the debugger descriptions', () => {
       compactDebugEntries().find((e) => e.toolDefinition.name === name)!
         .toolDefinition.description as string;
     assert.match(
-      description('HandlerDebugBreakpoints'),
+      description('HandlerDebug'),
       /sets the ABAP breakpoints of this debugging identity/i,
     );
-    assert.match(
-      description('HandlerDebugSession'),
-      /starts an AMDP debug session/,
-    );
+    assert.match(description('HandlerDebug'), /starts an AMDP debug session/);
   });
 
   // The user's decision (2026-10-11): a start without breakpoints is refused, so a

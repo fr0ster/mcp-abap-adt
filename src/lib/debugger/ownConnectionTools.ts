@@ -9,7 +9,7 @@
  * which sends nothing on it); the request user is the call's stated context
  * (`requestUserOf`, which sends nothing).
  * The debugger batch tools (`DebugBatchBegin`, `DebugBatchEnd`,
- * `HandlerDebugBatch`) work on the stop's connection.
+ * `HandlerDebug`'s `batch_*`) work on the stop's connection.
  * Each listed tool is registered with `defineOutOfFlowTool`: its handler is
  * handed an `OutOfFlowContext`, which has no `connection` — reading it does
  * not compile —, and `defineTool` refuses a listed name. The memory-snapshot tools (`MemorySnapshotList`, `…Get`,
@@ -48,11 +48,7 @@ const OWN_CONNECTION_TOOLS = [
   'DebugTakeOverListener',
   'DebugTerminate',
   'DebugWait',
-  'HandlerDebugBatch',
-  'HandlerDebugBreakpoints',
-  'HandlerDebugMaintain',
-  'HandlerDebugSession',
-  'HandlerDebugStep',
+  'HandlerDebug',
 ] as const;
 
 /**
@@ -74,20 +70,19 @@ export function isDebuggerOwnConnectionTool(name: string): boolean {
 
 /** The ABAP step actions of `DebugStep` (its `detach` and `release_debugger` excepted). */
 const FULL_STEPS = new Set(['into', 'over', 'return', 'continue']);
-const COMPACT_STEPS = new Set([
-  'stepInto',
-  'stepOver',
-  'stepReturn',
-  'stepContinue',
-  'stepRunToLine',
-  'stepJumpToLine',
-  'setStackPosition',
-]);
-const COMPACT_READS = new Set([
-  'getStack',
-  'getVariables',
-  'getChildVariables',
-  'setVariableValue',
+/** `HandlerDebug`'s ABAP actions recorded at the ABAP stop. */
+const COMPACT_ABAP_RECORDED = new Set([
+  'step_into',
+  'step_over',
+  'step_return',
+  'step_continue',
+  'step_run_to_line',
+  'step_jump_to_line',
+  'set_stack_position',
+  'get_stack',
+  'get_variables',
+  'get_child_variables',
+  'set_variable_value',
 ]);
 
 /**
@@ -97,11 +92,10 @@ const COMPACT_READS = new Set([
  * variable — in the full set `DebugStep` (into, over, return, continue),
  * `DebugStepToLine`, `DebugGetStack`, `DebugGetVariables`,
  * `DebugSetStackPosition`, `DebugSetVariable`; in the compact set
- * `HandlerDebugStep` and `HandlerDebugMaintain` of kind abap with those
- * operations. At the AMDP break: step over, continue and the data preview —
- * in the full set `AmdpDebugStep` and `AmdpDebugGetTable`; in the compact
- * set `HandlerDebugStep` (stepOver, stepContinue) and `HandlerDebugMaintain`
- * (getDataPreview) of kind amdp. Every other call is refused while the
+ * `HandlerDebug` of kind abap with those actions. At the AMDP break: step
+ * over, continue and the data preview — in the full set `AmdpDebugStep` and
+ * `AmdpDebugGetTable`; in the compact set `HandlerDebug` (step_over,
+ * step_continue, get_data_preview) of kind amdp. Every other call is refused while the
  * debugger batch is open. With args absent, this queries whether the tool
  * has a recordable operation on that debuggee, for output schema composition.
  */
@@ -120,22 +114,22 @@ export function recordableInDebugBatch(
     case 'DebugSetStackPosition':
     case 'DebugSetVariable':
       return true;
-    case 'HandlerDebugStep':
+    case 'HandlerDebug':
       return (
         args === undefined ||
-        (args.kind === 'abap' && COMPACT_STEPS.has(String(args.operation)))
-      );
-    case 'HandlerDebugMaintain':
-      return (
-        args === undefined ||
-        (args.kind === 'abap' && COMPACT_READS.has(String(args.operation)))
+        (args.kind === 'abap' && COMPACT_ABAP_RECORDED.has(String(args.action)))
       );
     default:
       return false;
   }
 }
 
-const AMDP_STEPS = new Set(['stepOver', 'stepContinue']);
+/** `HandlerDebug`'s AMDP actions recorded at the AMDP break. */
+const COMPACT_AMDP_RECORDED = new Set([
+  'step_over',
+  'step_continue',
+  'get_data_preview',
+]);
 
 /** The AMDP half of `recordableInDebugBatch`. */
 function recordableAtAmdpBreak(
@@ -146,15 +140,10 @@ function recordableAtAmdpBreak(
     case 'AmdpDebugStep':
     case 'AmdpDebugGetTable':
       return true;
-    case 'HandlerDebugStep':
+    case 'HandlerDebug':
       return (
         args === undefined ||
-        (args.kind === 'amdp' && AMDP_STEPS.has(String(args.operation)))
-      );
-    case 'HandlerDebugMaintain':
-      return (
-        args === undefined ||
-        (args.kind === 'amdp' && args.operation === 'getDataPreview')
+        (args.kind === 'amdp' && COMPACT_AMDP_RECORDED.has(String(args.action)))
       );
     default:
       return false;

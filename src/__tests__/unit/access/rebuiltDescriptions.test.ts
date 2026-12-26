@@ -1,8 +1,7 @@
 /**
  * The nine fixed-enum compact tools whose definitions the deny list
- * rebuilds from a member set (`HandlerBatch`, `HandlerDebugBatch`,
- * `HandlerSession`, `HandlerDebugSession`, `HandlerDebugStep`,
- * `HandlerDebugBreakpoints`, `HandlerDebugMaintain`, `HandlerGetData`,
+ * rebuilds from a member set (`HandlerBatch`, `HandlerDebug`,
+ * `HandlerSession`, `HandlerGetData`,
  * `HandlerSystem` — its on-premise rebuild): rebuilt with every value
  * present (`NARROWINGS`), each tool's description, every property's
  * description and every enum are the base definition's.
@@ -13,23 +12,15 @@ import { TOOL_DEFINITION as getData } from '../../../../compact-readonly-entries
 import { TOOL_DEFINITION as system } from '../../../../compact-readonly-entries/src/handlers/handleHandlerSystem';
 import { NARROWINGS } from '../../../lib/access/narrowing';
 import { TOOL_DEFINITION as batch } from '../../../lib/compact/batch/handleHandlerBatch';
-import { TOOL_DEFINITION as debugBatch } from '../../../lib/compact/debug/handleHandlerDebugBatch';
-import { TOOL_DEFINITION as debugBreakpoints } from '../../../lib/compact/debug/handleHandlerDebugBreakpoints';
-import { TOOL_DEFINITION as debugMaintain } from '../../../lib/compact/debug/handleHandlerDebugMaintain';
-import { TOOL_DEFINITION as debugSession } from '../../../lib/compact/debug/handleHandlerDebugSession';
-import { TOOL_DEFINITION as debugStep } from '../../../lib/compact/debug/handleHandlerDebugStep';
+import { TOOL_DEFINITION as debug } from '../../../lib/compact/debug/handleHandlerDebug';
 import { TOOL_DEFINITION as session } from '../../../lib/compact/longSession/handleHandlerSession';
 import type { ToolDefinition } from '../../../lib/handlers/interfaces';
 import { type JsonSchema, listedJson } from '../../helpers/listedJson';
 
 const DEFINITIONS: readonly ToolDefinition[] = [
   batch,
-  debugBatch,
+  debug,
   session,
-  debugSession,
-  debugStep,
-  debugBreakpoints,
-  debugMaintain,
   getData,
   system,
 ];

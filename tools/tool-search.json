@@ -3434,98 +3434,29 @@
       "MESSAGE_CLASS_MESSAGE": ["message text", "message number"]
     }
   },
-  "HandlerDebugBatch": {
+  "HandlerDebug": {
     "keywords": [
-      "debugger batch",
-      "record debugger calls",
-      "batch",
-      "debugger"
-    ],
-    "members": { "begin": ["record debugger calls"] },
-    "semantic": {
-      "before": "Debugger batch at the stopped program: ",
-      "items": [
-        { "member": "begin", "text": "record debugger calls" },
-        { "member": "end", "text": "send the recorded calls together" },
-        { "member": "answers", "text": "read their answers" }
-      ],
-      "join": "and",
-      "after": "."
-    }
-  },
-  "HandlerDebugBreakpoints": {
-    "keywords": [
+      "debugger",
+      "debug",
+      "debug session",
+      "start debugging",
+      "stop debugging",
+      "listen",
+      "attach",
       "breakpoint",
       "set breakpoint",
       "watchpoint",
-      "debugger",
-      "debug"
-    ],
-    "members": {
-      "setBreakpoints": ["breakpoint", "set breakpoint"],
-      "syncBreakpoints": ["breakpoint", "set breakpoint"],
-      "listBreakpoints": ["breakpoint"],
-      "deleteBreakpoint": ["breakpoint"],
-      "createWatchpoint": ["watchpoint"],
-      "listWatchpoints": ["watchpoint"],
-      "deleteWatchpoint": ["watchpoint"]
-    },
-    "semantic": {
-      "before": "In the debugger, ",
-      "items": [
-        {
-          "members": ["setBreakpoints", "syncBreakpoints"],
-          "text": "set breakpoints"
-        },
-        { "member": "listBreakpoints", "text": "list the breakpoints" },
-        { "member": "deleteBreakpoint", "text": "remove a breakpoint" },
-        { "member": "createWatchpoint", "text": "create a watchpoint" },
-        { "member": "listWatchpoints", "text": "list watchpoints" },
-        { "member": "deleteWatchpoint", "text": "remove a watchpoint" }
-      ],
-      "join": "or",
-      "after": "."
-    }
-  },
-  "HandlerDebugMaintain": {
-    "keywords": [
+      "step",
+      "step into",
+      "step over",
+      "continue",
+      "run to line",
       "call stack",
       "variables",
       "change variable",
-      "debugger",
-      "inspect"
-    ],
-    "members": {
-      "getStack": ["call stack"],
-      "getVariables": ["variables"],
-      "getChildVariables": ["variables"],
-      "setVariableValue": ["change variable"]
-    },
-    "semantic": {
-      "before": "For the program stopped in the debugger: ",
-      "items": [
-        { "member": "getStack", "text": "show the call stack" },
-        {
-          "members": ["getVariables", "getChildVariables"],
-          "text": "show its variables"
-        },
-        { "member": "getMemorySizes", "text": "show the memory sizes" },
-        { "member": "createMemorySnapshot", "text": "take a memory snapshot" },
-        { "member": "getDataPreview", "text": "preview a variable's data" },
-        { "member": "setVariableValue", "text": "change a variable" }
-      ],
-      "join": "or",
-      "after": "."
-    }
-  },
-  "HandlerDebugSession": {
-    "keywords": [
-      "debug session",
-      "start debugging",
-      "listen",
-      "attach",
-      "debugger",
-      "stop debugging"
+      "inspect",
+      "debugger batch",
+      "record debugger calls"
     ],
     "members": {
       "listen": ["start debugging", "listen"],
@@ -3533,82 +3464,101 @@
       "start": ["start debugging"],
       "end": ["stop debugging"],
       "stop": ["stop debugging"],
-      "stopListener": ["stop debugging"],
-      "detachDebugger": ["stop debugging"],
-      "terminateDebuggee": ["stop debugging"],
-      "terminateDebugger": ["stop debugging"]
+      "stop_listener": ["stop debugging"],
+      "detach_debugger": ["stop debugging"],
+      "terminate_debuggee": ["stop debugging"],
+      "terminate_debugger": ["stop debugging"],
+      "set_breakpoints": ["breakpoint", "set breakpoint"],
+      "sync_breakpoints": ["breakpoint", "set breakpoint"],
+      "list_breakpoints": ["breakpoint"],
+      "delete_breakpoint": ["breakpoint"],
+      "create_watchpoint": ["watchpoint"],
+      "list_watchpoints": ["watchpoint"],
+      "delete_watchpoint": ["watchpoint"],
+      "step_into": ["step", "step into"],
+      "step_over": ["step", "step over"],
+      "step_return": ["step"],
+      "step_continue": ["step", "continue"],
+      "step_run_to_line": ["step", "run to line"],
+      "step_jump_to_line": ["step"],
+      "get_stack": ["call stack"],
+      "get_variables": ["variables"],
+      "get_child_variables": ["variables"],
+      "set_variable_value": ["change variable"],
+      "batch_begin": ["record debugger calls"]
     },
     "semantic": {
-      "before": "A debug session of an ABAP program or AMDP method: ",
+      "before": "The debugger of an ABAP program or AMDP method: ",
       "items": [
         {
-          "member": "checkListener",
+          "member": "check_listener",
           "text": "check whether another debugger holds it"
         },
         { "members": ["listen", "attach", "start"], "text": "start it" },
-        { "members": ["listen", "getEvents"], "text": "wait for its debuggee" },
+        { "members": ["listen", "get_events"], "text": "wait for its debuggee" },
         {
-          "member": "setDebuggerSettings",
+          "member": "set_debugger_settings",
           "text": "set the debugger settings"
         },
         {
-          "member": "deleteDebuggee",
+          "members": ["set_breakpoints", "sync_breakpoints"],
+          "text": "set breakpoints"
+        },
+        { "member": "list_breakpoints", "text": "list the breakpoints" },
+        { "member": "delete_breakpoint", "text": "remove a breakpoint" },
+        { "member": "create_watchpoint", "text": "create a watchpoint" },
+        { "member": "list_watchpoints", "text": "list watchpoints" },
+        { "member": "delete_watchpoint", "text": "remove a watchpoint" },
+        {
+          "members": [
+            "step_into",
+            "step_over",
+            "step_return",
+            "step_continue",
+            "step_run_to_line",
+            "step_jump_to_line"
+          ],
+          "text": "step through the stopped program"
+        },
+        { "member": "set_stack_position", "text": "select a stack frame" },
+        { "member": "get_stack", "text": "show the call stack" },
+        {
+          "members": ["get_variables", "get_child_variables"],
+          "text": "show its variables"
+        },
+        { "member": "get_memory_sizes", "text": "show the memory sizes" },
+        { "member": "create_memory_snapshot", "text": "take a memory snapshot" },
+        { "member": "get_data_preview", "text": "preview a variable's data" },
+        { "member": "set_variable_value", "text": "change a variable" },
+        {
+          "member": "delete_debuggee",
           "text": "cancel an AMDP debuggee"
         },
         {
-          "member": "stopListener",
+          "member": "stop_listener",
           "text": "stop listening for a debuggee"
+        },
+        {
+          "members": [
+            "batch_begin",
+            "batch_end",
+            "batch_answers"
+          ],
+          "text": "record debugger calls and send them together"
         },
         {
           "members": [
             "end",
             "stop",
-            "detachDebugger",
-            "terminateDebuggee",
-            "terminateDebugger"
+            "detach_debugger",
+            "terminate_debuggee",
+            "terminate_debugger"
           ],
           "text": "end it"
         }
       ],
       "join": "or",
       "serial": true,
-      "after": "."
-    }
-  },
-  "HandlerDebugStep": {
-    "keywords": [
-      "step",
-      "step into",
-      "step over",
-      "continue",
-      "run to line",
-      "debugger"
-    ],
-    "members": {
-      "stepInto": ["step", "step into"],
-      "stepOver": ["step", "step over"],
-      "stepReturn": ["step"],
-      "stepContinue": ["step", "continue"],
-      "stepRunToLine": ["step", "run to line"],
-      "stepJumpToLine": ["step"]
-    },
-    "semantic": {
-      "before": "In the program stopped in the debugger: ",
-      "items": [
-        {
-          "members": [
-            "stepInto",
-            "stepOver",
-            "stepReturn",
-            "stepContinue",
-            "stepRunToLine",
-            "stepJumpToLine"
-          ],
-          "text": "step through it"
-        },
-        { "member": "setStackPosition", "text": "select a stack frame" }
-      ],
-      "join": "or",
       "after": "."
     }
   },

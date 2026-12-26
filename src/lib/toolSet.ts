@@ -28,8 +28,8 @@
  * |---|---|---|
  * | {@link fullToolSet} | `mcp-abap-adt`, `-http` with `--set rw` | readonly (with system and search), high, debug, background runs, the debugger batch; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
  * | {@link fullReadOnlyToolSet} | `mcp-abap-adt`, `-http` with `--set ro` | readonly (with system and search), the debugger and its batch, the class, program and unit-test runs, background runs; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
- * | `compactToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` with `--set rw` | the compact readonly and modify halves, the compact debugger, background runs, `HandlerBatch`, `HandlerDebugBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
- * | `compactReadOnlyToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` with `--set ro` | the compact readonly half, the compact debugger, the unit-test, class and program runs, background runs, `HandlerBatch`, `HandlerDebugBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
+ * | `compactToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` with `--set rw` | the compact readonly and modify halves, the compact debugger, background runs, `HandlerBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
+ * | `compactReadOnlyToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` with `--set ro` | the compact readonly half, the compact debugger, the unit-test, class and program runs, background runs, `HandlerBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
  *
  * **The profile `tiny`** (`--profile`, its default; {@link tinyProfileOptions})
  * shows the model only the script-run, guide and resource tools of a set — and
@@ -91,10 +91,7 @@ import type { ProjectionVariant } from './adtProjections';
 import { ServerRefusal } from './auth/serverRefusal';
 import { CompactAbapGitHandlersGroup } from './compact/abapGit/group';
 import { CompactBatchHandlersGroup } from './compact/batch/group';
-import {
-  CompactDebugBatchHandlersGroup,
-  CompactDebugHandlersGroup,
-} from './compact/debug/group';
+import { CompactDebugHandlersGroup } from './compact/debug/group';
 import {
   type CompactEntryBuilder,
   CompactHandlersGroup,
@@ -563,7 +560,7 @@ const SCRIPT_RUNS_LINE =
 const COMPACT_SCRIPT_RUNS_LINE =
   'script runs: HandlerScript (action run, stop, get, list) — JavaScript programs calling the tools of this binary, run, stopped and read by their handles; its run_get, run_list and run_discard read the background runs';
 const COMPACT_DEBUG_BATCH_LINE =
-  "the debugger batch: HandlerDebugBatch (action 'begin', 'end', 'answers') — calls at the stopped ABAP debuggee or the AMDP break recorded, sent together in one envelope, answered by number";
+  "the debugger batch: HandlerDebug (action 'batch_begin', 'batch_end', 'batch_answers') — calls at the stopped ABAP debuggee or the AMDP break recorded, sent together in one envelope, answered by number";
 
 const RUNS_LINE =
   'runs: RuntimeRunClass, RuntimeRunProgram, RuntimeCreateProfilerTraceParameters, RunUnitTest, RunCdsUnitTest, RunProgramUnitTest, RunFunctionGroupUnitTest, RunFunctionModuleUnitTest, RunAbapUnit';
@@ -753,7 +750,7 @@ export type CompactReadOnlyHalf = Pick<CompactHalves, 'readOnly' | 'data'> &
   Partial<Pick<CompactHalves, 'run' | 'modify'>>;
 
 const COMPACT_DEBUG_LINE =
-  'the compact debugger, one request per call: HandlerDebugBreakpoints, ...Session, ...Step, ...Maintain; the breakpoints catch every request of the connected SAP user';
+  'the compact debugger, one request per call: HandlerDebug, by action; the breakpoints catch every request of the connected SAP user';
 
 /** What compact's `rw` set serves on `transport`, a line a group. */
 const compactLines = (transport: ServedTransport): readonly string[] => [
@@ -793,7 +790,7 @@ const compactReadOnlyLines = (
 /**
  * The compact tool set of `mcp-abap-adt-compact` and `-compact-http` with
  * `--set rw`, composed of the two halves' entry builders: both halves in
- * one group, the four debugger tools, the background-run tools beside the
+ * one group, the debugger tool, the background-run tools beside the
  * run tool and, on stdio, every leftover-session tool — and no search, so the list is
  * short by construction.
  *
@@ -817,7 +814,6 @@ export function compactToolSetOf(halves: Omit<CompactHalves, 'run'>): ToolSet {
         halves.modify,
       ]),
       new CompactDebugHandlersGroup(context),
-      new CompactDebugBatchHandlersGroup(context),
       // abapGit, always listed; served where the system's discovery lists it, decided at call time.
       new CompactAbapGitHandlersGroup(context),
       // HandlerScript: the script runs, served where the host gave an owner
@@ -901,7 +897,6 @@ export function compactReadOnlyToolSetOf(half: CompactReadOnlyHalf): ToolSet {
             new CompactHandlersGroup(context, [half.run], 'CompactRunHandlers'),
           ]),
       new CompactDebugHandlersGroup(context),
-      new CompactDebugBatchHandlersGroup(context),
     ],
   };
 }

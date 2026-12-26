@@ -69,114 +69,118 @@ export const CORE_DEBUG: readonly UseCaseCall[] = [
 ];
 export const COMPACT_DEBUG: readonly UseCaseCall[] = [
   {
-    tool: 'HandlerDebugBreakpoints',
+    tool: 'HandlerDebug',
     args: {
       kind: 'abap',
-      operation: 'setBreakpoints',
+      action: 'set_breakpoints',
       breakpoints: [
-        { object_type: CLASS_MAIN, object_name: 'ZCL_DEMO', line: 25 },
+        { object_type: 'CLASS', object_name: 'ZCL_DEMO', line: 25 },
       ],
     },
   },
   {
-    tool: 'HandlerDebugSession',
+    tool: 'HandlerDebug',
     args: {
       state_handle: '<state_handle>',
       kind: 'abap',
-      operation: 'listen',
+      action: 'listen',
       hold_seconds: 60,
     },
   },
   {
-    tool: 'HandlerDebugSession',
+    tool: 'HandlerDebug',
     args: {
       state_handle: '<state_handle>',
       kind: 'abap',
-      operation: 'attach',
+      action: 'attach',
       debuggee_id: '<debuggee_id>',
     },
   },
   {
-    tool: 'HandlerDebugSession',
+    tool: 'HandlerDebug',
     args: {
       state_handle: '<state_handle>',
       kind: 'abap',
-      operation: 'setDebuggerSettings',
+      action: 'set_debugger_settings',
       settings: { update_debugging: true },
     },
     when: 'the code to stop in runs in an update task or is a system program',
   },
   {
-    tool: 'HandlerDebugMaintain',
+    tool: 'HandlerDebug',
     args: {
       state_handle: '<state_handle>',
       kind: 'abap',
-      operation: 'getStack',
+      action: 'get_stack',
     },
   },
   {
-    tool: 'HandlerDebugMaintain',
+    tool: 'HandlerDebug',
     args: {
       state_handle: '<state_handle>',
       kind: 'abap',
-      operation: 'getVariables',
+      action: 'get_variables',
       names: ['LV_TOTAL'],
     },
   },
   {
-    tool: 'HandlerDebugStep',
+    tool: 'HandlerDebug',
     args: {
       state_handle: '<state_handle>',
       kind: 'abap',
-      operation: 'stepOver',
+      action: 'step_over',
     },
   },
   {
-    tool: 'HandlerDebugStep',
+    tool: 'HandlerDebug',
     args: {
       state_handle: '<state_handle>',
       kind: 'abap',
-      operation: 'stepRunToLine',
-      object_type: CLASS_MAIN,
+      action: 'step_run_to_line',
+      object_type: 'CLASS',
       object_name: 'ZCL_DEMO',
       line: 40,
     },
   },
   {
-    tool: 'HandlerDebugBreakpoints',
+    tool: 'HandlerDebug',
     args: {
       state_handle: '<state_handle>',
       kind: 'abap',
-      operation: 'listBreakpoints',
+      action: 'list_breakpoints',
     },
   },
   {
-    tool: 'HandlerDebugBatch',
-    args: { action: 'begin' },
+    tool: 'HandlerDebug',
+    args: { state_handle: '<state_handle>', action: 'batch_begin' },
     beside: true,
   },
   {
-    tool: 'HandlerDebugBatch',
-    args: { action: 'end' },
+    tool: 'HandlerDebug',
+    args: { state_handle: '<state_handle>', action: 'batch_end' },
     beside: true,
   },
   {
-    tool: 'HandlerDebugBatch',
-    args: { action: 'answers', numbers: [1, 2] },
+    tool: 'HandlerDebug',
+    args: {
+      state_handle: '<state_handle>',
+      action: 'batch_answers',
+      numbers: [1, 2],
+    },
     beside: true,
   },
   {
-    tool: 'HandlerDebugSession',
+    tool: 'HandlerDebug',
     args: {
       state_handle: '<state_handle>',
       kind: 'abap',
-      operation: 'terminateDebugger',
+      action: 'terminate_debugger',
     },
     when: 'the debugger is given up while the program is stopped',
   },
   {
-    tool: 'HandlerDebugSession',
-    args: { state_handle: '<state_handle>', kind: 'abap', operation: 'end' },
+    tool: 'HandlerDebug',
+    args: { state_handle: '<state_handle>', kind: 'abap', action: 'end' },
   },
 ];
 

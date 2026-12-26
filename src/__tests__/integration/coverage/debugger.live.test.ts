@@ -20,7 +20,7 @@
  * - `DebugCreateWatchpoint` watches the counter, `DebugListWatchpoints`
  *   lists it, `DebugDeleteWatchpoint` deletes it, and the list is empty;
  * - the debugger batch, in the full set and in the compact one, each at the
- *   stop: `DebugBatchBegin` (`HandlerDebugBatch` `begin`); a step over, the
+ *   stop: `DebugBatchBegin` (`HandlerDebug` `batch_begin`); a step over, the
  *   stack and the counter recorded — each answers nothing; one
  *   `DebugBatchEnd` (`end`) sends them, summarised `recorded`, `sent`,
  *   `received` three each; `DebugBatchAnswers` (`answers`) reads them by
@@ -209,7 +209,7 @@ interface BatchEntry {
   readonly payload: unknown;
 }
 
-/** The entries `DebugBatchAnswers` / `HandlerDebugBatch` `answers` answered. */
+/** The entries `DebugBatchAnswers` / `HandlerDebug` `batch_answers` answered. */
 function entriesOf(answer: LiveAnswer): BatchEntry[] {
   const rows = payloadOf(answer);
   if (!Array.isArray(rows)) throw new Error(`no batch answers: ${answer.text}`);
@@ -514,44 +514,52 @@ liveSuite(['onprem', 'cloud'], 'The ABAP debugger at a stop', () => {
     checkBatchAnswers(entriesOf(all), LINE.mark, '1');
   });
 
-  it('HandlerDebugBatch begin, a step, the stack and the counter recorded, end, answers by number and by numbers', async () => {
-    const begun = await liveCall('HandlerDebugBatch', { action: 'begin' });
-    succeeded('HandlerDebugBatch begin', begun);
+  it('HandlerDebug batch_begin, a step, the stack and the counter recorded, batch_end, batch_answers by number and by numbers', async () => {
+    const begun = await liveCall('HandlerDebug', {
+      action: 'batch_begin',
+      state_handle: handle(),
+    });
+    succeeded('HandlerDebug batch_begin', begun);
     session.batchOpen = true;
     assert.equal(member(payloadOf(begun), 'debug_batch'), 'on');
-    await recorded('HandlerDebugStep', {
+    await recorded('HandlerDebug', {
       state_handle: handle(),
       kind: 'abap',
-      operation: 'stepOver',
+      action: 'step_over',
     });
-    await recorded('HandlerDebugMaintain', {
+    await recorded('HandlerDebug', {
       state_handle: handle(),
       kind: 'abap',
-      operation: 'getStack',
+      action: 'get_stack',
     });
-    await recorded('HandlerDebugMaintain', {
+    await recorded('HandlerDebug', {
       state_handle: handle(),
       kind: 'abap',
-      operation: 'getVariables',
+      action: 'get_variables',
       names: ['LV_COUNTER'],
     });
-    const ended = await liveCall('HandlerDebugBatch', { action: 'end' });
+    const ended = await liveCall('HandlerDebug', {
+      action: 'batch_end',
+      state_handle: handle(),
+    });
     session.batchOpen = false;
-    succeeded('HandlerDebugBatch end', ended);
+    succeeded('HandlerDebug batch_end', ended);
     assert.deepEqual(payloadOf(ended), THREE);
 
-    const one = await liveCall('HandlerDebugBatch', {
-      action: 'answers',
+    const one = await liveCall('HandlerDebug', {
+      action: 'batch_answers',
+      state_handle: handle(),
       number: 3,
     });
-    succeeded('HandlerDebugBatch answers number', one);
+    succeeded('HandlerDebug batch_answers number', one);
     const [variables] = entriesOf(one);
     assert.equal(variables?.number, 3);
-    const all = await liveCall('HandlerDebugBatch', {
-      action: 'answers',
+    const all = await liveCall('HandlerDebug', {
+      action: 'batch_answers',
+      state_handle: handle(),
       numbers: [1, 2, 3],
     });
-    succeeded('HandlerDebugBatch answers numbers', all);
+    succeeded('HandlerDebug batch_answers numbers', all);
     // The full set's batch left the run on the line after the first marker:
     // the step ran `lv_counter = lv_counter + 1`.
     checkBatchAnswers(entriesOf(all), LINE.mark + 1, '2');

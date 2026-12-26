@@ -175,13 +175,7 @@ describe('a tool hint on compact', () => {
 
   it('is neither listed nor read when its every tool is denied', async () => {
     const view = await compact({
-      denied: [
-        'HandlerDebugBreakpoints',
-        'HandlerDebugSession',
-        'HandlerDebugStep',
-        'HandlerDebugMaintain',
-        'HandlerDebugBatch',
-      ],
+      denied: ['HandlerDebug'],
     });
     assert.equal(listed(view).includes(uriOf(hintOf('debugger'))), false);
     assert.equal(provider.read(uriOf(hintOf('debugger')), view), undefined);
@@ -447,7 +441,7 @@ describe('fixed words name a tool only where the caller has it', () => {
   it('the scripts guide names a debugger wait only where the script schema offers it', async () => {
     assert.ok(textOf(await compact(), 'scripts').includes('`listen`'));
     const text = textOf(
-      await compact({ denied: ['HandlerDebugSession.listen'] }),
+      await compact({ denied: ['HandlerDebug.listen'] }),
       'scripts',
     );
     assert.equal(text.includes('listen'), false, text);

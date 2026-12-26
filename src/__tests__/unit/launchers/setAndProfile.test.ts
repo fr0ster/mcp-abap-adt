@@ -116,7 +116,8 @@ interface Names {
  * compact's transport writes are the actions of one tool, HandlerTransport
  * (owner, 2026-12-19), and the dumps list and view of one, HandlerFeed
  * (2026-12-22), and the script runs and background runs of one,
- * HandlerScript (2026-12-26). The record keeps the old code's names; the
+ * HandlerScript (2026-12-26), and the debugger of one, HandlerDebug
+ * (2026-12-25). The record keeps the old code's names; the
  * comparison reads each as the tool that does its work now.
  */
 const RENAMED: ReadonlyMap<string, string> = new Map([
@@ -133,6 +134,11 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerBackgroundRunList', 'HandlerScript'],
   ['HandlerBackgroundRunDiscard', 'HandlerScript'],
   ['HandlerAbapGitGet', 'HandlerAbapGit'],
+  ['HandlerDebugSession', 'HandlerDebug'],
+  ['HandlerDebugStep', 'HandlerDebug'],
+  ['HandlerDebugBreakpoints', 'HandlerDebug'],
+  ['HandlerDebugMaintain', 'HandlerDebug'],
+  ['HandlerDebugBatch', 'HandlerDebug'],
 ]);
 
 /**

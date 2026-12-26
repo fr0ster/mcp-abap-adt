@@ -277,11 +277,11 @@ const CORE_FRAME: UseCaseCall = {
   args: { state_handle: '<state_handle>', position: 1 },
 };
 const COMPACT_FRAME: UseCaseCall = {
-  tool: 'HandlerDebugStep',
+  tool: 'HandlerDebug',
   args: {
     state_handle: '<state_handle>',
     kind: 'abap',
-    operation: 'setStackPosition',
+    action: 'set_stack_position',
     position: 1,
   },
 };
@@ -428,7 +428,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         'MemorySnapshotGet',
         'AmdpDebugStart',
       ],
-      compact: ['HandlerDebugSession', 'HandlerProfileView'],
+      compact: ['HandlerDebug', 'HandlerProfileView'],
     },
     core: [
       ...CORE_TRANSACTION,
@@ -616,89 +616,89 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       ...COMPACT_DEBUG,
       COMPACT_FRAME,
       {
-        tool: 'HandlerDebugBreakpoints',
+        tool: 'HandlerDebug',
         args: {
           state_handle: '<state_handle>',
           kind: 'abap',
-          operation: 'createWatchpoint',
+          action: 'create_watchpoint',
           variable_name: 'LV_TOTAL',
         },
       },
       {
-        tool: 'HandlerDebugMaintain',
+        tool: 'HandlerDebug',
         args: {
           state_handle: '<state_handle>',
           kind: 'abap',
-          operation: 'setVariableValue',
+          action: 'set_variable_value',
           variable_name: 'LV_TOTAL',
           value: '0',
         },
         when: 'the user agrees to change the running program',
       },
       {
-        tool: 'HandlerDebugSession',
+        tool: 'HandlerDebug',
         args: {
           state_handle: '<state_handle>',
           kind: 'abap',
-          operation: 'terminateDebuggee',
+          action: 'terminate_debuggee',
         },
         when: 'the user agrees to end the running program',
       },
       {
-        tool: 'HandlerDebugMaintain',
+        tool: 'HandlerDebug',
         args: {
           state_handle: '<state_handle>',
           kind: 'abap',
-          operation: 'getMemorySizes',
+          action: 'get_memory_sizes',
         },
         inScript: true,
         when: 'memory',
       },
       {
-        tool: 'HandlerDebugMaintain',
+        tool: 'HandlerDebug',
         args: {
           state_handle: '<state_handle>',
           kind: 'abap',
-          operation: 'createMemorySnapshot',
+          action: 'create_memory_snapshot',
         },
         inScript: true,
         when: 'memory',
       },
       {
-        tool: 'HandlerDebugSession',
-        args: { kind: 'amdp', operation: 'start' },
+        tool: 'HandlerDebug',
+        args: { kind: 'amdp', action: 'start' },
         inScript: true,
         when: 'an AMDP method',
       },
       {
-        tool: 'HandlerDebugBreakpoints',
+        tool: 'HandlerDebug',
         args: {
           state_handle: '<state_handle>',
           kind: 'amdp',
-          operation: 'syncBreakpoints',
+          action: 'sync_breakpoints',
           breakpoints: [
-            { object_type: CLASS_MAIN, object_name: 'ZCL_DEMO_AMDP', line: 30 },
+            { object_type: 'CLASS', object_name: 'ZCL_DEMO_AMDP', line: 30 },
           ],
         },
         inScript: true,
         when: 'an AMDP method',
       },
       {
-        tool: 'HandlerDebugSession',
+        tool: 'HandlerDebug',
         args: {
           state_handle: '<state_handle>',
           kind: 'amdp',
-          operation: 'getEvents',
+          action: 'get_events',
         },
         inScript: true,
         when: 'an AMDP method',
       },
       {
-        tool: 'HandlerDebugMaintain',
+        tool: 'HandlerDebug',
         args: {
           state_handle: '<state_handle>',
           kind: 'amdp',
-          operation: 'getDataPreview',
+          action: 'get_data_preview',
           debuggee_id: '<debuggee_id of the break event>',
           variable_name: 'LT_ITEMS',
           row_number: 20,
@@ -707,11 +707,11 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         when: 'an AMDP method',
       },
       {
-        tool: 'HandlerDebugSession',
+        tool: 'HandlerDebug',
         args: {
           state_handle: '<state_handle>',
           kind: 'amdp',
-          operation: 'stop',
+          action: 'stop',
         },
         inScript: true,
         when: 'an AMDP method',
@@ -852,7 +852,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       compact: [
         'HandlerSystem.search_source',
         'HandlerSystem.where_used',
-        'HandlerDebugSession.listen',
+        'HandlerDebug.listen',
       ],
     },
     core: [
@@ -919,10 +919,10 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       COMPACT_ENHANCEMENT,
       ...COMPACT_DEBUG.slice(1),
       {
-        tool: 'HandlerDebugBreakpoints',
+        tool: 'HandlerDebug',
         args: {
           kind: 'abap',
-          operation: 'setBreakpoints',
+          action: 'set_breakpoints',
           breakpoints: [{ message: { id: 'ZDEMO', number: '001', type: 'E' } }],
         },
       },
@@ -1057,10 +1057,10 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       ...COMPACT_DUMPS,
       ...COMPACT_DEBUG.slice(1),
       {
-        tool: 'HandlerDebugBreakpoints',
+        tool: 'HandlerDebug',
         args: {
           kind: 'abap',
-          operation: 'setBreakpoints',
+          action: 'set_breakpoints',
           breakpoints: [{ statement: 'AUTHORITY-CHECK' }],
         },
       },

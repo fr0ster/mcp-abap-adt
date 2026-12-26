@@ -20,31 +20,33 @@ export const STATE_CREATING: Readonly<Record<string, StateCreation>> = {
   DebugStartListener: true,
   DebugTakeOverListener: true,
   AmdpDebugStart: true,
-  // The compact debugger's operations that open the debug state when no
+  // The compact debugger's actions that open the debug state when no
   // state_handle is given (its `state_handle` description names them), each
   // on its kind: abap's fix the identity and open the control connection
-  // (stopListener too: `onceIdentity`), amdp start opens the AMDP session;
-  // amdp breakpoints work on a started session.
-  HandlerDebugSession: [
+  // (stop_listener too: `onceIdentity`), amdp start opens the AMDP session;
+  // amdp breakpoints work on a started session, and the batch_* actions on
+  // the held state, its handle given (SC10).
+  HandlerDebug: [
     {
-      argument: 'operation',
-      values: ['checkListener', 'listen', 'stopListener', 'attach'],
+      argument: 'action',
+      values: [
+        'check_listener',
+        'listen',
+        'stop_listener',
+        'attach',
+        'set_breakpoints',
+        'sync_breakpoints',
+      ],
       when: { argument: 'kind', values: ['abap'] },
     },
     {
-      argument: 'operation',
+      argument: 'action',
       values: ['start'],
       when: { argument: 'kind', values: ['amdp'] },
     },
   ],
-  HandlerDebugBreakpoints: {
-    argument: 'operation',
-    values: ['setBreakpoints', 'syncBreakpoints'],
-    when: { argument: 'kind', values: ['abap'] },
-  },
   // Batch recording: the instance's batch (and the debugger's) begins.
   DebugBatchBegin: true,
-  HandlerDebugBatch: { argument: 'action', values: ['begin'] },
   HandlerBatch: { argument: 'action', values: ['begin'] },
   // Read envelopes.
   CreateReadEnvelope: true,
@@ -103,8 +105,6 @@ export const CREATES_NONE: Readonly<Record<string, string>> = {
   DebugStop: 'ends a started debug session',
   DebugTerminate: 'works on a started debug session',
   DebugWait: 'works on a started debug session',
-  HandlerDebugStep: 'works on a started debug session',
-  HandlerDebugMaintain: 'works on a started debug session',
   DebugBatchEnd: 'ends the debugger batch begun before',
   DebugBatchAnswers: "reads the debugger batch's kept answers",
   // Runs, after their start.

@@ -2,7 +2,7 @@
  * The deny grammar (spec §2.1): an entry names a tool (`DeleteClass`), a
  * prefix of tool names (`Delete*`), one value of a tool's dispatching
  * argument or one ADT type code (`HandlerDelete.CLASS`,
- * `HandlerActivate.CLAS/OC`), or a prefix of those (`HandlerDebugSession.get*`).
+ * `HandlerActivate.CLAS/OC`), or a prefix of those (`HandlerDebug.get_*`).
  * A second value narrows the first to a pair: an action of a type
  * (`HandlerLock.unlock.CLASS`) or a part of a type (`HandlerGet.CLASS.source`),
  * with `*` on the last segment (`HandlerLock.unlock.*`). Segments are split

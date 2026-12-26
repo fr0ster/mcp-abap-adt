@@ -1,7 +1,7 @@
 /**
  * The AMDP debugger batch (spec §7, plan Task 29a): at an AMDP break, step
  * over, continue and the data preview of a table variable are recorded — one
- * request each — and `DebugBatchEnd` / `HandlerDebugBatch` `end` sends them
+ * request each — and `DebugBatchEnd` / `HandlerDebug` `batch_end` sends them
  * in one debugger envelope on the AMDP session's command connection.
  *
  * A real server instance (the SDK client over an in-memory transport) with a
@@ -30,10 +30,7 @@ import {
 } from '../../../lib/auth/serverRefusal';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import { CompactBatchHandlersGroup } from '../../../lib/compact/batch/group';
-import {
-  CompactDebugBatchHandlersGroup,
-  CompactDebugHandlersGroup,
-} from '../../../lib/compact/debug/group';
+import { CompactDebugHandlersGroup } from '../../../lib/compact/debug/group';
 import {
   AmdpSession,
   DebuggerInstance,
@@ -219,7 +216,6 @@ async function stand(set: SetKind): Promise<Stand> {
         ]
       : [
           new CompactDebugHandlersGroup(placeholder),
-          new CompactDebugBatchHandlersGroup(placeholder),
           new CompactBatchHandlersGroup(placeholder),
         ];
   const server = new DebugBatchServer(
@@ -307,16 +303,21 @@ async function settled<T>(promise: Promise<T>): Promise<T> {
 }
 
 const NAMES = {
-  begin: { full: 'DebugBatchBegin', compact: 'HandlerDebugBatch' },
-  end: { full: 'DebugBatchEnd', compact: 'HandlerDebugBatch' },
+  begin: { full: 'DebugBatchBegin', compact: 'HandlerDebug' },
+  end: { full: 'DebugBatchEnd', compact: 'HandlerDebug' },
 } as const;
-const beginArgs = (set: SetKind) =>
-  set === 'compact' ? { action: 'begin' } : {};
-const endArgs = (set: SetKind) => (set === 'compact' ? { action: 'end' } : {});
+const beginArgs = (set: SetKind, s: Stand) =>
+  set === 'compact' ? { action: 'batch_begin', state_handle: s.handle() } : {};
+const endArgs = (set: SetKind, s: Stand) =>
+  set === 'compact' ? { action: 'batch_end', state_handle: s.handle() } : {};
 const answersOf = async (s: Stand, set: SetKind, numbers: number[]) =>
   jsonOf(
     set === 'compact'
-      ? await s.call('HandlerDebugBatch', { action: 'answers', numbers })
+      ? await s.call('HandlerDebug', {
+          action: 'batch_answers',
+          state_handle: s.handle(),
+          numbers,
+        })
       : await s.call('DebugBatchAnswers', { numbers }),
   ) as Array<Record<string, any>>;
 
@@ -333,31 +334,31 @@ function previewStepContinue(set: SetKind, handle: string) {
       ] as const)
     : ([
         [
-          'HandlerDebugMaintain',
+          'HandlerDebug',
           {
             state_handle: handle,
             kind: 'amdp',
-            operation: 'getDataPreview',
+            action: 'get_data_preview',
             debuggee_id: 'D1',
             variable_name: 'lt_rows',
             row_number: 100,
           },
         ],
         [
-          'HandlerDebugStep',
+          'HandlerDebug',
           {
             state_handle: handle,
             kind: 'amdp',
-            operation: 'stepOver',
+            action: 'step_over',
             debuggee_id: 'D1',
           },
         ],
         [
-          'HandlerDebugStep',
+          'HandlerDebug',
           {
             state_handle: handle,
             kind: 'amdp',
-            operation: 'stepContinue',
+            action: 'step_continue',
             debuggee_id: 'D1',
           },
         ],
@@ -378,7 +379,7 @@ for (const set of SETS) {
 
     it('begin at an AMDP break opens the debugger batch', async () => {
       await s.breakAt();
-      const begun = await s.call(NAMES.begin[set], beginArgs(set));
+      const begun = await s.call(NAMES.begin[set], beginArgs(set, s));
       assert.notEqual(begun.isError, true);
       assert.deepStrictEqual(jsonOf(begun), {
         debug_batch: 'on',
@@ -388,7 +389,7 @@ for (const set of SETS) {
     });
 
     it('begin with no stop is refused as before', async () => {
-      const answer = await s.call(NAMES.begin[set], beginArgs(set));
+      const answer = await s.call(NAMES.begin[set], beginArgs(set, s));
       assert.equal(answer.isError, true);
       assert.ok(textOf(answer).includes('no debuggee is stopped'));
       assert.equal(s.owner.mode(), 'off');
@@ -396,7 +397,7 @@ for (const set of SETS) {
 
     it('data preview, step over and continue recorded, one number each, into one envelope on the AMDP command connection; answers by number', async () => {
       await s.breakAt();
-      await s.call(NAMES.begin[set], beginArgs(set));
+      await s.call(NAMES.begin[set], beginArgs(set, s));
       const directsBefore = s.opened.map((fake) => fake.directs.length);
       for (const [tool, args] of previewStepContinue(set, s.handle())) {
         assert.deepStrictEqual(await within(s.call(tool, args)), {
@@ -413,7 +414,7 @@ for (const set of SETS) {
       assert.deepStrictEqual(s.scripted.direct, []);
 
       const summary = jsonOf(
-        await settled(s.call(NAMES.end[set], endArgs(set))),
+        await settled(s.call(NAMES.end[set], endArgs(set, s))),
       );
       assert.deepStrictEqual(summary, { recorded: 3, sent: 3, received: 3 });
       assert.equal(s.owner.mode(), 'off');
@@ -464,7 +465,7 @@ for (const set of SETS) {
 
     it('the end answered with fewer parts than requests: batch_parts_mismatch, no map, every number answers it', async () => {
       await s.breakAt();
-      await s.call(NAMES.begin[set], beginArgs(set));
+      await s.call(NAMES.begin[set], beginArgs(set, s));
       for (const [tool, args] of previewStepContinue(set, s.handle())) {
         assert.deepStrictEqual(await within(s.call(tool, args)), {
           content: [],
@@ -472,7 +473,7 @@ for (const set of SETS) {
       }
       s.envelope.answer = (parts) =>
         envelopeResponse(parts.slice(0, 1).map(amdpPart));
-      const ended = await settled(s.call(NAMES.end[set], endArgs(set)));
+      const ended = await settled(s.call(NAMES.end[set], endArgs(set, s)));
       assert.equal(ended.isError, true);
       assert.deepStrictEqual(jsonOf(ended), {
         error: 'batch_parts_mismatch',
@@ -485,7 +486,7 @@ for (const set of SETS) {
 
     it('the second recorded call is recorded while the first waits', async () => {
       await s.breakAt();
-      await s.call(NAMES.begin[set], beginArgs(set));
+      await s.call(NAMES.begin[set], beginArgs(set, s));
       const [first, second] = previewStepContinue(set, s.handle());
       assert.deepStrictEqual(await within(s.call(first[0], first[1])), {
         content: [],
@@ -494,7 +495,7 @@ for (const set of SETS) {
         content: [],
       });
       const summary = jsonOf(
-        await settled(s.call(NAMES.end[set], endArgs(set))),
+        await settled(s.call(NAMES.end[set], endArgs(set, s))),
       );
       assert.deepStrictEqual(summary, { recorded: 2, sent: 2, received: 2 });
       assert.equal(s.commands().envelopes[0]?.parts.length, 2);
@@ -503,12 +504,12 @@ for (const set of SETS) {
     it('every record path records exactly its one request', async () => {
       await s.breakAt();
       for (const [tool, args] of previewStepContinue(set, s.handle())) {
-        await s.call(NAMES.begin[set], beginArgs(set));
+        await s.call(NAMES.begin[set], beginArgs(set, s));
         assert.deepStrictEqual(await within(s.call(tool, args)), {
           content: [],
         });
         const summary = jsonOf(
-          await settled(s.call(NAMES.end[set], endArgs(set))),
+          await settled(s.call(NAMES.end[set], endArgs(set, s))),
         );
         assert.deepStrictEqual(summary, { recorded: 1, sent: 1, received: 1 });
         assert.equal(s.commands().envelopes.at(-1)?.parts.length, 1);
@@ -519,13 +520,13 @@ for (const set of SETS) {
 
     it('an ABAP debugger call is refused in the AMDP debugger batch and takes no number', async () => {
       await s.breakAt();
-      await s.call(NAMES.begin[set], beginArgs(set));
+      await s.call(NAMES.begin[set], beginArgs(set, s));
       const [tool, args]: [string, Record<string, unknown>] =
         set === 'full'
           ? ['DebugGetStack', { state_handle: s.handle() }]
           : [
-              'HandlerDebugMaintain',
-              { state_handle: s.handle(), kind: 'abap', operation: 'getStack' },
+              'HandlerDebug',
+              { state_handle: s.handle(), kind: 'abap', action: 'get_stack' },
             ];
       const answer = await s.call(tool, args);
       assert.equal(answer.isError, true);
@@ -534,23 +535,23 @@ for (const set of SETS) {
         message: batchNotServedWords(tool),
       });
       assert.deepStrictEqual(
-        jsonOf(await settled(s.call(NAMES.end[set], endArgs(set)))),
+        jsonOf(await settled(s.call(NAMES.end[set], endArgs(set, s)))),
         { recorded: 0, sent: 0, received: 0 },
       );
     });
 
     it('the AMDP session tools outside the table are refused while it is open', async () => {
       await s.breakAt();
-      await s.call(NAMES.begin[set], beginArgs(set));
+      await s.call(NAMES.begin[set], beginArgs(set, s));
       const [tool, args]: [string, Record<string, unknown>] =
         set === 'full'
           ? ['AmdpDebugCancel', { state_handle: s.handle() }]
           : [
-              'HandlerDebugSession',
+              'HandlerDebug',
               {
                 state_handle: s.handle(),
                 kind: 'amdp',
-                operation: 'getEvents',
+                action: 'get_events',
               },
             ];
       const answer = await s.call(tool, args);
@@ -559,7 +560,7 @@ for (const set of SETS) {
         error: 'batch_not_recordable',
         message: batchNotServedWords(tool),
       });
-      await settled(s.call(NAMES.end[set], endArgs(set)));
+      await settled(s.call(NAMES.end[set], endArgs(set, s)));
     });
   });
 }

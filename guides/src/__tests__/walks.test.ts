@@ -104,6 +104,9 @@ const LOCKED: readonly string[] = [
 /** The envelope the walk's own call opened. */
 const ENVELOPE = '<envelope_handle>';
 
+/** The debug state a debugger call of the walk answered, where one did. */
+const STATE = '<state_handle>';
+
 const WHERE_USED =
   'read-where-used-list-structure--01-informationsystem-usagereferences';
 
@@ -115,10 +118,15 @@ interface Answered {
   uri?: string;
   lock?: string;
   envelope?: string;
+  /** The debug state's handle a debugger call answered: the compact batch actions take it (SC10). */
+  state?: string;
 }
 
 /** `args` with each placeholder filled, at any depth. */
-const filled = (args: Example, { uri, lock, envelope }: Answered): JsonObject =>
+const filled = (
+  args: Example,
+  { uri, lock, envelope, state }: Answered,
+): JsonObject =>
   withTexts(args, (text) => {
     if (!isPlaceholder(text)) return text;
     const given = WRITTEN.includes(text)
@@ -127,7 +135,9 @@ const filled = (args: Example, { uri, lock, envelope }: Answered): JsonObject =>
         ? lock
         : text === ENVELOPE
           ? envelope
-          : VALUES.get(text);
+          : text === STATE && state !== undefined
+            ? state
+            : VALUES.get(text);
     assert.ok(given !== undefined, `no value for ${text}`);
     return given;
   });
@@ -139,7 +149,7 @@ const debugBatch = (
   step: 'begin' | 'end',
 ): boolean =>
   name === (step === 'begin' ? 'DebugBatchBegin' : 'DebugBatchEnd') ||
-  (name === 'HandlerDebugBatch' && action === step);
+  (name === 'HandlerDebug' && action === `batch_${step}`);
 
 /** Whether a call goes to its own handler: where-used, and what a batch does in the instance. */
 const real = (name: string, args: ToolArgs): boolean =>
@@ -536,6 +546,9 @@ async function faultsOf(
     }
     if (typeof answer.payload.envelope_handle === 'string') {
       answered.envelope = answer.payload.envelope_handle;
+    }
+    if (typeof answer.payload.state_handle === 'string') {
+      answered.state = answer.payload.state_handle;
     }
   }
   return faults;

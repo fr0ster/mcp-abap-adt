@@ -110,7 +110,7 @@ function expectPlaced(answer: { content: Array<{ text: string }> }): void {
  */
 const BATCH_BEGUN = {
   full: [START, { tool: 'DebugBatchBegin', args: {} }],
-  compact: [START, { tool: 'HandlerDebugBatch', args: { action: 'begin' } }],
+  compact: [START, { tool: 'HandlerDebug', args: { action: 'batch_begin' } }],
 };
 
 /** The stack read the batch records, as each set calls it. */
@@ -121,8 +121,8 @@ const STACK_READ = {
     bind: { state_handle: { from: 0, field: 'state_handle' } },
   },
   compact: {
-    tool: 'HandlerDebugMaintain',
-    args: { kind: 'abap', operation: 'getStack' },
+    tool: 'HandlerDebug',
+    args: { kind: 'abap', action: 'get_stack' },
     bind: { state_handle: { from: 0, field: 'state_handle' } },
   },
 };
@@ -138,7 +138,7 @@ const BATCH_ENDED = {
   full: [...BATCH_RECORDED.full, { tool: 'DebugBatchEnd', args: {} }],
   compact: [
     ...BATCH_RECORDED.compact,
-    { tool: 'HandlerDebugBatch', args: { action: 'end' } },
+    { tool: 'HandlerDebug', args: { action: 'batch_end' } },
   ],
 };
 
@@ -301,22 +301,22 @@ describe('onprem', () => {
       ran: expectStackAnswered,
     },
     {
-      tool: 'HandlerDebugBatch',
+      tool: 'HandlerDebug',
       variant: 'onprem',
       stand: 'server',
       before: [START],
       answers: atStop('onprem'),
-      args: { action: 'begin' },
+      args: { action: 'batch_begin' },
       expected: 'none',
       ran: expectBatchOn,
     },
     {
-      tool: 'HandlerDebugBatch',
+      tool: 'HandlerDebug',
       variant: 'onprem',
       stand: 'server',
       before: BATCH_RECORDED.compact,
       answers: atStop('onprem', [ENVELOPE]),
-      args: { action: 'end' },
+      args: { action: 'batch_end' },
       expected: [
         {
           method: 'POST',
@@ -347,12 +347,12 @@ describe('onprem', () => {
       ran: expectOneSent,
     },
     {
-      tool: 'HandlerDebugBatch',
+      tool: 'HandlerDebug',
       variant: 'onprem',
       stand: 'server',
       before: BATCH_ENDED.compact,
       answers: atStop('onprem', [ENVELOPE]),
-      args: { action: 'answers', number: 1 },
+      args: { action: 'batch_answers', number: 1 },
       expected: 'none',
       ran: expectStackAnswered,
     },
@@ -866,22 +866,22 @@ describe('cloud', () => {
       ran: expectStackAnswered,
     },
     {
-      tool: 'HandlerDebugBatch',
+      tool: 'HandlerDebug',
       variant: 'cloud',
       stand: 'server',
       before: [START],
       answers: atStop('cloud'),
-      args: { action: 'begin' },
+      args: { action: 'batch_begin' },
       expected: 'none',
       ran: expectBatchOn,
     },
     {
-      tool: 'HandlerDebugBatch',
+      tool: 'HandlerDebug',
       variant: 'cloud',
       stand: 'server',
       before: BATCH_RECORDED.compact,
       answers: atStop('cloud', [ENVELOPE]),
-      args: { action: 'end' },
+      args: { action: 'batch_end' },
       expected: [
         {
           method: 'POST',
@@ -913,12 +913,12 @@ describe('cloud', () => {
       ran: expectOneSent,
     },
     {
-      tool: 'HandlerDebugBatch',
+      tool: 'HandlerDebug',
       variant: 'cloud',
       stand: 'server',
       before: BATCH_ENDED.compact,
       answers: atStop('cloud', [ENVELOPE]),
-      args: { action: 'answers', number: 1 },
+      args: { action: 'batch_answers', number: 1 },
       expected: 'none',
       ran: expectStackAnswered,
     },

@@ -672,8 +672,8 @@ describe('the exporter serves no debugger, so its scripts get none', () => {
           ['DebugStartListener', { breakpoints: [{ statement: 'WRITE' }] }],
           ['DebugStop', { state_handle: 'F'.repeat(32) }],
           ['AmdpDebugStart', {}],
-          ['HandlerDebugSession', { kind: 'abap', operation: 'checkListener' }],
-          ['HandlerDebugBatch', { action: 'begin' }],
+          ['HandlerDebug', { kind: 'abap', action: 'check_listener' }],
+          ['HandlerDebug', { action: 'batch_begin' }],
         ];
         let id = 0;
         for (const [name, args] of calls) {

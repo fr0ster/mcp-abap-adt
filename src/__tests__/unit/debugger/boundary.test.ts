@@ -19,7 +19,7 @@ import { TOOL_DEFINITION as TakeOverListener } from '../../../handlers/debugger/
 import { TOOL_DEFINITION as Wait } from '../../../handlers/debugger/debug/handleDebugWait';
 import { TOOL_DEFINITION as SnapshotGet } from '../../../handlers/debugger/debug/handleMemorySnapshotGet';
 import { TOOL_DEFINITION as VirtualFolders } from '../../../handlers/system/low/handleGetVirtualFolders';
-import { TOOL_DEFINITION as CompactSession } from '../../../lib/compact/debug/handleHandlerDebugSession';
+import { TOOL_DEFINITION as CompactSession } from '../../../lib/compact/debug/handleHandlerDebug';
 import type { HandlerEntry } from '../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { assertMatchObject, assertNoProperty } from '../../helpers/assertions';
@@ -194,7 +194,7 @@ describe('the MCP boundary validates debug tool arguments', () => {
     const client = await connected(server);
     const result = await client.callTool({
       name: CompactSession.name,
-      arguments: { kind: 'amdp', operation: 'start' },
+      arguments: { kind: 'amdp', action: 'start' },
     });
     assert.ok(!result.isError);
     const received = server.handler.mock.calls[0]?.arguments[1] as Record<

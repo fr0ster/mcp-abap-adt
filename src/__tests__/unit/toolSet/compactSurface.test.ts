@@ -30,10 +30,7 @@ import {
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { compactBatchEntries } from '../../../lib/compact/batch/group';
-import {
-  compactDebugBatchEntries,
-  compactDebugEntries,
-} from '../../../lib/compact/debug/group';
+import { compactDebugEntries } from '../../../lib/compact/debug/group';
 import type { ToolDefinition } from '../../../lib/handlers/interfaces';
 import { declaredRequired, listedJson } from '../../helpers/listedJson';
 import { repositoryRoot } from '../../helpers/repoRoot';
@@ -75,7 +72,6 @@ describe('the compact tool surface', () => {
     ...compactDataEntries(),
     ...compactModifyEntries(),
     ...compactDebugEntries(),
-    ...compactDebugBatchEntries(),
     ...compactBatchEntries(),
   ].map((entry) => ({
     group: 'compact',
@@ -97,8 +93,9 @@ describe('the compact tool surface', () => {
     // 26.6.0: HandlerTransport in place of three transport tools (33),
     // and the repository and version history reads (35).
     // 26.6.0: HandlerFeed in place of HandlerDumpList and HandlerDumpView (34).
-    assert.equal(frozen.length, 34);
-    assert.equal(current.length, 34);
+    // 26.6.0: HandlerDebug in place of the five debugger tools (30).
+    assert.equal(frozen.length, 30);
+    assert.equal(current.length, 30);
   });
 
   it('has the same tools', () => {

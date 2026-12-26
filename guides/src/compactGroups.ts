@@ -196,13 +196,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
       'keyword_documentation',
     ]),
   ],
-  debugger: [
-    { tool: 'HandlerDebugBreakpoints' },
-    { tool: 'HandlerDebugSession' },
-    { tool: 'HandlerDebugStep' },
-    { tool: 'HandlerDebugMaintain' },
-    { tool: 'HandlerDebugBatch' },
-  ],
+  debugger: [{ tool: 'HandlerDebug' }],
   'runtime-trace': [
     { tool: 'HandlerProfileRun' },
     { tool: 'HandlerProfileSchedule' },

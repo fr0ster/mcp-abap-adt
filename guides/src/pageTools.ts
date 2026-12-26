@@ -218,16 +218,17 @@ export const SQL_READ: ToolNames = {
   compact: 'HandlerGetData',
   compactProperty: 'sql_query',
 };
-/** The model's run of a script (compact `HandlerScriptRun`). */
-export const RUN_SCRIPT = tool('RunScript', 'HandlerScriptRun');
+/** The model's run of a script (compact `HandlerScript` `run`). */
+export const RUN_SCRIPT = tool('RunScript', 'HandlerScript', 'run');
 /** A run read by its handle, while it runs or once it ended. */
 /** The result of a run in the background. */
 export const GET_BACKGROUND_RUN = tool(
   'GetBackgroundRun',
-  'HandlerBackgroundRunGet',
+  'HandlerScript',
+  'run_get',
 );
-export const GET_SCRIPT_RUN = tool('GetScriptRun', 'HandlerScriptGet');
-export const STOP_SCRIPT = tool('StopScript', 'HandlerScriptStop');
+export const GET_SCRIPT_RUN = tool('GetScriptRun', 'HandlerScript', 'get');
+export const STOP_SCRIPT = tool('StopScript', 'HandlerScript', 'stop');
 export const WRITE_RESOURCE = tool('WriteResource', 'WriteResource');
 export const WRITE_SCRIPT = tool('WriteScript', 'WriteScript');
 export const LIST_RESOURCES = tool('ListResources', 'ListResources');

@@ -1,24 +1,24 @@
 /**
  * The script-run tools, pinned (spec §8, "Pinned"): `RunScript`,
  * `RunScripts`, `GetScriptRun`, `StopScript` and compact's
- * `HandlerScriptRun`, `HandlerScriptRuns`, `HandlerScriptGet`,
- * `HandlerScriptStop`, on each variant, through the
+ * `HandlerScript` `run`, `get`, `list` and `stop`, on each variant, through the
  * server's dispatch (`pinServer`: its owner of script runs over the
  * launchers' in-memory store, its runner's child a fake that speaks the
  * runner's wire — ready once launched, `done` with `{ script_length }` once
  * started; nothing is forked, nothing leaves the process but the requests
  * to the ADT stand-in).
  *
- * - `RunScript` / `HandlerScriptRun`, and `RunScripts` /
- *   `HandlerScriptRuns` with one script: the caller's SAP user read on the
+ * - `RunScript`, and `RunScripts` / `HandlerScript` `run` with one
+ *   script: the caller's SAP user read on the
  *   instance's connection (`systeminformation`), the run's own connection
  *   logged on and its user read, the child started; the run ends and its
  *   connection is logged off (`settle: 'own-session'`, so the logoff is in
  *   the window). Inside a long session (`SessionOpen` first: a run is its
  *   long session's); the instance's connection is logged on in the window,
  *   before the caller's user is read.
- * - `GetScriptRun` / `HandlerScriptGet`, `StopScript` / `HandlerScriptStop`:
- *   the run a `before` step started has ended — its terminal record kept,
+ * - `GetScriptRun` / `HandlerScript` `get` and `list`, `StopScript` /
+ *   `HandlerScript` `stop` (the compact run started with `wait: false`, so
+ *   it is a run of the session): the run a `before` step started has ended — its terminal record kept,
  *   its connection logged off (`settle: 'script-runs'`) — before the case;
  *   the tool sends nothing (the run is its long session's) and answers from
  *   the owner. What
@@ -89,12 +89,21 @@ function discardedOne(answer: McpResult): void {
   assert.equal(typeof payloadOf(answer).discarded, 'string');
 }
 
-/** GetScriptRun / HandlerScriptGet: the ended run, read from the owner. */
+/** GetScriptRun / HandlerScript `get`: the ended run, read from the owner. */
 function gotFinished(answer: McpResult): void {
   assert.equal(payloadOf(answer).state, 'finished');
 }
 
-/** StopScript / HandlerScriptStop on an ended run: its record let go. */
+/** HandlerScript `list`: the one ended run, listed. */
+function listedFinished(answer: McpResult): void {
+  const { runs } = payloadOf(answer);
+  assert.ok(Array.isArray(runs) && runs.length === 1, JSON.stringify(runs));
+  const [run] = runs;
+  assert.ok(typeof run === 'object' && run !== null && 'state' in run);
+  assert.equal(run.state, 'finished');
+}
+
+/** StopScript / HandlerScript `stop` on an ended run: its record let go. */
 function stoppedDiscarded(answer: McpResult): void {
   assert.equal(payloadOf(answer).state, 'discarded');
 }
@@ -314,7 +323,7 @@ describe('onprem', () => {
       stand: 'server',
       settle: 'own-session',
       before: [{ tool: 'SessionOpen', args: {} }],
-      args: { runs: [{ script: SCRIPT }] },
+      args: { action: 'run', runs: [{ script: SCRIPT }] },
       expected: [
         {
           method: 'GET',
@@ -485,12 +494,12 @@ describe('onprem', () => {
       ran: stoppedDiscarded,
     },
     {
-      tool: 'HandlerScriptRun',
+      tool: 'HandlerScript',
       variant: 'onprem',
       stand: 'server',
       settle: 'own-session',
       before: [{ tool: 'SessionOpen', args: {} }],
-      args: { script: SCRIPT },
+      args: { action: 'run', runs: [{ script: SCRIPT }] },
       expected: [
         {
           method: 'GET',
@@ -499,7 +508,7 @@ describe('onprem', () => {
             accept: 'application/atomsvc+xml',
             'sap-adt-saplb': 'fetch',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': 'b8e6ff6f-2795-43e7-adab-193e3ad0e2aa',
+            'sap-adt-connection-id': '3aa78d98-8689-4bbd-a1d8-b01e8befef5d',
             'x-csrf-token': 'fetch',
             'sap-client': '100',
             cookie: 'sap-usercontext=sap-client=100',
@@ -517,8 +526,8 @@ describe('onprem', () => {
             accept:
               'application/vnd.sap.adt.core.http.systeminformation.v1+json',
             'sap-adt-saplb': 'fetch',
-            'sap-adt-connection-id': 'b8e6ff6f-2795-43e7-adab-193e3ad0e2aa',
-            'sap-adt-request-id': 'f7249401abc3415aafd538059cf6eced',
+            'sap-adt-connection-id': '3aa78d98-8689-4bbd-a1d8-b01e8befef5d',
+            'sap-adt-request-id': 'f631d30e16e24a9aa45a449ec6764498',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'sap-client': '100',
@@ -537,8 +546,8 @@ describe('onprem', () => {
           headers: {
             accept: 'application/atomsvc+xml',
             'sap-adt-saplb': 'fetch',
-            'sap-adt-request-id': '3f34a71a7b17460fa44d4d0113b271ca',
-            'sap-adt-connection-id': 'b8e6ff6f-2795-43e7-adab-193e3ad0e2aa',
+            'sap-adt-request-id': '28fe8e27e9694ad7ad43bd08b009cfbe',
+            'sap-adt-connection-id': '3aa78d98-8689-4bbd-a1d8-b01e8befef5d',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'sap-client': '100',
@@ -558,8 +567,8 @@ describe('onprem', () => {
             accept:
               'application/vnd.sap.adt.core.http.systeminformation.v1+json',
             'sap-adt-saplb': 'fetch',
-            'sap-adt-connection-id': 'b8e6ff6f-2795-43e7-adab-193e3ad0e2aa',
-            'sap-adt-request-id': '665d8ab6af1e4b1baa6a84fe2e6e39aa',
+            'sap-adt-connection-id': '3aa78d98-8689-4bbd-a1d8-b01e8befef5d',
+            'sap-adt-request-id': 'b0f1390a39134e5aaa4ff909abf660e5',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'sap-client': '100',
@@ -579,7 +588,7 @@ describe('onprem', () => {
             accept: 'application/atomsvc+xml',
             'sap-adt-saplb': 'fetch',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': 'e9d1e7d6-aefe-43b6-a768-f17479e9a7db',
+            'sap-adt-connection-id': '752b50ac-ee58-42d0-af9e-1c24920a0349',
             'x-csrf-token': 'fetch',
             'sap-client': '100',
             cookie: 'sap-usercontext=sap-client=100',
@@ -597,8 +606,8 @@ describe('onprem', () => {
             accept:
               'application/vnd.sap.adt.core.http.systeminformation.v1+json',
             'sap-adt-saplb': 'fetch',
-            'sap-adt-connection-id': 'e9d1e7d6-aefe-43b6-a768-f17479e9a7db',
-            'sap-adt-request-id': '2a8bbcff6e1b40fba3190d7729bca622',
+            'sap-adt-connection-id': '752b50ac-ee58-42d0-af9e-1c24920a0349',
+            'sap-adt-request-id': '593b5d69a36a4026afb8c8ba60084abd',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'sap-client': '100',
@@ -618,8 +627,8 @@ describe('onprem', () => {
             accept: '*/*',
             'sap-adt-saplb': 'fetch',
             'sap-client': '100',
-            'sap-adt-connection-id': 'e9d1e7d6-aefe-43b6-a768-f17479e9a7db',
-            'sap-adt-request-id': '56fb818b29d34f0aad7414dd00087e76',
+            'sap-adt-connection-id': '752b50ac-ee58-42d0-af9e-1c24920a0349',
+            'sap-adt-request-id': '76b8f2c0af744dfcaf9f4cd242287178',
             'sap-cancel-on-close': 'true',
             cookie:
               'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
@@ -633,178 +642,52 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerScriptRuns',
-      variant: 'onprem',
-      stand: 'server',
-      settle: 'own-session',
-      before: [{ tool: 'SessionOpen', args: {} }],
-      args: { runs: [{ script: SCRIPT }] },
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/discovery',
-          headers: {
-            accept: 'application/atomsvc+xml',
-            'sap-adt-saplb': 'fetch',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': '30573aa9-45a3-4980-a7a4-3a31224ab1f6',
-            'x-csrf-token': 'fetch',
-            'sap-client': '100',
-            cookie: 'sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
-          headers: {
-            accept:
-              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
-            'sap-adt-saplb': 'fetch',
-            'sap-adt-connection-id': '30573aa9-45a3-4980-a7a4-3a31224ab1f6',
-            'sap-adt-request-id': '5de7a5a9520d438ea8ad24c082d04d19',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/discovery',
-          headers: {
-            accept: 'application/atomsvc+xml',
-            'sap-adt-saplb': 'fetch',
-            'sap-adt-request-id': '1e95bad6968d4f8facfd411b67488385',
-            'sap-adt-connection-id': '30573aa9-45a3-4980-a7a4-3a31224ab1f6',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
-          headers: {
-            accept:
-              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
-            'sap-adt-saplb': 'fetch',
-            'sap-adt-connection-id': '30573aa9-45a3-4980-a7a4-3a31224ab1f6',
-            'sap-adt-request-id': 'ad91587c5eae4c80a497dd113c983de9',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/discovery',
-          headers: {
-            accept: 'application/atomsvc+xml',
-            'sap-adt-saplb': 'fetch',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': 'ccf6f30a-a031-4d70-a8be-0fbf49d2e9ff',
-            'x-csrf-token': 'fetch',
-            'sap-client': '100',
-            cookie: 'sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
-          headers: {
-            accept:
-              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
-            'sap-adt-saplb': 'fetch',
-            'sap-adt-connection-id': 'ccf6f30a-a031-4d70-a8be-0fbf49d2e9ff',
-            'sap-adt-request-id': '7d4cba7491824d71a711e13b6cb5505d',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/public/bc/icf/logoff',
-          headers: {
-            accept: '*/*',
-            'sap-adt-saplb': 'fetch',
-            'sap-client': '100',
-            'sap-adt-connection-id': 'ccf6f30a-a031-4d70-a8be-0fbf49d2e9ff',
-            'sap-adt-request-id': '62b3673590e34617af979965587dd361',
-            'sap-cancel-on-close': 'true',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'close',
-          },
-          body: undefined,
-        },
-      ],
-    },
-    {
-      tool: 'HandlerScriptGet',
+      tool: 'HandlerScript',
       variant: 'onprem',
       stand: 'server',
       settle: 'script-runs',
       before: [
         { tool: 'SessionOpen', args: {} },
-        { tool: 'HandlerScriptRun', args: { script: SCRIPT } },
+        {
+          tool: 'HandlerScript',
+          args: { action: 'run', runs: [{ script: SCRIPT }], wait: false },
+        },
       ],
-      bind: { handle: { from: 1, field: 'handle' } },
-      args: {},
+      bind: { handle: { from: 1, field: 'runs.0.handle' } },
+      args: { action: 'get' },
       expected: 'none',
       ran: gotFinished,
     },
     {
-      tool: 'HandlerScriptStop',
+      tool: 'HandlerScript',
       variant: 'onprem',
       stand: 'server',
       settle: 'script-runs',
       before: [
         { tool: 'SessionOpen', args: {} },
-        { tool: 'HandlerScriptRun', args: { script: SCRIPT } },
+        {
+          tool: 'HandlerScript',
+          args: { action: 'run', runs: [{ script: SCRIPT }], wait: false },
+        },
       ],
-      bind: { handle: { from: 1, field: 'handle' } },
-      args: {},
+      args: { action: 'list' },
+      expected: 'none',
+      ran: listedFinished,
+    },
+    {
+      tool: 'HandlerScript',
+      variant: 'onprem',
+      stand: 'server',
+      settle: 'script-runs',
+      before: [
+        { tool: 'SessionOpen', args: {} },
+        {
+          tool: 'HandlerScript',
+          args: { action: 'run', runs: [{ script: SCRIPT }], wait: false },
+        },
+      ],
+      bind: { handle: { from: 1, field: 'runs.0.handle' } },
+      args: { action: 'stop' },
       expected: 'none',
       ran: stoppedDiscarded,
     },
@@ -1074,7 +957,7 @@ describe('cloud', () => {
       stand: 'server',
       settle: 'own-session',
       before: [{ tool: 'SessionOpen', args: {} }],
-      args: { runs: [{ script: SCRIPT }] },
+      args: { action: 'run', runs: [{ script: SCRIPT }] },
       expected: [
         {
           method: 'GET',
@@ -1293,12 +1176,12 @@ describe('cloud', () => {
       ran: stoppedDiscarded,
     },
     {
-      tool: 'HandlerScriptRun',
+      tool: 'HandlerScript',
       variant: 'cloud',
       stand: 'server',
       settle: 'own-session',
       before: [{ tool: 'SessionOpen', args: {} }],
-      args: { script: SCRIPT },
+      args: { action: 'run', runs: [{ script: SCRIPT }] },
       expected: [
         {
           method: 'GET',
@@ -1308,7 +1191,7 @@ describe('cloud', () => {
               'application/vnd.sap.adt.core.http.session.v3+xml, application/vnd.sap.adt.core.http.session.v2+xml, application/vnd.sap.adt.core.http.session.v1+xml',
             'sap-adt-saplb': 'fetch',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': '860dc38e-72f2-4a2b-a24c-eaa5e0634cfe',
+            'sap-adt-connection-id': '8f5fd4f9-c373-40c9-a661-33e2e380b479',
             'sap-adt-purpose': 'preflight_logon',
             'x-sap-security-session': 'create',
             'sap-client': '100',
@@ -1328,7 +1211,7 @@ describe('cloud', () => {
             'sap-adt-saplb': 'fetch',
             'x-sap-security-session': 'use',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': '860dc38e-72f2-4a2b-a24c-eaa5e0634cfe',
+            'sap-adt-connection-id': '8f5fd4f9-c373-40c9-a661-33e2e380b479',
             'x-csrf-token': 'fetch',
             'sap-client': '100',
             cookie:
@@ -1348,8 +1231,8 @@ describe('cloud', () => {
               'application/vnd.sap.adt.core.http.systeminformation.v1+json',
             'sap-adt-saplb': 'fetch',
             'x-sap-security-session': 'use',
-            'sap-adt-connection-id': '860dc38e-72f2-4a2b-a24c-eaa5e0634cfe',
-            'sap-adt-request-id': '4a435e664aca4307a73ca3a3f2d16a46',
+            'sap-adt-connection-id': '8f5fd4f9-c373-40c9-a661-33e2e380b479',
+            'sap-adt-request-id': 'c714595329454fd5aebdf7b77c42361b',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'sap-client': '100',
@@ -1369,8 +1252,8 @@ describe('cloud', () => {
             accept: 'application/atomsvc+xml',
             'sap-adt-saplb': 'fetch',
             'x-sap-security-session': 'use',
-            'sap-adt-request-id': 'ee70e5e5706544baa5521b777f9b7f16',
-            'sap-adt-connection-id': '860dc38e-72f2-4a2b-a24c-eaa5e0634cfe',
+            'sap-adt-request-id': '52e15ac86a2e438ba83fbcab2361f32f',
+            'sap-adt-connection-id': '8f5fd4f9-c373-40c9-a661-33e2e380b479',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'sap-client': '100',
@@ -1391,8 +1274,8 @@ describe('cloud', () => {
               'application/vnd.sap.adt.core.http.systeminformation.v1+json',
             'sap-adt-saplb': 'fetch',
             'x-sap-security-session': 'use',
-            'sap-adt-connection-id': '860dc38e-72f2-4a2b-a24c-eaa5e0634cfe',
-            'sap-adt-request-id': 'b0c2551a9f184bcdab1aa6fbd3478df4',
+            'sap-adt-connection-id': '8f5fd4f9-c373-40c9-a661-33e2e380b479',
+            'sap-adt-request-id': '42c7743756564246aeeba1f19d686813',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'sap-client': '100',
@@ -1413,7 +1296,7 @@ describe('cloud', () => {
               'application/vnd.sap.adt.core.http.session.v3+xml, application/vnd.sap.adt.core.http.session.v2+xml, application/vnd.sap.adt.core.http.session.v1+xml',
             'sap-adt-saplb': 'fetch',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': 'c4b45695-c210-408b-a1ef-7fe4dfd2ec0b',
+            'sap-adt-connection-id': '6fadd616-a4db-4700-a9b6-8b6751362407',
             'sap-adt-purpose': 'preflight_logon',
             'x-sap-security-session': 'create',
             'sap-client': '100',
@@ -1433,7 +1316,7 @@ describe('cloud', () => {
             'sap-adt-saplb': 'fetch',
             'x-sap-security-session': 'use',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': 'c4b45695-c210-408b-a1ef-7fe4dfd2ec0b',
+            'sap-adt-connection-id': '6fadd616-a4db-4700-a9b6-8b6751362407',
             'x-csrf-token': 'fetch',
             'sap-client': '100',
             cookie:
@@ -1453,8 +1336,8 @@ describe('cloud', () => {
               'application/vnd.sap.adt.core.http.systeminformation.v1+json',
             'sap-adt-saplb': 'fetch',
             'x-sap-security-session': 'use',
-            'sap-adt-connection-id': 'c4b45695-c210-408b-a1ef-7fe4dfd2ec0b',
-            'sap-adt-request-id': '4625d8116e364c50a100f997e65f67f8',
+            'sap-adt-connection-id': '6fadd616-a4db-4700-a9b6-8b6751362407',
+            'sap-adt-request-id': 'b9c0a4e50a464450ae74dd591e898752',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'sap-client': '100',
@@ -1474,8 +1357,8 @@ describe('cloud', () => {
             accept: '*/*',
             'sap-adt-saplb': 'fetch',
             'sap-client': '100',
-            'sap-adt-connection-id': 'c4b45695-c210-408b-a1ef-7fe4dfd2ec0b',
-            'sap-adt-request-id': '595c21cc3d194071acaaf7c6a504cc19',
+            'sap-adt-connection-id': '6fadd616-a4db-4700-a9b6-8b6751362407',
+            'sap-adt-request-id': '828b4688ecaa4098a3a84c96f9e0cf89',
             'sap-cancel-on-close': 'true',
             cookie:
               'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
@@ -1489,226 +1372,52 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerScriptRuns',
-      variant: 'cloud',
-      stand: 'server',
-      settle: 'own-session',
-      before: [{ tool: 'SessionOpen', args: {} }],
-      args: { runs: [{ script: SCRIPT }] },
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/http/sessions?_=1767225600000',
-          headers: {
-            accept:
-              'application/vnd.sap.adt.core.http.session.v3+xml, application/vnd.sap.adt.core.http.session.v2+xml, application/vnd.sap.adt.core.http.session.v1+xml',
-            'sap-adt-saplb': 'fetch',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': 'a5b66af9-e9cc-4695-a911-d0f009256d7f',
-            'sap-adt-purpose': 'preflight_logon',
-            'x-sap-security-session': 'create',
-            'sap-client': '100',
-            cookie: 'sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/discovery',
-          headers: {
-            accept: 'application/atomsvc+xml',
-            'sap-adt-saplb': 'fetch',
-            'x-sap-security-session': 'use',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': 'a5b66af9-e9cc-4695-a911-d0f009256d7f',
-            'x-csrf-token': 'fetch',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
-          headers: {
-            accept:
-              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
-            'sap-adt-saplb': 'fetch',
-            'x-sap-security-session': 'use',
-            'sap-adt-connection-id': 'a5b66af9-e9cc-4695-a911-d0f009256d7f',
-            'sap-adt-request-id': '2a2b74a85dda479fa9c98a1ab6479913',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/discovery',
-          headers: {
-            accept: 'application/atomsvc+xml',
-            'sap-adt-saplb': 'fetch',
-            'x-sap-security-session': 'use',
-            'sap-adt-request-id': 'f9671d86388a4811ac55faea485c21d9',
-            'sap-adt-connection-id': 'a5b66af9-e9cc-4695-a911-d0f009256d7f',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
-          headers: {
-            accept:
-              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
-            'sap-adt-saplb': 'fetch',
-            'x-sap-security-session': 'use',
-            'sap-adt-connection-id': 'a5b66af9-e9cc-4695-a911-d0f009256d7f',
-            'sap-adt-request-id': '22306e4d8bb54b6dacdaaaf2fb1663ed',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/http/sessions?_=1767225600000',
-          headers: {
-            accept:
-              'application/vnd.sap.adt.core.http.session.v3+xml, application/vnd.sap.adt.core.http.session.v2+xml, application/vnd.sap.adt.core.http.session.v1+xml',
-            'sap-adt-saplb': 'fetch',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': '836884cd-33f1-423d-af4f-8ad6b24881cf',
-            'sap-adt-purpose': 'preflight_logon',
-            'x-sap-security-session': 'create',
-            'sap-client': '100',
-            cookie: 'sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/discovery',
-          headers: {
-            accept: 'application/atomsvc+xml',
-            'sap-adt-saplb': 'fetch',
-            'x-sap-security-session': 'use',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': '836884cd-33f1-423d-af4f-8ad6b24881cf',
-            'x-csrf-token': 'fetch',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
-          headers: {
-            accept:
-              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
-            'sap-adt-saplb': 'fetch',
-            'x-sap-security-session': 'use',
-            'sap-adt-connection-id': '836884cd-33f1-423d-af4f-8ad6b24881cf',
-            'sap-adt-request-id': 'e3e0e1dcae0341a5a8de04ba73750723',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/public/bc/icf/logoff',
-          headers: {
-            accept: '*/*',
-            'sap-adt-saplb': 'fetch',
-            'sap-client': '100',
-            'sap-adt-connection-id': '836884cd-33f1-423d-af4f-8ad6b24881cf',
-            'sap-adt-request-id': '263ea5a964d54720a5a0a87b86f60637',
-            'sap-cancel-on-close': 'true',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'close',
-          },
-          body: undefined,
-        },
-      ],
-    },
-    {
-      tool: 'HandlerScriptGet',
+      tool: 'HandlerScript',
       variant: 'cloud',
       stand: 'server',
       settle: 'script-runs',
       before: [
         { tool: 'SessionOpen', args: {} },
-        { tool: 'HandlerScriptRun', args: { script: SCRIPT } },
+        {
+          tool: 'HandlerScript',
+          args: { action: 'run', runs: [{ script: SCRIPT }], wait: false },
+        },
       ],
-      bind: { handle: { from: 1, field: 'handle' } },
-      args: {},
+      bind: { handle: { from: 1, field: 'runs.0.handle' } },
+      args: { action: 'get' },
       expected: 'none',
       ran: gotFinished,
     },
     {
-      tool: 'HandlerScriptStop',
+      tool: 'HandlerScript',
       variant: 'cloud',
       stand: 'server',
       settle: 'script-runs',
       before: [
         { tool: 'SessionOpen', args: {} },
-        { tool: 'HandlerScriptRun', args: { script: SCRIPT } },
+        {
+          tool: 'HandlerScript',
+          args: { action: 'run', runs: [{ script: SCRIPT }], wait: false },
+        },
       ],
-      bind: { handle: { from: 1, field: 'handle' } },
-      args: {},
+      args: { action: 'list' },
+      expected: 'none',
+      ran: listedFinished,
+    },
+    {
+      tool: 'HandlerScript',
+      variant: 'cloud',
+      stand: 'server',
+      settle: 'script-runs',
+      before: [
+        { tool: 'SessionOpen', args: {} },
+        {
+          tool: 'HandlerScript',
+          args: { action: 'run', runs: [{ script: SCRIPT }], wait: false },
+        },
+      ],
+      bind: { handle: { from: 1, field: 'runs.0.handle' } },
+      args: { action: 'stop' },
       expected: 'none',
       ran: stoppedDiscarded,
     },

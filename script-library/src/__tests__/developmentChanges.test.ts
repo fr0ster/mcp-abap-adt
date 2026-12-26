@@ -27,6 +27,7 @@ import {
   type SetName,
 } from './parallelFixture';
 import { runScript } from './quickjsRun';
+import { isRunTool, runAnswerOf, runItemOf } from './runTool';
 
 /** A foreign request of the fixture: in the system, of another development. */
 const FOREIGN = 'ZFXK999998';
@@ -94,17 +95,18 @@ class ChangesServer extends WorldServer {
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
     const call = objectOf(args);
-    if (name === 'RunScript' || name === 'HandlerScriptRun') {
-      const script = String(call.script_uri).slice(
+    if (isRunTool(name)) {
+      const item = runItemOf(name, args);
+      const script = String(item.script_uri).slice(
         LIBRARY.length,
         -'.js'.length,
       );
       const result = await runScript(
         codeOf(this.set, script),
-        objectOf(call.args),
+        objectOf(item.args),
         this,
       );
-      return json({ state: 'finished', result: objectOf(result) });
+      return runAnswerOf(name, { state: 'finished', result: objectOf(result) });
     }
     if (
       call.transport_number === DEVELOPMENT_TRANSPORT &&

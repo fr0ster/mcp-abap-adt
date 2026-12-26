@@ -13,6 +13,7 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
+import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
@@ -52,7 +53,7 @@ afterEach(() => {
 });
 
 const FULL = ['RunScript', 'StopScript', 'GetScriptRun'];
-const COMPACT = ['HandlerScriptRun', 'HandlerScriptStop', 'HandlerScriptGet'];
+const COMPACT = ['HandlerScript'];
 const COMPACT_SET = compactToolSetOf({
   readOnly: compactReadOnlyEntries,
   data: compactDataEntries,
@@ -183,6 +184,102 @@ describe('an embedder’s script-run tools', () => {
     } finally {
       await client.close();
     }
+  });
+
+  /** A host over `registry` with `owner`, a keeper of background runs and what it states. */
+  function keeping(
+    registry: IHandlersRegistry,
+    stated?: { readonly tools: 'compact'; readonly scope: 'all' | 'reads' },
+  ) {
+    const { owner } = ownerStand();
+    class Keeping extends BaseMcpServer {
+      constructor() {
+        super({
+          name: 'keeping',
+          logger: noopLogger,
+          systemType: 'onprem',
+          scriptRunOwner: owner,
+          backgroundRuns: new InMemoryBackgroundRuns(),
+          ...(stated === undefined ? {} : { scriptRunTools: stated }),
+        });
+        this.setConnectionContext({
+          kind: 'injected',
+          connection: sapConnection('c', 'U'),
+        });
+        this.registerHandlers(registry);
+      }
+    }
+    return new Keeping();
+  }
+
+  /** The listed HandlerScripts, each with its actions (the listed schema, outside the type system). */
+  async function scriptToolsOf(server: BaseMcpServer) {
+    const client = await clientOf(server);
+    try {
+      return (await client.list()).tools
+        .filter((tool) => tool.name === 'HandlerScript')
+        .map((tool) => {
+          const action: unknown = Reflect.get(
+            Reflect.get(tool.inputSchema, 'properties') ?? {},
+            'action',
+          );
+          const values: unknown =
+            action !== null && typeof action === 'object'
+              ? (Reflect.get(action, 'enum') ?? [Reflect.get(action, 'const')])
+              : [];
+          return {
+            actions: Array.isArray(values) ? values.map(String) : [],
+            description: tool.description ?? '',
+            hint: tool.annotations?.readOnlyHint === true,
+          };
+        });
+    } finally {
+      await client.close();
+    }
+  }
+
+  it('a host with an owner that states no tools, keeping background runs: HandlerScript with its background actions alone, no run', async () => {
+    const [tool, ...more] = await scriptToolsOf(
+      keeping(ownRegistry('compact')),
+    );
+    assert.deepEqual(more, []);
+    assert.ok(tool !== undefined);
+    assert.deepEqual(tool.actions, ['run_get', 'run_list', 'run_discard']);
+    // No run: no run's words, no library section.
+    assert.equal(tool.description.includes('JavaScript'), false);
+    assert.equal(tool.description.includes('library'), false);
+  });
+
+  it('stated compact tools in the reads scope beside background runs: one HandlerScript of every action, tagged read-only, not hinted', async () => {
+    const tools = await scriptToolsOf(
+      keeping(ownRegistry('compact'), { tools: 'compact', scope: 'reads' }),
+    );
+    assert.equal(tools.length, 1);
+    const [tool] = tools;
+    assert.ok(tool !== undefined);
+    assert.deepEqual(tool.actions, [
+      'run',
+      'stop',
+      'get',
+      'list',
+      'run_get',
+      'run_list',
+      'run_discard',
+    ]);
+    assert.ok(tool.description.startsWith('[read-only] '));
+    // stop and run_discard change the server's state.
+    assert.equal(tool.hint, false);
+  });
+
+  it('a registry carrying HandlerScript with run_get denied: nothing is added beside it, the deny stands', async () => {
+    const registry = new CompositeHandlersRegistry(
+      registryOf(COMPACT_SET, 'stdio', { dataTools: false }, [
+        parseDeniedEntry('HandlerScript.run_get', 'test'),
+      ]).getHandlerGroups(),
+    );
+    const tools = await scriptToolsOf(keeping(registry));
+    assert.equal(tools.length, 1);
+    assert.equal(tools[0]?.actions.includes('run_get'), false);
   });
 
   it('a host given a strategy (scriptRunStrategy): no stated tool is added beside a registry that carries none', async () => {

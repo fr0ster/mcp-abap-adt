@@ -122,7 +122,7 @@
  *   ]
  * }
  * @purpose Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.
- * @calls HandlerScriptRun
+ * @calls HandlerScript run
  * @calls ReadResource
  * @calls WriteResource
  * @runs analysis/development
@@ -138,7 +138,7 @@
 /** The analysis library: the scripts this one runs, and those its answer names. */
 const LIBRARY = 'mcp-abap://library/analysis/';
 /** The tool that runs a script of this set. */
-const RUN_TOOL = 'HandlerScriptRun';
+const RUN_TOOL = 'HandlerScript';
 
 function textOf(answer) {
   return answer.content
@@ -164,11 +164,11 @@ const parallel = mcp.parallelCalls;
  */
 async function started(name, input, key) {
   const script = `${LIBRARY}${name}.js`;
-  const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input }, { session: key });
+  const answer = await mcp.call(RUN_TOOL, { action: 'run', runs: [{ script_uri: script, args: input }] }, { session: key });
   if (answer.isError) {
     return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
   }
-  const ran = JSON.parse(textOf(answer));
+  const [ran] = JSON.parse(textOf(answer)).runs;
   if (ran.state !== 'finished') {
     return {
       script,

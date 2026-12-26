@@ -156,7 +156,7 @@ export interface RfcView {
   readonly modules: ReadonlySet<string>;
 }
 
-/** A tool set's family: the core names (`RunScript`) or the compact ones (`HandlerScriptRun`). */
+/** A tool set's family: the core names (`RunScript`) or the compact ones (`HandlerScript` `run`). */
 export type ProviderSetKind = 'core' | 'compact';
 
 export interface ProviderView {
@@ -316,9 +316,35 @@ export function isReadTool(tool: ViewTool): boolean {
   return opensWithTag(tool.description, 'read-only');
 }
 
-/** The tool that runs one script in `setKind`: `RunScript`, compact's `HandlerScriptRun`. */
+/** The tool that runs a script in `setKind`: `RunScript`, compact's `HandlerScript` (its action `run`). */
 export function runToolOf(setKind: ProviderSetKind): string {
-  return setKind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
+  return setKind === 'compact' ? 'HandlerScript' : 'RunScript';
+}
+
+/** The run of a script in `setKind`, in words: `RunScript`, compact's `HandlerScript run`. */
+export function runWordsOf(setKind: ProviderSetKind): string {
+  return setKind === 'compact' ? 'HandlerScript run' : 'RunScript';
+}
+
+/**
+ * The call that runs one script with `input` (the text of its
+ * `{ script_uri, args }`) in `setKind`: `RunScript(input)`; compact's
+ * `HandlerScript` takes it as the one item of its `run`'s list.
+ */
+export function runCallText(setKind: ProviderSetKind, input: string): string {
+  return setKind === 'compact'
+    ? `HandlerScript({ action: 'run', runs: [${input}] })`
+    : `RunScript(${input})`;
+}
+
+/** The same call made from a script (`mcp.call`). */
+export function runScriptCallText(
+  setKind: ProviderSetKind,
+  input: string,
+): string {
+  return setKind === 'compact'
+    ? `mcp.call('HandlerScript', { action: 'run', runs: [${input}] })`
+    : `mcp.call('RunScript', ${input})`;
 }
 
 /**

@@ -420,7 +420,7 @@ export const LONG_SESSION_REQUIRED_WORDS =
  * is stopped; once every lock is released the close goes through.
  */
 export const LONG_SESSION_LOCKED_WORDS =
-  "the long session holds a lock, so it is not closed and nothing is stopped: an object was locked for a change in it, by this session or by a script run still running in it (locks lists each object). A lock with a lock_handle is this session's: unlock it with the tool that took it, giving its lock_handle and this state_handle. A lock with a run is that script run's: it is released when the run finishes, or when it is stopped (StopScript, compact HandlerScriptStop: the stop's cleanup releases it); wait for the run or stop it. Then close the session";
+  "the long session holds a lock, so it is not closed and nothing is stopped: an object was locked for a change in it, by this session or by a script run still running in it (locks lists each object). A lock with a lock_handle is this session's: unlock it with the tool that took it, giving its lock_handle and this state_handle. A lock with a run is that script run's: it is released when the run finishes, or when it is stopped (StopScript, compact HandlerScript stop: the stop's cleanup releases it); wait for the run or stop it. Then close the session";
 
 /**
  * The session tools on an instance whose host keeps no long session for it

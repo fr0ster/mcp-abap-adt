@@ -113,7 +113,7 @@
  *   ]
  * }
  * @purpose Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.
- * @calls HandlerScriptRun
+ * @calls HandlerScript run
  * @calls ReadResource
  * @calls WriteResource
  * @runs analysis/corpus
@@ -126,7 +126,7 @@
 /** The analysis library: the scripts this one runs, and those its answer names. */
 const LIBRARY = 'mcp-abap://library/analysis/';
 /** The tool that runs a script of this set. */
-const RUN_TOOL = 'HandlerScriptRun';
+const RUN_TOOL = 'HandlerScript';
 
 function textOf(answer) {
   return answer.content
@@ -149,11 +149,11 @@ let system;
  */
 async function started(name, input) {
   const script = `${LIBRARY}${name}.js`;
-  const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input });
+  const answer = await mcp.call(RUN_TOOL, { action: 'run', runs: [{ script_uri: script, args: input }] });
   if (answer.isError) {
     return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
   }
-  const ran = JSON.parse(textOf(answer));
+  const [ran] = JSON.parse(textOf(answer)).runs;
   if (ran.state !== 'finished') {
     return {
       script,

@@ -190,7 +190,7 @@ describe('parseScriptOnlyEntry', () => {
   });
 
   it('refuses an exact script-run tool', () => {
-    for (const text of ['RunScript', 'HandlerScriptGet', 'RunScript.x']) {
+    for (const text of ['RunScript', 'HandlerScript', 'RunScript.x']) {
       assert.throws(
         () => parseScriptOnlyEntry(text, FORM),
         (error: unknown) =>

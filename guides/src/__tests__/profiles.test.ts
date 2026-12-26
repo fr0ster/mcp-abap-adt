@@ -56,11 +56,11 @@ const DIRECT_SETS = [
   },
   {
     set: compactSet,
-    run: 'HandlerScriptRun',
+    run: 'HandlerScript.run',
     results: [
-      'HandlerBackgroundRunGet',
-      'HandlerBackgroundRunList',
-      'HandlerBackgroundRunDiscard',
+      'HandlerScript.run_get',
+      'HandlerScript.run_list',
+      'HandlerScript.run_discard',
     ],
   },
 ];
@@ -231,14 +231,22 @@ describe('the shipped tool profiles', () => {
       [fullToolSet, ['RunScript', 'GetScriptRun', 'StopScript']],
       [
         compactSet,
-        ['HandlerScriptRun', 'HandlerScriptGet', 'HandlerScriptStop'],
+        [
+          'HandlerScript.run',
+          'HandlerScript.get',
+          'HandlerScript.list',
+          'HandlerScript.stop',
+        ],
       ],
     ] as const) {
       const view = await viewOf(set);
       const analysis = shippedProfiles(view).get('analysis');
       assert.ok(analysis);
       for (const run of runTools) assert.ok(analysis.allow.includes(run), run);
-      const others = new Set<string>([...runTools, ...GUIDE_TOOLS]);
+      const others = new Set<string>([
+        ...runTools.map((grant) => grant.split('.')[0] ?? grant),
+        ...GUIDE_TOOLS,
+      ]);
       assert.deepEqual(
         analysis.allow.filter((grant) => {
           const [tool = ''] = grant.split('.');

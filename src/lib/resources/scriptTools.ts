@@ -30,7 +30,7 @@ import { defineTool, type HandlerEntry } from '../handlers/interfaces.js';
 import type { JsonObject } from '../json.js';
 import { type ListedResource, PROVIDER_SCOPE } from './port.js';
 import { matchesQuery, wordsOf } from './providers.js';
-import type { ProviderSetKind, ProviderView } from './providerView.js';
+import { type ProviderView, runCallText, runToolOf } from './providerView.js';
 
 export const FIND_SCRIPT = 'FindScript';
 
@@ -67,11 +67,6 @@ export function moreScriptsWords(more: number, all: number): string {
 
 /** The group the user's own scripts are answered in. */
 const OWN_GROUP = 'own';
-
-/** The tool that runs a script found, in the set's own name. */
-function runToolOf(setKind: ProviderSetKind): string {
-  return setKind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
-}
 
 /** The scripts of `scripts` whose URI or words hold every word of `query`. */
 export function scriptsMatching(
@@ -304,7 +299,7 @@ export function findScript(
             ? only.entry
             : wholeScript(described, only.entry);
         return answer({
-          run: `${runTool}({ script_uri: <uri>, args: { … } })`,
+          run: runCallText(view.setKind, '{ script_uri: <uri>, args: { … } }'),
           scripts: [whole],
           ...(unread.length === 0 ? {} : { note: unread.join(' ') }),
         });
@@ -337,7 +332,7 @@ export function findScript(
         }
       }
       return answer({
-        run: `${runTool}({ script_uri: <uri>, args: { … } })`,
+        run: runCallText(view.setKind, '{ script_uri: <uri>, args: { … } }'),
         scripts: shown.map(({ candidate }) => candidate.entry),
         ...(words.length === 0 && all.length > 0 ? { groups } : {}),
         ...(more > 0 ? { more } : {}),

@@ -327,10 +327,16 @@ describe('a script’s call on the script’s map', () => {
       CallToolResultSchema.parse(
         await answerInRun(
           () =>
-            session.callTool(
-              set === compactToolSet ? 'HandlerScriptRun' : 'RunScript',
-              { script: 'return 1', wait: false },
-            ),
+            set === compactToolSet
+              ? session.callTool('HandlerScript', {
+                  action: 'run',
+                  runs: [{ script: 'return 1' }],
+                  wait: false,
+                })
+              : session.callTool('RunScript', {
+                  script: 'return 1',
+                  wait: false,
+                }),
           s.runner,
           tool,
           args,

@@ -6,13 +6,7 @@
   "HandlerRepository",
   "HandlerVersionHistory",
   "HandlerCheckRun",
-  "HandlerBackgroundRunGet",
-  "HandlerBackgroundRunList",
-  "HandlerBackgroundRunDiscard",
-  "HandlerScriptRun",
-  "HandlerScriptRuns",
-  "HandlerScriptStop",
-  "HandlerScriptGet",
+  "HandlerScript",
   "HandlerBatch",
   "ReadResource",
   "WriteResource",
@@ -28,7 +22,7 @@
  "digests": {
   "HandlerGet": {
    "description": "60cc8817c4142b1b36dd55e5353e9cf3a264d726de1e2c820401000cedb050e6",
-   "inputSchema": "3f5fd83617160018559a0a32915031888caca1c6036f9301ebcdb03cbaefdc9b",
+   "inputSchema": "5d03b8453b6d8d161f51451f924f96a14d3ee0f199246440ff599114a69b6759",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerGetPartial": {
@@ -38,12 +32,12 @@
   },
   "HandlerSystem": {
    "description": "5e51d47c9c15524d80ba0cf6a4abb7e3a93cf267a002d1d2cd5ecd23a47a069c",
-   "inputSchema": "c15967200d389735dc68e50614a3aecff210b4949e6b1cbb86c10f0a7c08d586",
+   "inputSchema": "0fc1b51af0293b84ba307eeee0f4017e1f9aa173a01fe6429ea8fa0e28ce0325",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerRepository": {
    "description": "8da8d846305132f8131c2705ce62ee673837a97b713795d27334e412e276de47",
-   "inputSchema": "139f74fc99c451e3b5f3c60a5c279e3690c7239e7de8c6bcbe1e0ccbca21ebbb",
+   "inputSchema": "9f56fd60039fb9a624ec3db6e94fc7328ab034dc0c5afec1dd736e3f978e3eb1",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerVersionHistory": {
@@ -56,40 +50,10 @@
    "inputSchema": "b883cff66a2912dd1402fa4d476edcc14a87affdd0158fbdd8a465171891f697",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "HandlerBackgroundRunGet": {
-   "description": "d13e0aa0997fe5b62663fa2f90341529f7e383b455345f2a2ac06a776fd45867",
-   "inputSchema": "f869a9fc26c051b7c6f82d467780d794c1535afe4b657bc0649fe563ab82d29b",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "HandlerBackgroundRunList": {
-   "description": "efd9a953268886bccc9de1906c9799c69a2d167f407d219a122a0ca4230fd03a",
-   "inputSchema": "55afd3d22cd35ef3b5e3dc2e2651ad10a586f230804ece94dcd65ac7867639fb",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "HandlerBackgroundRunDiscard": {
-   "description": "bc1003507ad1bbd0956e9cc038abd625c73ea9ed8b983d0efcc48695cb12f80b",
-   "inputSchema": "f869a9fc26c051b7c6f82d467780d794c1535afe4b657bc0649fe563ab82d29b",
+  "HandlerScript": {
+   "description": "c73b0db06279955975559263e494d0905870db379d5576767224b01ffd80372d",
+   "inputSchema": "d1c4cb5f6f488e5502733c4097ecde4889f14c949add4dfa1fd576b1fdfda796",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerScriptRun": {
-   "description": "aabe6d586876cfca65586dcd4238ab8cd5bf1f0ce50127dcb895136f805b0665",
-   "inputSchema": "73c55226532883d601a9665bf48721b71621fcb68f47d676a6c97f153c273a65",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerScriptRuns": {
-   "description": "6ee0bc6334fd1ab18262639709df78e1dc48b2fc01006d818a173a84aaa44109",
-   "inputSchema": "2af51bb361920dcc7e58b661f6eaffc469a1798192388a6730ae4c7c5d178a90",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerScriptStop": {
-   "description": "66d83b0358ceedefced99beb802381966816d8a9f35ccdeabe83d94aef358eec",
-   "inputSchema": "e741fa8ec96e5310a75d11193e353217c4378b8d3e40d0bf239dc952b8f8cc4e",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerScriptGet": {
-   "description": "cef160f102c680639d98e09c80d4a1c1ba8a5f0004b56525da303a361c7435a2",
-   "inputSchema": "3635242d8b66fd43089d11a25a6d8f30639f485d28b81792aba8c57761f77026",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerBatch": {
    "description": "b96520a54dd48de6bd3b897487b8d3fd6505adc148f4277a472dd1823114c1c0",

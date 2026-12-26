@@ -90,9 +90,9 @@ export const ORDERED_TOOLS: ReadonlySet<string> = new Set([
   'WriteScript',
   'DiscardResource',
   'DiscardBackgroundRun',
-  'HandlerBackgroundRunDiscard',
   'StopScript',
-  'HandlerScriptStop',
+  // Compact's: its hint comes from its mark alone, by its actions.
+  'HandlerScript',
   'CreateReadEnvelope',
   'ExecuteReadEnvelope',
   'DiscardReadEnvelope',

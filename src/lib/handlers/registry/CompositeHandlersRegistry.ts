@@ -413,7 +413,7 @@ export function toolSetKindOf(
 
 /**
  * Whether `registry` serves the model its run tool (`RunScript`, compact
- * `HandlerScriptRun`) as its access decision says: what the server's
+ * `HandlerScript`) as its access decision says: what the server's
  * instructions may name (owner, 2026-12-16). A registry with no decision
  * of its own: `true`.
  */
@@ -423,6 +423,6 @@ export function modelRunServed(registry: IHandlersRegistry): boolean {
   if (may === undefined) return true;
   return may(
     'model',
-    registry.toolSetKind() === 'compact' ? 'HandlerScriptRun' : 'RunScript',
+    registry.toolSetKind() === 'compact' ? 'HandlerScript' : 'RunScript',
   );
 }

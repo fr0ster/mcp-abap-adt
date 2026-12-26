@@ -35,7 +35,7 @@
  * - **`HandlerSystem` `transports`, both systems, read only:** the session
  *   user's modifiable requests, through the server's dispatch
  *   (`throughServer`), with `background: false` in the call and with
- *   `background: true` as a run read once with `HandlerBackgroundRunGet`.
+ *   `background: true` as a run read once with `HandlerScript` `run_get`.
  *
  * No request is ever released. Each suite's cleanup (`deleteRecordedRequests`)
  * deletes its interface (read absent), takes its entries off the test's
@@ -842,7 +842,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem transports', () => {
       expectModifiableListing(answer);
     });
 
-    it('with background true it starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
+    it('with background true it starts a run, whose answer HandlerScript run_get reads once', async () => {
       const started = await liveCall('HandlerSystem', {
         action: 'transports',
         detail: 'medium',

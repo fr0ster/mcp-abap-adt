@@ -32,6 +32,7 @@ import {
   type SetName,
 } from './parallelFixture';
 import { runScript } from './quickjsRun';
+import { isRunTool, runAnswerOf, runItemOf } from './runTool';
 
 const LIBRARY = 'mcp-abap://library/analysis/';
 const abap = (...lines: string[]): string => `${lines.join('\n')}\n`;
@@ -40,31 +41,29 @@ const abap = (...lines: string[]): string => `${lines.join('\n')}\n`;
 async function ranOn(
   set: SetName,
   server: FixtureServer,
+  name: string,
   args: JsonValue,
 ): Promise<McpResult> {
-  const call = objectOf(args);
+  const call = runItemOf(name, args);
   const script = String(call.script_uri).slice(LIBRARY.length, -'.js'.length);
   const result = await runScript(
     codeOf(set, script),
     objectOf(call.args),
     server,
   );
-  return {
-    content: [
-      { type: 'text', text: JSON.stringify({ state: 'finished', result }) },
-    ],
-  };
+  return runAnswerOf(name, { state: 'finished', result });
 }
 
-const isRun = (name: string): boolean =>
-  name === 'RunScript' || name === 'HandlerScriptRun';
+const isRun = isRunTool;
 
 class RunningCorpus extends FixtureServer {
   constructor(private readonly set: SetName) {
     super();
   }
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
-    return isRun(name) ? ranOn(this.set, this, args) : super.answer(name, args);
+    return isRun(name)
+      ? ranOn(this.set, this, name, args)
+      : super.answer(name, args);
   }
 }
 
@@ -76,7 +75,9 @@ class RunningWorld extends WorldServer {
     super(objects);
   }
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
-    return isRun(name) ? ranOn(this.set, this, args) : super.answer(name, args);
+    return isRun(name)
+      ? ranOn(this.set, this, name, args)
+      : super.answer(name, args);
   }
 }
 
@@ -104,7 +105,10 @@ class GivenGraph extends RunningCorpus {
     super(set);
   }
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
-    if (!isRun(name) || objectOf(args).script_uri !== `${LIBRARY}impact.js`) {
+    if (
+      !isRun(name) ||
+      runItemOf(name, args).script_uri !== `${LIBRARY}impact.js`
+    ) {
       return super.answer(name, args);
     }
     const saved = await super.answer('WriteResource', {
@@ -123,11 +127,7 @@ class GivenGraph extends RunningCorpus {
       resources: [{ uri: uri ?? null, holds: 'the graph' }],
       next: [{ read: uri ?? null, for: 'x' }],
     };
-    return {
-      content: [
-        { type: 'text', text: JSON.stringify({ state: 'finished', result }) },
-      ],
-    };
+    return runAnswerOf(name, { state: 'finished', result });
   }
 }
 

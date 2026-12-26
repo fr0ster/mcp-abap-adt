@@ -1406,8 +1406,8 @@ outline_cloud_read:
         # cloud: needed — a delivered program readable on the cloud system.
         program_name: ""
 
-# Script runs, live (RunScript / HandlerScriptRun, GetScriptRun /
-# HandlerScriptGet, StopScript / HandlerScriptStop). The read case: a script
+# Script runs, live (RunScript / HandlerScript run, GetScriptRun /
+# HandlerScript get, StopScript / HandlerScript stop). The read case: a script
 # searches a package and counts the methods of two classes in it, read only —
 # name the shared package and two shared classes in it that declare a method
 # (shared_dependencies; both below exist on premise and on the cloud). Empty

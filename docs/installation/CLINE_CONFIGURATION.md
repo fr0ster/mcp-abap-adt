@@ -215,7 +215,7 @@ Write paths with forward slashes (`C:/path/to/<destination>.env`) or escaped bac
 ## Testing Connection
 
 1. **Restart Cline** after updating the configuration.
-2. **Check the available tools.** A default start lists a short list: `RunScript` (compact `HandlerScriptRun`),
+2. **Check the available tools.** A default start lists a short list: `RunScript` (compact `HandlerScript` `run`),
    `FindGuide`, `UseProfile` and a few more. `GetClass`, `GetProgram` and the other tools are called from scripts; to see
    them in the list, add `"--profile=full"` to `args`
    ([Three layers](../user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions)).

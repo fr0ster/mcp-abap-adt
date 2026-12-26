@@ -275,9 +275,9 @@ export const SENDS_NOTHING: ReadonlySet<CoverageKey> = new Set([
   'GetBackgroundRun',
   'ListBackgroundRuns',
   'DiscardBackgroundRun',
-  'HandlerBackgroundRunGet',
-  'HandlerBackgroundRunList',
-  'HandlerBackgroundRunDiscard',
+  'HandlerScript#run_get',
+  'HandlerScript#run_list',
+  'HandlerScript#run_discard',
   'HandlerBatch#begin',
   'HandlerBatch#answers',
   // The breakpoints the session armed, as it holds them: nothing is read
@@ -305,8 +305,9 @@ export const SENDS_NOTHING: ReadonlySet<CoverageKey> = new Set([
   // SAP user resolved (26.5.1).
   'GetScriptRun',
   'StopScript',
-  'HandlerScriptGet',
-  'HandlerScriptStop',
+  'HandlerScript#get',
+  'HandlerScript#list',
+  'HandlerScript#stop',
   // A read envelope created, listed or discarded in the server instance:
   // nothing is asked of SAP (`createEnvelope`, `listEnvelopes`,
   // `discardEnvelope`).

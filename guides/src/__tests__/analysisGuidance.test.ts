@@ -191,13 +191,16 @@ describe('the instructions', () => {
 
 describe('a chain of library scripts in one script', () => {
   it('is the scripts hint’s recipe, with the set’s run tool, where a script may run a URI', async () => {
-    for (const [view, run] of [
-      [await viewOf(fullToolSet), 'RunScript'],
-      [await viewOf(compactSet), 'HandlerScriptRun'],
+    for (const [view, call] of [
+      [await viewOf(fullToolSet), "mcp.call('RunScript', { script_uri"],
+      [
+        await viewOf(compactSet),
+        "mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri",
+      ],
     ] as const) {
       const text = textOf(guidesProvider({ library: FULL }), view, 'scripts');
       assert.ok(text.includes('**Run a library chain in one script.**'), text);
-      assert.ok(text.includes(`mcp.call('${run}', { script_uri`), text);
+      assert.ok(text.includes(call), text);
     }
   });
 

@@ -94,7 +94,10 @@ function withPinHost(request: PinnedRequest, host: string): PinnedRequest {
 
 export type { PinnedRequest };
 
-/** An argument read from an earlier answer: `before[from]`'s field `field`. */
+/**
+ * An argument read from an earlier answer: `before[from]`'s field `field`,
+ * a path of members joined by `.` (`runs.0.handle`: a list's item by its place).
+ */
 export interface Binding {
   from: number;
   field: string;
@@ -385,11 +388,13 @@ function bound(binding: Binding, answers: readonly McpResult[]): unknown {
     );
   }
   const text = answer.content[0]?.text ?? '';
-  const parsed: unknown = JSON.parse(text);
-  const value =
-    typeof parsed === 'object' && parsed !== null && binding.field in parsed
-      ? Reflect.get(parsed, binding.field)
-      : undefined;
+  let value: unknown = JSON.parse(text);
+  for (const member of binding.field.split('.')) {
+    value =
+      typeof value === 'object' && value !== null && member in value
+        ? Reflect.get(value, member)
+        : undefined;
+  }
   if (
     typeof value !== 'string' &&
     typeof value !== 'number' &&

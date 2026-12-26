@@ -609,7 +609,7 @@ export const CORE_TO_COMPACT: Readonly<
   DeleteTypeGroup: ['HandlerDelete.TYPE_GROUP'],
   DeleteUnitTest: ['HandlerDelete.UNIT_TEST'],
   DescribeByList: ['HandlerRepository.describe'],
-  DiscardBackgroundRun: ['HandlerBackgroundRunDiscard'],
+  DiscardBackgroundRun: ['HandlerScript.run_discard'],
   DiscardReadEnvelope: [],
   DiscardResource: ['DiscardResource'],
   ExecuteReadEnvelope: ['HandlerBatch.end', 'HandlerBatch.answers'],
@@ -625,7 +625,7 @@ export const CORE_TO_COMPACT: Readonly<
   GetAdobeForm: ['HandlerGet.ADOBE_FORM'],
   GetAdtTypes: ['HandlerRepository.adt_types'],
   GetApplicationLog: ['HandlerGet.APPLICATION_LOG'],
-  GetBackgroundRun: ['HandlerBackgroundRunGet'],
+  GetBackgroundRun: ['HandlerScript.run_get'],
   GetBehaviorDefinition: ['HandlerGet.BEHAVIOR_DEFINITION'],
   GetBehaviorDefinitionVersionDiff: [
     'HandlerVersionHistory.behavior_definition',
@@ -793,7 +793,7 @@ export const CORE_TO_COMPACT: Readonly<
   GetProgramVersionDiff: ['HandlerVersionHistory.program'],
   GetProgramVersionSource: ['HandlerVersionHistory.program'],
   GetProgramVersions: ['HandlerVersionHistory.program'],
-  GetScriptRun: ['HandlerScriptGet'],
+  GetScriptRun: ['HandlerScript.get', 'HandlerScript.list'],
   GetServiceBinding: ['HandlerGet.SERVICE_BINDING'],
   GetServiceBindingPreviewUrl: ['HandlerGet.SERVICE_BINDING'],
   GetServiceDefinition: ['HandlerGet.SERVICE_DEFINITION'],
@@ -839,7 +839,7 @@ export const CORE_TO_COMPACT: Readonly<
   LinkAbapGitRepo: ['HandlerAbapGit.link'],
   ListATCResults: ['HandlerSystem.atc_results'],
   ListAbapGitRepos: ['HandlerAbapGitGet.repos'],
-  ListBackgroundRuns: ['HandlerBackgroundRunList'],
+  ListBackgroundRuns: ['HandlerScript.run_list'],
   ListClassMethods: ['HandlerGetPartial.CLASS'],
   ListFunctionGroupIncludes: ['HandlerGet.FUNCTION_GROUP'],
   ListFunctionModules: ['HandlerGet.FUNCTION_GROUP'],
@@ -888,8 +888,8 @@ export const CORE_TO_COMPACT: Readonly<
     'HandlerUnitTestStatus',
     'HandlerUnitTestResult',
   ],
-  RunScript: ['HandlerScriptRun'],
-  RunScripts: ['HandlerScriptRuns'],
+  RunScript: ['HandlerScript.run'],
+  RunScripts: ['HandlerScript.run'],
   RunUnitTest: [
     'HandlerUnitTestRun',
     'HandlerUnitTestStatus',
@@ -910,7 +910,7 @@ export const CORE_TO_COMPACT: Readonly<
   SessionClose: ['HandlerSession.close'],
   SessionOpen: ['HandlerSession.open'],
   SortAndCompressTransportTask: ['HandlerTransport.sort_and_compress'],
-  StopScript: ['HandlerScriptStop'],
+  StopScript: ['HandlerScript.stop'],
   SwitchAbapGitBranch: ['HandlerAbapGit.switch_branch'],
   UnlinkAbapGitRepo: ['HandlerAbapGit.unlink'],
   UpdateAdobeForm: [
@@ -1071,7 +1071,7 @@ export const CORE_TO_COMPACT: Readonly<
 
 /** A difference between the core and the compact profile of one name. */
 export interface ProfileDifference {
-  readonly profile: 'analysis' | 'development' | 'support';
+  readonly profile: 'analysis' | 'development' | 'support' | 'tiny';
   /** The compact member: an operation on a type, or a tool. */
   readonly member: string;
   /** Which family serves it: the other does not. */

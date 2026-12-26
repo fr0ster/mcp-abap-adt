@@ -11,8 +11,7 @@
  *   in the window). SAP's answer to the read is the document the corpus
  *   captured.
  * - `GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun`,
- *   `HandlerBackgroundRunGet`, `HandlerBackgroundRunList`,
- *   `HandlerBackgroundRunDiscard`: inside a long session (`SessionOpen`
+ *   `HandlerScript` `run_get`, `run_list` and `run_discard`: inside a long session (`SessionOpen`
  *   first: a run is its long session's), the run a `before` step started
  *   with `background: true` has ended
  *   and its session is logged off before the case (`settle:
@@ -413,7 +412,7 @@ describe('onprem', () => {
         assert.equal(member(itemOf(answer, 0), 'state'), 'discarded'),
     },
     {
-      tool: 'HandlerBackgroundRunGet',
+      tool: 'HandlerScript',
       variant: 'onprem',
       stand: 'server',
       settle: 'background-runs',
@@ -430,12 +429,12 @@ describe('onprem', () => {
         },
       ],
       bind: { run_handle: { from: 1, field: 'run_handle' } },
-      args: {},
+      args: { action: 'run_get' },
       expected: 'none',
       ran: (answer) => expectFinished(answer, 'HandlerGetData'),
     },
     {
-      tool: 'HandlerBackgroundRunList',
+      tool: 'HandlerScript',
       variant: 'onprem',
       stand: 'server',
       settle: 'background-runs',
@@ -451,7 +450,7 @@ describe('onprem', () => {
           },
         },
       ],
-      args: {},
+      args: { action: 'run_list' },
       expected: 'none',
       ran: (answer) => {
         const runs = member(itemOf(answer, 0), 'runs');
@@ -462,7 +461,7 @@ describe('onprem', () => {
       },
     },
     {
-      tool: 'HandlerBackgroundRunDiscard',
+      tool: 'HandlerScript',
       variant: 'onprem',
       stand: 'server',
       settle: 'background-runs',
@@ -479,7 +478,7 @@ describe('onprem', () => {
         },
       ],
       bind: { run_handle: { from: 1, field: 'run_handle' } },
-      args: {},
+      args: { action: 'run_discard' },
       expected: 'none',
       ran: (answer) =>
         assert.equal(member(itemOf(answer, 0), 'state'), 'discarded'),
@@ -933,7 +932,7 @@ describe('cloud', () => {
         assert.equal(member(itemOf(answer, 0), 'state'), 'discarded'),
     },
     {
-      tool: 'HandlerBackgroundRunGet',
+      tool: 'HandlerScript',
       variant: 'cloud',
       stand: 'server',
       settle: 'background-runs',
@@ -950,12 +949,12 @@ describe('cloud', () => {
         },
       ],
       bind: { run_handle: { from: 1, field: 'run_handle' } },
-      args: {},
+      args: { action: 'run_get' },
       expected: 'none',
       ran: (answer) => expectFinished(answer, 'HandlerGetData'),
     },
     {
-      tool: 'HandlerBackgroundRunList',
+      tool: 'HandlerScript',
       variant: 'cloud',
       stand: 'server',
       settle: 'background-runs',
@@ -971,7 +970,7 @@ describe('cloud', () => {
           },
         },
       ],
-      args: {},
+      args: { action: 'run_list' },
       expected: 'none',
       ran: (answer) => {
         const runs = member(itemOf(answer, 0), 'runs');
@@ -982,7 +981,7 @@ describe('cloud', () => {
       },
     },
     {
-      tool: 'HandlerBackgroundRunDiscard',
+      tool: 'HandlerScript',
       variant: 'cloud',
       stand: 'server',
       settle: 'background-runs',
@@ -999,7 +998,7 @@ describe('cloud', () => {
         },
       ],
       bind: { run_handle: { from: 1, field: 'run_handle' } },
-      args: {},
+      args: { action: 'run_discard' },
       expected: 'none',
       ran: (answer) =>
         assert.equal(member(itemOf(answer, 0), 'state'), 'discarded'),

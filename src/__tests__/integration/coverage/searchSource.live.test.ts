@@ -34,7 +34,7 @@
  *   dispatch (`throughServer`):** the shared module searched by its own name
  *   in the shared package answers its hit, with `background: false` in the
  *   call and with `background: true` as a run read once with
- *   `HandlerBackgroundRunGet`.
+ *   `HandlerScript` `run_get`.
  *
  * - **A logical database's program, on premise** (`search_source_readonly`
  *   `ldb_program`, `ldb_package`, `ldb_query`): SAP files it as `LDBA`, so
@@ -719,7 +719,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem search_source', () => {
       await expectModuleHits(answer);
     });
 
-    it('with background true it starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
+    it('with background true it starts a run, whose answer HandlerScript run_get reads once', async () => {
       const started = await liveCall('HandlerSystem', {
         action: 'search_source',
         detail: 'full',

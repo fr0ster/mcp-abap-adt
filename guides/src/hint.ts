@@ -27,8 +27,9 @@ function runToolsOf(view: ProviderView): {
   readonly one: string;
   readonly several: string;
 } {
+  // Compact's one run tool runs one script or several, answering a list.
   return view.setKind === 'compact'
-    ? { one: 'HandlerScriptRun', several: 'HandlerScriptRuns' }
+    ? { one: 'HandlerScript', several: 'HandlerScript' }
     : { one: 'RunScript', several: 'RunScripts' };
 }
 
@@ -82,7 +83,9 @@ function joined(words: readonly string[]): string {
 /** The run tools the model has, in their order. */
 function modelRunTools(view: ProviderView): string[] {
   const run = runToolsOf(view);
-  return [run.one, run.several].filter((name) => view.modelTools.has(name));
+  return [...new Set([run.one, run.several])].filter((name) =>
+    view.modelTools.has(name),
+  );
 }
 
 function mainTool(
@@ -148,7 +151,7 @@ function insideScript(view: ProviderView): string {
     view.nestingDepth >= 1
   ) {
     lines.push(
-      `   - A script may run scripts below itself, ${view.nestingDepth} level${view.nestingDepth === 1 ? '' : 's'} deep: \`mcp.call('${run}', { ${uriRunnable(view, 'script') ? 'script_uri' : 'script'}, args })\` answers when the sub-run has ended; give sub-runs that run together a session each.`,
+      `   - A script may run scripts below itself, ${view.nestingDepth} level${view.nestingDepth === 1 ? '' : 's'} deep: \`${subRunCall(view, `{ ${uriRunnable(view, 'script') ? 'script_uri' : 'script'}, args }`)}\` answers when the sub-run has ended${view.setKind === 'compact' ? ', as a list of one (`runs[0]`)' : ''}; give sub-runs that run together a session each.`,
     );
   }
   const rfc = rfcLine(view);
@@ -184,9 +187,26 @@ function rfcLine(view: ProviderView): string | undefined {
   return `   - A script also calls a remote-enabled function module itself: \`await mcp.rfcCall(module, parameters)\` answers its exporting, changing and table parameters as JSON; it is no MCP tool. Only a module on the operator's allow list (\`rfc.allow\` in the config file; \`mcp.rfc.modules\`) is called — ${allowed}; any other is refused \`rfc_module_not_allowed\` and nothing is called. A failure rejects with an \`Error\` whose \`reason\` names it.${legacy}`;
 }
 
-function answersWhenEnded(runTools: readonly string[], one: string): string {
+/** A script's call of a sub-run with `input`, in the set's own call. */
+function subRunCall(view: ProviderView, input: string): string {
+  return view.setKind === 'compact'
+    ? `mcp.call('HandlerScript', { action: 'run', runs: [${input}] })`
+    : `mcp.call('RunScript', ${input})`;
+}
+
+function answersWhenEnded(
+  runTools: readonly string[],
+  one: string,
+  compact: boolean,
+): string {
   const bound =
     " A call that waits answers when the run ended. The client's per-tool time limit bounds that wait, and a call cut by it stops its run, so split work larger than that limit into runs (by root, package or objects) that each fit. After a run ended, read the resources it stored with ListResources and ReadResource, starting at the URI its answer names: a large one by its outline first (outline: true), then only the part needed (path, where, from, to).";
+  if (compact) {
+    const lead = runTools.includes(one)
+      ? `**${one} run answers when the runs have ended,** with their results, a list in the order given (one script, a list of one). Call it and wait.`
+      : '';
+    return `${lead}${bound}`;
+  }
   const lead = runTools.includes(one)
     ? `**${one} answers when the run has ended,** with its result. Call it and wait.`
     : '';
@@ -225,7 +245,9 @@ function chainItem(
     [
       '**Run a library chain in one script.** Write one script that runs the library scripts in order, passes each one’s URI to the next, and returns only a short summary and the URIs:',
       '   ```js',
-      `   const run = async (uri, args) => JSON.parse((await mcp.call('${run}', { script_uri: uri, args })).content[0].text).result;`,
+      view.setKind === 'compact'
+        ? `   const run = async (uri, args) => JSON.parse((await mcp.call('${run}', { action: 'run', runs: [{ script_uri: uri, args }] })).content[0].text).runs[0].result;`
+        : `   const run = async (uri, args) => JSON.parse((await mcp.call('${run}', { script_uri: uri, args })).content[0].text).result;`,
       `   const corpus = await run('${ANALYSIS}/corpus.js', { root: { type: 'PROG', name: 'ZMY_REPORT' } });`,
       `   const graph = await run('${ANALYSIS}/call-graph.js', { index: corpus.index_uri });`,
       '   return { index: corpus.index_uri, call_graph: graph.graph_uri };',
@@ -276,7 +298,11 @@ export function scriptsGuide(
     ...chainItem(view, served),
     ...evidenceItem(served),
     insideScript(view),
-    answersWhenEnded(runTools, runToolsOf(view).one),
+    answersWhenEnded(
+      runTools,
+      runToolsOf(view).one,
+      view.setKind === 'compact',
+    ),
   ];
   if (
     view.scriptTools.has('WriteResource') &&

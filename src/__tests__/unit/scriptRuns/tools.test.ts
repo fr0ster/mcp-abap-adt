@@ -1,7 +1,7 @@
 /**
  * The script-run tools (spec §2, §4): `RunScript`, `StopScript`,
- * `GetScriptRun` and compact's `HandlerScriptRun`, `HandlerScriptStop`,
- * `HandlerScriptGet`, called by an MCP client on a server instance whose
+ * `GetScriptRun` and compact's `HandlerScript` (`run`, `stop`, `get`,
+ * `list`), called by an MCP client on a server instance whose
  * host gave an owner of script runs — each answer's shape exactly, every
  * refusal with nothing reserved; listed only with an owner; a run is
  * `[read-only]` in no set: its program reaches the run tools, in `ro` too.
@@ -110,12 +110,7 @@ const FULL_NAMES = [
   'StopScript',
   'GetScriptRun',
 ] as const;
-const COMPACT_NAMES = [
-  'HandlerScriptRun',
-  'HandlerScriptRuns',
-  'HandlerScriptStop',
-  'HandlerScriptGet',
-] as const;
+const COMPACT_NAMES = ['HandlerScript'] as const;
 const scriptEntryNames: ReadonlySet<string> = new Set([
   ...FULL_NAMES,
   ...COMPACT_NAMES,
@@ -191,11 +186,56 @@ async function started(
   tool = 'RunScript',
 ) {
   const before = s.runner.children.length;
-  const answer = call(tool, { script: 'return 1', wait: false });
+  const answer = call(...startCall(tool, 'return 1', false));
   await until(() => s.runner.children.length > before);
   const child = s.runner.children[before] as FakeChild;
   child.ready();
-  return { answer: await answer, child };
+  return { answer: oneOf(await answer), child };
+}
+
+/**
+ * The call that starts one script through `tool`: `RunScript` with the
+ * script, or compact's `HandlerScript` `run` with a list of one.
+ */
+function startCall(
+  tool: string,
+  script: string,
+  wait?: boolean,
+): [string, Record<string, unknown>] {
+  const waits = wait === undefined ? {} : { wait };
+  return tool === 'HandlerScript'
+    ? [tool, { action: 'run', runs: [{ script }], ...waits }]
+    : [tool, { script, ...waits }];
+}
+
+/** An answer of one run: compact's list of one, as its one item. */
+function oneOf<T extends { payload: Record<string, unknown> }>(answer: T): T {
+  const runs = answer.payload.runs;
+  if (!Array.isArray(runs) || runs.length !== 1 || 'handle' in answer.payload)
+    return answer;
+  const [item] = runs;
+  assert.ok(typeof item === 'object' && item !== null);
+  return { ...answer, payload: { ...item } };
+}
+
+/** The description of the first field `name` anywhere in a JSON schema. */
+function fieldDescription(schema: unknown, name: string): string | undefined {
+  if (typeof schema !== 'object' || schema === null) return undefined;
+  const properties: unknown = Reflect.get(schema, 'properties');
+  if (typeof properties === 'object' && properties !== null) {
+    const field: unknown = Reflect.get(properties, name);
+    if (typeof field === 'object' && field !== null) {
+      const description: unknown = Reflect.get(field, 'description');
+      if (typeof description === 'string') return description;
+    }
+  }
+  for (const value of Object.values(schema)) {
+    const found = Array.isArray(value)
+      ? value.map((each) => fieldDescription(each, name)).find(Boolean)
+      : fieldDescription(value, name);
+    if (found !== undefined) return found;
+  }
+  return undefined;
 }
 
 /** The set of `kind`. */
@@ -289,7 +329,7 @@ describe('the [read-only] tag of the script-run tools', () => {
             entry.toolDefinition.name,
           ),
         );
-      assert.equal(entries.length, 4);
+      assert.equal(entries.length, kind.startsWith('compact') ? 1 : 4);
       for (const entry of entries) {
         const name = entry.toolDefinition.name;
         // The run changes the system through the set's writes; the stop
@@ -303,7 +343,9 @@ describe('the [read-only] tag of the script-run tools', () => {
         // Connectionless; a script starts its sub-runs with the single
         // run tool alone: several runs in one call are the model's, and a
         // sub-run has no handle to read or stop.
-        const single = name === 'RunScript' || name === 'HandlerScriptRun';
+        // Compact's one tool is a run start by its `run` action; a script
+        // reaches no other action (scriptExcludedAction).
+        const single = name === 'RunScript' || name === 'HandlerScript';
         assert.equal(entry.connectionless, true, name);
         assert.equal(entry.scriptExcluded, single ? undefined : 'script', name);
         assert.equal(entry.scriptRunStart, single ? true : undefined, name);
@@ -451,7 +493,7 @@ describe('RunScript (spec §2.1)', () => {
     }
   });
 
-  for (const tool of ['RunScript', 'HandlerScriptRun'] as const) {
+  for (const tool of ['RunScript', 'HandlerScript'] as const) {
     it(`${tool} refused script_run_limit at the session's limit of executing runs; nothing reserved`, async () => {
       const set =
         tool === 'RunScript' ? fullToolSet : (SETS[2]?.[1] as ToolSet);
@@ -462,9 +504,18 @@ describe('RunScript (spec §2.1)', () => {
       };
       const client = await clientOf(s.server);
       try {
-        const answer = await client.call(tool, { script: 'return 1' });
-        assert.equal(answer.isError, true);
-        assert.deepEqual(answer.payload, {
+        // Compact's runs held in the session are its `wait: false` ones: the
+        // refusal is the item's, the call's list answered.
+        const compact = tool === 'HandlerScript';
+        const answer = oneOf(
+          await client.call(
+            ...startCall(tool, 'return 1', compact ? false : undefined),
+          ),
+        );
+        const refusal = compact ? answer.payload.error : answer.payload;
+        assert.equal(answer.isError, !compact);
+        if (compact) assert.equal(answer.payload.state, 'failed');
+        assert.deepEqual(refusal, {
           error: 'script_run_limit',
           message: scriptRunLimitWords(16),
         });
@@ -507,12 +558,10 @@ describe('RunScript with wait: the call answers once the run ended', () => {
   ) {
     const before = s.runner.children.length;
     let settled = false;
-    const answer = call(tool, { script: 'return 1', wait: true }).then(
-      (value) => {
-        settled = true;
-        return value;
-      },
-    );
+    const answer = call(...startCall(tool, 'return 1', true)).then((value) => {
+      settled = true;
+      return value;
+    });
     await until(() => s.runner.children.length > before);
     const child = s.runner.children[before] as FakeChild;
     child.ready();
@@ -520,20 +569,38 @@ describe('RunScript with wait: the call answers once the run ended', () => {
     return { answer, child, settled: () => settled };
   }
 
-  for (const tool of ['RunScript', 'HandlerScriptRun'] as const) {
+  it('HandlerScript run waits: answers nothing while the script runs, then a list of one ended run, held in no session list', async () => {
+    const s = stand(setNamed('compact'));
+    const client = await clientOf(s.server);
+    try {
+      const run = await startedWaiting(s, client.call, 'HandlerScript');
+      const listed = await client.call('HandlerScript', { action: 'list' });
+      assert.equal(run.settled(), false);
+      // A waiting run is the call's alone: no handle, no session record.
+      assert.deepEqual(listed.payload.runs, []);
+      run.child.done({ n: 1 }, ['a line']);
+      const done = await run.answer;
+      assert.equal(done.isError, false);
+      assert.equal((done.payload.runs as unknown[]).length, 1);
+      const answer = oneOf(done);
+      assert.equal(answer.payload.state, 'finished');
+      assert.deepEqual(answer.payload.result, { n: 1 });
+      assert.deepEqual(answer.payload.log, ['a line']);
+      assert.equal('handle' in answer.payload, false);
+    } finally {
+      await client.close();
+    }
+  });
+
+  for (const tool of ['RunScript'] as const) {
     it(`${tool}: answers nothing while the script runs, then GetScriptRun's ended document`, async () => {
-      const set = SETS.find(([kind]) =>
-        tool === 'RunScript' ? kind === 'core' : kind === 'compact',
-      )?.[1];
+      const set = SETS.find(([kind]) => kind === 'core')?.[1];
       assert.ok(set);
       const s = stand(set);
       const client = await clientOf(s.server);
       try {
         const run = await startedWaiting(s, client.call, tool);
-        const listed = await client.call(
-          tool === 'RunScript' ? 'GetScriptRun' : 'HandlerScriptGet',
-          {},
-        );
+        const listed = await client.call('GetScriptRun', {});
         assert.equal(run.settled(), false);
         const runs = listed.payload.runs as Array<{ state: string }>;
         assert.equal(runs[0]?.state, 'running');
@@ -552,10 +619,9 @@ describe('RunScript with wait: the call answers once the run ended', () => {
         assert.equal(answer.payload.state, 'finished');
         assert.deepEqual(answer.payload.result, { n: 1 });
         assert.deepEqual(answer.payload.log, ['a line']);
-        const read = await client.call(
-          tool === 'RunScript' ? 'GetScriptRun' : 'HandlerScriptGet',
-          { handle: answer.payload.handle },
-        );
+        const read = await client.call('GetScriptRun', {
+          handle: answer.payload.handle,
+        });
         assert.deepEqual(read.payload, answer.payload);
       } finally {
         await client.close();
@@ -616,7 +682,7 @@ describe('RunScript with wait: the call answers once the run ended', () => {
     }
   });
 
-  for (const tool of ['RunScript', 'HandlerScriptRun'] as const) {
+  for (const tool of ['RunScript', 'HandlerScript'] as const) {
     it(`${tool} without wait waits: answers nothing while the script runs, then the ended document`, async () => {
       const set = SETS.find(([kind]) =>
         tool === 'RunScript' ? kind === 'core' : kind === 'compact',
@@ -628,7 +694,7 @@ describe('RunScript with wait: the call answers once the run ended', () => {
         const before = s.runner.children.length;
         let settled = false;
         const pending = client
-          .call(tool, { script: 'return 1' })
+          .call(...startCall(tool, 'return 1'))
           .then((value) => {
             settled = true;
             return value;
@@ -637,13 +703,11 @@ describe('RunScript with wait: the call answers once the run ended', () => {
         const child = s.runner.children[before] as FakeChild;
         child.ready();
         await until(() => child.sent.length > 0);
-        await client.call(
-          tool === 'RunScript' ? 'GetScriptRun' : 'HandlerScriptGet',
-          {},
-        );
+        if (tool === 'RunScript') await client.call('GetScriptRun', {});
+        else await client.call('HandlerScript', { action: 'list' });
         assert.equal(settled, false);
         child.done(7);
-        const answer = await pending;
+        const answer = oneOf(await pending);
         assert.equal(answer.isError, false);
         assert.equal(answer.payload.state, 'finished');
         assert.equal(answer.payload.result, 7);
@@ -878,19 +942,21 @@ describe('StopScript (spec §2.3)', () => {
     const s = stand(SETS[2]?.[1] as ToolSet);
     const client = await clientOf(s.server);
     try {
-      const { answer } = await started(s, client.call, 'HandlerScriptRun');
+      const { answer } = await started(s, client.call, 'HandlerScript');
       const handle = String(answer.payload.handle);
       assert.equal(answer.payload.state, 'running');
       assert.equal(
-        (await client.call('HandlerScriptGet', { handle })).payload.state,
+        (await client.call('HandlerScript', { action: 'get', handle })).payload
+          .state,
         'running',
       );
       assert.deepEqual(
-        (await client.call('HandlerScriptGet', {})).payload.runs,
+        (await client.call('HandlerScript', { action: 'list' })).payload.runs,
         [{ handle, state: 'running', started_at: answer.payload.started_at }],
       );
       assert.deepEqual(
-        (await client.call('HandlerScriptStop', { handle })).payload,
+        (await client.call('HandlerScript', { action: 'stop', handle }))
+          .payload,
         { handle, state: 'stopped' },
       );
     } finally {
@@ -908,7 +974,8 @@ describe('the descriptions (spec §8)', () => {
   );
 
   it('keep the description rules: one purpose sentence of the function, notes with no word of form', () => {
-    assert.equal(entries.length, 16);
+    // Four per core set, compact's one HandlerScript per compact set.
+    assert.equal(entries.length, 10);
     const faults: string[] = [];
     for (const entry of entries) {
       const { name, description } = entry.toolDefinition;
@@ -917,7 +984,12 @@ describe('the descriptions (spec §8)', () => {
         faults.push(`${name}: written whole`);
         continue;
       }
-      for (const fault of purposeFaults(parts.purpose.text)) {
+      // A compact purpose pairs its actions' words: counted as purpose.test
+      // counts it (its pairs as one word).
+      for (const fault of purposeFaults(
+        parts.purpose.text,
+        parts.purpose.types,
+      )) {
         faults.push(`${name}: its purpose ${fault}`);
       }
       for (const note of parts.notes ?? []) {
@@ -950,7 +1022,7 @@ describe('the descriptions (spec §8)', () => {
 
   it('a program that may run again: saved as a resource and run by its uri, in every set (#455)', () => {
     const runs = entries.filter((entry) =>
-      ['RunScript', 'HandlerScriptRun'].includes(entry.toolDefinition.name),
+      ['RunScript', 'HandlerScript'].includes(entry.toolDefinition.name),
     );
     assert.equal(runs.length, 4);
     for (const entry of runs) {
@@ -961,11 +1033,11 @@ describe('the descriptions (spec §8)', () => {
         ),
         name,
       );
-      const scriptUri = (
-        inputSchema.toJSONSchema() as {
-          properties?: Record<string, { description?: string }>;
-        }
-      ).properties?.script_uri?.description;
+      // RunScript's own field, or the field of compact's items of `runs`.
+      const scriptUri = fieldDescription(
+        inputSchema.toJSONSchema(),
+        'script_uri',
+      );
       assert.ok(
         scriptUri?.includes(
           'The uri WriteScript gave, or of another resource of kind script (WriteResource with kind script gives one, ListResources lists them)',
@@ -1049,38 +1121,45 @@ describe('the port forwards a source refusal with its words', () => {
   });
 });
 
-describe('RunScripts and HandlerScriptRuns', () => {
+describe('RunScripts and HandlerScript run', () => {
   const PLURAL = [
     ['core', 'RunScripts'],
     ['core-ro', 'RunScripts'],
-    ['compact', 'HandlerScriptRuns'],
-    ['compact-ro', 'HandlerScriptRuns'],
+    ['compact', 'HandlerScript'],
+    ['compact-ro', 'HandlerScript'],
   ] as const;
+  /** The arguments of a call of several runs through `tool`. */
+  const several = (tool: string, runs: unknown): Record<string, unknown> =>
+    tool === 'HandlerScript' ? { action: 'run', runs } : { runs };
   const BOUND = (n: number) =>
     `At most ${n} run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.`;
 
   it('the schema: runs has at least one item, each exactly one of script and script_uri, args beside it', () => {
     for (const [, tool] of PLURAL) {
       const schema = entryNamed(tool).toolDefinition.inputSchema;
-      assert.equal(schema.safeParse({ runs: [] }).success, false, tool);
+      assert.equal(schema.safeParse(several(tool, [])).success, false, tool);
       assert.equal(
-        schema.safeParse({ runs: [{ script: 'return 1', script_uri: 'x' }] })
-          .success,
+        schema.safeParse(
+          several(tool, [{ script: 'return 1', script_uri: 'x' }]),
+        ).success,
         false,
         tool,
       );
-      assert.equal(schema.safeParse({ runs: [{}] }).success, false, tool);
+      assert.equal(schema.safeParse(several(tool, [{}])).success, false, tool);
       assert.equal(
-        schema.safeParse({
-          runs: [{ script: 'return 1', args: { a: 1 } }, { script_uri: 'u' }],
-        }).success,
+        schema.safeParse(
+          several(tool, [
+            { script: 'return 1', args: { a: 1 } },
+            { script_uri: 'u' },
+          ]),
+        ).success,
         true,
         tool,
       );
     }
   });
 
-  it("RunScripts' purpose, RunScript's notes; HandlerScriptRuns states its own words", () => {
+  it("RunScripts' purpose, RunScript's notes; HandlerScript states its own words", () => {
     const full = entryNamed('RunScripts').toolDefinition.description;
     const parts = partsOfDescription(full);
     assert.equal(
@@ -1094,12 +1173,18 @@ describe('RunScripts and HandlerScriptRuns', () => {
       parts?.notes?.map((note) => note.text),
       runScript?.notes?.map((note) => note.text),
     );
-    // Compact's texts are its own (src/lib/compact/fieldTexts.ts): the same
-    // purpose today, its notes in its own words.
+    // Compact's texts are its own (src/lib/compact/fieldTexts.ts): its
+    // purpose pairs its actions' words, the run's first; its notes are the
+    // run's, in its own words.
     const compact = partsOfDescription(
-      entryNamed('HandlerScriptRuns').toolDefinition.description,
+      entryNamed('HandlerScript').toolDefinition.description,
     );
-    assert.equal(compact?.purpose.text, parts?.purpose.text);
+    assert.ok(
+      compact?.purpose.text.startsWith(
+        "Runs JavaScript programs in QuickJS with access to the session's MCP tools, in parallel, until each has ended",
+      ),
+      compact?.purpose.text,
+    );
     assert.equal(compact?.notes?.length, runScript?.notes?.length);
   });
 
@@ -1128,15 +1213,16 @@ describe('RunScripts and HandlerScriptRuns', () => {
 
   for (const [kind, tool] of [
     ['core', 'RunScripts'],
-    ['compact', 'HandlerScriptRuns'],
+    ['compact', 'HandlerScript'],
   ] as const) {
     it(`${tool} through the server: the scripts run, the answer once all ended, in input order`, async () => {
       const s = stand(setNamed(kind));
       const client = await clientOf(s.server);
       try {
-        const answer = client.call(tool, {
-          runs: [{ script: 'return "a"' }, { script: 'return "b"' }],
-        });
+        const answer = client.call(
+          tool,
+          several(tool, [{ script: 'return "a"' }, { script: 'return "b"' }]),
+        );
         await until(() => s.runner.children.length === 2);
         const children = s.runner.children.slice(0, 2) as FakeChild[];
         for (const child of children) child.ready();

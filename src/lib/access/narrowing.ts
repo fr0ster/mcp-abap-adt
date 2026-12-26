@@ -105,11 +105,16 @@ import {
   versionHistoryKindOn,
 } from '../compact/repositoryReads';
 import {
+  handlerScriptDefinition,
+  SCRIPT_ACTIONS,
+} from '../compact/scriptRuns/handleHandlerScript';
+import {
   COMPACT_PARTIAL_TYPES,
   COMPACT_UPDATE_PARTIAL,
   handlerGetPartialDefinitionFor,
   handlerUpdatePartialDefinitionFor,
 } from '../compact/sourceParts';
+import { opensWithTag } from '../description/toolDescription';
 import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import type { VariantToolDefinition } from '../handlers/interfaces';
 import {
@@ -158,7 +163,8 @@ export interface Narrowing {
   /**
    * Its definition on `variant` with `values` left, `codes` left when a
    * code was removed (`undefined`: the code arguments as they are), and
-   * `actions` left where it has them (`undefined`: every action).
+   * `actions` left where it has them (`undefined`: every action);
+   * `original`, the definition it narrows.
    */
   definition(
     variant: ProjectionVariant,
@@ -167,7 +173,17 @@ export interface Narrowing {
     actions?: readonly string[] | undefined,
     allowUnnamed?: boolean,
     allowsPair?: (first: string, second: string) => boolean,
+    original?: { readonly description: string },
   ): VariantToolDefinition;
+  /**
+   * Whether the narrowed tool with `members` left is hinted read-only, where
+   * its actions alone do not say it (`hintOfActions`): `original`, the
+   * definition it narrows. Absent: by its actions.
+   */
+  hintOf?(
+    original: { readonly description: string },
+    members: readonly string[],
+  ): boolean;
 }
 
 /** Of `full`, those `kept` names, typed as `full` is. */
@@ -412,6 +428,31 @@ const NARROWING_LIST: readonly Narrowing[] = [
   fixed('HandlerTransport', TRANSPORT_ACTIONS, (values) =>
     handlerTransportDefinition(keptOf(TRANSPORT_ACTIONS, values)),
   ),
+  // The read-only set's tag (its runs reach only reads) is carried: the
+  // narrowed run keeps core's mark rule.
+  {
+    tool: 'HandlerScript',
+    values: () => SCRIPT_ACTIONS,
+    definition: (
+      _variant,
+      values,
+      _codes,
+      _actions,
+      _unnamed,
+      _pair,
+      original,
+    ) =>
+      handlerScriptDefinition(
+        keptOf(SCRIPT_ACTIONS, values),
+        original !== undefined &&
+          opensWithTag(original.description, 'read-only'),
+      ),
+    hintOf: (original, members) =>
+      handlerScriptDefinition(
+        keptOf(SCRIPT_ACTIONS, members),
+        opensWithTag(original.description, 'read-only'),
+      ).readOnlyHint === true,
+  },
   fixed('HandlerFeed', FEED_ACTIONS, (values) =>
     handlerFeedDefinition(keptOf(FEED_ACTIONS, values)),
   ),

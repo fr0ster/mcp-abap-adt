@@ -162,8 +162,8 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
      `ListBackgroundRuns`, `DiscardBackgroundRun`
      ([Background runs](README.md#background-runs-of-a-class-or-a-program)) — in both sets: running
      code changes no development object, and what the code writes is bounded by the SAP user's authorizations.
-     Compact serves `HandlerBackgroundRunGet`, `HandlerBackgroundRunList` and
-     `HandlerBackgroundRunDiscard` beside `HandlerProfileRun`
+     Compact serves `HandlerScript` `run_get`, `run_list` and
+     `run_discard` beside `HandlerProfileRun`
 
 8. **leftover sessions** - In every stdio binary (compact too), in no http one
    - `ListLeftoverSessions` and `LogoffLeftoverSession`, compact `HandlerLeftoverSessionList` and

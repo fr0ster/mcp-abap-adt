@@ -42,7 +42,7 @@ session — its own (`HandlerLock`) or one a script run still running in it took
 nothing is stopped, and the answer lists each locked object (`object_type`, `object_name`,
 `function_group_name` where given) with its `lock_handle` (unlock it with `HandlerLock`
 `action: 'unlock'`, those fields and the `state_handle`) or its `run` (released when that run
-finishes or is stopped with `HandlerScriptStop`). Without a lock it answers `{ "closed": true,
+finishes or is stopped with `HandlerScript` `action: 'stop'`). Without a lock it answers `{ "closed": true,
 "held": { "locks": 0, "batch": …, "debug_session": … } }` (`locks` always 0, kept for the shape),
 and once that answer is written the instance leaves the pool and is closed: every script run of
 the session is stopped, every SAP session it owns is logged off; an open batch and its recorded
@@ -62,8 +62,8 @@ stops the start with a sentence naming the parameters to use. No leftover-sessio
 server holds the sessions of many users, so those are `mcp-abap-adt-compact`'s; resuming
 a SAP session here is yours to do if you hold what it takes, otherwise SAP ends it on its own
 timeout: [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#stdio-leftover-sap-sessions-of-a-killed-process). `HandlerProfileRun` takes `background: true`: the call answers at once with a `run_handle` and
-the run goes on in an ABAP session of its own; `HandlerBackgroundRunGet`,
-`HandlerBackgroundRunList` and `HandlerBackgroundRunDiscard` read, list and remove the long
+the run goes on in an ABAP session of its own; `HandlerScript`'s actions `run_get`,
+`run_list` and `run_discard` read, list and remove the long
 session's own runs (a `background: true` needs one): [Background runs](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/README.md#background-runs-of-a-class-or-a-program). A breakpoint catches every request of the connected SAP user; where that must not be
 possible, deny it (`--deny-actions='HandlerDebug*'`): [Debugger](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/DEBUGGER.md).
 

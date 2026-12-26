@@ -275,7 +275,7 @@ const PROFILES: ByFamily<readonly OwnExample[]> = each((family) => [
           'HandlerSystem.where_used',
           'HandlerGet.CLASS',
           'ReadResource',
-          'HandlerScriptRun',
+          'HandlerScript.run',
         ],
   ),
   profileOf(
@@ -338,12 +338,17 @@ export const OWN_USE_CASES: readonly UseCase[] = [
     compact: [
       writing('script', SCRIPTS.compact),
       {
-        tool: 'HandlerScriptRun',
+        tool: 'HandlerScript',
         args: {
-          script_uri: '<uri from the write>',
-          args: {
-            objects: [{ object_type: 'class', object_name: 'ZCL_DEMO' }],
-          },
+          action: 'run',
+          runs: [
+            {
+              script_uri: '<uri from the write>',
+              args: {
+                objects: [{ object_type: 'class', object_name: 'ZCL_DEMO' }],
+              },
+            },
+          ],
         },
       },
       ...CHANGE,

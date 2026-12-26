@@ -15,10 +15,10 @@ exposes — a server instance, `registerOnServer()` on its own `McpServer`, or t
 
 | Full set | Compact set | Arguments | What it does |
 |---|---|---|---|
-| `RunScript` | `HandlerScriptRun` | exactly one of `script` or `script_uri`; `args` (optional); `wait` (optional) | runs a script and answers once it ended, with its result; with `wait: false`, answers its handle at once |
-| `RunScripts` | `HandlerScriptRuns` | `runs` (required): a list of items, each `script` or `script_uri` and optional `args` | runs several scripts in parallel inside one call and answers once every one has ended ([below](#runscripts)) |
-| `GetScriptRun` | `HandlerScriptGet` | `handle` (optional) | reads one run by its handle; without a handle, lists your runs |
-| `StopScript` | `HandlerScriptStop` | `handle` (required) | stops a run, or discards one that has ended |
+| `RunScript` | `HandlerScript` `run` (one item) | exactly one of `script` or `script_uri`; `args` (optional); `wait` (optional) | runs a script and answers once it ended, with its result; with `wait: false`, answers its handle at once |
+| `RunScripts` | `HandlerScript` `run` | `runs` (required): a list of items, each `script` or `script_uri` and optional `args`; compact also `wait` (optional) | runs several scripts in parallel inside one call and answers once every one has ended ([below](#runscripts)); compact's `run` always answers the list `{ runs: [ … ] }`, one script a list of one, and with `wait: false` each item's handle |
+| `GetScriptRun` | `HandlerScript` `get` (`handle`), `list` (none) | `handle` (optional) | reads one run by its handle; without a handle, lists your runs |
+| `StopScript` | `HandlerScript` `stop` | `handle` (required) | stops a run, or discards one that has ended |
 
 Every binary serves them, in both sets, on stdio and Streamable HTTP ([under the profile `tiny`](#scripts-under-the-profile-tiny) the model is listed little else),
 on premise and in the cloud — when the server runs on **Node 22.13 or later** (see
@@ -36,7 +36,7 @@ sets. Call them from an MCP client or through `mcp.call` in a script.
 | Tool | Arguments | Answer |
 |---|---|---|
 | `WriteResource` | `text`, optional `kind`, `mime_type`, `scope` and `description` | `uri`, `kind`, `scope` and `bytes` |
-| `WriteScript` (new in 26.5.8) | `script`, optional `description` and, where the store takes a script in more than one, `scope` | The same fields as `WriteResource`, `kind` `script`: a QuickJS script saved for `RunScript` (`HandlerScriptRun`) to run by its `uri` as `script_uri` |
+| `WriteScript` (new in 26.5.8) | `script`, optional `description` and, where the store takes a script in more than one, `scope` | The same fields as `WriteResource`, `kind` `script`: a QuickJS script saved for `RunScript` (`HandlerScript` `run`) to run by its `uri` as `script_uri` |
 | `ReadResource` | `uri`; optional `outline`, or `path`, `where`, `from` and `to` (since 26.6.0, [a part of a resource](#a-part-of-a-resource)) | `uri`, `description` (when the resource has one), `kind`, `scope`, `mime_type`, `bytes` and the original `text`; with `outline`, `outline` instead of `text`; with a part, `selected` and the part instead of `text` |
 | `ListResources` (new in 26.5.1) | optional `query` (since 26.6.0) | `{ resources: [...] }`: `uri`, `description`, `kind`, `scope` and `bytes` of every resource you can reach (`description` when it has one), those matching `query` when given |
 | `DiscardResource` (new in 26.5.1) | `uri` | `{ discarded: uri }` |
@@ -195,7 +195,7 @@ When the user chooses to keep a working script, save it with `WriteScript({ scri
 when the user asks for related work, and save an improved copy under a new URI if the user chooses
 to keep it.
 To run saved source, pass either URI to `RunScript({ script_uri: uri })` or
-`HandlerScriptRun({ script_uri: uri })`. Use `{ script: "..." }` for inline source.
+`HandlerScript({ action: 'run', runs: [{ script_uri: uri }] })`. Use `{ script: "..." }` for inline source.
 Both forms use the same runner and tool policy, and both take `args`
 ([The script](#the-script)). A saved run requires access to `ReadResource` on its channel.
 The resource tools are read-only with respect to SAP and open no SAP connection. Resource
@@ -203,7 +203,7 @@ writes store content on the MCP host.
 
 Tool calls return their regular answers. The value the script returns is the run's `result`: by
 default the run call itself answers it once the run ended; the run store keeps it, and
-`GetScriptRun` or `HandlerScriptGet` reads it again by the run's handle.
+`GetScriptRun` or `HandlerScript` `get` reads it again by the run's handle.
 To retain a tool result separately, write it as a checkpoint and return its reference:
 
 ```javascript
@@ -505,7 +505,7 @@ An unknown handle and another session's handle get the same answer: `script_run_
 ### A large answer
 
 A script's answer is not always handed to the model whole. Once per run the model started — `RunScript`
-(compact `HandlerScriptRun`), each item of `RunScripts` (`HandlerScriptRuns`) — the server measures the JSON text of the `result` against a threshold, `--script-answer-max-kb`
+(compact `HandlerScript` `run`), each item of `RunScripts` (compact `HandlerScript` `run` again) — the server measures the JSON text of the `result` against a threshold, `--script-answer-max-kb`
 (default 64 KiB, provisional until measured; [CLI options](CLI_OPTIONS.md),
 [YAML](../configuration/YAML_CONFIG.md): `script-runs.answer-max-kb`). A script that a script runs
 answers its caller whole; only the top run's answer is placed. At or below the threshold the answer is
@@ -697,7 +697,7 @@ What the server does with it:
   `description` argument given with a typed script is ignored. A script without a typed header
   keeps the `description` it was given. `ListResources` shows that line. A typed header that cannot be read
   refuses the write, `script_header_invalid`, naming each problem.
-- **`RunScript` and `RunScripts`** (compact `HandlerScriptRun`, `HandlerScriptRuns`), a script's own
+- **`RunScript` and `RunScripts`** (compact `HandlerScript` `run`), a script's own
   `RunScript` included, check the run's `args` against `@input` before anything starts, the
   script given inline or by `script_uri`. Args that break it are refused `script_args_invalid`,
   the words naming each missing or invalid field (`args.text: required`,
@@ -719,8 +719,8 @@ Every tool this session offers, by the names and arguments its schema states, **
 - the debugger batch (`DebugBatchBegin`, `DebugBatchEnd`, `DebugBatchAnswers`,
   `HandlerDebugBatch`): a script calls the steps directly;
 - the background-run tools;
-- the script tools, but for `RunScript` (compact `HandlerScriptRun`) in wait mode: `RunScripts` /
-  `HandlerScriptRuns`, `GetScriptRun` / `HandlerScriptGet` and `StopScript` / `HandlerScriptStop`
+- the script tools, but for `RunScript` (compact `HandlerScript` `run`) in wait mode: `RunScripts`, `GetScriptRun` and `StopScript`
+  (compact `HandlerScript` `get`, `list`, `stop` and the background-run actions)
   stay the model's ([A script runs scripts](#a-script-runs-scripts)).
 
 The **debugger** is callable: every debugger tool, with every parameter, as the model has it
@@ -848,13 +848,13 @@ answer reaches the script as it reaches a model.
 
 ## A script runs scripts
 
-A script may start another script with `mcp.call('RunScript', …)` (compact `HandlerScriptRun`), in
+A script may start another script with `mcp.call('RunScript', …)` (compact `HandlerScript` `run`, answering a list), in
 wait mode: the call answers the sub-run's ended document, as the model's does. Nothing else of the
 script tools is callable from a script.
 
 - **`wait: false` is refused** in a script: a sub-run never outlives its parent
   (`wait: false cannot be given in a script's call: …; nothing was started`).
-- **`RunScripts` / `HandlerScriptRuns`, `GetScriptRun` and `StopScript` stay out.** To run several
+- **`RunScripts`, `GetScriptRun` and `StopScript` stay out** (compact: every action of `HandlerScript` but `run`). To run several
   sub-scripts at once, call `RunScript` on several session keys and await them together
   (`Promise.all`): one session key runs its calls one at a time, so each sub-run takes a key of its
   own (`{ session: n }`, [Sessions by key](#whose-run-and-how-long-it-lives)). A nested `RunScript`
@@ -1236,7 +1236,7 @@ stopped, or when its session or the server ends:
   is held in the session — the model's own, or one a run still running took or is taking (a lock
   call in flight counts): the refusal lists each, a run's by its `run` handle (`in_flight` for a
   lock call not answered yet); the run's lock goes when the run finishes, or when it is stopped
-  (`StopScript`, compact `HandlerScriptStop`), whose cleanup unlocks it; then close again;
+  (`StopScript`, compact `HandlerScript` `stop`), whose cleanup unlocks it; then close again;
 - **the server's shutdown**, orderly or forced, kills every script process at its start
   (`host_shutdown`) and logs every run's sessions off. On stdio the client closing is the end of
   stdin, which starts the shutdown: the runs end `host_shutdown`, not `session_closed`.

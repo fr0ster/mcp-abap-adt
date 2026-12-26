@@ -9,7 +9,7 @@
  *   `mcp-abap://library/analysis`; initialize carries `instructions`.
  * - With the library, `mcp-abap://library/analysis/corpus.js` is read by
  *   `ReadResource`, run by its URI with the set's run tool (`RunScript`,
- *   compact `HandlerScriptRun`) and run from a script. Run with no args,
+ *   compact `HandlerScript` `run`) and run from a script. Run with no args,
  *   the script ends with its own error about them: a run, not a refusal.
  *   On tiny-http each call goes in a long session (`SessionOpen`), its
  *   handle passed with the parent run.
@@ -269,7 +269,7 @@ async function httpServed(
 
 interface Binary {
   readonly name: string;
-  readonly run: 'RunScript' | 'HandlerScriptRun';
+  readonly run: 'RunScript' | 'HandlerScript';
   served(argv: readonly string[]): Promise<Served>;
 }
 
@@ -281,7 +281,7 @@ const BINARIES: readonly Binary[] = [
   },
   {
     name: 'compact',
-    run: 'HandlerScriptRun',
+    run: 'HandlerScript',
     served: (argv) => stdioServed(compactSet, argv),
   },
   {
@@ -304,9 +304,20 @@ async function listed(served: Served): Promise<string[]> {
   return (document.resources ?? []).map((entry) => entry.uri);
 }
 
+/**
+ * The arguments of one run through `run`: the item, or compact's
+ * `HandlerScript` `run` with a list of one.
+ */
+function oneRun(
+  run: string,
+  item: Record<string, unknown>,
+): Record<string, unknown> {
+  return run === 'HandlerScript' ? { action: 'run', runs: [item] } : item;
+}
+
 /** The run tool's answer for the corpus script by its URI, no args. */
 async function runDirect(served: Served, run: string): Promise<Answer> {
-  return served.call(run, { script_uri: CORPUS, args: {} });
+  return served.call(run, oneRun(run, { script_uri: CORPUS, args: {} }));
 }
 
 /**
@@ -317,17 +328,27 @@ async function runNested(
   served: Served,
   run: string,
 ): Promise<{ isError: boolean; text: string }> {
-  const answer = await served.call(run, {
-    script: [
-      `const answer = await mcp.call(${JSON.stringify(run)}, { script_uri: ${JSON.stringify(CORPUS)}, args: {} });`,
-      'return { isError: answer.isError === true, text: answer.content[0].text };',
-    ].join('\n'),
-  });
+  const call = JSON.stringify(oneRun(run, { script_uri: CORPUS, args: {} }));
+  const answer = await served.call(
+    run,
+    oneRun(run, {
+      script: [
+        `const answer = await mcp.call(${JSON.stringify(run)}, ${call});`,
+        'return { isError: answer.isError === true, text: answer.content[0].text };',
+      ].join('\n'),
+    }),
+  );
   assert.equal(answer.isError, false, answer.text);
-  const document: {
+  const parsed: {
     state?: string;
     result?: { isError: boolean; text: string };
+    runs?: {
+      state?: string;
+      result?: { isError: boolean; text: string };
+    }[];
   } = JSON.parse(answer.text);
+  // Compact's run answers a list: its one item.
+  const document = parsed.runs?.[0] ?? parsed;
   assert.equal(document.state, 'finished', answer.text);
   assert.ok(document.result !== undefined, answer.text);
   return document.result;

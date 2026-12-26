@@ -394,7 +394,7 @@ describe('the rules a host gives none of', () => {
       entry('HandlerUpdate'),
       entry('HandlerGetData'),
       entry('RunScript'),
-      entry('HandlerScriptRun'),
+      entry('HandlerScript', 'run'),
       entry('UseProfile'),
       entry('HandlerGet', 'KLASS'),
       entry('GetClass'),

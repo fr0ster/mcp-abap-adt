@@ -8491,18 +8491,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         head: '# Scripts, resources and sessions\n\nA script runs JavaScript that calls the tools of this session; it is the way to do many reads in one\nturn. The scripts guide says how to work with scripts.\n\nResources hold text a script or the model wrote: list, read, write, discard. A script saved as a\nresource is run by its URI. Library scripts are run by their URI too.\n\nBatch mode records calls and sends them together; background runs keep a long read running past one\ncall. Sessions: on Streamable HTTP a long session keeps its SAP connection between requests; on stdio\nthe leftover sessions of an ended process can be listed and logged off.\n',
         extras: [],
         entries: [
-          { tool: 'HandlerScriptRun' },
-          { tool: 'HandlerScriptRuns' },
-          { tool: 'HandlerScriptGet' },
-          { tool: 'HandlerScriptStop' },
+          { tool: 'HandlerScript' },
           { tool: 'WriteScript' },
           { tool: 'ListResources' },
           { tool: 'ReadResource' },
           { tool: 'WriteResource' },
           { tool: 'DiscardResource' },
-          { tool: 'HandlerBackgroundRunGet' },
-          { tool: 'HandlerBackgroundRunList' },
-          { tool: 'HandlerBackgroundRunDiscard' },
           { tool: 'HandlerBatch' },
           { tool: 'HandlerSession' },
           { tool: 'HandlerLeftoverSessionList' },
@@ -8680,8 +8674,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             needs: [
               {
                 kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
+                name: '`HandlerScript` `run`',
+                tool: 'HandlerScript',
+                value: 'run',
               },
               { kind: 'codeRuns' },
             ],
@@ -8695,8 +8690,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               { kind: 'library' },
               {
                 kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
+                name: '`HandlerScript` `run`',
+                tool: 'HandlerScript',
+                value: 'run',
               },
               { kind: 'codeRuns' },
             ],
@@ -8741,13 +8737,15 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 of: [
                   {
                     kind: 'tool',
-                    name: '`HandlerBackgroundRunGet`',
-                    tool: 'HandlerBackgroundRunGet',
+                    name: '`HandlerScript` `run_get`',
+                    tool: 'HandlerScript',
+                    value: 'run_get',
                   },
                   {
                     kind: 'tool',
-                    name: '`HandlerScriptGet`',
-                    tool: 'HandlerScriptGet',
+                    name: '`HandlerScript` `get`',
+                    tool: 'HandlerScript',
+                    value: 'get',
                   },
                 ],
               },
@@ -8869,8 +8867,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             needs: [
               {
                 kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
+                name: '`HandlerScript` `run`',
+                tool: 'HandlerScript',
+                value: 'run',
               },
               {
                 kind: 'tool',
@@ -8897,8 +8896,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             needs: [
               {
                 kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
+                name: '`HandlerScript` `run`',
+                tool: 'HandlerScript',
+                value: 'run',
               },
             ],
             unless: [
@@ -8964,8 +8964,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               },
               {
                 kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
+                name: '`HandlerScript` `run`',
+                tool: 'HandlerScript',
+                value: 'run',
               },
             ],
             see: [
@@ -11505,7 +11506,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
         calls: [
           { tool: 'WriteScript' },
-          { tool: 'HandlerScriptRun' },
+          { tool: 'HandlerScript', value: 'run' },
           { tool: 'ReadResource' },
           { tool: 'DiscardResource' },
         ],
@@ -11766,14 +11767,14 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 '  - HandlerSystem.where_used',
                 '  - HandlerGet.CLASS',
                 '  - ReadResource',
-                '  - HandlerScriptRun',
+                '  - HandlerScript.run',
               ],
               uses: [
                 { tool: 'HandlerSystem', value: 'search_object' },
                 { tool: 'HandlerSystem', value: 'where_used' },
                 { tool: 'HandlerGet', value: 'CLASS' },
                 { tool: 'ReadResource' },
-                { tool: 'HandlerScriptRun' },
+                { tool: 'HandlerScript', value: 'run' },
               ],
             },
             {
@@ -13346,56 +13347,28 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
       },
-      HandlerScriptRun: {
+      HandlerScript: {
         groups: ['scripts-resources'],
         actions: ['script'],
         objects: ['script', 'resource'],
-        call: "mcp.call('HandlerScriptRun', { script_uri: '<script uri>' })",
+        call: "mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: '<script uri>' }] })",
         examples: [
           {
-            text: "{ script_uri: '<script uri>' }",
-            arguments: [{ name: 'script_uri', value: '<script uri>' }],
+            text: "{ action: 'run', runs: [{ script_uri: '<script uri>' }] }",
+            arguments: [{ name: 'action', value: 'run' }, { name: 'runs' }],
             byUri: true,
           },
           {
-            text: "{ script: '<the program>' }",
-            arguments: [{ name: 'script', value: '<the program>' }],
-          },
-        ],
-      },
-      HandlerScriptRuns: {
-        groups: ['scripts-resources'],
-        actions: ['script'],
-        objects: ['script', 'resource'],
-        call: "mcp.call('HandlerScriptRuns', { runs: [{ script_uri: '<script uri>' }] })",
-        examples: [
-          {
-            text: "{ runs: [{ script_uri: '<script uri>' }] }",
-            arguments: [{ name: 'runs' }],
-            byUri: true,
+            text: "{ action: 'run', runs: [{ script: '<the program>' }] }",
+            arguments: [{ name: 'action', value: 'run' }, { name: 'runs' }],
           },
           {
-            text: "{ runs: [{ script: '<the program>' }] }",
-            arguments: [{ name: 'runs' }],
+            text: "{ action: 'list' }",
+            arguments: [{ name: 'action', value: 'list' }],
           },
-        ],
-      },
-      HandlerScriptGet: {
-        groups: ['scripts-resources'],
-        actions: ['script'],
-        objects: ['script', 'resource'],
-        call: "mcp.call('HandlerScriptGet', {})",
-        examples: [{ text: '{}', arguments: [] }],
-      },
-      HandlerScriptStop: {
-        groups: ['scripts-resources'],
-        actions: ['script'],
-        objects: ['script', 'resource'],
-        call: "mcp.call('HandlerScriptStop', { handle: '<handle>' })",
-        examples: [
           {
-            text: "{ handle: '<handle>' }",
-            arguments: [{ name: 'handle', value: '<handle>' }],
+            text: "{ action: 'run_list' }",
+            arguments: [{ name: 'action', value: 'run_list' }],
           },
         ],
       },
@@ -13473,21 +13446,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             arguments: [{ name: 'uri', value: '<uri>' }],
           },
         ],
-      },
-      HandlerBackgroundRunGet: {
-        groups: ['scripts-resources'],
-        actions: ['read'],
-        objects: ['script', 'resource'],
-      },
-      HandlerBackgroundRunList: {
-        groups: ['scripts-resources'],
-        actions: ['read'],
-        objects: ['script', 'resource'],
-      },
-      HandlerBackgroundRunDiscard: {
-        groups: ['scripts-resources'],
-        actions: ['read'],
-        objects: ['script', 'resource'],
       },
       HandlerBatch: {
         groups: ['scripts-resources'],
@@ -13670,8 +13628,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               needs: [
                 {
                   kind: 'tool',
-                  name: '`HandlerScriptRun`',
-                  tool: 'HandlerScriptRun',
+                  name: '`HandlerScript` `run`',
+                  tool: 'HandlerScript',
+                  value: 'run',
                 },
                 {
                   kind: 'tool',
@@ -13698,8 +13657,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               needs: [
                 {
                   kind: 'tool',
-                  name: '`HandlerScriptRun`',
-                  tool: 'HandlerScriptRun',
+                  name: '`HandlerScript` `run`',
+                  tool: 'HandlerScript',
+                  value: 'run',
                 },
               ],
               unless: [
@@ -13781,8 +13741,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 },
                 {
                   kind: 'tool',
-                  name: '`HandlerScriptRun`',
-                  tool: 'HandlerScriptRun',
+                  name: '`HandlerScript` `run`',
+                  tool: 'HandlerScript',
+                  value: 'run',
                 },
               ],
               see: [
@@ -14645,8 +14606,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           requires: [
             {
               kind: 'tool',
-              name: '`HandlerScriptRun`',
-              tool: 'HandlerScriptRun',
+              name: '`HandlerScript` `run`',
+              tool: 'HandlerScript',
+              value: 'run',
             },
             { kind: 'codeRuns' },
           ],
@@ -14663,8 +14625,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
                 {
                   kind: 'tool',
-                  name: '`HandlerScriptRun`',
-                  tool: 'HandlerScriptRun',
+                  name: '`HandlerScript` `run`',
+                  tool: 'HandlerScript',
+                  value: 'run',
                 },
               ],
               callable: true,
@@ -14682,8 +14645,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               see: [
                 {
                   kind: 'tool',
-                  name: '`HandlerScriptRun`',
-                  tool: 'HandlerScriptRun',
+                  name: '`HandlerScript` `run`',
+                  tool: 'HandlerScript',
+                  value: 'run',
                 },
               ],
             },
@@ -14716,13 +14680,15 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               see: [
                 {
                   kind: 'tool',
-                  name: '`HandlerScriptGet`',
-                  tool: 'HandlerScriptGet',
+                  name: '`HandlerScript` `get`',
+                  tool: 'HandlerScript',
+                  value: 'get',
                 },
                 {
                   kind: 'tool',
-                  name: '`HandlerScriptStop`',
-                  tool: 'HandlerScriptStop',
+                  name: '`HandlerScript` `stop`',
+                  tool: 'HandlerScript',
+                  value: 'stop',
                 },
                 { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
               ],
@@ -14733,8 +14699,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               see: [
                 {
                   kind: 'tool',
-                  name: '`HandlerScriptRun`',
-                  tool: 'HandlerScriptRun',
+                  name: '`HandlerScript` `run`',
+                  tool: 'HandlerScript',
+                  value: 'run',
                 },
               ],
               callable: true,
@@ -14744,8 +14711,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               needs: [
                 {
                   kind: 'tool',
-                  name: '`HandlerScriptRun`',
-                  tool: 'HandlerScriptRun',
+                  name: '`HandlerScript` `run`',
+                  tool: 'HandlerScript',
+                  value: 'run',
                 },
                 { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
                 {

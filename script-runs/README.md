@@ -2,8 +2,8 @@
 
 The **script runs** of the MCP ABAP ADT server: a model's JavaScript program, run in a child
 process of its own over QuickJS, calling the tools of the session that started it
-(`RunScript`, `GetScriptRun`, `StopScript`; compact `HandlerScriptRun`, `HandlerScriptGet`,
-`HandlerScriptStop`). This package holds the runner, its launch under Node's permission model and
+(`RunScript`, `GetScriptRun`, `StopScript`; compact `HandlerScript`'s `run`, `get`,
+`stop`). This package holds the runner, its launch under Node's permission model and
 the in-memory store of runs; the contracts and the tools are
 [`@mcp-abap-adt/lib`](https://www.npmjs.com/package/@mcp-abap-adt/lib)'s. The server launchers
 depend on it; an application embedding lib installs it only to offer scripts.

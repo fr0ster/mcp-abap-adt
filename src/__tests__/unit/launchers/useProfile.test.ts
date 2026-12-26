@@ -325,8 +325,7 @@ const READS_SCRIPT_VIEW = new Set([
   'ReadGuide',
   'RunScript',
   'RunScripts',
-  'HandlerScriptRun',
-  'HandlerScriptRuns',
+  'HandlerScript',
 ]);
 
 /**
@@ -752,8 +751,7 @@ const SWITCHABLE_ROUTES = [
   'mcp.call',
   'RunScript',
   'RunScripts',
-  'HandlerScriptRun',
-  'HandlerScriptRuns',
+  'HandlerScript',
   'FindTool',
 ];
 
@@ -1955,8 +1953,8 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
         // the script route only where the switched profile serves a run tool.
         const runTool = switchedNames.includes('RunScript')
           ? 'RunScript'
-          : switchedNames.includes('HandlerScriptRun')
-            ? 'HandlerScriptRun'
+          : switchedNames.includes('HandlerScript')
+            ? 'HandlerScript'
             : undefined;
         assert.equal(
           answer.if_not_offered,

@@ -209,7 +209,7 @@ export const USE_PROFILE_NAME_WORDS = 'The tool profile to switch to.';
  * served, and whether `FindTool` is.
  */
 export interface SwitchRoutes {
-  /** The model's run tool (`RunScript`, compact `HandlerScriptRun`); `undefined`: none served. */
+  /** The model's run tool (`RunScript`, compact `HandlerScript` `run`); `undefined`: none served. */
   readonly runTool: string | undefined;
   /** Whether the model is served `FindTool`, which follows the switch. */
   readonly findTool: boolean;

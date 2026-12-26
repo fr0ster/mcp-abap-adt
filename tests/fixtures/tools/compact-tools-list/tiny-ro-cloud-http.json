@@ -1,9 +1,6 @@
 {
  "tools": [
-  "HandlerScriptRun",
-  "HandlerScriptRuns",
-  "HandlerScriptStop",
-  "HandlerScriptGet",
+  "HandlerScript",
   "HandlerSession",
   "ReadResource",
   "WriteResource",
@@ -17,25 +14,10 @@
   "UseProfile"
  ],
  "digests": {
-  "HandlerScriptRun": {
-   "description": "aabe6d586876cfca65586dcd4238ab8cd5bf1f0ce50127dcb895136f805b0665",
-   "inputSchema": "c411458afd1b719d8dccf3fb4a9115632193907d15e0cb595388754f1cdd3a6e",
+  "HandlerScript": {
+   "description": "7fbc5602f5d43dca8f9ef2d44f96731739d5dbc19eafae53cb64939907601614",
+   "inputSchema": "8e6d3bfb588fa352f0c6806163ce2e524152871fe76b3b0f5dc207d0eaf60eff",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerScriptRuns": {
-   "description": "6ee0bc6334fd1ab18262639709df78e1dc48b2fc01006d818a173a84aaa44109",
-   "inputSchema": "bb7bed75ea7845b393b68a493c67216f8f6ca6560f84f043fdf219b2885ef165",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerScriptStop": {
-   "description": "66d83b0358ceedefced99beb802381966816d8a9f35ccdeabe83d94aef358eec",
-   "inputSchema": "7f81ae33279436ef06f8ffd9c193b28bd58cdca289d4b4f1210619ba91c9c8bd",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerScriptGet": {
-   "description": "cef160f102c680639d98e09c80d4a1c1ba8a5f0004b56525da303a361c7435a2",
-   "inputSchema": "b3dbecdeac7b48ed093a4ac9597cc98293b848c3517ea7545331453a398feb14",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerSession": {
    "description": "e0264203b586646772e0e720b8a521e1dab10647b7219ccee540a0ee51f8d975",

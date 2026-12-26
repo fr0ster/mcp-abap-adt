@@ -223,6 +223,22 @@ function without(text: string, paragraph: string): string {
   return text.slice(0, at) + text.slice(at + paragraph.length);
 }
 
+/**
+ * A run step's arguments for the script `uri` with `args` through `run`:
+ * `RunScript`'s own, or compact's `HandlerScript` `run` with a list of one.
+ */
+function runArguments(run: string, uri: string, args: unknown) {
+  return run === 'HandlerScript'
+    ? [
+        ['action', { from: 'user', value: 'run' }],
+        ['runs', { from: 'user', value: [{ script_uri: uri, args }] }],
+      ]
+    : [
+        ['script_uri', { from: 'user', value: uri }],
+        ['args', { from: 'user', value: args }],
+      ];
+}
+
 describe('the prompt catalog', () => {
   it('the table is the guides’', async () => {
     const library = scriptLibraryProvider();
@@ -327,7 +343,7 @@ describe('the prompt catalog', () => {
     const uri = 'mcp-abap://library/analysis/write-specification.js';
     for (const [set, run] of [
       [fullToolSet, 'RunScript'],
-      [compactSet, 'HandlerScriptRun'],
+      [compactSet, 'HandlerScript'],
       [tinyToolSet, 'RunScript'],
     ] as const) {
       // At depth 1 the composing script it runs could run nothing below it.
@@ -357,10 +373,10 @@ describe('the prompt catalog', () => {
       const [step, ...more] = instruction.steps;
       assert.deepEqual(more, []);
       assert.equal(step?.tool, run);
-      assert.deepEqual(step?.arguments, [
-        ['script_uri', { from: 'user', value: uri }],
-        ['args', { from: 'user', value: { packages: ['ZPACKAGE'] } }],
-      ]);
+      assert.deepEqual(
+        step?.arguments,
+        runArguments(run, uri, { packages: ['ZPACKAGE'] }),
+      );
       const text = renderInstruction(instruction);
       assert.ok(text.includes(`library script ${uri}`), text);
       assert.ok(text.includes('Write the specification from the answer'), text);
@@ -406,7 +422,7 @@ describe('the prompt catalog', () => {
   it('a scripts prompt launches one run: the run tool, its script, lib’s paragraphs', async () => {
     for (const [set, run] of [
       [fullToolSet, 'RunScript'],
-      [compactSet, 'HandlerScriptRun'],
+      [compactSet, 'HandlerScript'],
     ] as const) {
       const prompt = promptNamed(
         promptsOf(await viewOf(set)),
@@ -420,22 +436,14 @@ describe('the prompt catalog', () => {
         assert.equal(instruction.steps.length, 1);
         const [step] = instruction.steps;
         assert.equal(step?.tool, run);
-        assert.deepEqual(step?.arguments, [
-          [
-            'script_uri',
-            {
-              from: 'user',
-              value: 'mcp-abap://library/analysis/explain-development.js',
-            },
-          ],
-          [
-            'args',
-            {
-              from: 'user',
-              value: { root: { type: 'PROG', name: 'ZREPORT' } },
-            },
-          ],
-        ]);
+        assert.deepEqual(
+          step?.arguments,
+          runArguments(
+            run,
+            'mcp-abap://library/analysis/explain-development.js',
+            { root: { type: 'PROG', name: 'ZREPORT' } },
+          ),
+        );
         // lib's launch paragraph, the excerpt after the run (decision
         // 7), then lib's read and explain paragraphs.
         assert.deepEqual(instruction.notes, [
@@ -497,7 +505,7 @@ describe('the prompt catalog', () => {
         );
       }
       // Library off, or the run tool denied: none of the scripts prompts.
-      const run = set === fullToolSet ? 'RunScript' : 'HandlerScriptRun';
+      const run = set === fullToolSet ? 'RunScript' : 'HandlerScript';
       for (const names of [
         await namesOf(set, {}, false),
         await namesOf(set, { denied: [run] }),
@@ -565,7 +573,7 @@ describe('the prompt catalog', () => {
     }
     for (const [set, run] of [
       [fullToolSet, 'RunScript'],
-      [compactSet, 'HandlerScriptRun'],
+      [compactSet, 'HandlerScript'],
       [tinyToolSet, 'RunScript'],
     ] as const) {
       const prompts = promptsOf(await viewOf(set, ROUTES_RUN)).filter(
@@ -857,7 +865,7 @@ describe('the scripts prompt of the model’s own scripts (support/script-genera
   it('shows the page’s steps with the run, store and resource tools, client first, and lib’s script-run paragraph for that client', async () => {
     for (const [set, run, get] of [
       [fullToolSet, 'RunScript', 'GetScriptRun'],
-      [compactSet, 'HandlerScriptRun', 'HandlerScriptGet'],
+      [compactSet, 'HandlerScript', 'HandlerScript'],
       [tinyToolSet, 'RunScript', 'GetScriptRun'],
     ] as const) {
       const prompt = promptNamed(promptsOf(await viewOf(set)), OWN_SCRIPTS);
@@ -898,7 +906,7 @@ describe('the scripts prompt of the model’s own scripts (support/script-genera
   it('is gone where no script runs: the run tool denied', async () => {
     for (const [set, run] of [
       [fullToolSet, 'RunScript'],
-      [compactSet, 'HandlerScriptRun'],
+      [compactSet, 'HandlerScript'],
     ] as const) {
       assert.ok(!(await namesOf(set, { denied: [run] })).includes(OWN_SCRIPTS));
       assert.ok((await namesOf(set)).includes(OWN_SCRIPTS));

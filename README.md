@@ -307,7 +307,7 @@ preview, the dump feed, profiler traces, … — `tools/long-handlers.json`) run
 of their own. Since 26.5.15 a call **without** `background` answers the result in the call,
 however long the read takes (from 24.0.0 to 26.5.14 it answered a `run_handle`). `background:
 true` answers a `run_handle` at once, and the result is read with `GetBackgroundRun` (compact
-`HandlerBackgroundRunGet`). `DiscardBackgroundRun` (compact `HandlerBackgroundRunDiscard`) on a
+`HandlerScript` `run_get`). `DiscardBackgroundRun` (compact `HandlerScript` `run_discard`) on a
 running read cancels it: its session is logged off, and nothing was changed. No tool takes a
 `timeout`: a read ends when SAP answers or when you cancel it. Once Get answers a finished or cancelled read, that read is gone: a Get response lost on the way cannot be recovered, `ListBackgroundRuns` no longer shows it, and the read must be started again. Every binary serves the background-run tools. A server without background runs (an embedder without a store) lists a long tool without
 `background` and answers its read in the call.
@@ -316,13 +316,13 @@ See [MIGRATION-24.0](docs/MIGRATION-24.0.md#callers-of-the-long-tools-background
 ### Script runs
 
 New in 26.2.0: the model writes a JavaScript program and hands it to `RunScript` (compact
-`HandlerScriptRun`); the server runs it in a process of its own, and the program calls the
+`HandlerScript` `run`); the server runs it in a process of its own, and the program calls the
 session's tools by name — `await mcp.call('GetWhereUsed', { object_type: 'CLAS', object_name:
 'ZCL_X' })` resolves to the tool's result — and returns what it found. Loops and the processing of
 answers move out of the conversation: walking a transport and collecting every object's
 where-used edges is one script. By default the call answers once the run ended, with its state,
 result and `console.log` lines; with `wait: false` it answers a handle at once, `GetScriptRun`
-(`HandlerScriptGet`) reads the run, and `StopScript` (`HandlerScriptStop`) stops it or discards
+(`HandlerScript` `get`) reads the run, and `StopScript` (`HandlerScript` `stop`) stops it or discards
 it once ended. A script goes through the model's admission, tool policy and
 access lists, in a view of its own (script-only actions and a profile leave tools to scripts
 that the model does not see), and never calls the session-bound, batch, debugger-batch or

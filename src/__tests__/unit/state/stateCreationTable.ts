@@ -54,8 +54,7 @@ export const STATE_CREATING: Readonly<Record<string, StateCreation>> = {
   // Runs.
   RunScript: true,
   RunScripts: true,
-  HandlerScriptRun: true,
-  HandlerScriptRuns: true,
+  HandlerScript: { argument: 'action', values: ['run'] },
 };
 
 /**
@@ -111,14 +110,9 @@ export const CREATES_NONE: Readonly<Record<string, string>> = {
   // Runs, after their start.
   StopScript: 'stops a run started before',
   GetScriptRun: 'reads a run started before',
-  HandlerScriptStop: 'stops a run started before',
-  HandlerScriptGet: 'reads a run started before',
   GetBackgroundRun: 'reads a run started before',
   ListBackgroundRuns: 'lists the runs',
   DiscardBackgroundRun: 'discards a run started before',
-  HandlerBackgroundRunGet: 'reads a run started before',
-  HandlerBackgroundRunList: 'lists the runs',
-  HandlerBackgroundRunDiscard: 'discards a run started before',
   // Resources, read, listed or discarded.
   ReadResource: 'reads a resource written before',
   ListResources: 'lists the resources written before',

@@ -26,6 +26,7 @@ import {
   type SetName,
 } from './parallelFixture';
 import { runScript } from './quickjsRun';
+import { isRunTool, runAnswerOf, runItemOf } from './runTool';
 
 const LIBRARY = 'mcp-abap://library/analysis/';
 
@@ -79,8 +80,7 @@ function itemsOf(given: JsonObject, lists: readonly string[]): number {
   );
 }
 
-const isRun = (name: string): boolean =>
-  name === 'RunScript' || name === 'HandlerScriptRun';
+const isRun = isRunTool;
 
 /**
  * The fixture server that runs the library scripts a composing script asks
@@ -111,20 +111,17 @@ class GraphServer extends FixtureServer {
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
     const given = objectOf(args);
     if (isRun(name)) {
-      const script = String(given.script_uri).slice(
+      const item = runItemOf(name, args);
+      const script = String(item.script_uri).slice(
         LIBRARY.length,
         -'.js'.length,
       );
       const result = await runScript(
         codeOf(this.set, script),
-        objectOf(given.args),
+        objectOf(item.args),
         this,
       );
-      return {
-        content: [
-          { type: 'text', text: JSON.stringify({ state: 'finished', result }) },
-        ],
-      };
+      return runAnswerOf(name, { state: 'finished', result });
     }
     if (this.down && name === 'WriteResource' && overBound(given)) {
       return {

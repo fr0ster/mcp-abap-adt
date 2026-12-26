@@ -127,7 +127,7 @@
  *   ]
  * }
  * @purpose Collects in one run the facts a specification of an object, packages or a transport is written from.
- * @calls HandlerScriptRun
+ * @calls HandlerScript run
  * @calls WriteResource
  * @runs analysis/explain-development
  * @runs analysis/code-facts
@@ -140,7 +140,7 @@
 /** The analysis library: the scripts this one runs, and those its answer names. */
 const LIBRARY = 'mcp-abap://library/analysis/';
 /** The tool that runs a script of this set. */
-const RUN_TOOL = 'HandlerScriptRun';
+const RUN_TOOL = 'HandlerScript';
 
 function textOf(answer) {
   return answer.content
@@ -163,12 +163,12 @@ let system;
  */
 async function run(name, input) {
   const script = `${LIBRARY}${name}.js`;
-  const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input }, { session: 0 });
+  const answer = await mcp.call(RUN_TOOL, { action: 'run', runs: [{ script_uri: script, args: input }] }, { session: 0 });
   if (answer.isError) {
     failed.push({ script, args: input, state: 'refused', error: { message: textOf(answer) } });
     return undefined;
   }
-  const ran = JSON.parse(textOf(answer));
+  const [ran] = JSON.parse(textOf(answer)).runs;
   if (ran.state !== 'finished') {
     failed.push({
       script,

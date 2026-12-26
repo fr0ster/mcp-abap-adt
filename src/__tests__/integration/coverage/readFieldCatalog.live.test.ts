@@ -2,7 +2,7 @@
  * `workaround/read-field-catalog.js`, live, on premise: each case starts the
  * stdio binary from the build (`npm run build` first) through the live
  * harness's guarded launch (`launchStdio`, the data tools on) and runs the
- * script with `RunScript` (compact `HandlerScriptRun`) on two objects of an
+ * script with `RunScript` (compact `HandlerScript` `run`) on two objects of an
  * on-premise system, one run each:
  *
  * - `FAGL_FC_DOCUMENTS`, an active structure with a substructure
@@ -76,7 +76,12 @@ import {
   testConnectionLogOn,
 } from '../helpers/testers/hardMode';
 import { member } from './ownObjects';
-import { rfcConfText, scriptDestinationArgs } from './workaroundScripts';
+import {
+  oneRun,
+  rfcConfText,
+  scriptCall,
+  scriptDestinationArgs,
+} from './workaroundScripts';
 
 const SCRIPT_URI = 'mcp-abap://library/workaround/read-field-catalog.js';
 const STRUCTURE = 'FAGL_FC_DOCUMENTS';
@@ -187,15 +192,13 @@ async function ran(
   object: string,
 ): Promise<Ran> {
   const wireBefore = wireLines(server);
-  const tool = set === 'compact' ? 'HandlerScriptRun' : 'RunScript';
-  const run: unknown = JSON.parse(
-    textOf(
-      `${tool} ${object}`,
-      await server.call(tool, {
-        script_uri: SCRIPT_URI,
-        args: { objects: [object] },
-      }),
-    ),
+  const [tool, runArgs] = scriptCall(set === 'compact' ? 'compact' : 'core', {
+    script_uri: SCRIPT_URI,
+    args: { objects: [object] },
+  });
+  const run: unknown = oneRun(
+    set === 'compact' ? 'compact' : 'core',
+    JSON.parse(textOf(`${tool} ${object}`, await server.call(tool, runArgs))),
   );
   assertEquals(
     { state: member(run, 'state'), error: member(run, 'error') },

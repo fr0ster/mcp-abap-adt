@@ -2,7 +2,7 @@
  * `HandlerSystem`'s background runs, read as the live cases read them: a
  * call with `background: true` starts a run on a session of its own and
  * answers its `run_handle` at once; the run's answer is read once with
- * `HandlerBackgroundRunGet`, after the in-process server's store has kept
+ * `HandlerScript` `run_get`, after the in-process server's store has kept
  * it (`backgroundRunsEnded`: waited for on the store, never polled).
  *
  * Use it inside a `throughServer` describe: the server dispatches the long
@@ -39,13 +39,14 @@ export function startedRun(answer: LiveAnswer): string {
 
 /**
  * The run `handle`'s answer, once it ended: read with
- * `HandlerBackgroundRunGet`, its header `finished` and `HandlerSystem`'s,
+ * `HandlerScript` `run_get`, its header `finished` and `HandlerSystem`'s,
  * then the action's answer as it answered it; a second read answers "not
  * available" (a finished run is answered once).
  */
 export async function finishedRun(handle: string): Promise<LiveAnswer> {
   await backgroundRunsEnded();
-  const read = await livePrepare('HandlerBackgroundRunGet', {
+  const read = await livePrepare('HandlerScript', {
+    action: 'run_get',
     run_handle: handle,
   });
   const header = itemOf(read, 0);
@@ -53,7 +54,8 @@ export async function finishedRun(handle: string): Promise<LiveAnswer> {
   assert.equal(member(header, 'run_handle'), handle);
   assert.equal(member(header, 'tool'), 'HandlerSystem');
   const content = read.content.slice(1);
-  const again = await livePrepare('HandlerBackgroundRunGet', {
+  const again = await livePrepare('HandlerScript', {
+    action: 'run_get',
     run_handle: handle,
   });
   assert.equal(again.isError, true);

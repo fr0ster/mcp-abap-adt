@@ -23,6 +23,8 @@
 
 import { launcherResourceProviders } from '../../../server-runtime/src/resourceProviders';
 import { isBackgroundRunTool } from '../../lib/backgroundRuns/tools';
+import { servedScriptActions } from '../../lib/compact/scriptRuns/group';
+import { HANDLER_SCRIPT } from '../../lib/compact/scriptRuns/handleHandlerScript';
 import type { ToolDefinition } from '../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../lib/handlers/registry/expositionRegistry';
 import { listedTool } from '../../lib/listedTool';
@@ -69,11 +71,20 @@ export function registryListing(): readonly RegistryTool[] {
       const model: ViewTool[] = [];
       const script: ViewTool[] = [];
       for (const group of groups) {
-        for (const { toolDefinition } of group.getHandlers()) {
+        for (const given of group.getHandlers()) {
+          // Compact's HandlerScript by the actions the owners serve.
+          const served = servedScriptActions(given, {
+            scriptRuns: toolSet.scriptRuns === true,
+            backgroundRuns: toolSet.backgroundRuns === true,
+          });
+          if (served === undefined) continue;
+          const { toolDefinition } = served;
           const name = toolDefinition.name;
           if (names.has(name)) continue;
-          if (isBackgroundRunTool(name) && !toolSet.backgroundRuns) continue;
-          if (isScriptRunTool(name) && !toolSet.scriptRuns) continue;
+          const byName = name !== HANDLER_SCRIPT;
+          if (byName && isBackgroundRunTool(name) && !toolSet.backgroundRuns)
+            continue;
+          if (byName && isScriptRunTool(name) && !toolSet.scriptRuns) continue;
           const listed = listedTool(toolDefinition, systemType);
           if (!listed.listed) continue;
           names.add(name);

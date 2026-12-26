@@ -158,7 +158,7 @@ export interface InstructionProfile {
  * profile it starts with.
  */
 export interface InstructionScope {
-  /** The model's run tool (`RunScript`, compact `HandlerScriptRun`) is served. */
+  /** The model's run tool (`RunScript`, compact `HandlerScript` `run`) is served. */
   readonly scriptRuns: boolean;
   /** The profile of the start; absent: every tool is served. */
   readonly profile?: InstructionProfile | undefined;

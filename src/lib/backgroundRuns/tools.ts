@@ -28,19 +28,13 @@ export const BACKGROUND_TOOLS: Readonly<
     get: 'GetBackgroundRun',
     discard: 'DiscardBackgroundRun',
   },
-  HandlerProfileRun: {
-    get: 'HandlerBackgroundRunGet',
-    discard: 'HandlerBackgroundRunDiscard',
-  },
+  HandlerProfileRun: { get: 'HandlerScript', discard: 'HandlerScript' },
   // On premise, SAP's link, pull and push are synchronous imports and
   // commits (spec §4.6): their on-premise schemas alone declare it.
   LinkAbapGitRepo: { get: 'GetBackgroundRun', discard: 'DiscardBackgroundRun' },
   PullAbapGitRepo: { get: 'GetBackgroundRun', discard: 'DiscardBackgroundRun' },
   PushAbapGitRepo: { get: 'GetBackgroundRun', discard: 'DiscardBackgroundRun' },
-  HandlerAbapGit: {
-    get: 'HandlerBackgroundRunGet',
-    discard: 'HandlerBackgroundRunDiscard',
-  },
+  HandlerAbapGit: { get: 'HandlerScript', discard: 'HandlerScript' },
 };
 
 /**
@@ -69,19 +63,22 @@ const FULL_RUN_TOOLS = {
   discard: 'DiscardBackgroundRun',
 } as const;
 
+/** Compact's: `HandlerScript`, by its actions `run_get` and `run_discard`. */
 const COMPACT_RUN_TOOLS = {
-  get: 'HandlerBackgroundRunGet',
-  discard: 'HandlerBackgroundRunDiscard',
+  get: 'HandlerScript',
+  discard: 'HandlerScript',
 } as const;
 
-/** The tools that read, list and end background runs, full and compact. */
+/**
+ * The tools that read, list and end background runs, full and compact
+ * (`HandlerScript`, by its actions `run_get`, `run_list` and `run_discard`;
+ * the launcher serves its other actions beside, `servedScriptActions`).
+ */
 const BACKGROUND_RUN_TOOLS: ReadonlySet<string> = new Set([
   'GetBackgroundRun',
   'ListBackgroundRuns',
   'DiscardBackgroundRun',
-  'HandlerBackgroundRunGet',
-  'HandlerBackgroundRunList',
-  'HandlerBackgroundRunDiscard',
+  'HandlerScript',
 ]);
 
 /**
@@ -101,6 +98,20 @@ const COMPACT_LONG_READS: ReadonlySet<string> = new Set([
   'HandlerSystem',
   'HandlerRepository',
 ]);
+
+/**
+ * The words that name how a run of `tool` is read and discarded: the tools'
+ * names, compact's with their actions.
+ */
+export function runToolWordsOf(tool: string): {
+  readonly get: string;
+  readonly discard: string;
+} {
+  const names = runToolsOf(tool);
+  return names.get === COMPACT_RUN_TOOLS.get
+    ? { get: 'HandlerScript run_get', discard: 'HandlerScript run_discard' }
+    : names;
+}
 
 /** The tools that read and discard a run of `tool`: compact's for a compact tool. */
 export function runToolsOf(tool: string): {

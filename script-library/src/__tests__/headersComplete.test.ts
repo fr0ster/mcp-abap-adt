@@ -110,6 +110,13 @@ describe('the shipped scripts’ headers', () => {
             `${script.group}/${script.set}/${script.name}.js calls ${call.tool} ${call.value}`,
           );
         }
+        // The type it names beside an action, likewise.
+        if (call.type !== undefined) {
+          assert.ok(
+            offersValue(tool, call.type),
+            `${script.group}/${script.set}/${script.name}.js calls ${call.tool} ${call.value} ${call.type}`,
+          );
+        }
       }
       for (const tool of header.callsWhenServed) {
         assert.ok(

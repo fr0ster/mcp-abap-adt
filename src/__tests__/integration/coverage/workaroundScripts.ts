@@ -62,7 +62,7 @@ export interface ScriptServer {
 /** The tools of each binary the suites call. */
 const TOOLS: Readonly<Record<Binary, { run: string; sql: string }>> = {
   core: { run: 'RunScript', sql: 'GetSqlQuery' },
-  compact: { run: 'HandlerScriptRun', sql: 'HandlerGetData' },
+  compact: { run: 'HandlerScript', sql: 'HandlerGetData' },
 };
 
 /** Whether script runs can run here; else the case skips with the reason. */
@@ -307,18 +307,39 @@ export function scriptUri(name: string): string {
   return `mcp-abap://library/workaround/${name}.js`;
 }
 
+/**
+ * The call that runs one script on `binary`: `RunScript` with the item, or
+ * compact's `HandlerScript` `run` with a list of one.
+ */
+export function scriptCall(
+  binary: Binary,
+  item: Readonly<Record<string, unknown>>,
+): readonly [string, Record<string, unknown>] {
+  return binary === 'compact'
+    ? [TOOLS.compact.run, { action: 'run', runs: [item] }]
+    : [TOOLS.core.run, { ...item }];
+}
+
+/** The run document of one script's answer: compact's list of one, unwrapped. */
+export function oneRun(binary: Binary, answer: unknown): unknown {
+  if (binary !== 'compact') return answer;
+  const runs = member(answer, 'runs');
+  return Array.isArray(runs) ? runs[0] : answer;
+}
+
 /** A library script's run document, whatever its state. */
 export async function runOf(
   started: ScriptServer,
   name: string,
   args: Record<string, unknown>,
 ): Promise<unknown> {
-  return answered(
-    `${TOOLS[started.binary].run} ${name}`,
-    await call(started, TOOLS[started.binary].run, {
-      script_uri: scriptUri(name),
-      args,
-    }),
+  const [tool, runArgs] = scriptCall(started.binary, {
+    script_uri: scriptUri(name),
+    args,
+  });
+  return oneRun(
+    started.binary,
+    answered(`${tool} ${name}`, await call(started, tool, runArgs)),
   );
 }
 

@@ -94,9 +94,10 @@ allow-actions:
   - HandlerSystem.search_object
   - HandlerSystem.where_used
   - HandlerGet.CLASS
-  - HandlerScriptRun # with it HandlerScriptRuns
-  - HandlerScriptGet
-  - HandlerScriptStop
+  - HandlerScript.run
+  - HandlerScript.get
+  - HandlerScript.list
+  - HandlerScript.stop
   - FindGuide
   - ReadGuide
   - FindTool

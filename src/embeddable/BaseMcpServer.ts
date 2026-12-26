@@ -137,9 +137,18 @@ import {
   type CapabilityMap,
   UNKNOWN_CAPABILITIES,
 } from '../lib/capabilities/capabilityMap.js';
-import { CompactBackgroundRunHandlersGroup } from '../lib/compact/backgroundRuns/group.js';
 import { COMPACT_STATE_HANDLE_WORDS } from '../lib/compact/ownFields.js';
-import { CompactScriptRunHandlersGroup } from '../lib/compact/scriptRuns/group.js';
+import {
+  CompactScriptHandlersGroup,
+  servedScriptActions,
+} from '../lib/compact/scriptRuns/group.js';
+import {
+  BACKGROUND_RUN_ACTIONS,
+  HANDLER_SCRIPT,
+  SCRIPT_ACTIONS,
+  SCRIPT_RUN_ACTIONS,
+  type ScriptAction,
+} from '../lib/compact/scriptRuns/handleHandlerScript.js';
 import {
   namedByHintList,
   readOnlyHintAnnotations,
@@ -292,6 +301,7 @@ import {
   statedProfile,
 } from '../lib/resources/providers.js';
 import {
+  offersValue,
   type ProviderSetKind,
   type ProviderView,
   providerViewOf,
@@ -341,7 +351,8 @@ import type {
 import { temporaryObjectsServed } from '../lib/scriptRuns/temporaryObjects.js';
 import {
   isScriptRunTool,
-  startsScriptRun,
+  servesScriptRun,
+  servesScriptRuns,
   startsScriptRuns,
 } from '../lib/scriptRuns/tools.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
@@ -946,7 +957,7 @@ export abstract class BaseMcpServer extends McpServer {
 
   /**
    * Whether a client's cancellation reaches a call of the tools that run
-   * several scripts (`RunScripts`, `HandlerScriptRuns`): where the
+   * several scripts (`RunScripts`, `HandlerScript` `run`): where the
    * transport's close ends the session (stdio, an embedder's
    * connected transport), the SDK aborts a request's signal only for the
    * client's `notifications/cancelled`. Where the host connects a
@@ -1233,7 +1244,7 @@ export abstract class BaseMcpServer extends McpServer {
     startSelections?: StartSelections | undefined;
     /**
      * The family of the tool set this instance serves — the core names
-     * (`RunScript`) or the compact ones (`HandlerScriptRun`). Resolved once,
+     * (`RunScript`) or the compact ones (`HandlerScript` `run`). Resolved once,
      * here: what the `instructions` name (spec §5; sent at initialize and
      * fixed at construction, before any tool is registered) and the
      * family of the providers' view. A host that holds the registry before
@@ -3328,9 +3339,7 @@ export abstract class BaseMcpServer extends McpServer {
     // Get handler groups from registry
     if (isCompositeRegistry(handlersRegistry)) {
       const registered = handlersRegistry.getHandlerGroups();
-      const inferred = this.withScriptRunTools(
-        this.withBackgroundRunTools(registered),
-      ).slice(registered.length);
+      const inferred = this.withRunTools(registered).slice(registered.length);
       inferred.push(...this.resourceGroups());
       this.registeredAccess = {
         may: handlersRegistry.accessMay(),
@@ -3408,7 +3417,7 @@ export abstract class BaseMcpServer extends McpServer {
   /**
    * The scripts `FindScript` lists, and the section naming it on the model's
    * run tools (`RunScript`, `RunScripts`,
-   * compact `HandlerScriptRun`, `HandlerScriptRuns`), once the other tools
+   * compact `HandlerScript` `run`, `HandlerScript` `run`), once the other tools
    * are registered and the view can be built: the scripts the providers
    * serve in that view (`scriptInterfaces`), generated from their typed
    * headers (`librarySection`) — the tool list is what a model always
@@ -3944,9 +3953,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.registeredFrom = profile;
     this.builtProviderView = undefined;
     const registered = [...profile.groups];
-    const inferred = this.withScriptRunTools(
-      this.withBackgroundRunTools(registered),
-    ).slice(registered.length);
+    const inferred = this.withRunTools(registered).slice(registered.length);
     inferred.push(...this.resourceGroups());
     this.registerSiteGroups(
       [...registered, ...profile.filterImplicit(inferred)],
@@ -3964,15 +3971,23 @@ export abstract class BaseMcpServer extends McpServer {
     this.registerSwitchEntries(profiles);
   }
 
+  /** Whether the model's tool `name` as registered starts a script run (compact's HandlerScript where it serves `run`). */
+  private servesRun(name: string): boolean {
+    const tool = this.modelViewTools.get(name);
+    return (
+      tool !== undefined &&
+      servesScriptRun(name, (action) => offersValue(tool, action))
+    );
+  }
+
   /** The routes the switch's words may name: the model's run tool and FindTool, where served now. */
   private switchRoutes(): SwitchRoutes {
     const names = [...this.modelToolsRegistered.keys()];
     return {
       // The one-script run tool where served, else one that runs several.
       runTool:
-        names.find(
-          (name) => startsScriptRun(name) && !startsScriptRuns(name),
-        ) ?? names.find((name) => startsScriptRun(name)),
+        names.find((name) => this.servesRun(name) && !startsScriptRuns(name)) ??
+        names.find((name) => this.servesRun(name)),
       findTool: names.includes(FIND_TOOL),
       // Streamable HTTP: the long session's switch, the client's list kept.
       longSession: this.stateHandleArgument,
@@ -4439,9 +4454,11 @@ export abstract class BaseMcpServer extends McpServer {
         // the scripts it waits for; a `wait: false` start is never
         // joined —, and only where it is the client's cancellation
         // (`clientCancelReachesCall`): every other call runs to its end.
-        const joinsCancel =
-          this.clientCancelReachesCall && startsScriptRun(toolName);
-        const joinsLongSessionCancel = startsScriptRun(toolName);
+        const startsRun = servesScriptRun(toolName, (action) =>
+          offersValue(viewTool, action),
+        );
+        const joinsCancel = this.clientCancelReachesCall && startsRun;
+        const joinsLongSessionCancel = startsRun;
         const wrappedHandler = (
           args: ToolArgs,
           extra: {
@@ -4450,8 +4467,11 @@ export abstract class BaseMcpServer extends McpServer {
           },
         ) => {
           // A `wait: false` start waits for no run: nothing of its
-          // call's cancellation reaches the start.
-          const waits = startsScriptRuns(toolName) || args.wait !== false;
+          // call's cancellation reaches the start. Compact's HandlerScript
+          // runs several programs and has `wait` too.
+          const waits =
+            args.wait !== false ||
+            (startsScriptRuns(toolName) && toolName !== HANDLER_SCRIPT);
           if (joinsCancel && waits) {
             return executeValidated(
               this.callSite(),
@@ -4554,7 +4574,7 @@ export abstract class BaseMcpServer extends McpServer {
           outputSchema,
           search: listed.search,
         });
-        if (startsScriptRun(toolName)) {
+        if (this.servesRun(toolName)) {
           this.runToolsRegistered.set(toolName, registered);
         }
       }
@@ -4627,7 +4647,7 @@ export abstract class BaseMcpServer extends McpServer {
    * registration and the script's map both build theirs here.
    */
   private siteToolOf(
-    entry: HandlerEntry,
+    given: HandlerEntry,
     environment: SapEnvironment | undefined,
     flags: SiteFlags,
   ):
@@ -4649,13 +4669,26 @@ export abstract class BaseMcpServer extends McpServer {
     // states none) nothing is filtered — every tool of the set is
     // listed as it is, and a call that would reach a system is refused
     // `system_type_required` before anything is sent.
+    // Compact's HandlerScript serves the actions of the owners there are.
+    const entry = servedScriptActions(given, {
+      scriptRuns: this.scriptRunOwner !== undefined,
+      backgroundRuns: this.backgroundRuns !== undefined,
+    });
+    if (entry === undefined) return undefined;
     const name = entry.toolDefinition.name;
-    if (this.backgroundRuns === undefined && isBackgroundRunTool(name)) {
+    // HandlerScript is decided above, by its actions: whatever it keeps
+    // has its owner.
+    const byName = name !== HANDLER_SCRIPT;
+    if (
+      byName &&
+      this.backgroundRuns === undefined &&
+      isBackgroundRunTool(name)
+    ) {
       return undefined;
     }
     // The script-run tools likewise, only where the host gave an
     // owner of script runs.
-    if (this.scriptRunOwner === undefined && isScriptRunTool(name)) {
+    if (byName && this.scriptRunOwner === undefined && isScriptRunTool(name)) {
       return undefined;
     }
     const inThisView =
@@ -4674,15 +4707,19 @@ export abstract class BaseMcpServer extends McpServer {
     // The program's tool calls in flight at once: this server's
     // owner's bound, stated where the run is started; and where several
     // scripts run in one call, its bound of the call's scripts at once.
+    const actions = schemaFields(entry.toolDefinition.inputSchema).values(
+      'action',
+    );
+    const offers = (action: string) => actions.includes(action);
     const withCalls =
-      this.scriptRunOwner !== undefined && startsScriptRun(name)
+      this.scriptRunOwner !== undefined && servesScriptRun(name, offers)
         ? withParallelCallsNote(
             longDefinition,
             this.scriptRunOwner.parallelCalls,
           )
         : longDefinition;
     const definition =
-      this.scriptRunOwner !== undefined && startsScriptRuns(name)
+      this.scriptRunOwner !== undefined && servesScriptRuns(name, offers)
         ? withScriptRunsParallelNote(
             withCalls,
             this.scriptRunOwner.scriptRunsParallel,
@@ -4819,15 +4856,20 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * The registry's groups, and — on an instance that holds a strategy — the
-   * background-run tools beside every listed long tool they carry (the
-   * owner, D24: a set with a long tool serves the tools that read, list and
-   * end its runs): the full ones beside a full long tool, compact's beside
-   * a compact one, each when the registry does not already carry them.
-   * Without a strategy nothing is added (and none is listed).
+   * The registry's groups, and beside them what the instance's owners serve
+   * that the registry does not carry. On an instance that holds a
+   * background-run strategy: the tools that read, list and end the runs of
+   * every listed long tool (the owner, D24) — the full ones beside a full
+   * long tool, compact's `HandlerScript` background actions beside a compact
+   * one. On an instance given an owner of script runs whose registry carries
+   * none: the script-run tools the host stated (`scriptRunTools`), in the
+   * stated scope — nothing is inferred from the registry's names; with a
+   * strategy (`scriptRunStrategy`) nothing is added. Compact's two decisions
+   * make one `HandlerScript`, with the actions of both. Each is judged on the
+   * registry alone; a group already present (narrowed, even to no tools) is
+   * not added again.
    */
-  private withBackgroundRunTools(groups: IHandlerGroup[]): IHandlerGroup[] {
-    if (this.backgroundRuns === undefined) return groups;
+  private withRunTools(groups: IHandlerGroup[]): IHandlerGroup[] {
     const names = new Set(
       groups.flatMap((group) =>
         group
@@ -4835,59 +4877,47 @@ export abstract class BaseMcpServer extends McpServer {
           .map((entry: HandlerEntry) => entry.toolDefinition.name),
       ),
     );
-    const readers = new Set(
-      [...names].filter(isLongTool).map((name) => runToolsOf(name).get),
-    );
     const added: IHandlerGroup[] = [];
-    if (readers.has('GetBackgroundRun') && !names.has('GetBackgroundRun')) {
-      added.push(new BackgroundRunHandlersGroup(noConnectionContext()));
+    const compact: ScriptAction[] = [];
+    if (this.backgroundRuns !== undefined) {
+      const readers = new Set(
+        [...names].filter(isLongTool).map((name) => runToolsOf(name).get),
+      );
+      if (readers.has('GetBackgroundRun') && !names.has('GetBackgroundRun')) {
+        added.push(new BackgroundRunHandlersGroup(noConnectionContext()));
+      }
+      if (readers.has(HANDLER_SCRIPT) && !names.has(HANDLER_SCRIPT)) {
+        compact.push(...BACKGROUND_RUN_ACTIONS);
+      }
     }
-    if (
-      readers.has('HandlerBackgroundRunGet') &&
-      !names.has('HandlerBackgroundRunGet')
-    ) {
-      added.push(new CompactBackgroundRunHandlersGroup(noConnectionContext()));
+    const stated = this.scriptRunTools;
+    const carried = [...names].some((name) => isScriptRunTool(name));
+    const scripts =
+      this.scriptRunOwner !== undefined &&
+      this.scriptRunStrategy === undefined &&
+      stated !== undefined &&
+      !carried
+        ? stated
+        : undefined;
+    if (scripts?.tools === 'full') {
+      added.push(
+        new ScriptRunHandlersGroup(noConnectionContext(), scripts.scope),
+      );
     }
-    // An existing group may have been narrowed, even to no tools.
+    if (scripts?.tools === 'compact') compact.push(...SCRIPT_RUN_ACTIONS);
+    if (compact.length > 0) {
+      added.push(
+        new CompactScriptHandlersGroup(
+          noConnectionContext(),
+          scripts?.scope ?? 'all',
+          SCRIPT_ACTIONS.filter((action) => compact.includes(action)),
+        ),
+      );
+    }
     const present = new Set(groups.map((group) => group.getName()));
     return [
       ...groups,
       ...added.filter((group) => !present.has(group.getName())),
-    ];
-  }
-
-  /**
-   * The registry's groups, and the script-run tools the host stated
-   * (`scriptRunTools`) beside them — on an instance given an owner of script
-   * runs whose registry carries none: the full or the compact ones, in the
-   * stated scope. Nothing is inferred from the registry's names: without a
-   * statement nothing is added; a registry that carries them (every shipped
-   * set) is served as it is. With a strategy (`scriptRunStrategy`, an
-   * exporter's registry's configuration) nothing is added: the registry's
-   * own decide — three denied there list none, no statement restores one.
-   */
-  private withScriptRunTools(groups: IHandlerGroup[]): IHandlerGroup[] {
-    const stated = this.scriptRunTools;
-    if (
-      this.scriptRunOwner === undefined ||
-      this.scriptRunStrategy !== undefined ||
-      stated === undefined
-    ) {
-      return groups;
-    }
-    const carried = groups.some((group) =>
-      group
-        .getHandlers()
-        .some((entry: HandlerEntry) =>
-          isScriptRunTool(entry.toolDefinition.name),
-        ),
-    );
-    if (carried) return groups;
-    return [
-      ...groups,
-      stated.tools === 'compact'
-        ? new CompactScriptRunHandlersGroup(noConnectionContext(), stated.scope)
-        : new ScriptRunHandlersGroup(noConnectionContext(), stated.scope),
     ];
   }
 
@@ -5091,8 +5121,10 @@ export abstract class BaseMcpServer extends McpServer {
     // model or for a script.
     const runs =
       owner !== undefined &&
-      ([...this.modelViewTools.keys()].some((name) => startsScriptRun(name)) ||
-        script.some((tool) => startsScriptRun(tool.name)))
+      ([...this.modelViewTools.keys()].some((name) => this.servesRun(name)) ||
+        script.some((tool) =>
+          servesScriptRun(tool.name, (action) => offersValue(tool, action)),
+        ))
         ? owner
         : undefined;
     const view = providerViewOf({

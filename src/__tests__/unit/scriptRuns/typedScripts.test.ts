@@ -1,6 +1,6 @@
 /**
  * A script's typed header on the server (`@script`, `@input`): `RunScript`
- * and `RunScripts` (compact `HandlerScriptRun`) check a run's `args`
+ * and `RunScripts` (compact `HandlerScript` `run`) check a run's `args`
  * against the script's `@input` before anything starts — a refusal names
  * each missing or invalid field and quotes the input the script takes —,
  * and `WriteScript` keeps a typed script with its interface on one line as
@@ -212,12 +212,12 @@ describe('a typed script on the server', () => {
     }
   });
 
-  it('compact HandlerScriptRun checks the same', async () => {
+  it('compact HandlerScript run checks the same', async () => {
     const { s, client } = await server('compact');
     try {
-      const answer = await client.call('HandlerScriptRun', {
-        script: TYPED,
-        args: {},
+      const answer = await client.call('HandlerScript', {
+        action: 'run',
+        runs: [{ script: TYPED, args: {} }],
       });
       assert.equal(answer.payload.error, 'script_args_invalid');
       assert.equal(s.runner.children.length, 0);

@@ -14,11 +14,11 @@
 
 /** The background words of compact's long reads, before what each read adds. */
 const LONG_BACKGROUND =
-  'Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.';
+  'Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.';
 
 /** The background words of compact's runs. */
 const RUN_BACKGROUND =
-  'When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerBackgroundRunGet, and remove it with HandlerBackgroundRunDiscard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.';
+  'When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerScript run_get, and remove the background run with run_discard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.';
 
 /** A line target's words: a breakpoint's line and a step's target. */
 const LINE = {
@@ -821,28 +821,26 @@ export const FIELD_TEXTS = {
       },
     },
   },
-  HandlerScriptRun: {
+  HandlerScript: {
     ...SCRIPT,
-    wait: "Absent or true: the call waits and answers once the run ended, with the run as it ended (its state, result or error, calls and log); the client's per-tool time limit bounds that wait, and a call cut by it stops its run. false: the call answers as soon as the run started, with its handle; the run goes on, and its handle reads it.",
-  },
-  HandlerScriptRuns: {
-    ...SCRIPT,
-    runs: 'The programs to run, at least one, each with script or script_uri and args; the result lists their runs in this order.',
-  },
-  HandlerScriptStop: {
-    handle: 'The handle a script run was started with.',
-  },
-  HandlerScriptGet: {
-    handle:
-      "The handle a script run was started with; without it, this session's script runs are listed.",
+    runs: "The programs to run, at least one, each with script or script_uri and args; they run in parallel, in a script one after another; the answer gives their runs in this order under runs, one program's run in the same form.",
+    wait: "Absent or true: the call waits and answers once every run ended, each as it ended (its state, result or error, calls and log); the client's per-tool time limit bounds that wait, and a call cut by it stops its runs. false: the call answers as soon as the runs started, each with its handle; they go on, and each is read by its handle. Not in a script's own call.",
+    handle: 'The handle answered when the script started with wait false.',
+    run_handle:
+      'The run_handle a long call answered when it started in the background.',
+    action_words: {
+      run: 'run: runs the programs of runs',
+      stop: 'stop: stops one of the script runs by its handle, or discards one that ended',
+      get: 'get: reads one of the script runs by its handle',
+      list: "list: lists this session's script runs",
+      run_get: 'run_get: reads one of the background runs by its run_handle',
+      run_list: "run_list: lists this session's background runs",
+      run_discard:
+        'run_discard: discards one of the background runs by its run_handle',
+    },
+    action: 'The operation, required',
   },
 
-  HandlerBackgroundRunDiscard: {
-    run_handle: 'The run_handle a background run answered at its start.',
-  },
-  HandlerBackgroundRunGet: {
-    run_handle: 'The run_handle a background run answered at its start.',
-  },
   HandlerBatch: {
     number:
       'answers only: one batch number to read (an integer of at least 1); give this or numbers, not both.',
@@ -1407,20 +1405,18 @@ export const PURPOSE_TEXTS = {
   HandlerUnitTestResult: 'Reads the result of an ABAP Unit test run by its id.',
   HandlerCdsUnitTestResult:
     'Reads the result of a CDS unit test run by its id.',
-  HandlerScriptRun:
-    "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available.",
-  HandlerScriptRuns:
-    'Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended.',
-  HandlerScriptStop:
-    "Stops one of this session's script runs by its handle, or discards a script run that has ended.",
-  HandlerScriptGet:
-    "Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs.",
-  HandlerBackgroundRunGet:
-    "Reads one of this session's background runs by its run handle, with the answer of a run that has ended.",
-  HandlerBackgroundRunList:
-    "Lists this session's background runs, running, finished and cancelled.",
-  HandlerBackgroundRunDiscard:
-    "Discards a background run by its run handle: a running read is cancelled and its session logged off, an ended run's answer deleted.",
+  HandlerScript: {
+    run: "runs JavaScript programs in QuickJS with access to the session's MCP tools, in parallel, until each has ended",
+    stop: "stops one of this session's script runs by its handle",
+    get: "reads one of this session's script runs by its handle, with its state and result",
+    list: "lists this session's script runs",
+    run_get:
+      "reads one of this session's background runs by its run_handle, with the answer of one that has ended",
+    run_list:
+      "lists this session's background runs, running, finished and cancelled",
+    run_discard:
+      "discards one of this session's background runs by its run_handle: a running read is cancelled and its session logged off, the answer of one that has ended deleted",
+  },
   HandlerLeftoverSessionList:
     "Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks.",
   HandlerLeftoverSessionLogoff:

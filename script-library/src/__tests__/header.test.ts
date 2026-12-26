@@ -71,6 +71,8 @@ describe('parseHeader', () => {
         ' * @calls GetClass\n',
         [
           ' * @calls HandlerCreate CLASS',
+          ' * @calls HandlerObject create CLASS',
+          ' * @calls HandlerScript run',
           ' * @calls GetClass',
           ' * @runs analysis/corpus',
           ' * @runs analysis/call-graph',
@@ -82,6 +84,8 @@ describe('parseHeader', () => {
     assert.ok(!('problems' in header), JSON.stringify(header));
     assert.deepEqual(header.calls, [
       { tool: 'HandlerCreate', value: 'CLASS' },
+      { tool: 'HandlerObject', value: 'create', type: 'CLASS' },
+      { tool: 'HandlerScript', value: 'run' },
       { tool: 'GetClass' },
       { tool: 'GetPackageContents' },
     ]);
@@ -129,14 +133,21 @@ describe('parseHeader', () => {
       { problems: ['@kind must be onprem or cloud'] },
     );
     assert.deepEqual(
-      parseHeader(FULL.replace('@calls GetClass', '@calls A B C')),
-      { problems: ['@calls takes a tool and at most one value'] },
+      parseHeader(FULL.replace('@calls GetClass', '@calls A B C D')),
+      { problems: ['@calls takes a tool and at most an action and a type'] },
     );
+    for (const text of ['A  B', 'A B  C']) {
+      assert.deepEqual(
+        parseHeader(FULL.replace('@calls GetClass', `@calls ${text}`)),
+        { problems: ['@calls takes a tool and at most an action and a type'] },
+        text,
+      );
+    }
     assert.deepEqual(
       parseHeader(
         FULL.replace('@calls [GetSqlQuery]', '@calls [HandlerGet PACKAGE]'),
       ),
-      { problems: ['@calls takes a tool and at most one value'] },
+      { problems: ['@calls takes a tool and at most an action and a type'] },
     );
     assert.deepEqual(
       parseHeader(FULL.replace('@set core', '@runs corpus\n * @set core')),

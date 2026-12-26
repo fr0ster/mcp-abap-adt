@@ -3,8 +3,7 @@
  * server serves, from their typed headers — ranked by the words of the task,
  * at most `FIND_SCRIPT_LIMIT` unless `limit` says more (2026-12-25), one
  * whole where asked by its name; and the run tools —
- * `RunScript`, `RunScripts`, compact `HandlerScriptRun` and
- * `HandlerScriptRuns` —, whose descriptions name it and hold no list: a
+ * `RunScript`, `RunScripts`, compact `HandlerScript` (its `run`) —, whose descriptions name it and hold no list: a
  * client cuts a long description, and the scripts after the cut are unknown
  * to the model.
  *
@@ -255,13 +254,13 @@ const BINARIES: readonly {
     name: 'compact',
     toolSet: toolSets.stdio.compact,
     set: 'compact',
-    runTools: ['HandlerScriptRun', 'HandlerScriptRuns'],
+    runTools: ['HandlerScript'],
   },
   {
     name: 'compact-ro',
     toolSet: toolSets.stdio['compact-ro'],
     set: 'compact',
-    runTools: ['HandlerScriptRun', 'HandlerScriptRuns'],
+    runTools: ['HandlerScript'],
   },
 ];
 
@@ -302,7 +301,9 @@ describe('the run tools of every binary list the served library scripts', () => 
       assert.deepEqual(answer.scripts, expected);
       assert.equal(
         answer.run,
-        `${binary.runTools[0]}({ script_uri: <uri>, args: { … } })`,
+        binary.set === 'compact'
+          ? "HandlerScript({ action: 'run', runs: [{ script_uri: <uri>, args: { … } }] })"
+          : `${binary.runTools[0]}({ script_uri: <uri>, args: { … } })`,
       );
       assert.equal(answer.more, undefined);
       assert.ok(!says(answer.note, 'more'), String(answer.note));
@@ -341,11 +342,21 @@ describe('the run tools of every binary list the served library scripts', () => 
           tool.name,
         );
         if (runs) {
-          // What a client keeps of a long description (4,096 characters).
+          // What a client keeps of a long description (4,096 characters):
+          // the first section after the purpose — one sentence, the tag
+          // aside, before it — and, but for compact's HandlerScript, whose
+          // purpose states each of its seven actions, in its first 300.
+          const start = description.indexOf(LIBRARY_SECTION_TEXT);
+          const before = description.slice(0, start).trimEnd();
           assert.ok(
-            description.indexOf(LIBRARY_SECTION_TEXT) < 300,
-            `${tool.name} names it at its start`,
+            start > 0 &&
+              before.endsWith('.') &&
+              !before.slice(0, -1).includes('. '),
+            `${tool.name} names it right after its purpose`,
           );
+          if (tool.name !== 'HandlerScript') {
+            assert.ok(start < 300, `${tool.name} names it at its start`);
+          }
         }
       }
     });

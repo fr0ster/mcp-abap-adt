@@ -364,7 +364,7 @@ describe('a provider on a server instance', () => {
     }
   });
 
-  it('a plain registry with compact script-run tools stated: the view is compact, HandlerScriptRun runs by URI', async () => {
+  it('a plain registry with compact script-run tools stated: the view is compact, HandlerScript runs by URI', async () => {
     const s = standWithStore();
     const provider = fakeProvider();
     const client = await clientOf(
@@ -380,14 +380,17 @@ describe('a provider on a server instance', () => {
       const view = provider.views.at(-1);
       assert.ok(view !== undefined);
       assert.equal(view.setKind, 'compact');
-      assert.ok(view.modelTools.has('HandlerScriptRun'));
+      assert.ok(view.modelTools.has('HandlerScript'));
       assert.equal(uriRunnable(view, 'model'), true);
-      const start = client.call('HandlerScriptRun', {
-        script_uri: GUIDE_SCRIPT_URI,
+      const start = client.call('HandlerScript', {
+        action: 'run',
+        runs: [{ script_uri: GUIDE_SCRIPT_URI }],
         wait: false,
       });
       const top = await running(s, 0);
-      assert.equal((await start).payload.state, 'running');
+      const runs = (await start).payload.runs;
+      assert.ok(Array.isArray(runs) && runs.length === 1);
+      assert.equal(Reflect.get(Object(runs[0]), 'state'), 'running');
       assert.equal(programOf(top), GUIDE_SCRIPT_TEXT);
       top.done('outer');
     } finally {

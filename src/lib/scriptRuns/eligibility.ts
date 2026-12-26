@@ -17,7 +17,7 @@ import type { HandlerEntry, ScriptExclusion } from '../handlers/interfaces.js';
 /**
  * The actions of a tool that a script may not call although the tool is
  * eligible, each with its reason: the debugger's batch — a script calls the
- * steps directly.
+ * steps directly —, and compact `HandlerScript`'s but `run`.
  */
 const EXCLUDED_ACTIONS: ReadonlyMap<
   string,
@@ -29,6 +29,19 @@ const EXCLUDED_ACTIONS: ReadonlyMap<
       ['batch_begin', 'debugger'],
       ['batch_end', 'debugger'],
       ['batch_answers', 'debugger'],
+    ]),
+  ],
+  // A sub-run has no handle, and the background runs are the model's: a
+  // script calls `run` alone.
+  [
+    'HandlerScript',
+    new Map<string, ScriptExclusion>([
+      ['stop', 'script'],
+      ['get', 'script'],
+      ['list', 'script'],
+      ['run_get', 'background_runs'],
+      ['run_list', 'background_runs'],
+      ['run_discard', 'background_runs'],
     ]),
   ],
 ]);

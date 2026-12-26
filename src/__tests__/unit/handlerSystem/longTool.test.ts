@@ -5,11 +5,11 @@
  *
  * - called with `background: true`, it answers a `run_handle` at once while
  *   its first request is held; the read runs on an ABAP session of its own,
- *   logged off after SAP's answer; `HandlerBackgroundRunGet` answers it
+ *   logged off after SAP's answer; `HandlerScript` `run_get` answers it
  *   `finished` once;
  * - without `background`, as with `background: false`, it answers the result
  *   in the call, on a session of its own;
- * - `HandlerBackgroundRunDiscard` cancels a running read: its session's
+ * - `HandlerScript` `run_discard` cancels a running read: its session's
  *   logoff is sent, the run is `cancelled`;
  * - a background run opens one fresh connection: the action's call into the
  *   full entry opens no second one and starts no second run;
@@ -75,12 +75,14 @@ const handleOf = (answer: CallAnswer): string => {
   return typeof handle === 'string' ? handle : '';
 };
 
-/** The run `handle`'s state as `HandlerBackgroundRunList` lists it. */
+/** The run `handle`'s state as `HandlerScript` `run_list` lists it. */
 async function listedState(
   stand: LongStand,
   handle: string,
 ): Promise<string | undefined> {
-  const listed = payloadOf(await stand.call('HandlerBackgroundRunList', {}));
+  const listed = payloadOf(
+    await stand.call('HandlerScript', { action: 'run_list' }),
+  );
   const runs = Array.isArray(listed.runs) ? listed.runs : [];
   for (const run of runs) {
     if (
@@ -102,8 +104,8 @@ describe('HandlerSystem is a long tool', () => {
     assert.equal(isLongTool(TOOL), true);
     assert.ok(LONG_TOOLS.includes(TOOL));
     assert.deepStrictEqual(runToolsOf(TOOL), {
-      get: 'HandlerBackgroundRunGet',
-      discard: 'HandlerBackgroundRunDiscard',
+      get: 'HandlerScript',
+      discard: 'HandlerScript',
     });
   });
 
@@ -167,7 +169,7 @@ for (const action of READ_ACTIONS) {
   describe(format('HandlerSystem %s', action), () => {
     const args = argsOf(action);
 
-    it('a call with background: true answers a run_handle, the read on a session of its own, logged off after; HandlerBackgroundRunGet answers it once', async () => {
+    it('a call with background: true answers a run_handle, the read on a session of its own, logged off after; HandlerScript run_get answers it once', async () => {
       const stand = await longStand(TOOL, {
         backgroundRuns: new InMemoryBackgroundRuns(),
       });
@@ -195,7 +197,8 @@ for (const action of READ_ACTIONS) {
         await until(
           async () => (await listedState(stand, handle)) === 'finished',
         );
-        const read = await stand.call('HandlerBackgroundRunGet', {
+        const read = await stand.call('HandlerScript', {
+          action: 'run_get',
           run_handle: handle,
         });
         assertMatchObject(payloadOf(read), {
@@ -203,7 +206,8 @@ for (const action of READ_ACTIONS) {
           state: 'finished',
           tool: TOOL,
         });
-        const again = await stand.call('HandlerBackgroundRunGet', {
+        const again = await stand.call('HandlerScript', {
+          action: 'run_get',
           run_handle: handle,
         });
         assert.equal(again.isError, true);
@@ -248,7 +252,8 @@ for (const action of READ_ACTIONS) {
           await until(
             async () => (await listedState(stand, handle)) === 'finished',
           );
-          const read = await stand.call('HandlerBackgroundRunGet', {
+          const read = await stand.call('HandlerScript', {
+            action: 'run_get',
             run_handle: handle,
           });
           assert.ok((answer.content ?? []).length > 0);
@@ -260,7 +265,7 @@ for (const action of READ_ACTIONS) {
       });
     }
 
-    it('HandlerBackgroundRunDiscard cancels a running read: its session logged off, the run cancelled', async () => {
+    it('HandlerScript run_discard cancels a running read: its session logged off, the run cancelled', async () => {
       const stand = await longStand(TOOL, {
         backgroundRuns: new InMemoryBackgroundRuns(),
       });
@@ -274,7 +279,8 @@ for (const action of READ_ACTIONS) {
           .at(-1)?.session;
         assert.notEqual(session, undefined);
 
-        const discarded = await stand.call('HandlerBackgroundRunDiscard', {
+        const discarded = await stand.call('HandlerScript', {
+          action: 'run_discard',
           run_handle: handle,
         });
         assert.ok(!discarded.isError);

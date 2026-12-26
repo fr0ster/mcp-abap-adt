@@ -24943,7 +24943,7 @@ return {
  *   ]
  * }
  * @purpose Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.
- * @calls HandlerScriptRun
+ * @calls HandlerScript run
  * @calls ReadResource
  * @calls WriteResource
  * @runs analysis/corpus
@@ -24956,7 +24956,7 @@ return {
 /** The analysis library: the scripts this one runs, and those its answer names. */
 const LIBRARY = 'mcp-abap://library/analysis/';
 /** The tool that runs a script of this set. */
-const RUN_TOOL = 'HandlerScriptRun';
+const RUN_TOOL = 'HandlerScript';
 
 function textOf(answer) {
   return answer.content
@@ -24979,11 +24979,11 @@ let system;
  */
 async function started(name, input) {
   const script = \`\${LIBRARY}\${name}.js\`;
-  const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input });
+  const answer = await mcp.call(RUN_TOOL, { action: 'run', runs: [{ script_uri: script, args: input }] });
   if (answer.isError) {
     return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
   }
-  const ran = JSON.parse(textOf(answer));
+  const [ran] = JSON.parse(textOf(answer)).runs;
   if (ran.state !== 'finished') {
     return {
       script,
@@ -25853,7 +25853,7 @@ return {
  *   ]
  * }
  * @purpose Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.
- * @calls HandlerScriptRun
+ * @calls HandlerScript run
  * @calls ReadResource
  * @calls WriteResource
  * @runs analysis/development
@@ -25869,7 +25869,7 @@ return {
 /** The analysis library: the scripts this one runs, and those its answer names. */
 const LIBRARY = 'mcp-abap://library/analysis/';
 /** The tool that runs a script of this set. */
-const RUN_TOOL = 'HandlerScriptRun';
+const RUN_TOOL = 'HandlerScript';
 
 function textOf(answer) {
   return answer.content
@@ -25895,11 +25895,11 @@ const parallel = mcp.parallelCalls;
  */
 async function started(name, input, key) {
   const script = \`\${LIBRARY}\${name}.js\`;
-  const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input }, { session: key });
+  const answer = await mcp.call(RUN_TOOL, { action: 'run', runs: [{ script_uri: script, args: input }] }, { session: key });
   if (answer.isError) {
     return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
   }
-  const ran = JSON.parse(textOf(answer));
+  const [ran] = JSON.parse(textOf(answer)).runs;
   if (ran.state !== 'finished') {
     return {
       script,
@@ -29070,7 +29070,7 @@ return { summary, data };
  *   ]
  * }
  * @purpose Collects in one run the facts a specification of an object, packages or a transport is written from.
- * @calls HandlerScriptRun
+ * @calls HandlerScript run
  * @calls WriteResource
  * @runs analysis/explain-development
  * @runs analysis/code-facts
@@ -29083,7 +29083,7 @@ return { summary, data };
 /** The analysis library: the scripts this one runs, and those its answer names. */
 const LIBRARY = 'mcp-abap://library/analysis/';
 /** The tool that runs a script of this set. */
-const RUN_TOOL = 'HandlerScriptRun';
+const RUN_TOOL = 'HandlerScript';
 
 function textOf(answer) {
   return answer.content
@@ -29106,12 +29106,12 @@ let system;
  */
 async function run(name, input) {
   const script = \`\${LIBRARY}\${name}.js\`;
-  const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input }, { session: 0 });
+  const answer = await mcp.call(RUN_TOOL, { action: 'run', runs: [{ script_uri: script, args: input }] }, { session: 0 });
   if (answer.isError) {
     failed.push({ script, args: input, state: 'refused', error: { message: textOf(answer) } });
     return undefined;
   }
-  const ran = JSON.parse(textOf(answer));
+  const [ran] = JSON.parse(textOf(answer)).runs;
   if (ran.state !== 'finished') {
     failed.push({
       script,
@@ -47346,8 +47346,8 @@ it works and what its answer holds.
 [{ type: 'text', text }], isError? }\`: the data is the JSON in \`text\`. \`ReadResource\` answers the
 resource with its metadata, \`{ uri, description, kind, mime_type, bytes, text }\`: a JSON resource's
 content is the JSON in that \`text\` again. A run tool answers the run, \`{ handle, state, result,
-… }\`: a script's answer is its \`result\`. Three helpers cover it (compact: \`HandlerScriptRun\` for
-\`RunScript\`):
+… }\`: a script's answer is its \`result\`. Three helpers cover it (compact: \`HandlerScript\` \`run\` for
+\`RunScript\`, which answers \`{ runs: [ … ] }\`, one script as a list of one):
 
 \`\`\`js
 const data = (answer) => {
@@ -47494,7 +47494,7 @@ Documenting a development: run \`corpus\` with \`root\` (from its report or main
 and \`excerpt\` on the same index for the evidence — the lines each point of the documentation rests
 on, with their includes and lines. The index is all that passes between them; the graphs and the
 excerpts read only the corpus's resources, so the three take the corpus index alone and go together in one
-\`RunScripts\` call (\`HandlerScriptRuns\` on compact). The chain leaves in resources the corpus, the two graphs
+\`RunScripts\` call (\`HandlerScript\` \`run\` on compact). The chain leaves in resources the corpus, the two graphs
 and \`<corpus> / excerpts\`.
 
 ## composition: development, corpus, impact
@@ -47509,7 +47509,7 @@ name are checked once, by \`development\`; the corpus and the impact reuse that.
 The impact of a development: run \`corpus\` (\`transport\`, \`root\` or \`objects\`) on it, then \`impact\`
 with the \`index_uri\` it answered — the reverse dependency graph of its objects —, and \`excerpt\` on
 the same index for the lines of the development that the users depend on: both take the corpus
-index alone and go together in one \`RunScripts\` call (\`HandlerScriptRuns\` on compact). The chain leaves in
+index alone and go together in one \`RunScripts\` call (\`HandlerScript\` \`run\` on compact). The chain leaves in
 resources the corpus, \`<corpus> / reverse dependency graph\` and \`<corpus> / excerpts\`; the uses in
 the reverse graph name their own includes and lines.
 

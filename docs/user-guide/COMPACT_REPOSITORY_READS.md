@@ -29,7 +29,7 @@ This lists the objects inside a program.
 Use `detail` to choose the output level where the action supports it. When
 the server offers `background`, it applies to `describe`, `object_list`
 and `structures`. Retrieve the result with
-`HandlerBackgroundRunGet`.
+`HandlerScript` `run_get`.
 
 Use `HandlerGet` for a repository node, ADT object structure, package
 contents, or the resolved field list of a table or structure. Use

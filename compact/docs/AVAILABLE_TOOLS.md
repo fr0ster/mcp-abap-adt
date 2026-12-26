@@ -3,19 +3,19 @@
 Generated from the built packages, not from source text: these are the tool
 definitions a client receives.
 
-- Tools: 41
+- Tools: 39
 - Read-only half: `@mcp-abap-adt/compact-readonly-entries`
 - Modifying half: `@mcp-abap-adt/compact-modify`
 - Debugger verbs: `@mcp-abap-adt/compact`, served under `--set ro` and `--set rw` alike
 - Leftover-session tools: `@mcp-abap-adt/lib`, on stdio only (`mcp-abap-adt-compact`): the list and the logoff in both sets; `-compact-http` serves neither
-- Background-run tools: `@mcp-abap-adt/lib`, in every compact binary: they read the long reads called with `background: true` (without it a long read answers its result in the call), and a `HandlerProfileRun` called with `background: true`
+- `HandlerScript`: `@mcp-abap-adt/lib`, in every compact binary: its `run`, `stop`, `get` and `list` run and follow script runs where the host gave an owner of them, and its `run_get`, `run_list` and `run_discard` read the long reads called with `background: true` (without it a long read answers its result in the call), and a `HandlerProfileRun` called with `background: true`
 - Batch mode: `HandlerBatch` of `@mcp-abap-adt/lib`, in every compact binary, on every transport. Every other tool's description, as the server lists it, ends with one sentence saying how a call of it behaves in batch mode: recordable, recordable for the arguments it names, or run outside batch mode; the descriptions on this page are the tools' own, without it ([Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md))
-- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerUnitTestRun`, `HandlerProfileSchedule`, `HandlerProfileRun`), the debugger, `HandlerBatch`, the background-run tools and the leftover-session list and logoff. The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session tools, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds
+- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerUnitTestRun`, `HandlerProfileSchedule`, `HandlerProfileRun`), the debugger, `HandlerBatch`, `HandlerScript` and the leftover-session list and logoff. The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session tools, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds
 
 ## How it works
 
 One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with
-`object_type: "CLASS"` rather than a `CreateClass` tool. 41 schemas instead of
+`object_type: "CLASS"` rather than a `CreateClass` tool. 39 schemas instead of
 the object-oriented surface's hundreds, for a host that cannot select tools
 per request.
 
@@ -31,7 +31,7 @@ per request.
 
 **Parameters:**
 
-- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. Applies to the repository reads: an object read by object_type, and the parts enhancements, object_structure, node_structure, virtual_folders.
+- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. Applies to the repository reads: an object read by object_type, and the parts enhancements, object_structure, node_structure, virtual_folders.
 - `object_type` — ABAP object type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code. UNIT_TEST reads an ABAP Unit run's result. CDS_UNIT_TEST reads a CDS unit test run's result.
 - `message_class_name` — Message class name (for a message, the class holding it).
 - `msgno` — Message number, as SAP writes it, such as "001".
@@ -108,7 +108,7 @@ per request.
 
 **Parameters (`cloud`):**
 
-- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. Applies to the repository reads: an object read by object_type, and the parts enhancements, object_structure, node_structure, virtual_folders.
+- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. Applies to the repository reads: an object read by object_type, and the parts enhancements, object_structure, node_structure, virtual_folders.
 - `object_type` — ABAP object type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code. UNIT_TEST reads an ABAP Unit run's result. CDS_UNIT_TEST reads a CDS unit test run's result.
 - `message_class_name` — Message class name (for a message, the class holding it).
 - `msgno` — Message number, as SAP writes it, such as "001".
@@ -222,7 +222,7 @@ per request.
 
 **Parameters:**
 
-- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. atc_run and atc_status answer in the call, and true is refused there.
+- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. atc_run and atc_status answer in the call, and true is refused there.
 - `action` (required) — The read or ATC run: search_source (ABAP source text in the objects named, a program with its includes, or in packages when its location is unknown), search_object (objects by name or mask), where_used (the objects that use an object), package_tree (a package tree), transports (transport requests), atc_run (start an ATC run), atc_status (the status of an ATC run), atc_findings (the findings of an ATC run), atc_results (the stored ATC results), atc_result (one stored ATC result), keyword_documentation (the ABAP keyword documentation).
 - `query` — search_source: primary substring to match (case-insensitive, ABAP CS). keyword_documentation: a word or phrase to search the documentation for; give query or topic, not both.
 - `topic` — keyword_documentation: a topic name, as a documentation link of an earlier answer carries it (its object); give query or topic, not both.
@@ -295,7 +295,7 @@ per request.
 - `include_extensions` — structures: Also find extension (append) structures via where-used. Default true. Set false to skip the (slower) where-used lookups and return includes only.
 - `type_name` — type_info: Name of the ABAP type.
 - `include_structure_fallback` — type_info: When true (default), the name is also read as a DDIC structure; false leaves the structure read out.
-- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. Applies only to describe, object_list, structures.
+- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. Applies only to describe, object_list, structures.
 
 ### HandlerVersionHistory
 
@@ -457,7 +457,7 @@ per request.
 
 **Parameters:**
 
-- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
+- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
 - `trace_id_or_uri` (required) — Profiler trace id or URI.
 - `view` (required) — Profiler trace view kind.
 - `mode` — "raw" returns the parsed trace payload as-is (default). "analyze" returns a compact summary instead — totals plus the top-ranked entries — via the same trace view.
@@ -498,7 +498,7 @@ per request.
 - `detail_kind` — The Gateway error's detail_kind, as a feed page gives it. Required with opid.
 - `dump_view` — For a dump: "summary" — runtime error, exception, terminated program, time, user and termination position; "default" (default) — that summary and the parsed dump; "formatted" — the dump as formatted text: without dump_sections the summary and the index of its sections, with dump_sections those sections.
 - `dump_sections` — With dump_view "formatted": the sections to read — their indexes, as the formatted view without dump_sections numbers them — or "all" for the whole text (it runs to hundreds of kilobytes).
-- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
+- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
 
 ### HandlerServiceBindingListTypes
 
@@ -538,7 +538,7 @@ per request.
 
 **Parameters:**
 
-- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
+- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
 - `object_name` — Table or CDS view whose rows are read, all columns. Used when sql_query is absent.
 - `sql_query` — ABAP SQL SELECT naming the columns, conditions and order to read.
 - `max_rows` (required) — Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.
@@ -962,7 +962,7 @@ per request.
 - `class_name` — Class to run.
 - `program_name` — Program to run.
 - `profiler_id` — The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.
-- `background` — When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerBackgroundRunGet, and remove it with HandlerBackgroundRunDiscard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.
+- `background` — When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerScript run_get, and remove the background run with run_discard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.
 
 **On ABAP Cloud (`cloud`):** Runs an ABAP class (CLAS).
 
@@ -971,7 +971,7 @@ per request.
 - `target_type` (required) — Run target kind.
 - `class_name` — Class to run.
 - `profiler_id` — The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.
-- `background` — When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerBackgroundRunGet, and remove it with HandlerBackgroundRunDiscard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.
+- `background` — When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerScript run_get, and remove the background run with run_discard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.
 
 ### HandlerDebugBreakpoints
 
@@ -1077,39 +1077,21 @@ per request.
 - `number` — answers: one batch number to read, at least 1.
 - `numbers` — answers: several batch numbers to read, each at least 1, answered in the order given.
 
-### HandlerBackgroundRunGet
+### HandlerScript
 
-**Half:** background-run tools of `@mcp-abap-adt/lib` (both sets)
+**Half:** script runs and background runs of `@mcp-abap-adt/lib` (both sets)
 
-**Description:** [read-only] Reads one of this session's background runs by its run handle, with the answer of a run that has ended.
-
-**Available in:** all
-
-**Parameters:**
-
-- `run_handle` (required) — The run_handle a background run answered at its start.
-
-### HandlerBackgroundRunList
-
-**Half:** background-run tools of `@mcp-abap-adt/lib` (both sets)
-
-**Description:** [read-only] Lists this session's background runs, running, finished and cancelled.
-
-**Available in:** all
-
-**Parameters:** none
-
-### HandlerBackgroundRunDiscard
-
-**Half:** background-run tools of `@mcp-abap-adt/lib` (both sets)
-
-**Description:** [read-only] Discards a background run by its run handle: a running read is cancelled and its session logged off, an ended run's answer deleted.
+**Description:** Runs JavaScript programs in QuickJS with access to the session's MCP tools, in parallel, until each has ended, stops one of this session's script runs by its handle, reads one of this session's script runs by its handle, with its state and result, lists this session's script runs, reads one of this session's background runs by its run_handle, with the answer of one that has ended, lists this session's background runs, running, finished and cancelled, discards one of this session's background runs by its run_handle: a running read is cancelled and its session logged off, the answer of one that has ended deleted. In the program, mcp.call(name, args) calls a tool and resolves to its result. The session-bound tools (long and leftover sessions, the debugger batch), the background-run tools and the script tools stay outside the program; it may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning.
 
 **Available in:** all
 
 **Parameters:**
 
-- `run_handle` (required) — The run_handle a background run answered at its start.
+- `action` (required) — The operation, required: run: runs the programs of runs; stop: stops one of the script runs by its handle, or discards one that ended; get: reads one of the script runs by its handle; list: lists this session's script runs; run_get: reads one of the background runs by its run_handle; run_list: lists this session's background runs; run_discard: discards one of the background runs by its run_handle.
+- `runs` — The programs to run, at least one, each with script or script_uri and args; they run in parallel, in a script one after another; the answer gives their runs in this order under runs, one program's run in the same form.
+- `wait` — Absent or true: the call waits and answers once every run ended, each as it ended (its state, result or error, calls and log); the client's per-tool time limit bounds that wait, and a call cut by it stops its runs. false: the call answers as soon as the runs started, each with its handle; they go on, and each is read by its handle. Not in a script's own call.
+- `handle` — The handle answered when the script started with wait false.
+- `run_handle` — The run_handle a long call answered when it started in the background.
 
 ### HandlerLeftoverSessionList
 
@@ -1199,7 +1181,7 @@ per request.
 - `author` — push: required, the commit author: name and email.
 - `committer` — push: required, the committer: name and email.
 - `create` — switch_branch: required, true creates the branch in the remote when it does not exist.
-- `background` — link: When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerBackgroundRunGet, and remove it with HandlerBackgroundRunDiscard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session. pull: When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerBackgroundRunGet, and remove it with HandlerBackgroundRunDiscard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session. push: When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerBackgroundRunGet, and remove it with HandlerBackgroundRunDiscard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.
+- `background` — link: When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerScript run_get, and remove the background run with run_discard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session. pull: When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerScript run_get, and remove the background run with run_discard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session. push: When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerScript run_get, and remove the background run with run_discard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.
 
 **On ABAP Cloud (`cloud`):** Links a package (DEVC) to a remote repository, unlinks a repository from its package (DEVC), pulls a repository, pushes a commit to a remote branch, reads a remote branch's information.
 

@@ -2,8 +2,8 @@
 
 The **script library** of the MCP ABAP ADT server: ready scripts under
 `mcp-abap://library/<group>/<name>.js` and one catalog per group under `mcp-abap://library/<group>`.
-The model runs a library script by its URI (`RunScript({ script_uri, args })`; `HandlerScriptRun` on
-the compact binaries), so the script's code never enters its context. The package is one resource
+The model runs a library script by its URI (`RunScript({ script_uri, args })`; `HandlerScript` `run` on
+the compact binaries, the script the one item of its `runs`), so the script's code never enters its context. The package is one resource
 provider (`ResourceProvider` of [`@mcp-abap-adt/lib`](https://www.npmjs.com/package/@mcp-abap-adt/lib));
 a host registers it on its server, and an application embedding lib registers it to serve the
 library too. An embedder that does not want the library does not register it.
@@ -38,7 +38,7 @@ nor the code to call a script right.
 
 **The run tools list them too.** `scriptInterfaces(view)` answers the visible scripts with their
 group, URI and typed header, and the server puts them into the descriptions of its run tools
-(`RunScript` and `RunScripts`; compact `HandlerScriptRun` and `HandlerScriptRuns`) as a generated
+(`RunScript` and `RunScripts`; compact `HandlerScript`) as a generated
 library section: one entry per script, by group — its URI, its `@description`, and its args in full
 (each type, an enum's values, `?` after an optional one, the mode an arg belongs to as its
 description opens `With …:`, and `give a, or b` for alternatives), then `returns:` with the fields
@@ -48,7 +48,7 @@ or none of its scripts is visible, the section is absent. The server's instructi
 of this provider: "The ready scripts of the library and their interfaces — what each does and
 returns, its args with their types and modes — are listed in RunScript's description: run one by
 its script_uri with those args. `ListResources` with query `library` lists them too, with each
-group's catalog." (`HandlerScriptRun`'s on compact.)
+group's catalog." (`HandlerScript`'s on compact.)
 
 Everything is decided from the server's `ProviderView` when it is asked:
 
@@ -84,7 +84,7 @@ Everything is decided from the server's `ProviderView` when it is asked:
   beyond the server's nesting depth is refused `script_nesting_depth` before anything is read, so
   that answer says nothing about the URI either.
 - **The example** is the shallowest run the view allows: the model's own run
-  (`RunScript({ script_uri, args })`, `HandlerScriptRun` on compact) where the model can run it by
+  (`RunScript({ script_uri, args })`, `HandlerScript({ action: 'run', runs: [{ script_uri, args }] })` on compact) where the model can run it by
   its URI; else one level deep, a script running it (`mcp.call('RunScript', { script_uri, args })`).
   Never deeper. The args name each of the script's required args (where none is required, those
   of the first alternative of `anyOf`), not its optional ones, with no value filled in. A script reads the run's bound of calls in flight from
@@ -101,7 +101,7 @@ return nothing.
 The analysis group ships, beside its single scripts (`development`, `corpus`, `call-graph`,
 `dependency-graph`, `code-facts`, `impact`, `excerpt`, `classes`, `read-sapscript-form`), one composing script per use case —
 `explain-development` and `examine-change`. Each runs the scripts
-it composes by their URI, one level down (`RunScript`, compact `HandlerScriptRun`), declares them
+it composes by their URI, one level down (`RunScript`, compact `HandlerScript` `run`), declares them
 with `@runs`, writes the record of its runs to one resource and answers every URI the runs gave
 with their counts; a run that fails ends it with that run's error as JSON naming the inner script
 (`{ script, state, error }`). Where a script may not run a script they are not listed.
@@ -183,7 +183,7 @@ header, which any saved script may carry too, is in
 | `@input <JSON Schema>` | What `args` must be: an object schema; the server checks a run's args against it before the run starts. Required. Its top-level `description` is the catalog's "What it does". |
 | `@output <JSON Schema>` | What the script returns; absent, it returns nothing. |
 | `@purpose <sentence>` | What the script does, in one sentence of at most 160 characters (`PURPOSE_MOST`) opening with a verb and ending with a full stop: the first line of its catalog block. Optional; every shipped script has one. Otherwise refused (`@purpose is longer than 160 characters`, `@purpose opens with a verb`, `@purpose is one sentence ending with a full stop`). |
-| `@calls <tool> [<value>]` | One per tool the script calls. Required, at least one plain. After one space, the one value of a dispatch field (`object_type`, `action`, `operation`, `target_type`) it sends (`@calls HandlerCreate CLASS`); a tool called with several values takes one `@calls` per value; more than one value in one tag is refused (`@calls takes a tool and at most one value`). `[tool]` marks a tool the script calls only where it is served and does without elsewhere: the catalog does not hide the script for it, and names it where it is served. |
+| `@calls <tool> [<action> [<TYPE>]]` | One per tool the script calls. Required, at least one plain. After one space, the one value of a dispatch field (`object_type`, `action`, `operation`, `target_type`) it sends (`@calls HandlerCreate CLASS`), or an action and the type it works on (`@calls HandlerScript run`); a tool called with several values takes one `@calls` per value; more is refused (`@calls takes a tool and at most an action and a type`). `[tool]` marks a tool the script calls only where it is served and does without elsewhere: the catalog does not hide the script for it, and names it where it is served. |
 | `@runs <group>/<name>` | One per library script this script runs by its URI (a composing script). Optional. Anything but `<group>/<name>` is refused (`@runs names <group>/<name>`). |
 | `@stores <kind>` | One per kind of data the script stores in a resource, a short kebab-case name (`corpus-index`, `development`), with `.` and a part where it stores a part an arg takes alone (`code-facts.enhancement_calls`). Optional. An arg declares the kind it takes with `"dataKind"` in `@input` (`"index": {"type": "string", "dataKind": "corpus-index", …}`), whoever made that data: a run of this session, a resource of an earlier run, the user. The script's catalog block names the kinds it stores (`- Stores: <kind>`); scripts whose input data is at hand go in one `RunScripts` call (`HandlerScriptRuns` on compact), as the server's instructions say. Words for the model; no run checks a kind. `scriptDataKinds.test.ts` fails where an arg that takes another script's result — its name (`development.js`, `the corpus script`) or a URI field another script answers (`index_uri`) — has no kind, where a kind taken is stored by no shipped script, where a script that answers such a field lacks the `@stores`, or where the two families differ. Anything but a kind is refused (`@stores names a kebab-case kind, with a .part where it stores a part`); so is a `dataKind` of another shape (`must be a kebab-case name, with a .part where it takes a part`). |
 | `@rfc <MODULE> [writes]` | One per function module the script calls with `mcp.rfcCall` and cannot do without: the script is listed only on an RFC destination whose allow list holds every one, and a run where one cannot be called is refused before its code runs, naming it. `[MODULE]` marks a module it calls only where allowed, with another path elsewhere: the catalog does not hide the script for it, and names it where allowed. `writes` after the module is the author's word that the module changes the system: the catalog's Here line says the run changes the system over RFC with it `(w)`, and `--init-conf` marks it `(w)` under `rfc.allow`; the server does not check it. Optional. Anything else is refused (`@rfc names one function module, or [one] where optional, with writes after it where the module changes the system`). |

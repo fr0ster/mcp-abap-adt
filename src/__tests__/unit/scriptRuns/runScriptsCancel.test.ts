@@ -1,5 +1,5 @@
 /**
- * The client's cancellation reaches a `RunScripts` / `HandlerScriptRuns`
+ * The client's cancellation reaches a `RunScripts` / `HandlerScript` `run`
  * call (spec: "Cancelling the call"): on an instance whose transport's close
  * ends its session — stdio, an embedder's connected
  * transport — a client's `notifications/cancelled` for the call stops every
@@ -155,6 +155,14 @@ type Stand = Pick<
   'runner' | 'client' | 'received'
 >;
 
+/** The arguments of several runs through `tool`: compact's `run` action. */
+function severalArgs(
+  tool: string,
+  runs: readonly Record<string, unknown>[],
+): Record<string, unknown> {
+  return tool === 'HandlerScript' ? { action: 'run', runs } : { runs };
+}
+
 /** A call of `tool` over `scripts`, cancelled by the client's own signal. */
 function cancellableCall(s: Stand, tool: string, scripts: readonly string[]) {
   const controller = new AbortController();
@@ -162,7 +170,10 @@ function cancellableCall(s: Stand, tool: string, scripts: readonly string[]) {
     .callTool(
       {
         name: tool,
-        arguments: { runs: scripts.map((script) => ({ script })) },
+        arguments: severalArgs(
+          tool,
+          scripts.map((script) => ({ script })),
+        ),
       },
       undefined,
       { signal: controller.signal },
@@ -202,7 +213,7 @@ const logoffs = (s: { readonly events: readonly string[] }) =>
 
 for (const [kind, set, tool] of [
   ['core', fullToolSet, 'RunScripts'],
-  ['compact', compactSet, 'HandlerScriptRuns'],
+  ['compact', compactSet, 'HandlerScript'],
 ] as const) {
   describe(`${tool}: the client's cancellation`, () => {
     it(`stdio: a cancelled ${tool} stops every script, logs their connections off, and the instance serves the next call`, async () => {
@@ -230,7 +241,7 @@ for (const [kind, set, tool] of [
         // The next call is served.
         const next = s.client.callTool({
           name: tool,
-          arguments: { runs: [{ script: 'return 3' }] },
+          arguments: severalArgs(tool, [{ script: 'return 3' }]),
         });
         const [child] = await running(s, 1, 2);
         assert.ok(child !== undefined);

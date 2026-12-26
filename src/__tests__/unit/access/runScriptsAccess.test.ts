@@ -1,7 +1,7 @@
 /**
- * RunScripts and HandlerScriptRuns in the access decision (RunScripts
- * design, "Access control"): each takes its base tool's verdict —
- * `RunScript`'s, `HandlerScriptRun`'s — whatever produced it (deny, allow,
+ * RunScripts in the access decision (RunScripts design, "Access
+ * control"): it takes its base tool's verdict — `RunScript`'s —
+ * (compact has no plural: `HandlerScript` `run` takes `runs`) whatever produced it (deny, allow,
  * a pattern, the rules beside a script-only list), unless its own name is
  * listed exactly: an exact deny closes it alone, an exact allow opens it
  * even while the base is closed. Under a model ceiling no list reaches a
@@ -26,7 +26,7 @@ import {
   type ToolAccess,
   toolAccess,
 } from '../../../lib/access/toolAccess';
-import { CompactScriptRunHandlersGroup } from '../../../lib/compact/scriptRuns/group';
+import { CompactScriptHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
 import { ParameterRefusal } from '../../../lib/config/authParameters';
 import { ScriptRunHandlersGroup } from '../../../lib/handlers/groups/ScriptRunHandlersGroup';
@@ -70,7 +70,7 @@ function accessOf(lists: Lists): ToolAccess {
 /** Both script-run groups, as the sets serve them. */
 const groups = (): IHandlerGroup[] => [
   new ScriptRunHandlersGroup(noConnectionContext()),
-  new CompactScriptRunHandlersGroup(noConnectionContext()),
+  new CompactScriptHandlersGroup(noConnectionContext()),
 ];
 
 const namesOf = (view: readonly IHandlerGroup[]): string[] =>
@@ -92,12 +92,6 @@ const PAIRS = [
     alias: 'RunScripts',
     prefix: 'Run*',
     ownPrefix: 'RunScripts*',
-  },
-  {
-    base: 'HandlerScriptRun',
-    alias: 'HandlerScriptRuns',
-    prefix: 'Handler*',
-    ownPrefix: 'HandlerScriptRuns*',
   },
 ] as const;
 

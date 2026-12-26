@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
-import { CompactBackgroundRunHandlersGroup } from '../../../lib/compact/backgroundRuns/group';
+import { CompactScriptHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { BackgroundRunHandlersGroup } from '../../../lib/handlers/groups/BackgroundRunHandlersGroup';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
@@ -53,7 +53,7 @@ describe('a script view beside the long tools', () => {
         groups: groups.filter(
           (group) =>
             !(group instanceof BackgroundRunHandlersGroup) &&
-            !(group instanceof CompactBackgroundRunHandlersGroup),
+            !(group instanceof CompactScriptHandlersGroup),
         ),
         filterImplicitGroups: (implicit) => implicit,
         forScripts: (added) => added,

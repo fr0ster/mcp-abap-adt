@@ -38,8 +38,8 @@ import {
   compactDataEntries,
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
-import { compactBackgroundRunEntries } from '../../lib/compact/backgroundRuns/group';
 import { compactDebugEntries } from '../../lib/compact/debug/group';
+import { compactScriptEntries } from '../../lib/compact/scriptRuns/group';
 import {
   ParameterRefusal,
   refuseRemovedParameters,
@@ -211,23 +211,7 @@ describe('the four tool sets', () => {
           group: 'CompactAbapGitHandlers',
           tools: ['HandlerAbapGitGet', 'HandlerAbapGit'],
         },
-        {
-          group: 'CompactBackgroundRunHandlers',
-          tools: [
-            'HandlerBackgroundRunGet',
-            'HandlerBackgroundRunList',
-            'HandlerBackgroundRunDiscard',
-          ],
-        },
-        {
-          group: 'CompactScriptRunHandlers',
-          tools: [
-            'HandlerScriptRun',
-            'HandlerScriptRuns',
-            'HandlerScriptStop',
-            'HandlerScriptGet',
-          ],
-        },
+        { group: 'CompactScriptHandlers', tools: ['HandlerScript'] },
         {
           group: 'CompactLeftoverSessionHandlers',
           tools: ['HandlerLeftoverSessionList', 'HandlerLeftoverSessionLogoff'],
@@ -246,23 +230,7 @@ describe('the four tool sets', () => {
       [
         { group: 'CompactReadOnlyHandlers', tools: half },
         { group: 'CompactAbapGitHandlers', tools: ['HandlerAbapGitGet'] },
-        {
-          group: 'CompactBackgroundRunHandlers',
-          tools: [
-            'HandlerBackgroundRunGet',
-            'HandlerBackgroundRunList',
-            'HandlerBackgroundRunDiscard',
-          ],
-        },
-        {
-          group: 'CompactScriptRunHandlers',
-          tools: [
-            'HandlerScriptRun',
-            'HandlerScriptRuns',
-            'HandlerScriptStop',
-            'HandlerScriptGet',
-          ],
-        },
+        { group: 'CompactScriptHandlers', tools: ['HandlerScript'] },
         { group: 'CompactBatchHandlers', tools: ['HandlerBatch'] },
         {
           group: 'CompactLeftoverSessionHandlers',
@@ -479,14 +447,14 @@ describe('a -ro set holds no write, the debugger and the background-run tools; a
     ],
     background: [
       ...namesOf([new BackgroundRunHandlersGroup(context)]),
-      ...compactBackgroundRunEntries().map((e) => e.toolDefinition.name),
+      ...compactScriptEntries('all').map((e) => e.toolDefinition.name),
     ],
   };
 
   it('knows tools of each kind, so the checks below are not vacuous', () => {
     assert.ok(KINDS.write.length > 9);
     assert.ok(KINDS.debug.length > 4);
-    assert.equal(KINDS.background.length, 6);
+    assert.equal(KINDS.background.length, 4);
   });
 
   for (const [kind, set] of [
@@ -526,7 +494,7 @@ describe('a -ro set holds no write, the debugger and the background-run tools; a
 
   for (const [kind, set, get] of [
     ['core-ro', fullReadOnlyToolSet, 'GetBackgroundRun'],
-    ['compact-ro', compactRo, 'HandlerBackgroundRunGet'],
+    ['compact-ro', compactRo, 'HandlerScript'],
   ] as const) {
     it(
       format('%s serves the background-run tools of its long reads', kind),

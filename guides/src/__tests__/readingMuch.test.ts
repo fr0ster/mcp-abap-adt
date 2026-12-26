@@ -75,7 +75,7 @@ describe('the guide on reading much', () => {
       "HandlerBatch({ action: 'begin' })",
       "HandlerBatch({ action: 'end' })",
       '`HandlerBatch` `answers`',
-      '`HandlerScriptRun`',
+      '`HandlerScript` `run`',
     ]) {
       assert.ok(compact.includes(named), `${named}\n${compact}`);
     }

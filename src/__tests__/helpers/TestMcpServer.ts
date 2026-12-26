@@ -71,7 +71,7 @@ const DEFAULT_VERSION = process.env.npm_package_version ?? '1.0.0';
  */
 export interface TestScriptRuns {
   readonly owner: ScriptRunOwner;
-  /** The full names (`RunScript`, …) or the compact ones (`HandlerScriptRun`, …). */
+  /** The full names (`RunScript`, …) or the compact one (`HandlerScript`). */
   readonly tools: 'full' | 'compact';
   /** `reads`: the run tagged `[read-only]`, as in the `-ro` sets; `all` otherwise. */
   readonly scope: 'all' | 'reads';
@@ -120,7 +120,7 @@ export interface TestMcpServerBaseOptions {
   backgroundRuns?: IBackgroundRuns;
   /**
    * The process's script runs (`RunScript`, `StopScript`, `GetScriptRun`, or
-   * compact's `HandlerScriptRun`, `HandlerScriptStop`, `HandlerScriptGet`):
+   * compact's `HandlerScript` `run`, `stop`, `get`):
    * `owner` is one `ScriptRunOwner` you create from a store (`IScriptRuns` —
    * `@mcp-abap-adt/script-runs`' `scriptRunOwner()` builds it over
    * `InMemoryScriptRuns` and that package's runner) and hand to every

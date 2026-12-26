@@ -1,5 +1,5 @@
 /**
- * RunScript's and HandlerScriptRun's bound note, added per server: the
+ * RunScript's and HandlerScript run's bound note, added per server: the
  * description of a server whose owner runs `bound` calls at once.
  */
 
@@ -32,7 +32,7 @@ export function withScriptParallelCalls(
 
 /**
  * `description` with the call's bound note of `bound` (RunScripts' and
- * HandlerScriptRuns'), as `withScriptParallelCalls` puts on its own: the
+ * HandlerScript run's), as `withScriptParallelCalls` puts on its own: the
  * note of any other bound replaced.
  */
 export function withScriptRunsParallel(

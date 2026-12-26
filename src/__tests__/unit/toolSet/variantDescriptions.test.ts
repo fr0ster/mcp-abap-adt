@@ -16,6 +16,7 @@ import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { envelopedDescription } from '../../../embeddable/BaseMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import type { ServerVariant } from '../../../lib/clients';
+import { servedScriptActions } from '../../../lib/compact/scriptRuns/group';
 import type { ToolDefinition } from '../../../lib/handlers/interfaces';
 import { schemaFields } from '../../../lib/schemaFields';
 import { fullToolSet, registryOf, type ToolSet } from '../../../lib/toolSet';
@@ -65,7 +66,14 @@ function definitionsOf(set: ToolSet): ReadonlyMap<string, ToolDefinition> {
   for (const group of registryOf(set, 'stdio', {
     dataTools: true,
   }).getHandlerGroups()) {
-    for (const entry of group.getHandlers()) {
+    for (const given of group.getHandlers()) {
+      // Compact's HandlerScript as this server serves it: background runs
+      // kept, no owner of script runs.
+      const entry = servedScriptActions(given, {
+        scriptRuns: false,
+        backgroundRuns: true,
+      });
+      if (entry === undefined) continue;
       byName.set(entry.toolDefinition.name, entry.toolDefinition);
     }
   }
@@ -152,7 +160,7 @@ describe('each declared variant’s tools carry that variant’s description', (
               schemaFields(served.inputSchema),
             ),
           ];
-          assert.ok(accepted.includes(tool.description));
+          assert.ok(accepted.includes(tool.description), tool.name);
         }
         assert.ok(varying > 3);
       });

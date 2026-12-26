@@ -287,7 +287,7 @@ describe('fix round 2', () => {
     const view = await compact({
       allowed: [
         'HandlerGetData.sql',
-        'HandlerScriptRun',
+        'HandlerScript.run',
         'ReadResource',
         'ListResources',
       ],

@@ -17,10 +17,10 @@ The model has three ways in, and needs no tool list to use them.
 
 - **The server's instructions**, sent once at initialize. The first line says where resources are:
   `ListResources` lists them, its `query` keeps those whose URI or description holds every word,
-  `ReadResource` reads one, and the run tool (`RunScript`; `HandlerScriptRun` on the compact
+  `ReadResource` reads one, and the run tool (`RunScript`; `HandlerScript` `run` on the compact
   binaries) runs a script by its URI (`script_uri`), and a run's answer names the SAP system it
   reached (`system`, its id). The second line says that independent calls go together — tool
-  calls in one turn, scripts in one `RunScripts` call (`HandlerScriptRuns` on compact) where served,
+  calls in one turn, scripts in one `RunScripts` call (`HandlerScript` `run` on compact) where served,
   reads inside a script with `Promise.all` — up to the limits the descriptions state, and that a
   call that takes another's data waits for it; where the model is served no run tool, it names
   tool calls alone. Each provider adds its own lines after them, for
@@ -34,7 +34,7 @@ The model has three ways in, and needs no tool list to use them.
   `@purpose`) and its args, generated from the typed headers (see the script library below). A
   script's name or URI alone answers that script whole: what it does and returns, how it works and
   each arg in words. The descriptions of the run tools (`RunScript`, `RunScripts`;
-  `HandlerScriptRun`, `HandlerScriptRuns` on the compact binaries) name it and hold no list: a client
+  `HandlerScript` `run` on the compact binaries) name it and hold no list: a client
   may cut a long description, and the scripts after the cut stay unknown to the model.
 - **`ListResources` with a `query`.** The listing holds the session's resources, then every
   provider's entries (`scope` `provider`). Words in `query` narrow it, case-insensitively, against
@@ -105,7 +105,7 @@ of your own: [Your own profiles, prompts and guides](OWN_PROFILES_PROMPTS_GUIDES
   script: it names neither the SQL read nor a table read, which a server without the data tools
   does not serve.
 - **The `scripts` guide** is the script hint. It names the run tools of the binary (`RunScript`,
-  `RunScripts`; compact `HandlerScriptRun`, `HandlerScriptRuns`) and `WriteScript` only where the
+  `RunScripts`; compact `HandlerScript` `run`) and `WriteScript` only where the
   model has them, the session keys a script may use (`{ session: n }`, n from 0 to the bound minus
   one), sub-runs and the debugger's wait from a script only where a script may call them, and a run
   by URI (a library script, a sub-run's `script_uri`) only where the caller may start one; on
@@ -123,7 +123,7 @@ where the index is, with its layers; and that the `scripts`
 guide names the way to work. The library adds the analysis chain where it holds its scripts:
 `corpus.js` from the object as its `root`, then `call-graph.js` and `dependency-graph.js` on the
 corpus index, then `excerpt.js` for the lines. Where the model is served no run tool (`RunScript`,
-compact `HandlerScriptRun`: denied, outside an allow list or a profile, or no script runs at all), the
+compact `HandlerScript` `run`: denied, outside an allow list or a profile, or no script runs at all), the
 instructions name no run, no library catalog and no `scripts` guide, and the library adds no line
 (owner, 2026-12-16: never a route or a tool for something switched off).
 
@@ -187,7 +187,7 @@ through the tool's registered schema and its own rules.
 ## The script library
 
 The library comes from `@mcp-abap-adt/script-library` ([its README](../../script-library/README.md)):
-ready scripts the model runs by their URI, `RunScript({ script_uri, args })` (`HandlerScriptRun` on
+ready scripts the model runs by their URI, `RunScript({ script_uri, args })` (`HandlerScript` `run` on
 the compact binaries), so their code never enters its context.
 
 | URI | What it holds |
@@ -208,7 +208,7 @@ comes from the script's typed header ([Script runs](SCRIPT_RUNS.md#a-scripts-typ
 quotes that schema.
 
 **The run tools list the library too.** The descriptions of `RunScript` and `RunScripts`
-(`HandlerScriptRun` and `HandlerScriptRuns` on the compact binaries) end with a library section,
+(`HandlerScript` `run` on the compact binaries) end with a library section,
 generated from the headers of the scripts this server serves — the same set `ListResources` lists,
 by group; nothing where the library is hidden or none of its scripts is shown. One entry per script:
 its URI and its `@description`, then its args in full — each with its type (an object's members and
@@ -253,7 +253,7 @@ Every script ends with the error of a tool that answers one.
 **Which scripts run together** (owner, 2026-12-21). Everything that can run in parallel runs in
 parallel: the server's instructions say so in one line ([How the model finds
 things](#how-the-model-finds-things)) — scripts whose input data is at hand go in one `RunScripts`
-call (`HandlerScriptRuns` on compact), as many at once as its description states
+call (`HandlerScript` `run` on compact), as many at once as its description states
 ([`RunScripts`](SCRIPT_RUNS.md#runscripts)). A script needs data of a kind, wherever it comes from:
 a run of this session, a resource of an earlier run, a URI the user gives. An arg that takes
 another script's result declares the kind it takes with `"dataKind"` in `@input`, and a script
@@ -330,8 +330,8 @@ a whole analysed set `<name of the set> / <what>`).
 guide says the same). For a run tool and `ReadResource` the data is the JSON in `text`. `ReadResource` answers the
 resource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's
 content is the JSON in that `text` again. A run tool answers the run, `{ handle, state, result,
-… }`: a script's answer is its `result`. Three helpers cover it (compact: `HandlerScriptRun` for
-`RunScript`):
+… }`: a script's answer is its `result`. Three helpers cover it (compact: `HandlerScript` `run` for
+`RunScript`, which answers `{ runs: [ … ] }`, one script as a list of one):
 
 ```js
 const data = (answer) => {
@@ -1068,7 +1068,7 @@ Documenting a development: run `corpus` with `root` (from its report or main obj
 and `excerpt` on the same index for the evidence — the lines each point of the documentation rests
 on, with their includes and lines. The index is all that passes between them; the graphs and the
 excerpts read only the corpus's resources, so the three take the corpus index alone and go together in one
-`RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in resources the corpus, the two graphs
+`RunScripts` call (`HandlerScript` `run` on compact). The chain leaves in resources the corpus, the two graphs
 and `<corpus> / excerpts`.
 
 #### composition: development, corpus, impact
@@ -1083,7 +1083,7 @@ name are checked once, by `development`; the corpus and the impact reuse that.
 The impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `impact`
 with the `index_uri` it answered — the reverse dependency graph of its objects —, and `excerpt` on
 the same index for the lines of the development that the users depend on: both take the corpus
-index alone and go together in one `RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in
+index alone and go together in one `RunScripts` call (`HandlerScript` `run` on compact). The chain leaves in
 resources the corpus, `<corpus> / reverse dependency graph` and `<corpus> / excerpts`; the uses in
 the reverse graph name their own includes and lines.
 

@@ -1,7 +1,7 @@
 /**
  * The library section of the tools that run a script by its URI
- * (`RunScript`, `RunScripts`, compact `HandlerScriptRun`,
- * `HandlerScriptRuns`): where the server serves library scripts, the
+ * (`RunScript`, `RunScripts`, compact `HandlerScript`
+ * `run`): where the server serves library scripts, the
  * pointer to `FindScript`, which finds them (owner, 2026-12-20); and
  * a script's interface in words, from its typed header — what it does
  * (`@description`), its args (`@input`) with their types, enums, `?` after

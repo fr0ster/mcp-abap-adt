@@ -29,7 +29,7 @@ import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import type { DestinationSystemContext } from '../../../lib/auth/destinationSystemContext';
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
 import type { BackgroundRunOwner } from '../../../lib/backgroundRuns/owner';
-import { CompactBackgroundRunHandlersGroup } from '../../../lib/compact/backgroundRuns/group';
+import { CompactScriptHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { BackgroundRunHandlersGroup } from '../../../lib/handlers/groups/BackgroundRunHandlersGroup';
 import { DataHandlersGroup } from '../../../lib/handlers/groups/DataHandlersGroup';
@@ -113,7 +113,7 @@ export function shippedGroups(): CompositeHandlersRegistry {
     new CompactModifyHandlersGroup(placeholderContext),
     new CompactReadOnlyHandlersGroup(placeholderContext),
     new CompactDataHandlersGroup(placeholderContext),
-    new CompactBackgroundRunHandlersGroup(placeholderContext),
+    new CompactScriptHandlersGroup(placeholderContext),
   ]);
 }
 

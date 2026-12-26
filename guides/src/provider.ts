@@ -926,7 +926,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
     },
     entryUri: `${GUIDE_PREFIX}index`,
     instructionLines: (setKind, scope) => {
-      const run = setKind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
+      const run = setKind === 'compact' ? 'HandlerScript run' : 'RunScript';
       // Fixed at construction, before any access view: generic where a
       // tool may be denied ("where served"), naming pages that always
       // exist beside the guides; no script, run or library where the

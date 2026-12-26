@@ -3,7 +3,7 @@
  * `atc_status` in the call, and the reads `atc_findings`, `atc_results` and
  * `atc_result`, each through the server's dispatch
  * (`throughServer`) — with `background: false` in the call, and with
- * `background: true` as a run read once with `HandlerBackgroundRunGet`.
+ * `background: true` as a run read once with `HandlerScript` `run_get`.
  *
  * What they read is one ATC run of the test config's `run_atc`
  * `default_variant` case (as `readOnly/atc/AtcHandlers.test.ts` runs it): a
@@ -285,7 +285,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
       await expectFindings(answer);
     });
 
-    it('atc_findings with background true starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
+    it('atc_findings with background true starts a run, whose answer HandlerScript run_get reads once', async () => {
       const started = await liveCall('HandlerSystem', {
         // The fields read below: the JSON of detail medium.
         detail: 'medium',
@@ -310,7 +310,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
       expectListed(answer);
     });
 
-    it('atc_results with background true starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
+    it('atc_results with background true starts a run, whose answer HandlerScript run_get reads once', async () => {
       await worklist();
       const started = await liveCall('HandlerSystem', {
         // The fields read below: the JSON of detail medium.
@@ -335,7 +335,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
       await expectResult(answer);
     });
 
-    it('atc_result with background true starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
+    it('atc_result with background true starts a run, whose answer HandlerScript run_get reads once', async () => {
       const started = await liveCall('HandlerSystem', {
         // The fields read below: the JSON of detail medium.
         detail: 'medium',

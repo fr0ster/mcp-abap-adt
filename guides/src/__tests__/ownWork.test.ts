@@ -212,9 +212,9 @@ describe('the prompts of the user’s own work', () => {
   });
 
   it('a script is tried by its URI, and the scripts guide is read first', async () => {
-    for (const [family, set, run] of [
-      ['core', CORE, 'RunScript'],
-      ['compact', compactSet, 'HandlerScriptRun'],
+    for (const [family, set, run, tool] of [
+      ['core', CORE, 'RunScript', 'RunScript'],
+      ['compact', compactSet, 'HandlerScript run', 'HandlerScript'],
     ] as const) {
       const prompts = await promptsOf(set);
       const text = textOf(prompts.get('tiny-write-script'));
@@ -228,7 +228,7 @@ describe('the prompts of the user’s own work', () => {
       assert.equal(sectionOf(guide, 'guides'), undefined);
       // No run: nothing is tried, and no guide on runs is served.
       const without = textOf(
-        (await promptsOf(set, undefined, { denied: [run] })).get(
+        (await promptsOf(set, undefined, { denied: [tool] })).get(
           'tiny-write-script',
         ),
       );
@@ -336,7 +336,7 @@ describe('the prompts of the user’s own work', () => {
 
   it('the switch to tiny is asked for only where the profile in use lacks a tool they call', async () => {
     for (const [family, set] of FAMILIES) {
-      const run = family === 'core' ? 'RunScript' : 'HandlerScriptRun';
+      const run = family === 'core' ? 'RunScript' : 'HandlerScript.run';
       const kept = [
         'WriteResource',
         'WriteScript',

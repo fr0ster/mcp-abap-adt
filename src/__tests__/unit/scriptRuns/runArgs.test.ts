@@ -1,5 +1,5 @@
 /**
- * RunScript's and HandlerScriptRun's `args` (26.5.4): a JSON object the
+ * RunScript's and compact HandlerScript run's `args` (26.5.4): a JSON object the
  * program reads as the global `args`, absent `{}`. It travels with the
  * start — `{ type: 'start', script, args }` on the runner's wire, `args`
  * only when the call gave it — on every path (the server's script runs and
@@ -87,9 +87,52 @@ function documentOf(answer: unknown): Record<string, unknown> {
     answer as { content: { type: string; json?: unknown; text?: string }[] }
   ).content[0];
   assert.ok(part !== undefined);
-  if (part.type === 'json') return part.json as Record<string, unknown>;
-  assert.ok(part.text !== undefined);
-  return JSON.parse(part.text) as Record<string, unknown>;
+  const document =
+    part.type === 'json'
+      ? (part.json as Record<string, unknown>)
+      : (JSON.parse(part.text ?? 'null') as Record<string, unknown>);
+  // Compact's `HandlerScript` `run` answers a list: a list of one, unwrapped.
+  const runs = document.runs;
+  if (Array.isArray(runs) && runs.length === 1 && !('handle' in document)) {
+    return runs[0] as Record<string, unknown>;
+  }
+  return document;
+}
+
+/** The field `name` of an item schema, or of the first of its alternatives that has it. */
+function itemField(schema: unknown, name: string): unknown {
+  if (typeof schema !== 'object' || schema === null) return undefined;
+  const properties: unknown = Reflect.get(schema, 'properties');
+  if (typeof properties === 'object' && properties !== null) {
+    const field: unknown = Reflect.get(properties, name);
+    if (field !== undefined) return field;
+  }
+  for (const key of ['anyOf', 'oneOf', 'allOf']) {
+    const alternatives: unknown = Reflect.get(schema, key);
+    if (!Array.isArray(alternatives)) continue;
+    for (const each of alternatives) {
+      const found = itemField(each, name);
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The arguments of one run through `name`: the item itself, or compact's
+ * `HandlerScript` `run` with a list of one (`wait` beside the list).
+ */
+function runArgs(
+  name: string,
+  item: Record<string, unknown>,
+): Record<string, unknown> {
+  if (name !== 'HandlerScript') return item;
+  const { wait, ...program } = item;
+  return {
+    action: 'run',
+    runs: [program],
+    ...(wait === undefined ? {} : { wait }),
+  };
 }
 
 /** Starts `start()`'s run on `children`, its child ready: the child and the start's answer. */
@@ -230,14 +273,17 @@ function embedded(
 describe('args on the server path', () => {
   for (const [tools, name] of [
     ['full', 'RunScript'],
-    ['compact', 'HandlerScriptRun'],
+    ['compact', 'HandlerScript'],
   ] as const) {
     it(`${name} with args hands them to the runner; without, none`, async () => {
       const stand = ownerStand();
       const client = await clientOf(embedded(stand.owner, tools));
       try {
         const withArgs = await started(stand.runner.children, () =>
-          client.call(name, { wait: false, script: 'return args', args: ARGS }),
+          client.call(
+            name,
+            runArgs(name, { wait: false, script: 'return args', args: ARGS }),
+          ),
         );
         assert.deepEqual(withArgs.child.sent[0], {
           type: 'start',
@@ -251,7 +297,10 @@ describe('args on the server path', () => {
         });
         withArgs.child.done(1);
         const without = await started(stand.runner.children, () =>
-          client.call(name, { wait: false, script: 'return args' }),
+          client.call(
+            name,
+            runArgs(name, { wait: false, script: 'return args' }),
+          ),
         );
         assert.deepEqual(without.child.sent[0], {
           type: 'start',
@@ -268,10 +317,10 @@ describe('args on the server path', () => {
         // start's args (`reserve` and `begin` take none).
         assert.ok(!recorded(stand.store, stand.events).includes('SENTINEL'));
         const handle = String(documentOf(withArgs.answer).handle);
-        const kept = await client.call(
-          name === 'RunScript' ? 'GetScriptRun' : 'HandlerScriptGet',
-          { handle },
-        );
+        const kept =
+          name === 'RunScript'
+            ? await client.call('GetScriptRun', { handle })
+            : await client.call('HandlerScript', { action: 'get', handle });
         assert.equal(kept.payload.result, 1, JSON.stringify(kept.payload));
         assert.ok(!JSON.stringify(kept.payload).includes('SENTINEL'));
       } finally {
@@ -285,7 +334,10 @@ describe('args on the server path', () => {
       const client = await clientOf(embedded(stand.owner, tools));
       try {
         for (const [, args] of NON_OBJECTS) {
-          const answer = await client.call(name, { script: '1', args });
+          const answer = await client.call(
+            name,
+            runArgs(name, { script: '1', args }),
+          );
           assert.equal(answer.isError, true);
           assert.ok(
             JSON.stringify(answer.content).includes('args'),
@@ -375,7 +427,7 @@ describe('args: members named __proto__, and the listed schema', () => {
 
   for (const [tools, name] of [
     ['full', 'RunScript'],
-    ['compact', 'HandlerScriptRun'],
+    ['compact', 'HandlerScript'],
   ] as const) {
     it(`${name} lists args as an open object, no $ref`, async () => {
       const stand = ownerStand();
@@ -386,7 +438,16 @@ describe('args: members named __proto__, and the listed schema', () => {
         const schema = JSON.stringify(tool.inputSchema);
         assert.ok(!schema.includes('$ref'), schema);
         assert.ok(!schema.includes('definitions'), schema);
-        const listed = tool.inputSchema.properties?.args;
+        // Compact's args are a field of each item of `runs`.
+        const runs = tool.inputSchema.properties?.runs;
+        const items =
+          runs !== null && typeof runs === 'object'
+            ? Reflect.get(runs, 'items')
+            : undefined;
+        const listed =
+          name === 'HandlerScript'
+            ? itemField(items, 'args')
+            : tool.inputSchema.properties?.args;
         assert.deepEqual(
           listed !== null && typeof listed === 'object'
             ? [

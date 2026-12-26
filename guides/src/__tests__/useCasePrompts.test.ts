@@ -517,7 +517,7 @@ describe('a use case’s prompt', () => {
       [CORE, 'RunScript', 'DeleteClass', 'PullAbapGitRepo'],
       [
         compactSet,
-        'HandlerScriptRun',
+        'HandlerScript.run',
         'HandlerDelete.CLASS',
         'HandlerAbapGit.pull',
       ],

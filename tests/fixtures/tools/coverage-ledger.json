@@ -1574,27 +1574,6 @@
       "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
-  "HandlerBackgroundRunDiscard": {
-    "unit": "src/__tests__/unit/pins/backgroundRuns.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts"
-    }
-  },
-  "HandlerBackgroundRunGet": {
-    "unit": "src/__tests__/unit/pins/backgroundRuns.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts"
-    }
-  },
-  "HandlerBackgroundRunList": {
-    "unit": "src/__tests__/unit/pins/backgroundRuns.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts"
-    }
-  },
   "HandlerCdsUnitTestResult": {
     "unit": "src/__tests__/unit/pins/unitTestsCompact.pins.test.ts",
     "live": {
@@ -2357,30 +2336,49 @@
       "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
     }
   },
-  "HandlerScriptGet": {
+  "HandlerScript#get": {
     "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/scriptRuns.live.test.ts"
     }
   },
-  "HandlerScriptRun": {
+  "HandlerScript#list": {
     "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/scriptRuns.live.test.ts"
     }
   },
-  "HandlerScriptRuns": {
+  "HandlerScript#run": {
     "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
-      "cloud": {
-        "reason": "parallel script runs open a SAP connection per session key: covered on premise only"
-      }
+      "cloud": "src/__tests__/integration/coverage/scriptRuns.live.test.ts"
     }
   },
-  "HandlerScriptStop": {
+  "HandlerScript#run_discard": {
+    "unit": "src/__tests__/unit/pins/backgroundRuns.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts"
+    }
+  },
+  "HandlerScript#run_get": {
+    "unit": "src/__tests__/unit/pins/backgroundRuns.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts"
+    }
+  },
+  "HandlerScript#run_list": {
+    "unit": "src/__tests__/unit/pins/backgroundRuns.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts"
+    }
+  },
+  "HandlerScript#stop": {
     "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",

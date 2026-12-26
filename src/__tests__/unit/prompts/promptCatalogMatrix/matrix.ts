@@ -807,6 +807,8 @@ const EXAMPLE_VALUES: Readonly<
   Record<string, readonly { readonly value: string; readonly word: string }[]>
 > = {
   HandlerGet: [{ value: 'CLASS', word: 'class' }],
+  // Compact's run of a script: `HandlerScript.run` in a profile's list.
+  HandlerScript: [{ value: 'run', word: 'HandlerScript.run' }],
   HandlerSystem: [
     { value: 'where_used', word: 'where_used' },
     { value: 'search_object', word: 'search_object' },
@@ -914,15 +916,21 @@ function checkPrompt(
       assert.equal(instruction.steps.length, 1, name);
       const [step] = instruction.steps;
       assert.ok(step && callable(view, 'model', step.tool), `${name}: run`);
-      const uri = step.arguments.find(([key]) => key === 'script_uri')?.[1];
-      assert.ok(
-        uri?.from === 'user' && typeof uri.value === 'string',
-        `${name}: the script's URI`,
-      );
-      assert.ok(
-        reader.inLibrary(uri.value),
-        `${name}: ${uri.value} is visible`,
-      );
+      // Compact's run takes the script as the one item of its `runs`.
+      const given = step.arguments.find(([key]) => key === 'script_uri')?.[1];
+      const runs = step.arguments.find(([key]) => key === 'runs')?.[1];
+      const item =
+        runs?.from === 'user' && Array.isArray(runs.value)
+          ? runs.value[0]
+          : undefined;
+      const uri =
+        given?.from === 'user'
+          ? given.value
+          : item !== null && typeof item === 'object' && !Array.isArray(item)
+            ? item.script_uri
+            : undefined;
+      assert.ok(typeof uri === 'string', `${name}: the script's URI`);
+      assert.ok(reader.inLibrary(uri), `${name}: ${uri} is visible`);
     }
     for (const line of [prompt.description, ...text.split('\n')]) {
       const caller = line.startsWith(SCRIPT_CALL) ? 'script' : 'model';

@@ -79,6 +79,7 @@ import {
   masked,
   NO_RFC_DESTINATION,
   once,
+  oneRun,
   type RfcChoice,
   ROUTE_FLAGS,
   type Row,
@@ -86,6 +87,7 @@ import {
   rfcDestination,
   type ScriptServer,
   SMALL_ANSWER_BYTES,
+  scriptCall,
   scriptRunsHere,
   scriptUri,
   sorted,
@@ -307,10 +309,13 @@ async function ran(
   args: Record<string, unknown>,
 ): Promise<Ran> {
   const wireBefore = wireLines(started);
-  const tool = started.binary === 'compact' ? 'HandlerScriptRun' : 'RunScript';
-  const run = answered(
-    `${tool} ${SCRIPT}`,
-    await call(started, tool, { script_uri: scriptUri(SCRIPT), args }),
+  const [tool, runArgs] = scriptCall(started.binary, {
+    script_uri: scriptUri(SCRIPT),
+    args,
+  });
+  const run = oneRun(
+    started.binary,
+    answered(`${tool} ${SCRIPT}`, await call(started, tool, runArgs)),
   );
   if (member(run, 'state') !== 'finished') {
     throw new Error(

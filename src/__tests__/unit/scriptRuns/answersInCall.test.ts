@@ -1,6 +1,6 @@
 /**
  * A script run answers in its call (owner, 2026-12-23: MCP tools are
- * synchronous): a `RunScript` / `HandlerScriptRun` whose request `_meta`
+ * synchronous): a `RunScript` / `HandlerScript` `run` whose request `_meta`
  * lists the MCP tasks extension — a client capability, sent on every
  * request — waits for its run and answers its document, with no `_meta`,
  * as every waiting call does; its cancellation stops the run; `wait: false`
@@ -57,11 +57,19 @@ const TASKS_META = {
 const NAMES = {
   full: { run: 'RunScript', runs: 'RunScripts', get: 'GetScriptRun' },
   compact: {
-    run: 'HandlerScriptRun',
-    runs: 'HandlerScriptRuns',
-    get: 'HandlerScriptGet',
+    run: 'HandlerScript',
+    runs: 'HandlerScript',
+    get: 'HandlerScript',
   },
 } as const;
+
+/** The arguments of several runs through `tools`' run tool: compact's `run` action. */
+function severalArgs(
+  tools: 'full' | 'compact',
+  runs: readonly Record<string, unknown>[],
+): Record<string, unknown> {
+  return tools === 'compact' ? { action: 'run', runs } : { runs };
+}
 
 /** An instance of `tools` with an owner on fake children, its era set, and an SDK client. */
 async function stand(tools: 'full' | 'compact', era: ProtocolEra) {
@@ -178,7 +186,8 @@ async function blocks(
 }
 
 describe('a script run answers in its call: listing the tasks extension asks for nothing', () => {
-  for (const tools of ['full', 'compact'] as const) {
+  // Compact's one run is its `run` with a list of one: the case below.
+  for (const tools of ['full'] as const) {
     it(`${NAMES[tools].run} waits for its run: its document, no _meta`, async () => {
       const s = await stand(tools, 'modern');
       try {
@@ -198,13 +207,19 @@ describe('a script run answers in its call: listing the tasks extension asks for
         await s.close();
       }
     });
+  }
 
+  for (const tools of ['full', 'compact'] as const) {
     it(`${NAMES[tools].runs} waits for its runs`, async () => {
       const s = await stand(tools, 'modern');
       try {
         const result = await blocks(
           s,
-          s.call(s.names.runs, { runs: [{ script: 'a' }] }, TASKS_META),
+          s.call(
+            s.names.runs,
+            severalArgs(tools, [{ script: 'a' }]),
+            TASKS_META,
+          ),
           0,
         );
         const runs = documentOf(result).runs;

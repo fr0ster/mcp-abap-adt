@@ -20,7 +20,7 @@ import {
   CompactReadOnlyHandlersGroup,
 } from '../../../../compact-readonly-entries/src/group';
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
-import { CompactBackgroundRunHandlersGroup } from '../../../lib/compact/backgroundRuns/group';
+import { CompactScriptHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { BackgroundRunHandlersGroup } from '../../../lib/handlers/groups/BackgroundRunHandlersGroup';
@@ -225,7 +225,7 @@ export async function longStand(
       ...(options.backgroundRuns !== undefined && options.runTools !== false
         ? [
             new BackgroundRunHandlersGroup(placeholderContext),
-            new CompactBackgroundRunHandlersGroup(placeholderContext),
+            new CompactScriptHandlersGroup(placeholderContext),
           ]
         : []),
     ]),

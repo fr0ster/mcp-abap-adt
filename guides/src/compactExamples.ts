@@ -170,16 +170,12 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   ],
   HandlerDebugSession: [{ kind: 'abap', operation: 'checkListener' }],
   // By URI only where the caller may run one (`uriRunnable`); else inline.
-  HandlerScriptRun: [
-    { script_uri: '<script uri>' },
-    { script: '<the program>' },
+  HandlerScript: [
+    { action: 'run', runs: [{ script_uri: '<script uri>' }] },
+    { action: 'run', runs: [{ script: '<the program>' }] },
+    { action: 'list' },
+    { action: 'run_list' },
   ],
-  HandlerScriptRuns: [
-    { runs: [{ script_uri: '<script uri>' }] },
-    { runs: [{ script: '<the program>' }] },
-  ],
-  HandlerScriptGet: [{}],
-  HandlerScriptStop: [{ handle: '<handle>' }],
   WriteScript: [{ script: '<the program>' }],
   ListResources: [{ query: 'library' }],
   ReadResource: [{ uri: '<uri>' }],

@@ -415,7 +415,18 @@ async function ran(
   } catch (error) {
     child.failed(String(error));
   }
-  return { answer: await answer, called };
+  return { answer: oneOf(await answer), called };
+}
+
+/** An answer of one run: compact's list of one, as its one item. */
+function oneOf<T extends { readonly payload: Record<string, unknown> }>(
+  answer: T,
+): T {
+  const runs = answer.payload.runs;
+  if (!Array.isArray(runs) || runs.length !== 1) return answer;
+  const [item] = runs;
+  if (typeof item !== 'object' || item === null) return answer;
+  return { ...answer, payload: { ...item } };
 }
 
 /**
@@ -428,7 +439,23 @@ const ONE_CALL = `if (args.start !== null) {
 }
 return await mcp.call(args.tool, args.args);`;
 
-const RUN_TOOLS: readonly string[] = ['RunScript', 'HandlerScriptRun'];
+/** Whether a call of `tool` with `args` runs a script: RunScript, compact's `HandlerScript` `run`. */
+function runsScript(tool: string, args: Readonly<Record<string, unknown>>) {
+  return (
+    tool === 'RunScript' || (tool === 'HandlerScript' && args.action === 'run')
+  );
+}
+
+/**
+ * The arguments of one run of `item` on `setKind`: the item, or compact's
+ * `HandlerScript` `run` with a list of one.
+ */
+function oneRun(
+  setKind: string,
+  item: Record<string, unknown>,
+): Record<string, unknown> {
+  return setKind === 'compact' ? { action: 'run', runs: [item] } : item;
+}
 
 /** Whether `args` hold the handle of a lock. */
 function needsLock(args: Example): boolean {
@@ -478,13 +505,16 @@ async function faultsOf(
     if (onState && inScript === true) assert.ok(starter, 'a debugger starts');
     if (tool.includes('Debug') && !tool.includes('Batch') && !onState)
       start = { tool, args: given };
-    const runs = inScript === true || RUN_TOOLS.includes(tool);
+    const runs = inScript === true || runsScript(tool, given);
     const call = () =>
       inScript === true
-        ? on.client.call(runToolOf(on.view.setKind), {
-            script: ONE_CALL,
-            args: { start: starter, tool, args: given },
-          })
+        ? on.client.call(
+            runToolOf(on.view.setKind),
+            oneRun(on.view.setKind, {
+              script: ONE_CALL,
+              args: { start: starter, tool, args: given },
+            }),
+          )
         : on.client.call(tool, given);
     const { answer, called } = runs
       ? await ran(on, call)
@@ -626,8 +656,8 @@ describe('the example of each prompt that has own work written', () => {
         const { uri } = stored.payload;
         const { answer } = await ran(on, () =>
           on.client.call(
-            launch.family === 'core' ? 'RunScript' : 'HandlerScriptRun',
-            { script_uri: uri, args: input },
+            launch.family === 'core' ? 'RunScript' : 'HandlerScript',
+            oneRun(launch.family, { script_uri: uri, args: input }),
           ),
         );
         assert.equal(answer.payload.state, 'finished', JSON.stringify(answer));

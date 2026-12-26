@@ -115,7 +115,8 @@ interface Names {
  * The tools renamed on purpose since the record, each by its former name:
  * compact's transport writes are the actions of one tool, HandlerTransport
  * (owner, 2026-12-19), and the dumps list and view of one, HandlerFeed
- * (2026-12-22). The record keeps the old code's names; the
+ * (2026-12-22), and the script runs and background runs of one,
+ * HandlerScript (2026-12-26). The record keeps the old code's names; the
  * comparison reads each as the tool that does its work now.
  */
 const RENAMED: ReadonlyMap<string, string> = new Map([
@@ -124,6 +125,13 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerTransportSortAndCompress', 'HandlerTransport'],
   ['HandlerDumpList', 'HandlerFeed'],
   ['HandlerDumpView', 'HandlerFeed'],
+  ['HandlerScriptRun', 'HandlerScript'],
+  ['HandlerScriptRuns', 'HandlerScript'],
+  ['HandlerScriptGet', 'HandlerScript'],
+  ['HandlerScriptStop', 'HandlerScript'],
+  ['HandlerBackgroundRunGet', 'HandlerScript'],
+  ['HandlerBackgroundRunList', 'HandlerScript'],
+  ['HandlerBackgroundRunDiscard', 'HandlerScript'],
 ]);
 
 /**
@@ -357,9 +365,21 @@ const ADDED_COMPOSING_PROMPTS = ['analysis-write-specification-script'];
 function instructionsNow(kind: string, text: string): string {
   const lines = text.split('\n').flatMap((line) => {
     const changed = CHANGED_LINES.find(([start]) => line.startsWith(start));
-    if (changed === undefined) return [scriptNameNow(line)];
+    if (changed === undefined) {
+      // Compact's run tool is HandlerScript's run (2026-12-26).
+      const now = scriptNameNow(line);
+      return [
+        kind.startsWith('compact')
+          ? now
+              .replaceAll('HandlerScriptRuns', 'HandlerScript run')
+              .replaceAll('HandlerScriptRun', 'HandlerScript run')
+          : now,
+      ];
+    }
     return kind.startsWith('compact')
-      ? changed[1].map((now) => now.replaceAll('RunScript', 'HandlerScriptRun'))
+      ? changed[1].map((now) =>
+          now.replaceAll('RunScript', 'HandlerScript run'),
+        )
       : [...changed[1]];
   });
   // The line on running independent calls together, added after the
@@ -370,7 +390,7 @@ function instructionsNow(kind: string, text: string): string {
     0,
     (lines[0] ?? '').includes('runs a script by its URI')
       ? TOGETHER_LINE.scripts(
-          kind.startsWith('compact') ? 'HandlerScriptRuns' : 'RunScripts',
+          kind.startsWith('compact') ? 'HandlerScript run' : 'RunScripts',
         )
       : TOGETHER_LINE.tools,
   );
@@ -402,7 +422,7 @@ function former(kind: string, transport: Transport, system: System): Names {
     );
   };
   const runs = list(launch.tools).some(
-    (name) => name === 'RunScript' || name === 'HandlerScriptRun',
+    (name) => name === 'RunScript' || name === 'HandlerScript',
   );
   const instructions = FORMER.texts[launch.instructions];
   assert.ok(instructions !== undefined);
@@ -748,10 +768,7 @@ describe('each pair against the binary it replaces', () => {
               'FindGuide',
               'FindScript',
               'FindTool',
-              'HandlerScriptGet',
-              'HandlerScriptRun',
-              'HandlerScriptRuns',
-              'HandlerScriptStop',
+              'HandlerScript',
               ...(transport === 'http' ? ['HandlerSession'] : []),
               'ListResources',
               'ReadGuide',
@@ -931,6 +948,9 @@ for (const transport of TRANSPORTS) {
               'HandlerTransportCreate',
               'HandlerDumpList',
               'GetIncludesList',
+              // Joined into HandlerScript (compact regroup).
+              'HandlerScriptRun',
+              'HandlerBackgroundRunGet',
             ]) {
               const argv = [...profile, ...set, `${list}=${old}`];
               assert.throws(
@@ -1239,8 +1259,9 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       family === 'core'
         ? ['RunScript', 'RunScripts', 'SessionOpen', 'GetClass', 'GetProgram']
         : [
-            'HandlerScriptRun',
-            'HandlerScriptRuns',
+            // Compact has no plural: HandlerScript's run takes `runs`.
+            'HandlerScript',
+            'HandlerScript',
             'HandlerSession',
             'HandlerGet',
             'HandlerGetPartial',
@@ -1256,11 +1277,11 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       [['--deny-actions=*', `--allow-actions=${read}`], 'every one'],
       [
         [`--deny-actions=${run},WriteResource,FindGuide`],
-        ['FindGuide', run, runs, 'WriteResource'],
+        joined(['FindGuide', run, runs, 'WriteResource']),
       ],
       [
         [`--deny-actions=${run}*,Write*`],
-        [run, runs, 'WriteResource', 'WriteScript'],
+        joined([run, runs, 'WriteResource', 'WriteScript']),
       ],
       [
         [`--script-only-actions=ReadResource,FindTool,${read}`],
@@ -1389,27 +1410,41 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
         try {
           const client = served(started);
           const before = standIn.requests.length;
-          const script = await callOf(client, run, {
-            script: probe([
-              [
-                read,
-                family === 'core'
-                  ? { class_name: 'ZCL_LIST_OPEN' }
-                  : { object_type: 'CLASS', object_name: 'ZCL_LIST_OPEN' },
-              ],
-              [
-                other,
-                family === 'core'
-                  ? { program_name: 'ZLIST_CLOSED' }
-                  : { object_type: 'PROGRAM', object_name: 'ZLIST_CLOSED' },
-              ],
-              [run, { script: 'return 1' }],
-            ]),
-          });
+          // Compact's run takes a list of one and answers one.
+          const one = (script: string): Record<string, unknown> =>
+            family === 'core'
+              ? { script }
+              : { action: 'run', runs: [{ script }] };
+          const script = await callOf(
+            client,
+            run,
+            one(
+              probe([
+                [
+                  read,
+                  family === 'core'
+                    ? { class_name: 'ZCL_LIST_OPEN' }
+                    : { object_type: 'CLASS', object_name: 'ZCL_LIST_OPEN' },
+                ],
+                [
+                  other,
+                  family === 'core'
+                    ? { program_name: 'ZLIST_CLOSED' }
+                    : { object_type: 'PROGRAM', object_name: 'ZLIST_CLOSED' },
+                ],
+                [run, one('return 1')],
+              ]),
+            ),
+          );
           assert.equal(script.isError, false, script.text);
+          const ran: unknown = JSON.parse(script.text);
           const { result } = z
             .object({ result: Outcome })
-            .parse(JSON.parse(script.text));
+            .parse(
+              family === 'core'
+                ? ran
+                : z.object({ runs: z.array(z.unknown()) }).parse(ran).runs[0],
+            );
           const outcome = new Map(result);
           const sent = (name: string) =>
             standIn.requests
@@ -1849,8 +1884,9 @@ const SETS = {
   },
   compact: {
     sets: compactToolSets,
-    run: 'HandlerScriptRun',
-    runs: 'HandlerScriptRuns',
+    // One tool, its run taking `runs`.
+    run: 'HandlerScript',
+    runs: 'HandlerScript',
   },
 } as const;
 
@@ -1897,7 +1933,16 @@ describe('ro bounds the model, its scripts and its background runs', {
           .slice(before)
           .filter((request) => request.url.includes('SET_PROBE'));
       const refusedAll = (text: string, how: string) => {
-        const document = z.object({ result: Outcome }).parse(JSON.parse(text));
+        // Compact's run answers a list: the one run's document.
+        const answer: unknown = JSON.parse(text);
+        const document = z
+          .object({ result: Outcome })
+          .parse(
+            family === 'core'
+              ? answer
+              : z.object({ runs: z.tuple([z.unknown()]) }).parse(answer)
+                  .runs[0],
+          );
         assert.equal(document.result.length, tries.length, `${label}, ${how}`);
         for (const [name, outcome] of document.result) {
           assert.notEqual(outcome, 'reached', `${label}, ${how}: ${name}`);
@@ -1917,20 +1962,27 @@ describe('ro bounds the model, its scripts and its background runs', {
           `${label}, the model: ${name}`,
         );
       }
+      /** One run of `script` by the family's run tool; compact's answers a list. */
+      const oneRun = (script: string): Record<string, unknown> =>
+        family === 'core' ? { script } : { action: 'run', runs: [{ script }] };
+      const resultRead = family === 'core' ? '.result' : '.runs[0].result';
       if (names.includes(run)) {
         // A script, and a script it starts.
-        const script = await callOf(client, run, { script: probe(tries) });
+        const script = await callOf(client, run, oneRun(probe(tries)));
         assert.equal(script.isError, false, script.text);
         refusedAll(script.text, 'a script');
-        const nested = await callOf(client, run, {
-          script: `const answer = await mcp.call(${JSON.stringify(run)}, { script: ${JSON.stringify(probe(tries))} });
-return JSON.parse(answer.content[0].text).result;`,
-        });
+        const nested = await callOf(
+          client,
+          run,
+          oneRun(`const answer = await mcp.call(${JSON.stringify(run)}, ${JSON.stringify(oneRun(probe(tries)))});
+return JSON.parse(answer.content[0].text)${resultRead};`),
+        );
         assert.equal(nested.isError, false, nested.text);
         refusedAll(nested.text, 'a nested script');
       }
       if (names.includes(runs)) {
         const several = await callOf(client, runs, {
+          ...(family === 'compact' ? { action: 'run' } : {}),
           runs: [{ script: probe(tries) }, { script: probe(tries) }],
         });
         assert.equal(several.text.includes('"reached"'), false, several.text);

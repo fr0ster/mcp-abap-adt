@@ -2,7 +2,7 @@
  * The instructions our launchers' servers send at initialize (spec §5):
  * they name the run tool of the set's family, resolved once from the
  * registry the launcher builds — `RunScript` on the core sets,
- * `HandlerScriptRun` on the compact ones.
+ * `HandlerScript` `run` on the compact ones.
  *
  * Runs in `npm test`: stdio over an in-memory transport, Streamable HTTP on
  * 127.0.0.1:0 beside an ADT stand-in on 127.0.0.1; nothing leaves the
@@ -108,16 +108,16 @@ async function stdioOpening(toolSet: ToolSet): Promise<string> {
 }
 
 describe("the launchers' instructions name the set's family", () => {
-  it('stdio: RunScript on core, HandlerScriptRun on compact', async () => {
+  it('stdio: RunScript on core, HandlerScript on compact', async () => {
     const core = await stdioOpening(fullToolSet);
     assert.ok(core.includes('RunScript'), core);
-    assert.equal(core.includes('HandlerScriptRun'), false);
+    assert.equal(core.includes('HandlerScript'), false);
     const compact = await stdioOpening(compactSet);
-    assert.ok(compact.includes('HandlerScriptRun'), compact);
+    assert.ok(compact.includes('HandlerScript'), compact);
     assert.equal(compact.includes('RunScript'), false);
   });
 
-  it('Streamable HTTP: HandlerScriptRun on compact', async () => {
+  it('Streamable HTTP: HandlerScript on compact', async () => {
     cleanEnv();
     const exits: number[] = [];
     const server = await launchHttp(
@@ -161,7 +161,7 @@ describe("the launchers' instructions name the set's family", () => {
         ),
       );
       const opening = (client.getInstructions() ?? '').split('\n')[0] ?? '';
-      assert.ok(opening.includes('HandlerScriptRun'), opening);
+      assert.ok(opening.includes('HandlerScript'), opening);
       assert.equal(opening.includes('RunScript'), false);
     } finally {
       await client.close();

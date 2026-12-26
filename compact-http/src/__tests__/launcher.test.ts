@@ -56,18 +56,18 @@ describe('mcp-abap-adt-compact-http', () => {
     assert.ok(!stderr.join('\n').includes('--exposition=<'));
   });
 
-  it("serves the compact tool set without the data tool, with the two abapGit tools, the four debugger tools, HandlerDebugBatch, the three background-run tools, the four script-run tools, HandlerBatch and HandlerSession — no leftover-session tool, which is stdio's", () => {
+  it("serves the compact tool set without the data tool, with the two abapGit tools, the four debugger tools, HandlerDebugBatch, HandlerScript (its script runs and background runs), HandlerBatch and HandlerSession — no leftover-session tool, which is stdio's", () => {
     const tools = compactToolSet
       .groups({ connection: undefined as never, logger: undefined }, 'http', {
         dataTools: false,
       })
       .flatMap((group) => group.getHandlers());
-    assert.equal(tools.length, 43);
+    assert.equal(tools.length, 37);
     assert.ok(
       tools.some((entry) => entry.toolDefinition.name === 'HandlerGetPartial'),
     );
     assert.ok(
-      tools.some((entry) => entry.toolDefinition.name === 'HandlerScriptRuns'),
+      tools.some((entry) => entry.toolDefinition.name === 'HandlerScript'),
     );
     assert.equal(
       tools.filter((entry) => entry.toolDefinition.name === 'HandlerSession')

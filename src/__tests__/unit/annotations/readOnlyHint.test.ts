@@ -169,12 +169,12 @@ describe('readOnlyHint: the default per set', () => {
     [
       'compact',
       ['HandlerGet', 'HandlerGetPartial', 'HandlerSystem', 'HandlerGetData'],
-      ['HandlerScriptRun', 'HandlerLock', 'HandlerUpdate', 'HandlerBatch'],
+      ['HandlerScript', 'HandlerLock', 'HandlerUpdate', 'HandlerBatch'],
     ],
     [
       'compact-ro',
       ['HandlerGet', 'HandlerGetPartial', 'HandlerSystem', 'HandlerGetData'],
-      ['HandlerScriptRun', 'HandlerBatch', 'HandlerDebugStep'],
+      ['HandlerScript', 'HandlerBatch', 'HandlerDebugStep'],
     ],
   ];
   for (const [kind, hints, none] of KINDS) {
@@ -202,6 +202,9 @@ describe('readOnlyHint: the default per set', () => {
     }
     const absent: string[] = [];
     for (const name of ORDERED_TOOLS) {
+      // Compact's HandlerScript is tagged in the reads scope alone (the
+      // exporter's, a stated scope), its hint its mark's (handlerScript.test).
+      if (name === 'HandlerScript') continue;
       const description = served.get(name);
       if (description === undefined) absent.push(name);
       else assert.ok(description.startsWith('[read-only]'), name);
@@ -209,7 +212,6 @@ describe('readOnlyHint: the default per set', () => {
     // Served only where the host keeps background runs, or over HTTP.
     assert.deepEqual(absent.sort(), [
       'DiscardBackgroundRun',
-      'HandlerBackgroundRunDiscard',
       'HandlerSession',
       'SessionClose',
       'SessionOpen',

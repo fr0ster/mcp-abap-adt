@@ -10,13 +10,7 @@
   "HandlerUnitTestResult",
   "HandlerFeed",
   "HandlerServiceBindingListTypes",
-  "HandlerBackgroundRunGet",
-  "HandlerBackgroundRunList",
-  "HandlerBackgroundRunDiscard",
-  "HandlerScriptRun",
-  "HandlerScriptRuns",
-  "HandlerScriptStop",
-  "HandlerScriptGet",
+  "HandlerScript",
   "HandlerBatch",
   "HandlerSession",
   "HandlerUnitTestRun",
@@ -40,7 +34,7 @@
  "digests": {
   "HandlerGet": {
    "description": "60cc8817c4142b1b36dd55e5353e9cf3a264d726de1e2c820401000cedb050e6",
-   "inputSchema": "cb043ef498a6863dc8baa05c91ddc20ffc8721ab85ebd62ab65e3b06683c8099",
+   "inputSchema": "84f419bd464eeb7bdc4ba52e98132f98621834bd3ce728ab4c9ca7de809f6fbe",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerGetPartial": {
@@ -50,12 +44,12 @@
   },
   "HandlerSystem": {
    "description": "36c77a51e4183f6d7919cc218c1b574f9bb52eb927db9c3bc5f0dfc3a3b105bd",
-   "inputSchema": "5d88eb1aeb5aaca33fa5a9499aabcb744fcdff78cbdc91deae99c0d95bb80848",
+   "inputSchema": "b672b338ff5675abdbc63c3016e3a665759634500dea570dd4edd2c72260812b",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerRepository": {
    "description": "b8a8bde4abdd9d911a52453e23dd717744072f78d5b087923947cfd9a1e9f339",
-   "inputSchema": "a0b89d6a70fda872c4f65cfb77505860fe36dcfcabfa26abca4fe3b13e76ed38",
+   "inputSchema": "4e27c5cb6af3d62a3bc78e4667f4f080d33eb234e332055cd0dcaf94e05ea86d",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerVersionHistory": {
@@ -80,7 +74,7 @@
   },
   "HandlerFeed": {
    "description": "b4c9da1928a32ded1c460c1c65bbca264536cdb96ee17dbc0c50a695888ce9e6",
-   "inputSchema": "08e70f339c2a3c0e8364b0d80112232f543f56558fa50c83a2cd73c7a995077b",
+   "inputSchema": "d5d21e533074d9775edc1fb558085d07a28c497990e3dd034ace1199c06e53b7",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerServiceBindingListTypes": {
@@ -88,40 +82,10 @@
    "inputSchema": "57b27b2f9d10cd2e42c99cad6797b3c66e67bfe0e90d1cbddc0ca2fa37a196dd",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "HandlerBackgroundRunGet": {
-   "description": "d13e0aa0997fe5b62663fa2f90341529f7e383b455345f2a2ac06a776fd45867",
-   "inputSchema": "30e881f1424c79b65127c9d9e10a4fbfb236f3d65521b6aaa96e18ef6b764201",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "HandlerBackgroundRunList": {
-   "description": "efd9a953268886bccc9de1906c9799c69a2d167f407d219a122a0ca4230fd03a",
-   "inputSchema": "a6f6f2b8b77c3396c1ac59ab402e5ac650585e6c70467357b5c268553e78da91",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "HandlerBackgroundRunDiscard": {
-   "description": "bc1003507ad1bbd0956e9cc038abd625c73ea9ed8b983d0efcc48695cb12f80b",
-   "inputSchema": "30e881f1424c79b65127c9d9e10a4fbfb236f3d65521b6aaa96e18ef6b764201",
+  "HandlerScript": {
+   "description": "c73b0db06279955975559263e494d0905870db379d5576767224b01ffd80372d",
+   "inputSchema": "87874846fe39bf2b600ee59f841c90fcc7b0cce6d4b506912e4231a44efa54c8",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerScriptRun": {
-   "description": "aabe6d586876cfca65586dcd4238ab8cd5bf1f0ce50127dcb895136f805b0665",
-   "inputSchema": "c411458afd1b719d8dccf3fb4a9115632193907d15e0cb595388754f1cdd3a6e",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerScriptRuns": {
-   "description": "6ee0bc6334fd1ab18262639709df78e1dc48b2fc01006d818a173a84aaa44109",
-   "inputSchema": "bb7bed75ea7845b393b68a493c67216f8f6ca6560f84f043fdf219b2885ef165",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerScriptStop": {
-   "description": "66d83b0358ceedefced99beb802381966816d8a9f35ccdeabe83d94aef358eec",
-   "inputSchema": "7f81ae33279436ef06f8ffd9c193b28bd58cdca289d4b4f1210619ba91c9c8bd",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerScriptGet": {
-   "description": "cef160f102c680639d98e09c80d4a1c1ba8a5f0004b56525da303a361c7435a2",
-   "inputSchema": "b3dbecdeac7b48ed093a4ac9597cc98293b848c3517ea7545331453a398feb14",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerBatch": {
    "description": "b96520a54dd48de6bd3b897487b8d3fd6505adc148f4277a472dd1823114c1c0",
@@ -140,7 +104,7 @@
   },
   "HandlerProfileRun": {
    "description": "50985e8353121da30fc6084035c5b3a931a801f85bbfac83ee0d39e7d04604c1",
-   "inputSchema": "7e4dc2d722faae829a75507bcd08f7abd12ca6484e1e4d24f1cea9db99cd7aec",
+   "inputSchema": "83179cbbac18e86376439826517f808c984162425798389c38ed6eba85f26e09",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerDebugBreakpoints": {

@@ -9,7 +9,7 @@
  *   returns each one's method count. Read only: the classes are the shared
  *   ones the suites already have (`shared_dependencies.classes`), named by
  *   the case `script_runs` / `outline_method_counts`; nothing is created.
- * - `HandlerScriptRun`: a script takes a class's lock (`HandlerLock`),
+ * - `HandlerScript` `run`: a script takes a class's lock (`HandlerLock`),
  *   writes its source under the handle it got (`HandlerUpdate` with
  *   `lock_handle`) and releases the lock (`HandlerLock` `unlock`). The class
  *   is the test's own — its name read free before its create, recorded for
@@ -19,7 +19,7 @@
  *   the run ends with no cleanup failure (its cleanup released the lock),
  *   and the model's own lock and unlock of the class then succeed.
  *
- * - `RunScripts` / `HandlerScriptRuns` (on premise: each session key opens
+ * - `RunScripts` / `HandlerScript` `run` (on premise: each session key opens
  *   a SAP connection of its own): one call of several scripts, each reading
  *   another shared object — the two classes' sources and the package's
  *   metadata (`GetClass`, `GetPackage`; compact `HandlerGet`) — on a session
@@ -29,9 +29,9 @@
  *   started once one of the first two ended (their `started_at` / `ended_at`).
  *
  * Each case asserts what the script returned (the run's `result`) and the
- * run's end as `GetScriptRun` / `HandlerScriptGet` reads it — `finished`,
+ * run's end as `GetScriptRun` / `HandlerScript` `get` reads it — `finished`,
  * no error, no cleanup failure, the calls the script made — then discards
- * the run with `StopScript` / `HandlerScriptStop` and reads it gone.
+ * the run with `StopScript` / `HandlerScript` `stop` and reads it gone.
  *
  * **Where the calls go.** The suite is a `liveSuite`; its cases go to an
  * in-process server of their own (`useLiveRunner`), as in
@@ -363,7 +363,10 @@ function payloadOf(answer: LiveAnswer): unknown {
 
 /** The handle a start answered, its run `running`. */
 function startedHandle(tool: string, answer: LiveAnswer): string {
-  const started = payloadOf(succeeded(tool, answer));
+  const payload = payloadOf(succeeded(tool, answer));
+  // Compact's `HandlerScript` `run` answers a list: one item started here.
+  const listed = member(payload, 'runs');
+  const started = Array.isArray(listed) ? listed[0] : payload;
   const handle = member(started, 'handle');
   if (typeof handle !== 'string' || handle === '') {
     throw new Error(`${tool} answered no handle: ${JSON.stringify(started)}`);
@@ -521,7 +524,7 @@ return {
 }
 
 // ---------------------------------------------------------------------------
-// The calls of several scripts (RunScripts, HandlerScriptRuns): one read each
+// The calls of several scripts (RunScripts, HandlerScript run): one read each
 
 /** One script of a call: the read it makes, on its own session. */
 interface ScriptRead {
@@ -1036,7 +1039,7 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
     );
   });
 
-  it('HandlerScriptRuns: two scripts, each reading another shared class through HandlerGet on its own session, answer in input order, each its own read', async () => {
+  it('HandlerScript run: two scripts, each reading another shared class through HandlerGet on its own session, answer in input order, each its own read', async () => {
     if (!scriptRunsHere()) return;
     // Each session key has a SAP connection of its own: on premise.
     if (configuredSystem() !== 'onprem') {
@@ -1057,10 +1060,11 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       input: { object_type: 'CLASS', part: 'source', class_name: name },
       session: index + 1,
     }));
-    const answer = await liveCall('HandlerScriptRuns', {
+    const answer = await liveCall('HandlerScript', {
+      action: 'run',
       runs: readItems(reads),
     });
-    const [firstItem, secondItem] = itemsOf('HandlerScriptRuns', answer, 2);
+    const [firstItem, secondItem] = itemsOf('HandlerScript run', answer, 2);
     definesOnly(itemRead(firstItem, first), first, [second]);
     definesOnly(itemRead(secondItem, second), second, [first]);
   });
@@ -1081,16 +1085,29 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       );
     });
 
-    it('HandlerScriptRun: a script locks its class, writes it under the handle and unlocks it', async () => {
+    it('HandlerScript run: a script locks its class, writes it under the handle and unlocks it', async () => {
       if (!scriptRunsHere()) return;
-      const started = await liveCall('HandlerScriptRun', {
-        script: writeScript(),
+      const started = await liveCall('HandlerScript', {
+        action: 'run',
+        runs: [{ script: writeScript() }],
         wait: false,
       });
-      const handle = startedHandle('HandlerScriptRun', started);
+      const handle = startedHandle('HandlerScript run', started);
       await runs().ended(handle);
-      const got = await liveCall('HandlerScriptGet', { handle });
-      const run = runRead('HandlerScriptGet', got, handle);
+      // The session's runs list it, ended.
+      const listing = await liveCall('HandlerScript', { action: 'list' });
+      const listed = payloadOf(succeeded('HandlerScript list', listing));
+      const own = member(listed, 'runs');
+      assertEquals(
+        Array.isArray(own)
+          ? own
+              .filter((each) => member(each, 'handle') === handle)
+              .map((each) => member(each, 'state'))
+          : own,
+        ['finished'],
+      );
+      const got = await liveCall('HandlerScript', { action: 'get', handle });
+      const run = runRead('HandlerScript get', got, handle);
       // The lock, the write and the unlock.
       assertEquals(finishedResult(run, 3), {
         locked: true,
@@ -1108,26 +1125,32 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       );
       assert.ok(read.text.includes(`DATA ${MARKER} TYPE i.`), read.text);
 
-      const stopped = await liveCall('HandlerScriptStop', { handle });
-      discardedBy('HandlerScriptStop', stopped, handle);
-      notAvailable(await livePrepare('HandlerScriptGet', { handle }));
+      const stopped = await liveCall('HandlerScript', {
+        action: 'stop',
+        handle,
+      });
+      discardedBy('HandlerScript stop', stopped, handle);
+      notAvailable(
+        await livePrepare('HandlerScript', { action: 'get', handle }),
+      );
     });
 
-    it('HandlerScriptRun: lock, HandlerGet, HandlerUpdate under the handle and unlock complete on session 0 at the default bound', async () => {
+    it('HandlerScript run: lock, HandlerGet, HandlerUpdate under the handle and unlock complete on session 0 at the default bound', async () => {
       if (!scriptRunsHere()) return;
       // The lock's stateful session and the read on it: on premise.
       if (configuredSystem() !== 'onprem') {
         skipRunningTest('the compact chain is covered on premise only');
         return;
       }
-      const started = await liveCall('HandlerScriptRun', {
-        script: chainScript(),
+      const started = await liveCall('HandlerScript', {
+        action: 'run',
+        runs: [{ script: chainScript() }],
         wait: false,
       });
-      const handle = startedHandle('HandlerScriptRun', started);
+      const handle = startedHandle('HandlerScript run', started);
       await runs().ended(handle);
-      const got = await liveCall('HandlerScriptGet', { handle });
-      const run = runRead('HandlerScriptGet', got, handle);
+      const got = await liveCall('HandlerScript', { action: 'get', handle });
+      const run = runRead('HandlerScript get', got, handle);
       // The lock, the read, the write and the unlock.
       const result = finishedResult(run, 4);
       assertEquals(
@@ -1156,12 +1179,17 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
         after.text,
       );
 
-      const stopped = await liveCall('HandlerScriptStop', { handle });
-      discardedBy('HandlerScriptStop', stopped, handle);
-      notAvailable(await livePrepare('HandlerScriptGet', { handle }));
+      const stopped = await liveCall('HandlerScript', {
+        action: 'stop',
+        handle,
+      });
+      discardedBy('HandlerScript stop', stopped, handle);
+      notAvailable(
+        await livePrepare('HandlerScript', { action: 'get', handle }),
+      );
     });
 
-    it("HandlerScriptRun: a lock the script leaves is released by the run's cleanup; the model then locks and unlocks the class", async () => {
+    it("HandlerScript run: a lock the script leaves is released by the run's cleanup; the model then locks and unlocks the class", async () => {
       if (!scriptRunsHere()) return;
       // The cleanup's unlock in the lock's own session: on premise.
       if (configuredSystem() !== 'onprem') {
@@ -1170,16 +1198,17 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
         );
         return;
       }
-      const started = await liveCall('HandlerScriptRun', {
-        script: leftLockScript(),
+      const started = await liveCall('HandlerScript', {
+        action: 'run',
+        runs: [{ script: leftLockScript() }],
         wait: false,
       });
-      const handle = startedHandle('HandlerScriptRun', started);
+      const handle = startedHandle('HandlerScript run', started);
       await runs().ended(handle);
-      const got = await liveCall('HandlerScriptGet', { handle });
+      const got = await liveCall('HandlerScript', { action: 'get', handle });
       // The lock alone; no cleanup failure: the release was answered.
       assertEquals(
-        finishedResult(runRead('HandlerScriptGet', got, handle), 1),
+        finishedResult(runRead('HandlerScript get', got, handle), 1),
         { locked: true },
       );
 
@@ -1206,9 +1235,14 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
         }),
       );
 
-      const stopped = await liveCall('HandlerScriptStop', { handle });
-      discardedBy('HandlerScriptStop', stopped, handle);
-      notAvailable(await livePrepare('HandlerScriptGet', { handle }));
+      const stopped = await liveCall('HandlerScript', {
+        action: 'stop',
+        handle,
+      });
+      discardedBy('HandlerScript stop', stopped, handle);
+      notAvailable(
+        await livePrepare('HandlerScript', { action: 'get', handle }),
+      );
     });
   });
 });

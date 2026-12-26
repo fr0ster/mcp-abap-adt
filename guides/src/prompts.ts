@@ -233,14 +233,21 @@ function runStep(
 ): PromptStep {
   const run = runToolOf(view.setKind);
   const schema = view.modelTools.get(run)?.inputSchema;
-  const set = ['script_uri', 'args'];
+  // Compact's run takes the script as the one item of its list.
+  const compact = view.setKind === 'compact';
+  const set = compact ? ['action', 'runs'] : ['script_uri', 'args'];
   return {
     tool: run,
     lead: 'Script',
-    arguments: [
-      ['script_uri', { from: 'user', value: uri }],
-      ['args', { from: 'user', value: args }],
-    ],
+    arguments: compact
+      ? [
+          ['action', { from: 'user', value: 'run' }],
+          ['runs', { from: 'user', value: [{ script_uri: uri, args }] }],
+        ]
+      : [
+          ['script_uri', { from: 'user', value: uri }],
+          ['args', { from: 'user', value: args }],
+        ],
     stillToFill: requiredOf(schema)
       .filter((name) => !set.includes(name))
       .map((name) => ({ name, description: descriptionOf(schema, name) })),

@@ -17,6 +17,8 @@
  *   set (`--set`; the whole of it behind tiny's ceiling).
  * Nothing configured, nothing changes: the same groups in both views.
  */
+
+import { BACKGROUND_RUN_ACTIONS } from '../compact/scriptRuns/handleHandlerScript.js';
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
 import type { IHandlerGroup, SapEnvironment } from '../handlers/interfaces.js';
 import { scriptEligible } from '../scriptRuns/eligibility.js';
@@ -29,6 +31,7 @@ import {
   type AllowedEntry,
   type DeniedActions,
   namesText,
+  parseDeniedEntry,
   type ToolActionPolicy,
 } from './deniedActions.js';
 import { NarrowedHandlerGroup } from './NarrowedHandlerGroup.js';
@@ -176,6 +179,28 @@ function underCeiling(
 }
 
 /**
+ * What a ceiling cuts of the tools it keeps: compact's `HandlerScript` keeps
+ * its script-run actions alone, as core's tiny serves the script-run tools
+ * and no background-run tool. Built on call, as {@link wholeView} is.
+ */
+function ceilingCut(): PreparedView {
+  const denied = BACKGROUND_RUN_ACTIONS.map((action) =>
+    parseDeniedEntry(`HandlerScript.${action}`, 'the model ceiling'),
+  );
+  return prepared({
+    denied,
+    whole: [],
+    allowedValues: [],
+    defaultAllowed: true,
+    defaultDenyStated: false,
+    exactDenied: new Set(),
+    denyList: denied,
+    scriptOnlyGiven: false,
+    profile: false,
+  });
+}
+
+/**
  * A view that keeps every tool whole: what a ceiling tool offers. Built on
  * call, never at load (`withoutDenied.js` and this module import each
  * other).
@@ -308,7 +333,7 @@ export function toolAccess(
   /**
    * Whether the ceiling keeps `name`: by name alone, whatever the lists say
    * (no list reaches a ceiling tool); a tool that takes another's verdict
-   * (RunScripts, HandlerScriptRuns) is kept where the ceiling names its
+   * (RunScripts, HandlerScript run) is kept where the ceiling names its
    * base tool.
    */
   function ceilingKeeps(names: ReadonlySet<string>, name: string): boolean {
@@ -321,7 +346,10 @@ export function toolAccess(
   function forModel(groups: readonly IHandlerGroup[]): IHandlerGroup[];
   function forModel(groups: readonly IHandlerGroup[]): IHandlerGroup[] {
     if (ceiling !== undefined) {
-      const kept = underCeiling(groups, (name) => ceilingKeeps(ceiling, name));
+      const kept = underRules(
+        underCeiling(groups, (name) => ceilingKeeps(ceiling, name)),
+        ceilingCut(),
+      );
       // The ceiling's tools whole, within the profile's model view.
       return profile === undefined ? kept : underRules(kept, profile);
     }
@@ -344,10 +372,12 @@ export function toolAccess(
     may(caller, tool, value) {
       if (caller === 'script') return offers(script, tool, value);
       if (ceiling === undefined) return offers(model, tool, value);
-      // The ceiling's tools are whole: what the tool offers, unnarrowed —
-      // within the profile, where one is given.
+      // The ceiling's tools whole but for what it cuts (compact's
+      // HandlerScript background actions) — within the profile, where one
+      // is given.
       return (
         ceilingKeeps(ceiling, tool) &&
+        offers(ceilingCut(), tool, value) &&
         offers(profile ?? wholeView(), tool, value)
       );
     },

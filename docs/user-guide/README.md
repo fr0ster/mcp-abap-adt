@@ -119,12 +119,12 @@ read takes (since 26.5.15; from 24.0.0 to 26.5.14 the default was a `run_handle`
 over Streamable HTTP `background: true` without a long session's `state_handle` is refused
 `long_session_required`, nothing sent (since 26.5.1).
 
-- `GetBackgroundRun { run_handle }` (compact `HandlerBackgroundRunGet`) — `running`; `finished`
+- `GetBackgroundRun { run_handle }` (compact `HandlerScript` `run_get`) — `running`; `finished`
   followed by what the tool would have answered in the call; or `cancelled`. A read's finished or
   cancelled answer is answered once and then removed. Once Get answers a finished or cancelled read, that read is gone: a Get response lost on the way cannot be recovered, `ListBackgroundRuns` no longer shows it, and the read must be started again.
-- `ListBackgroundRuns` (compact `HandlerBackgroundRunList`) — your runs with their state:
+- `ListBackgroundRuns` (compact `HandlerScript` `run_list`) — your runs with their state:
   `running`, `finished` or `cancelled`.
-- `DiscardBackgroundRun { run_handle }` (compact `HandlerBackgroundRunDiscard`) — on a running
+- `DiscardBackgroundRun { run_handle }` (compact `HandlerScript` `run_discard`) — on a running
   read, cancels it: its session is logged off, SAP ends the read, and the run reads `cancelled`
   until Get answers it; on a finished run, removes its answer.
 
@@ -147,12 +147,12 @@ its connection, and its write is lost. With **`background: true`** the call answ
 a `run_handle`; the run goes on in an ABAP session of its own until SAP answers, then that session
 is logged off and the answer is kept for you. No default: without it the call waits, as before.
 
-- `GetBackgroundRun { run_handle }` (compact `HandlerBackgroundRunGet`) — `running`, or `finished`
+- `GetBackgroundRun { run_handle }` (compact `HandlerScript` `run_get`) — `running`, or `finished`
   followed by what the run tool would have answered, SAP's error included. Reading keeps a code
   run's answer, until `DiscardBackgroundRun`.
-- `ListBackgroundRuns` (compact `HandlerBackgroundRunList`) — your runs: handle, tool, object,
+- `ListBackgroundRuns` (compact `HandlerScript` `run_list`) — your runs: handle, tool, object,
   start, running or finished; no output.
-- `DiscardBackgroundRun { run_handle }` (compact `HandlerBackgroundRunDiscard`) — removes a
+- `DiscardBackgroundRun { run_handle }` (compact `HandlerScript` `run_discard`) — removes a
   finished run's answer. A running code run cannot be discarded: it cannot be stopped.
 
 A run belongs to the long session that started it (since 26.5.1; before, to the destination and

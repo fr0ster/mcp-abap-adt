@@ -2,7 +2,7 @@
  * The bound of a run's calls in flight: `ScriptRunOwner` checks it when it
  * is built — a whole number of at least 1, else a throw in the words the
  * launchers' `--script-parallel-calls` refusal uses — and states it in the
- * descriptions of RunScript and HandlerScriptRun it serves.
+ * descriptions of RunScript and HandlerScript it serves.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -97,8 +97,8 @@ describe('the bound in the description', () => {
   for (const [kind, tool] of [
     ['core', 'RunScript'],
     ['core-ro', 'RunScript'],
-    ['compact', 'HandlerScriptRun'],
-    ['compact-ro', 'HandlerScriptRun'],
+    ['compact', 'HandlerScript'],
+    ['compact-ro', 'HandlerScript'],
   ] as const) {
     it(`${tool} of ${kind} on a server built with 5`, async () => {
       const served = await descriptions(kind, 5);

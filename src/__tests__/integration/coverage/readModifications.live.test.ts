@@ -39,8 +39,10 @@ import {
   finished,
   masked,
   once,
+  oneRun,
   ROUTE_FLAGS,
   type ScriptServer,
+  scriptCall,
   scriptUri,
   serverFor,
   sorted,
@@ -189,14 +191,13 @@ function cases(
     const want = await facts(started);
     const args = { objects: [PROGRAM], requests: [want.request] };
     if (schemaCombines() === 'oneOf') {
-      const run = JSON.parse(
-        (
-          await call(
-            started,
-            binary === 'core' ? 'RunScript' : 'HandlerScriptRun',
-            { script_uri: scriptUri(SCRIPT), args },
-          )
-        ).text,
+      const [tool, runArgs] = scriptCall(binary, {
+        script_uri: scriptUri(SCRIPT),
+        args,
+      });
+      const run = oneRun(
+        binary,
+        JSON.parse((await call(started, tool, runArgs)).text),
       );
       assert.equal(member(run, 'state'), 'failed', JSON.stringify(run));
       return;
@@ -239,8 +240,10 @@ function withoutSql(binary: Binary): void {
     if (started === undefined) return;
     const answer = await call(
       started,
-      binary === 'core' ? 'RunScript' : 'HandlerScriptRun',
-      { script_uri: scriptUri(SCRIPT), args: { objects: [PROGRAM] } },
+      ...scriptCall(binary, {
+        script_uri: scriptUri(SCRIPT),
+        args: { objects: [PROGRAM] },
+      }),
     );
     assert.ok(
       answer.text.includes('--enable-data-tools'),

@@ -11,7 +11,7 @@ import type {
   InstructionScope,
   ResourceProvider,
 } from './resources/providers.js';
-import { type ProviderSetKind, runToolOf } from './resources/providerView.js';
+import { type ProviderSetKind, runWordsOf } from './resources/providerView.js';
 
 /**
  * The fixed opening line on `setKind`: where resources are found and read,
@@ -26,7 +26,7 @@ function openingLine(
     'Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one';
   // No run tool served: no word of a run (owner, 2026-12-16).
   return scope.scriptRuns
-    ? `${resources}; ${runToolOf(setKind)} runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).`
+    ? `${resources}; ${runWordsOf(setKind)} runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).`
     : `${resources}.`;
 }
 
@@ -35,7 +35,7 @@ function openingLine(
  * everything that can run in parallel runs in parallel), its words in one
  * place: `scripts` where the model is served a script run, with `several`
  * the run tool for several scripts (`RunScripts`, compact
- * `HandlerScriptRuns`); `tools` where it is served none — the same on both
+ * `HandlerScript run`); `tools` where it is served none — the same on both
  * families.
  */
 export const TOGETHER_LINE = {
@@ -52,7 +52,7 @@ function togetherLine(
 ): string {
   return scope.scriptRuns
     ? TOGETHER_LINE.scripts(
-        setKind === 'compact' ? 'HandlerScriptRuns' : 'RunScripts',
+        setKind === 'compact' ? 'HandlerScript run' : 'RunScripts',
       )
     : TOGETHER_LINE.tools;
 }

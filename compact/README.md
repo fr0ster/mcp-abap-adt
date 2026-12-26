@@ -59,7 +59,7 @@ SAP connection for every call that carries the `state_handle` it answers (no new
 logoff between the calls); `action: 'close'` with that handle is refused `long_session_locked`
 while any lock is held in the session — its own or a running script run's —, listing each locked
 object with its `lock_handle` (unlock it with `HandlerLock` `action: 'unlock'`) or its `run`
-(released when the run finishes or is stopped with `HandlerScriptStop`); nothing is stopped.
+(released when the run finishes or is stopped with `HandlerScript` `action: 'stop'`); nothing is stopped.
 Without a lock it answers what the instance held (`{ "closed": true, "held": { "locks": 0,
 "batch", "debug_session" } }`), then stops the session's script runs, logs off every SAP session
 the instance owns, drops an open batch unsent, and discards its session resources and runs; the handle
@@ -112,8 +112,8 @@ many users.
 
 **Background runs, in `mcp-abap-adt-compact`.** `HandlerProfileRun` takes `background: true` (no default):
 the call answers at once with a `run_handle`, and the run goes on in an ABAP session of its own
-until SAP answers — it cannot be cut. `HandlerBackgroundRunGet`, `HandlerBackgroundRunList` and
-`HandlerBackgroundRunDiscard` read, list and remove the long session's own runs (16 running at once
+until SAP answers — it cannot be cut. `HandlerScript`'s actions `run_get`, `run_list` and
+`run_discard` read, list and remove the long session's own runs (16 running at once
 at most; answers kept in the server's memory until discarded or the session ends):
 [Background runs](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/README.md#background-runs-of-a-class-or-a-program).
 

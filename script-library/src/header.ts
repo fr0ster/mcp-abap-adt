@@ -11,10 +11,13 @@
  *  * resources — or that it returns nothing.
  *  * @input {"type": "object", "properties": {…}, "required": […]}
  *  * @output {"type": "object", "description": "…", "properties": {…}}
- *  * @calls <tool> [<value>]          (one per tool it calls, with the one
- *                                       value of a dispatch field it sends
- *                                       where it sends one; `[tool]` marks
- *                                       one it calls only where served)
+ *  * @calls <tool> [<action> [<TYPE>]] (one per tool and value it calls:
+ *                                       the value of a dispatch field it
+ *                                       sends where it sends one — an
+ *                                       action, or a type — and, after the
+ *                                       action, the type it sends with it;
+ *                                       `[tool]` marks one it calls only
+ *                                       where served)
  *  * @runs <group>/<name>               (one per library script it runs)
  *  * @stores <kind>                    (one per kind of data it stores in a
  *                                       resource, a kebab-case name, with a
@@ -67,10 +70,15 @@ import {
   type ScriptHeader,
 } from '@mcp-abap-adt/lib/embeddable';
 
-/** A tool a script calls and, where it sends one, the one dispatch value it sends. */
+/**
+ * A tool a script calls and, where it sends one, the dispatch value it
+ * sends (an action or a type), and the type it sends beside an action.
+ */
 export interface LibraryCall {
   readonly tool: string;
   readonly value?: string;
+  /** The type sent with the action `value` (`@calls HandlerObject create CLASS`). */
+  readonly type?: string;
 }
 
 /** What a route needs of the server: a tool, a function module, or the permission to create a temporary class. */
@@ -167,14 +175,21 @@ export interface LibraryHeader {
   readonly group: string;
 }
 
-/** `@calls`' text: a tool and, after one space, at most one value. */
+/** `@calls`' text: a tool and, each after one space, at most an action and a type. */
 function callOf(text: string): LibraryCall | undefined {
-  const space = text.indexOf(' ');
-  if (space === -1) return { tool: text };
-  const tool = text.slice(0, space);
-  const value = text.slice(space + 1);
-  if (tool === '' || value === '' || value.includes(' ')) return undefined;
-  return { tool, value };
+  const [tool, value, type, ...more] = text.split(' ');
+  if (
+    tool === undefined ||
+    tool === '' ||
+    value === '' ||
+    type === '' ||
+    more.length > 0
+  ) {
+    return undefined;
+  }
+  if (value === undefined) return { tool };
+  if (type === undefined) return { tool, value };
+  return { tool, value, type };
 }
 
 /** `@runs`' text: `<group>/<name>`, both non-empty, one slash. */
@@ -439,7 +454,9 @@ export function parseHeader(
   if ((calls.length === 0 && !declaresRoutes) || badCall) {
     problems.push('@calls is missing');
   }
-  if (callTooLong) problems.push('@calls takes a tool and at most one value');
+  if (callTooLong) {
+    problems.push('@calls takes a tool and at most an action and a type');
+  }
   if (badRun) problems.push('@runs names <group>/<name>');
   if (badStores) {
     problems.push(

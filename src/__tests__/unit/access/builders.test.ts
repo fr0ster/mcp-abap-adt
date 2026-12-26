@@ -26,6 +26,10 @@ import { TOOL_DEFINITION as debugMaintain } from '../../../lib/compact/debug/han
 import { TOOL_DEFINITION as debugSession } from '../../../lib/compact/debug/handleHandlerDebugSession';
 import { TOOL_DEFINITION as debugStep } from '../../../lib/compact/debug/handleHandlerDebugStep';
 import { TOOL_DEFINITION as session } from '../../../lib/compact/longSession/handleHandlerSession';
+import {
+  handlerScriptDefinition,
+  SCRIPT_ACTIONS,
+} from '../../../lib/compact/scriptRuns/handleHandlerScript';
 import type {
   ToolDefinition,
   VariantToolDefinition,
@@ -51,6 +55,7 @@ const REGISTERED: ReadonlyMap<string, ToolDefinition> = new Map(
     debugMaintain,
     abapGitGet,
     abapGit,
+    handlerScriptDefinition(SCRIPT_ACTIONS),
   ].map((definition) => [definition.name, definition]),
 );
 
@@ -66,7 +71,8 @@ function dispatchOf(tool: string): string {
     tool === 'HandlerAbapGitGet' ||
     tool === 'HandlerAbapGit' ||
     tool === 'HandlerTransport' ||
-    tool === 'HandlerFeed'
+    tool === 'HandlerFeed' ||
+    tool === 'HandlerScript'
   ) {
     return 'action';
   }

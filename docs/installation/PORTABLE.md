@@ -113,7 +113,7 @@ loaded, and start without the line a second copy stops them with.
 
 ## Running it
 
-**No script runs.** A portable build lists no `RunScript` / `HandlerScriptRun` tool: a script runs in a
+**No script runs.** A portable build lists no `RunScript` / `HandlerScript` `run` tool: a script runs in a
 child process of its own from a runner file and a QuickJS module on disk, which one executable does not
 carry. The server says so once on stderr at start. The tools that write or discard a resource
 (`WriteResource`, `WriteScript`, `DiscardResource`) are also absent in this build. Install the server from npm to run scripts

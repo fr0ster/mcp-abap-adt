@@ -189,18 +189,20 @@ describe('a background run', () => {
       assert.equal(compact.isError, false);
       assert.ok(
         typeof compact.payload.message === 'string' &&
-          compact.payload.message.includes('HandlerBackgroundRunGet'),
+          compact.payload.message.includes('HandlerScript run_get'),
       );
       assert.ok(
         typeof compact.payload.message === 'string' &&
-          compact.payload.message.includes('HandlerBackgroundRunDiscard'),
+          compact.payload.message.includes('HandlerScript run_discard'),
       );
       const handle = compact.payload.run_handle as string;
-      let read = await stand.a.call('HandlerBackgroundRunGet', {
+      let read = await stand.a.call('HandlerScript', {
+        action: 'run_get',
         run_handle: handle,
       });
       await until(async () => {
-        read = await stand.a.call('HandlerBackgroundRunGet', {
+        read = await stand.a.call('HandlerScript', {
+          action: 'run_get',
           run_handle: handle,
         });
         return read.payload.state === 'finished';

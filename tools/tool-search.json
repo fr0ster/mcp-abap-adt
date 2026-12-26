@@ -3242,18 +3242,6 @@
       "FUNCTION_MODULE": ["function module", "BAPI"]
     }
   },
-  "HandlerBackgroundRunDiscard": {
-    "keywords": ["discard run", "background run", "clean up"],
-    "semantic": "Discard the kept result of a finished background run."
-  },
-  "HandlerBackgroundRunGet": {
-    "keywords": ["background run", "run result", "run status", "run handle"],
-    "semantic": "Check one of my background runs and read its result when it has finished."
-  },
-  "HandlerBackgroundRunList": {
-    "keywords": ["background runs", "my runs", "running", "list runs"],
-    "semantic": "List my background runs and whether each is still running."
-  },
   "HandlerBatch": {
     "keywords": [
       "batch mode",
@@ -4024,33 +4012,57 @@
     ],
     "semantic": "Read or analyze an ABAP profiler trace: the hit list, the statements, the database accesses."
   },
-  "HandlerScriptGet": {
-    "keywords": ["script run", "script result", "script state", "run handle"],
-    "semantic": "Check one of my script runs and read its result, or list my script runs."
-  },
-  "HandlerScriptRun": {
+  "HandlerScript": {
     "keywords": [
       "script",
       "run script",
       "JavaScript",
       "automate",
-      "loop over tools"
-    ],
-    "semantic": "Run a JavaScript program that calls this session's tools in a loop and computes over their answers, so a long analysis is one run."
-  },
-  "HandlerScriptRuns": {
-    "keywords": [
+      "loop over tools",
       "run scripts",
       "parallel scripts",
       "several scripts",
-      "JavaScript",
-      "automate"
+      "script run",
+      "script result",
+      "script state",
+      "run handle",
+      "stop script",
+      "cancel script",
+      "discard script run",
+      "my script runs",
+      "background run",
+      "run result",
+      "run status",
+      "background runs",
+      "my runs",
+      "list runs",
+      "discard run",
+      "clean up"
     ],
-    "semantic": "Run several JavaScript programs at once in one call, each calling this session's tools, and get every run's result together once all have ended."
-  },
-  "HandlerScriptStop": {
-    "keywords": ["stop script", "cancel script", "discard script run"],
-    "semantic": "Stop a running script, or discard the record of a script run that has ended."
+    "members": {
+      "run": ["run script", "run scripts", "parallel scripts", "several scripts", "loop over tools"],
+      "stop": ["stop script", "cancel script", "discard script run"],
+      "get": ["script result", "script state"],
+      "list": ["my script runs"],
+      "run_get": ["run result"],
+      "run_list": ["my runs", "list runs"],
+      "run_discard": ["discard run"]
+    },
+    "semantic": {
+      "before": "Run and follow JavaScript programs and background runs by action: ",
+      "items": [
+        { "member": "run", "text": "run JavaScript programs that call this session's tools in a loop and compute over their answers, one or several at once, every run's result together once all have ended" },
+        { "member": "stop", "text": "stop a running script, or discard the record of one that has ended" },
+        { "member": "get", "text": "check one of my script runs and read its result" },
+        { "member": "list", "text": "list my script runs" },
+        { "member": "run_get", "text": "check one of my background runs and read its result when it has finished" },
+        { "member": "run_list", "text": "list my background runs and whether each is still running" },
+        { "member": "run_discard", "text": "discard the kept result of a finished background run" }
+      ],
+      "join": "and",
+      "serial": true,
+      "after": "."
+    }
   },
   "HandlerServiceBindingListTypes": {
     "keywords": [

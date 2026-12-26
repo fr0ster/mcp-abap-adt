@@ -104,7 +104,7 @@ describe('the script library: what a view serves', () => {
     assert.equal(LIBRARY_PREFIX, 'mcp-abap://library/');
     const empty = scriptLibraryProvider({ scripts: [], useTexts: {} });
     for (const setKind of ['core', 'compact'] as const) {
-      const run = setKind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
+      const run = setKind === 'compact' ? 'HandlerScript run' : 'RunScript';
       assert.deepEqual(
         empty.instructionLines?.(setKind, { scriptRuns: true }),
         [
@@ -154,7 +154,7 @@ describe('the script library: what a view serves', () => {
     assert.equal(compactCatalog.includes(B_URI), false);
     assert.ok(
       compactCatalog.includes(
-        "HandlerScriptRun({ script_uri: 'mcp-abap://library/ga/a.js'",
+        "HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/ga/a.js'",
       ),
       compactCatalog,
     );

@@ -9,6 +9,7 @@ import {
   type PromptKit,
   type ProviderView,
   runToolOf,
+  runWordsOf,
   toolFields,
 } from '@mcp-abap-adt/lib/embeddable';
 import type { UseCasePiece } from './pieces.js';
@@ -111,7 +112,7 @@ function writeLines(
       : [`\`${place}\`: ${kept}${kept.endsWith('.') ? '' : '.'}`]),
     ...(kind === 'script' && has(run)
       ? [
-          `Then try it: run it with \`${run}\` by its URI (\`script_uri\`) on a small input, and correct it until its answer is right.`,
+          `Then try it: run it with \`${runWordsOf(view.setKind)}\` by its URI (\`script_uri\`) on a small input, and correct it until its answer is right.`,
         ]
       : []),
   ];

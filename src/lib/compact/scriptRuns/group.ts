@@ -1,82 +1,137 @@
 /**
- * The compact script-run tools (spec §2): a model's JavaScript program
- * started, stopped and read by its handle. Each works on no connection of
- * the instance (`connectionless`); a script starts its sub-runs with
- * HandlerScriptRun (`scriptRunStart`), up to the owner's nesting depth, and
- * calls none of the others (`scriptExcluded: 'script'`): HandlerScriptRuns
- * is the model's call of several runs, and a sub-run has no handle.
- * They are listed only where the host gave an owner of script runs.
+ * Compact's `HandlerScript` (spec §7): a model's JavaScript programs run,
+ * stopped and read by their handles, and the session's background runs
+ * read, listed and discarded — one tool by `action`. It works on no
+ * connection of the instance (`connectionless`). A script calls `run` for
+ * its sub-runs (`scriptRunStart`), up to the owner's nesting depth, and no
+ * other action (`scriptExcludedAction`): a sub-run has no handle, and the
+ * background runs are the model's. The launcher serves the script-run
+ * actions where the host gave an owner of script runs and the background-run
+ * actions where it keeps background runs (`servedScriptActions`).
  */
 
+import { opensWithTag } from '../../description/toolDescription';
 import type { ScriptRunScope } from '../../handlers/groups/ScriptRunHandlersGroup';
 import {
   BaseHandlerGroup,
   defineTool,
   type HandlerContext,
   type HandlerEntry,
+  invalidArgumentsWords,
+  stateCreatingCalls,
 } from '../../handlers/index';
-import { excludedFromScripts } from '../../scriptRuns/eligibility';
+import { schemaFields } from '../../schemaFields';
 import {
-  TOOL_DEFINITION as HandlerScriptGet_Tool,
-  handleHandlerScriptGet,
-} from './handleHandlerScriptGet';
-import {
-  TOOL_DEFINITION as HandlerScriptRun_Tool,
-  READ_ONLY_TOOL_DEFINITION as HandlerScriptRunReadOnly_Tool,
-  handleHandlerScriptRun,
-} from './handleHandlerScriptRun';
-import {
-  TOOL_DEFINITION as HandlerScriptRuns_Tool,
-  READ_ONLY_TOOL_DEFINITION as HandlerScriptRunsReadOnly_Tool,
-  handleHandlerScriptRuns,
-} from './handleHandlerScriptRuns';
-import {
-  TOOL_DEFINITION as HandlerScriptStop_Tool,
-  handleHandlerScriptStop,
-} from './handleHandlerScriptStop';
+  BACKGROUND_RUN_ACTIONS,
+  HANDLER_SCRIPT,
+  handleHandlerScript,
+  handlerScriptDefinition,
+  isScriptAction,
+  SCRIPT_ACTIONS,
+  SCRIPT_RUN_ACTIONS,
+  type ScriptAction,
+} from './handleHandlerScript';
 
-/** `reads`: the read-only compact set's tools — HandlerScriptRun `[read-only]` there. */
-export function compactScriptRunEntries(scope: ScriptRunScope): HandlerEntry[] {
-  const run =
-    scope === 'reads' ? HandlerScriptRunReadOnly_Tool : HandlerScriptRun_Tool;
-  const runs =
-    scope === 'reads' ? HandlerScriptRunsReadOnly_Tool : HandlerScriptRuns_Tool;
-  return [
-    {
-      // The bound's note is the server's, put on at registration.
-      ...defineTool(run, handleHandlerScriptRun),
-      // The run it starts is state of the long session.
-      createsState: true as const,
-      // A script starts its sub-runs with it.
-      scriptRunStart: true as const,
-    },
-    // The model's alone: several runs in one call, and a run by its
-    // handle — a script runs its sub-runs side by side itself, and a
-    // sub-run has no handle.
-    ...excludedFromScripts('script', [
-      {
-        // The bounds' notes are the server's, put on at registration.
-        ...defineTool(runs, handleHandlerScriptRuns),
-        // Its scripts' resources are state of the long session.
-        createsState: true as const,
-      },
-      defineTool(HandlerScriptStop_Tool, handleHandlerScriptStop),
-      defineTool(HandlerScriptGet_Tool, handleHandlerScriptGet),
-    ]),
-  ].map((entry) => ({ ...entry, connectionless: true as const }));
+/** `HandlerScript`'s entry with `actions`; `reads`: the read-only set's runs. */
+function scriptEntry(
+  actions: readonly ScriptAction[],
+  scope: ScriptRunScope,
+): HandlerEntry {
+  const definition = handlerScriptDefinition(actions, scope === 'reads');
+  return {
+    // The bound's note is the server's, put on at registration.
+    ...defineTool(definition, handleHandlerScript),
+    // The runs it starts are state of the long session.
+    createsState: stateCreatingCalls(definition, 'action', ['run']),
+    // A script starts its sub-runs with `run`.
+    scriptRunStart: true as const,
+    connectionless: true as const,
+  };
 }
 
-export class CompactScriptRunHandlersGroup extends BaseHandlerGroup {
-  protected groupName = 'CompactScriptRunHandlers';
+/** `reads`: the read-only compact set's — its runs reach only reads. */
+export function compactScriptEntries(
+  scope: ScriptRunScope,
+  actions: readonly ScriptAction[] = SCRIPT_ACTIONS,
+): HandlerEntry[] {
+  return [scriptEntry(actions, scope)];
+}
 
+/** The actions of the enum of `entry`'s input schema. */
+function actionsOf(entry: HandlerEntry): readonly ScriptAction[] {
+  return schemaFields(entry.toolDefinition.inputSchema)
+    .values('action')
+    .filter(isScriptAction);
+}
+
+/**
+ * `entry` as the launcher serves it: `HandlerScript` keeps its script-run
+ * actions only with `scriptRuns` (an owner of script runs) and its
+ * background-run actions only with `backgroundRuns` (a keeper of them),
+ * rebuilt from what is left, `undefined` where nothing is; any other tool
+ * as it is.
+ */
+export function servedScriptActions(
+  entry: HandlerEntry,
+  owners: { readonly scriptRuns: boolean; readonly backgroundRuns: boolean },
+): HandlerEntry | undefined {
+  if (entry.toolDefinition.name !== HANDLER_SCRIPT) return entry;
+  const served = actionsOf(entry);
+  const kept = served.filter(
+    (action) =>
+      (owners.scriptRuns ||
+        !SCRIPT_RUN_ACTIONS.some((each) => each === action)) &&
+      (owners.backgroundRuns ||
+        !BACKGROUND_RUN_ACTIONS.some((each) => each === action)),
+  );
+  if (kept.length === 0) return undefined;
+  if (kept.length === served.length) return entry;
+  const { readOnlyHint: _hint, ...rest } = entry.toolDefinition;
+  // Tagged read-only: its runs reach only reads (the read-only set), which
+  // the narrowed entry keeps, with the mark the kept actions give.
+  const definition = handlerScriptDefinition(
+    kept,
+    opensWithTag(rest.description, 'read-only'),
+  );
+  const original = entry.call;
+  return {
+    ...entry,
+    // The narrowed schema is the check of the call's arguments: an action
+    // left out never reaches the handler.
+    call: async (context, args) => {
+      const parsed = definition.inputSchema.safeParse(args);
+      if (!parsed.success) {
+        throw new Error(
+          invalidArgumentsWords(HANDLER_SCRIPT, parsed.error.issues),
+        );
+      }
+      return original(context, parsed.data);
+    },
+    toolDefinition: {
+      ...rest,
+      description: definition.description,
+      inputSchema: definition.inputSchema,
+      members: definition.members,
+      ...(definition.readOnlyHint === true
+        ? { readOnlyHint: true as const }
+        : {}),
+    },
+  };
+}
+
+export class CompactScriptHandlersGroup extends BaseHandlerGroup {
+  protected groupName = 'CompactScriptHandlers';
+
+  /** `actions`: those it serves, every one where none is given. */
   constructor(
     context: HandlerContext,
     private readonly scope: ScriptRunScope = 'all',
+    private readonly actions: readonly ScriptAction[] = SCRIPT_ACTIONS,
   ) {
     super(context);
   }
 
   getHandlers(): HandlerEntry[] {
-    return compactScriptRunEntries(this.scope);
+    return compactScriptEntries(this.scope, this.actions);
   }
 }

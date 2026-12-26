@@ -15,6 +15,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { toolFamily } from '../../../scripts/lib/toolFamilies';
+import {
+  SCRIPT_MODEL_CEILING,
+  toolAccess,
+} from '../../../src/lib/access/toolAccess';
+import { SCRIPT_ACTIONS } from '../../../src/lib/compact/scriptRuns/handleHandlerScript';
 import { COMPACT_PROFILES } from '../compactProfiles';
 import { toolName } from '../profileGrants';
 import { USE_CASE_PROFILES } from '../profileNames';
@@ -126,6 +131,30 @@ describe('a profile serves the same operations and types in core and compact', (
       );
     });
   }
+
+  // tiny is the model ceiling, not a list of grants: the core ceiling's
+  // tools against what compact's serves of each, by action.
+  it('tiny: differs only where the known differences say', () => {
+    const ceiling = toolAccess([], {}, { modelCeiling: SCRIPT_MODEL_CEILING });
+    const coreTools = [...SCRIPT_MODEL_CEILING].filter(
+      (name) => coreTool(name) !== undefined,
+    );
+    const compactGrants = [...SCRIPT_MODEL_CEILING].flatMap((name) => {
+      if (!compact.tools.has(name)) return [];
+      const actions = SCRIPT_ACTIONS.filter((action) =>
+        ceiling.may('model', name, action),
+      );
+      return name === 'HandlerScript'
+        ? actions.map((action) => `${name}.${action}`)
+        : [name];
+    });
+    const found = differencesOf('tiny', coreTools, compactGrants);
+    const known = KNOWN_DIFFERENCES.filter((row) => row.profile === 'tiny');
+    assert.deepEqual(
+      found.map(keyOf),
+      known.map(keyOf).sort((a, b) => a.localeCompare(b)),
+    );
+  });
 
   it('a difference no row lists is found', () => {
     // The rule is load-bearing: a compact grant beside today's, which core's

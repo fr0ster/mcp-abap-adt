@@ -231,13 +231,13 @@ The rules:
 "In allow" means an exact entry names X. "In script-only" and "in deny" mean an entry of that list
 names X, exactly or by a pattern. A script never calls the script tools that stay the model's
 (`RunScripts`, `StopScript`, `GetScriptRun` and their compact forms), whatever the lists say;
-`RunScript` / `HandlerScriptRun` follows the script view like any other tool — see
+`RunScript` / compact `HandlerScript` `run` follows the script view like any other tool — see
 [A script's own calls](#the-script-run-tools) below.
 
 ### The script-run tools
 
-`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun` and, in the compact binaries, `HandlerScriptRun`,
-`HandlerScriptRuns`, `HandlerScriptStop` and `HandlerScriptGet` are the model's way to start, read and stop scripts.
+`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun` and, in the compact binaries, `HandlerScript`
+(`run`, `stop`, `get`, `list`) are the model's way to start, read and stop scripts.
 Script-only never hides them: a script-only pattern skips them, so `script-only-actions: ['*']`
 leaves the model these tools.
 
@@ -253,7 +253,7 @@ leaves the model these tools.
   - once closed, only an exact allow entry opens them again.
 - With no script-only list, deny and the default reach them as for any tool.
 
-**`RunScripts` (`HandlerScriptRuns`) takes `RunScript`'s verdict (`HandlerScriptRun`'s)**, whatever produced it
+**`RunScripts` takes `RunScript`'s verdict**, whatever produced it
 (deny, allow, script-only, a pattern), unless an entry names the plural and not its base. Under the profile
 `tiny` no list reaches the model's tools, so there the plural is never closed for it:
 
@@ -264,9 +264,9 @@ leaves the model these tools.
 So a configuration that closes `RunScript` closes `RunScripts` with no new entry. To keep single runs out and
 allow the parallel call: `deny: RunScript` and `allow: RunScripts`. See [`RunScripts`](SCRIPT_RUNS.md#runscripts).
 
-**A script's own calls.** From a script only `RunScript` / `HandlerScriptRun` in wait mode is callable
+**A script's own calls.** From a script only `RunScript` / compact `HandlerScript` `run` in wait mode is callable
 among these tools ([A script runs scripts](SCRIPT_RUNS.md#a-script-runs-scripts)); `RunScripts`,
-`StopScript`, `GetScriptRun` and the compact forms of the three are refused to it. For the script
+`StopScript`, `GetScriptRun` and compact `HandlerScript`'s other actions are refused to it. For the script
 the tool follows the script view like any other (deny, allow, script-only patterns). Under the profile `tiny`
 `deny: RunScript` closes the script's nested start and leaves the model's run. The nesting depth
 (`--script-nesting-depth`, default 3) bounds how deep scripts start scripts and is not an access list.
@@ -384,11 +384,10 @@ while `may` answers for its tools as the lists say: restricting such a group is 
 **The model ceiling.** `modelCeiling` (a `ReadonlySet<string>` of tool names, passed in
 `ToolAccessOptions` or to `HandlerExporter`, or carried by a `ToolSet`) fixes the model's tools; it is
 what the profile `tiny` is. The model sees the ceiling's tools that the server serves, whatever allow, deny and
-script-only say: **no list reaches a ceiling tool**, by name or by pattern, and no setting widens the list. A ceiling that names `RunScript` still keeps `RunScripts` (and `HandlerScriptRun` keeps
-`HandlerScriptRuns`) as its base tool's companion. A tool the server does not serve is not added.
+script-only say: **no list reaches a ceiling tool**, by name or by pattern, and no setting widens the list. A ceiling that names `RunScript` still keeps `RunScripts` as its base tool's companion. A tool the server does not serve is not added.
 Allow, deny and script-only then decide what scripts may call. `SCRIPT_MODEL_CEILING`
-is the eight script-run tools (`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`,
-`HandlerScriptRun`, `HandlerScriptRuns`, `HandlerScriptStop`, `HandlerScriptGet`) plus
+is the five script-run tools (`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`,
+`HandlerScript`) plus
 `ListResources`, `ReadResource`, `WriteResource`, `WriteScript` and `DiscardResource`;
 `SCRIPT_MODEL_CEILING_HTTP` adds `SessionOpen` and `SessionClose` (compact `HandlerSession`). The profile `tiny`,
 the default of `--profile`, is served under them: `tinyProfileOptions(transport)` of `@mcp-abap-adt/lib/tool-set`
@@ -742,7 +741,7 @@ session's effective tool set (with the tool policy already applied), the
 raw abapGit refusals, the schema, the allowed packages, requests and tables, the abapGit
 admission — and a refusal reaches the script as the same answer the model would get. The script
 side only adds refusals: the session-bound, debugger batch, background-run and
-script tools (but for `RunScript` / `HandlerScriptRun` in wait mode,
+script tools (but for `RunScript` / compact `HandlerScript` `run` in wait mode,
 [below](#the-script-run-tools)) are not callable from a script, and `background` is refused on
 every call, as is `state_handle` on every tool but a debugger tool, where it must be the run's own
 ([Script runs](SCRIPT_RUNS.md#debugging-from-a-script)). The debugger's tools are callable from a
@@ -762,8 +761,8 @@ The restrictions a run checks are the ones the server started with. They are fix
 process, so a run keeps them for its life; changing them takes a restart, which ends every run.
 
 **Both action lists accept the script tool names**: `RunScript`, `GetScriptRun`,
-`StopScript`, and in the compact binaries `HandlerScriptRun`, `HandlerScriptGet`,
-`HandlerScriptStop`. Denying `RunScript` (`HandlerScriptRun`) keeps scripts out of the server under every
+`StopScript`, and in the compact binaries `HandlerScript` and its actions (`HandlerScript.run`,
+`HandlerScript.get`, …). Denying `RunScript` (`HandlerScript.run`) keeps scripts out of the server under every
 profile but `tiny`, whose own tools no list removes; the other two then have nothing to read or stop. To run without
 scripts, start with `--profile full` or a kind of work. The names are new in 26.2.0, so no deny list
 written before names them, except through a prefix (`Run*` denies `RunScript`, `Get*`
@@ -772,7 +771,7 @@ script-run tools open: only an exact deny entry or a stated `default-action: den
 ([The script-run tools](#the-script-run-tools)). A list that denies the write tools one by one does not deny a script calling the
 ones it leaves; it needs no new entry for that, since a script reaches only what the list left.
 A list meant to keep programs the model writes off the server adds `RunScript`
-(`HandlerScriptRun`).
+(`HandlerScript.run`).
 
 The same action lists apply to `WriteResource`, `WriteScript` (26.5.8), `ReadResource`, `ListResources` and
 `DiscardResource` on servers with a [script resource store](SCRIPT_RUNS.md#resources-for-scripts)
@@ -793,7 +792,7 @@ affects the MCP host's store only.
 ## The profile `tiny`
 
 `--profile tiny` is the default. The model's list is fixed: the script tools (`RunScript`, `RunScripts`, `GetScriptRun`,
-`StopScript`; compact `HandlerScriptRun`, `HandlerScriptRuns`, `HandlerScriptGet`, `HandlerScriptStop`), the resources
+`StopScript`; compact `HandlerScript`), the resources
 (`ListResources`, `ReadResource`, `WriteResource`, `WriteScript`, `DiscardResource`), the guide tools (`FindGuide`,
 `ReadGuide`, `FindTool`) and `UseProfile`. Over Streamable HTTP it also has the long session (`SessionOpen`,
 `SessionClose`; compact `HandlerSession`).
@@ -924,9 +923,10 @@ profiles:
     allow-actions:
       - HandlerGet.CLASS
       - HandlerGet.PROGRAM
-      - HandlerScriptRun # with it HandlerScriptRuns
-      - HandlerScriptGet
-      - HandlerScriptStop
+      - HandlerScript.run
+      - HandlerScript.get
+      - HandlerScript.list
+      - HandlerScript.stop
       - FindGuide
       - ReadGuide
       - FindTool
@@ -1064,7 +1064,7 @@ one with the user first (the `choose-profile` prompt, where served).
 - **The answer** — `{ profile, purpose, tools, if_not_offered }` — names the profile and what it is for (`purpose`,
   where it states one), lists the tools served now and says what to do where the
   client did not reload its tool list: call them inside a script with `mcp.call` (named only where the model is served
-  the run tool, `RunScript` / compact `HandlerScriptRun`), or start the server with `--profile <name>`; and that
+  the run tool, `RunScript` / compact `HandlerScript` `run`), or start the server with `--profile <name>`; and that
   `FindTool` follows the switch. On the 2026-07-28 era a client with a `subscriptions/listen` stream open gets the
   change on it, and the answer waits — no timer — until the client re-reads `tools/list` or sends any other request,
   whichever comes first, so its next model request carries the new tools; without a listen it answers at once.

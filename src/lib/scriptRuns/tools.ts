@@ -1,9 +1,10 @@
 /**
  * The script-run tools by name (spec §2): `RunScript`, `RunScripts`,
- * `StopScript`, `GetScriptRun`, and compact's `HandlerScriptRun`,
- * `HandlerScriptRuns`, `HandlerScriptStop`, `HandlerScriptGet` — listed
- * only where the host gave an owner of script runs (a server instance given
- * `scriptRunOwner`).
+ * `StopScript`, `GetScriptRun`, and compact's `HandlerScript` (by its
+ * actions `run`, `stop`, `get`, `list`) — listed only where the host gave
+ * an owner of script runs (a server instance given `scriptRunOwner`);
+ * `HandlerScript`'s other actions are served beside them
+ * (`servedScriptActions`).
  */
 
 export const SCRIPT_RUN_TOOL_NAMES: readonly string[] = [
@@ -11,10 +12,7 @@ export const SCRIPT_RUN_TOOL_NAMES: readonly string[] = [
   'RunScripts',
   'StopScript',
   'GetScriptRun',
-  'HandlerScriptRun',
-  'HandlerScriptRuns',
-  'HandlerScriptStop',
-  'HandlerScriptGet',
+  'HandlerScript',
 ];
 
 const SCRIPT_RUN_TOOLS: ReadonlySet<string> = new Set(SCRIPT_RUN_TOOL_NAMES);
@@ -48,32 +46,46 @@ export function isScriptRunTool(name: string, action?: string): boolean {
  */
 const SEVERAL_SCRIPTS: ReadonlyMap<string, string> = new Map([
   ['RunScripts', 'RunScript'],
-  ['HandlerScriptRuns', 'HandlerScriptRun'],
 ]);
 
 /**
- * Whether `name` starts a script run: `RunScript`, compact's
- * `HandlerScriptRun`, and the tools of several runs in one call.
+ * Whether `name` starts a script run: `RunScript`, compact's `HandlerScript`
+ * (by its `run`, where the action is given), and `RunScripts`.
  */
 export function startsScriptRun(name: string, action?: string): boolean {
-  if (name === 'HandlerScript' && action !== undefined) return action === 'run';
-  return (
-    name === 'RunScript' ||
-    name === 'HandlerScriptRun' ||
-    SEVERAL_SCRIPTS.has(name)
-  );
+  if (name === 'HandlerScript') return action === undefined || action === 'run';
+  return name === 'RunScript' || SEVERAL_SCRIPTS.has(name);
 }
 
-/** Whether `name` runs several scripts in one call: `RunScripts`, compact's `HandlerScriptRuns`. */
+/**
+ * Whether the tool `name` as served starts a script run: compact's
+ * `HandlerScript` only where it serves `run` (`offers`, its served actions),
+ * every other tool by its name ({@link startsScriptRun}).
+ */
+export function servesScriptRun(
+  name: string,
+  offers: (action: string) => boolean,
+): boolean {
+  return name === 'HandlerScript' ? offers('run') : startsScriptRun(name);
+}
+
+/** {@link servesScriptRun} of the tools that run several scripts in one call. */
+export function servesScriptRuns(
+  name: string,
+  offers: (action: string) => boolean,
+): boolean {
+  return name === 'HandlerScript' ? offers('run') : startsScriptRuns(name);
+}
+
+/** Whether `name` runs several scripts in one call: `RunScripts`, compact's `HandlerScript` `run`. */
 export function startsScriptRuns(name: string, action?: string): boolean {
-  if (name === 'HandlerScript' && action !== undefined) return action === 'run';
+  if (name === 'HandlerScript') return action === undefined || action === 'run';
   return SEVERAL_SCRIPTS.has(name);
 }
 
 /**
  * The tool whose access verdict `name` takes unless its own name is listed
- * exactly: `RunScript` for `RunScripts`, `HandlerScriptRun` for
- * `HandlerScriptRuns`; `undefined` for every other tool.
+ * exactly: `RunScript` for `RunScripts`; `undefined` for every other tool.
  */
 export function accessBaseOf(name: string): string | undefined {
   return SEVERAL_SCRIPTS.get(name);

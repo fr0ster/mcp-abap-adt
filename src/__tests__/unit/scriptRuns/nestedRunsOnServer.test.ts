@@ -4,7 +4,7 @@
  * script-run tools only where its own view — the script view — keeps them,
  * whatever the model's view or a set's model ceiling (tiny) holds; its
  * sub-run sees that same script view; and a client's cancellation of a
- * waiting `RunScript` / `HandlerScriptRun` stops its run and so its tree.
+ * waiting `RunScript` / `HandlerScript` `run` stops its run and so its tree.
  * The cancellation cases cover the shared server's handling of the SDK's
  * request signal over the in-memory transport — no stdio transport
  * runs here.
@@ -323,9 +323,35 @@ describe('a sub-run sees its parent’s script view, never the model’s', () =>
 
 for (const [kind, set, tool] of [
   ['core', fullToolSet, 'RunScript'],
-  ['compact', compactSet, 'HandlerScriptRun'],
+  ['compact', compactSet, 'HandlerScript'],
 ] as const) {
   describe(`${tool} in wait mode: the client's cancellation`, () => {
+    /**
+     * The arguments of one run of `script`: `RunScript`'s own, or compact's
+     * `HandlerScript` `run` with a list of one (`wait` beside it).
+     */
+    function one(script: string, wait?: boolean): Record<string, unknown> {
+      const waits = wait === undefined ? {} : { wait };
+      return kind === 'core'
+        ? { script, ...waits }
+        : { action: 'run', runs: [{ script }], ...waits };
+    }
+
+    /**
+     * The states of the session's runs as the model lists them: a waiting
+     * compact run is the call's alone (no handle, no session record).
+     */
+    async function listedStates(s: Stand): Promise<string[]> {
+      const read = await s.client.callTool({
+        name: kind === 'core' ? 'GetScriptRun' : tool,
+        arguments: kind === 'core' ? {} : { action: 'list' },
+      });
+      const runs = JSON.parse(
+        (read.content as Array<{ text: string }>)[0]?.text ?? '{}',
+      ).runs as Array<{ state: string }>;
+      return runs.map((run) => run.state);
+    }
+
     /** A waiting call of `tool`, cancelled by the client's own signal. */
     function waitingCall(s: Stand, args: Record<string, unknown>) {
       const controller = new AbortController();
@@ -346,15 +372,15 @@ for (const [kind, set, tool] of [
       try {
         // The client's first request after `initialize` is not id 0.
         await s.client.listTools();
-        const call = waitingCall(s, { script: 'top' });
+        const call = waitingCall(s, one('top'));
         const top = await running(s, 0);
-        top.call(1, tool, { script: 'one' });
-        const one = await running(s, 1);
-        one.call(1, tool, { script: 'two' });
+        top.call(1, tool, one('one'));
+        const first = await running(s, 1);
+        first.call(1, tool, one('two'));
         const two = await running(s, 2);
         call.cancel();
         await until(() =>
-          [top, one, two].every((child) => child.kills.length > 0),
+          [top, first, two].every((child) => child.kills.length > 0),
         );
         await until(() => s.owner.heldRuns() === 0);
         await until(() => activeTools().length === before);
@@ -366,22 +392,16 @@ for (const [kind, set, tool] of [
           `${kind}: ${s.events.join(', ')}`,
         );
         assert.ok('error' in (await call.done));
-        // The stopped run is the session's: read by the model as stopped.
-        const read = await s.client.callTool({
-          name: kind === 'core' ? 'GetScriptRun' : 'HandlerScriptGet',
-          arguments: {},
-        });
-        const runs = JSON.parse(
-          (read.content as Array<{ text: string }>)[0]?.text ?? '{}',
-        ).runs as Array<{ state: string }>;
+        // Core's stopped run is the session's: read by the model as
+        // stopped. Compact's waiting run was the call's alone.
         assert.deepEqual(
-          runs.map((run) => run.state),
-          ['stopped'],
+          await listedStates(s),
+          kind === 'core' ? ['stopped'] : [],
         );
         // The next call is served.
         const next = s.client.callTool({
           name: tool,
-          arguments: { script: 'return 3' },
+          arguments: one('return 3'),
         });
         const child = await running(s, 3);
         child.done(3);
@@ -397,7 +417,7 @@ for (const [kind, set, tool] of [
       const s = await stand(set);
       try {
         await s.client.listTools();
-        const call = waitingCall(s, { script: 'top' });
+        const call = waitingCall(s, one('top'));
         // Forked, not yet ready: the start is pending.
         await until(() => s.runner.children.length === 1);
         const top = s.runner.children[0];
@@ -411,11 +431,10 @@ for (const [kind, set, tool] of [
           false,
         );
         assert.ok('error' in (await call.done));
-        const read = await s.client.callTool({
-          name: kind === 'core' ? 'GetScriptRun' : 'HandlerScriptGet',
-          arguments: {},
-        });
-        assert.match(JSON.stringify(read.content), /stopped/);
+        assert.deepEqual(
+          await listedStates(s),
+          kind === 'core' ? ['stopped'] : [],
+        );
       } finally {
         await s.client.close();
       }
@@ -439,7 +458,7 @@ for (const [kind, set, tool] of [
       const s = await stand(set, { strategy });
       try {
         await s.client.listTools();
-        const call = waitingCall(s, { script: 'top', wait: false });
+        const call = waitingCall(s, one('top', false));
         await until(() => resolving !== undefined);
         call.cancel();
         await turns();
@@ -462,7 +481,7 @@ for (const [kind, set, tool] of [
       const s = await stand(set);
       try {
         await s.client.listTools();
-        const call = waitingCall(s, { script: 'top', wait: false });
+        const call = waitingCall(s, one('top', false));
         const top = await running(s, 0);
         const started = await call.done;
         assert.ok('answer' in started);
@@ -482,7 +501,7 @@ for (const [kind, set, tool] of [
       const s = await stand(set, { transportCloseEndsSession: false });
       try {
         await s.client.listTools();
-        const call = waitingCall(s, { script: 'top' });
+        const call = waitingCall(s, one('top'));
         const top = await running(s, 0);
         call.cancel();
         await turns();

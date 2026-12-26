@@ -42,9 +42,11 @@ import {
   closeScriptServer,
   col,
   once,
+  oneRun,
   ROUTE_FLAGS,
   resource,
   type ScriptServer,
+  scriptCall,
   scriptRunsHere,
   sqlRows,
   sqlServed,
@@ -175,10 +177,13 @@ async function ran(
   label: string,
   form: string,
 ): Promise<Ran> {
-  const tool = started.binary === 'compact' ? 'HandlerScriptRun' : 'RunScript';
-  const run = answered(
-    `${tool} ${SCRIPT}`,
-    await call(started, tool, { script_uri: SCRIPT_URI, args: { form } }),
+  const [tool, runArgs] = scriptCall(started.binary, {
+    script_uri: SCRIPT_URI,
+    args: { form },
+  });
+  const run = oneRun(
+    started.binary,
+    answered(`${tool} ${SCRIPT}`, await call(started, tool, runArgs)),
   );
   if (member(run, 'state') !== 'finished') {
     throw new Error(

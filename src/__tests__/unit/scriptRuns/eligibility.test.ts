@@ -140,7 +140,7 @@ describe('script eligibility', () => {
       }
     }
     // The model's several-runs tools are not among them.
-    assert.deepEqual(starting.sort(), ['HandlerScriptRun', 'RunScript']);
+    assert.deepEqual(starting.sort(), ['HandlerScript', 'RunScript']);
     // The execute takes a connection; the debugger batch is not a script's.
     assert.deepEqual(batching.sort(), [
       'CreateReadEnvelope',

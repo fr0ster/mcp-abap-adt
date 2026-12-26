@@ -10,9 +10,12 @@
  * puts those of the visible scripts in order. Plain code, no pattern.
  */
 import {
+  runToolOf as libRunToolOf,
   offersValue,
   type ProviderSetKind,
   type ProviderView,
+  runCallText,
+  runScriptCallText,
   scriptSignature,
   scriptWords,
   uriRunnable,
@@ -45,7 +48,7 @@ export interface LibraryScript {
 
 /** The tool that runs a script in `setKind`, as lib's `uriRunnable` names it. */
 export function runToolOf(setKind: ProviderSetKind): string {
-  return setKind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
+  return libRunToolOf(setKind);
 }
 
 /** The heading that starts a composition section. */
@@ -223,9 +226,14 @@ function visibleUnder(
     (header.kind === undefined || header.kind === view.systemKind) &&
     header.calls.every((call) => {
       const tool = view.scriptTools.get(call.tool);
+      // An action with its type: the pair as the view offers it, not each
+      // alone (another action may offer the type).
       return (
         tool !== undefined &&
-        (call.value === undefined || offersValue(tool, call.value))
+        (call.value === undefined || offersValue(tool, call.value)) &&
+        (call.type === undefined ||
+          (offersValue(tool, call.type) &&
+            view.may('script', call.tool, `${call.type}.${call.value}`)))
       );
     }) &&
     rfcReady(header.rfc, view) &&
@@ -299,11 +307,10 @@ function exampleArgs(script: LibraryScript): string {
  * one level deep, a script running it with `mcp.call`. Never deeper.
  */
 function runLines(script: LibraryScript): ScriptPieces['run'] {
-  const run = runToolOf(script.set);
   const input = `{ script_uri: '${scriptUri(script)}', args: ${exampleArgs(script)} }`;
   return {
-    model: `- Run: \`${run}(${input})\``,
-    script: `- Run from a script: \`mcp.call('${run}', ${input})\``,
+    model: `- Run: \`${runCallText(script.set, input)}\``,
+    script: `- Run from a script: \`${runScriptCallText(script.set, input)}\``,
   };
 }
 

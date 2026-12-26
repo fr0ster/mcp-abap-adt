@@ -431,6 +431,7 @@ function narrowed(
       left.actions,
       left.unnamed,
       left.allowsPair,
+      entry.toolDefinition,
     );
     let inputSchema = withRulesOf(
       schemaOn(entry.toolDefinition, variant),
@@ -484,15 +485,23 @@ function narrowed(
   );
   const available = availableOn(entry.toolDefinition, emptyOn);
   const own = variants.onprem;
-  // A group is hinted by the actions it still serves (M6).
-  const hinted = hintOfActions(
-    entry.toolDefinition.name,
-    VARIANTS.filter((variant) => !emptyOn.has(variant)).map(
-      (variant) => variants[variant].members ?? [],
-    ),
-  );
+  // A group is hinted by the actions it still serves (M6); a narrowing
+  // that states its own rule (compact's HandlerScript) by that alone.
+  const { readOnlyHint: originalHint, ...unhinted } = entry.toolDefinition;
+  const hinted =
+    narrowing.hintOf !== undefined
+      ? narrowing.hintOf(unhinted, own.members ?? [])
+      : hintOfActions(
+          entry.toolDefinition.name,
+          VARIANTS.filter((variant) => !emptyOn.has(variant)).map(
+            (variant) => variants[variant].members ?? [],
+          ),
+        );
   const toolDefinition: ToolDefinition = {
-    ...entry.toolDefinition,
+    ...unhinted,
+    ...(narrowing.hintOf === undefined && originalHint === true
+      ? { readOnlyHint: true as const }
+      : {}),
     ...(hinted === true ? { readOnlyHint: true as const } : {}),
     description: own.description,
     inputSchema: own.inputSchema,
@@ -618,7 +627,7 @@ function scriptRunVerdict(rules: ViewRules, name: string): Verdict {
 
 /**
  * A tool that takes another's verdict (`accessBaseOf`: RunScripts,
- * HandlerScriptRuns) named in `rules` by an entry that does not name its
+ * HandlerScript run) named in `rules` by an entry that does not name its
  * base `base`: such an allow opens it, such a deny closes it (an allow
  * beating it, as it beats every denial) — an operator's deny that matches
  * the tool is never ignored. Entries naming both, or none: `undefined`,
@@ -672,7 +681,7 @@ function verdictOf(view: PreparedView, name: string): Verdict {
 
 function rulesVerdictOf(view: PreparedView, name: string): Verdict {
   const rules = view.rules;
-  // RunScripts / HandlerScriptRuns: its base tool's verdict, whatever
+  // RunScripts / HandlerScript run: its base tool's verdict, whatever
   // produced it, unless an entry names it and not its base.
   const base = accessBaseOf(name);
   if (base !== undefined) {

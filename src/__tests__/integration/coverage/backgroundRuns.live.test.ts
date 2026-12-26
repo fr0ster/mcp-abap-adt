@@ -15,7 +15,7 @@
  * - the read-only sets (`core-ro`, `compact-ro`) list the three run tools
  *   and run the first case;
  * - in `compact-ro`, a `HandlerSystem` `search_source` run discarded with
- *   `HandlerBackgroundRunDiscard` while it runs is cancelled the same way.
+ *   `HandlerScript` `run_discard` while it runs is cancelled the same way.
  *
  * **Where the calls go.** The suite is a `liveSuite`; each of its three
  * sets is served by an in-process server of its own, the suite's runner for
@@ -733,12 +733,8 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
   describe('compact-ro', () => {
     servedBy(compactReadOnlyToolSet);
 
-    it('the read-only compact set lists the three run tools', async () => {
-      await expectListed([
-        'HandlerBackgroundRunGet',
-        'HandlerBackgroundRunList',
-        'HandlerBackgroundRunDiscard',
-      ]);
+    it('the read-only compact set lists the run tool', async () => {
+      await expectListed(['HandlerScript']);
     });
 
     it('a long read called with background true answers a run_handle, read finished once', async () => {
@@ -751,17 +747,21 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
       const handle = startedHandle('HandlerGetData', started);
       await current().runs.ended(handle);
 
-      const finished = await liveCall('HandlerBackgroundRunGet', {
+      const finished = await liveCall('HandlerScript', {
+        action: 'run_get',
         run_handle: handle,
       });
       expectFinished(finished, handle, 'HandlerGetData');
       expectNotAvailable(
-        await livePrepare('HandlerBackgroundRunGet', { run_handle: handle }),
+        await livePrepare('HandlerScript', {
+          action: 'run_get',
+          run_handle: handle,
+        }),
       );
       assert.equal(current().runs.finishCount(handle), 1);
     });
 
-    it('HandlerBackgroundRunList lists a finished run, HandlerBackgroundRunDiscard discards it', async () => {
+    it('HandlerScript run_list lists a finished run, run_discard discards it', async () => {
       const handle = startedHandle(
         'HandlerGetData',
         await livePrepare('HandlerGetData', {
@@ -773,9 +773,9 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
       );
       await current().runs.ended(handle);
 
-      const listed = await liveCall('HandlerBackgroundRunList', {});
+      const listed = await liveCall('HandlerScript', { action: 'run_list' });
       const runs = member(
-        itemOf(succeeded('HandlerBackgroundRunList', listed), 0),
+        itemOf(succeeded('HandlerScript run_list', listed), 0),
         'runs',
       );
       assertEquals(
@@ -787,15 +787,19 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
         ['finished'],
       );
 
-      const discarded = await liveCall('HandlerBackgroundRunDiscard', {
+      const discarded = await liveCall('HandlerScript', {
+        action: 'run_discard',
         run_handle: handle,
       });
       assertEquals(
-        itemOf(succeeded('HandlerBackgroundRunDiscard', discarded), 0),
+        itemOf(succeeded('HandlerScript run_discard', discarded), 0),
         { run_handle: handle, state: 'discarded' },
       );
       expectNotAvailable(
-        await livePrepare('HandlerBackgroundRunGet', { run_handle: handle }),
+        await livePrepare('HandlerScript', {
+          action: 'run_get',
+          run_handle: handle,
+        }),
       );
     });
 
@@ -818,11 +822,12 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
       assert.equal(own.requests(), 1);
       assert.equal(own.logoffs(), 0);
 
-      const discarded = await liveCall('HandlerBackgroundRunDiscard', {
+      const discarded = await liveCall('HandlerScript', {
+        action: 'run_discard',
         run_handle: handle,
       });
       assertEquals(
-        itemOf(succeeded('HandlerBackgroundRunDiscard', discarded), 0),
+        itemOf(succeeded('HandlerScript run_discard', discarded), 0),
         { run_handle: handle, state: 'cancelled' },
       );
       // The run's own session: logged off once, by the server, its goodbye
@@ -831,9 +836,9 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
       await own.connection.flushGoodbye();
       assert.equal(own.connection.isConnected(), false);
 
-      const listed = await livePrepare('HandlerBackgroundRunList', {});
+      const listed = await livePrepare('HandlerScript', { action: 'run_list' });
       const runs = member(
-        itemOf(succeeded('HandlerBackgroundRunList', listed), 0),
+        itemOf(succeeded('HandlerScript run_list', listed), 0),
         'runs',
       );
       assertEquals(
@@ -848,13 +853,17 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
       // The answer SAP gave reaches the run now, after the cancel.
       held.release();
 
-      const cancelled = await livePrepare('HandlerBackgroundRunGet', {
+      const cancelled = await livePrepare('HandlerScript', {
+        action: 'run_get',
         run_handle: handle,
       });
       assert.equal(member(itemOf(cancelled, 0), 'state'), 'cancelled');
       assert.equal(cancelled.content[1]?.text, BACKGROUND_READ_CANCELLED_WORDS);
       expectNotAvailable(
-        await livePrepare('HandlerBackgroundRunGet', { run_handle: handle }),
+        await livePrepare('HandlerScript', {
+          action: 'run_get',
+          run_handle: handle,
+        }),
       );
       // One end kept, the cancel's; the late answer kept nothing.
       assert.equal(current().runs.finishCount(handle), 1);

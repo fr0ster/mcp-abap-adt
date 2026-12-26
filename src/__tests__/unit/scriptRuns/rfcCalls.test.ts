@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IRfcConversation } from '@mcp-abap-adt/connection';
-import { compactScriptRunEntries } from '../../../lib/compact/scriptRuns/group';
+import { compactScriptEntries } from '../../../lib/compact/scriptRuns/group';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { scriptRunEntries } from '../../../lib/handlers/groups/ScriptRunHandlersGroup';
@@ -407,10 +407,7 @@ describe('a sub-run has a conversation of its own', () => {
         return each;
       },
       {
-        entries: [
-          ...scriptRunEntries('all'),
-          ...compactScriptRunEntries('all'),
-        ],
+        entries: [...scriptRunEntries('all'), ...compactScriptEntries('all')],
       },
     );
     const { started, child } = await running(s);

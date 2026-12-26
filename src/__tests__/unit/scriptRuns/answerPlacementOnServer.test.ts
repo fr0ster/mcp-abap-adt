@@ -1,10 +1,10 @@
 /**
  * A script run's answer placed by its size on a server instance, from the
  * MCP client down, for the core and the compact names alike (they share the
- * run code): a large `RunScript` / `HandlerScriptRun` answer reaches the
+ * run code): a large `RunScript` / `HandlerScript` `run` answer reaches the
  * client as its summary and the resources its data went to, each read back
  * through `ReadResource`; the answer is its one JSON text, no structured
- * content beside it even with the server's `structuredContent` on; each run of `RunScripts` / `HandlerScriptRuns` is
+ * content beside it even with the server's `structuredContent` on; each run of `RunScripts` / `HandlerScript` `run` is
  * placed by itself; a script that returns nothing has no `result`.
  *
  * Runs in the unit suite: a real `McpServer` over the SDK's in-memory
@@ -159,22 +159,36 @@ async function readBack(s: Placing, result: unknown): Promise<unknown[]> {
 
 for (const [kind, set, runTool, runsTool] of [
   ['core', fullToolSet, 'RunScript', 'RunScripts'],
-  ['compact', compactSet, 'HandlerScriptRun', 'HandlerScriptRuns'],
+  ['compact', compactSet, 'HandlerScript', 'HandlerScript'],
 ] as const) {
+  /** One run of `script`: compact's `run` with a list of one. */
+  const one = (script: string): Record<string, unknown> =>
+    kind === 'compact' ? { action: 'run', runs: [{ script }] } : { script };
+  /** The document of one run's answer: compact's list of one, unwrapped. */
+  const ranOf = (answer: Parameters<typeof documentOf>[0]) => {
+    const placed = documentOf(answer);
+    if (kind !== 'compact') return placed;
+    const runs = placed.document.runs;
+    assert.ok(Array.isArray(runs) && runs.length === 1);
+    const item: unknown = runs[0];
+    assert.ok(typeof item === 'object' && item !== null);
+    const document: Record<string, unknown> = { ...item };
+    return { ...placed, document };
+  };
   describe(`${kind}: a run's answer placed by its size`, () => {
     it(`${runTool}: a large answer is its summary and resources ReadResource reads back`, async () => {
       const s = await placing(set);
       try {
         const call = s.client.callTool({
           name: runTool,
-          arguments: { script: 'top' },
+          arguments: one('top'),
         });
         const [child] = await running(s, 1);
         assert.ok(child !== undefined);
         child.done(large);
         const answer = await call;
         assert.notEqual(answer.isError, true);
-        const { document, structured } = documentOf(answer);
+        const { document, structured } = ranOf(answer);
         const result = document.result;
         assert.ok(typeof result === 'object' && result !== null);
         assert.deepEqual(Reflect.get(result, 'summary'), large.summary);
@@ -194,12 +208,12 @@ for (const [kind, set, runTool, runsTool] of [
       try {
         const call = s.client.callTool({
           name: runTool,
-          arguments: { script: 'top' },
+          arguments: one('top'),
         });
         const [child] = await running(s, 1);
         assert.ok(child !== undefined);
         child.done();
-        const { document } = documentOf(await call);
+        const { document } = ranOf(await call);
         assert.equal(document.state, 'finished');
         assert.equal('result' in document, false);
         assert.equal('warning' in document, false);
@@ -213,7 +227,10 @@ for (const [kind, set, runTool, runsTool] of [
       try {
         const call = s.client.callTool({
           name: runsTool,
-          arguments: { runs: [{ script: 'small' }, { script: 'large' }] },
+          arguments: {
+            ...(kind === 'compact' ? { action: 'run' } : {}),
+            runs: [{ script: 'small' }, { script: 'large' }],
+          },
         });
         const children = await running(s, 2);
         const small = { summary: 1, data: [1, 2] };

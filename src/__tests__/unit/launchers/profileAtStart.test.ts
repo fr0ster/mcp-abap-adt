@@ -434,7 +434,7 @@ describe('an own profile is judged by the launch when it is written', () => {
       profiles: {
         team: {
           'allow-actions': [
-            family === 'core' ? 'RunScript' : 'HandlerScriptRun',
+            family === 'core' ? 'RunScript' : 'HandlerScript.run',
           ],
         },
       },
@@ -719,9 +719,7 @@ for (const [label, start] of [
       const profiled = surface(await start(COMPACT, [`--profile=${ANALYSIS}`]));
       const get = profiled.tools.find((tool) => tool.name === 'HandlerGet');
       assert.ok(get !== undefined);
-      assert.ok(
-        profiled.tools.some((tool) => tool.name === 'HandlerScriptRun'),
-      );
+      assert.ok(profiled.tools.some((tool) => tool.name === 'HandlerScript'));
       const expected = shipped(COMPACT, ANALYSIS)
         .allow.filter((grant) => grant.startsWith('HandlerGet.'))
         .map((grant) => grant.slice('HandlerGet.'.length))
@@ -1525,7 +1523,7 @@ for (const [label, start] of [
     it('the ready examples of the docs: a profile with the scripts, the guides and the resources', async () => {
       for (const [served, heading, runTool] of [
         [CORE, 'core', 'RunScript'],
-        [COMPACT, 'compact', 'HandlerScriptRun'],
+        [COMPACT, 'compact', 'HandlerScript'],
       ] as const) {
         const yaml = profileExample(heading);
         const own = surface(await start(served, [], yaml));

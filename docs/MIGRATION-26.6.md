@@ -282,7 +282,7 @@ tools that work needs. Three are shipped, `analysis`, `development` and `support
 [Tool profiles](user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 
 - **The instructions name no run where none is served**: a server whose model is not served the run tool (`RunScript`,
-  compact `HandlerScriptRun`) no longer names the run tool, the script library or the scripts guide in its `instructions`. That is a profile of your own without it, and, under every profile but `tiny`,
+  compact `HandlerScript` `run`) no longer names the run tool, the script library or the scripts guide in its `instructions`. That is a profile of your own without it, and, under every profile but `tiny`,
   `--deny-actions=RunScript` or an allow list without it; under `tiny` the model keeps the run tool whatever the lists
   say. An embedder on
   `BaseMcpServer` gets this from `scriptRunOwner` (no owner, no run named) or states it with `instructionScope`;
@@ -495,6 +495,35 @@ file) stops the start: it names nothing among the core or the compact tools, and
 entry from the table. A prefix that covered the old names alone, such as `HandlerDump*`, matches no tool either;
 `HandlerFeed*` covers both actions. Under the profile `tiny` the lists speak for scripts alone, and an
 old name stops the start there too.
+
+## Compact script runs and background runs under one name
+
+Seven compact tools are one, `HandlerScript`, by `action`. A model reads the tool list on every connection, so it
+needs nothing; an old name matters where a person wrote it down: in an access list or a tool profile, and in a
+script of your own that calls the tool.
+
+| Old call | `HandlerScript` with | Access entry |
+| --- | --- | --- |
+| `HandlerScriptRun` with `script` or `script_uri`, `args`, `wait` | `action: "run"`, `runs: [{ script` or `script_uri, args }]`, `wait` | `HandlerScript.run` |
+| `HandlerScriptRuns` with `runs` | `action: "run"`, `runs` | `HandlerScript.run` |
+| `HandlerScriptGet` with `handle` | `action: "get"`, `handle` | `HandlerScript.get` |
+| `HandlerScriptGet` without `handle` | `action: "list"` | `HandlerScript.list` |
+| `HandlerScriptStop` | `action: "stop"`, `handle` | `HandlerScript.stop` |
+| `HandlerBackgroundRunGet` | `action: "run_get"`, `run_handle` | `HandlerScript.run_get` |
+| `HandlerBackgroundRunList` | `action: "run_list"` | `HandlerScript.run_list` |
+| `HandlerBackgroundRunDiscard` | `action: "run_discard"`, `run_handle` | `HandlerScript.run_discard` |
+
+`run` answers a list, `{ runs: [ … ] }`, in the order given, one script a list of one: a script of your own that read
+`HandlerScriptRun`'s answer reads `runs[0]` of `HandlerScript`'s. With `wait: false` each item answers its handle,
+for `get` and `stop`. A waiting `run` answers no handle, makes no session record and holds no slot of the
+session's limit: start with `wait: false` to read, list or stop a run by its handle. In a script `run` waits (`wait: false` is refused) and runs the items one after another as the
+script's sub-runs; the other actions are the model's and refused to a script. The library header names an action
+with the tool: `@calls HandlerScript run`.
+
+An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
+file) stops the start: it names nothing among the core or the compact tools, and the message says so; write the new
+entry from the table. A prefix that covered the old names alone, such as `HandlerBackgroundRun*`, matches no tool
+either; `HandlerScript*` covers every action.
 
 ## The includes of a program (removed tools)
 

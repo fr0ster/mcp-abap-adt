@@ -253,11 +253,7 @@ describe('where the background-run tools are served: beside the run tools and th
     'ListBackgroundRuns',
     'DiscardBackgroundRun',
   ];
-  const COMPACT = [
-    'HandlerBackgroundRunGet',
-    'HandlerBackgroundRunList',
-    'HandlerBackgroundRunDiscard',
-  ];
+  const COMPACT = ['HandlerScript'];
   const namesOf = (
     groups: { getHandlers(): { toolDefinition: { name: string } }[] }[],
   ) => groups.flatMap((g) => g.getHandlers().map((e) => e.toolDefinition.name));

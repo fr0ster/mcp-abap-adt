@@ -226,11 +226,11 @@ function page(entries, surfaces) {
   md +=
     '- Leftover-session tools: `@mcp-abap-adt/lib`, on stdio only (`mcp-abap-adt-compact`): the list and the logoff in both sets; `-compact-http` serves neither\n';
   md +=
-    '- Background-run tools: `@mcp-abap-adt/lib`, in every compact binary: they read the long reads called with `background: true` (without it a long read answers its result in the call), and a `HandlerProfileRun` called with `background: true`\n';
+    '- `HandlerScript`: `@mcp-abap-adt/lib`, in every compact binary: its `run`, `stop`, `get` and `list` run and follow script runs where the host gave an owner of them, and its `run_get`, `run_list` and `run_discard` read the long reads called with `background: true` (without it a long read answers its result in the call), and a `HandlerProfileRun` called with `background: true`\n';
   md +=
     "- Batch mode: `HandlerBatch` of `@mcp-abap-adt/lib`, in every compact binary, on every transport. Every other tool's description, as the server lists it, ends with one sentence saying how a call of it behaves in batch mode: recordable, recordable for the arguments it names, or run outside batch mode; the descriptions on this page are the tools' own, without it ([Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md))\n";
   md +=
-    '- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerUnitTestRun`, `HandlerProfileSchedule`, `HandlerProfileRun`), the debugger, `HandlerBatch`, the background-run tools and the leftover-session list and logoff. The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session tools, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds\n\n';
+    '- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerUnitTestRun`, `HandlerProfileSchedule`, `HandlerProfileRun`), the debugger, `HandlerBatch`, `HandlerScript` and the leftover-session list and logoff. The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session tools, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds\n\n';
   md += '## How it works\n\n';
   md +=
     'One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with\n';
@@ -246,7 +246,7 @@ function page(entries, surfaces) {
       half === 'debug'
         ? '**Half:** debugger tools of `@mcp-abap-adt/compact` (both sets)\n\n'
         : half === 'background'
-          ? '**Half:** background-run tools of `@mcp-abap-adt/lib` (both sets)\n\n'
+          ? '**Half:** script runs and background runs of `@mcp-abap-adt/lib` (both sets)\n\n'
           : half === 'session'
             ? '**Half:** leftover-session tools of `@mcp-abap-adt/lib`, stdio binaries only (the list and the logoff in both)\n\n'
             : half === 'batch'
@@ -314,10 +314,10 @@ function compactPage(modules) {
     ...debug
       .compactDebugBatchEntries()
       .map((entry) => ({ half: 'debug', entry })),
-    // The background-run tools live in lib (`src/lib/compact/backgroundRuns`),
-    // served by both compact sets.
+    // HandlerScript lives in lib (`src/lib/compact/scriptRuns`), served by
+    // both compact sets: the script runs and the background runs.
     ...background
-      .compactBackgroundRunEntries()
+      .compactScriptEntries('all')
       .map((entry) => ({ half: 'background', entry })),
     // The leftover-session tools live in lib (`src/lib/compact/session`),
     // served by every compact stdio binary.
@@ -372,7 +372,7 @@ function main() {
     debug,
     background: requireFresh(
       '.',
-      path.join('lib', 'compact', 'backgroundRuns', 'group.js'),
+      path.join('lib', 'compact', 'scriptRuns', 'group.js'),
     ),
     session: requireFresh(
       '.',

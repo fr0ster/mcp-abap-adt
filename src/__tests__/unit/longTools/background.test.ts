@@ -7,7 +7,7 @@
  * - called with `background: true`, it answers a `run_handle` at once,
  *   while its first request is still held at the stand-in; the read runs on
  *   an ABAP session of its own, logged off after SAP's answer; the run's
- *   tool (`GetBackgroundRun`, compact's `HandlerBackgroundRunGet`) answers
+ *   tool (`GetBackgroundRun`, compact's `HandlerScript` `run_get`) answers
  *   it `finished` once, and then it is gone;
  * - without `background`, as with `background: false`, it answers the
  *   result in the call, on a session of its own, logged off after the
@@ -53,11 +53,23 @@ afterEach(() => mock.restoreAll());
 const IN_CALL_WORDS =
   'Runs on an ABAP session of its own and answers its result in the call.';
 
-/** The list tool beside a run's get tool. */
-const listToolOf = (tool: string): string =>
+/** The list call beside a run's get tool: its tool and arguments. */
+const listCallOf = (tool: string): [string, Record<string, unknown>] =>
   runToolsOf(tool).get === 'GetBackgroundRun'
-    ? 'ListBackgroundRuns'
-    : 'HandlerBackgroundRunList';
+    ? ['ListBackgroundRuns', {}]
+    : ['HandlerScript', { action: 'run_list' }];
+
+/**
+ * The call that reads the run `handle` through `get`: `GetBackgroundRun`'s
+ * own, or compact's `HandlerScript` `run_get`.
+ */
+const getCallOf = (
+  get: string,
+  handle: string,
+): [string, Record<string, unknown>] =>
+  get === 'HandlerScript'
+    ? [get, { action: 'run_get', run_handle: handle }]
+    : [get, { run_handle: handle }];
 
 /** The run `handle`'s state as listed (a listing reads nothing away). */
 async function listedState(
@@ -65,7 +77,7 @@ async function listedState(
   tool: string,
   handle: string,
 ): Promise<string | undefined> {
-  const listed = payloadOf(await stand.call(listToolOf(tool), {}));
+  const listed = payloadOf(await stand.call(...listCallOf(tool)));
   const runs = Array.isArray(listed.runs) ? listed.runs : [];
   for (const run of runs) {
     if (
@@ -128,14 +140,14 @@ for (const tool of LONG_TOOLS) {
         await until(
           async () => (await listedState(stand, tool, handle)) === 'finished',
         );
-        const read = await stand.call(names.get, { run_handle: handle });
+        const read = await stand.call(...getCallOf(names.get, handle));
         assertMatchObject(payloadOf(read), {
           run_handle: handle,
           state: 'finished',
           tool,
         });
         // Answered once: then gone.
-        const again = await stand.call(names.get, { run_handle: handle });
+        const again = await stand.call(...getCallOf(names.get, handle));
         assert.equal(again.isError, true);
         assert.equal(payloadOf(again).error, 'background_run_not_available');
         assert.equal(await listedState(stand, tool, handle), undefined);
@@ -172,7 +184,7 @@ for (const tool of LONG_TOOLS) {
           await until(() => stand.standIn.loggedOff().length === 1);
           assert.deepStrictEqual(stand.standIn.loggedOff(), sessions);
           assert.deepStrictEqual(
-            payloadOf(await stand.call(listToolOf(tool), {})),
+            payloadOf(await stand.call(...listCallOf(tool))),
             {
               runs: [],
             },
@@ -185,7 +197,7 @@ for (const tool of LONG_TOOLS) {
           await until(
             async () => (await listedState(stand, tool, handle)) === 'finished',
           );
-          const read = await stand.call(names.get, { run_handle: handle });
+          const read = await stand.call(...getCallOf(names.get, handle));
           assert.ok((answer.content ?? []).length > 0);
           assert.equal(read.isError, answer.isError);
           assert.deepStrictEqual((read.content ?? []).slice(1), answer.content);

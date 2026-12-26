@@ -131,8 +131,7 @@ const CHANGES_THE_SYSTEM: ReadonlySet<string> = new Set([
   // their writes.
   'RunScript',
   'RunScripts',
-  'HandlerScriptRun',
-  'HandlerScriptRuns',
+  'HandlerScript',
 ]);
 
 /** Whether `name` begins with the word `word`: the next letter, if any, starts a new word. */
@@ -416,12 +415,7 @@ describe('tool descriptions are purely functional', () => {
 
 /** Whether `name` starts a script run by its URI. */
 function isRunTool(name: string): boolean {
-  return [
-    'RunScript',
-    'RunScripts',
-    'HandlerScriptRun',
-    'HandlerScriptRuns',
-  ].includes(name);
+  return ['RunScript', 'RunScripts', 'HandlerScript'].includes(name);
 }
 
 /**
@@ -506,8 +500,7 @@ const RUNS_CODE: ReadonlySet<string> = new Set([
   'HandlerUnitTestRun',
   'HandlerProfileSchedule',
   'HandlerProfileRun',
-  'HandlerScriptRun',
-  'HandlerScriptRuns',
+  'HandlerScript',
   // A session ended at SAP, which frees its locks.
   'LogoffLeftoverSession',
   'HandlerLeftoverSessionLogoff',

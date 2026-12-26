@@ -11,7 +11,7 @@ import type { BackgroundStartedArm } from '../structuredAnswers/schemas';
 import type { BackgroundRunListing } from './contract';
 import type { BackgroundRunTools } from './port';
 import type { StartedBackgroundRun } from './run';
-import { runToolsOf } from './tools';
+import { runToolWordsOf } from './tools';
 
 export interface BackgroundAnswer {
   structuredContent?: import('../json').JsonObject;
@@ -40,7 +40,7 @@ function portOf(context: HandlerContext): BackgroundRunTools {
 export function answerBackgroundStarted(
   started: StartedBackgroundRun,
 ): BackgroundAnswer {
-  const names = runToolsOf(started.tool);
+  const names = runToolWordsOf(started.tool);
   const data: BackgroundStartedArm['data'] = {
     run_handle: started.run_handle,
     state: 'running' as const,

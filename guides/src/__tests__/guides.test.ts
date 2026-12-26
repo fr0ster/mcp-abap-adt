@@ -271,8 +271,7 @@ describe('the scripts guide', () => {
 
   it('names the compact run tools and a HandlerGet example on compact', async () => {
     const text = textOf(await compact(), 'scripts');
-    assert.ok(text.includes('HandlerScriptRun'));
-    assert.ok(text.includes('HandlerScriptRuns'));
+    assert.ok(text.includes('HandlerScript'));
     assert.ok(text.includes("mcp.call('HandlerGet', { object_type: '"), text);
     assert.equal(text.includes('RunScript'), false);
   });
@@ -349,7 +348,7 @@ describe('the scripts guide', () => {
     const compact1 = textOf(await compact(), 'scripts');
     assert.ok(
       compact1.includes(
-        '**HandlerScriptRun answers when the run has ended,** with its result. Call it and wait.',
+        '**HandlerScript run answers when the runs have ended,** with their results, a list in the order given (one script, a list of one). Call it and wait.',
       ),
       compact1,
     );
@@ -459,10 +458,10 @@ describe('fixed words name a tool only where the caller has it', () => {
 
   it('a compact run example takes script_uri only where the caller may run by URI', async () => {
     const open = textOf(await compact(), hintOf('scripts-resources'));
-    assert.ok(blockOf(open, 'HandlerScriptRun').includes('script_uri'));
+    assert.ok(blockOf(open, 'HandlerScript').includes('script_uri'));
     const view = await compact({ denied: ['ReadResource'] });
     const text = textOf(view, hintOf('scripts-resources'));
-    for (const tool of ['HandlerScriptRun', 'HandlerScriptRuns']) {
+    for (const tool of ['HandlerScript']) {
       const block = blockOf(text, tool);
       assert.equal(block.includes('script_uri'), false, block);
       assert.ok(block.includes("script: '"), block);

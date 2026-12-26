@@ -30,7 +30,7 @@ import {
   COMPACT_READ,
   type ProjectionVariant,
 } from '../../../lib/adtProjections';
-import { CompactScriptRunHandlersGroup } from '../../../lib/compact/scriptRuns/group';
+import { CompactScriptHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
 import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
 import { ScriptRunHandlersGroup } from '../../../lib/handlers/groups/ScriptRunHandlersGroup';
@@ -572,11 +572,11 @@ describe('toolAccess', () => {
   });
 
   it('a script-only pattern skips the script-run tools', () => {
-    const groups = fixture(plain('RunScript'), plain('HandlerScriptRun'));
+    const groups = fixture(plain('RunScript'), plain('HandlerScript'));
     const access = accessOf({ scriptOnly: ['*'] });
     const model = namesOf(access.forModel(groups));
     assert.ok(model.includes('RunScript'));
-    assert.ok(model.includes('HandlerScriptRun'));
+    assert.ok(model.includes('HandlerScript'));
     assert.equal(model.includes('GetClass'), false);
   });
 
@@ -673,10 +673,7 @@ describe('toolAccess', () => {
         'RunScripts',
         'StopScript',
         'GetScriptRun',
-        'HandlerScriptRun',
-        'HandlerScriptRuns',
-        'HandlerScriptStop',
-        'HandlerScriptGet',
+        'HandlerScript',
         'ListResources',
         'ReadResource',
         'WriteResource',
@@ -693,11 +690,11 @@ describe('toolAccess', () => {
   it('SCRIPT_MODEL_CEILING holds every shipped script-run tool', () => {
     const names = [
       new ScriptRunHandlersGroup(noConnectionContext()),
-      new CompactScriptRunHandlersGroup(noConnectionContext()),
+      new CompactScriptHandlersGroup(noConnectionContext()),
     ].flatMap((group) =>
       group.getHandlers().map((entry) => entry.toolDefinition.name),
     );
-    assert.equal(names.length, 8);
+    assert.equal(names.length, 5);
     for (const name of names) {
       assert.equal(isScriptRunTool(name), true, name);
       assert.equal(SCRIPT_MODEL_CEILING.has(name), true, name);
@@ -1073,7 +1070,7 @@ describe('toolAccess', () => {
         plain('RunScript'),
         plain('StopScript'),
         plain('GetScriptRun'),
-        plain('HandlerScriptRun'),
+        plain('HandlerScript'),
         plain('GetClass'),
       ]),
     ];
@@ -1090,7 +1087,7 @@ describe('toolAccess', () => {
     for (const name of ['RunScript', 'StopScript', 'GetScriptRun']) {
       assert.equal(access.may('model', name), true, name);
     }
-    assert.equal(access.may('model', 'HandlerScriptRun'), false);
+    assert.equal(access.may('model', 'HandlerScript'), false);
   });
 
   it('row 18: an allowlist without a script-only list closes RunScript', () => {

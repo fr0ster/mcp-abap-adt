@@ -56,25 +56,34 @@ it('compact set: QuickJS reads search records with the MCP delivery switch off a
     try {
       await Promise.all([client.connect(ct), server.connect(st)]);
       const started = await client.callTool({
-        name: 'HandlerScriptRun',
+        name: 'HandlerScript',
         arguments: {
-          script: [
-            'const result = await mcp.call("HandlerSystem", { action: "search_object", object_name: "OBJECT*", detail: "full" });',
-            'const { operation, data } = result.structuredContent.answer;',
-            'return { operation, names: data.items.map(item => item.object_name), count: data.totals.items };',
-          ].join('\n'),
+          action: 'run',
+          wait: false,
+          runs: [
+            {
+              script: [
+                'const result = await mcp.call("HandlerSystem", { action: "search_object", object_name: "OBJECT*", detail: "full" });',
+                'const { operation, data } = result.structuredContent.answer;',
+                'return { operation, names: data.items.map(item => item.object_name), count: data.totals.items };',
+              ].join('\n'),
+            },
+          ],
         },
       });
       assert.notEqual(started.isError, true, JSON.stringify(started));
-      const handle = jsonAt(
+      // `run` answers a list: one run, started with its handle.
+      const runs = jsonAt(
         parseJson(firstText(CallToolResultSchema.parse(started).content)),
-        'handle',
+        'runs',
       );
+      assert.ok(Array.isArray(runs) && runs.length === 1);
+      const handle = jsonAt(runs[0], 'handle');
       assert.ok(typeof handle === 'string');
       await finished;
       const result = await client.callTool({
-        name: 'HandlerScriptGet',
-        arguments: { handle },
+        name: 'HandlerScript',
+        arguments: { action: 'get', handle },
       });
       const read = parseJson(
         firstText(CallToolResultSchema.parse(result).content),

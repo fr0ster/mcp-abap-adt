@@ -90,7 +90,6 @@ import {
 import type { ProjectionVariant } from './adtProjections';
 import { ServerRefusal } from './auth/serverRefusal';
 import { CompactAbapGitHandlersGroup } from './compact/abapGit/group';
-import { CompactBackgroundRunHandlersGroup } from './compact/backgroundRuns/group';
 import { CompactBatchHandlersGroup } from './compact/batch/group';
 import {
   CompactDebugBatchHandlersGroup,
@@ -102,7 +101,11 @@ import {
 } from './compact/group';
 import { CompactLongSessionHandlersGroup } from './compact/longSession/group';
 import { COMPACT_STATE_HANDLE_WORDS } from './compact/ownFields';
-import { CompactScriptRunHandlersGroup } from './compact/scriptRuns/group';
+import {
+  CompactScriptHandlersGroup,
+  servedScriptActions,
+} from './compact/scriptRuns/group';
+import { HANDLER_SCRIPT } from './compact/scriptRuns/handleHandlerScript';
 import {
   CompactLeftoverSessionHandlersGroup,
   CompactLeftoverSessionListHandlersGroup,
@@ -180,7 +183,7 @@ import {
 import {
   accessBaseOf,
   isScriptRunTool,
-  startsScriptRun,
+  servesScriptRun,
 } from './scriptRuns/tools.js';
 import { SHIPPED_PROFILE_NAMES, SHIPPED_PROMPT_NAMES } from './shippedNames';
 import type { SessionKey } from './state/sessionKeys';
@@ -238,7 +241,7 @@ export interface ToolSet {
   readonly backgroundRuns: boolean;
   /**
    * Whether the set's groups carry the script-run tools (`RunScript`,
-   * `StopScript`, `GetScriptRun`; compact `HandlerScript*`). A server
+   * `StopScript`, `GetScriptRun`; compact `HandlerScript`). A server
    * instance lists them only when it was given an owner of script runs
    * (`scriptRunOwner`).
    */
@@ -558,7 +561,7 @@ const DEBUG_BATCH_LINE =
 const SCRIPT_RUNS_LINE =
   'script runs: RunScript, StopScript, GetScriptRun — a JavaScript program calling the tools of this binary, started, stopped and read by its handle';
 const COMPACT_SCRIPT_RUNS_LINE =
-  'script runs: HandlerScriptRun, HandlerScriptStop, HandlerScriptGet — a JavaScript program calling the tools of this binary, started, stopped and read by its handle';
+  'script runs: HandlerScript (action run, stop, get, list) — JavaScript programs calling the tools of this binary, run, stopped and read by their handles; its run_get, run_list and run_discard read the background runs';
 const COMPACT_DEBUG_BATCH_LINE =
   "the debugger batch: HandlerDebugBatch (action 'begin', 'end', 'answers') — calls at the stopped ABAP debuggee or the AMDP break recorded, sent together in one envelope, answered by number";
 
@@ -817,11 +820,9 @@ export function compactToolSetOf(halves: Omit<CompactHalves, 'run'>): ToolSet {
       new CompactDebugBatchHandlersGroup(context),
       // abapGit, always listed; served where the system's discovery lists it, decided at call time.
       new CompactAbapGitHandlersGroup(context),
-      // Beside the run tool (HandlerProfileRun): its background runs, read,
-      // listed and discarded.
-      new CompactBackgroundRunHandlersGroup(context),
-      // The script runs, listed where the host gave an owner of them.
-      new CompactScriptRunHandlersGroup(context),
+      // HandlerScript: the script runs, served where the host gave an owner
+      // of them, and the background runs of the run tools and long reads.
+      new CompactScriptHandlersGroup(context),
       ...(servesLeftoverSessions(transport)
         ? [new CompactLeftoverSessionHandlersGroup(context)]
         : []),
@@ -849,9 +850,9 @@ function compactReadGroups(
     ),
     // abapGit's reads, always listed; served where the system's discovery lists it, decided at call time.
     new CompactAbapGitHandlersGroup(context, 'reads'),
-    // The background runs of the long reads and of HandlerProfileRun.
-    new CompactBackgroundRunHandlersGroup(context),
-    new CompactScriptRunHandlersGroup(context),
+    // HandlerScript: the script runs, and the background runs of the long
+    // reads and of HandlerProfileRun.
+    new CompactScriptHandlersGroup(context),
     new CompactBatchHandlersGroup(context),
     ...(servesLongSession(transport)
       ? [new CompactLongSessionHandlersGroup(context)]
@@ -1437,11 +1438,20 @@ export function keptAgainstLists(
     ),
     ...findersServed(beside),
   ]);
-  return [...names]
-    .filter((name) => beside.scriptRuns || !isScriptRunTool(name))
-    .filter((name) => kept.may('model', name) && !listed.may('model', name))
-    .filter((name) => named(name) || named(accessBaseOf(name) ?? name))
-    .sort();
+  return (
+    [...names]
+      // Compact's HandlerScript keeps its background actions without an owner
+      // of script runs (every launcher keeps background runs).
+      .filter(
+        (name) =>
+          beside.scriptRuns ||
+          name === HANDLER_SCRIPT ||
+          !isScriptRunTool(name),
+      )
+      .filter((name) => kept.may('model', name) && !listed.may('model', name))
+      .filter((name) => named(name) || named(accessBaseOf(name) ?? name))
+      .sort()
+  );
 }
 
 /** What a host serves beside a set that a provider view reads: the owner's bounds and the stated system. */
@@ -1500,9 +1510,10 @@ export function setProviderView(
           : access.forModel(groups),
       ).filter((entry) => scriptEligible(entry))
     : [];
-  const runs = [...model, ...script].some((entry) =>
-    startsScriptRun(entry.toolDefinition.name),
-  );
+  const runs = [...model, ...script].some((entry) => {
+    const tool = asViewTool(entry);
+    return servesScriptRun(tool.name, (action) => offersValue(tool, action));
+  });
   return providerViewOf({
     setKind: familyOf(toolSet),
     registered: {
@@ -1564,9 +1575,23 @@ export function profileTools(
     ...access
       .forModel(groups)
       .flatMap((group) => group.getHandlers())
+      // Compact's HandlerScript by the actions the owners serve: its
+      // background ones always (every launcher keeps background runs).
+      .flatMap((given) => {
+        const entry = servedScriptActions(given, {
+          scriptRuns: beside.scriptRuns,
+          backgroundRuns: true,
+        });
+        return entry === undefined ? [] : [entry];
+      })
       .filter((entry) => listedTool(entry.toolDefinition, environment).listed)
       .map((entry) => entry.toolDefinition.name)
-      .filter((name) => beside.scriptRuns || !isScriptRunTool(name)),
+      .filter(
+        (name) =>
+          beside.scriptRuns ||
+          name === HANDLER_SCRIPT ||
+          !isScriptRunTool(name),
+      ),
     ...guides,
   ]);
 }

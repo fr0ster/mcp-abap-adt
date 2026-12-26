@@ -1,11 +1,12 @@
 /**
  * A script runs scripts (spec "A script runs scripts"): `RunScript`
- * (`HandlerScriptRun`) called by a run's own script starts its sub-run, up
+ * (`HandlerScript` `run`) called by a run's own script starts its sub-run, up
  * to the owner's nesting depth — counted from the run the model started —;
  * a call beyond it is refused itself (`script_nesting_depth`, the depth
  * named), before a script is read or anything reserved. `RunScripts`
- * (`HandlerScriptRuns`) is the model's alone (the owner's decision): a
- * script that calls it is refused as excluded, and runs its sub-runs side
+ * is the model's alone (the owner's decision; compact's `run` of
+ * several runs them one after another as sub-runs): a script that calls
+ * it is refused as excluded, and runs its sub-runs side
  * by side itself, on several of its sessions.
  * `RunScript` in a script waits and answers without a handle; `wait: false`
  * is refused. A sub-run sees what its parent sees (the same snapshot). A
@@ -25,7 +26,7 @@ import {
   ServerRefusal,
   scriptNestingDepthWords,
 } from '../../../lib/auth/serverRefusal';
-import { compactScriptRunEntries } from '../../../lib/compact/scriptRuns/group';
+import { compactScriptEntries } from '../../../lib/compact/scriptRuns/group';
 import { scriptRunEntries } from '../../../lib/handlers/groups/ScriptRunHandlersGroup';
 import {
   defineTool,
@@ -68,7 +69,7 @@ function nesting(options: StandOptions = {}): Stand {
     ...options,
     entries: [
       ...scriptRunEntries('all'),
-      ...compactScriptRunEntries('all'),
+      ...compactScriptEntries('all'),
       ...(options.entries ?? []),
     ],
   });
@@ -146,6 +147,32 @@ function documentOrText(text: string): unknown {
   }
 }
 
+/**
+ * The arguments of one run for `tool`: `RunScript`'s as given, compact's
+ * `HandlerScript` `run` with them as a list of one.
+ */
+function runArgs(
+  tool: 'RunScript' | 'HandlerScript',
+  args: Record<string, unknown>,
+): Record<string, unknown> {
+  if (tool === 'RunScript') return args;
+  const { wait, ...item } = args;
+  return {
+    action: 'run',
+    runs: [item],
+    ...(wait !== undefined ? { wait } : {}),
+  };
+}
+
+/** The one run's document of an answer: `RunScript`'s, or the first of compact's list. */
+function runOf(payload: unknown): Record<string, unknown> {
+  assert.ok(typeof payload === 'object' && payload !== null);
+  const runs: unknown = Reflect.get(payload, 'runs');
+  const run: unknown = Array.isArray(runs) ? runs[0] : payload;
+  assert.ok(typeof run === 'object' && run !== null, JSON.stringify(payload));
+  return Object.fromEntries(Object.entries(run));
+}
+
 const nestingRefusal = (depth: number) => ({
   error: 'script_nesting_depth',
   message: scriptNestingDepthWords(depth),
@@ -179,11 +206,11 @@ describe('the nesting depth, counted from the run the model started', () => {
     );
   });
 
-  for (const tool of ['RunScript', 'HandlerScriptRun'] as const) {
+  for (const tool of ['RunScript', 'HandlerScript'] as const) {
     it(`depth 0: a script's ${tool} is refused as the call itself, nothing started`, async () => {
       const s = nesting({ scriptNestingDepth: 0 });
       const { child } = await top(s);
-      child.call(1, tool, { script: 'sub' });
+      child.call(1, tool, runArgs(tool, { script: 'sub' }));
       const answer = await answerTo(child, 1);
       assert.equal(answer.isError, true);
       assert.deepEqual(answer.payload, nestingRefusal(0));
@@ -201,7 +228,7 @@ describe('the nesting depth, counted from the run the model started', () => {
     // Each level starts the same script again, by either name.
     child.call(1, 'RunScript', { script: 'top' });
     const one = await running(s, 1);
-    one.call(1, 'HandlerScriptRun', { script: 'top' });
+    one.call(1, 'HandlerScript', runArgs('HandlerScript', { script: 'top' }));
     const two = await running(s, 2);
     two.call(1, 'RunScript', { script: 'top' });
     const three = await running(s, 3);
@@ -210,24 +237,15 @@ describe('the nesting depth, counted from the run the model started', () => {
     const refused = await answerTo(three, 1);
     assert.equal(refused.isError, true);
     assert.deepEqual(refused.payload, nestingRefusal(3));
-    three.call(2, 'HandlerScriptRun', { script: 'top' });
+    three.call(2, 'HandlerScript', runArgs('HandlerScript', { script: 'top' }));
     assert.deepEqual((await answerTo(three, 2)).payload, nestingRefusal(3));
     assert.equal(s.runner.children.length, 4);
     three.done('3');
-    assert.equal(
-      ((await answerTo(two, 1)).payload as { result: unknown }).result,
-      '3',
-    );
+    assert.equal(runOf((await answerTo(two, 1)).payload).result, '3');
     two.done('2');
-    assert.equal(
-      ((await answerTo(one, 1)).payload as { result: unknown }).result,
-      '2',
-    );
+    assert.equal(runOf((await answerTo(one, 1)).payload).result, '2');
     one.done('1');
-    assert.equal(
-      ((await answerTo(child, 1)).payload as { result: unknown }).result,
-      '1',
-    );
+    assert.equal(runOf((await answerTo(child, 1)).payload).result, '1');
     child.done();
     assert.equal((await started.ended()).state, 'finished');
   });
@@ -245,7 +263,7 @@ describe('the nesting depth, counted from the run the model started', () => {
     const refused = await answerTo(one, 1);
     assert.equal(refused.isError, true);
     assert.deepEqual(refused.payload, nestingRefusal(1));
-    one.call(2, 'HandlerScriptRun', { script: 'deep' });
+    one.call(2, 'HandlerScript', runArgs('HandlerScript', { script: 'deep' }));
     assert.deepEqual((await answerTo(one, 2)).payload, nestingRefusal(1));
     assert.equal(s.runner.children.length, 2);
     one.done(5);
@@ -262,14 +280,8 @@ describe('the nesting depth, counted from the run the model started', () => {
     assert.equal(three.exitCode, null);
     three.done('3');
     two.done('2');
-    assert.equal(
-      ((await answerTo(child, 2)).payload as { result: unknown }).result,
-      '2',
-    );
-    assert.equal(
-      ((await answerTo(child, 3)).payload as { result: unknown }).result,
-      '3',
-    );
+    assert.equal(runOf((await answerTo(child, 2)).payload).result, '2');
+    assert.equal(runOf((await answerTo(child, 3)).payload).result, '3');
     child.done();
     assert.equal((await started.ended()).state, 'finished');
   });
@@ -279,31 +291,25 @@ describe('the nesting depth, counted from the run the model started', () => {
     const { started, child } = await top(s);
     child.call(1, 'RunScript', { script: 'one' });
     const one = await running(s, 1);
-    one.call(1, 'HandlerScriptRun', { script: 'two' });
+    one.call(1, 'HandlerScript', runArgs('HandlerScript', { script: 'two' }));
     const two = await running(s, 2);
     assert.equal(scriptOf(two), 'two');
     two.call(1, 'RunScript', { script: 'three' });
     const refused = await answerTo(two, 1);
     assert.equal(refused.isError, true);
     assert.deepEqual(refused.payload, nestingRefusal(2));
-    two.call(2, 'HandlerScriptRun', { script: 'three' });
+    two.call(2, 'HandlerScript', runArgs('HandlerScript', { script: 'three' }));
     assert.deepEqual((await answerTo(two, 2)).payload, nestingRefusal(2));
     assert.equal(s.runner.children.length, 3);
     two.done('deep');
-    assert.equal(
-      ((await answerTo(one, 1)).payload as { result: unknown }).result,
-      'deep',
-    );
+    assert.equal(runOf((await answerTo(one, 1)).payload).result, 'deep');
     one.done('middle');
-    assert.equal(
-      ((await answerTo(child, 1)).payload as { result: unknown }).result,
-      'middle',
-    );
+    assert.equal(runOf((await answerTo(child, 1)).payload).result, 'middle');
     child.done();
     assert.equal((await started.ended()).state, 'finished');
   });
 
-  for (const tool of ['RunScripts', 'HandlerScriptRuns'] as const) {
+  for (const tool of ['RunScripts'] as const) {
     it(`a script's ${tool} is refused as excluded, at any depth: several runs in one call are the model's`, async () => {
       for (const depth of [0, 1, 2]) {
         const s = nesting({ scriptNestingDepth: depth });
@@ -368,12 +374,12 @@ describe("a script's RunScript", () => {
     assert.equal(s.owner.heldRuns(), 0);
   });
 
-  for (const tool of ['RunScript', 'HandlerScriptRun'] as const) {
+  for (const tool of ['RunScript', 'HandlerScript'] as const) {
     it(`${tool}: a sub-run's large answer reaches its caller whole, nothing stored; the top run's is placed`, async () => {
       const resources = memoryResources();
       const s = nesting({ answerMaxKb: 1, resources });
       const { started, child } = await top(s);
-      child.call(1, tool, { script: 'sub' });
+      child.call(1, tool, runArgs(tool, { script: 'sub' }));
       const sub = await running(s, 1);
       const inner = {
         summary: { rows: 300 },
@@ -382,7 +388,7 @@ describe("a script's RunScript", () => {
       sub.done(inner);
       const answer = await answerTo(child, 1);
       assert.equal(answer.isError, false);
-      const document = answer.payload as Record<string, unknown>;
+      const document = runOf(answer.payload);
       assert.deepEqual(document.result, inner);
       assert.equal('warning' in document, false);
       assert.equal(resources.written.length, 0);
@@ -421,9 +427,13 @@ describe("a script's RunScript", () => {
     const { child } = await top(s, snapshot);
     for (const [id, tool] of [
       [1, 'RunScript'],
-      [2, 'HandlerScriptRun'],
+      [2, 'HandlerScript'],
     ] as const) {
-      child.call(id, tool, { script_uri: 'mem://saved', wait: false });
+      child.call(
+        id,
+        tool,
+        runArgs(tool, { script_uri: 'mem://saved', wait: false }),
+      );
       const answer = await answerTo(child, id);
       assert.equal(answer.isError, true);
       assert.equal(answer.payload, WAIT_FALSE_IN_SCRIPT_WORDS);
@@ -480,7 +490,11 @@ describe("a script's RunScript", () => {
     assert.equal(scriptOf(sub), 'saved mem://a');
     sub.done();
     await answerTo(child, 1);
-    child.call(2, 'HandlerScriptRun', { script_uri: 'mem://b' });
+    child.call(
+      2,
+      'HandlerScript',
+      runArgs('HandlerScript', { script_uri: 'mem://b' }),
+    );
     const item = await running(s, 2);
     assert.equal(scriptOf(item), 'saved mem://b');
     item.done();
@@ -531,7 +545,7 @@ describe("a script's RunScript", () => {
 describe('a parent’s stop stops its tree and joins it', () => {
   /**
    * A tree three levels deep: the top's `RunScript` runs `one`, whose
-   * `HandlerScriptRun` runs `two`. Each child's kill is confirmed a few
+   * `HandlerScript` `run` runs `two`. Each child's kill is confirmed a few
    * turns later, the deepest's last: a parent that did not join would log
    * off first.
    */
@@ -539,7 +553,7 @@ describe('a parent’s stop stops its tree and joins it', () => {
     const child = await start();
     child.call(1, 'RunScript', { script: 'one' });
     const one = await running(s, 1);
-    one.call(1, 'HandlerScriptRun', { script: 'two' });
+    one.call(1, 'HandlerScript', runArgs('HandlerScript', { script: 'two' }));
     const two = await running(s, 2);
     two.call(1, 'Echo', { text: 'deep' });
     await answerTo(two, 1);
@@ -767,9 +781,9 @@ describe('a sub-run’s start pending when its parent stops', () => {
     assert.ok(s.keys.retire(s.key) !== undefined);
     for (const [id, tool] of [
       [1, 'RunScript'],
-      [2, 'HandlerScriptRun'],
+      [2, 'HandlerScript'],
     ] as const) {
-      child.call(id, tool, { script: 'sub' });
+      child.call(id, tool, runArgs(tool, { script: 'sub' }));
       const refused = await answerTo(child, id);
       assert.equal(refused.isError, true, tool);
       assert.equal(

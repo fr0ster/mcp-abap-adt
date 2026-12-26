@@ -127,7 +127,7 @@ describe('instructions at initialize', () => {
     );
     assert.equal(
       compact.split('\n')[1],
-      TOGETHER_CORE.replace('RunScripts', 'HandlerScriptRuns'),
+      TOGETHER_CORE.replace('RunScripts', 'HandlerScript run'),
       compact,
     );
   });
@@ -175,7 +175,7 @@ describe('instructions at initialize', () => {
     }
   });
 
-  it('name RunScript on core and HandlerScriptRun on compact', async () => {
+  it('name RunScript on core and HandlerScript on compact', async () => {
     const core = await instructionsOf(
       new ProviderServer({
         registry: coreRegistry(),
@@ -184,7 +184,7 @@ describe('instructions at initialize', () => {
       }),
     );
     assert.ok(core.includes('RunScript'), core);
-    assert.equal(core.includes('HandlerScriptRun'), false);
+    assert.equal(core.includes('HandlerScript'), false);
     const provider = providerWithLines();
     const compact = await instructionsOf(
       new ProviderServer({
@@ -195,7 +195,7 @@ describe('instructions at initialize', () => {
       }),
     );
     const opening = compact.split('\n')[0] ?? '';
-    assert.ok(opening.includes('HandlerScriptRun'), compact);
+    assert.ok(opening.includes('HandlerScript'), compact);
     assert.equal(opening.includes('RunScript'), false);
     assert.deepEqual(provider.asked, ['compact']);
   });
@@ -215,7 +215,7 @@ describe('instructions at initialize', () => {
     await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
     try {
       const instructions = client.getInstructions() ?? '';
-      assert.ok(instructions.includes('HandlerScriptRun'), instructions);
+      assert.ok(instructions.includes('HandlerScript'), instructions);
       await client.callTool({ name: 'ListResources', arguments: {} });
     } finally {
       await client.close();

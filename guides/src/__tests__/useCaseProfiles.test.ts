@@ -281,7 +281,7 @@ describe('the shipped use cases', () => {
     tool.endsWith('Resource') ||
     tool === 'WriteScript' ||
     tool === 'RunScript' ||
-    tool === 'HandlerScriptRun' ||
+    tool === 'HandlerScript' ||
     tool.includes('Debug') ||
     tool.includes('ReadEnvelope') ||
     tool === 'HandlerBatch' ||

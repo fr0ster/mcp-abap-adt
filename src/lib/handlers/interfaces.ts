@@ -125,7 +125,7 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
   readonly scriptResource?: true;
   /**
    * The connectionless tool a script starts its sub-runs with (`RunScript`,
-   * compact's `HandlerScriptRun`): a script may call it — the run it starts
+   * compact's `HandlerScript` `run`): a script may call it — the run it starts
    * is the script's sub-run, up to the owner's nesting depth.
    */
   readonly scriptRunStart?: true;

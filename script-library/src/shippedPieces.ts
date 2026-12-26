@@ -2783,9 +2783,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         '## call-graph\n\nBuilds the call graph of a corpus: which method, event block, FORM and function module calls which.\n\nAnswers: which unit calls which — method, event block, FORM, function module. Use it to follow a\nflow through the code, or to find what reaches a unit.\n\n- Args: index: string, development?: string',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/call-graph.js', args: { index } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/call-graph.js', args: { index } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/call-graph.js', args: { index } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/call-graph.js', args: { index } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'call-graph' })`",
@@ -2921,9 +2921,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         '## classes\n\nReads a few classes by name into session resources, each structured: overview, definition, methods and local classes.\n\nAnswers: what a few classes are — each one, structured, in resources of this session, so a class is\nanalysed from what was stored, one read from SAP. Use it to understand or compare classes by name (a\nhandful that work together, say); for a whole package, a development or everything one object\nreaches, use `corpus`.\n\n- Args: classes: string[], name?: string',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/classes.js', args: { classes } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/classes.js', args: { classes } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/classes.js', args: { classes } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/classes.js', args: { classes } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'classes' })`",
@@ -3072,9 +3072,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         "## code-facts\n\nExtracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.\n\nAnswers: what a specification is written from — the inputs, the database tables and their fields, the\nmessages, the authorization checks, the calls outside, the outputs, the events, the conditions and\nthe screens of the code — as finished tables, each row with its include, its line and the statement.\nUse it in place of reading the code for these facts: the code it reads from the corpus's resources.\n\n- Args: index: string",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/code-facts.js', args: { index } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/code-facts.js', args: { index } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/code-facts.js', args: { index } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/code-facts.js', args: { index } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'code-facts' })`",
@@ -3431,9 +3431,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         '## corpus\n\nReads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.\n\nAnswers: what code does this package, this set of objects, this development (a transport\nrequest), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from\nSAP once and kept in resources.\n\n- Args: package?: string (with package), objects?: { type: string, name: string }[] (with objects), transport?: string (with transport), root?: { type: string, name: string } (with root), development?: string (with development), packages?: string[] (with root and a scope), transports?: string[] (with root and a scope), namespace?: string (with root and a scope), depth?: integer (with root), subpackages?: boolean (with package), name?: string; give package, or objects, or transport, or root, or development\n- Stores: `corpus-index`',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/corpus.js', args: { package } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/corpus.js', args: { package } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/corpus.js', args: { package } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/corpus.js', args: { package } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'corpus' })`",
@@ -3582,9 +3582,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         "## dependency-graph\n\nBuilds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.\n\nAnswers: which object uses which, among the corpus's objects and towards the objects they name.\nUse it for impact and order: what a change of an object may touch, what to read or transport\ntogether.\n\n- Args: index: string, development?: string",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/dependency-graph.js', args: { index } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/dependency-graph.js', args: { index } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/dependency-graph.js', args: { index } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/dependency-graph.js', args: { index } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'dependency-graph' })`",
@@ -3803,9 +3803,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         '## development\n\nComputes a development from a root or packages: its packages, namespace, transports and members, modifications included.\n\nAnswers: what one development is — its packages, namespace and transport requests, and its\nmembers — written to one resource, `<name> / development`. Use it first when the analysis is of a\ndevelopment: `corpus` and `impact` take its URI as `development`.\n\n- Args: root?: { type: string, name: string } (with root), packages?: string[] (with packages (or beside root)), transports?: string[], namespace?: string, name?: string; give root, or packages\n- Stores: `development`',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/development.js', args: { root } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/development.js', args: { root } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/development.js', args: { root } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/development.js', args: { root } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'development' })`",
@@ -4004,7 +4004,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             name: 'purpose',
             text: 'Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.',
           },
-          { name: 'calls', text: 'HandlerScriptRun' },
+          { name: 'calls', text: 'HandlerScript run' },
           { name: 'calls', text: 'ReadResource' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'runs', text: 'analysis/corpus' },
@@ -4015,7 +4015,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         ],
       },
       calls: [
-        { tool: 'HandlerScriptRun' },
+        { tool: 'HandlerScript', value: 'run' },
         { tool: 'ReadResource' },
         { tool: 'WriteResource' },
       ],
@@ -4037,14 +4037,14 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/examine-change.js',
       signature:
         'examine-change(root?: { type, name }, depth?: integer, targets?: { type, name }[]; give root, or targets) → { facts, index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, graph_parts, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Assesses a change from a root and its corpus, or lists direct users for given targets: answers who uses it, inside the development and outside, and what is not known; stores the uses and the record of its runs in session resources.',
-      bytes: 25051,
+      bytes: 25083,
       block:
         '## examine-change\n\nAssesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.\n\nGive `root` and optionally `depth` to run `corpus` on an object, then run `impact` on\nits index. Read first what the answer names first — the overview of the uses, or the uses of the one\nobject —, then the graph where a script needs it whole, and use `excerpt` on the index for evidence.\n\n- Args: root?: { type: string, name: string } (with root), depth?: integer, targets?: { type: string, name: string }[] (with targets); give root, or targets\n- Stores: `corpus-index`',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'examine-change' })`",
@@ -4216,9 +4216,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         '## excerpt\n\nTakes excerpts of a corpus\'s stored code by unit, include, range or text, each with its include and number there.\n\nAnswers: the evidence — the lines of code that show a point, each with its include and its line\nthere. Use it to quote code already read: it reads the corpus\'s resources alone, and SAP stays\nunread.\n\n- Args: index: string, take: { unit?: string, include?: string, from?: integer, to?: integer, pattern?: string }[], format?: "json"|"lines"',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/excerpt.js', args: { index, take } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/excerpt.js', args: { index, take } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/excerpt.js', args: { index, take } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/excerpt.js', args: { index, take } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'excerpt' })`",
@@ -4456,7 +4456,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             name: 'purpose',
             text: 'Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.',
           },
-          { name: 'calls', text: 'HandlerScriptRun' },
+          { name: 'calls', text: 'HandlerScript run' },
           { name: 'calls', text: 'ReadResource' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'runs', text: 'analysis/development' },
@@ -4470,7 +4470,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         ],
       },
       calls: [
-        { tool: 'HandlerScriptRun' },
+        { tool: 'HandlerScript', value: 'run' },
         { tool: 'ReadResource' },
         { tool: 'WriteResource' },
       ],
@@ -4497,14 +4497,14 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/explain-development.js',
       signature:
         'explain-development(root?: {…}, depth?: integer, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { facts, index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, dependency_overview_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string } — Explains an object or documents packages or a transport in one run. Answers what it is, what it consists of, what it uses and what is not known; stores the corpus, both graphs and the record of its runs in session resources.',
-      bytes: 31667,
+      bytes: 31699,
       block:
         '## explain-development\n\nExplains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.\n\nGive one scope. For a report, class or function module, give its `root` to read the\nobject and what it reaches; `depth` (with `root` only) bounds the hops as `corpus` takes it, and\nabsent the walk reads the full closure inside the development. For package documentation, give `packages` and optionally\n`transports` to include modifications recorded in those requests. The script runs\n`development` and passes its inventory to `corpus`. To document one transport, give\n`transport` and the script passes it directly to `corpus`.\n\n- Args: root?: { type: string, name: string } (with root), depth?: integer (with root only), packages?: string[], transports?: string[], transport?: string; give root, or packages, or transport\n- Stores: `corpus-index`, `development`',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/explain-development.js', args: { root } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/explain-development.js', args: { root } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/explain-development.js', args: { root } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/explain-development.js', args: { root } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'explain-development' })`",
@@ -4809,9 +4809,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         '## impact\n\nFinds every user of an object, each use with its place in the code, and inside a development who uses the users.\n\nAnswers: who uses an object, each use with its line number and its line of code — and, for a\ndevelopment, what uses its objects, what uses those, and so on: the reverse dependency graph. Use it\nto list every user of a class, a function module, an include, a table, …, and before a change, to\nsee what it may touch. The script collects all of it itself — SAP\'s where-used list, the sources of\nthe users, the lines — and builds the finished table, the last read of SAP for it. The judgement of\nthe impact stays with the reader.\n\n- Args: index?: string (with index), targets?: { type: string, name: string, container?: "program"|"function_group" }[] (with targets), development?: string, packages?: string[] (with a scope), transports?: string[] (with a scope), namespace?: string (with a scope), depth?: integer; give index, or targets',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'impact' })`",
@@ -4927,9 +4927,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         "## read-sapscript-form\n\nReads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.\n\nAnswers: a SAPscript form whole — its header and package, settings, pages, windows with type,\ndefault paragraph and placement, paragraphs and character formats, each window's elements with their\nlines and INCLUDEs — and the texts it includes, each read, named absent or named as filled at print\ntime; every line outside its rules is named; in one run, `{ summary, data }`. Where the form is\nused is left to the development's analysis.\n\n- Args: form: string, language?: string",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'read-sapscript-form' })`",
@@ -5178,7 +5178,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             name: 'purpose',
             text: 'Collects in one run the facts a specification of an object, packages or a transport is written from.',
           },
-          { name: 'calls', text: 'HandlerScriptRun' },
+          { name: 'calls', text: 'HandlerScript run' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'runs', text: 'analysis/explain-development' },
           { name: 'runs', text: 'analysis/code-facts' },
@@ -5188,7 +5188,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'analysis' },
         ],
       },
-      calls: [{ tool: 'HandlerScriptRun' }, { tool: 'WriteResource' }],
+      calls: [
+        { tool: 'HandlerScript', value: 'run' },
+        { tool: 'WriteResource' },
+      ],
       callsWhenServed: [],
       runs: ['analysis/explain-development', 'analysis/code-facts'],
       stores: ['corpus-index', 'development'],
@@ -5207,14 +5210,14 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/write-specification.js',
       signature:
         'write-specification(root?: {…}, depth?: integer, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { facts, tables, index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, dependency_overview_uri: string, development_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Collects in one run the facts a specification of an object, packages or a transport is written from: answers what it is, what it consists of and uses, the tables of its code facts and what is not known; stores the corpus, both graphs, the tables and the record of its runs in session resources.',
-      bytes: 12665,
+      bytes: 12697,
       block:
         '## write-specification\n\nCollects in one run the facts a specification of an object, packages or a transport is written from.\n\nUse it to write a specification of an existing development. Give one scope, as `explain-development`\ntakes it: `root` for a report, class, function group or function module, `packages` (with\n`transports` optionally) for a development, or `transport` for the objects of one request. The script\nruns `explain-development`, then `code-facts` on the corpus index it answered, and answers both.\n\n- Args: root?: { type: string, name: string } (with root), depth?: integer (with root only), packages?: string[], transports?: string[] (with packages), transport?: string; give root, or packages, or transport\n- Stores: `corpus-index`, `development`',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/write-specification.js', args: { root } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/write-specification.js', args: { root } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/write-specification.js', args: { root } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/write-specification.js', args: { root } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'write-specification' })`",
@@ -8415,9 +8418,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         '## background-jobs\n\nLists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.\n\nAnswers: background jobs (SM37) — lists them, reads their status and their logs, from SAP\'s\ntables first (by the SQL read, or by RFC_READ_TABLE where the release lacks the data preview) and over\nRFC for what they leave open, and over RFC, through the XBP interface, also reads, starts, stops,\ncopies and deletes them, taking the XMI logon where the allow list holds it; its summary names\nfirst what is left unread. Job control is bound by the RFC allow list, module by module, whatever\nthe server\'s set.\n\n- Args: action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: { name: string, count: string }[], name?: string, count?: string, from?: string, to?: string, user?: string, status?: string, step?: integer, first_page?: integer, last_page?: integer, program?: string, variant?: string, language?: string, job_class?: "A"|"B"|"C", target_server?: string, when?: "immediately"|"asap", target_name?: string',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'background-jobs' })`",
@@ -8668,9 +8671,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         '## read-application-logs\n\nReads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.\n\nAnswers: application logs (SLG1) with their messages, which SAP stores compressed.\n\n- Args: lognumbers?: string[], object?: string, subobject?: string, external_id?: string, from?: string, to?: string, user?: string, language?: string; give lognumbers, or object',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-application-logs.js', args: { lognumbers } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-application-logs.js', args: { lognumbers } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-application-logs.js', args: { lognumbers } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-application-logs.js', args: { lognumbers } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'read-application-logs' })`",
@@ -8825,9 +8828,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         "## read-callers\n\nReads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.\n\nAnswers: who calls function modules and where messages are sent — each calling include and the\nprograms that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a\ncustomer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,\nbeside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent\nas the index records it.\n\n- Args: modules?: string[] (with modules), messages?: { class: string, number: integer|string }[] (with messages); give modules, or messages",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-callers.js', args: { modules } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-callers.js', args: { modules } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-callers.js', args: { modules } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-callers.js', args: { modules } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'read-callers' })`",
@@ -9020,9 +9023,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         '## read-class-enhancement\n\nReads the code of class enhancements, every include of each, by enhancement or by the class they enhance.\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods). Use it when an analysis needs that\ncode; `development` and `corpus` list such an enhancement as the gap `enhancement_unread`.\n\n- Args: enhancement?: string (with enhancement), class?: string (with class); give enhancement, or class',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'read-class-enhancement' })`",
@@ -9236,9 +9239,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         "## read-documentation\n\nReads object documentation and message long texts (SE61), the newest active version of each.\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — each document's newest\nactive version, in SAP's ITF.\n\n- Args: documents?: { id: string, object: string, language?: string, type?: \"E\"|\"T\" }[], messages?: { class: string, number: integer|string, language?: string }[], language: string; give documents, or messages",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { language } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { language } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { language } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { language } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'read-documentation' })`",
@@ -9499,9 +9502,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-enhancements.js', args: { badis } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-enhancements.js', args: { badis } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-enhancements.js', args: { badis } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-enhancements.js', args: { badis } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'read-enhancements' })`",
@@ -9668,9 +9671,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         "## read-field-catalog\n\nReads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.\n\nAnswers: what the resolved field list of a table, a structure or a database view leaves out — each\nfield's position, offset, domain, check table, internal type and lengths, conversion exit, labels\nand fixed values — added to that list, for several objects in one run; what this server leaves\nunread (the offsets, which only DDIF_FIELDINFO_GET gives) comes first in the answer, with how to get\nit.\n\n- Args: objects: string[], language?: string",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'read-field-catalog' })`",
@@ -9851,9 +9854,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         "## read-modifications\n\nReads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.\n\nAnswers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by\nwhom and by which request. The analysis scripts find a modification by the marks in its source and by\nthe requests of a development; this log also holds a change made outside the Modification\nAssistant, which leaves the source unmarked, a change outside the code (a screen, a table, a\nmessage), and one whose request is unknown.\n\n- Args: objects?: string[] (with objects), packages?: string[] (with packages), requests?: string[] (with requests); give objects, or packages, or requests",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-modifications.js', args: { objects } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-modifications.js', args: { objects } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-modifications.js', args: { objects } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-modifications.js', args: { objects } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'read-modifications' })`",
@@ -10051,9 +10054,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         "## read-sapscript-texts\n\nReads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nby key or by name pattern: each text's title, style, form, creation and last change, and its lines,\nwhich SAP stores compressed; for a form, its pages and windows read from its definition. What stayed unread comes first in the answer, with how to get it.\n\n- Args: texts: { object: string, name: string, id: string, language?: string }[]",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-sapscript-texts.js', args: { texts } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-sapscript-texts.js', args: { texts } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-sapscript-texts.js', args: { texts } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-sapscript-texts.js', args: { texts } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'read-sapscript-texts' })`",
@@ -10198,9 +10201,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         '## read-transport-keys\n\nReads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.\n\nAnswers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a\ncustomizing object a request carries; the transport tools name such an entry, and this script gives\nits keys. A request is read with its tasks.\n\n- Args: requests: string[]',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-transport-keys.js', args: { requests } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-transport-keys.js', args: { requests } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-transport-keys.js', args: { requests } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-transport-keys.js', args: { requests } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'read-transport-keys' })`",
@@ -10413,9 +10416,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         "## read-version-history\n\nReads the version history of objects the version tools leave out, and one version's code or definition when asked.\n\nAnswers: the version history the version tools leave out — a package, a view, a table, a message\nclass, an enhancement implementation, a data element or a domain — as the version directory lists\nit, and one version's code (a program include, an enhancement implementation) or definition (a data\nelement, a domain). Use it when the version tools refuse the object type or list versions whose\ncontent SAP refuses.\n\n- Args: name: string, type: string, version?: integer|string",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-version-history.js', args: { name, type } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-version-history.js', args: { name, type } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-version-history.js', args: { name, type } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-version-history.js', args: { name, type } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'read-version-history' })`",
@@ -10660,9 +10663,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         '## screens\n\nReads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.\n\nAnswers: the screens (dynpros) of programs, which only this script serves — `read`: their list,\ntitles and element texts, their header, containers, elements and flow logic; `write`: one screen\nwritten in the shape `read` answers it (a new number creates it), generated, and read back. What\nstayed unread comes first in the answer, with how to get it. A write changes the program: give the\ntransport request where its package needs one.\n\n- Args: action: "read"|"write", programs?: string[], screens?: string[], screen?: { program: string, screen: string, header: object, containers: object[], fields: object[], flow_logic: string[], params?: object[] }, transport?: string',
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } }] })`",
       },
       full: {
         model: "- In full: `FindScript({ query: 'screens' })`",
@@ -10676,7 +10679,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
 export const SHIPPED_USE_PIECES: Readonly<Record<string, UsePieces>> = {
   analysis: {
     intro:
-      "Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,\nwrites what it finds to resources of this session, and answers only what to read next: its counts,\n`resources` — each resource it wrote with one line saying what it holds — and `next` — the steps\nthat read on, each a resource to read (`read`) or a script to run (`run`) with its arguments ready\n(`args`), and what it is for. The corpus also writes an overview — each object it read by its role,\nwith the URI of its own resource —: read the overview, then the one object's resource you need, or\nfind lines with `excerpt`; never read the code again from SAP. Read a\nresource with `ReadResource` when you need its content, or find one with `ListResources` and a\n`query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of\na whole analysed set `<name of the set> / <what>`).\n\nEach script's args are in its block below; `FindScript` with its name gives each arg in words, how\nit works and what its answer holds.\n\n**Running the scripts from a script of your own.** `mcp.call` answers a tool's result, `{ content:\n[{ type: 'text', text }], isError? }`: the data is the JSON in `text`. `ReadResource` answers the\nresource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's\ncontent is the JSON in that `text` again. A run tool answers the run, `{ handle, state, result,\n… }`: a script's answer is its `result`. Three helpers cover it (compact: `HandlerScriptRun` for\n`RunScript`):\n\n```js\nconst data = (answer) => {\n  if (answer.isError) throw new Error(answer.content[0].text);\n  return JSON.parse(answer.content[0].text);\n};\nconst read = async (uri) => {\n  const resource = data(await mcp.call('ReadResource', { uri }));\n  return resource.mime_type === 'application/json' ? JSON.parse(resource.text) : resource.text;\n};\nconst run = async (script_uri, args) => {\n  const ran = data(await mcp.call('RunScript', { script_uri, args }));\n  if (ran.state !== 'finished') throw new Error(JSON.stringify(ran));\n  return ran.result;\n};\n// const answer = await run('<script_uri>', { … });   // a library script's answer\n// const overview = await read(answer.overview_uri);   // a resource it names\n```\n\nEvery script spreads its independent calls over the run's session keys, `0` to\n`mcp.parallelCalls` − 1 — the server's bound of calls in flight per run — and takes no argument for\nit. An error of a tool ends the run with that error.",
+      "Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,\nwrites what it finds to resources of this session, and answers only what to read next: its counts,\n`resources` — each resource it wrote with one line saying what it holds — and `next` — the steps\nthat read on, each a resource to read (`read`) or a script to run (`run`) with its arguments ready\n(`args`), and what it is for. The corpus also writes an overview — each object it read by its role,\nwith the URI of its own resource —: read the overview, then the one object's resource you need, or\nfind lines with `excerpt`; never read the code again from SAP. Read a\nresource with `ReadResource` when you need its content, or find one with `ListResources` and a\n`query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of\na whole analysed set `<name of the set> / <what>`).\n\nEach script's args are in its block below; `FindScript` with its name gives each arg in words, how\nit works and what its answer holds.\n\n**Running the scripts from a script of your own.** `mcp.call` answers a tool's result, `{ content:\n[{ type: 'text', text }], isError? }`: the data is the JSON in `text`. `ReadResource` answers the\nresource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's\ncontent is the JSON in that `text` again. A run tool answers the run, `{ handle, state, result,\n… }`: a script's answer is its `result`. Three helpers cover it (compact: `HandlerScript` `run` for\n`RunScript`, which answers `{ runs: [ … ] }`, one script as a list of one):\n\n```js\nconst data = (answer) => {\n  if (answer.isError) throw new Error(answer.content[0].text);\n  return JSON.parse(answer.content[0].text);\n};\nconst read = async (uri) => {\n  const resource = data(await mcp.call('ReadResource', { uri }));\n  return resource.mime_type === 'application/json' ? JSON.parse(resource.text) : resource.text;\n};\nconst run = async (script_uri, args) => {\n  const ran = data(await mcp.call('RunScript', { script_uri, args }));\n  if (ran.state !== 'finished') throw new Error(JSON.stringify(ran));\n  return ran.result;\n};\n// const answer = await run('<script_uri>', { … });   // a library script's answer\n// const overview = await read(answer.overview_uri);   // a resource it names\n```\n\nEvery script spreads its independent calls over the run's session keys, `0` to\n`mcp.parallelCalls` − 1 — the server's bound of calls in flight per run — and takes no argument for\nit. An error of a tool ends the run with that error.",
     compositions: [
       {
         scripts: ['write-specification', 'explain-development', 'code-facts'],
@@ -10706,7 +10709,7 @@ export const SHIPPED_USE_PIECES: Readonly<Record<string, UsePieces>> = {
       },
       {
         scripts: ['corpus', 'dependency-graph', 'call-graph', 'excerpt'],
-        text: "## composition: corpus, dependency-graph, call-graph, excerpt\n\nDocumenting a development: run `corpus` with `root` (from its report or main object) or with\n`transport` (its request), then `dependency-graph` and `call-graph` on the `index_uri` it answered,\nand `excerpt` on the same index for the evidence — the lines each point of the documentation rests\non, with their includes and lines. The index is all that passes between them; the graphs and the\nexcerpts read only the corpus's resources, so the three take the corpus index alone and go together in one\n`RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in resources the corpus, the two graphs\nand `<corpus> / excerpts`.\n",
+        text: "## composition: corpus, dependency-graph, call-graph, excerpt\n\nDocumenting a development: run `corpus` with `root` (from its report or main object) or with\n`transport` (its request), then `dependency-graph` and `call-graph` on the `index_uri` it answered,\nand `excerpt` on the same index for the evidence — the lines each point of the documentation rests\non, with their includes and lines. The index is all that passes between them; the graphs and the\nexcerpts read only the corpus's resources, so the three take the corpus index alone and go together in one\n`RunScripts` call (`HandlerScript` `run` on compact). The chain leaves in resources the corpus, the two graphs\nand `<corpus> / excerpts`.\n",
       },
       {
         scripts: ['development', 'corpus', 'impact'],
@@ -10714,7 +10717,7 @@ export const SHIPPED_USE_PIECES: Readonly<Record<string, UsePieces>> = {
       },
       {
         scripts: ['corpus', 'impact', 'excerpt'],
-        text: '## composition: corpus, impact, excerpt\n\nThe impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `impact`\nwith the `index_uri` it answered — the reverse dependency graph of its objects —, and `excerpt` on\nthe same index for the lines of the development that the users depend on: both take the corpus\nindex alone and go together in one `RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in\nresources the corpus, `<corpus> / reverse dependency graph` and `<corpus> / excerpts`; the uses in\nthe reverse graph name their own includes and lines.\n',
+        text: '## composition: corpus, impact, excerpt\n\nThe impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `impact`\nwith the `index_uri` it answered — the reverse dependency graph of its objects —, and `excerpt` on\nthe same index for the lines of the development that the users depend on: both take the corpus\nindex alone and go together in one `RunScripts` call (`HandlerScript` `run` on compact). The chain leaves in\nresources the corpus, `<corpus> / reverse dependency graph` and `<corpus> / excerpts`; the uses in\nthe reverse graph name their own includes and lines.\n',
       },
       {
         scripts: ['classes', 'excerpt'],

@@ -42,7 +42,7 @@ import {
   backgroundObjectOf,
 } from '../../../lib/backgroundRuns/tools';
 import { compactAbapGitEntries } from '../../../lib/compact/abapGit/group';
-import { CompactBackgroundRunHandlersGroup } from '../../../lib/compact/backgroundRuns/group';
+import { CompactScriptHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { notifyConnectionResetListeners } from '../../../lib/connectionEvents';
 import { AbapGitHandlersGroup } from '../../../lib/handlers/groups/AbapGitHandlersGroup';
 import { BackgroundRunHandlersGroup } from '../../../lib/handlers/groups/BackgroundRunHandlersGroup';
@@ -200,9 +200,7 @@ function destinationsOf(sap: AdtStandIn): IDestinations {
 class CompactRuns extends BaseHandlerGroup {
   protected groupName = 'CompactRuns';
   getHandlers(): HandlerEntry[] {
-    return new CompactBackgroundRunHandlersGroup(
-      noConnectionContext(),
-    ).getHandlers();
+    return new CompactScriptHandlersGroup(noConnectionContext()).getHandlers();
   }
 }
 

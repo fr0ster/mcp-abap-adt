@@ -134,7 +134,9 @@ describe('the coverage ledger guard', () => {
     // GetAdobeForm (26.6.0): one more.
     // Create/Update/Delete/ActivateAdobeForm (26.6.0): four more.
     // GetIncludesList removed (26.6.0): one fewer.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 381);
+    // HandlerScript in place of compact's four script-run and three
+    // background-run tools (2026-12-26): six fewer.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 375);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 
@@ -258,12 +260,6 @@ describe('the coverage ledger guard', () => {
         kind: 'cloud',
         reason:
           'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first',
-      },
-      {
-        key: 'HandlerScriptRuns',
-        kind: 'cloud',
-        reason:
-          'parallel script runs open a SAP connection per session key: covered on premise only',
       },
       {
         key: 'HandlerTransport#add_object',

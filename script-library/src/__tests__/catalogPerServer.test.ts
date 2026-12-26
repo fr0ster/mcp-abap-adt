@@ -25,7 +25,7 @@ import {
   noteFaults,
   purposeFaults,
 } from '../../../src/__tests__/unit/descriptions/descriptionRules';
-import { hereWords } from '../catalog';
+import { hereWords, visible } from '../catalog';
 import {
   parseHeader,
   parseUse,
@@ -237,7 +237,7 @@ describe('every library catalog fits one answer', () => {
     );
     assert.ok(
       block.includes(
-        "\n- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } })`\n",
+        "\n- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } }] })`\n",
       ),
       block,
     );
@@ -532,5 +532,37 @@ describe('the words written for the catalog keep the served-word rules', () => {
     const read = own.read('mcp-abap://library/gp', view);
     assert.ok(read !== undefined && 'text' in read);
     assert.equal(hereOf(blockOf(read.text, 'plain')), undefined);
+  });
+});
+
+describe('an action and its type are checked as a pair', () => {
+  it('lists a script whose @calls pair is served, not one whose type its action does not take', async () => {
+    const view = await viewOf({
+      set: compactSet,
+      dataTools: true,
+      temporaryObjects: false,
+      library,
+      nestingDepth: 2,
+      rfcModules: ALL_MODULES,
+    });
+    const { scripts } = shippedLibrary();
+    const base = scripts.find(
+      (script) => script.set === 'compact' && visible(script, view, scripts),
+    );
+    assert.ok(base, 'a compact script listed here');
+    // HandlerVersionHistory offers `source` and `table_type`, but not the
+    // pair: a table type has no source versions.
+    const calling = (type: string) => ({
+      ...base,
+      header: {
+        ...base.header,
+        calls: [
+          ...base.header.calls,
+          { tool: 'HandlerVersionHistory', value: 'source', type },
+        ],
+      },
+    });
+    assert.equal(visible(calling('class'), view, scripts), true);
+    assert.equal(visible(calling('table_type'), view, scripts), false);
   });
 });

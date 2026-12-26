@@ -37,8 +37,10 @@ describe('facts by tool and action', () => {
   });
 
   it('script runs: HandlerScript by action', () => {
-    assert.equal(isScriptRunTool('HandlerScriptRun'), true);
-    assert.equal(isScriptRunTool('HandlerScript'), false);
+    // The joined tool by its name is a script-run tool (the launcher's
+    // owner check and tiny's ceiling go by name); the former names are none.
+    assert.equal(isScriptRunTool('HandlerScriptRun'), false);
+    assert.equal(isScriptRunTool('HandlerScript'), true);
     assert.equal(isScriptRunTool('HandlerScript', 'run'), true);
     assert.equal(isScriptRunTool('HandlerScript', 'stop'), true);
     assert.equal(isScriptRunTool('HandlerScript', 'resource_read'), false);
@@ -48,7 +50,7 @@ describe('facts by tool and action', () => {
     assert.equal(startsScriptRun('HandlerScript', 'run'), true);
     assert.equal(startsScriptRun('HandlerScript', 'stop'), false);
     assert.equal(startsScriptRuns('HandlerScript', 'run'), true);
-    assert.equal(startsScriptRun('HandlerScriptRun'), true);
+    assert.equal(startsScriptRun('HandlerScriptRun'), false);
     assert.equal(startsScriptRuns('HandlerScriptRun'), false);
   });
 

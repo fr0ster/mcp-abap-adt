@@ -12,6 +12,8 @@ import {
   isBackgroundRunTool,
   longToolInTheCall,
 } from '../../lib/backgroundRuns/tools';
+import { servedScriptActions } from '../../lib/compact/scriptRuns/group';
+import { HANDLER_SCRIPT } from '../../lib/compact/scriptRuns/handleHandlerScript';
 import type { ServedTransport } from '../../lib/config/binaries';
 import { noConnectionContext } from '../../lib/handlers/registry/expositionRegistry';
 import { isLongTool } from '../../lib/longTools';
@@ -45,12 +47,27 @@ export function promptSourceFor(
   const stateHandle = options.transport === 'http';
   const tools: ListedPromptTool[] = [];
   for (const group of groups) {
-    for (const entry of group.getHandlers()) {
+    for (const given of group.getHandlers()) {
+      // Compact's HandlerScript keeps the actions of the owners there are.
+      const entry = servedScriptActions(given, {
+        scriptRuns: options.scriptRuns === true,
+        backgroundRuns: options.backgroundRuns,
+      });
+      if (entry === undefined) continue;
       const definition = entry.toolDefinition;
-      if (!options.backgroundRuns && isBackgroundRunTool(definition.name)) {
+      const byName = definition.name !== HANDLER_SCRIPT;
+      if (
+        byName &&
+        !options.backgroundRuns &&
+        isBackgroundRunTool(definition.name)
+      ) {
         continue;
       }
-      if (options.scriptRuns !== true && isScriptRunTool(definition.name)) {
+      if (
+        byName &&
+        options.scriptRuns !== true &&
+        isScriptRunTool(definition.name)
+      ) {
         continue;
       }
       // With a strategy the server serves the tool that reads each long

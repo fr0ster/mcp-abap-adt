@@ -35,15 +35,20 @@ const HOUSE_TOOLS: readonly string[] = [
 
 const SCRIPT_TOOLS: Readonly<Record<'core' | 'compact', readonly string[]>> = {
   core: ['RunScript', 'GetScriptRun', 'StopScript'],
-  compact: ['HandlerScriptRun', 'HandlerScriptGet', 'HandlerScriptStop'],
+  compact: [
+    'HandlerScript.run',
+    'HandlerScript.get',
+    'HandlerScript.list',
+    'HandlerScript.stop',
+  ],
 };
 
 const BACKGROUND_RESULT_TOOLS = {
   core: ['GetBackgroundRun', 'ListBackgroundRuns', 'DiscardBackgroundRun'],
   compact: [
-    'HandlerBackgroundRunGet',
-    'HandlerBackgroundRunList',
-    'HandlerBackgroundRunDiscard',
+    'HandlerScript.run_get',
+    'HandlerScript.run_list',
+    'HandlerScript.run_discard',
   ],
 };
 
@@ -125,7 +130,9 @@ export function profileGrants(
     view.modelTools.has(toolName(grant));
   const sapTools = tools.filter(served);
   // Scripts run with the launch's access restrictions.
-  const runTools = SCRIPT_TOOLS[family].filter(served);
+  const runTools = SCRIPT_TOOLS[family].filter((grant) =>
+    servesGrant(view, grant),
+  );
   if (
     sapTools.every(
       (grant) => RESOURCE_READS.includes(grant) || GUIDE_TOOLS.includes(grant),
@@ -143,7 +150,9 @@ export function profileGrants(
   // Both long reads and code runs advertise the parameter that returns a
   // background run_handle. An instance without a store serves no result tools.
   // Compact dispatch values of each tool with `background` all accept it today.
-  const resultTools = BACKGROUND_RESULT_TOOLS[family].filter(served);
+  const resultTools = BACKGROUND_RESULT_TOOLS[family].filter((grant) =>
+    servesGrant(view, grant),
+  );
   if (
     resultTools.length > 0 &&
     [...allow].some((grant) => {

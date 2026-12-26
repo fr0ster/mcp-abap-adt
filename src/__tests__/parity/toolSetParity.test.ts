@@ -944,18 +944,18 @@ for (const transportName of [
             },
           );
         }
-        // compact: 29 entries (HandlerUnlock is HandlerLock's action unlock), the four debugger tools, HandlerDebugBatch, the
-        // three background-run tools beside the run tool, HandlerBatch, and on
+        // compact: 29 entries (HandlerUnlock is HandlerLock's action unlock), the four debugger tools, HandlerDebugBatch,
+        // HandlerBatch, and on
         // stdio the leftover-session list and logoff (no set serves a resume);
         // without --enable-data-tools, not HandlerGetData: 28 of the 29;
-        // HandlerAbapGitGet and HandlerAbapGit, always listed; the four
-        // script-run tools (HandlerScriptRuns) and the five resource tools
+        // HandlerAbapGitGet and HandlerAbapGit, always listed; HandlerScript
+        // (the script runs and the background runs) and the five resource tools
         // (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
         // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
         // and HandlerDumpView (26.6.0): one fewer.
         assert.equal(
           compact.tools.length,
-          27 + 4 + 1 + 3 + 1 + 2 + 9 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
+          27 + 4 + 1 + 1 + 2 + 6 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
         );
         {
           const actual = compact.tools;
@@ -969,35 +969,25 @@ for (const transportName of [
           }
         }
         // compact-ro: the 19 that change nothing, the three run tools, the
-        // four debugger tools and HandlerDebugBatch (2026-12-19), the three background-run
-        // tools of the long reads, HandlerBatch, and on stdio the
+        // four debugger tools and HandlerDebugBatch (2026-12-19),
+        // HandlerBatch, and on stdio the
         // leftover-session list and logoff; without --enable-data-tools, not
         // HandlerGetData: 18 of the 19; HandlerAbapGitGet, always listed;
-        // the four script-run tools (HandlerScriptRuns) and the five resource
+        // HandlerScript (the script runs and the background runs of the long
+        // reads) and the five resource
         // tools (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
         // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
         // and HandlerDumpView (26.6.0): one fewer.
         assert.equal(
           compactRo.tools.length,
-          17 +
-            3 +
-            4 +
-            1 +
-            3 +
-            1 +
-            1 +
-            9 +
-            4 +
-            (onStdio ? 2 : 0) +
-            (onHttp ? 1 : 0),
+          17 + 3 + 4 + 1 + 1 + 1 + 6 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
         );
-        assert.ok(compactRo.tools.includes('HandlerBackgroundRunGet'));
+        assert.ok(compactRo.tools.includes('HandlerScript'));
         assert.ok(compactRo.tools.includes('HandlerGet'));
         assert.ok(compactRo.tools.includes('HandlerGetPartial'));
         assert.ok(compactRo.tools.includes('HandlerDeletionCheck'));
         assert.ok(compactRo.tools.includes('HandlerBatch'));
-        assert.ok(compactRo.tools.includes('HandlerScriptRuns'));
-        assert.ok(compact.tools.includes('HandlerScriptRuns'));
+        assert.ok(compact.tools.includes('HandlerScript'));
         assert.ok(full.tools.includes('RunScripts'));
         assert.ok(fullRo.tools.includes('RunScripts'));
         // Batch mode is the compact sets': no full binary serves a batch tool.

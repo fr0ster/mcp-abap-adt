@@ -21,13 +21,13 @@ import {
 import { compactToolSet as compactHttpSet } from '../../../../compact-http/src/launcher';
 import { compactModifyEntries } from '../../../../compact-modify/src/group';
 import { compactAbapGitEntries } from '../../../lib/compact/abapGit/group';
-import { compactBackgroundRunEntries } from '../../../lib/compact/backgroundRuns/group';
 import { compactBatchEntries } from '../../../lib/compact/batch/group';
 import {
   compactDebugBatchEntries,
   compactDebugEntries,
 } from '../../../lib/compact/debug/group';
 import { COMPACT_STATE_HANDLE_WORDS } from '../../../lib/compact/ownFields';
+import { compactScriptEntries } from '../../../lib/compact/scriptRuns/group';
 import { compactLeftoverSessionEntries } from '../../../lib/compact/session/group';
 import { STATE_HANDLE_ARGUMENT_WORDS } from '../../../lib/state/stateHandleArgument';
 import {
@@ -217,7 +217,7 @@ describe('the compact tool page (compact docs:tools)', () => {
         readOnly: { compactReadOnlyEntries, compactDataEntries },
         modify: { compactModifyEntries },
         debug: { compactDebugEntries, compactDebugBatchEntries },
-        background: { compactBackgroundRunEntries },
+        background: { compactScriptEntries },
         session: { compactLeftoverSessionEntries },
         batch: { compactBatchEntries },
         abapGit: { compactAbapGitEntries },

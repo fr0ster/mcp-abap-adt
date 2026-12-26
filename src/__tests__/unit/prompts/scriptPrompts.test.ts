@@ -2,7 +2,7 @@
  * The seven per-script analysis prompts (prompt catalog spec §6, decision
  * 3) — provided prompts of the guides' catalog, read over a client of each
  * set's stdio server on `onprem` with the launchers' providers (core
- * `RunScript`, compact `HandlerScriptRun`, tiny `RunScript`):
+ * `RunScript`, compact `HandlerScript` `run`, tiny `RunScript`):
  *
  * - each set lists the seven, each one run of its script: `client`, then
  *   its script's `@input` members (name, required flag, description, read
@@ -63,7 +63,7 @@ const SCRIPTS = [
 
 const SETS = [
   { family: 'core', set: fullToolSet, runTool: 'RunScript' },
-  { family: 'compact', set: compactToolSet, runTool: 'HandlerScriptRun' },
+  { family: 'compact', set: compactToolSet, runTool: 'HandlerScript' },
   { family: 'core', set: tinyToolSet, runTool: 'RunScript' },
 ] as const;
 
@@ -321,7 +321,9 @@ describe('the per-script analysis prompts', () => {
       });
       assert.ok(
         text.includes(
-          `1. Script: call ${runTool} with script_uri: "mcp-abap://library/analysis/classes.js", args: {"classes":["ZCL_A","ZCL_B"],"name":"Two classes"}.`,
+          family === 'compact'
+            ? `1. Script: call ${runTool} with action: "run", runs: [{"script_uri":"mcp-abap://library/analysis/classes.js","args":{"classes":["ZCL_A","ZCL_B"],"name":"Two classes"}}].`
+            : `1. Script: call ${runTool} with script_uri: "mcp-abap://library/analysis/classes.js", args: {"classes":["ZCL_A","ZCL_B"],"name":"Two classes"}.`,
         ),
         text,
       );
@@ -345,8 +347,11 @@ describe('the per-script analysis prompts', () => {
           assert.ok(text.includes(`Script: call ${runTool} with`), text);
           assert.ok(
             text.includes(
-              `script_uri: "mcp-abap://library/analysis/${script}.js"`,
+              family === 'compact'
+                ? `"script_uri":"mcp-abap://library/analysis/${script}.js"`
+                : `script_uri: "mcp-abap://library/analysis/${script}.js"`,
             ),
+            text,
           );
           assert.ok(!text.includes('Partial reads'), text);
           assert.ok(text.includes(READ_PARAGRAPH));

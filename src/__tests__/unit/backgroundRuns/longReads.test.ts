@@ -163,9 +163,9 @@ const handleOf = (answer: Answer): string => {
 async function listed(
   caller: Caller,
   handle: string,
-  list = 'ListBackgroundRuns',
+  list: readonly [string, Record<string, unknown>?] = ['ListBackgroundRuns'],
 ): Promise<string | undefined> {
-  const runs = (await caller.call(list)).payload.runs;
+  const runs = (await caller.call(...list)).payload.runs;
   if (!Array.isArray(runs)) return undefined;
   for (const run of runs) {
     if (
@@ -737,26 +737,30 @@ describe('compact', () => {
 
   const TABLE = { object_name: 'PLACEHOLDER_TABLE', max_rows: 5 };
 
-  it("the compact long tools' background: true: HandlerGetData answers a run_handle read by HandlerBackgroundRunGet, once", async () => {
+  it("the compact long tools' background: true: HandlerGetData answers a run_handle read by HandlerScript run_get, once", async () => {
     const started = await stand.a.call('HandlerGetData', {
       ...TABLE,
       background: true,
     });
     assert.equal(started.isError, false);
     assert.ok(
-      String(started.payload.message).includes('HandlerBackgroundRunGet'),
+      String(started.payload.message).includes('HandlerScript run_get'),
     );
     const handle = handleOf(started);
     await until(
       async () =>
-        (await listed(stand.a, handle, 'HandlerBackgroundRunList')) ===
-        'finished',
+        (await listed(stand.a, handle, [
+          'HandlerScript',
+          { action: 'run_list' },
+        ])) === 'finished',
     );
-    const first = await stand.a.call('HandlerBackgroundRunGet', {
+    const first = await stand.a.call('HandlerScript', {
+      action: 'run_get',
       run_handle: handle,
     });
     assert.equal(first.payload.state, 'finished');
-    const second = await stand.a.call('HandlerBackgroundRunGet', {
+    const second = await stand.a.call('HandlerScript', {
+      action: 'run_get',
       run_handle: handle,
     });
     assertMatchObject(second.payload, {
@@ -764,14 +768,15 @@ describe('compact', () => {
     });
   });
 
-  it('HandlerBackgroundRunDiscard cancels a running compact read; HandlerBackgroundRunList and HandlerBackgroundRunGet answer cancelled', async () => {
+  it('HandlerScript run_discard cancels a running compact read; run_list and run_get answer cancelled', async () => {
     const held = stand.standIn.hold(isSqlRead);
     const handle = handleOf(
       await stand.a.call('HandlerGetData', { ...TABLE, background: true }),
     );
     await held.arrived;
     const session = readSession();
-    const discarded = await stand.a.call('HandlerBackgroundRunDiscard', {
+    const discarded = await stand.a.call('HandlerScript', {
+      action: 'run_discard',
       run_handle: handle,
     });
     assert.deepStrictEqual(discarded.payload, {
@@ -780,14 +785,16 @@ describe('compact', () => {
     });
     await until(() => logoffIndex(stand.standIn, session) > -1);
     assert.equal(
-      await listed(stand.a, handle, 'HandlerBackgroundRunList'),
+      await listed(stand.a, handle, ['HandlerScript', { action: 'run_list' }]),
       'cancelled',
     );
-    const read = await stand.a.call('HandlerBackgroundRunGet', {
+    const read = await stand.a.call('HandlerScript', {
+      action: 'run_get',
       run_handle: handle,
     });
     assert.equal(read.payload.state, 'cancelled');
-    const again = await stand.a.call('HandlerBackgroundRunGet', {
+    const again = await stand.a.call('HandlerScript', {
+      action: 'run_get',
       run_handle: handle,
     });
     assertMatchObject(again.payload, {

@@ -523,9 +523,9 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     {
       name: 'background-runs',
       members: [
-        'HandlerBackgroundRunGet',
-        'HandlerBackgroundRunList',
-        'HandlerBackgroundRunDiscard',
+        'HandlerScript.run_get',
+        'HandlerScript.run_list',
+        'HandlerScript.run_discard',
       ],
     },
     { name: 'read-dumps', members: ['HandlerFeed.list', 'HandlerFeed.view'] },
@@ -596,7 +596,12 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     // Scripts, resources and sessions.
     {
       name: 'script-runs',
-      members: ['HandlerScriptRun', 'HandlerScriptGet', 'HandlerScriptStop'],
+      members: [
+        'HandlerScript.run',
+        'HandlerScript.get',
+        'HandlerScript.list',
+        'HandlerScript.stop',
+      ],
     },
     {
       name: 'resources',
@@ -805,7 +810,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerAbapGit.unlink',
     'HandlerAbapGit.branch_info',
     // Scripts.
-    'HandlerScriptRuns',
     'WriteScript',
   ],
   supportOnly: [

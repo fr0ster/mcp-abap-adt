@@ -304,7 +304,7 @@ function refusedStart(refused: StartRefusal): ItemDocument {
 async function resolveScripts(
   port: ScriptRunBatchTools,
   runs: readonly RunScriptsItem[],
-  scope: CallScope,
+  scope: Pick<CallScope, 'stopped'>,
 ): Promise<string[] | undefined> {
   const scripts: string[] = [];
   for (const [index, item] of runs.entries()) {
@@ -444,4 +444,97 @@ export async function answerScriptStop(
 ): Promise<ScriptRunToolAnswer> {
   const stopped = await portOf(context).stop(handle);
   return json({ handle: stopped.handle, state: stopped.state });
+}
+
+/**
+ * Compact `HandlerScript`'s `run` (spec D9): the programs of `runs`,
+ * answered as `{ runs: [ … ] }` in input order, one program as a list of
+ * one. A waiting call runs them as `RunScripts` does (`answerScriptsStarted`).
+ * `wait: false` resolves every program first (a uri not read, or args its
+ * header refuses, refuse the call whole), then starts each as a run of the
+ * session and answers each with its start's document, its handle in it; a
+ * start the session's limit refuses is that item's `failed`. In a script
+ * (`scriptRunBatch.inScript`) each program is the script's sub-run, one
+ * after the other (`answerSubRun`), and `wait: false` is refused.
+ */
+export async function answerScriptRunList(
+  context: HandlerContext,
+  source: {
+    readonly runs: readonly RunScriptsItem[];
+    readonly wait?: boolean | undefined;
+  },
+  signal: AbortSignal,
+): Promise<ScriptRunToolAnswer | FailureAnswer> {
+  const nested = context.scriptRunBatch;
+  if (nested?.inScript === true) {
+    if (source.wait === false) {
+      return return_error(new Error(WAIT_FALSE_IN_SCRIPT_WORDS));
+    }
+    // Every item's script is read and its args checked first, as outside a
+    // script: a refusal refuses the call whole, nothing started.
+    const scripts =
+      (await resolveScripts(nested, source.runs, { stopped: false })) ?? [];
+    const runs: ItemDocument[] = [];
+    for (const [index, script] of scripts.entries()) {
+      runs.push(
+        await subRunDocument(nested, script, source.runs[index]?.args, signal),
+      );
+    }
+    return json({ runs });
+  }
+  if (source.wait !== false) {
+    return answerScriptsStarted(context, { runs: source.runs }, signal);
+  }
+  const port = portOf(context);
+  const scripts: string[] = [];
+  for (const [index, item] of source.runs.entries()) {
+    let script = item.script;
+    if (script === undefined) {
+      const uri = item.script_uri;
+      if (uri === undefined || port.readScript === undefined) {
+        throw new ServerRefusal('resource_not_available', { item: index });
+      }
+      script = await port.readScript(uri);
+    }
+    checkScriptArgs(script, item.args, index);
+    scripts.push(script);
+  }
+  const runs: Array<ReturnType<typeof startDocument> | ItemDocument> = [];
+  for (const [index, script] of scripts.entries()) {
+    const started = await port.start(
+      script,
+      source.runs[index]?.args,
+      undefined,
+    );
+    runs.push(
+      'refused' in started ? refusedStart(started) : startDocument(started),
+    );
+  }
+  return json({ runs });
+}
+
+/** One program of a script's own `run` list: its sub-run's document, a failure as the item's. */
+async function subRunDocument(
+  port: ScriptRunBatchTools,
+  script: string,
+  args: RunScriptsItem['args'],
+  signal: AbortSignal,
+): Promise<ItemDocument> {
+  const scope = port.openCall();
+  if ('refused' in scope) {
+    return { state: 'failed', error: failurePayload(shutdownRefusal()) };
+  }
+  const abort = () => scope.stop();
+  signal.addEventListener('abort', abort, { once: true });
+  if (signal.aborted) scope.stop();
+  try {
+    const started = await port.startInCall(scope, script, args);
+    if ('refused' in started) return refusedStart(started);
+    return endedDocument(await started.ended());
+  } catch (error) {
+    return failedOutsideRun(error);
+  } finally {
+    signal.removeEventListener('abort', abort);
+    scope.close();
+  }
 }

@@ -26,7 +26,7 @@ import {
   createBatchAvailability,
   NO_BATCH_ENDPOINT_STATUS,
 } from '../../../lib/batch/availability';
-import { CompactBackgroundRunHandlersGroup } from '../../../lib/compact/backgroundRuns/group';
+import { CompactScriptHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { defineTool } from '../../../lib/handlers';
 import type {
   HandlerContext,
@@ -591,7 +591,7 @@ it('HandlerGet and HandlerSystem acknowledgments are their text alone; retrieval
     const backgroundRuns = new InMemoryBackgroundRuns();
     const s = await batchStand({
       tools: ['HandlerGet', 'HandlerSystem', 'HandlerGetPartial'],
-      groups: [new CompactBackgroundRunHandlersGroup(noConnectionContext())],
+      groups: [new CompactScriptHandlersGroup(noConnectionContext())],
       part: (request) => ({
         status: 200,
         body:
@@ -607,7 +607,7 @@ it('HandlerGet and HandlerSystem acknowledgments are their text alone; retrieval
     });
     try {
       const listed = (await s.list()).tools;
-      for (const name of ['HandlerBatch', 'HandlerBackgroundRunGet'])
+      for (const name of ['HandlerBatch', 'HandlerScript'])
         assert.equal(
           listed.find((tool) => tool.name === name)?.outputSchema,
           undefined,
@@ -637,7 +637,8 @@ it('HandlerGet and HandlerSystem acknowledgments are their text alone; retrieval
       while (backgroundRuns.get(key, handle)?.state === 'running') {
         await new Promise<void>((resolve) => setImmediate(resolve));
       }
-      const reading = await s.call('HandlerBackgroundRunGet', {
+      const reading = await s.call('HandlerScript', {
+        action: 'run_get',
         run_handle: handle,
       });
       assert.notEqual(reading.isError, true, JSON.stringify(reading));

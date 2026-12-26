@@ -30,6 +30,7 @@ import {
   inFlightTogether,
   runScript,
 } from './quickjsRun';
+import { runAnswerOf, runItemOf, runToolOf } from './runTool';
 import { compactSet, viewOf } from './stand';
 
 const SETS = ['core', 'compact'] as const;
@@ -69,14 +70,6 @@ function codeOf(set: SetName, name: string): string {
   return script.code;
 }
 
-function runToolOf(set: SetName): string {
-  return set === 'compact' ? 'HandlerScriptRun' : 'RunScript';
-}
-
-function plain(data: JsonObject): McpResult {
-  return { content: [{ type: 'text', text: JSON.stringify(data) }] };
-}
-
 /** A nested run the fake made: the script's URI, its args and its result. */
 interface InnerRun {
   readonly uri: string;
@@ -105,7 +98,7 @@ class RunningServer extends FixtureServer {
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
     if (name !== runToolOf(this.set)) return super.answer(name, args);
-    const call = objectOf(args);
+    const call = runItemOf(name, args);
     const uri = stringOf(call.script_uri);
     assert.ok(uri.startsWith(LIBRARY), uri);
     const script = uri.slice(LIBRARY.length, -'.js'.length);
@@ -118,7 +111,7 @@ class RunningServer extends FixtureServer {
       };
     }
     if (script === this.failing) {
-      return plain({
+      return runAnswerOf(name, {
         ...run,
         state: 'failed',
         system: SYSTEM,
@@ -131,7 +124,7 @@ class RunningServer extends FixtureServer {
       await runScript(codeOf(this.set, script), inner, this),
     );
     this.ran.push({ uri, args: inner, result });
-    return plain({
+    return runAnswerOf(name, {
       ...run,
       state: 'finished',
       system: SYSTEM,
@@ -147,7 +140,7 @@ function runsAsked(set: SetName, server: FixtureServer): [string, JsonValue][] {
   return server.calls
     .filter((call) => call.name === runToolOf(set))
     .map((call) => {
-      const each = objectOf(call.args);
+      const each = runItemOf(call.name, call.args);
       return [stringOf(each.script_uri), each.args ?? null];
     });
 }
@@ -504,7 +497,8 @@ for (const set of SETS) {
         (script: string) =>
         (call: { name: string; args: JsonValue }): boolean =>
           call.name === runToolOf(set) &&
-          objectOf(call.args).script_uri === `${LIBRARY}${script}.js`;
+          runItemOf(call.name, call.args).script_uri ===
+            `${LIBRARY}${script}.js`;
 
       it(`${name}: call-graph and dependency-graph run side by side, each on its own key`, async () => {
         const { server } = await useCase(set, name, args);

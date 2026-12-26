@@ -423,21 +423,23 @@ describe('what an action does not take is refused by name, nothing sent', () => 
     it(`${action}: each argument its full tool requires is required, blank refused`, async () => {
       const required = listedJson(FULL[action].inputSchema).required ?? [];
       assert.ok(required.length > 0);
-      for (const entry of [TRANSPORT, narrowedTo(action)]) {
+      // Every action served: absent is refused at run time in SC12's words;
+      // it alone served: the schema requires it, and refuses it by name.
+      for (const [entry, absent] of [
+        [TRANSPORT, (name: string) => `${name} is required for ${action}`],
+        [narrowedTo(action), (name: string) => `at ${name}`],
+      ] as const) {
         for (const name of required) {
           const { [name]: given, ...rest } = LEAST[action];
-          const calls = [
-            { action, ...rest },
-            ...(typeof given === 'string'
-              ? [{ action, ...rest, [name]: '  ' }]
-              : []),
-          ];
-          for (const args of calls) {
-            const { answered, sent } = await run(entry, args, []);
-            const text = JSON.stringify(answered);
-            assert.ok(text.includes(`${name} is required`), text);
-            assert.deepStrictEqual(sent, []);
-          }
+          const missing = await run(entry, { action, ...rest }, []);
+          const text = JSON.stringify(missing.answered);
+          assert.ok(text.includes(absent(name)), text);
+          assert.deepStrictEqual(missing.sent, []);
+          if (typeof given !== 'string') continue;
+          const blank = await run(entry, { action, ...rest, [name]: '  ' }, []);
+          const blankText = JSON.stringify(blank.answered);
+          assert.ok(blankText.includes(`${name} is required`), blankText);
+          assert.deepStrictEqual(blank.sent, []);
         }
       }
     });
@@ -449,18 +451,24 @@ describe('what an action does not take is refused by name, nothing sent', () => 
     assert.deepStrictEqual(sent, []);
   });
 
-  it('says where the argument meant goes', async () => {
-    for (const [action, name, words] of [
-      ['create_task', 'owner', "a task's owner is target_user"],
-      ['add_object', 'position', 'an object not yet on the task has none'],
-      ['move_objects', 'object_name', 'its entries are given as objects'],
+  it("refuses another action's argument in the one form (§12.3)", async () => {
+    for (const [action, name] of [
+      ['create_task', 'owner'],
+      ['add_object', 'position'],
+      ['move_objects', 'object_name'],
     ] as const) {
-      const { answered } = await run(
+      const { answered, sent } = await run(
         TRANSPORT,
         { action, ...LEAST[action], [name]: 'x' },
         [],
       );
-      assert.ok(JSON.stringify(answered).includes(words), action);
+      assert.ok(
+        JSON.stringify(answered).includes(
+          `${name} is not an argument of action ${action}`,
+        ),
+        action,
+      );
+      assert.deepStrictEqual(sent, []);
     }
   });
 

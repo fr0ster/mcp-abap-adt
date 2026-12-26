@@ -1,5 +1,6 @@
 import {
   compactTransportSchema,
+  type HandlerTransportArgs,
   handlerTransportDefinition,
   TRANSPORT_ACTIONS,
 } from '@mcp-abap-adt/lib/compact-shared';
@@ -13,7 +14,6 @@ import {
   handleSortAndCompressTransportTask,
   withCriticalSection,
 } from '@mcp-abap-adt/lib/handlers/write';
-import type * as z from 'zod';
 import { namingCompactTools } from './compactConfirmWith';
 
 export const TOOL_DEFINITION = {
@@ -23,13 +23,11 @@ export const TOOL_DEFINITION = {
   inputSchema: compactTransportSchema,
 } as const;
 
-type HandlerTransportArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
-
 /**
  * Every transport write, one full tool's call per `action`, in the critical
  * section the full tools run in (SAP locks the object of an entry). The
- * schema refuses what the action does not take and what it misses; what is
- * still absent here is refused by the full tool, in its own words.
+ * schema refuses what the action does not take and what it misses (SC12);
+ * a value given blank is refused by the full tool, in its own words.
  */
 export async function handleHandlerTransport(
   context: HandlerContext,

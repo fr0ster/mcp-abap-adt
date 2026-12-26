@@ -1160,14 +1160,9 @@ export const FIELD_TEXTS = {
     description: 'Binding description.',
   },
   HandlerTransport: {
-    object_name: 'Object name.',
-    object_type:
-      'Object-directory type (the type of its object directory entry), not an ADT type code.',
-    position:
-      "Position of the object's entry in the source task's object list, as HandlerGet with object_type TRANSPORT and the task as transport_number lists it.",
-    pgmid: "Program id. Defaults to R3TR, a workbench object's.",
-
-    transport_action_words: {
+    /** The `action` field's lead; each open action's words follow. */
+    action: 'The write',
+    action_words: {
       create_request:
         'create_request (a transport request with its first task)',
       create_task: 'create_task (one more task under a request)',
@@ -1177,12 +1172,33 @@ export const FIELD_TEXTS = {
       sort_and_compress:
         "sort_and_compress (sort a task's entries and merge its duplicates)",
     },
-    task_type_words:
-      "the task's type: S Development/Correction (default), R Repair, X Unclassified, which takes no objects on premise.",
-    object_name_words: 'required, object name.',
-    object_type_words:
-      'required, object-directory type (the type of its object directory entry), not an ADT type code.',
-    pgmid_words: "program id; default R3TR, a workbench object's.",
+    description: "The new request's description.",
+    transport_type: 'The kind of request; a workbench request when omitted.',
+    target_system: "The request's target system id.",
+    owner:
+      "The new request's owner, an SAP user id; the current user when omitted.",
+    transport_number:
+      "The number of the transport worked on: the request a new task goes under, never a task's; else the task that holds the entries.",
+    target_user: "The new task's owner, an SAP user id; none is assumed.",
+    task_type:
+      "The task's type: S development/correction (when omitted), R repair, X unclassified, which takes no objects on premise.",
+    object_type:
+      'The object-directory (TADIR) type of the entry, not an ADT type code.',
+    position:
+      "The position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the same transport_number lists it. SAP accepts a removal whose object and position match no entry and removes nothing: the task's objects read afterwards show the result.",
+    pgmid: "The program id; R3TR, a workbench object's, when omitted.",
+    target_number: 'The number of the task the entries move to.',
+    objects:
+      'The entries to move, at least one, each with object_name, object_type, position (in the task they leave) and an optional pgmid.',
+    /** An entry of `objects`. */
+    entry: {
+      object_name: 'The exact name of the object.',
+      object_type:
+        'The object-directory (TADIR) type of the entry, not an ADT type code.',
+      position:
+        "The position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the task as transport_number lists it.",
+      pgmid: "The program id; R3TR, a workbench object's, when omitted.",
+    },
     transport_pairs: {
       create_request:
         'creates a workbench or customizing transport with its first task, of the type asked',
@@ -1196,42 +1212,6 @@ export const FIELD_TEXTS = {
         'moves objects from one transport task to another, each at its position in the task it leaves',
       sort_and_compress:
         'sorts the objects of a transport task and merges its duplicates',
-    },
-    by_action: {
-      description: {
-        create_request: 'required, its description.',
-      },
-      transport_type: {
-        create_request: 'workbench (default) or customizing.',
-      },
-      target_system: {
-        create_request: 'target system id.',
-      },
-      owner: {
-        create_request: 'its owner, an SAP user id; default the current user.',
-      },
-      transport_number: {
-        create_task:
-          'required, number of the request it is created under, never of a task.',
-        add_object: 'required, number of the task.',
-        remove_object: 'required, number of the task.',
-        move_objects: 'required, number of the task that holds the entries.',
-        sort_and_compress: 'required, number of the task.',
-      },
-      target_user: {
-        create_task: 'required, its owner, an SAP user id; none is assumed.',
-      },
-      position: {
-        remove_object:
-          "required, position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the same transport_number lists it. SAP accepts a removal whose object and position match no entry and removes nothing: the task's objects read afterwards show the result.",
-      },
-      target_number: {
-        move_objects: 'required, number of the task the entries move to.',
-      },
-      objects: {
-        move_objects:
-          'required, the entries to move, at least one — each with object_name, object_type, position (in the source task) and an optional pgmid.',
-      },
     },
   },
   HandlerValidate: {

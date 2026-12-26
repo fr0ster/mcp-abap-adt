@@ -210,3 +210,4 @@ export {
   LEGACY_SUB_RESOURCE_WORDS,
   subResourceRefusal,
 } from './subResources.js';
+export type { HandlerTransportArgs } from './transportGroup.js';

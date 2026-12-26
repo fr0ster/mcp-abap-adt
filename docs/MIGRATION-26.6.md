@@ -454,6 +454,11 @@ and an old name stops the start there too.
 An allow list that names the whole `HandlerCreate` starts as before and no longer covers creating requests: add
 `HandlerTransport.create_request` to it.
 
+Its actions and arguments are unchanged by the compact regroup; its refusals take the contract's words. A missing
+argument the action needs is `<field> is required for <action>` (was `<field> is required`), another action's argument
+`<field> is not an argument of action <action>` (the hint some of them carried is gone), and a name no action takes
+`<field> is not an argument of HandlerTransport`. A script of your own that matched the old words matches these.
+
 ## Compact runtime feeds under one name
 
 `HandlerDumpList` and `HandlerDumpView` are one tool, `HandlerFeed`. A model reads the tool list on every connection,

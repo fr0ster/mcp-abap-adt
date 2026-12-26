@@ -110,7 +110,7 @@
   },
   "HandlerTransport": {
    "description": "44a64006b3312393bfa084a539383c138d7cc381f054f5b74f79c3626367f6b0",
-   "inputSchema": "aae462e8fcc19eca52cdb4d7c445b09672434c7dfcd8aae8165cd4911e726e6a",
+   "inputSchema": "8fad7c9e1f5631de3a2d6b8008ab9b80e6923011202fa896ab5b750751b6765a",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerLock": {

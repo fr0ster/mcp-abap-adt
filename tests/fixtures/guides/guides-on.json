@@ -2020,7 +2020,7 @@
       {
         "name": "HandlerTransport",
         "description": "Creates a workbench or customizing transport with its first task, of the type asked, creates a task of the type asked under an existing transport, owned by the SAP user named, adds an existing ABAP object to a transport task, so it travels with the task's transport, removes a named object from a transport task, at its position among the task's objects, moves objects from one transport task to another, each at its position in the task it leaves, sorts the objects of a transport task and merges its duplicates.",
-        "schema": "fd4fc2fe841c55ea0a6964079a825d64f4d326f11632bc038c6f72803b8ad28d"
+        "schema": "a18961c16dd29abebfd06d7bad9d1b58b9e2a56fcfd0dbefbbd9471bb9c3d181"
       },
       {
         "name": "HandlerLock",

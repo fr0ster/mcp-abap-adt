@@ -26,6 +26,19 @@ const READ: ActionFacts = { read: true, ordered: false };
 const WRITE: ActionFacts = { read: false, ordered: false };
 /** In the update chain from lock to unlock. */
 const ORDERED: ActionFacts = { read: false, ordered: true };
+/**
+ * Changes nothing in SAP, but its calls run one after another: HandlerBatch
+ * (spec SC15, M6) — tagged `[read-only]`, in `ORDERED_TOOLS`; no hint.
+ */
+const READ_ORDERED: ActionFacts = { read: true, ordered: true };
+
+/** The facts a group's contract states per action (`contract.ts`), the same values as this table's. */
+export const FACTS = {
+  read: READ,
+  write: WRITE,
+  ordered: ORDERED,
+  readOrdered: READ_ORDERED,
+} as const;
 
 /** `names`, each with `facts`. */
 function all(
@@ -72,6 +85,7 @@ export const ACTION_FACTS: ReadonlyMap<
           'search_source',
           'search_object',
           'where_used',
+          'package_tree',
           'transports',
           'keyword_documentation',
           'inactive_objects',
@@ -187,7 +201,7 @@ export const ACTION_FACTS: ReadonlyMap<
       all(['use_profile'], WRITE),
     ),
   ],
-  ['HandlerBatch', group(all(['begin', 'end', 'answers'], WRITE))],
+  ['HandlerBatch', group(all(['begin', 'end', 'answers'], READ_ORDERED))],
   [
     'HandlerDebug',
     group(

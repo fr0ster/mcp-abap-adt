@@ -26,15 +26,16 @@ import {
 } from '../../backgroundRuns/answers';
 import { pairsPurpose, toolDescription } from '../../description/index';
 import type { HandlerContext } from '../../handlers/index';
-import { listedValues } from '../../handlers/listedValues';
 import { currentRequestSignal } from '../../requestSignal';
 import {
   answerScriptGet,
   answerScriptRunList,
   answerScriptStop,
 } from '../../scriptRuns/answers';
-import { hintOfActions } from '../actionFacts';
+import { FACTS, hintOfActions } from '../actionFacts';
+import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS, PURPOSE_TEXTS } from '../fieldTexts';
+import { sharedString } from '../sharedFields';
 import { SCRIPT_RUN_NOTES } from './ownTexts';
 
 export const HANDLER_SCRIPT = 'HandlerScript';
@@ -68,80 +69,53 @@ const RUN_ITEM = z
   .object(runScriptSourceFields(TEXTS))
   .refine(exactlyOneSource, EXACTLY_ONE_SOURCE);
 
-/** Every field beside `action`, each with the actions that take it. */
-const FIELDS = {
-  runs: z.array(RUN_ITEM).min(1).optional().describe(TEXTS.runs),
-  wait: z.boolean().optional().describe(TEXTS.wait),
-  handle: z.string().optional().describe(TEXTS.handle),
-  run_handle: z.string().optional().describe(TEXTS.run_handle),
-};
+/**
+ * `HandlerScript`'s contract (spec §12): its actions, what each takes and
+ * requires, and its fields — `run_handle` the shared one (SC11).
+ */
+export const SCRIPT_CONTRACT = groupContract({
+  tool: HANDLER_SCRIPT,
+  actions: SCRIPT_ACTIONS,
+  facts: {
+    run: FACTS.write,
+    stop: FACTS.write,
+    get: FACTS.read,
+    list: FACTS.read,
+    run_get: FACTS.read,
+    run_list: FACTS.read,
+    run_discard: FACTS.write,
+  },
+  batch: {
+    run: false,
+    stop: false,
+    get: false,
+    list: false,
+    run_get: false,
+    run_list: false,
+    run_discard: false,
+  },
+  own: {
+    runs: { schema: z.array(RUN_ITEM).min(1), text: TEXTS.runs },
+    wait: { schema: z.boolean(), text: TEXTS.wait },
+    handle: { schema: z.string(), text: TEXTS.handle },
+  },
+  shared: { run_handle: sharedString('run_handle') },
+  fields: {
+    run: { takes: ['runs', 'wait'], needs: ['runs'] },
+    stop: { takes: ['handle'], needs: ['handle'] },
+    get: { takes: ['handle'], needs: ['handle'] },
+    list: { takes: [], needs: [] },
+    run_get: { takes: ['run_handle'], needs: ['run_handle'] },
+    run_list: { takes: [], needs: [] },
+    run_discard: { takes: ['run_handle'], needs: ['run_handle'] },
+  },
+  actionText: (open) =>
+    `${TEXTS.action}: ${open.map((action) => TEXTS.action_words[action]).join('; ')}.`,
+});
 
-type Field = keyof typeof FIELDS;
-
-/** What each action takes, and what it requires of that. */
-const TAKES: Readonly<
-  Record<
-    ScriptAction,
-    { readonly takes: readonly Field[]; readonly needs: readonly Field[] }
-  >
-> = {
-  run: { takes: ['runs', 'wait'], needs: ['runs'] },
-  stop: { takes: ['handle'], needs: ['handle'] },
-  get: { takes: ['handle'], needs: ['handle'] },
-  list: { takes: [], needs: [] },
-  run_get: { takes: ['run_handle'], needs: ['run_handle'] },
-  run_list: { takes: [], needs: [] },
-  run_discard: { takes: ['run_handle'], needs: ['run_handle'] },
-};
-
-/** The fields `actions` take, as a mask of {@link FIELDS}. */
-function maskOf(
-  actions: readonly ScriptAction[],
-): Partial<Record<Field, true>> {
-  const taken = new Set(actions.flatMap((action) => TAKES[action].takes));
-  const mask: Partial<Record<Field, true>> = {};
-  for (const field of taken) mask[field] = true;
-  return mask;
-}
-
-/** `HandlerScript`'s input schema with `actions`. */
+/** `HandlerScript`'s input schema with `actions`: built by the contract. */
 function schemaFor(actions: readonly ScriptAction[]) {
-  return (
-    z
-      .object({
-        action: listedValues(actions).describe(
-          `${TEXTS.action}: ${actions.map((action) => TEXTS.action_words[action]).join('; ')}.`,
-        ),
-        ...FIELDS,
-      })
-      // A field only a closed action takes is left out.
-      .pick({ action: true, ...maskOf(actions) })
-      .superRefine((args, ctx) => {
-        const { action } = args;
-        const { takes, needs } = TAKES[action];
-        const present = new Set<string>();
-        for (const [name, value] of Object.entries(args)) {
-          if (name === 'action' || value === undefined) continue;
-          present.add(name);
-          if (!takes.some((field) => field === name)) {
-            ctx.addIssue({
-              code: 'custom',
-              path: [name],
-              message: `${name} is not an argument of action ${action}`,
-            });
-          }
-        }
-        for (const field of needs) {
-          if (!present.has(field)) {
-            ctx.addIssue({
-              code: 'custom',
-              path: [field],
-              message: `${field} is required with action ${action}`,
-            });
-          }
-        }
-      })
-  );
+  return contractSchema(SCRIPT_CONTRACT, actions);
 }
 
 /**
@@ -191,7 +165,10 @@ export interface HandlerScriptArgs {
 }
 
 /** A field the schema required of the action (checked before the call). */
-function given(value: string | undefined, field: Field): string {
+function given(
+  value: string | undefined,
+  field: 'handle' | 'run_handle',
+): string {
   if (value === undefined) throw new Error(`${field} is required`);
   return value;
 }

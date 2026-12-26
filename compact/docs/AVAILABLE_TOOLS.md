@@ -1088,10 +1088,10 @@ per request.
 **Parameters:**
 
 - `action` (required) — The operation, required: run: runs the programs of runs; stop: stops one of the script runs by its handle, or discards one that ended; get: reads one of the script runs by its handle; list: lists this session's script runs; run_get: reads one of the background runs by its run_handle; run_list: lists this session's background runs; run_discard: discards one of the background runs by its run_handle.
-- `runs` — The programs to run, at least one, each with script or script_uri and args; they run in parallel, in a script one after another; the answer gives their runs in this order under runs, one program's run in the same form.
-- `wait` — Absent or true: the call waits and answers once every run ended, each as it ended (its state, result or error, calls and log); the client's per-tool time limit bounds that wait, and a call cut by it stops its runs. false: the call answers as soon as the runs started, each with its handle; they go on, and each is read by its handle. Not in a script's own call.
-- `handle` — The handle answered when the script started with wait false.
-- `run_handle` — The run_handle a long call answered when it started in the background.
+- `runs` — run: required. The programs to run, at least one, each with script or script_uri and args; they run in parallel, in a script one after another; the answer gives their runs in this order under runs, one program's run in the same form.
+- `wait` — run: Absent or true: the call waits and answers once every run ended, each as it ended (its state, result or error, calls and log); the client's per-tool time limit bounds that wait, and a call cut by it stops its runs. false: the call answers as soon as the runs started, each with its handle; they go on, and each is read by its handle. Not in a script's own call.
+- `handle` — stop, get: required. The handle answered when the script started with wait false.
+- `run_handle` — run_get, run_discard: required. The run_handle a long call answered when it started in the background.
 
 ### HandlerLeftoverSessionList
 

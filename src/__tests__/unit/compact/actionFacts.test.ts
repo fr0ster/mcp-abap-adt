@@ -123,12 +123,13 @@ describe('the facts of each action', () => {
     assert.deepEqual(kinds('HandlerDebug').reads, []);
   });
 
-  it('only the lock chain is ordered', () => {
+  it('only the lock chain and the batch actions are ordered', () => {
     for (const group of ACTION_FACTS.keys()) {
       for (const action of kinds(group).ordered) {
         assert.ok(
-          group === 'HandlerObject' &&
-            ['lock', 'unlock', 'update'].includes(action),
+          (group === 'HandlerObject' &&
+            ['lock', 'unlock', 'update'].includes(action)) ||
+            group === 'HandlerBatch',
           `${group}.${action}`,
         );
       }

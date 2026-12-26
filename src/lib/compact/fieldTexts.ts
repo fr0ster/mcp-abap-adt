@@ -72,6 +72,46 @@ export const FIELD_TEXTS = {
 
     state_handle:
       'The state_handle HandlerSession open answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused.',
+
+    /**
+     * The shared contract's texts (spec §12, SC1–SC13): every group that
+     * declares a shared field states these words (`sharedFields.ts`), each
+     * scoped by the actions that take it.
+     */
+    contract: {
+      object_type: "The object's type.",
+      object_name: 'The exact name of the object.',
+      parent_name:
+        'The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.',
+      parent_type:
+        "The holder's type, where the object's type does not fix it.",
+      include: "A class's local include; the main source when omitted.",
+      program_include:
+        "An include by its name inside the program or function group; the object's own source when omitted.",
+      run_id: 'The id the run action answered.',
+      run_handle:
+        'The run_handle a long call answered when it started in the background.',
+      query: 'What to search for.',
+      max_results: 'The most results to answer.',
+      limit: 'The most items to answer, from offset.',
+      offset: 'The items to skip before the first answered, from 0.',
+      top: 'The most entries to answer, ranked first.',
+      /** SC8: one lead, a tail per kind of action, the HTTP clause once. */
+      background: {
+        lead: 'Default false: the result comes in the call, however long it takes.',
+        read: 'true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs.',
+        run: 'true: the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard removes it. A started run cannot be stopped.',
+        http: 'Over Streamable HTTP, true needs the state_handle of a long session.',
+      },
+      /** SC10: one handle, the instance's state. */
+      state_handle: {
+        lead: "The handle of this server's state.",
+        opening: 'answer it when it is omitted',
+        http: 'over Streamable HTTP HandlerSession open answers the same handle. Every other action takes it.',
+      },
+      /** SC12: the words a per-action required field's text starts with. */
+      required: 'required.',
+    },
   },
   HandlerCreate: {
     master_language:
@@ -826,8 +866,6 @@ export const FIELD_TEXTS = {
     runs: "The programs to run, at least one, each with script or script_uri and args; they run in parallel, in a script one after another; the answer gives their runs in this order under runs, one program's run in the same form.",
     wait: "Absent or true: the call waits and answers once every run ended, each as it ended (its state, result or error, calls and log); the client's per-tool time limit bounds that wait, and a call cut by it stops its runs. false: the call answers as soon as the runs started, each with its handle; they go on, and each is read by its handle. Not in a script's own call.",
     handle: 'The handle answered when the script started with wait false.',
-    run_handle:
-      'The run_handle a long call answered when it started in the background.',
     action_words: {
       run: 'run: runs the programs of runs',
       stop: 'stop: stops one of the script runs by its handle, or discards one that ended',
@@ -842,6 +880,12 @@ export const FIELD_TEXTS = {
   },
 
   HandlerBatch: {
+    /**
+     * The batch rule, stated once (spec §12.6, D10): HandlerBatch's own
+     * words; which action may be recorded is the batch table's
+     * (`tools/batch-handlers.json`), and no other tool's text says it.
+     */
+    rule: 'In batch mode a call that can be recorded is answered by a number, its answer read after the batch ends; any other call is refused.',
     number:
       'answers only: one batch number to read (an integer of at least 1); give this or numbers, not both.',
     numbers:
@@ -1583,9 +1627,6 @@ export function objectTypeText(
  * may call, saved runs, long runs and large results.
  */
 export const SCRIPT_NOTE_TEXTS = {
-  /** HandlerBatch's one statement of which calls record: no other tool says it. */
-  batchRule:
-    'In batch mode a call that can be recorded is answered by a number, its answer read after the batch ends; any other call is refused.',
   callable:
     "In the program, mcp.call(name, args) calls a tool and resolves to its result. The session-bound tools (long and leftover sessions, the debugger batch), the background-run tools and the script tools stay outside the program; it may start a script and wait for it, down to the server's nesting depth.",
   savedRun:

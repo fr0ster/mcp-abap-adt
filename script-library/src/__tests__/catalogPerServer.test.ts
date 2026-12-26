@@ -565,4 +565,32 @@ describe('an action and its type are checked as a pair', () => {
     assert.equal(visible(calling('class'), view, scripts), true);
     assert.equal(visible(calling('table_type'), view, scripts), false);
   });
+
+  it('on an unrestricted server, lists a three-token @calls of a tool with no actions axis where it offers each value (T11a M1)', async () => {
+    // No deny list, no script-only list: every value of every tool is served.
+    const view = await viewOf({
+      set: compactSet,
+      dataTools: true,
+      temporaryObjects: false,
+      library,
+      nestingDepth: 2,
+      rfcModules: ALL_MODULES,
+    });
+    const { scripts } = shippedLibrary();
+    const base = scripts.find(
+      (script) => script.set === 'compact' && visible(script, view, scripts),
+    );
+    assert.ok(base, 'a compact script listed here');
+    // HandlerFeed is narrowed by its actions alone: it has no actions axis
+    // beside them, so no pair rule — a pair of its values is offered as each is.
+    const calling = (value: string, type: string) => ({
+      ...base,
+      header: {
+        ...base.header,
+        calls: [...base.header.calls, { tool: 'HandlerFeed', value, type }],
+      },
+    });
+    assert.equal(visible(calling('list', 'view'), view, scripts), true);
+    assert.equal(visible(calling('list', 'nothing'), view, scripts), false);
+  });
 });

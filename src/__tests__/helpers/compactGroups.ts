@@ -3,6 +3,13 @@
  * each of today's compact tools goes (spec §7): the names the matrix check
  * (`compactGroupsMatrix.test.ts`) holds every compact start to, in one place.
  */
+import type * as z from 'zod';
+import type { AnyGroupContract } from '../../lib/compact/contract';
+import {
+  handlerScriptDefinition,
+  isScriptAction,
+  SCRIPT_CONTRACT,
+} from '../../lib/compact/scriptRuns/handleHandlerScript';
 
 /** The 14 compact tools, in the order of the spec's D1. */
 export const COMPACT_GROUPS = [
@@ -24,6 +31,46 @@ export const COMPACT_GROUPS = [
 
 /** One of them. */
 export type CompactGroup = (typeof COMPACT_GROUPS)[number];
+
+/** A moved group: its contract, and its production schema with `open` the actions served. */
+export interface MovedGroup {
+  readonly contract: AnyGroupContract;
+  schemaOf(open: readonly string[]): z.ZodType;
+}
+
+/**
+ * The groups that have moved to the compact contract (spec §12), each with
+ * its contract: the contract test (`compactContract.test.ts`) enforces it on
+ * these and reports the rest. A group task adds its group here.
+ */
+export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
+  [
+    'HandlerScript',
+    {
+      contract: SCRIPT_CONTRACT,
+      schemaOf: (open) =>
+        handlerScriptDefinition(open.filter(isScriptAction)).inputSchema,
+    },
+  ],
+]);
+
+/** The task each group's move is (the plan's order, §4 of the revision): the work a report finding goes to. */
+export const GROUP_TASK: Readonly<Record<CompactGroup, string>> = {
+  HandlerSession: 'T13',
+  HandlerDebug: 'T14',
+  HandlerGetData: 'T18',
+  HandlerFeed: 'T18',
+  HandlerGet: 'T16',
+  HandlerObject: 'T21',
+  HandlerProfile: 'T20',
+  HandlerTest: 'T19',
+  HandlerSearch: 'T17',
+  HandlerAbapGit: 'T15',
+  HandlerTransport: 'T22',
+  HandlerHelp: 'T12',
+  HandlerScript: 'T11b',
+  HandlerBatch: 'no group task (T12a owns its text; T24 enforces)',
+};
 
 /** `name` as one of the 14; `undefined` for any other name. */
 export const compactGroupOf = (name: string): CompactGroup | undefined =>

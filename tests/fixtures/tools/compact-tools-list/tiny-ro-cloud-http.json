@@ -16,7 +16,7 @@
  "digests": {
   "HandlerScript": {
    "description": "7fbc5602f5d43dca8f9ef2d44f96731739d5dbc19eafae53cb64939907601614",
-   "inputSchema": "8e6d3bfb588fa352f0c6806163ce2e524152871fe76b3b0f5dc207d0eaf60eff",
+   "inputSchema": "cde65f0d6cd5bd7013bfd9d37d2222db00846ab5d5374317775a475953c46230",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerSession": {

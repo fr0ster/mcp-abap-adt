@@ -16,7 +16,10 @@
  *    served with none; on `full rw` every group serves the actions of its
  *    facts (`ACTION_FACTS`), but those a launch does not have
  *    (`LAUNCH_ONLY`); and every grant of a declared profile is offered by
- *    some `full rw` launch;
+ *    some `full rw` launch; and, reported until its group moves (T16),
+ *    `HandlerGet` on `full rw` serves the types, parts and history parts
+ *    the contract expects (`expectedGetTypes`, `GET_KEPT_PARTS`,
+ *    `GET_NEW_PARTS`, `historyTypes`);
  * 3. under `ro`, no write is in any enum, the run halves and what changes
  *    only the server's own state allowed (spec R4, `SERVED_UNDER_RO`), and
  *    neither `HandlerObject` nor `HandlerTransport` is served (D4); every
@@ -75,8 +78,14 @@ import type {
 } from '../../../../guides/src/useCases/types';
 import { toolFamily } from '../../../../scripts/lib/toolFamilies';
 import { isCompactModify } from '../../../lib/access/compactModifyTools';
+import { NARROWINGS } from '../../../lib/access/narrowing';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { COMPACT_READ, VERSIONED_KINDS } from '../../../lib/adtProjections';
 import { ACTION_FACTS, hintOfActions } from '../../../lib/compact/actionFacts';
+import {
+  type ContractObjectType,
+  NEW_GET_TYPES,
+} from '../../../lib/compact/objectContract';
 import {
   compactToolSetsOf,
   coreToolSets,
@@ -275,6 +284,82 @@ function actionsOn(group: CompactGroup, start: Start): readonly string[] {
   });
 }
 
+/**
+ * HandlerGet's types on `full rw` after T16 (spec SC15, T10 N2): today's
+ * family on the launch's kind minus the §8 removals, plus the new types of
+ * the shared table (`NEW_GET_TYPES`).
+ */
+const GET_REMOVED_TYPES: readonly ContractObjectType[] = [
+  'UNIT_TEST',
+  'CDS_UNIT_TEST',
+  'LOCAL_TEST_CLASS',
+  'LOCAL_TYPES',
+  'LOCAL_DEFINITIONS',
+  'LOCAL_MACROS',
+];
+
+const expectedGetTypes = (kind: Kind): readonly string[] => [
+  ...COMPACT_READ[kind].filter(
+    (type) => !GET_REMOVED_TYPES.some((removed) => removed === type),
+  ),
+  ...NEW_GET_TYPES,
+];
+
+/** HandlerGet's parts that stay (§8 drops contents, node_structure, virtual_folders and the activation parts). */
+const GET_KEPT_PARTS: Readonly<Record<Kind, readonly string[]>> = {
+  onprem: [
+    'source',
+    'metadata',
+    'urls',
+    'fields',
+    'layout',
+    'schema',
+    'object_structure',
+    'size',
+    'enhancements',
+    'action_log',
+    'main_programs',
+    'draft',
+  ],
+  cloud: [
+    'source',
+    'metadata',
+    'urls',
+    'fields',
+    'object_structure',
+    'size',
+    'enhancements',
+    'action_log',
+    'main_programs',
+    'draft',
+  ],
+};
+
+/** The parts HandlerGet gains from HandlerGetPartial and HandlerVersionHistory. */
+const GET_NEW_PARTS = [
+  'outline',
+  'elements',
+  'versions',
+  'version_source',
+  'version_diff',
+] as const;
+
+const expectedGetParts = (kind: Kind): readonly string[] => [
+  ...GET_KEPT_PARTS[kind],
+  ...GET_NEW_PARTS,
+];
+
+/**
+ * The types that read the history parts (C4): each version kind upper-cased,
+ * `enhancement` as ENHANCEMENT_IMPLEMENTATION (the same api).
+ */
+const historyTypes = (kind: Kind): readonly string[] =>
+  VERSIONED_KINDS[kind].map((versioned) =>
+    versioned === 'enhancement'
+      ? 'ENHANCEMENT_IMPLEMENTATION'
+      : versioned.toUpperCase(),
+  );
+
 /** The groups a declared profile holds beside its SAP tools, by today's names or the new ones. */
 const HELD_BESIDE: ReadonlySet<CompactGroup> = new Set(
   heldBeside('compact').flatMap(groupsOfName),
@@ -315,10 +400,6 @@ const SERVED_UNDER_RO: Partial<
       "writes the server's own script resource, no SAP object changes",
   },
   HandlerHelp: { use_profile: 'changes only the server state' },
-  HandlerBatch: each(
-    ['begin', 'end', 'answers'],
-    'changes only the server state',
-  ),
   HandlerSession: each(
     ['open', 'close', 'leftover_logoff'],
     'changes only the server state',
@@ -601,6 +682,44 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
             const tool = tools.find(({ name }) => name === group);
             if (tool === undefined) {
               report(group, `does not serve ${group}`);
+              continue;
+            }
+            if (group === 'HandlerGet') {
+              const types = enumOf(tool, 'object_type') ?? [];
+              const parts = enumOf(tool, 'part') ?? [];
+              const differ = (
+                what: string,
+                served: readonly string[],
+                wanted: readonly string[],
+              ) => {
+                const missing = wanted.filter((v) => !served.includes(v));
+                const extra = served.filter((v) => !wanted.includes(v));
+                if (missing.length > 0) {
+                  report(
+                    group,
+                    `serves ${group} without ${what} ${missing.join(', ')}`,
+                  );
+                }
+                if (extra.length > 0) {
+                  report(
+                    group,
+                    `serves ${group} with ${what} ${extra.join(', ')}, which go (§8)`,
+                  );
+                }
+              };
+              differ('types', types, expectedGetTypes(start.kind));
+              differ('parts', parts, expectedGetParts(start.kind));
+              const partsOf = NARROWINGS.get('HandlerGet')?.parts;
+              const unread = historyTypes(start.kind).filter(
+                (type) =>
+                  !(partsOf?.(start.kind, type) ?? []).includes('versions'),
+              );
+              if (unread.length > 0) {
+                report(
+                  group,
+                  `serves ${group} with no history parts on ${unread.join(', ')}`,
+                );
+              }
               continue;
             }
             if (dispatchOf(group) !== 'action') continue;

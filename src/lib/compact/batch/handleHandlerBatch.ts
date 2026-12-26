@@ -21,7 +21,7 @@ import {
 } from '../../description/index';
 import type { HandlerContext, ToolArgs } from '../../handlers/index';
 import { listedValues } from '../../handlers/listedValues';
-import { FIELD_TEXTS, SCRIPT_NOTE_TEXTS } from '../fieldTexts';
+import { FIELD_TEXTS } from '../fieldTexts';
 import { textsOf } from '../memberTexts';
 
 /** `HandlerBatch`'s actions. */
@@ -40,7 +40,7 @@ export function handlerBatchParts(
     tag: 'read-only',
     purpose: pairsPurpose(actions.map((action) => PAIRS[action])),
     ...(actions.includes('begin')
-      ? { notes: [ownNote(SCRIPT_NOTE_TEXTS.batchRule), stateHandleAnswered] }
+      ? { notes: [ownNote(FIELD_TEXTS.HandlerBatch.rule), stateHandleAnswered] }
       : {}),
   };
 }

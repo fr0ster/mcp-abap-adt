@@ -122,19 +122,45 @@ import {
   outputSchemaField,
 } from '../structuredAnswers/compact';
 
+/**
+ * A tool's second axis beside its values (T11a M1, spec §12.4): its
+ * `action` values, which a deny entry narrows beside the dispatching
+ * argument, and the pair rule over a value and an action. A `TYPE.action`
+ * pair (a script's three-token `@calls`) is decided by the pair rule only
+ * where the tool has the actions axis; a tool without one offers a pair
+ * where it offers each of its two values (`offersOn`). A pair rule without
+ * the axis does not compile.
+ */
+export type ActionsAxis =
+  | {
+      /**
+       * Its `action` values, where a deny entry narrows them beside the
+       * dispatching argument (HandlerLock's lock and unlock): with none left
+       * the tool is left out.
+       */
+      readonly actions: readonly string[];
+      /**
+       * Whether the tool serves the pair of values `first` and `second` (a
+       * type and an action, or a type and a part) on `variant`.
+       */
+      servesPair?(
+        variant: ProjectionVariant,
+        first: string,
+        second: string,
+      ): boolean;
+    }
+  | { readonly actions?: undefined; readonly servesPair?: undefined };
+
 /** How a deny list narrows one compact tool. */
-export interface Narrowing {
+export type Narrowing = NarrowingBase & ActionsAxis;
+
+/** What every narrowing states. */
+interface NarrowingBase {
   readonly tool: string;
   /** The values of its dispatching argument (or its modes) on `variant`. */
   values(variant: ProjectionVariant): readonly string[];
   /** The ADT codes its code arguments take on `variant`, where it has any. */
   codes?(variant: ProjectionVariant): readonly string[];
-  /**
-   * Its `action` values, where a deny entry narrows them beside the
-   * dispatching argument (HandlerLock's lock and unlock): with none left the
-   * tool is left out.
-   */
-  readonly actions?: readonly string[];
   /**
    * Whether the tool reads a part that names no object (HandlerGet's
    * activation run): a profile that holds a value of the tool serves it.
@@ -151,15 +177,6 @@ export interface Narrowing {
    * the tool has them.
    */
   parts?(variant: ProjectionVariant, type: string): readonly string[];
-  /**
-   * Whether the tool serves the pair of values `first` and `second` (a type
-   * and an action, or a type and a part) on `variant`.
-   */
-  servesPair?(
-    variant: ProjectionVariant,
-    first: string,
-    second: string,
-  ): boolean;
   /**
    * Its definition on `variant` with `values` left, `codes` left when a
    * code was removed (`undefined`: the code arguments as they are), and

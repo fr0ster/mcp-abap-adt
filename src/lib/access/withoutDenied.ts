@@ -345,8 +345,15 @@ function offersOn(
   if (dot !== -1) {
     const type = value.slice(0, dot);
     const action = value.slice(dot + 1);
+    // A tool without the actions axis has no pair rule: the pair is offered
+    // where each of its values is (T11a M1).
+    if (left.allowsPair === undefined) {
+      return (
+        offersOn(narrowing, variant, left, type) &&
+        offersOn(narrowing, variant, left, action)
+      );
+    }
     return (
-      left.allowsPair !== undefined &&
       left.values.includes(type) &&
       (left.actions ?? []).includes(action) &&
       left.allowsPair(type, action)

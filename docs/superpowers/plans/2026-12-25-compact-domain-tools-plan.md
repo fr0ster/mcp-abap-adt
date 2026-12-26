@@ -221,6 +221,7 @@ Proof for each:
 - Commit: `feat(compact)!: HandlerScript joins scripts, runs, background runs and resources`.
 
 ### T12: HandlerHelp
+- T11b (split from T11, controller 2026-12-26) comes first: HandlerScript's resource part, `find` (today's presence rule), native resources, provider view (`uriRunnable` by served actions), the 19 resource scripts; T11a review M2: `carried` in BaseMcpServer judged by served actions.
 - Files: compact-only definitions calling the handlers of `src/lib/resources/guideTools.ts` and
   `src/lib/access/profileSwitch.ts` (`USE_PROFILE`); `use_profile` is ordered and is absent in full.
 - Tests: `tinyModelTools.test.ts`, the guide tool tests, and the `list_changed` after `use_profile`.
@@ -329,6 +330,7 @@ Proof for each:
 - Commit: `feat(compact)!: HandlerProfile holds list, view, run and schedule`.
 
 ### T21: HandlerObject
+- Carried from T11a review M1: give HandlerObject's narrowing an `actions` axis (or treat no axis as every value offered) so a three-token `@calls` pair is found; add a catalogPerServer case for an unrestricted server.
 - Files:
   - the read half (`handleHandlerDeletionCheck.ts`, `handleHandlerValidate.ts`,
     `handleHandlerServiceBindingListTypes.ts`, and the activation reads from `compactReadRoutes.ts`);
@@ -365,6 +367,7 @@ Proof for each:
 - Commit: `feat(compact)!: removed per-tool exports`.
 
 ### T24: Matrix check enforced, sizes recorded
+- Profile alignment (owner 2026-12-26, after the regroup): CDS unit tests in development of both families and the three CDS reads in core full; trace scheduling in support of both; open in compact BEHAVIOR_IMPLEMENTATION draft, INCLUDE/INTERFACE outline+part, TYPE_GROUP activation, stepJumpToLine; grain rows (envelopes↔batch, lock/unlock, checkListener) are not differences.
 - Carried from T10 review: N3 presence check on `full ro` (read facts plus SERVED_UNDER_RO); N4 a split tool with no action enum gives a finding under its own name; N5 `profileGrants` builds its held-beside part from `heldBeside(family)`.
 - Carried from T10 review (M9): remove compact's per-profile checks in `guides/src/makeProfiles.ts` that the matrix now replaces.
 - Files: `compactGroupsMatrix.test.ts` (all items enforce); a ceiling fixture of the measured sizes per

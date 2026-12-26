@@ -25,6 +25,7 @@
  * <action>` (SC12).
  */
 import * as z from 'zod';
+import { notArgumentsOf } from '../handlers/createArguments';
 import { listedValues } from '../handlers/listedValues';
 import type { ActionFacts } from './actionFacts';
 import type { ExceptionFieldOf } from './objectContract';
@@ -146,8 +147,12 @@ function declarationsOf<
  * `action` enum of `open`, the fields they take in the order the group
  * declares them (its own, then the shared), each text scoped by action
  * (`fieldPrefix`), required in the schema where every open action needs
- * it; at run time a field no open action of the call takes is refused, and
- * one it needs is required in SC12's words.
+ * it; at run time a name no open action declares is refused as
+ * `<field> is not an argument of <tool>`, a field the called action does
+ * not take as `<field> is not an argument of action <action>`, and one it
+ * needs, required in the schema or not, as `<field> is required for
+ * <action>` (SC12). A field a host adds on top (`withStateHandle`) is the
+ * host's: the action's check does not read it.
  */
 export function contractSchema<
   Tool extends `Handler${string}`,
@@ -179,30 +184,55 @@ export function contractSchema<
       action: listedValues(open).describe(contract.actionText(open)),
       ...shape,
     })
-    .superRefine((args, ctx) => {
-      const action = open.find((each) => each === args.action);
-      if (action === undefined) return;
-      const { takes, needs } = contract.fields[action];
-      const present = new Set<string>();
-      for (const [name, value] of Object.entries(args)) {
-        if (name === 'action' || value === undefined) continue;
-        present.add(name);
-        if (!takes.some((field) => field === name)) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [name],
-            message: `${name} is not an argument of action ${action}`,
-          });
+    .catchall(
+      // A name no open action declares is refused by name, never dropped (§12.3).
+      z
+        .never({
+          error: ({ path }) =>
+            notArgumentsOf([String(path?.at(-1))], contract.tool),
+        })
+        .optional(),
+    )
+    .superRefine(
+      (args, ctx) => {
+        const action = open.find((each) => each === args.action);
+        if (action === undefined) return;
+        const { takes, needs } = contract.fields[action];
+        const present = new Set<string>();
+        for (const [name, value] of Object.entries(args)) {
+          // A name the contract does not declare is not the action's to
+          // judge: an undeclared one is refused above, and one a host
+          // declares on top (`withStateHandle`) is the host's.
+          if (value === undefined || !Object.hasOwn(shape, name)) continue;
+          present.add(name);
+          if (!takes.some((field) => field === name)) {
+            ctx.addIssue({
+              code: 'custom',
+              path: [name],
+              message: `${name} is not an argument of action ${action}`,
+            });
+          }
         }
-      }
-      for (const field of needs) {
-        if (!present.has(field)) {
+        for (const field of needs) {
+          if (present.has(field)) continue;
+          // A field every open action needs is required in the schema too:
+          // its own "expected, received undefined" gives way to §12.3's words.
+          const own = ctx.issues.findIndex(
+            (issue) =>
+              issue.input === undefined &&
+              issue.path?.length === 1 &&
+              issue.path[0] === field,
+          );
+          if (own !== -1) ctx.issues.splice(own, 1);
           ctx.addIssue({
             code: 'custom',
             path: [field],
             message: requiredForWords(field, action),
           });
         }
-      }
-    });
+      },
+      // Run when a field's own check failed too, so a missing field that
+      // every open action needs is refused in the same words.
+      { when: () => true },
+    );
 }

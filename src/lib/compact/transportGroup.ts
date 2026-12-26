@@ -12,7 +12,7 @@
  */
 import * as z from 'zod';
 import { pairsPurpose, toolDescription } from '../description/index';
-import { createArguments, notArgumentsOf } from '../handlers/createArguments';
+import { createArguments } from '../handlers/createArguments';
 import { FACTS } from './actionFacts';
 import { contractSchema, groupContract } from './contract';
 import { FIELD_TEXTS } from './fieldTexts';
@@ -142,18 +142,11 @@ export const TRANSPORT_CONTRACT = groupContract({
 
 /**
  * `HandlerTransport`'s input schema with `actions`: built by the contract,
- * and closed — a name no action takes is refused by name, never dropped
- * (§12.3), as the tool refused it before the contract.
+ * which refuses a name no action takes by name, never dropping it (§12.3),
+ * as the tool refused it before the contract.
  */
 function schemaFor(actions: readonly TransportAction[]) {
-  return contractSchema(TRANSPORT_CONTRACT, actions).catchall(
-    z
-      .never({
-        error: ({ path }) =>
-          notArgumentsOf([String(path?.at(-1))], HANDLER_TRANSPORT),
-      })
-      .optional(),
-  );
+  return contractSchema(TRANSPORT_CONTRACT, actions);
 }
 
 /** `HandlerTransport`'s schema with every action. */

@@ -30,7 +30,6 @@ import { closeLongSession, openLongSession } from '../../longSession/tools';
 import { FACTS } from '../actionFacts';
 import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS, SCRIPT_NOTE_TEXTS } from '../fieldTexts';
-import { COMPACT_STATE_HANDLE_WORDS } from '../ownFields';
 
 export const HANDLER_SESSION = 'HandlerSession';
 
@@ -56,10 +55,9 @@ const TEXTS = FIELD_TEXTS.HandlerSession;
 
 /**
  * `HandlerSession`'s contract (spec §12): its actions, what each takes and
- * requires, and its own fields: the leftover session's `handle` (SC11) and
- * the long session's `state_handle` in the host's words (a shared-name
- * exception, `SHARED_EXCEPTIONS`), declared by the group so the host's
- * declaration (`withStateHandle`) leaves the schema as it is.
+ * requires, and its own field: the leftover session's `handle` (SC11). The
+ * long session's `state_handle` is the host's (`withStateHandle`, SC10): one
+ * meaning, declared once, by the host, as on every other tool.
  */
 export const SESSION_CONTRACT = groupContract({
   tool: HANDLER_SESSION,
@@ -78,14 +76,13 @@ export const SESSION_CONTRACT = groupContract({
   },
   own: {
     handle: { schema: z.string(), text: TEXTS.handle },
-    state_handle: { schema: z.string(), text: COMPACT_STATE_HANDLE_WORDS },
   },
   shared: {},
   fields: {
     leftover_list: { takes: [], needs: [] },
     leftover_logoff: { takes: ['handle'], needs: ['handle'] },
-    open: { takes: ['state_handle'], needs: [] },
-    close: { takes: ['state_handle'], needs: [] },
+    open: { takes: [], needs: [] },
+    close: { takes: [], needs: [] },
   },
   actionText: (open) =>
     open.map((action) => TEXTS.action_words[action]).join(' '),

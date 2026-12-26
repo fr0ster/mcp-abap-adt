@@ -78,12 +78,12 @@
   },
   "HandlerDebug": {
    "description": "17bc6b29284beae3f08b050cbe4c817e4a2dfad642fcde68eaa196abdf5458bd",
-   "inputSchema": "4fb41ab701dd63e193a1ebb9499eafd2362810bd16e3939a40e4e2cd2a68b3c3",
+   "inputSchema": "6ab5777876c0b07efcf8e3d65135ff55eedcfbcca1bb057283dcc02bdf753350",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerScript": {
    "description": "c73b0db06279955975559263e494d0905870db379d5576767224b01ffd80372d",
-   "inputSchema": "f9c5376be2f9c0326454abc8f8be718248774b199e784b0cec52d2821eb9691c",
+   "inputSchema": "a2e5ede66b562a67ab54abe9067774bd889800d7067f5339fa5236dffc261e74",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerBatch": {
@@ -93,7 +93,7 @@
   },
   "HandlerSession": {
    "description": "e0264203b586646772e0e720b8a521e1dab10647b7219ccee540a0ee51f8d975",
-   "inputSchema": "364a94843e7b52740399d2ac043ff65d4d3faf87f901be066de61a264e184d68",
+   "inputSchema": "f6bd9059435c57a5378a95f1f5754546e87a335ebfb28209d8502db5a87f0bff",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "ReadResource": {

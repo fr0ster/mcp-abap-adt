@@ -2045,17 +2045,17 @@
       {
         "name": "HandlerDebug",
         "description": "[debug] Checks whether another debugger holds this identity's debugging, listens for an ABAP debuggee, stops the ABAP listener, attaches an ABAP debuggee, detaches the debugger from the debuggee, terminates the ABAP debuggee, terminates the debugger, sets the debugger settings, starts an AMDP debug session, gets the AMDP session's events, stops the AMDP debug session, deletes an AMDP debuggee, ends the debug state, steps into the call where the debuggee stands, steps over a statement, steps out of the current call, continues the debuggee to its next break, runs to a source position, jumps to a source position, sets the stack frame whose variables are read, sets the ABAP breakpoints of this debugging identity, syncs the ABAP or AMDP breakpoints, lists the ABAP breakpoints placed, deletes an ABAP breakpoint, creates a watchpoint on a variable, lists the watchpoints, deletes a watchpoint, gets the debuggee's call stack, gets variables by name, gets a variable's members, gets the debuggee's memory sizes, creates a memory snapshot, sets a variable's value, gets an AMDP table variable's records, begins recording the debugger calls at a stopped debuggee, ends the recording and sends the recorded debugger calls together, reads each recorded debugger call's outcome by its number. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).",
-        "schema": "74e5309d8c60987d4f8dfc30e5b7ec8f28d5e53758e89dd10ba70e260c94d1fa"
+        "schema": "446845a57ef617b0a9db45691de88b0fa57c52b853d3b38c0e14566ccd928ead"
       },
       {
         "name": "HandlerAbapGit",
         "description": "Reads the linked abapGit repositories, checks a remote repository, reads a repository's staging, checks a repository's connection to its remote, reads a repository file, links a package (DEVC) to a remote repository, unlinks a repository from its package (DEVC), pulls a repository, pushes a commit to a remote branch, switches a repository's branch.",
-        "schema": "a1990c16dbdd1c76a470b09732dd23bcd0c7309501d41742ea8384702126ddac"
+        "schema": "bc8f45f9d993fa993e237f7bbaaeba255d5929cd2d46840cfddd42fe6c4f2694"
       },
       {
         "name": "HandlerScript",
         "description": "Runs JavaScript programs in QuickJS with access to the session's MCP tools, in parallel, until each has ended, stops one of this session's script runs by its handle, reads one of this session's script runs by its handle, with its state and result, lists this session's script runs. Ready scripts are found by FindScript, where served, from the words of the task, each with its args: look there first, before you write a program of your own. In the program, mcp.call(name, args) calls a tool and resolves to its result. The session-bound tools (long and leftover sessions, the debugger batch), the background-run tools and the script tools stay outside the program; it may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0. At most 16 run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.",
-        "schema": "cd7a80e4edfa3dec471484561b630305f602c018f3ecfa1e47b2f7d3a5f2afd5"
+        "schema": "e7e77ee70c5d7559506b0f08b25b1d68e0f26735c5ba9bbd3190b85423741cd9"
       },
       {
         "name": "HandlerBatch",
@@ -2065,7 +2065,7 @@
       {
         "name": "HandlerSession",
         "description": "[read-only] Lists the SAP sessions of this server's destination that an ended server process left behind, which may still hold locks, logs off a leftover SAP session by its handle, releasing every lock it holds and deleting its record. Each session's logoff is written-unanswered when its ended process wrote the logoff before SAP's answer arrived, so SAP has very probably ended it, and unwritten otherwise.",
-        "schema": "945568839a60663c4da6087ad3cb77ac65935f87d343b045d2ef21adb62c0e39"
+        "schema": "9d4963035b958004bfd96953e87534ad0a5c29d371616876ec0cf5fb48910e72"
       },
       {
         "name": "ReadResource",

@@ -125,12 +125,12 @@
   },
   "HandlerDebug": {
    "description": "c9c75a5ff4547b6517f049a7225edad2c480c639b0af2875dc014cd480ed76ae",
-   "inputSchema": "935f8d4c2dd103ae80fc86c5df54f66a52df853288984723da06ca24a7e7631a",
+   "inputSchema": "6ea816a72d0e9da1e5da9d3b3f4846e1d6ce8ea1a81b1840ba07607b07148e1a",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerScript": {
    "description": "c73b0db06279955975559263e494d0905870db379d5576767224b01ffd80372d",
-   "inputSchema": "46a3a72e47fdde6144614335f932b0cfba7a7410a5fa2926059cadc8c9f52259",
+   "inputSchema": "4488a119e4edc7a48f8069dc8eac2c0c492968208751d39ea6f1a1091c3b8741",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerBatch": {

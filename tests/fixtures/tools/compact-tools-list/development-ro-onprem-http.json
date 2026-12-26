@@ -80,7 +80,7 @@
   },
   "HandlerScript": {
    "description": "c73b0db06279955975559263e494d0905870db379d5576767224b01ffd80372d",
-   "inputSchema": "f9c5376be2f9c0326454abc8f8be718248774b199e784b0cec52d2821eb9691c",
+   "inputSchema": "a2e5ede66b562a67ab54abe9067774bd889800d7067f5339fa5236dffc261e74",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerBatch": {
@@ -90,7 +90,7 @@
   },
   "HandlerSession": {
    "description": "e0264203b586646772e0e720b8a521e1dab10647b7219ccee540a0ee51f8d975",
-   "inputSchema": "364a94843e7b52740399d2ac043ff65d4d3faf87f901be066de61a264e184d68",
+   "inputSchema": "f6bd9059435c57a5378a95f1f5754546e87a335ebfb28209d8502db5a87f0bff",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerUnitTestRun": {
@@ -105,7 +105,7 @@
   },
   "HandlerDebug": {
    "description": "c9c75a5ff4547b6517f049a7225edad2c480c639b0af2875dc014cd480ed76ae",
-   "inputSchema": "935f8d4c2dd103ae80fc86c5df54f66a52df853288984723da06ca24a7e7631a",
+   "inputSchema": "6ea816a72d0e9da1e5da9d3b3f4846e1d6ce8ea1a81b1840ba07607b07148e1a",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "ReadResource": {

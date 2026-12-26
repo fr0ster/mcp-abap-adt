@@ -166,6 +166,34 @@ it('the compact HandlerSession close closes the session as SessionClose does', a
   assert.equal(after.text, NOT_AVAILABLE);
 });
 
+it("a contract tool that declares no state_handle of its own takes the host's: HandlerTransport with state_handle is not refused by its contract", async () => {
+  const opened = await s.call('HandlerSession', { action: 'open' });
+  const handle = handleOf(opened.text);
+  const sorted = await s.call('HandlerTransport', {
+    action: 'sort_and_compress',
+    transport_number: 'E19K900001',
+    state_handle: handle,
+  });
+  assert.equal(
+    sorted.text.includes('is not an argument'),
+    false,
+    `refused by its contract: ${sorted.text}`,
+  );
+  // The contract still judges what it declares, with the handle beside it.
+  const bare = await s.call('HandlerTransport', {
+    action: 'sort_and_compress',
+    state_handle: handle,
+  });
+  assert.equal(bare.isError, true);
+  assert.equal(
+    bare.text.includes('transport_number is required for sort_and_compress'),
+    true,
+    bare.text,
+  );
+  assert.equal(bare.text.includes('state_handle'), false, bare.text);
+  await s.call('HandlerSession', { action: 'close', state_handle: handle });
+});
+
 it('close without a handle, or with an unknown one, answers state is not available and sends nothing', async () => {
   const bare = await s.call('SessionClose', {});
   assert.deepStrictEqual(bare, {

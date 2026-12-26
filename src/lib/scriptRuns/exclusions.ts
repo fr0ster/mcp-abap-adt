@@ -10,7 +10,7 @@ import type { FailureAnswer } from '../auth/answerFailure';
 import type { HandlerEntry } from '../handlers/interfaces';
 import { isJsonObject, type JsonValue } from '../json';
 import { return_error } from '../utils';
-import { scriptEligible } from './eligibility';
+import { scriptEligible, scriptExcludedAction } from './eligibility';
 
 /** The words of a tool a script may not call (spec §6.2). */
 export function scriptExcludedWords(tool: string): string {
@@ -73,6 +73,14 @@ export function scriptExclusion(
   if (entry === undefined) return undefined;
   if (!scriptEligible(entry)) {
     return refused(scriptExcludedWords(name));
+  }
+  // An action the tool's group excludes (the debugger's batch).
+  if (
+    isJsonObject(args) &&
+    typeof args.action === 'string' &&
+    scriptExcludedAction(name, args.action) !== undefined
+  ) {
+    return refused(scriptExcludedWords(`${name}.${args.action}`));
   }
   // The arguments came from the child: read as data.
   if (isJsonObject(args)) {

@@ -14,6 +14,33 @@
  */
 import type { HandlerEntry, ScriptExclusion } from '../handlers/interfaces.js';
 
+/**
+ * The actions of a tool that a script may not call although the tool is
+ * eligible, each with its reason: the debugger's batch — a script calls the
+ * steps directly.
+ */
+const EXCLUDED_ACTIONS: ReadonlyMap<
+  string,
+  ReadonlyMap<string, ScriptExclusion>
+> = new Map([
+  [
+    'HandlerDebug',
+    new Map<string, ScriptExclusion>([
+      ['batch_begin', 'debugger'],
+      ['batch_end', 'debugger'],
+      ['batch_answers', 'debugger'],
+    ]),
+  ],
+]);
+
+/** Why `action` of `tool` is no call for a script; `undefined`: it may be one. */
+export function scriptExcludedAction(
+  tool: string,
+  action: string,
+): ScriptExclusion | undefined {
+  return EXCLUDED_ACTIONS.get(tool)?.get(action);
+}
+
 /** Whether a script run may call the tool of `entry`. */
 export function scriptEligible(
   entry: Pick<

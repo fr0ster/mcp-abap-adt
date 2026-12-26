@@ -19,8 +19,25 @@ export const SCRIPT_RUN_TOOL_NAMES: readonly string[] = [
 
 const SCRIPT_RUN_TOOLS: ReadonlySet<string> = new Set(SCRIPT_RUN_TOOL_NAMES);
 
-/** Whether `name` starts, stops or reads script runs. */
-export function isScriptRunTool(name: string): boolean {
+/**
+ * The actions of `HandlerScript` that start, stop or read script runs; its
+ * other actions (the library, the resources) are no script-run tools. A
+ * `run` runs one script or several: it answers a list.
+ */
+const SCRIPT_RUN_ACTIONS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['HandlerScript', ['run', 'stop', 'get', 'list']],
+]);
+
+/**
+ * Whether `name` — with its `action`, where the tool has actions — starts,
+ * stops or reads script runs. A tool with actions answers by action only
+ * when one is given.
+ */
+export function isScriptRunTool(name: string, action?: string): boolean {
+  const actions = SCRIPT_RUN_ACTIONS.get(name);
+  if (actions !== undefined && action !== undefined) {
+    return actions.includes(action);
+  }
   return SCRIPT_RUN_TOOLS.has(name);
 }
 
@@ -38,7 +55,8 @@ const SEVERAL_SCRIPTS: ReadonlyMap<string, string> = new Map([
  * Whether `name` starts a script run: `RunScript`, compact's
  * `HandlerScriptRun`, and the tools of several runs in one call.
  */
-export function startsScriptRun(name: string): boolean {
+export function startsScriptRun(name: string, action?: string): boolean {
+  if (name === 'HandlerScript' && action !== undefined) return action === 'run';
   return (
     name === 'RunScript' ||
     name === 'HandlerScriptRun' ||
@@ -47,7 +65,8 @@ export function startsScriptRun(name: string): boolean {
 }
 
 /** Whether `name` runs several scripts in one call: `RunScripts`, compact's `HandlerScriptRuns`. */
-export function startsScriptRuns(name: string): boolean {
+export function startsScriptRuns(name: string, action?: string): boolean {
+  if (name === 'HandlerScript' && action !== undefined) return action === 'run';
   return SEVERAL_SCRIPTS.has(name);
 }
 

@@ -43,8 +43,24 @@ export const BACKGROUND_TOOLS: Readonly<
   },
 };
 
-/** Whether `name` takes `background`. */
-export function isBackgroundTool(name: string): boolean {
+/**
+ * The actions that take `background`, for the compact groups that carry
+ * actions: the group's other actions take none.
+ */
+const BACKGROUND_ACTIONS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['HandlerProfile', ['run']],
+  ['HandlerAbapGit', ['link', 'pull', 'push']],
+]);
+
+/**
+ * Whether `name` takes `background`; given an `action` of a group that
+ * carries actions, whether that action does.
+ */
+export function isBackgroundTool(name: string, action?: string): boolean {
+  const actions = BACKGROUND_ACTIONS.get(name);
+  if (actions !== undefined && action !== undefined) {
+    return actions.includes(action);
+  }
   return Object.hasOwn(BACKGROUND_TOOLS, name);
 }
 

@@ -5094,7 +5094,7 @@ export abstract class BaseMcpServer extends McpServer {
     // model or for a script.
     const runs =
       owner !== undefined &&
-      ([...this.modelViewTools.keys()].some(startsScriptRun) ||
+      ([...this.modelViewTools.keys()].some((name) => startsScriptRun(name)) ||
         script.some((tool) => startsScriptRun(tool.name)))
         ? owner
         : undefined;

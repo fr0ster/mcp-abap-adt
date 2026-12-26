@@ -1,3 +1,5 @@
+import { ACTION_FACTS } from '../compact/actionFacts';
+
 /**
  * The tool names of the compact read-only half and of the compact data tool
  * (`compactReadOnlyEntries()` and `compactDataEntries()` of
@@ -25,3 +27,18 @@ export const COMPACT_READ_ONLY_TOOL_NAMES: readonly string[] = [
   'HandlerServiceBindingValidate',
   'HandlerGetData',
 ];
+
+/**
+ * Whether the call of `tool` — of its `action`, where it is given and the
+ * group's action is known to `ACTION_FACTS` — is a compact read. Without an
+ * action, or for a tool whose actions that table does not hold, the name
+ * decides, as before. A group's read is the fact `ACTION_FACTS` holds, not a
+ * second table.
+ */
+export function isCompactRead(tool: string, action?: string): boolean {
+  const of =
+    action === undefined ? undefined : ACTION_FACTS.get(tool)?.get(action);
+  return of === undefined
+    ? COMPACT_READ_ONLY_TOOL_NAMES.includes(tool)
+    : of.read;
+}

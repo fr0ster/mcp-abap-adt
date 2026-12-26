@@ -3887,26 +3887,6 @@
       "after": "."
     }
   },
-  "HandlerLeftoverSessionList": {
-    "keywords": [
-      "leftover sessions",
-      "open SAP sessions",
-      "orphaned sessions",
-      "locks",
-      "session"
-    ],
-    "semantic": "List SAP sessions that an ended server process left open."
-  },
-  "HandlerLeftoverSessionLogoff": {
-    "keywords": [
-      "log off session",
-      "logoff",
-      "release locks",
-      "leftover session",
-      "session"
-    ],
-    "semantic": "Log off a leftover SAP session so that its locks are released."
-  },
   "HandlerGetPartial": {
     "keywords": [
       "partial source",
@@ -4088,20 +4068,32 @@
       "close session",
       "keep session",
       "state handle",
-      "stateful"
+      "stateful",
+      "leftover sessions",
+      "open SAP sessions",
+      "orphaned sessions",
+      "locks",
+      "log off session",
+      "logoff",
+      "release locks",
+      "leftover session"
     ],
     "members": {
+      "leftover_list": ["leftover sessions", "open SAP sessions", "orphaned sessions", "locks"],
+      "leftover_logoff": ["log off session", "logoff", "release locks", "leftover session"],
       "open": ["open session", "keep session"],
       "close": ["close session"]
     },
     "semantic": {
-      "before": "Long session: ",
+      "before": "Sessions of this server: ",
       "items": [
+        { "member": "leftover_list", "text": "list the SAP sessions that an ended server process left open" },
+        { "member": "leftover_logoff", "text": "log off a leftover SAP session so that its locks are released" },
         {
           "member": "open",
-          "text": "open one to keep the server instance and its SAP connection for the calls that carry its state_handle"
+          "text": "open a long session to keep the server instance and its SAP connection for the calls that carry its state_handle"
         },
-        { "member": "close", "text": "close one to log its SAP session off" }
+        { "member": "close", "text": "close a long session to log its SAP session off" }
       ],
       "join": "and",
       "after": "."

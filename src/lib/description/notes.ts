@@ -184,7 +184,7 @@ export const scriptLargeAnswer: Note = new Note(
 );
 
 /**
- * ListLeftoverSessions and HandlerLeftoverSessionList: a session whose
+ * ListLeftoverSessions and HandlerSession leftover_list: a session whose
  * logoff its ended process wrote, its answer unseen, is marked (owner,
  * 2026-12-16; task 14b).
  */

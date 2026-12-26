@@ -3,19 +3,19 @@
 Generated from the built packages, not from source text: these are the tool
 definitions a client receives.
 
-- Tools: 39
+- Tools: 38
 - Read-only half: `@mcp-abap-adt/compact-readonly-entries`
 - Modifying half: `@mcp-abap-adt/compact-modify`
 - Debugger verbs: `@mcp-abap-adt/compact`, served under `--set ro` and `--set rw` alike
-- Leftover-session tools: `@mcp-abap-adt/lib`, on stdio only (`mcp-abap-adt-compact`): the list and the logoff in both sets; `-compact-http` serves neither
+- `HandlerSession`: `@mcp-abap-adt/lib`, in every compact binary with its transport's actions: on stdio (`mcp-abap-adt-compact`) `leftover_list` and `leftover_logoff`, the leftover sessions, in both sets; on `-compact-http` `open` and `close`, the long session
 - `HandlerScript`: `@mcp-abap-adt/lib`, in every compact binary: its `run`, `stop`, `get` and `list` run and follow script runs where the host gave an owner of them, and its `run_get`, `run_list` and `run_discard` read the long reads called with `background: true` (without it a long read answers its result in the call), and a `HandlerProfileRun` called with `background: true`
 - Batch mode: `HandlerBatch` of `@mcp-abap-adt/lib`, in every compact binary, on every transport. Every other tool's description, as the server lists it, ends with one sentence saying how a call of it behaves in batch mode: recordable, recordable for the arguments it names, or run outside batch mode; the descriptions on this page are the tools' own, without it ([Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md))
-- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerUnitTestRun`, `HandlerProfileSchedule`, `HandlerProfileRun`), the debugger, `HandlerBatch`, `HandlerScript` and the leftover-session list and logoff. The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session tools, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds
+- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerUnitTestRun`, `HandlerProfileSchedule`, `HandlerProfileRun`), the debugger, `HandlerBatch`, `HandlerScript` and `HandlerSession` (its `leftover_list` and `leftover_logoff`). The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session actions, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds
 
 ## How it works
 
 One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with
-`object_type: "CLASS"` rather than a `CreateClass` tool. 39 schemas instead of
+`object_type: "CLASS"` rather than a `CreateClass` tool. 38 schemas instead of
 the object-oriented surface's hundreds, for a host that cannot select tools
 per request.
 
@@ -1093,27 +1093,18 @@ per request.
 - `handle` — stop, get: required. The handle answered when the script started with wait false.
 - `run_handle` — run_get, run_discard: required. The run_handle a long call answered when it started in the background.
 
-### HandlerLeftoverSessionList
+### HandlerSession
 
-**Half:** leftover-session tools of `@mcp-abap-adt/lib`, stdio binaries only (the list and the logoff in both)
+**Half:** `HandlerSession` of `@mcp-abap-adt/lib`, as the stdio binaries serve it (the leftover sessions, in both sets); `-compact-http` serves its long session instead
 
-**Description:** [read-only] Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks. Each session's logoff is written-unanswered when its ended process wrote the logoff before SAP's answer arrived, so SAP has very probably ended it, and unwritten otherwise.
-
-**Available in:** all
-
-**Parameters:** none
-
-### HandlerLeftoverSessionLogoff
-
-**Half:** leftover-session tools of `@mcp-abap-adt/lib`, stdio binaries only (the list and the logoff in both)
-
-**Description:** Logs off a leftover SAP session by its handle, releasing every lock it holds and deleting its record.
+**Description:** [read-only] Lists the SAP sessions of this server's destination that an ended server process left behind, which may still hold locks, logs off a leftover SAP session by its handle, releasing every lock it holds and deleting its record. Each session's logoff is written-unanswered when its ended process wrote the logoff before SAP's answer arrived, so SAP has very probably ended it, and unwritten otherwise.
 
 **Available in:** all
 
 **Parameters:**
 
-- `handle` (required) — The handle of a leftover session, as the list answers it.
+- `action` (required) — leftover_list: list the SAP sessions an ended server process left behind. leftover_logoff: log off the leftover session the handle names.
+- `handle` — leftover_logoff: required. The handle of a leftover session, as the list answers it.
 
 ### HandlerBatch
 
@@ -1203,10 +1194,10 @@ per request.
 
 ## Streamable HTTP Binaries
 
-`mcp-abap-adt-compact-http` (Streamable HTTP) serves the tools of `mcp-abap-adt-compact` without `HandlerLeftoverSessionList`, `HandlerLeftoverSessionLogoff`, which are stdio's only, and beside them:
+`mcp-abap-adt-compact-http` (Streamable HTTP) serves the tools of `mcp-abap-adt-compact` without `HandlerSession.leftover_list`, `HandlerSession.leftover_logoff`, which are stdio's only, and beside them:
 
 - **The `state_handle` argument.** Every tool it serves declares one more, optional argument, `state_handle` (string): "The state_handle HandlerSession open answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio binary declares it; the parameters listed per tool above are the stdio ones, without it.
-- **The long session:** `HandlerSession`, served by no stdio binary. Its parameters below are the ones this binary registers, `state_handle` included.
+- **The long session:** `HandlerSession`, served by no stdio binary in this form. Its parameters below are the ones this binary registers, `state_handle` included.
 
 ### HandlerSession (Streamable HTTP)
 

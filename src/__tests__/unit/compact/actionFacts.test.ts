@@ -23,7 +23,7 @@ import { BREAKPOINT_OPERATIONS } from '../../../lib/compact/debug/handleHandlerD
 import { MAINTAIN_OPERATIONS } from '../../../lib/compact/debug/handleHandlerDebugMaintain';
 import { SESSION_OPERATIONS } from '../../../lib/compact/debug/handleHandlerDebugSession';
 import { STEP_OPERATIONS } from '../../../lib/compact/debug/handleHandlerDebugStep';
-import { SESSION_ACTIONS } from '../../../lib/compact/longSession/handleHandlerSession';
+import { SESSION_ACTIONS } from '../../../lib/compact/session/handleHandlerSession';
 import { readOnlyHintOf } from '../../../lib/config/readOnlyHint';
 import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
 import type {

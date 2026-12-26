@@ -36,7 +36,8 @@ import * as z from 'zod';
 import { LONG_SESSION_REQUIRED_WORDS } from '../../../../src/lib/auth/serverRefusal';
 import { CompactBatchHandlersGroup } from '../../../../src/lib/compact/batch/group';
 import { CompactDebugHandlersGroup } from '../../../../src/lib/compact/debug/group';
-import { CompactLongSessionHandlersGroup } from '../../../../src/lib/compact/longSession/group';
+import { CompactSessionHandlersGroup } from '../../../../src/lib/compact/session/group';
+import { SESSION_ACTIONS_ON } from '../../../../src/lib/compact/session/handleHandlerSession';
 import { LongSessionHandlersGroup } from '../../../../src/lib/handlers/groups/LongSessionHandlersGroup';
 import {
   basicHeaders,
@@ -103,7 +104,7 @@ beforeEach(async () => {
     groups: [
       new CompactModifyHandlersGroup(placeholder),
       new LongSessionHandlersGroup(placeholder),
-      new CompactLongSessionHandlersGroup(placeholder),
+      new CompactSessionHandlersGroup(placeholder, SESSION_ACTIONS_ON.http),
       new CompactBatchHandlersGroup(placeholder),
       new CompactDebugHandlersGroup(placeholder),
       longReadGroup,

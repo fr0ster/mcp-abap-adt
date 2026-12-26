@@ -25,11 +25,14 @@ import { TOOL_DEFINITION as debugBreakpoints } from '../../../lib/compact/debug/
 import { TOOL_DEFINITION as debugMaintain } from '../../../lib/compact/debug/handleHandlerDebugMaintain';
 import { TOOL_DEFINITION as debugSession } from '../../../lib/compact/debug/handleHandlerDebugSession';
 import { TOOL_DEFINITION as debugStep } from '../../../lib/compact/debug/handleHandlerDebugStep';
-import { TOOL_DEFINITION as session } from '../../../lib/compact/longSession/handleHandlerSession';
 import {
   handlerScriptDefinition,
   SCRIPT_ACTIONS,
 } from '../../../lib/compact/scriptRuns/handleHandlerScript';
+import {
+  handlerSessionTool,
+  SESSION_ACTIONS,
+} from '../../../lib/compact/session/handleHandlerSession';
 import type {
   ToolDefinition,
   VariantToolDefinition,
@@ -48,7 +51,7 @@ const REGISTERED: ReadonlyMap<string, ToolDefinition> = new Map(
     ].map((entry) => entry.toolDefinition),
     batch,
     debugBatch,
-    session,
+    handlerSessionTool(SESSION_ACTIONS),
     debugSession,
     debugStep,
     debugBreakpoints,
@@ -127,6 +130,8 @@ const tokenCharacter = (c: string | undefined): boolean =>
 const PROSE: ReadonlyArray<readonly [string, string]> = [
   ['DDL', 'Complete DDL source code'],
   ['open', 'an open batch'],
+  // The host's state_handle words: where the handle comes from (HandlerSession).
+  ['open', 'HandlerSession open answered'],
   ['end', "the program's end"],
   ['answers', 'answers with empty content'],
   ['answers', 'answers the number of recorded calls'],

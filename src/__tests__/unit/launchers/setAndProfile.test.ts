@@ -132,7 +132,26 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerBackgroundRunGet', 'HandlerScript'],
   ['HandlerBackgroundRunList', 'HandlerScript'],
   ['HandlerBackgroundRunDiscard', 'HandlerScript'],
+  ['HandlerLeftoverSessionList', 'HandlerSession'],
+  ['HandlerLeftoverSessionLogoff', 'HandlerSession'],
 ]);
+
+/**
+ * The actions that were tools of their own in the record, by the access
+ * entry naming them now (compact's HandlerSession, 2026-12-25): a deny entry
+ * of one action is the former tool.
+ */
+const FORMER_TOOL_OF: ReadonlyMap<string, string> = new Map([
+  ['HandlerSession.leftover_list', 'HandlerLeftoverSessionList'],
+  ['HandlerSession.leftover_logoff', 'HandlerLeftoverSessionLogoff'],
+]);
+
+/** The names the record holds for the binary of `kind` on stdio onprem, as recorded. */
+function recorded(kind: string): readonly string[] {
+  const launch = FORMER.launches[`${kind} stdio onprem`];
+  assert.ok(launch !== undefined, kind);
+  return FORMER.lists[launch.tools] ?? [];
+}
 
 /**
  * The tools removed on purpose since the record: GetIncludesList (owner,
@@ -474,7 +493,7 @@ const RUN_TOOLS = [
   'HandlerProfileRun',
 ];
 /** A session ended at SAP, which frees its locks: no object changes. */
-const LOGOFFS = ['LogoffLeftoverSession', 'HandlerLeftoverSessionLogoff'];
+const LOGOFFS = ['LogoffLeftoverSession', 'HandlerSession'];
 const DEBUGGER_PREFIXES = ['Debug', 'AmdpDebug', 'HandlerDebug'];
 /** What `ro` serves beside the former read-only set: the debugger, the runs and the session logoff. */
 const runtimeOf = (names: readonly string[]): string[] =>
@@ -835,6 +854,12 @@ describe('the deny list of the migration guide gives the former -ro', () => {
       const added = runtimeOf(former(family, 'stdio', 'onprem').tools);
       const was = former(`${family}-ro`, 'stdio', 'onprem').tools;
       for (const entry of documentedDenyList(command).split(',')) {
+        const formerTool = FORMER_TOOL_OF.get(entry);
+        if (formerTool !== undefined) {
+          assert.ok(recorded(family).includes(formerTool), entry);
+          assert.ok(!recorded(`${family}-ro`).includes(formerTool), entry);
+          continue;
+        }
         const names = (name: string) =>
           entry.endsWith('*')
             ? name.startsWith(entry.slice(0, -1))
@@ -951,6 +976,9 @@ for (const transport of TRANSPORTS) {
               // Joined into HandlerScript (compact regroup).
               'HandlerScriptRun',
               'HandlerBackgroundRunGet',
+              // Joined into HandlerSession (compact regroup).
+              'HandlerLeftoverSessionList',
+              'HandlerLeftoverSessionLogoff',
             ]) {
               const argv = [...profile, ...set, `${list}=${old}`];
               assert.throws(

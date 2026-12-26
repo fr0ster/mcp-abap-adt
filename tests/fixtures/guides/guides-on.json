@@ -2083,19 +2083,14 @@
         "schema": "cd7a80e4edfa3dec471484561b630305f602c018f3ecfa1e47b2f7d3a5f2afd5"
       },
       {
-        "name": "HandlerLeftoverSessionList",
-        "description": "[read-only] Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks. Each session's logoff is written-unanswered when its ended process wrote the logoff before SAP's answer arrived, so SAP has very probably ended it, and unwritten otherwise.",
-        "schema": "55afd3d22cd35ef3b5e3dc2e2651ad10a586f230804ece94dcd65ac7867639fb"
-      },
-      {
-        "name": "HandlerLeftoverSessionLogoff",
-        "description": "Logs off a leftover SAP session by its handle, releasing every lock it holds and deleting its record.",
-        "schema": "97f0adc262a699bbcd992bf8df7a59ba103d9b93044a128678cd8defd2a07297"
-      },
-      {
         "name": "HandlerBatch",
         "description": "[read-only] Begins recording the calls of the tools that allow it, ends the recording and sends the recorded calls to SAP together, reads each recorded call's answer by its number. In batch mode a call that can be recorded is answered by a number, its answer read after the batch ends; any other call is refused. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).",
         "schema": "90c05c066cb3b2c560e3cb07e5e29403850657e6ca697929104f8372ae752ec3"
+      },
+      {
+        "name": "HandlerSession",
+        "description": "[read-only] Lists the SAP sessions of this server's destination that an ended server process left behind, which may still hold locks, logs off a leftover SAP session by its handle, releasing every lock it holds and deleting its record. Each session's logoff is written-unanswered when its ended process wrote the logoff before SAP's answer arrived, so SAP has very probably ended it, and unwritten otherwise.",
+        "schema": "945568839a60663c4da6087ad3cb77ac65935f87d343b045d2ef21adb62c0e39"
       },
       {
         "name": "ReadResource",
@@ -2120,7 +2115,7 @@
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object or a few words of the task, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "150d5db9976c2d181f2d894706e96ec7c1cf11fb5e0a2a0fc2f92607bab2cb41"
+        "schema": "f09d2488a33c17a17a608cf53d0ea7545f70f072b89dd352c3dbe1e6ff1d8de7"
       },
       {
         "name": "FindScript",

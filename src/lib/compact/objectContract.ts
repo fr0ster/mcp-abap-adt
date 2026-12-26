@@ -237,7 +237,8 @@ export type ExceptionGroup =
   | 'HandlerFeed'
   | 'HandlerAbapGit'
   | 'HandlerTransport'
-  | 'HandlerSearch';
+  | 'HandlerSearch'
+  | 'HandlerSession';
 
 /**
  * The listed exceptions (spec §12.2, SC2, SC5, SC9, SC1): each group, the
@@ -265,6 +266,11 @@ export const SHARED_EXCEPTIONS = {
       'every Search action that takes it (where_used, object_list, describe): a system type name or an ADT code',
     'objects[].object_type':
       "an item of where_used, describe or object_list: the same vocabulary as the group's object_type",
+  },
+  // The long session's handle is the host's routing argument, in the host's words (SC10).
+  HandlerSession: {
+    state_handle:
+      'open and close: the long session Streamable HTTP routes the call to',
   },
 } as const satisfies {
   readonly [G in ExceptionGroup]: { readonly [field: string]: string };

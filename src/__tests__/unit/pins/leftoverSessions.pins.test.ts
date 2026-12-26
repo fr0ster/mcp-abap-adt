@@ -4,9 +4,9 @@
  * session a killed process left on the stand-in, under the pin
  * destination).
  *
- * - `ListLeftoverSessions` / `HandlerLeftoverSessionList` send nothing: they
+ * - `ListLeftoverSessions` / `HandlerSession` `leftover_list` send nothing: they
  *   read the runtime files and answer the session left behind.
- * - `LogoffLeftoverSession` / `HandlerLeftoverSessionLogoff` send the
+ * - `LogoffLeftoverSession` / `HandlerSession` `leftover_logoff` send the
  *   session's logoff alone, credential-free, by its handle — the handle the
  *   seeded random source gives the left session's file.
  *
@@ -64,11 +64,11 @@ describe('onprem', () => {
       ran: expectOneLeft,
     },
     {
-      tool: 'HandlerLeftoverSessionList',
+      tool: 'HandlerSession',
       variant: 'onprem',
       stand: 'server',
       setup: 'leftover-session',
-      args: {},
+      args: { action: 'leftover_list' },
       expected: 'none',
       ran: expectOneLeft,
     },
@@ -101,11 +101,14 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerLeftoverSessionLogoff',
+      tool: 'HandlerSession',
       variant: 'onprem',
       stand: 'server',
       setup: 'leftover-session',
-      args: { handle: 'd5ee4305ea2920971966f0845ac414e9' },
+      args: {
+        action: 'leftover_logoff',
+        handle: '08331a2099aeb60e090b423e167310a4',
+      },
       expected: [
         {
           method: 'GET',
@@ -114,8 +117,8 @@ describe('onprem', () => {
             accept: '*/*',
             'sap-adt-saplb': 'fetch',
             'sap-client': '100',
-            'sap-adt-connection-id': 'e23f7c2e-7e00-442c-a808-fd8eff3d79aa',
-            'sap-adt-request-id': '9d3b62729933473aa10706bf705b111d',
+            'sap-adt-connection-id': 'c7447e86-821f-451c-a60c-e2c5fb327ab4',
+            'sap-adt-request-id': 'abfdd3b01d814530ae5d6aa43bd38e19',
             'sap-cancel-on-close': 'true',
             cookie:
               'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
@@ -144,11 +147,11 @@ describe('cloud', () => {
       ran: expectOneLeft,
     },
     {
-      tool: 'HandlerLeftoverSessionList',
+      tool: 'HandlerSession',
       variant: 'cloud',
       stand: 'server',
       setup: 'leftover-session',
-      args: {},
+      args: { action: 'leftover_list' },
       expected: 'none',
       ran: expectOneLeft,
     },
@@ -181,11 +184,14 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerLeftoverSessionLogoff',
+      tool: 'HandlerSession',
       variant: 'cloud',
       stand: 'server',
       setup: 'leftover-session',
-      args: { handle: '659db82c05f7117a045607be021cde5c' },
+      args: {
+        action: 'leftover_logoff',
+        handle: '467a482b3a7954ecb11bbd836633cc77',
+      },
       expected: [
         {
           method: 'GET',
@@ -194,8 +200,8 @@ describe('cloud', () => {
             accept: '*/*',
             'sap-adt-saplb': 'fetch',
             'sap-client': '100',
-            'sap-adt-connection-id': 'dc672343-14e2-4bea-a50c-09d909581730',
-            'sap-adt-request-id': '95efbc88ccd04beea96659ec318294ba',
+            'sap-adt-connection-id': '63370d79-ba78-44fe-a27a-2ede060ea1cc',
+            'sap-adt-request-id': '34b0af66edbe47fca4ecec0b4ce63953',
             'sap-cancel-on-close': 'true',
             cookie:
               'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',

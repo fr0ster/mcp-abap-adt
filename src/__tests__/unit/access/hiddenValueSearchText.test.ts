@@ -256,14 +256,14 @@ const CASES: readonly HiddenCase[] = [
         'stateful',
       ],
       semantic:
-        'Long session: open one to keep the server instance and its SAP connection for the calls that carry its state_handle and close one to log its SAP session off.',
+        'Sessions of this server: open a long session to keep the server instance and its SAP connection for the calls that carry its state_handle and close a long session to log its SAP session off.',
     },
     entries: ['HandlerSession.close'],
     label: 'HandlerSession.close denied',
     absent: ['close session'],
-    phrases: ['close one'],
+    phrases: ['close a long session'],
     semantic:
-      'Long session: open one to keep the server instance and its SAP connection for the calls that carry its state_handle.',
+      'Sessions of this server: open a long session to keep the server instance and its SAP connection for the calls that carry its state_handle.',
   },
   {
     tool: 'HandlerDebugSession',

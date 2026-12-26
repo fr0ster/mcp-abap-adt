@@ -91,7 +91,6 @@ const CHANGES_THE_SYSTEM: ReadonlySet<string> = new Set([
   'HandlerProfileSchedule',
   // A leftover SAP session logged off.
   'LogoffLeftoverSession',
-  'HandlerLeftoverSessionLogoff',
   // The debugger: a session opened, changed or ended, a debuggee moved.
   'AmdpDebugCancel',
   'AmdpDebugSetBreakpoints',
@@ -319,7 +318,6 @@ describe('tool descriptions are purely functional', () => {
       'HandlerProfileRun',
       'HandlerProfileSchedule',
       'LogoffLeftoverSession',
-      'HandlerLeftoverSessionLogoff',
       'DebugStep',
       'DebugSetBreakpoints',
       'DebugCreateWatchpoint',
@@ -503,7 +501,6 @@ const RUNS_CODE: ReadonlySet<string> = new Set([
   'HandlerScript',
   // A session ended at SAP, which frees its locks.
   'LogoffLeftoverSession',
-  'HandlerLeftoverSessionLogoff',
 ]);
 const debugsOrRuns = (name: string): boolean =>
   RUNS_CODE.has(name) ||

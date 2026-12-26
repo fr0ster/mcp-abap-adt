@@ -102,12 +102,12 @@ create, update, delete, lock, activate, the transport writes (`HandlerTransport`
 `--enable-data-tools`. The tools one by one: [the tool page](https://github.com/fr0ster/mcp-abap-adt/blob/main/compact/docs/AVAILABLE_TOOLS.md). There
 is no `--exposition`: it, or a config file's `exposition`, stops the start with a sentence naming the parameters to use.
 
-**Leftover sessions.** `HandlerLeftoverSessionList` and `HandlerLeftoverSessionLogoff` (a logoff
+**Leftover sessions.** `HandlerSession` `leftover_list` and `leftover_logoff` (a logoff
 releases every lock a session holds) — the SAP sessions a killed server process left open (and
 the locks in them), listed or logged off by the user, only the caller's own; no tool resumes one: a stdio server takes up the one leftover session of its
 destination at its start:
 [Leftover SAP sessions](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/README.md#leftover-sap-sessions-of-a-killed-process). They are stdio's: `-compact-http`
-serves none and writes no session file, since one such server holds the sessions of
+serves its `HandlerSession` with `open` and `close` alone and writes no session file, since one such server holds the sessions of
 many users.
 
 **Background runs, in `mcp-abap-adt-compact`.** `HandlerProfileRun` takes `background: true` (no default):

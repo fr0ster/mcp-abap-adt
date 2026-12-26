@@ -10,6 +10,11 @@ import {
   isScriptAction,
   SCRIPT_CONTRACT,
 } from '../../lib/compact/scriptRuns/handleHandlerScript';
+import {
+  handlerSessionDefinition,
+  isSessionAction,
+  SESSION_CONTRACT,
+} from '../../lib/compact/session/handleHandlerSession';
 
 /** The 14 compact tools, in the order of the spec's D1. */
 export const COMPACT_GROUPS = [
@@ -50,6 +55,14 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
       contract: SCRIPT_CONTRACT,
       schemaOf: (open) =>
         handlerScriptDefinition(open.filter(isScriptAction)).inputSchema,
+    },
+  ],
+  [
+    'HandlerSession',
+    {
+      contract: SESSION_CONTRACT,
+      schemaOf: (open) =>
+        handlerSessionDefinition(open.filter(isSessionAction)).inputSchema,
     },
   ],
 ]);
@@ -147,8 +160,6 @@ export const REGROUPED_INTO: Readonly<
   WriteResource: 'HandlerScript',
   ListResources: 'HandlerScript',
   DiscardResource: 'HandlerScript',
-  HandlerLeftoverSessionList: 'HandlerSession',
-  HandlerLeftoverSessionLogoff: 'HandlerSession',
   FindTool: 'HandlerHelp',
   FindGuide: 'HandlerHelp',
   ReadGuide: 'HandlerHelp',

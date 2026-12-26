@@ -221,8 +221,6 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     { tool: 'DiscardResource' },
     { tool: 'HandlerBatch' },
     { tool: 'HandlerSession' },
-    { tool: 'HandlerLeftoverSessionList' },
-    { tool: 'HandlerLeftoverSessionLogoff' },
     { tool: 'FindGuide' },
     { tool: 'ReadGuide' },
     { tool: 'FindTool' },

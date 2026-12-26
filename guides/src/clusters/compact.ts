@@ -626,7 +626,10 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     },
     {
       name: 'leftover-sessions',
-      members: ['HandlerLeftoverSessionList', 'HandlerLeftoverSessionLogoff'],
+      members: [
+        'HandlerSession.leftover_list',
+        'HandlerSession.leftover_logoff',
+      ],
     },
   ],
   alone: [

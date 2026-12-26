@@ -20,7 +20,8 @@ import { isLogoff } from '../../../../src/__tests__/helpers/adtStandIn';
 import { assertMatchObject } from '../../../../src/__tests__/helpers/assertions';
 import { LONG_SESSION_LOCKED_WORDS } from '../../../../src/lib/auth/serverRefusal';
 import { CompactBatchHandlersGroup } from '../../../../src/lib/compact/batch/group';
-import { CompactLongSessionHandlersGroup } from '../../../../src/lib/compact/longSession/group';
+import { CompactSessionHandlersGroup } from '../../../../src/lib/compact/session/group';
+import { SESSION_ACTIONS_ON } from '../../../../src/lib/compact/session/handleHandlerSession';
 import { LongSessionHandlersGroup } from '../../../../src/lib/handlers/groups/LongSessionHandlersGroup';
 import { isClosing } from '../../../../src/lib/instanceClose';
 import { type HttpStand, httpStand, turns, until } from './shutdown/harness';
@@ -56,7 +57,7 @@ beforeEach(async () => {
       new CompactModifyHandlersGroup(placeholder),
       new CompactBatchHandlersGroup(placeholder),
       new LongSessionHandlersGroup(placeholder),
-      new CompactLongSessionHandlersGroup(placeholder),
+      new CompactSessionHandlersGroup(placeholder, SESSION_ACTIONS_ON.http),
     ],
   });
 });

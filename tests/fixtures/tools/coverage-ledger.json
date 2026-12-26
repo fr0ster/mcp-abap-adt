@@ -2199,20 +2199,6 @@
       "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
-  "HandlerLeftoverSessionList": {
-    "unit": "src/__tests__/unit/pins/leftoverSessions.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts"
-    }
-  },
-  "HandlerLeftoverSessionLogoff": {
-    "unit": "src/__tests__/unit/pins/leftoverSessions.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts"
-    }
-  },
   "HandlerLock#ADOBE_FORM": {
     "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
     "live": {
@@ -2397,6 +2383,20 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/serviceBinding.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/serviceBinding.live.test.ts"
+    }
+  },
+  "HandlerSession#leftover_list": {
+    "unit": "src/__tests__/unit/pins/leftoverSessions.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts"
+    }
+  },
+  "HandlerSession#leftover_logoff": {
+    "unit": "src/__tests__/unit/pins/leftoverSessions.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts"
     }
   },
   "HandlerSystem#atc_findings": {

@@ -796,6 +796,8 @@ for (const transportName of [
             compact: session(compact.tools),
             compactRo: session(compactRo.tools),
           },
+          // Compact's HandlerSession is on both, with its transport's
+          // actions: the leftover sessions on stdio (spec R6).
           onHttp
             ? {
                 full: ['SessionClose', 'SessionOpen'],
@@ -803,7 +805,12 @@ for (const transportName of [
                 compact: ['HandlerSession'],
                 compactRo: ['HandlerSession'],
               }
-            : { full: [], fullRo: [], compact: [], compactRo: [] },
+            : {
+                full: [],
+                fullRo: [],
+                compact: ['HandlerSession'],
+                compactRo: ['HandlerSession'],
+              },
         );
         const leftover = (tools: string[]) =>
           tools.filter((n) => n.includes('LeftoverSession'));
@@ -818,14 +825,8 @@ for (const transportName of [
             ? {
                 full: ['ListLeftoverSessions', 'LogoffLeftoverSession'],
                 fullRo: ['ListLeftoverSessions', 'LogoffLeftoverSession'],
-                compact: [
-                  'HandlerLeftoverSessionList',
-                  'HandlerLeftoverSessionLogoff',
-                ],
-                compactRo: [
-                  'HandlerLeftoverSessionList',
-                  'HandlerLeftoverSessionLogoff',
-                ],
+                compact: [],
+                compactRo: [],
               }
             : { full: [], fullRo: [], compact: [], compactRo: [] },
         );
@@ -945,18 +946,15 @@ for (const transportName of [
           );
         }
         // compact: 29 entries (HandlerUnlock is HandlerLock's action unlock), the four debugger tools, HandlerDebugBatch,
-        // HandlerBatch, and on
-        // stdio the leftover-session list and logoff (no set serves a resume);
+        // HandlerBatch, and HandlerSession (on stdio the leftover-session
+        // list and logoff, on http the long session; no set serves a resume);
         // without --enable-data-tools, not HandlerGetData: 28 of the 29;
         // HandlerAbapGitGet and HandlerAbapGit, always listed; HandlerScript
         // (the script runs and the background runs) and the five resource tools
         // (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
         // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
         // and HandlerDumpView (26.6.0): one fewer.
-        assert.equal(
-          compact.tools.length,
-          27 + 4 + 1 + 1 + 2 + 6 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
-        );
+        assert.equal(compact.tools.length, 27 + 4 + 1 + 1 + 2 + 6 + 4 + 1);
         {
           const actual = compact.tools;
           for (const expected of [
@@ -970,8 +968,8 @@ for (const transportName of [
         }
         // compact-ro: the 19 that change nothing, the three run tools, the
         // four debugger tools and HandlerDebugBatch (2026-12-19),
-        // HandlerBatch, and on stdio the
-        // leftover-session list and logoff; without --enable-data-tools, not
+        // HandlerBatch, and HandlerSession (on stdio the leftover-session list
+        // and logoff, on http the long session); without --enable-data-tools, not
         // HandlerGetData: 18 of the 19; HandlerAbapGitGet, always listed;
         // HandlerScript (the script runs and the background runs of the long
         // reads) and the five resource
@@ -980,7 +978,7 @@ for (const transportName of [
         // and HandlerDumpView (26.6.0): one fewer.
         assert.equal(
           compactRo.tools.length,
-          17 + 3 + 4 + 1 + 1 + 1 + 6 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
+          17 + 3 + 4 + 1 + 1 + 1 + 6 + 4 + 1,
         );
         assert.ok(compactRo.tools.includes('HandlerScript'));
         assert.ok(compactRo.tools.includes('HandlerGet'));

@@ -369,8 +369,6 @@ export const EXCLUDED: Readonly<Record<string, ScriptExclusion>> = {
   GetBackgroundRun: 'background_runs',
   GetScriptRun: 'script',
   HandlerDebugBatch: 'debugger',
-  HandlerLeftoverSessionList: 'session',
-  HandlerLeftoverSessionLogoff: 'session',
   HandlerSession: 'session',
   ListBackgroundRuns: 'background_runs',
   ListLeftoverSessions: 'session',

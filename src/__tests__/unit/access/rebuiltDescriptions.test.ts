@@ -18,14 +18,17 @@ import { TOOL_DEFINITION as debugBreakpoints } from '../../../lib/compact/debug/
 import { TOOL_DEFINITION as debugMaintain } from '../../../lib/compact/debug/handleHandlerDebugMaintain';
 import { TOOL_DEFINITION as debugSession } from '../../../lib/compact/debug/handleHandlerDebugSession';
 import { TOOL_DEFINITION as debugStep } from '../../../lib/compact/debug/handleHandlerDebugStep';
-import { TOOL_DEFINITION as session } from '../../../lib/compact/longSession/handleHandlerSession';
+import {
+  handlerSessionTool,
+  SESSION_ACTIONS,
+} from '../../../lib/compact/session/handleHandlerSession';
 import type { ToolDefinition } from '../../../lib/handlers/interfaces';
 import { type JsonSchema, listedJson } from '../../helpers/listedJson';
 
 const DEFINITIONS: readonly ToolDefinition[] = [
   batch,
   debugBatch,
-  session,
+  handlerSessionTool(SESSION_ACTIONS),
   debugSession,
   debugStep,
   debugBreakpoints,

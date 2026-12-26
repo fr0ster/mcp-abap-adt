@@ -182,8 +182,10 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   WriteResource: [{ text: '<text>' }],
   DiscardResource: [{ uri: '<uri>' }],
   HandlerBatch: [{ action: 'begin' }],
-  HandlerLeftoverSessionList: [{}],
-  HandlerLeftoverSessionLogoff: [{ handle: '<handle>' }],
+  HandlerSession: [
+    { action: 'leftover_list' },
+    { action: 'leftover_logoff', handle: '<handle>' },
+  ],
 };
 
 /**

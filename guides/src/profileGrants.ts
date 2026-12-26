@@ -27,7 +27,10 @@ const HOUSE_TOOLS: readonly string[] = [
   ...RESOURCE_READS,
   'SessionOpen',
   'SessionClose',
-  'HandlerSession',
+  // The long session alone: the stdio HandlerSession serves the leftover
+  // sessions, which no profile holds (spec R6).
+  'HandlerSession.open',
+  'HandlerSession.close',
   'WriteResource',
   'WriteScript',
   'DiscardResource',
@@ -143,7 +146,7 @@ export function profileGrants(
   }
   const allow = new Set([
     ...GUIDE_TOOLS,
-    ...HOUSE_TOOLS.filter(served),
+    ...HOUSE_TOOLS.filter((grant) => servesGrant(view, grant)),
     ...runTools,
     ...sapTools,
   ]);

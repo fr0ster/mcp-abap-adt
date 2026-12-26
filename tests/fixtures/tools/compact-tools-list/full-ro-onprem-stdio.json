@@ -20,8 +20,7 @@
   "HandlerAbapGitGet",
   "HandlerScript",
   "HandlerBatch",
-  "HandlerLeftoverSessionList",
-  "HandlerLeftoverSessionLogoff",
+  "HandlerSession",
   "HandlerUnitTestRun",
   "HandlerProfileSchedule",
   "HandlerProfileRun",
@@ -141,14 +140,9 @@
    "inputSchema": "90c05c066cb3b2c560e3cb07e5e29403850657e6ca697929104f8372ae752ec3",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
-  "HandlerLeftoverSessionList": {
-   "description": "a961022fc321a6b3de800c267afb5faf24bfb7429719c2075100182c1f1dd4f6",
-   "inputSchema": "55afd3d22cd35ef3b5e3dc2e2651ad10a586f230804ece94dcd65ac7867639fb",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "HandlerLeftoverSessionLogoff": {
-   "description": "2257222cc716c5a3ea1acecd1e42d5af37bc5de6b11dd94484a786568a7d61e5",
-   "inputSchema": "97f0adc262a699bbcd992bf8df7a59ba103d9b93044a128678cd8defd2a07297",
+  "HandlerSession": {
+   "description": "1c7970281010231f696ce696a8018e0f9ec7b847849d98a74718854b1a08c04b",
+   "inputSchema": "945568839a60663c4da6087ad3cb77ac65935f87d343b045d2ef21adb62c0e39",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerUnitTestRun": {

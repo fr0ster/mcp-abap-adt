@@ -94,10 +94,6 @@ import {
   STEP_OPERATIONS,
 } from '../compact/debug/handleHandlerDebugStep';
 import {
-  handlerSessionDefinition,
-  SESSION_ACTIONS,
-} from '../compact/longSession/handleHandlerSession';
-import {
   repositoryActionsOn,
   repositoryDefinitionFor,
   VERSION_HISTORY_ACTIONS,
@@ -108,6 +104,10 @@ import {
   handlerScriptDefinition,
   SCRIPT_ACTIONS,
 } from '../compact/scriptRuns/handleHandlerScript';
+import {
+  handlerSessionDefinition,
+  SESSION_ACTIONS,
+} from '../compact/session/handleHandlerSession';
 import {
   COMPACT_PARTIAL_TYPES,
   COMPACT_UPDATE_PARTIAL,
@@ -159,6 +159,14 @@ interface NarrowingBase {
   readonly tool: string;
   /** The values of its dispatching argument (or its modes) on `variant`. */
   values(variant: ProjectionVariant): readonly string[];
+  /**
+   * The values the registration `original` serves, where they depend on its
+   * launch rather than the variant (compact's HandlerSession, by transport):
+   * the narrowing then works over these. Absent: {@link values}.
+   */
+  servedBy?(original: {
+    readonly members?: readonly string[] | undefined;
+  }): readonly string[] | undefined;
   /** The ADT codes its code arguments take on `variant`, where it has any. */
   codes?(variant: ProjectionVariant): readonly string[];
   /**
@@ -427,9 +435,17 @@ const NARROWING_LIST: readonly Narrowing[] = [
   fixed('HandlerDebugBatch', DEBUG_BATCH_ACTIONS, (values) =>
     handlerDebugBatchDefinition(keptOf(DEBUG_BATCH_ACTIONS, values)),
   ),
-  fixed('HandlerSession', SESSION_ACTIONS, (values) =>
-    handlerSessionDefinition(keptOf(SESSION_ACTIONS, values)),
-  ),
+  // Its actions are its transport's (spec R6): a profile's grant of the
+  // long session leaves out the stdio tool, which serves the leftover ones.
+  {
+    ...fixed('HandlerSession', SESSION_ACTIONS, (values) =>
+      handlerSessionDefinition(keptOf(SESSION_ACTIONS, values)),
+    ),
+    servedBy: (original) =>
+      original.members === undefined
+        ? undefined
+        : keptOf(SESSION_ACTIONS, original.members),
+  },
   fixed('HandlerDebugSession', SESSION_OPERATIONS, (values) =>
     handlerDebugSessionDefinition(keptOf(SESSION_OPERATIONS, values)),
   ),

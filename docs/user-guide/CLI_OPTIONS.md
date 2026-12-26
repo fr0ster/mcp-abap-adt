@@ -426,7 +426,7 @@ ending the process after its console closed before the logoffs finished — SAP'
 timeout ends their sessions and their locks, unless you act first. On stdio its HTTP sessions are
 recorded in `<config dir>/runtime/` (`--auth-broker-path` moves it), and a later stdio server
 process of the same destination starts on the one it finds (with several it logs on normally),
-lists them (`ListLeftoverSessions`, compact `HandlerLeftoverSessionList`) and logs off the one you
+lists them (`ListLeftoverSessions`, compact `HandlerSession` `leftover_list`) and logs off the one you
 choose: [Leftover SAP sessions](README.md#leftover-sap-sessions-of-a-killed-process).
 An http server records none: one such server holds the sessions of many users.
 

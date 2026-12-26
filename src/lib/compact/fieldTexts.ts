@@ -1314,10 +1314,6 @@ export const FIELD_TEXTS = {
     state_handle_tail:
       'open the debug state when it is omitted and answer its handle; every other operation takes it.',
   },
-  HandlerLeftoverSessionLogoff: {
-    handle: 'The handle of a leftover session, as the list answers it.',
-  },
-
   HandlerAbapGitGet: {
     action_words_get: {
       repos: 'repos (the linked repositories)',
@@ -1428,10 +1424,19 @@ export const FIELD_TEXTS = {
 
   HandlerSession: {
     pairs: {
+      leftover_list:
+        "lists the SAP sessions of this server's destination that an ended server process left behind, which may still hold locks",
+      leftover_logoff:
+        'logs off a leftover SAP session by its handle, releasing every lock it holds and deleting its record',
       open: 'opens a long session on this server',
       close: 'closes a long session',
     },
+    handle: 'The handle of a leftover session, as the list answers it.',
     action_words: {
+      leftover_list:
+        'leftover_list: list the SAP sessions an ended server process left behind.',
+      leftover_logoff:
+        'leftover_logoff: log off the leftover session the handle names.',
       open: 'open: open a long session and answer its state_handle.',
       close:
         'close: close the long session the state_handle names (its script runs stopped); refused while it holds a lock, which is released first.',
@@ -1461,10 +1466,6 @@ export const PURPOSE_TEXTS = {
     run_discard:
       "discards one of this session's background runs by its run_handle: a running read is cancelled and its session logged off, the answer of one that has ended deleted",
   },
-  HandlerLeftoverSessionList:
-    "Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks.",
-  HandlerLeftoverSessionLogoff:
-    'Logs off a leftover SAP session by its handle, releasing every lock it holds and deleting its record.',
   HandlerServiceBindingListTypes:
     'Lists the service binding types the system offers, such as OData V2 and OData V4, in the format asked.',
   HandlerServiceBindingValidate:

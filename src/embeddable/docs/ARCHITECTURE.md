@@ -427,7 +427,7 @@ two explicit tools; with several the server picks none.
   destination (`ConnectionContext.destination`, set by `StdioServer`). Nothing is asked of SAP
   to write it (`sessionOf` → `sessionIdentity(destination, settings, login)`).
 - **The tools** (`ListLeftoverSessions` / `LogoffLeftoverSession`; compact
-  `HandlerLeftoverSession{List,Logoff}`) — in every stdio binary, none in an http binary
+  `HandlerSession` `leftover_list` / `leftover_logoff`) — in every stdio binary, none in an http binary
   (`ToolSet.groups(context, transport, served)`), and no resume tool anywhere — are
   `connectionless` entries: the tool wrapper calls them without `getConnection` (a list or a
   logoff must not log on) and hands them the instance's port (`HandlerContext.leftoverSessions`). The port

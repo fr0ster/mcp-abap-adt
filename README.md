@@ -626,7 +626,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 **Server and sessions**:
 - **⏳ Background runs**: `GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun` — a long read called with `background: true` answers a `run_handle` at once (see [Long reads answer in the call](#long-reads-answer-in-the-call)); a class or program run may go on in the background too
 - **🔗 Long session**: on stdio the process is the long session; over Streamable HTTP (`mcp-abap-adt-http`, `-compact-http`) `SessionOpen` / `SessionClose` (compact: `HandlerSession`) open and close one, every tool takes an optional `state_handle` argument that routes the call to it, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) without one is refused `long_session_required`, nothing sent; the session keeps one instance and its SAP session for a run of calls and logs it off at the close, or at the idle bound. See [`@mcp-abap-adt/http`](http/README.md#held-state-and-the-long-session)
-- **🧹 Leftover sessions** (stdio binaries): `ListLeftoverSessions`, `LogoffLeftoverSession` — the SAP sessions an ended process left
+- **🧹 Leftover sessions** (stdio binaries): `ListLeftoverSessions`, `LogoffLeftoverSession` (compact: `HandlerSession` `leftover_list`, `leftover_logoff`) — the SAP sessions an ended process left
 - **📦 Batch mode** (compact binaries): `HandlerBatch` — see [Batch mode](#batch-mode)
 - **💬 MCP prompts**: nine prompts beside the tools — see [Prompts](#prompts)
 - **🛡️ Access restrictions**: `--allow-actions`, `--deny-actions`, `--default-action`, `--script-only-actions`, package, request and table lists — see [Access restrictions](#access-restrictions)

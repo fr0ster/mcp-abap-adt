@@ -588,7 +588,6 @@ describe('readOnlyToolNames', () => {
         'HandlerProfileSchedule',
         'HandlerProfileRun',
         'LogoffLeftoverSession',
-        'HandlerLeftoverSessionLogoff',
       ].sort(),
     );
     for (const name of readOnlyToolNames()) {

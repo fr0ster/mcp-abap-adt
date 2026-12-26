@@ -172,15 +172,35 @@ describe('the LongSession part', () => {
 describe('where the session tools are served', () => {
   for (const [_kind, set, tool] of SETS) {
     it(
-      format('%s: served on Streamable HTTP alone, marked read-only', _kind),
+      format(
+        '%s: the long session served on Streamable HTTP alone, marked read-only',
+        _kind,
+      ),
       () => {
         const http = namesOf(set, 'http');
         const open = http.find((d) => d.name === tool);
         assert.equal(open?.description.startsWith('[read-only] '), true);
+        // Compact's stdio HandlerSession serves the leftover sessions, no
+        // long session (spec R6).
         for (const transport of ['stdio'] as const) {
-          const names = namesOf(set, transport).map((d) => d.name);
+          const served = namesOf(set, transport);
           assert.deepStrictEqual(
-            names.filter((n) => SESSION_TOOLS.includes(n)),
+            served
+              .filter((d) => SESSION_TOOLS.includes(d.name))
+              .flatMap((d) =>
+                (d.members ?? []).filter(
+                  (member) => member === 'open' || member === 'close',
+                ),
+              ),
+            [],
+          );
+          assert.deepStrictEqual(
+            served
+              .filter(
+                (d) =>
+                  SESSION_TOOLS.includes(d.name) && d.name !== 'HandlerSession',
+              )
+              .map((d) => d.name),
             [],
           );
         }

@@ -166,8 +166,8 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
      `run_discard` beside `HandlerProfileRun`
 
 8. **leftover sessions** - In every stdio binary (compact too), in no http one
-   - `ListLeftoverSessions` and `LogoffLeftoverSession`, compact `HandlerLeftoverSessionList` and
-     `HandlerLeftoverSessionLogoff`, in both sets: the logoff ends a session at SAP, which releases
+   - `ListLeftoverSessions` and `LogoffLeftoverSession`, compact `HandlerSession` `leftover_list`
+     and `leftover_logoff`, in both sets: the logoff ends a session at SAP, which releases
      its locks and changes no development object
    - The SAP sessions a killed server process left open, listed or logged off by the user; they
      act only on the caller's own sessions. No tool resumes one: a stdio server takes up the one

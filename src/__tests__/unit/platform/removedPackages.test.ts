@@ -52,6 +52,7 @@ const RECORDS = [
   'docs/MIGRATION-',
   'docs/superpowers/',
   'tests/fixtures/sets/former-sets.json',
+  'tests/fixtures/tools/release-core-prompts.json',
   'src/__tests__/unit/platform/removedPackages.test.ts',
 ];
 

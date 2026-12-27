@@ -92,7 +92,7 @@ describe('HandlerRead of a RUNTIME_PROFILE: refused before anything is sent', ()
   it('the trace list names no trace', async () => {
     await refused(
       { part: 'traces', object_name: 'PINTRACE' },
-      'object_name does not apply to part traces',
+      'object_name is not an argument of part traces',
     );
   });
 

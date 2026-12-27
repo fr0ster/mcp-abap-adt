@@ -313,6 +313,44 @@ describe('withoutDenied', () => {
     });
   }
 
+  // Emptying a class include is its delete: a delete denial of a type
+  // written as CLASS with include closes it too, as the update denial does
+  // (review 3, Minor 8); the include updates and the class's own delete stay.
+  for (const deny of [
+    'HandlerWrite.delete.CDS_UNIT_TEST',
+    'HandlerWrite.delete.BEHAVIOR_IMPLEMENTATION',
+  ]) {
+    it(`${deny} closes the delete of a class include`, async () => {
+      const entry = entryOf(compact(deny), 'HandlerWrite');
+      await refuses(entry, {
+        action: 'delete',
+        object_type: 'CLASS',
+        object_name: 'ZC',
+        include: 'testclasses',
+        lock_handle: 'H',
+      });
+      assert.equal(
+        takes(entry, {
+          action: 'delete',
+          object_type: 'CLASS',
+          object_name: 'ZC',
+        }),
+        true,
+      );
+      assert.equal(
+        takes(entry, {
+          action: 'update',
+          object_type: 'CLASS',
+          object_name: 'ZC',
+          include: 'testclasses',
+          source_code: 'CLASS ltc DEFINITION. ENDCLASS.',
+          lock_handle: 'H',
+        }),
+        true,
+      );
+    });
+  }
+
   it('a HandlerWrite update denial closes the part edits of the same type', async () => {
     assert.equal(
       namesOf(compact('HandlerWrite')).includes('HandlerWrite'),

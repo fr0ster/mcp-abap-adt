@@ -416,7 +416,7 @@ describe('compact HandlerRead', () => {
         },
         connection,
       ),
-      /outline_view does not apply to part elements of a PROGRAM/,
+      /outline_view is not an argument of part elements of a PROGRAM/,
     );
     assert.deepStrictEqual(connection.lines(), []);
   });

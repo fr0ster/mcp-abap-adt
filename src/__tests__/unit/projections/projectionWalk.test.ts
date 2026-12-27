@@ -568,7 +568,10 @@ const WALKS: Readonly<Record<string, Walk>> = {
       handleHandlerTest(context, {
         action: 'syntax',
         object_type: value,
-        object_name: objectNameOf(value),
+        // A function module named alone, its group beside it (SC2).
+        ...(value === 'FUNCTION_MODULE'
+          ? { object_name: 'Z_FM_A', parent_name: 'ZFG_A' }
+          : { object_name: objectNameOf(value) }),
       }),
     routes: routesOf(COMPACT_CHECK_ROUTES),
   }),

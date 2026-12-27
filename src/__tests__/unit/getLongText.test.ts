@@ -466,7 +466,7 @@ describe('on the server, GetLongText and compact HandlerRead send nothing for an
         text_object: 'VBBK',
         object_name: 'ANY',
       },
-      'text_object does not apply to part source of a FORM',
+      'text_object is not an argument of part source of a FORM',
     ],
     [
       'HandlerRead',

@@ -481,7 +481,7 @@ describe('Compact enhancement host access', () => {
             { connection, logger: silentLogger },
             { object_type: 'DOMAIN', object_name: 'ZDOMAIN', ...option },
           ),
-        /does not apply to part metadata of a DOMAIN/,
+        /is not an argument of part metadata of a DOMAIN/,
       );
     }
     assert.equal(connection.requests.length, 0);

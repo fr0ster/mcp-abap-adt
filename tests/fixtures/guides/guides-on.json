@@ -1919,7 +1919,7 @@
       },
       {
         "name": "HandlerTest",
-        "description": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection.",
+        "description": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own and answers its result in the call. An ATC run's status is read in the call, on the instance's connection.",
         "schema": "e0eda5c80ee16f41fbd1b3d41d382b4110ecba17ce6ceac96f3fa87d8fb1bf9f"
       },
       {

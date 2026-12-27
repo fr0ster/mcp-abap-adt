@@ -393,7 +393,7 @@ describe('Compact message class parity', () => {
           : name === 'parent_name'
             ? 'parent_name names the holder of a FUNCTION_MODULE'
             : name === 'start_line'
-              ? `start_line does not apply to part metadata of a ${args.object_type}`
+              ? `start_line is not an argument of part metadata of a ${args.object_type}`
               : `${name} is not an argument of object_type ${args.object_type}`;
       const said = await toolOf(compactToolSet, tool)
         .call(context, args)
@@ -469,7 +469,7 @@ describe('Compact message class parity', () => {
       const twice = record('cloud');
       await assert.rejects(
         get.call(twice, { ...args, message_class_name: 'ZOTHER' }),
-        /message_class_name does not apply to HandlerRead/,
+        /message_class_name is not an argument of HandlerRead/,
       );
       assert.deepEqual(twice.connection.requests, []);
     }
@@ -686,7 +686,7 @@ describe('Compact message class parity', () => {
         assert.ok(
           said.includes(
             tool === 'HandlerRead'
-              ? `Argument ${undeclared} does not apply to HandlerRead`
+              ? `${undeclared} is not an argument of HandlerRead`
               : `${undeclared} is not an argument of`,
           ),
           said,

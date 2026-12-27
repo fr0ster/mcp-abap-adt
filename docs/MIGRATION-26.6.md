@@ -566,8 +566,8 @@ person wrote it down: in an access list or a tool profile, and in a script of yo
 | `HandlerSystem` with `action: "atc_run"` | `HandlerRun` with `action: "atc_run"`; an `atc_objects` item names its object as the other compact tools do: `object_type`, `object_name`, `parent_name` (a function include's group), `include` (a class include) | `HandlerRun.atc_run` (was `HandlerSystem.atc_run`) |
 | `HandlerSystem` with `action: "atc_status"`, `"atc_findings"`, `"atc_results"`, `"atc_result"` | `HandlerTest` with the same `action` | `HandlerTest.atc_<…>` (was `HandlerSystem.atc_<…>`) |
 
-Every action of `HandlerTest` is a read, and the tool is hinted read-only. Its ATC reads `atc_findings`, `atc_results` and `atc_result` take `background`; `atc_run` and `atc_status`
-answer in the call. A field the chosen action does not take is refused as `<field> is not an argument of action
+Every action of `HandlerTest` is a read, and the tool is hinted read-only. Its ATC reads `atc_findings`, `atc_results` and `atc_result` take `background`; `atc_status`
+is read in the call (`atc_run` is `HandlerRun`'s). A field the chosen action does not take is refused as `<field> is not an argument of action
 <action>`, and one it needs as `<field> is required for <action>`.
 
 An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
@@ -706,7 +706,7 @@ script of your own that calls the tool.
 
 `TRANSFORMATION` and `ACCESS_CONTROL` are read through their versions alone; with no part named they list them. An
 argument `HandlerRead` does not declare (an old per-type name) is refused by name, and nothing is sent; a field a part
-does not take is refused as `<field> does not apply to part <part> of a <TYPE>`. A function module's `object_name`
+does not take is refused as `<field> is not an argument of part <part> of a <TYPE>`. A function module's `object_name`
 names the module alone: `GROUP|MODULE` is refused, the group goes in `parent_name`. `HandlerRead.<TYPE>.<part>` grants
 one part of a type, `HandlerRead.<TYPE>` every part of it; a narrowed `HandlerRead` lists only the fields of the parts
 left. The library header names a part with the tool: `@calls HandlerRead outline CLASS`.
@@ -737,12 +737,16 @@ The object is `object_type` + `object_name`; its holder is `parent_name` (a func
 behaviour implementation's definition), in place of the per-type name fields (`class_name`, `function_group_name`,
 …). The local parts of a class (`LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS`, `LOCAL_TEST_CLASS`) and
 `UNIT_TEST` are no `object_type` any more: write them as the class's `update` (or `delete`) with its `include`
-(`definitions`, `implementations`, `macros`, `testclasses`). Under `--set ro` the reads stay served and the writes are
-closed.
+(`definitions`, `implementations`, `macros`, `testclasses`). A function module's `object_name` names the module alone
+in every action, `activate` (and each item of `objects`) and `update` with `part: "edits"` included: `GROUP|MODULE` is
+refused before anything is sent, the group goes in `parent_name`. Under `--set ro` the reads stay served and the writes
+are closed.
 
 An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
 file) stops the start: it names nothing among the compact tools; write the new entry from the table. `HandlerWrite`
-alone covers every action; `HandlerWrite.<action>` every type of it.
+alone covers every action; `HandlerWrite.<action>` every type of it. A behaviour pool's implementations and a CDS
+view's test classes are written as a class's include: a deny of their update (`HandlerWrite.update.CDS_UNIT_TEST`)
+closes the include updates and deletes of every class, a deny of their delete the include deletes.
 
 ## The includes of a program (removed tools)
 

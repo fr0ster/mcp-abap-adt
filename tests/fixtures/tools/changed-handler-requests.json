@@ -6076,7 +6076,7 @@
   },
   "onprem HandlerRead RUNTIME_PROFILE part=traces": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: object_name does not apply to part traces: it lists every trace at object_name"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: object_name is not an argument of part traces: it lists every trace at object_name"
   },
   "onprem HandlerRead RUNTIME_PROFILE part=hitlist": {
     "requests": [
@@ -14298,7 +14298,7 @@
   },
   "cloud HandlerRead RUNTIME_PROFILE part=traces": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: object_name does not apply to part traces: it lists every trace at object_name"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: object_name is not an argument of part traces: it lists every trace at object_name"
   },
   "cloud HandlerRead RUNTIME_PROFILE part=hitlist": {
     "requests": [

@@ -238,7 +238,8 @@ describe('compact covers what the low set did', () => {
       object_type: 'FUNCTION_MODULE',
       object_name: 'FM_A/B|C|D',
     }).catch((error: Error) => ({ text: error.message }));
-    assert.ok(answered.text.includes('function_group_name'));
+    // Refused before the route by the one name of every compact tool (SC2).
+    assert.ok(answered.text.includes('its function group goes in parent_name'));
     assert.doesNotMatch(answered.text, /\w+Low\b/);
   });
 });

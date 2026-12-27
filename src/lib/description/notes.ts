@@ -36,10 +36,10 @@ export function ownNote(text: string): Note {
 /** A tool that runs on an ABAP session of its own, answered by a run handle. */
 export const longRunning: Note = new Note(minted, LONG_TOOL_ADVICE);
 
-/** The actions of a long tool that are no reads: an ATC run started, and its status. */
+/** HandlerTest's ATC status read: it is read in the call (the ATC run itself is HandlerRun's). */
 export const atcRunInCall: Note = new Note(
   minted,
-  "An ATC run and its status answer in the call, on the instance's connection.",
+  "An ATC run's status is read in the call, on the instance's connection.",
 );
 
 /** A tool that works under a lock a server instance holds: its state handle goes with every call. */

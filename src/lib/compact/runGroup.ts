@@ -26,7 +26,12 @@ import { withInCallSchema } from '../handlers/argumentRules';
 import { byVariant } from '../variantDefinition';
 import { FACTS, hintOfActions } from './actionFacts';
 import { compactUnitTestRunSchema } from './compactSchemas';
-import { contractSchema, groupContract } from './contract';
+import {
+  contractSchema,
+  groupContract,
+  type OwnArgs,
+  type SharedArgs,
+} from './contract';
 import { FIELD_TEXTS } from './fieldTexts';
 import { sharedBackground, sharedEnum, sharedString } from './sharedFields';
 import { type AtcItemArg, atcItemsField } from './test/definitions';
@@ -149,6 +154,41 @@ const actionWordsOf = (
     : TEXTS.action_words.run_program;
 };
 
+/** `HandlerRun`'s own fields on `kind`: an ATC item takes the kinds that system's ATC takes. */
+function runOwn(kind: RunKind) {
+  return {
+    profiler_id: { schema: z.string(), text: TEXTS.profiler_id },
+    ...SCHEDULE_OWN,
+    tests: { schema: UNIT.tests.unwrap(), text: TEXTS.tests },
+    target: { schema: UNIT.target.unwrap(), text: TEXTS.target },
+    runner: { schema: z.enum(['async', 'sync']), text: TEXTS.runner },
+    title: { schema: z.string(), text: TEXTS.title },
+    context: { schema: z.string(), text: TEXTS.context },
+    scope: { schema: UNIT.scope.unwrap(), text: TEXTS.scope },
+    risk_level: { schema: UNIT.risk_level.unwrap(), text: TEXTS.risk_level },
+    duration: { schema: UNIT.duration.unwrap(), text: TEXTS.duration },
+    atc_objects: {
+      schema: atcItemsField(kind),
+      text: TEXTS.atc_objects,
+    },
+    check_variant: { schema: z.string(), text: TEXTS.check_variant },
+    max_findings: {
+      schema: z.number().int().min(1),
+      text: TEXTS.max_findings,
+    },
+    wait: { schema: z.boolean(), text: TEXTS.wait },
+  };
+}
+
+/** `HandlerRun`'s shared fields, `run` running `targets`. */
+function runShared(targets: readonly RunTarget[]) {
+  return {
+    object_type: sharedEnum('object_type', targets),
+    object_name: sharedString('object_name'),
+    background: sharedBackground({ run: ['run'] }),
+  };
+}
+
 /**
  * `HandlerRun`'s contract (spec §12) on `kind`, `run` running `targets`:
  * every action changes no repository object but runs code or traces it
@@ -172,33 +212,8 @@ export function runContract(
       atc_run: FACTS.write,
     },
     batch: { run: true, schedule: true, unit_run: true, atc_run: false },
-    own: {
-      profiler_id: { schema: z.string(), text: TEXTS.profiler_id },
-      ...SCHEDULE_OWN,
-      tests: { schema: UNIT.tests.unwrap(), text: TEXTS.tests },
-      target: { schema: UNIT.target.unwrap(), text: TEXTS.target },
-      runner: { schema: z.enum(['async', 'sync']), text: TEXTS.runner },
-      title: { schema: z.string(), text: TEXTS.title },
-      context: { schema: z.string(), text: TEXTS.context },
-      scope: { schema: UNIT.scope.unwrap(), text: TEXTS.scope },
-      risk_level: { schema: UNIT.risk_level.unwrap(), text: TEXTS.risk_level },
-      duration: { schema: UNIT.duration.unwrap(), text: TEXTS.duration },
-      atc_objects: {
-        schema: atcItemsField(kind),
-        text: TEXTS.atc_objects,
-      },
-      check_variant: { schema: z.string(), text: TEXTS.check_variant },
-      max_findings: {
-        schema: z.number().int().min(1),
-        text: TEXTS.max_findings,
-      },
-      wait: { schema: z.boolean(), text: TEXTS.wait },
-    },
-    shared: {
-      object_type: sharedEnum('object_type', targets),
-      object_name: sharedString('object_name'),
-      background: sharedBackground({ run: ['run'] }),
-    },
+    own: runOwn(kind),
+    shared: runShared(targets),
     fields: {
       ...FIELDS_IN_CALL,
       run: {
@@ -295,32 +310,15 @@ export function handlerRunToolDefinition(actions: readonly string[]) {
   };
 }
 
-/** The unit-test run's arguments, as `handleStartUnitTestRun` takes them. */
-export type RunUnitArgs = z.output<typeof compactUnitTestRunSchema>;
-
-/** `HandlerRun`'s arguments, as its handler reads them: each field given or absent. */
-export interface HandlerRunArgs extends RunUnitArgs {
-  readonly action: string;
-  readonly object_type?: RunTarget | undefined;
-  readonly object_name?: string | undefined;
-  readonly profiler_id?: string | undefined;
-  readonly background?: boolean | undefined;
-  readonly description?: string | undefined;
-  readonly all_procedural_units?: boolean | undefined;
-  readonly all_misc_abap_statements?: boolean | undefined;
-  readonly all_internal_table_events?: boolean | undefined;
-  readonly all_dynpro_events?: boolean | undefined;
-  readonly aggregate?: boolean | undefined;
-  readonly explicit_on_off?: boolean | undefined;
-  readonly with_rfc_tracing?: boolean | undefined;
-  readonly all_system_kernel_events?: boolean | undefined;
-  readonly sql_trace?: boolean | undefined;
-  readonly all_db_events?: boolean | undefined;
-  readonly max_size_for_trace_file?: number | undefined;
-  readonly amdp_trace?: boolean | undefined;
-  readonly max_time_for_tracing?: number | undefined;
-  readonly atc_objects?: readonly AtcItemArg[] | undefined;
-  readonly check_variant?: string | undefined;
-  readonly max_findings?: number | undefined;
-  readonly wait?: boolean | undefined;
-}
+/**
+ * `HandlerRun`'s arguments as its contract's declarations type them, each
+ * given or absent (wave-2 Minor 9, as HandlerSearch): `object_type` one of
+ * the run targets, `atc_objects` its items.
+ */
+export type HandlerRunArgs = { readonly action: RunAction } & OwnArgs<
+  Omit<ReturnType<typeof runOwn>, 'atc_objects'>
+> &
+  SharedArgs<Omit<ReturnType<typeof runShared>, 'object_type'>> & {
+    readonly object_type?: RunTarget | undefined;
+    readonly atc_objects?: readonly AtcItemArg[] | undefined;
+  };

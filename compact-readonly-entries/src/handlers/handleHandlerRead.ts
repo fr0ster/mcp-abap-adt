@@ -413,7 +413,7 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
         field,
         field === 'parent_name'
           ? PARENT_WORDS
-          : `${field} does not apply to part ${part}${type === undefined ? '' : ` of a ${type}`}`,
+          : `${field} is not an argument of part ${part}${type === undefined ? '' : ` of a ${type}`}`,
       );
     }
   }
@@ -450,7 +450,7 @@ function traceOf(given: ReadGiven, part: ReadPart): Plan {
     if (name !== '') {
       return refused(
         'object_name',
-        'object_name does not apply to part traces: it lists every trace',
+        'object_name is not an argument of part traces: it lists every trace',
       );
     }
     // At the level asked, terse when none is (compact parity).
@@ -661,7 +661,7 @@ function readRules(variant: Variant) {
       for (const key of unknown) {
         ctx.addIssue({
           code: 'custom',
-          message: `Argument ${key} does not apply to HandlerRead: name the object by object_name.`,
+          message: `${key} is not an argument of HandlerRead: name the object by object_name.`,
           path: [key],
         });
       }

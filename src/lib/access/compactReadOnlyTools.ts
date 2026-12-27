@@ -18,21 +18,6 @@ export const COMPACT_READ_ONLY_TOOL_NAMES: readonly string[] = [
 ];
 
 /**
- * Whether the call of `tool` — of its `action`, where it is given and the
- * group's action is known to `ACTION_FACTS` — is a compact read. Without an
- * action, or for a tool whose actions that table does not hold, the name
- * decides, as before. A group's read is the fact `ACTION_FACTS` holds, not a
- * second table.
- */
-export function isCompactRead(tool: string, action?: string): boolean {
-  const of =
-    action === undefined ? undefined : ACTION_FACTS.get(tool)?.get(action);
-  return of === undefined
-    ? COMPACT_READ_ONLY_TOOL_NAMES.includes(tool)
-    : of.read;
-}
-
-/**
  * Whether a call of `tool` with `args` is a read by its action: a group that
  * serves reads beside writes (HandlerWrite's validate and delete_check) is
  * no read as a whole, but a call of one of its read actions is

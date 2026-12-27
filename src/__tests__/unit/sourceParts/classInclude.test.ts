@@ -101,7 +101,7 @@ describe('HandlerRead CLASS with include', () => {
     it(`is refused by the schema, nothing sent: ${JSON.stringify(args)}`, async () => {
       await assert.rejects(
         run('HandlerRead', { ...args, include: 'macros' }),
-        /include (names an include of a class|does not apply to)/,
+        /include (names an include of a class|is not an argument of part)/,
       );
     });
   }

@@ -1,3 +1,4 @@
+import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 /**
  * `HandlerWrite`'s arguments as today's routes take them (spec §12, SC2–SC4):
  * one typed table says, per action and type, which field of the route
@@ -151,6 +152,9 @@ const MODULE_NAMED: Placement = named('object_name', MODULE_GROUP);
 export const MODULE_ALONE_WORDS =
   'object_name names the function module alone; its function group goes in parent_name';
 
+/** A function module's ADT type code, as `objects` items name it. */
+const FUNCTION_MODULE_CODE = 'FUGR/FF' satisfies AdtTypeCode;
+
 /**
  * Whether `name` names a function module with its group (`GROUP|MODULE`):
  * every compact tool takes the module alone, its group in `parent_name`
@@ -161,7 +165,7 @@ export function namesModuleWithGroup(
   name: string | undefined,
 ): boolean {
   return (
-    (type === 'FUNCTION_MODULE' || type === 'FUGR/FF') &&
+    (type === 'FUNCTION_MODULE' || type === FUNCTION_MODULE_CODE) &&
     name !== undefined &&
     name.includes(MODULE_GROUP)
   );

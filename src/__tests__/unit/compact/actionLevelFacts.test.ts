@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 import { isCompactModify } from '../../../lib/access/compactModifyTools';
 import {
   COMPACT_READ_ONLY_TOOL_NAMES,
-  isCompactRead,
+  readsByAction,
 } from '../../../lib/access/compactReadOnlyTools';
 import { isBackgroundTool } from '../../../lib/backgroundRuns/tools';
 import { scriptExcludedAction } from '../../../lib/scriptRuns/eligibility';
@@ -25,27 +25,31 @@ describe('facts by tool and action', () => {
     for (const name of COMPACT_READ_ONLY_TOOL_NAMES.filter(
       (each) => each !== 'HandlerWrite',
     )) {
-      assert.equal(isCompactRead(name), true);
       assert.equal(isCompactModify(name), false);
     }
+    const reads = (tool: string, action: string) =>
+      readsByAction(tool, { action });
     for (const action of ['run', 'schedule', 'unit_run', 'atc_run']) {
-      assert.equal(isCompactRead('HandlerRun', action), false);
+      assert.equal(reads('HandlerRun', action), false);
       assert.equal(isCompactModify('HandlerRun', action), true);
     }
     assert.equal(isCompactModify('HandlerWrite'), true);
-    assert.equal(isCompactRead('HandlerWrite'), true);
-    assert.equal(isCompactRead('HandlerWrite', 'validate'), true);
+    assert.equal(reads('HandlerWrite', 'validate'), true);
     assert.equal(isCompactModify('HandlerWrite', 'validate'), false);
-    assert.equal(isCompactRead('HandlerWrite', 'create'), false);
+    assert.equal(reads('HandlerWrite', 'create'), false);
     assert.equal(isCompactModify('HandlerWrite', 'create'), true);
-    assert.equal(isCompactRead('HandlerTransport'), false);
-    assert.equal(isCompactRead('HandlerAbapGit', 'repos'), true);
-    assert.equal(isCompactRead('HandlerAbapGit', 'pull'), false);
+    assert.equal(
+      COMPACT_READ_ONLY_TOOL_NAMES.includes('HandlerTransport'),
+      false,
+    );
+    assert.equal(reads('HandlerAbapGit', 'repos'), true);
+    assert.equal(reads('HandlerAbapGit', 'pull'), false);
     assert.equal(isCompactModify('HandlerAbapGit', 'pull'), true);
     assert.equal(isCompactModify('HandlerAbapGit', 'repos'), false);
-    assert.equal(isCompactRead('HandlerTest', 'unit_status'), true);
-    // An action no table holds: the name decides.
-    assert.equal(isCompactRead('HandlerRead', 'anything'), true);
+    assert.equal(reads('HandlerTest', 'unit_status'), true);
+    // An action no table holds is no read by its action: the name decides.
+    assert.equal(reads('HandlerRead', 'anything'), false);
+    assert.equal(COMPACT_READ_ONLY_TOOL_NAMES.includes('HandlerRead'), true);
   });
 
   it('script runs: HandlerScript by action', () => {

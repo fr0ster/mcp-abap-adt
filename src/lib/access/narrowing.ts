@@ -244,7 +244,8 @@ interface NarrowingBase {
 /**
  * The types written as a class's include (a behaviour pool's local
  * implementations, a CDS view's test classes): denying their update closes
- * the include and part updates of every class (coarse, safe).
+ * the include and part updates and the include deletes of every class, and
+ * denying their delete the include deletes (coarse, safe).
  */
 const CLASS_INCLUDE_WRITERS = ['BEHAVIOR_IMPLEMENTATION', 'CDS_UNIT_TEST'];
 
@@ -387,12 +388,17 @@ const NARROWING_LIST: readonly Narrowing[] = [
       ) {
         return undefined;
       }
-      const closer = CLASS_INCLUDE_WRITERS.find((type) =>
-        denied(type, 'update'),
-      );
-      return closer === undefined
-        ? undefined
-        : `${action} of a CLASS include or part is closed here: ${closer}'s update is denied, and it is written as a CLASS include`;
+      // Its update, or for a delete (which empties the include) its delete
+      // too: the same call on the class's include (review 3, Minor 8).
+      const closing: readonly ('update' | 'delete')[] =
+        action === 'delete' ? ['update', 'delete'] : ['update'];
+      for (const type of CLASS_INCLUDE_WRITERS) {
+        const by = closing.find((each) => denied(type, each));
+        if (by !== undefined) {
+          return `${action} of a CLASS include or part is closed here: ${type}'s ${by} is denied, and it is written as a CLASS include`;
+        }
+      }
+      return undefined;
     },
     servesActionOf: (original, actions) =>
       !opensWithTag(original.description, 'read-only') ||

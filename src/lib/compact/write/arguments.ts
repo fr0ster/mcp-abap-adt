@@ -147,6 +147,26 @@ const OBJECT_NAMED: Placement = named('object_name');
 const INCLUDE_LOCKED: Placement = named('object_name', 'function_group_name');
 const MODULE_NAMED: Placement = named('object_name', MODULE_GROUP);
 
+/** The words a function module named with its group in `object_name` is refused in (SC2). */
+export const MODULE_ALONE_WORDS =
+  'object_name names the function module alone; its function group goes in parent_name';
+
+/**
+ * Whether `name` names a function module with its group (`GROUP|MODULE`):
+ * every compact tool takes the module alone, its group in `parent_name`
+ * (SC2), and refuses the joined name before anything is sent.
+ */
+export function namesModuleWithGroup(
+  type: string | undefined,
+  name: string | undefined,
+): boolean {
+  return (
+    (type === 'FUNCTION_MODULE' || type === 'FUGR/FF') &&
+    name !== undefined &&
+    name.includes(MODULE_GROUP)
+  );
+}
+
 /** The actions whose route is today's typed write. */
 export type RoutedAction =
   | 'create'
@@ -243,14 +263,12 @@ export function routeArgumentsOf(
   // One name: the function module alone; its function group goes in
   // parent_name (SC2), whatever the action.
   if (
-    type === 'FUNCTION_MODULE' &&
-    typeof args.object_name === 'string' &&
-    args.object_name.includes(MODULE_GROUP)
+    namesModuleWithGroup(
+      type,
+      typeof args.object_name === 'string' ? args.object_name : undefined,
+    )
   ) {
-    return {
-      ok: false,
-      words: `object_name names the function module alone; its function group goes in parent_name; nothing was sent`,
-    };
+    return { ok: false, words: `${MODULE_ALONE_WORDS}; nothing was sent` };
   }
   const placement = placementOf(action, type);
   if (placement === undefined) {

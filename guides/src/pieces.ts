@@ -99,6 +99,8 @@ export interface HintEntry {
   readonly tool: string;
   readonly field?: DispatchField;
   readonly values?: readonly string[];
+  /** Dispatch fields the entry does not list: none of its values takes them. */
+  readonly omit?: readonly DispatchField[];
 }
 
 /** A tool hint on one set. */

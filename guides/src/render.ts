@@ -122,9 +122,15 @@ export function adviceOf(
   tool: string,
   piece: ToolPiece,
   library: ResourceProvider | undefined,
+  /**
+   * The dispatch values a compact entry lists: a value the line names must
+   * be among them, not merely in the schema (an entry of `HandlerRun`'s test
+   * runs takes no line about `run`). Absent: the schema's.
+   */
+  listed?: ReadonlyMap<string, readonly string[]>,
 ): string | undefined {
   return [...(piece.groupAdvice?.[group] ?? []), ...(piece.advice ?? [])].find(
-    (advice) => shown(view, tool, advice, library),
+    (advice) => shown(view, tool, advice, library, listed),
   )?.text;
 }
 
@@ -134,6 +140,7 @@ function shown(
   tool: string,
   advice: AdvicePiece,
   library: ResourceProvider | undefined,
+  listed: ReadonlyMap<string, readonly string[]> | undefined,
 ): boolean {
   const { names, scripts, property, values, fieldValues } = advice;
   const schemas = [
@@ -148,7 +155,11 @@ function shown(
     ) &&
     (scripts ?? []).every((uri) => library?.read(uri, view) !== undefined) &&
     (values ?? []).every((value) =>
-      DISPATCH_FIELDS.some((field) => offers(field, value)),
+      DISPATCH_FIELDS.some((field) =>
+        listed === undefined
+          ? offers(field, value)
+          : (listed.get(field) ?? []).includes(value),
+      ),
     ) &&
     (fieldValues ?? []).every(({ field, values: listed }) =>
       listed.every((value) => offers(field, value)),
@@ -203,6 +214,7 @@ function valuesOf(
   if (tool === undefined) return values;
   const fields = toolFields(tool);
   for (const field of DISPATCH_FIELDS) {
+    if ((entry.omit ?? []).includes(field)) continue;
     const offered = fields
       .values(field)
       .filter(
@@ -315,7 +327,14 @@ export function compactEntry(
   // tool the model has with no advice, no values and no example is named
   // in the closing line alone (`undefined`).
   const lines: string[] = [`### ${name}`];
-  const advice = adviceOf(view, group, name, piece, library);
+  const listed = new Map<string, readonly string[]>();
+  for (const values of [left.modelValues, left.scriptValues]) {
+    for (const [field, each] of values) {
+      const held = listed.get(field) ?? [];
+      listed.set(field, [...held, ...each.filter((v) => !held.includes(v))]);
+    }
+  }
+  const advice = adviceOf(view, group, name, piece, library, listed);
   if (advice !== undefined) lines.push(advice);
   const examples = piece.examples ?? [];
   if (left.model !== undefined) {

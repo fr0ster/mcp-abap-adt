@@ -259,6 +259,8 @@ export {
 export type { HandlerTransportArgs } from './transportGroup.js';
 export {
   CLASS_INCLUDE_TYPES,
+  MODULE_ALONE_WORDS,
+  namesModuleWithGroup,
   type Placement,
   placementOf,
   type RouteArguments,

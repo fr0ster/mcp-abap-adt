@@ -19,6 +19,8 @@ import {
   handlerWriteToolDefinition,
   lockHeldHere,
   lockNotHeldWords,
+  MODULE_ALONE_WORDS,
+  namesModuleWithGroup,
   type RoutedAction,
   routeArgumentsOf,
   sourcePartRefusalAnswer,
@@ -135,6 +137,9 @@ async function updateEdits(context: HandlerContext, args: WriteArgs) {
     return refused(
       `part edits takes object_type ${COMPACT_UPDATE_PARTIAL[variant].join(', ')}; nothing was sent`,
     );
+  }
+  if (namesModuleWithGroup(member, args.object_name)) {
+    return refused(`${MODULE_ALONE_WORDS}; nothing was sent`);
   }
   if (args.lock_handle === undefined) {
     return refused(
@@ -319,6 +324,19 @@ export async function handleHandlerWrite(
       );
     }
     case 'activate':
+      // One name across the tool (SC2): the module alone, its group in
+      // parent_name, in the single form and in every item of the list.
+      if (
+        namesModuleWithGroup(
+          args.object_type ?? args.object_adt_type,
+          args.object_name,
+        ) ||
+        (args.objects ?? []).some((item) =>
+          namesModuleWithGroup(item.object_adt_type, item.object_name),
+        )
+      ) {
+        return refused(`${MODULE_ALONE_WORDS}; nothing was sent`);
+      }
       return routed(ACTIVATE.inputSchema, activationArgs(args), (parsed) =>
         handleHandlerActivate(context, parsed),
       );

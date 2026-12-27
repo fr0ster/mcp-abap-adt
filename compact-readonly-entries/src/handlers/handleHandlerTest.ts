@@ -17,6 +17,8 @@ import {
   HANDLER_TEST,
   type HandlerTestArgs,
   handlerTestToolDefinition,
+  MODULE_ALONE_WORDS,
+  namesModuleWithGroup,
   routedListing,
   SOURCE_CODE_TYPES,
   supported,
@@ -79,6 +81,9 @@ async function syntaxCheck(context: HandlerContext, args: HandlerTestArgs) {
     throw new Error(
       `syntax is not supported for object_type: ${type}. ${supported(syntaxTypesOn(variant))}`,
     );
+  }
+  if (namesModuleWithGroup(member, name)) {
+    throw new Error(`${MODULE_ALONE_WORDS}; nothing was sent`);
   }
   if (args.parent_name !== undefined && member !== 'FUNCTION_MODULE') {
     throw new Error(

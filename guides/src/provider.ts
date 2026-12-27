@@ -42,6 +42,7 @@ import { scriptsGuide, scriptsGuideServed } from './hint.js';
 import { GUIDE_PREFIX } from './needs.js';
 import type {
   GuidePieces,
+  HintEntry,
   HintPiece,
   ListedPage,
   ToolPiece,
@@ -146,6 +147,36 @@ function coreHint(
   ].join('\n');
 }
 
+/**
+ * `entries` with the entries of one tool restricting the same field joined
+ * into the first, their values in order: a tool is listed once per hint.
+ */
+function mergedEntries(entries: readonly HintEntry[]): HintEntry[] {
+  const merged: HintEntry[] = [];
+  for (const entry of entries) {
+    const at = merged.findIndex(
+      (held) =>
+        entry.field !== undefined &&
+        held.tool === entry.tool &&
+        held.field === entry.field,
+    );
+    const held = merged[at];
+    if (held === undefined) {
+      merged.push(entry);
+      continue;
+    }
+    const values = held.values ?? [];
+    merged[at] = {
+      ...held,
+      values: [
+        ...values,
+        ...(entry.values ?? []).filter((value) => !values.includes(value)),
+      ],
+    };
+  }
+  return merged;
+}
+
 /** The tools of `hint` on compact. */
 function compactHint(
   view: ProviderView,
@@ -154,7 +185,7 @@ function compactHint(
 ): string {
   const blocks: string[] = [];
   const names: string[] = [];
-  for (const entry of entries) {
+  for (const entry of mergedEntries(entries)) {
     const left = entryValues(view, entry);
     if (left === undefined) continue;
     const { tool } = entry;

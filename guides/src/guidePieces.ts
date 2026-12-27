@@ -7492,7 +7492,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Classes and interfaces (CLAS, INTF): read, change, test, check, activate.',
         group: 'class-interface',
-        head: "# Classes and interfaces\n\nObject types: `CLASS`, `INTERFACE`, and a class's parts as types of their own: `LOCAL_DEFINITIONS`,\n`LOCAL_TYPES`, `LOCAL_MACROS`, `LOCAL_TEST_CLASS`, its unit tests `UNIT_TEST` and its text\nsymbols `CLASS_TEXT_ELEMENTS`. A read of `CLASS` by lines takes the include its lines count in as `include`.\n\nA class keeps its definition, its method implementations and its local parts apart. Know which part\nholds what you need before you read; read whole what you must understand, one method where the\nquestion is about one method. The method list and outline name the units and their lines. Read\nthe method you need by name. If you do not know which unit holds the text, search within the\nclass and read around the matching lines. A method is updated alone by the partial update.\n\nOne lock for the class: its local parts and test class are written under the class's lock handle.\nActivate the class once, after its last write. An interface whose method signatures changed is\nactivated together with the classes that implement it.\n\nTests: a unit test run answers its id at once; read its status until it has ended, then its result.\nATC: read the findings of a run, or the results stored on the system.\n",
+        head: "# Classes and interfaces\n\nObject types: `CLASS`, `INTERFACE` and a class's text symbols `CLASS_TEXT_ELEMENTS`. A class's\nlocal parts are `CLASS` with `include`: `definitions`, `implementations`, `macros` and\n`testclasses`, its local test classes, which hold its unit tests. A read of `CLASS` by lines\ntakes the include its lines count in as `include`.\n\nA class keeps its definition, its method implementations and its local parts apart. Know which part\nholds what you need before you read; read whole what you must understand, one method where the\nquestion is about one method. The method list and outline name the units and their lines. Read\nthe method you need by name. If you do not know which unit holds the text, search within the\nclass and read around the matching lines. A method is updated alone by an update with `part`\n`edits`: unified diffs of the include you read.\n\nOne lock for the class: its local parts and test class are written under the class's lock handle.\nActivate the class once, after its last write. An interface whose method signatures changed is\nactivated together with the classes that implement it.\n\nTests: a unit test run answers its id at once; read its status until it has ended, then its result.\nATC: read the findings of a run, or the results stored on the system.\n",
         extras: [
           {
             text: "A class enhancement's code (its pre-, post- and overwrite methods, its added methods) is read by no tool: `mcp-abap://library/workaround/read-class-enhancement.js` reads every include of it, by the enhancement's name or by the class.",
@@ -7557,6 +7557,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             tool: 'HandlerRun',
             field: 'action',
             values: ['unit_run', 'atc_run'],
+            omit: ['object_type'],
           },
         ],
       },
@@ -7606,6 +7607,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             tool: 'HandlerRun',
             field: 'action',
             values: ['unit_run', 'atc_run'],
+            omit: ['object_type'],
           },
         ],
       },
@@ -7655,6 +7657,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             tool: 'HandlerRun',
             field: 'action',
             values: ['unit_run', 'atc_run'],
+            omit: ['object_type'],
           },
         ],
       },
@@ -7705,7 +7708,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             field: 'action',
             values: ['syntax', 'cds_status', 'cds_result'],
           },
-          { tool: 'HandlerRun', field: 'action', values: ['unit_run'] },
+          {
+            tool: 'HandlerRun',
+            field: 'action',
+            values: ['unit_run'],
+            omit: ['object_type'],
+          },
           { tool: 'HandlerGetData' },
         ],
       },
@@ -11882,6 +11890,10 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           {
             text: '`run` runs plainly without `profiler_id`; a class must implement `if_oo_adt_classrun`. `unit_run` without waiting answers the run’s id at once.',
             values: ['run', 'unit_run'],
+          },
+          {
+            text: '`unit_run` without waiting answers the run’s id at once.',
+            values: ['unit_run'],
           },
         ],
         call: "mcp.call('HandlerRun', { action: 'run', object_type: 'CLASS', object_name: 'ZCL_DEMO' })",

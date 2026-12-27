@@ -17,6 +17,8 @@ import {
   handlerReadDefinitionFor,
   handlerReadDescriptionParts,
   handlerReadSchemaFor,
+  MODULE_ALONE_WORDS,
+  namesModuleWithGroup,
   READ_PARTS,
   type ReadPart,
   readDefaultPart,
@@ -400,11 +402,8 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
       'object_name is required for FUNCTION_MODULE',
     );
   }
-  if (type === 'FUNCTION_MODULE' && given.object_name?.includes('|') === true) {
-    return refused(
-      'object_name',
-      'object_name names the function module alone; its function group goes in parent_name',
-    );
+  if (namesModuleWithGroup(type, given.object_name)) {
+    return refused('object_name', MODULE_ALONE_WORDS);
   }
   const scoped = takes(variant, type, part);
   for (const field of SCOPED_FIELDS) {

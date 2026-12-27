@@ -173,11 +173,7 @@ function ruleWords(
   const words: string[] = [];
   if (rule.forTypes !== undefined) {
     const types = listed(rule.forTypes);
-    return [
-      rule.orIn === undefined
-        ? `a ${types}, if read, is named with ${rule.argument}`
-        : `a ${types}, if read, is named GROUP|MODULE or with ${rule.argument}`,
-    ];
+    return [`a ${types}, if read, is named with ${rule.argument}`];
   }
   const name =
     rule.field === undefined

@@ -19,6 +19,8 @@ export type GroupTool =
       readonly tool: string;
       readonly field: DispatchField;
       readonly values: readonly string[];
+      /** Dispatch fields the entry does not list: none of its values takes them. */
+      readonly omit?: readonly DispatchField[];
     };
 
 /** The tools whose `object_type` picks the object, in the order of the work. */
@@ -42,9 +44,17 @@ function test(actions: readonly string[]): GroupTool {
   return { tool: 'HandlerTest', field: 'action', values: actions };
 }
 
-/** `HandlerRun` restricted to `actions`. */
-function runs(actions: readonly string[]): GroupTool {
-  return { tool: 'HandlerRun', field: 'action', values: actions };
+/**
+ * `HandlerRun` restricted to `actions`, the test runs: only `run` takes an
+ * `object_type`, so these list none.
+ */
+function runs(actions: readonly ('unit_run' | 'atc_run')[]): GroupTool {
+  return {
+    tool: 'HandlerRun',
+    field: 'action',
+    values: actions,
+    omit: ['object_type'],
+  };
 }
 
 /** The syntax check, the ABAP Unit and ATC runs' reads. */

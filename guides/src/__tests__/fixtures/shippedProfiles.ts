@@ -7,7 +7,9 @@
  * 2026-12-26. The compact grants re-recorded from the derived profiles when
  * the compact tools became the domain tools (HandlerRead, HandlerSearch,
  * HandlerTest, HandlerWrite; 2026-12-27), and again when the runs became
- * HandlerRun's and the profiler traces HandlerRead's (2026-12-27).
+ * HandlerRun's and the profiler traces HandlerRead's (2026-12-27). Compact's
+ * guide tools are HandlerHelp's actions since 2026-12-25; the launcher adds
+ * its use_profile beside these grants.
  */
 export interface RecordedProfile {
   readonly allow: readonly string[];
@@ -385,9 +387,9 @@ export const SHIPPED_PROFILES: Readonly<
   compact: {
     analysis: {
       allow: [
-        'FindGuide',
-        'ReadGuide',
-        'FindTool',
+        'HandlerHelp.find_tool',
+        'HandlerHelp.find_guide',
+        'HandlerHelp.read_guide',
         'FindScript',
         'ListResources',
         'ReadResource',
@@ -474,9 +476,9 @@ export const SHIPPED_PROFILES: Readonly<
     },
     development: {
       allow: [
-        'FindGuide',
-        'ReadGuide',
-        'FindTool',
+        'HandlerHelp.find_tool',
+        'HandlerHelp.find_guide',
+        'HandlerHelp.read_guide',
         'FindScript',
         'ListResources',
         'ReadResource',
@@ -706,9 +708,9 @@ export const SHIPPED_PROFILES: Readonly<
     },
     support: {
       allow: [
-        'FindGuide',
-        'ReadGuide',
-        'FindTool',
+        'HandlerHelp.find_tool',
+        'HandlerHelp.find_guide',
+        'HandlerHelp.read_guide',
         'FindScript',
         'ListResources',
         'ReadResource',

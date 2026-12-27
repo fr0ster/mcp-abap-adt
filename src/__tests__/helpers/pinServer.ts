@@ -98,9 +98,15 @@ const PIN_PID = 222;
  * What must exist before the server starts: a leftover session's runtime
  * files, or the resource providers every launcher registers
  * (`launcherResourceProviders`: the guides and the script library), whose
- * guide tools — FindGuide, ReadGuide, FindTool — the server then lists.
+ * guide tools — FindGuide, ReadGuide, FindTool — the server then lists;
+ * `compact-launcher-providers`: the same providers on a compact server (the
+ * compact set alone, of the compact family), whose guide tool is
+ * `HandlerHelp`.
  */
-export type PinSetup = 'leftover-session' | 'launcher-providers';
+export type PinSetup =
+  | 'leftover-session'
+  | 'launcher-providers'
+  | 'compact-launcher-providers';
 
 /**
  * What an in-process server is started with beyond the base's: the denied
@@ -116,6 +122,8 @@ export interface ServerRestriction {
   readonly abapGitRestrictions?: AbapGitRestrictionSignal | undefined;
   /** The tool sets the server serves; absent: the full and the compact set. */
   readonly toolSets?: readonly ToolSet[] | undefined;
+  /** The family the server is of (its instructions, its guide tools); absent: core. */
+  readonly toolSetKind?: 'core' | 'compact' | undefined;
   /**
    * The runner of the server's owner of script runs (over a counted
    * in-memory store); absent: the server is given no owner, and lists no
@@ -404,8 +412,12 @@ export function pinServer(
     setup,
     {
       scriptRunner: pinScriptRunner,
-      ...(setup === 'launcher-providers'
+      ...(setup === 'launcher-providers' ||
+      setup === 'compact-launcher-providers'
         ? { resourceProviders: launcherResourceProviders({}) }
+        : {}),
+      ...(setup === 'compact-launcher-providers'
+        ? { toolSets: [compactToolSet], toolSetKind: 'compact' as const }
         : {}),
     },
   );
@@ -462,6 +474,9 @@ export async function inProcessServer(
     ...(restriction.longSession === 'instance'
       ? {}
       : { longSession: new LongSession() }),
+    ...(restriction.toolSetKind !== undefined
+      ? { toolSetKind: restriction.toolSetKind }
+      : {}),
     ...(scriptRunOwner !== undefined ? { scriptRunOwner } : {}),
     ...(restriction.accessChecks !== undefined
       ? { accessChecks: restriction.accessChecks }

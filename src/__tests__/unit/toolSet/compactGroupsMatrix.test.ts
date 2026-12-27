@@ -258,7 +258,15 @@ const LAUNCH_ONLY: Partial<
   Record<
     CompactGroup,
     Readonly<
-      Record<string, { readonly transport?: Transport; readonly kind?: Kind }>
+      Record<
+        string,
+        {
+          readonly transport?: Transport;
+          readonly kind?: Kind;
+          /** Served only beside a profile switch, which `full` has none of. */
+          readonly switched?: true;
+        }
+      >
     >
   >
 > = {
@@ -276,6 +284,8 @@ const LAUNCH_ONLY: Partial<
     branch_info: { kind: 'cloud' },
     switch_branch: { kind: 'onprem' },
   },
+  // The switch of the tool profile: none under `full` (spec §7, T12).
+  HandlerHelp: { use_profile: { switched: true } },
 };
 
 /** The actions of its facts `group` serves on the launch of `start`. */
@@ -286,7 +296,8 @@ function actionsOn(group: CompactGroup, start: Start): readonly string[] {
     return (
       on === undefined ||
       ((on.transport === undefined || on.transport === start.transport) &&
-        (on.kind === undefined || on.kind === start.kind))
+        (on.kind === undefined || on.kind === start.kind) &&
+        (on.switched === undefined || start.profile !== 'full'))
     );
   });
 }
@@ -383,7 +394,8 @@ const historyTypes = (kind: Kind): readonly string[] =>
 
 /** The groups a declared profile holds beside its SAP tools, by today's names or the new ones. */
 const HELD_BESIDE: ReadonlySet<CompactGroup> = new Set(
-  heldBeside('compact').flatMap(groupsOfName),
+  // A grant names its tool first (`HandlerHelp.find_tool`).
+  heldBeside('compact').map(toolName).flatMap(groupsOfName),
 );
 
 // ---------------------------------------------------------------- item 3 --

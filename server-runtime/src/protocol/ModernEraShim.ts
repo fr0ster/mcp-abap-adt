@@ -52,7 +52,7 @@ import {
   requestedListenFilter,
   type ServerDiscovery,
 } from '@mcp-abap-adt/lib/embeddable';
-import { USE_PROFILE } from '@mcp-abap-adt/lib/tool-set';
+import { isProfileSwitchCall } from '@mcp-abap-adt/lib/tool-set';
 import type {
   Transport,
   TransportSendOptions,
@@ -340,7 +340,7 @@ export class ModernEraShim implements Transport {
     this.#modernRequests.set(request.id, request.method);
     if (
       request.method === 'tools/call' &&
-      request.params?.name === USE_PROFILE
+      isProfileSwitchCall(request.params?.name, request.params?.arguments)
     ) {
       this.#switchCalls.add(request.id);
     }

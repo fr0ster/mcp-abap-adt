@@ -1584,6 +1584,27 @@
       "cloud": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts"
     }
   },
+  "HandlerHelp#find_guide": {
+    "unit": "src/__tests__/unit/pins/guideTools.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/guideTools.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/guideTools.live.test.ts"
+    }
+  },
+  "HandlerHelp#find_tool": {
+    "unit": "src/__tests__/unit/pins/guideTools.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/guideTools.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/guideTools.live.test.ts"
+    }
+  },
+  "HandlerHelp#read_guide": {
+    "unit": "src/__tests__/unit/pins/guideTools.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/guideTools.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/guideTools.live.test.ts"
+    }
+  },
   "HandlerRead#ADOBE_FORM#layout": {
     "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
     "live": {

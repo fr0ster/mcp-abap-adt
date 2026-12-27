@@ -47,7 +47,14 @@ const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
 ];
 
 /** The guide tools: the server registers them beside the set where guide providers are. */
-const GUIDE_TOOLS = ['ReadGuide', 'FindGuide', 'FindTool', 'FindScript'];
+// Compact's are HandlerHelp's actions (spec §7).
+const GUIDE_TOOLS = [
+  'ReadGuide',
+  'FindGuide',
+  'FindTool',
+  'FindScript',
+  'HandlerHelp',
+];
 
 const DIRECT_SETS = [
   {
@@ -214,7 +221,11 @@ describe('the shipped tool profiles', () => {
       it('every profile grants the guide and resource reads', async () => {
         const view = await viewOf(set);
         for (const [name, profile] of shippedProfiles(view)) {
-          for (const tool of ['ReadGuide', 'ListResources', 'ReadResource']) {
+          for (const tool of [
+            view.setKind === 'compact' ? 'HandlerHelp.read_guide' : 'ReadGuide',
+            'ListResources',
+            'ReadResource',
+          ]) {
             assert.ok(profile.allow.includes(tool), `${name}: ${tool}`);
           }
         }

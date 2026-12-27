@@ -143,6 +143,11 @@ ceiling, beside the resource tools). They are registered after every other tool,
 view is built, so each schema lists only what this server serves; allow and deny apply as for any
 tool.
 
+On compact, `FindGuide`, `ReadGuide` and `FindTool` are the actions `find_guide`, `read_guide` and `find_tool` of one
+tool, `HandlerHelp` (since 2026-12-25), with the same inputs and answers, except that `find_tool` takes `task` where
+`FindTool` takes `action`; beside them it serves the profile switch as `use_profile` (the core `UseProfile`). An access
+entry names them as `HandlerHelp.find_guide` and so on. `FindScript` stays a tool of its own.
+
 | Tool | Input | Answer |
 |---|---|---|
 | `FindGuide` | `query` (words from the task; also matched in the name and description of the user's own guides) | `{ matches: [{ uri, kind, group, title, description }] }` — the pages `ListResources` lists for the same `query`, with the same descriptions, then the user's own guides; `kind` is `tools`, `workaround`, `library`, `scripts` or `tool`, and `own` for a user's own |

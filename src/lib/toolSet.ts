@@ -96,6 +96,7 @@ import {
   type CompactEntryBuilder,
   CompactHandlersGroup,
 } from './compact/group';
+import { HANDLER_HELP, isHelpAction } from './compact/helpGroup';
 import { COMPACT_STATE_HANDLE_WORDS } from './compact/ownFields';
 import {
   CompactScriptHandlersGroup,
@@ -205,7 +206,7 @@ export type { AccessRestrictions } from './access/accessLists';
  */
 export { parseAllowedEntry } from './access/deniedActions';
 export type { ToolProfileSwitch } from './access/profileSwitch';
-export { USE_PROFILE } from './access/profileSwitch';
+export { isProfileSwitchCall, USE_PROFILE } from './access/profileSwitch';
 export { profileOffers } from './access/toolProfile';
 export {
   BINARIES,
@@ -1059,13 +1060,25 @@ export function restrictedStart(
   // serves them: the launchers serve the resource tools exactly where script
   // runs have an owner, so FindScript goes with them, the other guide tools
   // with the guides.
+  const compact = familyOf(toolSet) === 'compact';
   const added = [
-    ...findersServed({
-      resourceTools,
-      guideTools,
-      scriptRuns: resourceTools,
-    }),
-    ...(profileSwitch ? [USE_PROFILE] : []),
+    ...findersServed(
+      {
+        resourceTools,
+        guideTools,
+        scriptRuns: resourceTools,
+      },
+      familyOf(toolSet),
+    ),
+    // Compact's switch is HandlerHelp's use_profile, served with the
+    // switch where the guides are not.
+    ...(profileSwitch
+      ? compact
+        ? guideTools
+          ? []
+          : [HANDLER_HELP]
+        : [USE_PROFILE]
+      : []),
   ];
   const unmatched = {
     allowed: namingNoneOf(
@@ -1105,9 +1118,18 @@ export function restrictedStart(
   };
 }
 
-/** The guide tools served beside a set: FindScript with the script runs, the others with the guides. */
-function findersServed(beside: ServedBeside): readonly string[] {
-  return GUIDE_TOOL_NAMES.filter((name) =>
+/**
+ * The guide tools served beside a set of `family`: FindScript with the
+ * script runs, the others with the guides — on compact `HandlerHelp`, which
+ * holds them (spec §7).
+ */
+function findersServed(
+  beside: ServedBeside,
+  family: BinaryFamily,
+): readonly string[] {
+  const finders =
+    family === 'compact' ? [HANDLER_HELP, FIND_SCRIPT] : GUIDE_TOOL_NAMES;
+  return finders.filter((name) =>
     name === FIND_SCRIPT ? beside.scriptRuns : beside.guideTools,
   );
 }
@@ -1122,7 +1144,11 @@ function namingNoneOf(
     list
       .filter(
         (entry) =>
-          entry.value === undefined &&
+          // HandlerHelp's actions are values of a tool the server adds.
+          (entry.value === undefined ||
+            (entry.tool === HANDLER_HELP &&
+              !entry.toolIsPrefix &&
+              isHelpAction(entry.value))) &&
           tools.some((name) => namesText(entry.tool, entry.toolIsPrefix, name)),
       )
       .map((entry) => entry.text),
@@ -1179,8 +1205,11 @@ function servableNames(
           ]),
         ]
       : []),
-    ...GUIDE_TOOL_NAMES,
-    USE_PROFILE,
+    // Compact's guides and switch are HandlerHelp's (spec §7); FindScript
+    // stays beside it.
+    ...(compact
+      ? [HANDLER_HELP, FIND_SCRIPT]
+      : [...GUIDE_TOOL_NAMES, USE_PROFILE]),
   ];
 }
 
@@ -1514,7 +1543,7 @@ export function keptAgainstLists(
     ].flatMap((group) =>
       group.getHandlers().map((entry) => entry.toolDefinition.name),
     ),
-    ...findersServed(beside),
+    ...findersServed(beside, familyOf(toolSet)),
   ]);
   return (
     [...names]
@@ -1526,8 +1555,24 @@ export function keptAgainstLists(
           name === HANDLER_SCRIPT ||
           !isScriptRunTool(name),
       )
-      .filter((name) => kept.may('model', name) && !listed.may('model', name))
-      .filter((name) => named(name) || named(accessBaseOf(name) ?? name))
+      .flatMap((name) => {
+        if (!kept.may('model', name)) return [];
+        if (!listed.may('model', name)) {
+          return named(name) || named(accessBaseOf(name) ?? name) ? [name] : [];
+        }
+        // A value the lists close on a tool kept whole (compact's
+        // HandlerHelp.find_guide): kept too, by its entry.
+        return entries.flatMap((entry) =>
+          entry.value !== undefined &&
+          !entry.valueIsPrefix &&
+          !entry.toolIsPrefix &&
+          entry.tool === name &&
+          kept.may('model', name, entry.value) &&
+          !listed.may('model', name, entry.value)
+            ? [`${name}.${entry.value}`]
+            : [],
+        );
+      })
       .sort()
   );
 }
@@ -1646,7 +1691,7 @@ export function profileTools(
       : []),
   ];
   const environment = statedEnvironment(beside.systemType);
-  const guides = findersServed(beside).filter((name) =>
+  const guides = findersServed(beside, familyOf(toolSet)).filter((name) =>
     access.may('model', name),
   );
   return new Set([
@@ -1736,7 +1781,10 @@ export function nothingServedWords(
     servedNames.has(entry.tool) &&
     servesLock;
   const others = entries.filter(
-    (entry) => entry.text !== USE_PROFILE && !locksAlone(entry),
+    (entry) =>
+      entry.text !== USE_PROFILE &&
+      entry.text !== `${HANDLER_HELP}.use_profile` &&
+      !locksAlone(entry),
   );
   const reasons = [
     ...(others.length === 0
@@ -1803,9 +1851,13 @@ const switchDenied = (restrictions: AccessRestrictions): boolean =>
     ...(restrictions.scriptOnlyActions ?? []),
   ].some(
     (entry) =>
-      entry.value === undefined &&
-      entry.tool !== '' &&
-      namesText(entry.tool, entry.toolIsPrefix, USE_PROFILE),
+      (entry.value === undefined &&
+        entry.tool !== '' &&
+        namesText(entry.tool, entry.toolIsPrefix, USE_PROFILE)) ||
+      // Compact's switch: HandlerHelp whole, or its use_profile.
+      (entry.tool === HANDLER_HELP &&
+        !entry.toolIsPrefix &&
+        (entry.value === undefined || entry.value === 'use_profile')),
   );
 
 /**

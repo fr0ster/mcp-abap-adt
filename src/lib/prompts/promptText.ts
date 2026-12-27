@@ -23,6 +23,8 @@ export interface PromptTextParts {
     | { readonly name: string; readonly inUse: boolean }
     | undefined;
   readonly guides: readonly string[];
+  /** The call that switches the profile: compact's `HandlerHelp use_profile`; absent: `UseProfile`. */
+  readonly switcher?: string | undefined;
 }
 
 /** `lines` between the tags `tag`; nothing where there are none. */
@@ -46,7 +48,7 @@ export function promptText(parts: PromptTextParts): string {
     ...(profile === undefined || profile.inUse
       ? []
       : [
-          `First call ${USE_PROFILE} with the profile in <profile>: it gives you the tools the goal needs.`,
+          `First call ${parts.switcher ?? USE_PROFILE} with the profile in <profile>: it gives you the tools the goal needs.`,
         ]),
     ...(guides.length === 0
       ? []

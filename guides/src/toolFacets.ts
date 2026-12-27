@@ -156,6 +156,8 @@ const GUIDE_TOOLS = new Set([
   'ReadGuide',
   'FindTool',
   'FindScript',
+  // Compact's: its guide actions and the switch (spec §7).
+  'HandlerHelp',
 ]);
 
 /** `name` without compact's `Handler` prefix. */

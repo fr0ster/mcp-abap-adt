@@ -192,9 +192,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     { tool: 'DiscardResource' },
     { tool: 'HandlerBatch' },
     { tool: 'HandlerSession' },
-    { tool: 'FindGuide' },
-    { tool: 'ReadGuide' },
-    { tool: 'FindTool' },
+    { tool: 'HandlerHelp' },
     { tool: 'FindScript' },
   ],
 };

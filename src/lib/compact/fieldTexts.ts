@@ -1359,6 +1359,37 @@ export const FIELD_TEXTS = {
     },
   },
 
+  HandlerHelp: {
+    pairs: {
+      find_tool:
+        "finds the tools this server serves by task, object or a few words of the task, with each tool's purpose and tool hint, and a script-only tool's call",
+      find_guide:
+        'finds the guidance for a multi-step task — tool hints, workarounds and ready library scripts this server offers — from words of the task',
+      read_guide:
+        "reads one guide page this server offers: a tool hint, a workaround, a library catalog, a script-only tool's schema or the user's own guide",
+      use_profile:
+        'switches the tools you are served to one named tool profile (a kind of work): the tools of that profile become available and the others of this server are hidden, within what the configuration allows, and answers the tools served now',
+    },
+    action: 'What to do',
+    action_words: {
+      find_tool:
+        'find_tool: find tools by task, object or words of the task (query: matched in a tool’s name, keywords, purpose, advice or modes, else in the tasks the tools are for)',
+      find_guide:
+        'find_guide: find guide pages by words of the task (query: every word must occur in a page’s URI or description, or an own guide’s name or description; case does not matter)',
+      read_guide: 'read_guide: read one guide page by its uri',
+      use_profile:
+        'use_profile: switch to the tool profile the user named; agree one with the user first when none is named',
+    },
+    task: 'What the tool does.',
+    object: 'What the tool works on.',
+    uri: 'The page to read: a uri find_guide answers.',
+    uri_facts: {
+      find_tool: 'Or a schema_uri find_tool answers.',
+    },
+    name: 'The tool profile to switch to.',
+    at_least_one: 'find_tool takes at least one of task, object, query',
+  },
+
   HandlerTest: {
     action: 'The check or test run',
     action_words: {

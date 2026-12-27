@@ -349,7 +349,12 @@ describe('the prompts of the user’s own work', () => {
           ([name, prompt]) => {
             const text = textOf(prompt);
             const profile = sectionOf(text, 'profile');
-            const asked = text.startsWith('First call UseProfile');
+            // Compact's switch is HandlerHelp's use_profile (spec §7).
+            const asked = text.startsWith(
+              family === 'core'
+                ? 'First call UseProfile'
+                : 'First call HandlerHelp use_profile',
+            );
             assert.equal(profile, asked ? 'tiny' : 'mine', name);
             return asked ? [name] : [];
           },

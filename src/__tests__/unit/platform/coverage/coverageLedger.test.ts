@@ -150,7 +150,9 @@ describe('the coverage ledger guard', () => {
     // profile tools (three fewer; their trace reads are HandlerRead's),
     // HandlerWrite in place of ten write tools (nine fewer) (2026-12-27):
     // fourteen fewer.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 348);
+    // HandlerHelp, compact's guide tools and switch (2026-12-25; core keeps
+    // FindGuide, ReadGuide and FindTool): one more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 349);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

@@ -195,8 +195,8 @@ export const ACTION_FACTS: ReadonlyMap<
     'HandlerHelp',
     group(
       all(['find_tool', 'find_guide', 'read_guide'], READ),
-      // Changes what the server serves next.
-      all(['use_profile'], WRITE),
+      // Changes what the server serves next, one switch at a time.
+      all(['use_profile'], ORDERED),
     ),
   ],
   ['HandlerBatch', group(all(['begin', 'end', 'answers'], READ_ORDERED))],

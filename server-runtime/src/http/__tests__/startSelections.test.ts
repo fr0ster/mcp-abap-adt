@@ -206,10 +206,21 @@ describe('what the providers serve from the start of a Streamable HTTP server', 
             (await http.rpc('prompts/list')).result,
             prompts.result,
           );
-          await http.rpc('tools/call', {
-            name: 'FindTool',
-            arguments: { query: 'class' },
-          });
+          // Compact's FindTool is HandlerHelp's find_tool (spec §7).
+          const found = await http.rpc(
+            'tools/call',
+            family === 'core'
+              ? { name: 'FindTool', arguments: { query: 'class' } }
+              : {
+                  name: 'HandlerHelp',
+                  arguments: { action: 'find_tool', query: 'class' },
+                },
+          );
+          assert.notEqual(
+            found.result?.isError,
+            true,
+            JSON.stringify(found.result),
+          );
         }
         assert.deepEqual(asked, ONCE);
       } finally {
@@ -231,9 +242,11 @@ describe('what the providers serve from the start of a Streamable HTTP server', 
         const { state_handle: handle } = JSON.parse(String(content[0].text));
         assert.equal(typeof handle, 'string');
         assert.deepEqual(asked, ONCE);
+        // Compact's switch is HandlerHelp's use_profile (spec §7).
         const switched = await http.rpc('tools/call', {
-          name: 'UseProfile',
+          name: family === 'core' ? 'UseProfile' : 'HandlerHelp',
           arguments: {
+            ...(family === 'core' ? {} : { action: 'use_profile' }),
             name: 'analysis',
             state_handle: handle,
           },

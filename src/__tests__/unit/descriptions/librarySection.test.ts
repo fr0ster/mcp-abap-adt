@@ -396,11 +396,16 @@ describe('the run tools of every binary list the served library scripts', () => 
       const unknown = await found(client, { query: 'RVDIREKT' });
       assert.deepEqual(unknown.scripts, []);
       assert.ok(says(unknown.note, NO_SCRIPT_HAS_WORDS), String(unknown.note));
-      const tools = await jsonOf(client, 'FindTool', { query: 'where used' });
+      // Compact's FindTool is HandlerHelp's find_tool (spec §7).
+      const findTool = (query: string) =>
+        toolSet === tinyToolSet
+          ? jsonOf(client, 'FindTool', { query })
+          : jsonOf(client, 'HandlerHelp', { action: 'find_tool', query });
+      const tools = await findTool('where used');
       const ready = memberOf(tools, 'scripts');
       assert.ok(Array.isArray(ready));
       assert.ok(ready.some((each) => memberOf(each, 'uri') === impact));
-      const none = await jsonOf(client, 'FindTool', { query: 'FORM_BODY' });
+      const none = await findTool('FORM_BODY');
       assert.equal(memberOf(none, 'scripts'), undefined);
     }
   });

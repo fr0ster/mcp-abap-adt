@@ -560,6 +560,9 @@ function useCasePrompt(
               ? undefined
               : statedProfile(kit.profiles, stated.profile),
           guides: stated.guides,
+          ...(kit.view.setKind === 'compact'
+            ? { switcher: 'HandlerHelp use_profile' }
+            : {}),
         }),
         steps: [],
         notes: [],

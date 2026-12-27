@@ -135,7 +135,10 @@ export function keyOf(tool: string, args: ToolArgs): CoverageKey {
         ? []
         : tool === 'HandlerSearch' ||
             tool === 'HandlerDebug' ||
-            tool === 'HandlerRun'
+            tool === 'HandlerRun' ||
+            // HandlerHelp routes by action; find_tool's `task` is FindTool's
+            // search facet, no key of its own.
+            tool === 'HandlerHelp'
           ? (['action'] as const)
           : declaredDimensions(tool);
   return keyFrom(tool, dimensions, (dimension) => {
@@ -281,6 +284,10 @@ const TABLES: Readonly<
   // address, not its key (as the profiler's run tool's target was).
   HandlerRun: (_variant, enums) =>
     (enums.get('action') ?? []).map((action) => `HandlerRun#${action}`),
+  // HandlerHelp routes by action; find_tool's task and object are its
+  // search facets, not keys.
+  HandlerHelp: (_variant, enums) =>
+    (enums.get('action') ?? []).map((action) => `HandlerHelp#${action}`),
   HandlerUpdate: (_variant, enums) => handlerUpdateKeys(enums),
   HandlerWrite: handlerWriteKeys,
   // HandlerTest routes by action; object_type is the syntax check's alone
@@ -388,6 +395,10 @@ export const SENDS_NOTHING: ReadonlySet<CoverageKey> = new Set([
   'ReadGuide',
   'FindTool',
   'FindScript',
+  // Compact's guide actions, the same (2026-12-25).
+  'HandlerHelp#find_tool',
+  'HandlerHelp#find_guide',
+  'HandlerHelp#read_guide',
 ]);
 
 /**

@@ -1007,9 +1007,10 @@ for (const [label, start] of [
           },
         }),
       );
+      // Compact's switch is HandlerHelp's use_profile (spec §7).
       assert.deepEqual(compact.tools.map((tool) => tool.name).sort(), [
+        'HandlerHelp',
         'HandlerRead',
-        'UseProfile',
       ]);
     });
 
@@ -1025,7 +1026,9 @@ for (const [label, start] of [
           'HandlerSession',
         ],
       ] as const) {
-        const names = new Set<string>(['UseProfile']);
+        // The switch beside every profile; compact's is HandlerHelp's, listed
+        // under full with its guide actions.
+        const names = new Set<string>(served === CORE ? ['UseProfile'] : []);
         for (const startOn of [stdioStart, httpStart]) {
           for (const argv of [['--set=rw'], ['--set=ro']]) {
             const whole = surface(
@@ -1306,17 +1309,23 @@ for (const [label, start] of [
         const allowed = surface(
           await start(served, [
             WHOLE,
-            '--allow-actions=GetClass,HandlerRead.CLASS,FindGuide',
+            '--allow-actions=GetClass,HandlerRead.CLASS,FindGuide,HandlerHelp.find_guide',
           ]),
         );
-        assert.deepEqual(allowed.tools.map((tool) => tool.name).sort(), [
-          'FindGuide',
-          served === CORE ? 'GetClass' : 'HandlerRead',
-        ]);
-        const other = served === CORE ? 'HandlerRead.CLASS' : 'GetClass';
+        // Compact's FindGuide is HandlerHelp's find_guide (spec §7).
+        assert.deepEqual(
+          allowed.tools.map((tool) => tool.name).sort(),
+          served === CORE
+            ? ['FindGuide', 'GetClass']
+            : ['HandlerHelp', 'HandlerRead'],
+        );
+        const other =
+          served === CORE
+            ? 'HandlerRead.CLASS, HandlerHelp.find_guide'
+            : 'GetClass, FindGuide';
         assert.ok(
           allowed.lines.some((line) =>
-            line.includes(`allow-actions 3 (matching nothing here: ${other})`),
+            line.includes(`allow-actions 4 (matching nothing here: ${other})`),
           ),
           allowed.lines.join('\n'),
         );
@@ -1578,7 +1587,11 @@ for (const [label, start] of [
         const yaml = profileExample(heading);
         const own = surface(await start(served, [], yaml));
         const names = own.tools.map((tool) => tool.name);
-        for (const name of [runTool, 'FindTool', 'ReadGuide', 'ReadResource']) {
+        for (const name of [
+          runTool,
+          ...(served === CORE ? ['FindTool', 'ReadGuide'] : ['HandlerHelp']),
+          'ReadResource',
+        ]) {
           assert.ok(names.includes(name), `${heading}: ${name}`);
         }
       }

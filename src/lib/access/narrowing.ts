@@ -11,6 +11,7 @@
  * (`../toolSearch/searchEntry.ts`): a hidden value's words leave.
  */
 
+import type * as z from 'zod';
 import {
   ACTIVATION_CODES,
   COMPACT_ACTIVATE,
@@ -40,6 +41,12 @@ import {
 } from '../compact/compactSchemas';
 import { DEBUG_ACTIONS } from '../compact/debug/actions';
 import { handlerDebugDefinition } from '../compact/debug/handleHandlerDebug';
+import {
+  HANDLER_HELP,
+  HELP_ACTIONS,
+  handlerHelpDefinition,
+  helpFacetsOf,
+} from '../compact/helpGroup';
 import {
   handlerReadDefinitionFor,
   READ_TYPE_PARTS,
@@ -175,7 +182,11 @@ interface NarrowingBase {
     actions?: readonly string[] | undefined,
     allowUnnamed?: boolean,
     allowsPair?: (first: string, second: string) => boolean,
-    original?: { readonly description: string },
+    original?: {
+      readonly description: string;
+      /** Its schema, where the narrowing reads what the start listed (HandlerHelp's facets). */
+      readonly inputSchema?: z.ZodObject;
+    },
   ): VariantToolDefinition;
   /**
    * Whether the registration `original` serves an action of `actions` (the
@@ -481,6 +492,35 @@ const NARROWING_LIST: readonly Narrowing[] = [
         keptOf(SCRIPT_ACTIONS, members),
         opensWithTag(original.description, 'read-only'),
       ).readOnlyHint === true,
+  },
+  // Its guide actions are what the providers offer at the start: a
+  // narrowing never gives one back, and keeps the facets of find_tool.
+  // use_profile is added after the filter, beside every profile
+  // (`withHelpSwitch`).
+  {
+    tool: HANDLER_HELP,
+    values: () => HELP_ACTIONS,
+    servedBy: (original) =>
+      original.members === undefined
+        ? undefined
+        : keptOf(HELP_ACTIONS, original.members),
+    definition: (
+      _variant,
+      values,
+      _codes,
+      _actions,
+      _unnamed,
+      _pair,
+      original,
+    ) => {
+      const { name: _name, ...definition } = handlerHelpDefinition(
+        keptOf(HELP_ACTIONS, values),
+        original?.inputSchema === undefined
+          ? undefined
+          : helpFacetsOf(original.inputSchema),
+      );
+      return definition;
+    },
   },
   fixed('HandlerFeed', FEED_ACTIONS, (values) =>
     handlerFeedDefinition(keptOf(FEED_ACTIONS, values)),

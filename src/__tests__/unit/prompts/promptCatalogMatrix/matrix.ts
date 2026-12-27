@@ -76,6 +76,7 @@ import {
   parseDeniedEntry,
   parseScriptOnlyEntry,
 } from '../../../../lib/access/deniedActions';
+import { servesPairOn } from '../../../../lib/access/narrowing';
 import { resetProcessLatchForTests } from '../../../../lib/activeTools';
 import { renderInstruction } from '../../../../lib/prompts/instruction';
 import { promptKitOf } from '../../../../lib/prompts/kit';
@@ -361,11 +362,13 @@ function hasArgument(tool: ViewTool, property: string): boolean {
 
 /** Whether `tool`'s schema lists `part` in the enum of `field` (`part`, or a link's `compactField`). */
 function offersPart(tool: ViewTool, part: string, field = 'part'): boolean {
-  const values = memberOf(
-    memberOf(memberOf(tool.inputSchema, 'properties'), field),
-    'enum',
+  const property = memberOf(memberOf(tool.inputSchema, 'properties'), field);
+  const values = memberOf(property, 'enum');
+  // A field left one value is written `const` (cloud's run target).
+  return (
+    (Array.isArray(values) && values.includes(part)) ||
+    memberOf(property, 'const') === part
   );
-  return Array.isArray(values) && values.includes(part);
 }
 
 /** Whether `view` is tiny's: either family under its model ceiling. */
@@ -386,8 +389,23 @@ function callable(
   value?: string,
 ): boolean {
   const tool = toolsOf(view, caller).get(name);
+  if (tool === undefined) return false;
+  if (value === undefined || offersValue(tool, value)) return true;
+  // A pair's grant (`HandlerWrite.update.CLASS`): the action and the type
+  // each offered, the pair served on the system and allowed to the caller.
+  const dot = value.indexOf('.');
+  if (dot === -1) return false;
+  const action = value.slice(0, dot);
+  const type = value.slice(dot + 1);
+  const kinds =
+    view.systemKind === undefined
+      ? (['onprem', 'cloud'] as const)
+      : ([view.systemKind === 'cloud' ? 'cloud' : 'onprem'] as const);
   return (
-    tool !== undefined && (value === undefined || offersValue(tool, value))
+    offersValue(tool, action) &&
+    offersValue(tool, type) &&
+    kinds.some((kind) => servesPairOn(name, kind, type, action)) &&
+    view.may(caller, name, `${type}.${action}`)
   );
 }
 
@@ -711,7 +729,16 @@ function linkedOf(full: ProviderView): {
       const space = text.indexOf(' ');
       const name = space < 0 ? text : text.slice(0, space);
       tools.add(name);
-      if (space >= 0) values.add(`${name}.${text.slice(space + 1).trim()}`);
+      if (space < 0) continue;
+      const rest = text.slice(space + 1).trim();
+      // A part on a type (`HandlerRead outline CLASS`) is granted type first
+      // (`HandlerRead.CLASS.outline`).
+      const second = rest.indexOf(' ');
+      values.add(
+        second < 0
+          ? `${name}.${rest}`
+          : `${name}.${rest.slice(second + 1).trim()}.${rest.slice(0, second)}`,
+      );
     }
   }
   return {
@@ -784,10 +811,14 @@ function goalServed(view: ProviderView, name: string): boolean {
     // A batch alone reaches no goal.
     if (call.beside === true) return false;
     const grant = grantOf(family, useCase, call);
+    // A needed entry names the tool, the grant, or a grant's first value
+    // (`HandlerWrite.update` for `HandlerWrite.update.CLASS`).
     if (
       needed !== undefined &&
-      !needed.includes(call.tool) &&
-      !needed.includes(grant)
+      !needed.some(
+        (each) =>
+          each === call.tool || each === grant || grant.startsWith(`${each}.`),
+      )
     ) {
       return false;
     }
@@ -806,7 +837,7 @@ function goalServed(view: ProviderView, name: string): boolean {
 const EXAMPLE_VALUES: Readonly<
   Record<string, readonly { readonly value: string; readonly word: string }[]>
 > = {
-  HandlerGet: [{ value: 'CLASS', word: 'class' }],
+  HandlerRead: [{ value: 'CLASS', word: 'class' }],
   // Compact's run of a script: `HandlerScript.run` in a profile's list.
   HandlerScript: [{ value: 'run', word: 'HandlerScript.run' }],
   HandlerSearch: [

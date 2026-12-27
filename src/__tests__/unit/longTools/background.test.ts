@@ -13,10 +13,10 @@
  *   result in the call, on a session of its own, logged off after the
  *   answer, and keeps nothing.
  *
- * `HandlerRead`'s run-reading parts (`UNIT_TEST` / `CDS_UNIT_TEST`,
- * `activation_status` / `activation_results`) are read in the call: a
- * `background` there is refused before anything is sent, and without one
- * the call runs on the instance's connection. `SearchSource` is on the list
+ * `HandlerTest`'s run reads (`unit_status` / `unit_result` / `cds_status` /
+ * `cds_result`) are read in the call: a `background` there is refused
+ * before anything is sent, and without one the call runs on the instance's
+ * connection. `SearchSource` is on the list
  * and leaves the instance's main flow free while it reads. No long tool
  * takes `timeout` any more.
  */
@@ -26,10 +26,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { runToolsOf } from '../../../lib/backgroundRuns/tools';
-import {
-  BACKGROUND_NOT_FOR_RUN_WORDS,
-  LONG_TOOLS,
-} from '../../../lib/longTools';
+import { LONG_TOOLS } from '../../../lib/longTools';
 import { isLogoff } from '../../helpers/adtStandIn';
 import { assertMatchObject } from '../../helpers/assertions';
 import {
@@ -261,34 +258,54 @@ describe('a strategy and a registry that carries no tool reading the runs', () =
   }
 });
 
-for (const [runArgs, path] of [
-  [{ object_type: 'UNIT_TEST', run_id: 'run-placeholder-1' }, '/abapunit/'],
-  [{ object_type: 'CDS_UNIT_TEST', run_id: 'run-placeholder-1' }, '/abapunit/'],
+/**
+ * The run-reading actions of a listed long tool (26.6.0): `HandlerTest`'s
+ * unit-test reads. Each is read in the call, on the instance's connection.
+ * (`HandlerWrite`'s activation reads are no long tool's: it lists no
+ * `background`.)
+ */
+const RUN_READS = [
   [
-    { part: 'activation_status', run_id: 'run-placeholder-1' },
-    '/activation/runs/run-placeholder-1',
+    'HandlerTest',
+    { action: 'unit_status', run_id: 'run-placeholder-1' },
+    '/abapunit/',
   ],
   [
-    { part: 'activation_results', run_id: 'run-placeholder-1' },
-    '/activation/results/run-placeholder-1',
+    'HandlerTest',
+    { action: 'unit_result', run_id: 'run-placeholder-1' },
+    '/abapunit/',
   ],
-] satisfies [Record<string, string>, string][]) {
-  describe(format("HandlerRead's run part %o", runArgs), () => {
-    it('background with a run-reading part is refused before anything is sent', async () => {
-      const stand = await longStand('HandlerRead', {
+  [
+    'HandlerTest',
+    { action: 'cds_status', run_id: 'run-placeholder-1' },
+    '/abapunit/',
+  ],
+  [
+    'HandlerTest',
+    { action: 'cds_result', run_id: 'run-placeholder-1' },
+    '/abapunit/',
+  ],
+] satisfies [string, Record<string, string>, string][];
+
+for (const [tool, runArgs, path] of RUN_READS) {
+  describe(format("%s's run read %o", tool, runArgs), () => {
+    it('background with a run-reading action is refused by the contract before anything is sent', async () => {
+      const stand = await longStand(tool, {
         backgroundRuns: new InMemoryBackgroundRuns(),
       });
       try {
         for (const background of [true, false]) {
-          const answer = await stand.call('HandlerRead', {
+          const answer = await stand.call(tool, {
             ...runArgs,
             background,
           });
           assert.equal(answer.isError, true);
           assert.ok(
+            // The contract refuses it by action, before anything is sent.
             (answer.content?.[0]?.text ?? '').includes(
-              BACKGROUND_NOT_FOR_RUN_WORDS,
+              `background is not an argument of action ${runArgs.action}`,
             ),
+            answer.content?.[0]?.text,
           );
         }
         assert.deepStrictEqual(
@@ -301,12 +318,12 @@ for (const [runArgs, path] of [
       }
     });
 
-    it("a run-reading part answers in the call, on the instance's connection", async () => {
-      const stand = await longStand('HandlerRead', {
+    it("a run-reading action answers in the call, on the instance's connection", async () => {
+      const stand = await longStand(tool, {
         backgroundRuns: new InMemoryBackgroundRuns(),
       });
       try {
-        const answer = await stand.call('HandlerRead', runArgs);
+        const answer = await stand.call(tool, runArgs);
         assert.equal(payloadOf(answer).run_handle, undefined);
         const reads = stand.standIn.requests.filter((r) =>
           r.url.includes(path),

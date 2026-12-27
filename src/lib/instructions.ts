@@ -58,11 +58,17 @@ function togetherLine(
 }
 
 /** The line that names the tool profile the server starts with, and what it is for. */
-function profileLines({ profile, profileSwitch }: InstructionScope): string[] {
+function profileLines(
+  setKind: ProviderSetKind,
+  { profile, profileSwitch }: InstructionScope,
+): string[] {
   if (profile === undefined) return [];
+  // Compact's switch is HandlerHelp's use_profile (spec §7).
+  const switcher =
+    setKind === 'compact' ? 'HandlerHelp use_profile' : USE_PROFILE;
   const { name, purpose } = profile;
   return [
-    `The server starts with the tool profile "${name}"${purpose === undefined ? '.' : `. ${purpose}`}${profileSwitch === true ? ` ${USE_PROFILE} switches the tools to another kind of work, and its answer names the profile that holds from then on.` : ''}`,
+    `The server starts with the tool profile "${name}"${purpose === undefined ? '.' : `. ${purpose}`}${profileSwitch === true ? ` ${switcher} switches the tools to another kind of work, and its answer names the profile that holds from then on.` : ''}`,
   ];
 }
 
@@ -103,7 +109,7 @@ export function instructionsFor(
   return [
     openingLine(setKind, scope),
     togetherLine(setKind, scope),
-    ...profileLines(scope),
+    ...profileLines(setKind, scope),
     ...providers.flatMap(
       (provider) => provider.instructionLines?.(setKind, scope) ?? [],
     ),

@@ -124,6 +124,20 @@ interface Names {
  * one, HandlerWrite (2026-12-25). The record keeps the old code's names; the
  * comparison reads each as the tool that does its work now.
  */
+/** Compact's guide tools and its switch, now `HandlerHelp`'s actions (spec §7, T12). */
+const COMPACT_HELP_FORMER = [
+  'FindGuide',
+  'ReadGuide',
+  'FindTool',
+  'UseProfile',
+];
+
+/** A former tool of `kind` by its name now. */
+const nameNow = (kind: string, name: string): string =>
+  kind.startsWith('compact') && COMPACT_HELP_FORMER.includes(name)
+    ? 'HandlerHelp'
+    : (RENAMED.get(name) ?? name);
+
 const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerGet', 'HandlerRead'],
   ['HandlerGetPartial', 'HandlerRead'],
@@ -439,7 +453,14 @@ function instructionsNow(kind: string, text: string): string {
     }
     return kind.startsWith('compact')
       ? changed[1].map((now) =>
-          now.replaceAll('RunScript', 'HandlerScript run'),
+          now
+            .replaceAll('RunScript', 'HandlerScript run')
+            // Compact's guide tools are HandlerHelp's actions (spec §7).
+            .replace('ask FindGuide', 'ask HandlerHelp find_guide')
+            .replace(
+              'by action, object or words of the task with FindTool',
+              'by task, object or words of the task with HandlerHelp find_tool',
+            ),
         )
       : [...changed[1]];
   });
@@ -469,7 +490,7 @@ function former(kind: string, transport: Transport, system: System): Names {
     return joined(
       names
         .filter((name) => !REMOVED_TOOLS.has(name))
-        .map((name) => RENAMED.get(name) ?? name),
+        .map((name) => nameNow(kind, name)),
       [
         ...(names.includes('HandlerSystem') ? ADDED_READS : []),
         ...(names.includes('GetInclude') ? ADDED_CORE_READS : []),
@@ -825,15 +846,12 @@ describe('each pair against the binary it replaces', () => {
             tiny.tools,
             [
               'DiscardResource',
-              'FindGuide',
               'FindScript',
-              'FindTool',
+              'HandlerHelp',
               'HandlerScript',
               ...(transport === 'http' ? ['HandlerSession'] : []),
               'ListResources',
-              'ReadGuide',
               'ReadResource',
-              'UseProfile',
               'WriteResource',
               'WriteScript',
             ].sort(),
@@ -916,10 +934,12 @@ describe('the deny list of the migration guide gives the former -ro', () => {
 
 /** The profiles `UseProfile` takes that are fixed at the start. */
 async function offered(client: Client): Promise<readonly string[]> {
-  const tool = (await client.listTools()).tools.find(
-    (each) => each.name === 'UseProfile',
-  );
-  assert.ok(tool !== undefined, 'UseProfile is not listed');
+  // Compact's switch is HandlerHelp's use_profile (spec §7).
+  const tools = (await client.listTools()).tools;
+  const tool =
+    tools.find((each) => each.name === 'UseProfile') ??
+    tools.find((each) => each.name === 'HandlerHelp');
+  assert.ok(tool !== undefined, 'neither UseProfile nor HandlerHelp is listed');
   return fixedProfiles(tool.description);
 }
 
@@ -1346,6 +1366,13 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
             // 26.6.0): a list naming HandlerRead closes it.
             'HandlerSearch',
           ];
+    // Compact's guide tools and switch are HandlerHelp's actions (spec §7).
+    const [findGuide, findTool, switcher] =
+      family === 'core'
+        ? ['FindGuide', 'FindTool', 'UseProfile']
+        : ['HandlerHelp.find_guide', 'HandlerHelp.find_tool', 'HandlerHelp'];
+    const switchArgs = (args: Record<string, unknown>) =>
+      family === 'core' ? args : { action: 'use_profile', ...args };
     /** Lists; the fixed tools they name and would close, or every one. */
     const LISTS: ReadonlyArray<
       readonly [readonly string[], readonly string[] | 'every one']
@@ -1356,16 +1383,16 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       [['--deny-actions=*'], 'every one'],
       [['--deny-actions=*', `--allow-actions=${read}`], 'every one'],
       [
-        [`--deny-actions=${run},WriteResource,FindGuide`],
-        joined(['FindGuide', run, runs, 'WriteResource']),
+        [`--deny-actions=${run},WriteResource,${findGuide}`],
+        joined([findGuide, run, runs, 'WriteResource']),
       ],
       [
         [`--deny-actions=${run}*,Write*`],
         joined([run, runs, 'WriteResource', 'WriteScript']),
       ],
       [
-        [`--script-only-actions=ReadResource,FindTool,${read}`],
-        ['FindTool', 'ReadResource'],
+        [`--script-only-actions=ReadResource,${findTool},${read}`],
+        [findTool, 'ReadResource'],
       ],
       [[`--deny-actions=${read}`], []],
     ];
@@ -1407,7 +1434,13 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
             // A script: the set and the lists, never the profile.
             assert.deepEqual(tiny.scriptTools, full.scriptTools, label);
             const names =
-              named === 'every one' ? without(fixed, ['UseProfile']) : named;
+              named === 'every one'
+                ? // Core's switch is no entry's; compact's HandlerHelp is,
+                  // by its guide actions.
+                  family === 'core'
+                  ? without(fixed, [switcher])
+                  : fixed
+                : named;
             const line = keptLine(started);
             if (names.length === 0) assert.equal(line, undefined, label);
             else {
@@ -1446,20 +1479,21 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
               ...offers.filter((each) => each !== 'tiny'),
               'tiny',
             ]) {
-              const answer = await callOf(client, 'UseProfile', {
-                name,
-                ...opened,
-              });
+              const answer = await callOf(
+                client,
+                switcher,
+                switchArgs({ name, ...opened }),
+              );
               assert.equal(answer.isError, false, answer.text);
               const { tools } = z
                 .object({ tools: z.array(z.string()) })
                 .parse(JSON.parse(answer.text));
-              assert.ok(tools.includes('UseProfile'), `${label}: ${name}`);
+              assert.ok(tools.includes(switcher), `${label}: ${name}`);
               if (name === 'tiny') {
                 assert.deepEqual([...tools].sort(), fixed, label);
               } else {
                 assert.deepEqual(
-                  without(tools, [...full.tools, 'UseProfile']),
+                  without(tools, [...full.tools, switcher]),
                   [],
                   `${label}: ${name} follows the lists`,
                 );
@@ -1673,13 +1707,23 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
     for (const transport of TRANSPORTS) {
       for (const family of ['core', 'compact'] as const) {
         for (const profile of ['tiny', 'support']) {
-          for (const [list, entry, switches] of [
-            ['deny-actions', 'UseProfile', false],
-            ['deny-actions', 'Use*', false],
-            ['script-only-actions', 'UseProfile', false],
-            ['script-only-actions', 'Use*', false],
-            ['allow-actions', 'UseProfile', true],
-          ] as const) {
+          // Compact's switch is HandlerHelp's use_profile (spec §7).
+          const entries =
+            family === 'core'
+              ? ([
+                  ['deny-actions', 'UseProfile', false],
+                  ['deny-actions', 'Use*', false],
+                  ['script-only-actions', 'UseProfile', false],
+                  ['script-only-actions', 'Use*', false],
+                  ['allow-actions', 'UseProfile', true],
+                ] as const)
+              : ([
+                  ['deny-actions', 'HandlerHelp.use_profile', false],
+                  ['deny-actions', 'HandlerHelp', false],
+                  ['script-only-actions', 'HandlerHelp.use_profile', false],
+                  ['allow-actions', 'HandlerHelp.use_profile', true],
+                ] as const);
+          for (const [list, entry, switches] of entries) {
             const where = `${family} ${transport} ${profile} ${list} ${entry}`;
             const started = await start(transport, FAMILIES[family], [
               '--system-type=onprem',
@@ -1690,7 +1734,14 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
             try {
               const { tools } = await served(started).listTools();
               assert.equal(
-                tools.some((tool) => tool.name === 'UseProfile'),
+                tools.some((tool) =>
+                  family === 'core'
+                    ? tool.name === 'UseProfile'
+                    : tool.name === 'HandlerHelp' &&
+                      JSON.stringify(tool.inputSchema).includes(
+                        '"use_profile"',
+                      ),
+                ),
                 switches,
                 where,
               );
@@ -1765,6 +1816,16 @@ describe('FindTool names what the set and the profile serve now', () => {
       family === 'core'
         ? ['GetSourcePart', 'GetSourcePart']
         : ['HandlerRead', 'FORM_BODY'];
+    // Compact's FindTool and UseProfile are HandlerHelp's find_tool and
+    // use_profile; FindTool's `action` is its `task` (spec §7, SC13).
+    const [finder, facet, switcher] =
+      family === 'core'
+        ? (['FindTool', 'action', 'UseProfile'] as const)
+        : (['HandlerHelp', 'task', 'HandlerHelp'] as const);
+    const findArgs = (args: Record<string, unknown>) =>
+      family === 'core' ? args : { action: 'find_tool', ...args };
+    const switchArgs = (args: Record<string, unknown>) =>
+      family === 'core' ? args : { action: 'use_profile', ...args };
     for (const transport of TRANSPORTS) {
       for (const set of ['ro', 'rw'] as const) {
         it(`${family}, ${transport}, ${set}: at the default profile and after each switch`, async () => {
@@ -1777,10 +1838,17 @@ describe('FindTool names what the set and the profile serve now', () => {
             const client = served(started);
             const { scriptTools } = await surfaceOf(client);
             const listed = (await client.listTools()).tools;
-            const find = listed.find((tool) => tool.name === 'FindTool');
+            const find = listed.find((tool) => tool.name === finder);
             assert.ok(find !== undefined);
             const actions =
-              Listed.parse(find.inputSchema).properties.action?.enum ?? [];
+              z
+                .object({
+                  properties: z.record(
+                    z.string(),
+                    z.object({ enum: z.array(z.string()).optional() }),
+                  ),
+                })
+                .parse(find.inputSchema).properties[facet]?.enum ?? [];
             assert.ok(actions.length > 3, actions.join());
             const handle =
               transport === 'stdio'
@@ -1807,13 +1875,14 @@ describe('FindTool names what the set and the profile serve now', () => {
             ) => {
               const found = new Map<string, z.infer<typeof Card>>();
               for (const args of [
-                ...actions.map((action) => ({ action })),
+                ...actions.map((action) => ({ [facet]: action })),
                 ...QUERIES.map((each) => ({ query: each })),
               ]) {
-                const answer = await callOf(client, 'FindTool', {
-                  ...args,
-                  ...handle,
-                });
+                const answer = await callOf(
+                  client,
+                  finder,
+                  findArgs({ ...args, ...handle }),
+                );
                 assert.equal(answer.isError, false, answer.text);
                 const { matches } = z
                   .object({ matches: z.array(Card) })
@@ -1851,10 +1920,11 @@ describe('FindTool names what the set and the profile serve now', () => {
               return found;
             };
             const one = async () => {
-              const answer = await callOf(client, 'FindTool', {
-                query,
-                ...handle,
-              });
+              const answer = await callOf(
+                client,
+                finder,
+                findArgs({ query, ...handle }),
+              );
               return z
                 .object({ matches: z.array(Card) })
                 .parse(JSON.parse(answer.text))
@@ -1866,10 +1936,11 @@ describe('FindTool names what the set and the profile serve now', () => {
             assert.ok(cards.size > first.size, `${cards.size} found`);
             assert.ok((await one())?.call !== undefined);
             for (const name of ['analysis', 'support', 'tiny']) {
-              const answer = await callOf(client, 'UseProfile', {
-                name,
-                ...handle,
-              });
+              const answer = await callOf(
+                client,
+                switcher,
+                switchArgs({ name, ...handle }),
+              );
               assert.equal(answer.isError, false, answer.text);
               const { tools } = z
                 .object({ tools: z.array(z.string()) })
@@ -1896,7 +1967,11 @@ describe('FindTool names what the set and the profile serve now', () => {
             const client = served(started);
             const model = (await client.listTools()).tools.map((t) => t.name);
             for (const each of QUERIES) {
-              const answer = await callOf(client, 'FindTool', { query: each });
+              const answer = await callOf(
+                client,
+                finder,
+                findArgs({ query: each }),
+              );
               const { matches } = z
                 .object({ matches: z.array(Card) })
                 .parse(JSON.parse(answer.text));
@@ -1988,6 +2063,10 @@ describe('ro bounds the model, its scripts and its background runs', {
   for (const family of ['core', 'compact'] as const) {
     const { sets, run, runs } = SETS[family];
     const writes = writesOf(family);
+    // Compact's switch is HandlerHelp's use_profile (spec §7).
+    const switcher = family === 'core' ? 'UseProfile' : 'HandlerHelp';
+    const switchArgs = (name: string) =>
+      family === 'core' ? { name } : { action: 'use_profile', name };
     /** Every tool of `rw` alone, each with the arguments of a change, a background one too. */
     const tries: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
       ...writes.map((name): readonly [string, Record<string, unknown>] => [
@@ -2001,7 +2080,7 @@ describe('ro bounds the model, its scripts and its background runs', {
           background: true,
         },
       ]),
-      ['UseProfile', { name: 'full' }],
+      [switcher, switchArgs('full')],
       // Compact's HandlerAbapGit is served under ro with its reads alone
       // (2026-12-26), and so is HandlerWrite (2026-12-25): their writes are
       // tried by action.
@@ -2067,7 +2146,7 @@ describe('ro bounds the model, its scripts and its background runs', {
         label,
       );
       for (const [name, args] of tries) {
-        if (name === 'UseProfile' && !names.includes(name)) continue;
+        if (name === switcher && !names.includes(name)) continue;
         assert.equal(
           (await callOf(client, name, args)).isError,
           true,
@@ -2150,12 +2229,12 @@ return JSON.parse(answer.content[0].text)${resultRead};`),
       try {
         const client = served(started);
         for (const name of [...(await offered(client)), 'tiny']) {
-          const answer = await callOf(client, 'UseProfile', { name });
+          const answer = await callOf(client, switcher, switchArgs(name));
           assert.equal(answer.isError, false, answer.text);
           await holds(client, `switched to ${name}`);
         }
         for (const name of ['full', 'rw']) {
-          const answer = await callOf(client, 'UseProfile', { name });
+          const answer = await callOf(client, switcher, switchArgs(name));
           assert.equal(answer.isError, true, name);
         }
       } finally {
@@ -2224,7 +2303,7 @@ return JSON.parse(answer.content[0].text)${resultRead};`),
       ]);
       try {
         const client = served(started);
-        await callOf(client, 'UseProfile', { name: 'support' });
+        await callOf(client, switcher, switchArgs('support'));
         const surfaced = await surfaceOf(client);
         assert.deepEqual(
           without(writes, surfaced.scriptTools).filter((name) =>

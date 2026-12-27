@@ -6,7 +6,8 @@
  * adds, the background-run and script-run tools where the set serves them,
  * and each tool as `listedTool` lists it on that system type — under a tiny
  * set's model ceiling, only the ceiling's tools, as its launcher serves them.
- * Last, the guide tools (FindGuide, ReadGuide, FindTool) of the resource
+ * Last, the guide tools (FindGuide, ReadGuide, FindTool; compact's
+ * HandlerHelp) of the resource
  * providers every launcher registers (`launcherResourceProviders`), built
  * as a server builds them: from the providers' guide pages and tool cards
  * in the view of the tools listed before them.
@@ -23,6 +24,7 @@
 
 import { launcherResourceProviders } from '../../../server-runtime/src/resourceProviders';
 import { isBackgroundRunTool } from '../../lib/backgroundRuns/tools';
+import { compactGuideToolsGroup } from '../../lib/compact/helpTools';
 import { servedScriptActions } from '../../lib/compact/scriptRuns/group';
 import { HANDLER_SCRIPT } from '../../lib/compact/scriptRuns/handleHandlerScript';
 import type { ToolDefinition } from '../../lib/handlers/interfaces';
@@ -116,7 +118,7 @@ export function registryListing(): readonly RegistryTool[] {
         systemKind: statedSystemKind(systemType),
         codeRuns: statedCodeRuns(systemType),
       });
-      const guides = guideToolsGroup(context, {
+      const guideFacts = {
         pages: providers.flatMap((each) => each.guidePages?.(view) ?? []),
         cards: providers.flatMap((each) => each.toolCards?.(view) ?? []),
         scripts: providers.flatMap(
@@ -125,7 +127,13 @@ export function registryListing(): readonly RegistryTool[] {
         view,
         // The binaries keep own guides and scripts.
         own: { guides: true, scripts: true },
-      });
+      };
+      // Compact's guide tools are HandlerHelp (its switch added beside
+      // every profile but full) and FindScript (spec §7).
+      const guides =
+        view.setKind === 'compact'
+          ? compactGuideToolsGroup(context, guideFacts, undefined)
+          : guideToolsGroup(context, guideFacts);
       for (const { toolDefinition } of guides?.getHandlers() ?? []) {
         const name = toolDefinition.name;
         if (ceiling !== undefined && !ceiling.has(name)) continue;

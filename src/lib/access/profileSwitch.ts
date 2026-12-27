@@ -27,6 +27,50 @@ import type { ToolAccess } from './toolAccess.js';
 export { USE_PROFILE } from '../config/profiles.js';
 
 /**
+ * How the words of a switch name its tools: core's `UseProfile` and
+ * `FindTool`, or compact's `HandlerHelp` actions (spec §7), which the
+ * same words name in its own way.
+ */
+export interface SwitchNames {
+  /** The switch as a call names it: `UseProfile`, `HandlerHelp use_profile`. */
+  readonly call: string;
+  /** The switch as a tool names it: `the UseProfile tool`. */
+  readonly tool: string;
+  /** The tool finder, which follows the switch: `FindTool`. */
+  readonly find: string;
+}
+
+/**
+ * Whether a `tools/call` of `name` with `args` (from the wire) is a switch
+ * of the tool profile: core's `UseProfile`, or compact's `HandlerHelp`
+ * with action `use_profile`.
+ */
+export function isProfileSwitchCall(name: unknown, args: unknown): boolean {
+  if (name === USE_PROFILE) return true;
+  return (
+    name === 'HandlerHelp' &&
+    typeof args === 'object' &&
+    args !== null &&
+    'action' in args &&
+    args.action === 'use_profile'
+  );
+}
+
+/** Core's names: `UseProfile` and `FindTool`. */
+export const CORE_SWITCH_NAMES: SwitchNames = {
+  call: USE_PROFILE,
+  tool: `the ${USE_PROFILE} tool`,
+  find: 'FindTool',
+};
+
+/** Compact's names: `HandlerHelp`'s `use_profile` and `find_tool`. */
+export const COMPACT_SWITCH_NAMES: SwitchNames = {
+  call: 'HandlerHelp use_profile',
+  tool: 'HandlerHelp (action use_profile)',
+  find: 'HandlerHelp find_tool',
+};
+
+/**
  * One profile a switch may serve: what the start's registry would hold had
  * the launch been started with it — its model groups, the filter of the
  * groups the server adds beside them (background and script runs,
@@ -114,6 +158,13 @@ export const CHOOSE_PROFILE = 'choose-profile';
 export const CHOOSE_PROFILE_DESCRIPTION =
   'Choose a tool profile with the user — by the kind of work, or from the task already discussed — then switch to it with UseProfile.';
 
+/** The `choose-profile` prompt's description with the switch named by `names`. */
+export function chooseProfileDescription(names: SwitchNames): string {
+  return names === CORE_SWITCH_NAMES
+    ? CHOOSE_PROFILE_DESCRIPTION
+    : `Choose a tool profile with the user — by the kind of work, or from the task already discussed — then switch to it with ${names.call}.`;
+}
+
 /** The group a profile is listed under: a shipped one by the work, the configuration's own and the stored ones each together, whatever the name says. */
 function groupOf({ name, origin }: OfferedProfile): string {
   if (origin === 'stored') return 'kept as resources';
@@ -135,6 +186,7 @@ export function chooseProfileText(
   initial: string | undefined,
   routes: SwitchRoutes,
 ): string {
+  const { call, tool } = routes.names ?? CORE_SWITCH_NAMES;
   const groups = new Map<string, string[]>();
   for (const profile of profiles) {
     const { name, purpose } = profile;
@@ -151,15 +203,15 @@ export function chooseProfileText(
     ...lines,
   ]);
   return [
-    `The tool profiles this server can switch your tools to with the UseProfile tool — the only names it takes${initial === undefined ? '' : `; served at the start: \`${initial}\``} —, by group:`,
+    `The tool profiles this server can switch your tools to with ${tool} — the only names it takes${initial === undefined ? '' : `; served at the start: \`${initial}\``} —, by group:`,
     ...listed,
     '',
     'Choose one with the user, working from this conversation:',
     '- If the user has not yet said what they want to do: ask which of these fits their work, each profile with its line.',
     "- If the user's task is already in the conversation: offer the one or two profiles that fit it best, each with one line on why.",
     '- Every offer ends with one more choice: "something else — describe it, or let\'s discuss", since your guess may be wrong. When the user describes something else, propose again from the list above.',
-    '- Then stop and wait for the answer. Call UseProfile only after the user has chosen a profile, never before; then carry on with the task with the tools it gives you.',
-    `- UseProfile answers the tools served now. ${notReloadedWords(undefined, routes)}`,
+    `- Then stop and wait for the answer. Call ${call} only after the user has chosen a profile, never before; then carry on with the task with the tools it gives you.`,
+    `- ${call} answers the tools served now. ${notReloadedWords(undefined, routes)}`,
   ].join('\n');
 }
 
@@ -180,6 +232,23 @@ export function useProfileDescription(
 ): string {
   return [
     "Switch the tools you are served to one named tool profile (a kind of work): the tools of that profile become available and the others of this server are hidden, within what this server's configuration allows. Answers the tools served now.",
+    ...useProfileNotes(names, prompt, longSession, stored),
+  ].join(' ');
+}
+
+/**
+ * What a switch's description says beside what it does: on Streamable
+ * HTTP that the client's own list stays the start's, the profile the user
+ * named first, and the profiles it takes ({@link useProfileDescription});
+ * compact's `HandlerHelp` says them where it serves `use_profile`.
+ */
+export function useProfileNotes(
+  names: readonly string[],
+  prompt: boolean,
+  longSession: boolean,
+  stored: boolean,
+): readonly string[] {
+  return [
     ...(longSession
       ? [
           "On Streamable HTTP the switch belongs to a long session and your client's own tool list stays as it was at the start; the answer says how to reach the switched tools.",
@@ -197,7 +266,7 @@ export function useProfileDescription(
           'A tool profile kept as a resource (kind profile) is taken by its name too; a name that is none is answered with the names there are.',
         ]
       : []),
-  ].join(' ');
+  ];
 }
 
 /** The `name` argument's description. */
@@ -219,6 +288,8 @@ export interface SwitchRoutes {
    * `x-mcp-state-handle` on its `tools/list` or its listen (owner, round 4).
    */
   readonly longSession: boolean;
+  /** How the words name the switch and the finder; absent: core's ({@link CORE_SWITCH_NAMES}). */
+  readonly names?: SwitchNames | undefined;
 }
 
 /**
@@ -234,6 +305,7 @@ export function notReloadedWords(
 ): string {
   const option =
     profile === undefined ? '--profile <name>' : `--profile ${profile}`;
+  const { find } = routes.names ?? CORE_SWITCH_NAMES;
   if (routes.longSession) return longSessionWords(option, routes);
   const remedy =
     routes.runTool === undefined
@@ -242,7 +314,7 @@ export function notReloadedWords(
   return [
     `If these tools are not among your tools, your client did not reload its tool list: ${remedy}.`,
     ...(routes.findTool
-      ? ['FindTool follows the switch: use it to see the tools served now.']
+      ? [`${find} follows the switch: use it to see the tools served now.`]
       : []),
   ].join(' ');
 }
@@ -256,6 +328,7 @@ export function notReloadedWords(
  * is given at the start.
  */
 function longSessionWords(option: string, routes: SwitchRoutes): string {
+  const { find } = routes.names ?? CORE_SWITCH_NAMES;
   const script =
     routes.runTool === undefined
       ? ''
@@ -264,7 +337,7 @@ function longSessionWords(option: string, routes: SwitchRoutes): string {
     `On Streamable HTTP your client's own tool list stays as it was at the start: the switched tools are reached by calls that carry this long session's state_handle — ${script}by a client that calls tools by name with the state_handle argument (some clients do; others call only what their own list shows). For a client of the second kind, start the server with ${option}.`,
     ...(routes.findTool
       ? [
-          'FindTool, called with this state_handle, follows the switch: use it to see the tools served now.',
+          `${find}, called with this state_handle, follows the switch: use it to see the tools served now.`,
         ]
       : []),
   ].join(' ');
@@ -327,14 +400,17 @@ export type LongSessionOpener = 'SessionOpen' | 'HandlerSession' | undefined;
  * switch lives with the long session, by its `state_handle`; the opening
  * tool named only where the set serves it (`opener`).
  */
-export function switchNeedsLongSessionWords(opener: LongSessionOpener): string {
+export function switchNeedsLongSessionWords(
+  opener: LongSessionOpener,
+  names: SwitchNames = CORE_SWITCH_NAMES,
+): string {
   const how =
     opener === 'SessionOpen'
       ? ' (SessionOpen)'
       : opener === 'HandlerSession'
         ? ' (HandlerSession with action open)'
         : '';
-  return `a tool profile switch on Streamable HTTP lives in a long session: open one first${how} and pass its state_handle with UseProfile and with every later request`;
+  return `a tool profile switch on Streamable HTTP lives in a long session: open one first${how} and pass its state_handle with ${names.call} and with every later request`;
 }
 
 /**
@@ -354,6 +430,13 @@ export function switchNotUndoneWords(name: string): string {
 /** The words of a switch called while another one of the same server instance runs. */
 export const SWITCH_RUNNING_WORDS =
   'another switch of the tool profile is running; nothing was changed: call UseProfile again after that one has answered';
+
+/** {@link SWITCH_RUNNING_WORDS} with the switch named by `names`. */
+export function switchRunningWords(names: SwitchNames): string {
+  return names === CORE_SWITCH_NAMES
+    ? SWITCH_RUNNING_WORDS
+    : `another switch of the tool profile is running; nothing was changed: call ${names.call} again after that one has answered`;
+}
 
 /** The words of a switch that failed for a reason never stated, what is served now not known. */
 export const SWITCH_INTERNAL_ERROR_WORDS =

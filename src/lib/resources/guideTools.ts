@@ -150,6 +150,17 @@ function enumOf(
   return first === undefined ? undefined : z.enum([first, ...rest]);
 }
 
+/** What `cards` do and work on, each in first-seen order: the values FindTool's facets list. */
+export function cardFacets(cards: readonly ToolCard[]): {
+  readonly actions: readonly string[];
+  readonly objects: readonly string[];
+} {
+  return {
+    actions: distinct(cards, (card) => card.actions),
+    objects: distinct(cards, (card) => card.objects),
+  };
+}
+
 function port(context: HandlerContext) {
   if (context.resources === undefined) {
     throw new ServerRefusal('resource_store_unavailable');
@@ -294,7 +305,10 @@ async function unlessUnread<T>(ask: () => Promise<T>): Promise<T | undefined> {
  * FindGuide over `pages`, and over the own guides where `own`. A store that
  * cannot be read takes nothing from the pages: the answer's `note` says so.
  */
-function findGuide(pages: readonly GuidePage[], own: boolean): HandlerEntry {
+export function findGuide(
+  pages: readonly GuidePage[],
+  own: boolean,
+): HandlerEntry {
   const queryWords = [
     `Words from the task, each matched in a page’s URI or description${own ? ', or in the name or description of an own guide' : ''}; every word must occur, case does not matter.`,
     'Examples: "impact", "class", "job log", "dump".',
@@ -377,7 +391,9 @@ function findGuide(pages: readonly GuidePage[], own: boolean): HandlerEntry {
  * text: an own guide is read as soon as it is kept, and one that names
  * nothing is answered in words.
  */
-function readGuide(pages: readonly GuidePage[]): HandlerEntry | undefined {
+export function readGuide(
+  pages: readonly GuidePage[],
+): HandlerEntry | undefined {
   if (pages.every((page) => page.kind === 'tool')) return undefined;
   const toolPages = pages.some((page) => page.kind === 'tool');
   return defineTool(
@@ -449,7 +465,7 @@ function routeOf(card: ToolCard, action?: string, query?: string) {
 }
 
 /** FindTool over `cards`. */
-function findTool(
+export function findTool(
   cards: readonly ToolCard[],
   scripts: readonly LibraryScriptInterface[],
 ): HandlerEntry | undefined {

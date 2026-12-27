@@ -7,11 +7,8 @@
   "WriteScript",
   "ListResources",
   "DiscardResource",
-  "FindGuide",
-  "ReadGuide",
-  "FindTool",
-  "FindScript",
-  "UseProfile"
+  "HandlerHelp",
+  "FindScript"
  ],
  "digests": {
   "HandlerScript": {
@@ -49,30 +46,15 @@
    "inputSchema": "5caa61303705698a1588edf9534f6c1cb1c668eb915712630d5e7b482986a4a6",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
-  "FindGuide": {
-   "description": "2f04ff3749556a6ea19f9385a9a86f24fc56bb51f668f6d0ef9cf2f143a76b66",
-   "inputSchema": "7e0cc8b10fbb812f52012d537b99d4ee158c136fcfca79a53df7ecfdf47f8e6d",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "ReadGuide": {
-   "description": "b181779b4f595af2b9471d74c5d8cf916130499f7ccf87501359e700c19e42ae",
-   "inputSchema": "a152eab3e39308c2c705d3b52e6bf0d53643122dbb4454ebfb67b606dd708906",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "FindTool": {
-   "description": "d7b1b1973bbaaef0ab641e0553a9f093a1083b030c2fc8241f97177407ec1802",
-   "inputSchema": "000a68b37efa164d15cbb4b93fbb52c0f317bc63acaf790449e80e2f77fa5f7a",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  "HandlerHelp": {
+   "description": "681b89ce9b51f7744c568aba61a8d9c74025f0bdbc4c06e073ecd29e7f3dec26",
+   "inputSchema": "14a7cd871e31323eeaf3b18fc43d4bcb8da80b5a1454cbcf153026b35a5855b9",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "FindScript": {
    "description": "ee4174249db122c9a5a5891926b9f52a86ca5035d3cad307477eee03327136fd",
    "inputSchema": "a1d3a5236d76a293b25e833acd8dd91297d7c589e1e0214bc2ee58901ca626d7",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "UseProfile": {
-   "description": "688d046e80aeffe23122ef32a234aad603df19b37249b1d4656f32c9814ce26a",
-   "inputSchema": "3af5c619fe839407ea153e08c9e66f2c7ea08c916f3fbc162744c302723416a3",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   }
  }
 }

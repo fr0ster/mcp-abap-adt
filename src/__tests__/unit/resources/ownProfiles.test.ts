@@ -395,12 +395,17 @@ describe('the rules a host gives none of', () => {
       entry('HandlerGetData'),
       entry('RunScript'),
       entry('HandlerScript', 'run'),
+      // Compact's switch is HandlerHelp's use_profile (spec §7): the old
+      // name names nothing there.
       entry('UseProfile'),
+      entry('HandlerHelp', 'use_profile'),
+      entry('HandlerHelp', 'find_tool'),
       entry('HandlerRead', 'KLASS'),
       entry('GetClass'),
     ];
     assert.deepEqual(compact.unmatched(list), [
       'RunScript',
+      'UseProfile',
       'HandlerRead.KLASS',
       'GetClass',
     ]);

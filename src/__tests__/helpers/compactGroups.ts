@@ -23,6 +23,11 @@ import {
   handlerDebugDefinition,
 } from '../../lib/compact/debug/handleHandlerDebug';
 import {
+  HELP_CONTRACT,
+  handlerHelpDefinition,
+  isHelpAction,
+} from '../../lib/compact/helpGroup';
+import {
   isProfileAction,
   PROFILE_CONTRACTS,
 } from '../../lib/compact/profileGroup';
@@ -184,6 +189,14 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
         onprem: PROFILE_CONTRACTS.onprem,
         cloud: PROFILE_CONTRACTS.cloud,
       },
+    },
+  ],
+  [
+    'HandlerHelp',
+    {
+      contract: HELP_CONTRACT,
+      schemaOf: (open) =>
+        handlerHelpDefinition(open.filter(isHelpAction), undefined).inputSchema,
     },
   ],
   [

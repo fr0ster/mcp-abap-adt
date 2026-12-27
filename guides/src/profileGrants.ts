@@ -17,12 +17,17 @@ export interface ProfileGrants {
 }
 
 // The launcher builds its set view before the guide provider adds these reads.
-const GUIDE_TOOLS: readonly string[] = [
-  'FindGuide',
-  'ReadGuide',
-  'FindTool',
-  'FindScript',
-];
+const GUIDE_TOOLS: Readonly<Record<'core' | 'compact', readonly string[]>> = {
+  core: ['FindGuide', 'ReadGuide', 'FindTool', 'FindScript'],
+  // HandlerHelp's guide actions; its use_profile is the switch's, beside
+  // every profile (spec §7).
+  compact: [
+    'HandlerHelp.find_tool',
+    'HandlerHelp.find_guide',
+    'HandlerHelp.read_guide',
+    'FindScript',
+  ],
+};
 const RESOURCE_READS: readonly string[] = ['ListResources', 'ReadResource'];
 const HOUSE_TOOLS: readonly string[] = [
   ...RESOURCE_READS,
@@ -63,7 +68,7 @@ const BACKGROUND_RESULT_TOOLS = {
  */
 export function heldBeside(family: 'core' | 'compact'): readonly string[] {
   return [
-    ...GUIDE_TOOLS,
+    ...GUIDE_TOOLS[family],
     ...HOUSE_TOOLS,
     ...SCRIPT_TOOLS[family],
     ...BACKGROUND_RESULT_TOOLS[family],
@@ -153,14 +158,15 @@ export function profileGrants(
   );
   if (
     sapTools.every(
-      (grant) => RESOURCE_READS.includes(grant) || GUIDE_TOOLS.includes(grant),
+      (grant) =>
+        RESOURCE_READS.includes(grant) || GUIDE_TOOLS[family].includes(grant),
     ) &&
     runTools.length === 0
   ) {
     return undefined;
   }
   const allow = new Set([
-    ...GUIDE_TOOLS,
+    ...GUIDE_TOOLS[family],
     ...HOUSE_TOOLS.filter((grant) => servesGrant(view, grant)),
     ...runTools,
     ...sapTools,

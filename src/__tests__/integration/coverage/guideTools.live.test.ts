@@ -11,11 +11,15 @@
  * - `FindTool` with `query: "where used"` finds a where-used tool;
  * - `FindScript` lists the ready scripts, the one for the uses among them.
  *
+ * - compact's `HandlerHelp`, through a compact server with the same
+ *   providers: `find_guide`, `read_guide` and `find_tool` the same.
+ *
  * None of them sends anything to SAP; nothing is created, changed or
  * deleted.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { compactToolSet } from '../../../../compact/src/launcher';
 import { launcherResourceProviders } from '../../../../server-runtime/src/resourceProviders';
 import { liveCall, liveSuite, throughServer } from '../helpers/live';
 import { member, payloadOf, succeeded } from './ownObjects';
@@ -76,6 +80,48 @@ liveSuite(['onprem', 'cloud'], 'The guide tools', () => {
         ),
         answer.text,
       );
+    });
+  });
+
+  describe('through a compact server with the launcher providers', () => {
+    throughServer({
+      resourceProviders: launcherResourceProviders({}),
+      toolSets: [compactToolSet],
+      toolSetKind: 'compact',
+    });
+
+    it('HandlerHelp find_guide finds the run-sequence workaround', async () => {
+      const answered = await liveCall('HandlerHelp', {
+        action: 'find_guide',
+        query: 'run sequence',
+      });
+      const answer = succeeded('HandlerHelp', answered);
+      const found = matchesOf(payloadOf(answer)).find(
+        (page) => member(page, 'uri') === RUN_SEQUENCE,
+      );
+      assert.equal(member(found, 'kind'), 'workaround', answer.text);
+    });
+
+    it('HandlerHelp read_guide reads the run-sequence workaround', async () => {
+      const answered = await liveCall('HandlerHelp', {
+        action: 'read_guide',
+        uri: RUN_SEQUENCE,
+      });
+      const answer = succeeded('HandlerHelp', answered);
+      const text = member(payloadOf(answer), 'text');
+      assert.ok(typeof text === 'string' && text.length > 0, answer.text);
+    });
+
+    it('HandlerHelp find_tool finds compact search by "where used"', async () => {
+      const answered = await liveCall('HandlerHelp', {
+        action: 'find_tool',
+        query: 'where used',
+      });
+      const answer = succeeded('HandlerHelp', answered);
+      const names = matchesOf(payloadOf(answer)).map((card) =>
+        String(member(card, 'name')),
+      );
+      assert.ok(names.includes('HandlerSearch'), names.join(', '));
     });
   });
 });

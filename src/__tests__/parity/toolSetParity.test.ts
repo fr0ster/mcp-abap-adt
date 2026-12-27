@@ -936,8 +936,10 @@ for (const transportName of [
         // HandlerTest, HandlerProfile, HandlerFeed, HandlerWrite,
         // HandlerTransport, HandlerAbapGit, HandlerDebug, HandlerScript,
         // HandlerSession, HandlerBatch; HandlerGetData is the thirteenth), the
-        // five resource tools and FindGuide, ReadGuide, FindTool, FindScript.
-        assert.equal(compact.tools.length, 12 + 5 + 4);
+        // five resource tools, HandlerHelp (FindGuide, ReadGuide and FindTool
+        // as its actions, 2026-12-25) and FindScript.
+        assert.equal(compact.tools.length, 12 + 5 + 2);
+        assert.ok(compact.tools.includes('HandlerHelp'));
         {
           const actual = compact.tools;
           for (const expected of [
@@ -950,7 +952,8 @@ for (const transportName of [
         }
         // compact-ro: the same but HandlerTransport, which writes alone;
         // HandlerTest, HandlerProfile and HandlerWrite with their reads.
-        assert.equal(compactRo.tools.length, 11 + 5 + 4);
+        assert.equal(compactRo.tools.length, 11 + 5 + 2);
+        assert.ok(compactRo.tools.includes('HandlerHelp'));
         assert.ok(compactRo.tools.includes('HandlerScript'));
         assert.ok(compactRo.tools.includes('HandlerRead'));
         assert.ok(compactRo.tools.includes('HandlerWrite'));

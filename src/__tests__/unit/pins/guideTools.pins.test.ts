@@ -1,6 +1,7 @@
 /**
  * The guide tools, pinned (spec §8, "Pinned"): `FindGuide`, `ReadGuide`
- * `FindTool` and `FindScript`, on each variant, through the server's dispatch
+ * `FindTool` and `FindScript`, and compact's `HandlerHelp` (`find_guide`,
+ * `read_guide`, `find_tool`), on each variant, through the server's dispatch
  * (`pinServer` given the resource providers every launcher registers,
  * `launcher-providers`: the guides and the script library). Each answers
  * from the providers through the resource port and sends nothing to SAP:
@@ -66,6 +67,12 @@ function foundWhereUsed(answer: McpResult): void {
   );
 }
 
+/** HandlerHelp find_tool with "where used": compact's search, by its where_used. */
+function foundCompactWhereUsed(answer: McpResult): void {
+  const card = matchesOf(answer).find((each) => each.name === 'HandlerSearch');
+  assert.deepEqual(card?.route, { field: 'action', value: 'where_used' });
+}
+
 /** FindScript with "where used": the script that builds the table of uses. */
 function foundImpact(answer: McpResult): void {
   const { scripts } = payloadOf(answer);
@@ -117,6 +124,33 @@ describe('onprem', () => {
       expected: 'none',
       ran: foundImpact,
     },
+    {
+      tool: 'HandlerHelp',
+      variant: 'onprem',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      args: { action: 'find_guide', query: 'run sequence' },
+      expected: 'none',
+      ran: foundRunSequence,
+    },
+    {
+      tool: 'HandlerHelp',
+      variant: 'onprem',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      args: { action: 'read_guide', uri: RUN_SEQUENCE },
+      expected: 'none',
+      ran: readRunSequence,
+    },
+    {
+      tool: 'HandlerHelp',
+      variant: 'onprem',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      args: { action: 'find_tool', query: 'where used' },
+      expected: 'none',
+      ran: foundCompactWhereUsed,
+    },
   ]);
 });
 
@@ -158,6 +192,33 @@ describe('cloud', () => {
       args: { query: 'where used' },
       expected: 'none',
       ran: foundImpact,
+    },
+    {
+      tool: 'HandlerHelp',
+      variant: 'cloud',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      args: { action: 'find_guide', query: 'run sequence' },
+      expected: 'none',
+      ran: foundRunSequence,
+    },
+    {
+      tool: 'HandlerHelp',
+      variant: 'cloud',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      args: { action: 'read_guide', uri: RUN_SEQUENCE },
+      expected: 'none',
+      ran: readRunSequence,
+    },
+    {
+      tool: 'HandlerHelp',
+      variant: 'cloud',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      args: { action: 'find_tool', query: 'where used' },
+      expected: 'none',
+      ran: foundCompactWhereUsed,
     },
   ]);
 });

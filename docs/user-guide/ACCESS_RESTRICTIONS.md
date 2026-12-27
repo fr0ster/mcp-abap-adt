@@ -795,8 +795,9 @@ affects the MCP host's store only.
 `--profile tiny` is the default. The model's list is fixed: the script tools (`RunScript`, `RunScripts`, `GetScriptRun`,
 `StopScript`; compact `HandlerScript`), the resources
 (`ListResources`, `ReadResource`, `WriteResource`, `WriteScript`, `DiscardResource`), the guide tools (`FindGuide`,
-`ReadGuide`, `FindTool`) and `UseProfile`. Over Streamable HTTP it also has the long session (`SessionOpen`,
-`SessionClose`; compact `HandlerSession`).
+`ReadGuide`, `FindTool`) and `UseProfile` — on compact `HandlerHelp`, which serves all four as its actions, and
+`FindScript`. Over Streamable HTTP it also has the long session (`SessionOpen`, `SessionClose`; compact
+`HandlerSession`).
 
 On Node 22.0 to 22.12 and in a portable build no script runs are served ([Script runs](SCRIPT_RUNS.md)), and the tools that write
 or discard a resource are missing too. With the guides on and the switch served the model then has `FindGuide`, `FindTool`,
@@ -927,9 +928,9 @@ profiles:
       - HandlerScript.get
       - HandlerScript.list
       - HandlerScript.stop
-      - FindGuide
-      - ReadGuide
-      - FindTool
+      - HandlerHelp.find_guide
+      - HandlerHelp.read_guide
+      - HandlerHelp.find_tool
       - ListResources
       - ReadResource
       - WriteResource
@@ -1038,6 +1039,13 @@ and store tools, and the prompt [`choose-profile`](PROMPTS.md#choose-profile) be
 [those kept in the server](OWN_PROFILES_PROMPTS_GUIDES.md#a-tool-profile), never `full`. Its
 description tells the model to switch to the profile the user named and, when the user has yet to name one, to agree
 one with the user first (the `choose-profile` prompt, where served).
+
+**On compact** the switch is `HandlerHelp` with `action: use_profile` and `name` (since 2026-12-25), beside its guide
+actions `find_tool`, `find_guide` and `read_guide` — compact's `FindTool`, `FindGuide` and `ReadGuide`; `find_tool`
+takes `task` where `FindTool` takes `action`. Everything below holds for it as for `UseProfile`: no allow list takes
+it, `--deny-actions=HandlerHelp.use_profile` (or `HandlerHelp` whole, its guide actions too) or the same entry in the
+script-only list takes it away, and a compact config naming `UseProfile`, `FindTool`, `FindGuide` or `ReadGuide`
+stops the start. `HandlerHelp` is tagged `[read-only]` only where `use_profile` is not served.
 
 - **`--profile` is only the start; the set and the restrictions are the bound.** A switch never changes the set. A
   profile is offered (in the description of `UseProfile`'s `name` and in `choose-profile`) where the

@@ -25,6 +25,7 @@ import {
 import {
   GUIDE_TOOL_NAMES,
   type GuidePage,
+  offersValue,
   type ProvidedResource,
   type ProviderEntry,
   type ProviderView,
@@ -386,20 +387,34 @@ function findingLines(
   const shown = (name: string) => guides.some((each) => each.name === name);
   const pages = guides.some((each) => each.layer !== 'start');
   const list = view.modelTools.has('ListResources');
-  // The guide tools, where the model has them, before the listing.
-  const findGuide = view.modelTools.has('FindGuide');
-  const findTool = view.modelTools.has('FindTool');
+  // The guide tools, where the model has them, before the listing:
+  // compact's are HandlerHelp's actions (spec §7).
+  const help = view.modelTools.get('HandlerHelp');
+  const helps = (action: string) =>
+    help !== undefined && offersValue(help, action);
+  const findGuide = view.modelTools.has('FindGuide') || helps('find_guide');
+  const findTool = view.modelTools.has('FindTool') || helps('find_tool');
+  const readGuide = view.modelTools.has('ReadGuide') || helps('read_guide');
+  const named =
+    help === undefined
+      ? { find: '`FindGuide`', read: '`ReadGuide`', tool: '`FindTool`' }
+      : {
+          find: '`HandlerHelp` `find_guide`',
+          read: '`HandlerHelp` `read_guide`',
+          tool: '`HandlerHelp` `find_tool`',
+        };
+  const facet = help === undefined ? 'action' : 'task';
   const items: string[] = [];
   if (pages && (findGuide || list)) {
     items.push(
       findGuide
-        ? `To find a tool hint, a workaround or a script catalog, ask \`FindGuide\` with words from the task, and read it with ${view.modelTools.has('ReadGuide') ? '`ReadGuide`' : 'its URI'}.`
+        ? `To find a tool hint, a workaround or a script catalog, ask ${named.find} with words from the task, and read it with ${readGuide ? named.read : 'its URI'}.`
         : 'To find a tool hint or a workaround, ask `ListResources` with `query` words from the task: the words are matched in the URI and the description.',
     );
   }
   if (findTool) {
     items.push(
-      'To pick a tool for a step, ask `FindTool` by action, object or a few words of the task: it answers each tool with what it is for and the hint that lists it.',
+      `To pick a tool for a step, ask ${named.tool} by ${facet}, object or a few words of the task: it answers each tool with what it is for and the hint that lists it.`,
     );
   } else if (shown('tool-search')) {
     items.push(
@@ -780,7 +795,12 @@ function toolCardsOf(
   const seen = new Set<string>();
   for (const tools of [view.modelTools, view.scriptTools]) {
     for (const [name, tool] of tools) {
-      if (seen.has(name) || GUIDE_TOOL_NAMES.includes(name)) continue;
+      if (
+        seen.has(name) ||
+        GUIDE_TOOL_NAMES.includes(name) ||
+        name === 'HandlerHelp'
+      )
+        continue;
       seen.add(name);
       cards.push(cardOf(links, tool));
     }
@@ -942,7 +962,9 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
             ]
           : []),
         `Read the hint for your MCP client. ${CLIENT_PIECES.map(({ name }) => `${GUIDE_PREFIX}${name}`).join(', ')}.`,
-        `To find guidance, ask FindGuide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by action, object or words of the task with FindTool, where served, or with ${GUIDE_PREFIX}tool-search.`,
+        setKind === 'compact'
+          ? `To find guidance, ask HandlerHelp find_guide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by task, object or words of the task with HandlerHelp find_tool, where served, or with ${GUIDE_PREFIX}tool-search.`
+          : `To find guidance, ask FindGuide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by action, object or words of the task with FindTool, where served, or with ${GUIDE_PREFIX}tool-search.`,
         ...(scripts
           ? [
               'Run a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.',

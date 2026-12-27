@@ -5364,6 +5364,46 @@
     ],
     "semantic": "Find the tools for an action, an object, a use case or a few words, with what each is for and the tool hint that lists it."
   },
+  "HandlerHelp": {
+    "keywords": [
+      "find tool",
+      "which tool",
+      "tool for",
+      "pick a tool",
+      "tool hint",
+      "script-only tool",
+      "tool search",
+      "guide",
+      "find guide",
+      "read guide",
+      "use case",
+      "how to",
+      "where to start",
+      "workaround",
+      "library catalog",
+      "guide page",
+      "tool profile",
+      "switch profile",
+      "kind of work"
+    ],
+    "members": {
+      "find_tool": ["find tool", "which tool", "tool for", "pick a tool", "script-only tool", "tool search"],
+      "find_guide": ["find guide", "use case", "how to", "where to start", "workaround"],
+      "read_guide": ["read guide", "library catalog", "guide page"],
+      "use_profile": ["tool profile", "switch profile", "kind of work"]
+    },
+    "semantic": {
+      "before": "Guidance and tool profiles of this server: ",
+      "items": [
+        { "member": "find_tool", "text": "find the tools for a task, an object or a few words, with what each is for and the tool hint that lists it" },
+        { "member": "find_guide", "text": "find the use case, tool hints, workarounds and ready library scripts for a task from a few words of it" },
+        { "member": "read_guide", "text": "read one guide page this server offers" },
+        { "member": "use_profile", "text": "switch the tools served to one named tool profile" }
+      ],
+      "join": "and",
+      "after": "."
+    }
+  },
   "FindScript": {
     "keywords": [
       "find script",

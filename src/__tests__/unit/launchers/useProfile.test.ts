@@ -74,6 +74,8 @@ import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import {
   CHOOSE_PROFILE,
+  COMPACT_SWITCH_NAMES,
+  CORE_SWITCH_NAMES,
   chooseProfileText,
   LISTS_NOT_ANNOUNCED_WORDS,
   notReloadedWords,
@@ -88,6 +90,7 @@ import {
 import { toolProfileOf } from '../../../lib/access/toolProfile';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
+import { HANDLER_HELP } from '../../../lib/compact/helpGroup';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
 import { RequestAbortedError } from '../../../lib/requestSignal';
 import { OwnPromptsHost } from '../../../lib/resources/ownPromptsHost';
@@ -144,6 +147,19 @@ const CORE: Served = { tools: coreToolSets, set: 'rw' };
 const CORE_RO: Served = { tools: coreToolSets, set: 'ro' };
 const COMPACT: Served = { tools: compactToolSets, set: 'rw' };
 const COMPACT_RO: Served = { tools: compactToolSets, set: 'ro' };
+
+/** Whether `served` is a compact set, whose switch is `HandlerHelp` `use_profile` (spec §7). */
+const isCompact = (served: Served): boolean => served.tools === compactToolSets;
+
+/** The switch's tool call on `served`: core's `UseProfile`, compact's `HandlerHelp` `use_profile`. */
+function switchCall(
+  served: Served,
+  args: Record<string, unknown>,
+): { name: string; arguments: Record<string, unknown> } {
+  return isCompact(served)
+    ? { name: HANDLER_HELP, arguments: { action: 'use_profile', ...args } }
+    : { name: USE_PROFILE, arguments: args };
+}
 
 let standIn: AdtStandIn;
 let root: string;
@@ -320,6 +336,7 @@ const byName = (tools: readonly Listed[]): Listed[] =>
  */
 const READS_SCRIPT_VIEW = new Set([
   'FindTool',
+  HANDLER_HELP,
   'FindScript',
   'FindGuide',
   'ReadGuide',
@@ -353,6 +370,22 @@ const SwitchAnswer = z.object({
   if_not_offered: z.string(),
 });
 
+/** Whether a listed `HandlerHelp` offers `action`. */
+function helpServes(tools: readonly Listed[], action: string): boolean {
+  const help = tools.find((tool) => tool.name === HANDLER_HELP);
+  return (
+    help !== undefined &&
+    z
+      .object({
+        properties: z.object({
+          action: z.object({ enum: z.array(z.string()) }),
+        }),
+      })
+      .parse(help.inputSchema)
+      .properties.action.enum.includes(action)
+  );
+}
+
 /** The first text of a tool answer. */
 function textOf(answer: unknown): string {
   const parsed = z
@@ -365,12 +398,9 @@ function textOf(answer: unknown): string {
   return first.text;
 }
 
-/** `UseProfile { name }` on a stdio client: the switch's answer. */
-async function useProfile(client: Client, name: string) {
-  const answer = await client.callTool({
-    name: USE_PROFILE,
-    arguments: { name },
-  });
+/** `UseProfile { name }` (compact: `HandlerHelp` `use_profile`) on a stdio client: the switch's answer. */
+async function useProfile(client: Client, name: string, served: Served = CORE) {
+  const answer = await client.callTool(switchCall(served, { name }));
   assert.notEqual(answer.isError, true, textOf(answer));
   const parsed = SwitchAnswer.parse(JSON.parse(textOf(answer)));
   assert.equal(parsed.profile, name);
@@ -380,8 +410,10 @@ async function useProfile(client: Client, name: string) {
 
 /** The profiles `UseProfile` takes that are fixed at the start, from its listed description. */
 function offered(tools: readonly Listed[]): string[] {
-  const tool = tools.find((each) => each.name === USE_PROFILE);
-  assert.ok(tool !== undefined, 'UseProfile is not listed');
+  const tool =
+    tools.find((each) => each.name === USE_PROFILE) ??
+    tools.find((each) => each.name === HANDLER_HELP);
+  assert.ok(tool !== undefined, 'neither UseProfile nor HandlerHelp is listed');
   return fixedProfiles(tool.description);
 }
 
@@ -421,7 +453,7 @@ describe('UseProfile on every stdio set', () => {
         )) {
           const before = byName((await server.client.listTools()).tools);
           const changes = server.toolChanges();
-          const answer = await useProfile(server.client, target);
+          const answer = await useProfile(server.client, target, set);
           await server.client.ping();
           const now = (await server.client.listTools()).tools;
           assert.deepEqual(
@@ -442,6 +474,10 @@ describe('UseProfile on every stdio set', () => {
             );
           } finally {
             await profiled.stop();
+            // The second start's shutdown latched the process (one process
+            // here for two): compact's switch is a tracked call, which the
+            // latch would refuse.
+            resetProcessLatchForTests();
           }
         }
       } finally {
@@ -669,7 +705,7 @@ describe('UseProfile on stdio (core)', () => {
     try {
       const whole = await handlerGet();
       assert.ok(whole.includes('BEHAVIOR_IMPLEMENTATION'));
-      await useProfile(server.client, BIG);
+      await useProfile(server.client, BIG, COMPACT);
       const big = await handlerGet();
       assert.ok(big.includes('PROGRAM'), big.join());
       assert.ok(big.includes('CLASS'), big.join());
@@ -1924,7 +1960,11 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
         assert.ok(offered(atStart).includes(BIG));
         assert.ok((await httpPrompts(server.url)).includes(CHOOSE_PROFILE));
         // Outside a long session: the answer says what it needs.
-        const outside = await httpCall(server.url, USE_PROFILE, { name: BIG });
+        const outside = await httpCall(
+          server.url,
+          switchCall(set, {}).name,
+          switchCall(set, { name: BIG }).arguments,
+        );
         assert.equal(outside.isError, true);
         // Naming only the opening tool this set serves.
         const listed = atStart.map((tool) => tool.name);
@@ -1932,7 +1972,13 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
           ? 'SessionOpen'
           : 'HandlerSession';
         assert.ok(listed.includes(opener));
-        assert.equal(textOf(outside), switchNeedsLongSessionWords(opener));
+        assert.equal(
+          textOf(outside),
+          switchNeedsLongSessionWords(
+            opener,
+            isCompact(set) ? COMPACT_SWITCH_NAMES : CORE_SWITCH_NAMES,
+          ),
+        );
         const other =
           opener === 'SessionOpen' ? 'HandlerSession' : 'SessionOpen';
         assert.equal(textOf(outside).includes(other), false);
@@ -1940,10 +1986,11 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
         const target = names.includes(SMALL) ? SMALL : BIG;
         const a = await openSession(server.url);
         const b = await openSession(server.url);
-        const switched = await httpCall(server.url, USE_PROFILE, {
-          name: target,
-          state_handle: a,
-        });
+        const switched = await httpCall(
+          server.url,
+          switchCall(set, {}).name,
+          switchCall(set, { name: target, state_handle: a }).arguments,
+        );
         assert.notEqual(switched.isError, true, textOf(switched));
         const answer = SwitchAnswer.parse(JSON.parse(textOf(switched)));
         const inA = await httpTools(server.url, a);
@@ -1960,8 +2007,11 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
           answer.if_not_offered,
           notReloadedWords(target, {
             runTool,
-            findTool: switchedNames.includes('FindTool'),
+            findTool: isCompact(set)
+              ? helpServes(inA, 'find_tool')
+              : switchedNames.includes('FindTool'),
             longSession: true,
+            ...(isCompact(set) && { names: COMPACT_SWITCH_NAMES }),
           }),
         );
         assert.ok(
@@ -1974,7 +2024,7 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
           runTool !== undefined,
         );
         const useProfileTool = atStart.find(
-          (tool) => tool.name === USE_PROFILE,
+          (tool) => tool.name === switchCall(set, {}).name,
         );
         assert.ok(useProfileTool?.description?.includes('On Streamable HTTP'));
         const choose = z
@@ -2434,16 +2484,23 @@ describe('UseProfile on the 2026-07-28 era (Streamable HTTP)', () => {
  * guide tools alone, and one of `ListResources` alone. A switch from them
  * registers prompts the start did not, after the connect.
  */
-const NARROW_STARTS: ReadonlyArray<readonly [string, YamlConfig]> = [
+const narrowStarts = (
+  served: Served,
+): ReadonlyArray<readonly [string, YamlConfig]> => [
   [
     'guides-only',
     {
       profiles: {
         'guides-only': {
+          // Compact's guide tools are HandlerHelp's actions (spec §7).
           'allow-actions': [
-            'FindGuide',
-            'ReadGuide',
-            'FindTool',
+            ...(isCompact(served)
+              ? [
+                  'HandlerHelp.find_guide',
+                  'HandlerHelp.read_guide',
+                  'HandlerHelp.find_tool',
+                ]
+              : ['FindGuide', 'ReadGuide', 'FindTool']),
             'ListResources',
             'ReadResource',
           ],
@@ -2464,7 +2521,7 @@ const notServed = (name: string, answer: unknown): boolean =>
 
 describe('UseProfile from a narrow start profile (stdio)', () => {
   for (const [label, set] of STDIO_SETS) {
-    for (const [profile, yaml] of NARROW_STARTS) {
+    for (const [profile, yaml] of narrowStarts(set)) {
       it(`${label}, started with ${profile}: the switch succeeds; its tools and prompts are served and callable`, async () => {
         const server = await stdioStart(set, [`--profile=${profile}`], yaml);
         try {
@@ -2472,7 +2529,7 @@ describe('UseProfile from a narrow start profile (stdio)', () => {
           assert.ok(offered(atStart).includes(BIG), offered(atStart).join());
           const startNames = new Set(atStart.map((tool) => tool.name));
           const promptsAtStart = await promptNames(server.client);
-          const answer = await useProfile(server.client, BIG);
+          const answer = await useProfile(server.client, BIG, set);
           await server.client.ping();
           const now = (await server.client.listTools()).tools;
           assert.deepEqual(
@@ -2559,7 +2616,7 @@ function withOpener(
 
 describe('UseProfile from a narrow start profile (Streamable HTTP)', () => {
   for (const [label, set] of HTTP_SETS) {
-    for (const [profile, yaml] of NARROW_STARTS) {
+    for (const [profile, yaml] of narrowStarts(set)) {
       it(`${label}, started with ${profile}: the long session's switch succeeds; its tools and prompts are served and callable`, async () => {
         const server = await httpStart(
           set,
@@ -2576,10 +2633,11 @@ describe('UseProfile from a narrow start profile (Streamable HTTP)', () => {
           const startNames = new Set(atStart.map((tool) => tool.name));
           const a = await openSession(server.url);
           const promptsAtStart = await httpPrompts(server.url, a);
-          const switched = await httpCall(server.url, USE_PROFILE, {
-            name: BIG,
-            state_handle: a,
-          });
+          const switched = await httpCall(
+            server.url,
+            switchCall(set, {}).name,
+            switchCall(set, { name: BIG, state_handle: a }).arguments,
+          );
           assert.notEqual(switched.isError, true, textOf(switched));
           const answer = SwitchAnswer.parse(JSON.parse(textOf(switched)));
           const inA = await httpTools(server.url, a);
@@ -2657,7 +2715,10 @@ describe('the restrictions hold over an own profile in a batch too', () => {
         allow: ['HandlerBatch', 'HandlerRead.CLASS', 'HandlerRead.PROGRAM'],
       }),
     });
-    const switched = await call(USE_PROFILE, { name: 'reads' });
+    const { name: tool, arguments: args } = switchCall(COMPACT, {
+      name: 'reads',
+    });
+    const switched = await call(tool, args);
     assert.equal(failed(switched), false, textOf(switched));
     const begun = await call('HandlerBatch', { action: 'begin' });
     assert.equal(failed(begun), false, textOf(begun));

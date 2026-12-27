@@ -305,8 +305,18 @@ const Switched = z.object({
   tools: z.array(z.string()),
 });
 
+/**
+ * The switch to `name` as the session's server serves it: core's
+ * `UseProfile`, compact's `HandlerHelp` `use_profile` (spec §7).
+ */
+async function switchTo(to: Session, name: string): Promise<Answer> {
+  return (await to.tools()).includes('UseProfile')
+    ? to.call('UseProfile', { name })
+    : to.call('HandlerHelp', { action: 'use_profile', name });
+}
+
 async function switched(to: Session, name: string) {
-  const answer = await to.call('UseProfile', { name });
+  const answer = await switchTo(to, name);
   assert.equal(answer.isError, false, answer.text);
   return Switched.parse(JSON.parse(answer.text));
 }
@@ -904,7 +914,7 @@ describe('whose own profiles are seen', () => {
     try {
       assert.ok((await toolNames(server)).includes('HandlerRead'));
       const own = await session('stdio', server);
-      const other = await own.call('UseProfile', { name: 'core-reads' });
+      const other = await switchTo(own, 'core-reads');
       assert.equal(other.isError, true);
       assert.ok(other.text.includes('there are: '), other.text);
       assert.equal((await choices(server)).includes('core-reads'), false);
@@ -2120,9 +2130,14 @@ describe('the examples of OWN_PROFILES_PROMPTS_GUIDES.md', () => {
               z.object({ uri: z.string() }).parse(JSON.parse(answer.text)).uri,
             );
           }
-          const found = await by.call('FindGuide', {
-            query: 'public method changed',
-          });
+          // Compact's FindGuide is HandlerHelp's find_guide (spec §7).
+          const found =
+            family === 'core'
+              ? await by.call('FindGuide', { query: 'public method changed' })
+              : await by.call('HandlerHelp', {
+                  action: 'find_guide',
+                  query: 'public method changed',
+                });
           const { matches } = z
             .object({
               matches: z.array(z.object({ uri: z.string(), kind: z.string() })),
@@ -2137,7 +2152,13 @@ describe('the examples of OWN_PROFILES_PROMPTS_GUIDES.md', () => {
               class: 'ZCL_DEMO',
               change: ' ',
             })}\n`,
-            pageBlock('**Use it.** Your client lists it'),
+            // The page shows core's switch; compact's is HandlerHelp's.
+            family === 'core'
+              ? pageBlock('**Use it.** Your client lists it')
+              : pageBlock('**Use it.** Your client lists it').replace(
+                  'First call UseProfile',
+                  'First call HandlerHelp use_profile',
+                ),
           );
           assert.ok((await choices(server)).includes(`- \`${PROFILE}\` — `));
           // Another guide may have the same name.

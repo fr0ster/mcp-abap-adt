@@ -109,6 +109,37 @@ function enumOf(tool: Listed | undefined, field: string): string[] {
     : [];
 }
 
+/** Compact's guide tools: HandlerHelp's actions (spec §7). */
+const HELP_ACTION_OF: ReadonlyMap<string, string> = new Map([
+  ['FindGuide', 'find_guide'],
+  ['ReadGuide', 'read_guide'],
+  ['FindTool', 'find_tool'],
+]);
+
+/**
+ * A guide tool's call as the client's server serves it: core's own tool, or
+ * compact's HandlerHelp action, FindTool's `action` its `task` (SC13).
+ */
+async function routed(
+  client: Client,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<{ name: string; arguments: Record<string, unknown> }> {
+  const action = HELP_ACTION_OF.get(name);
+  if (action === undefined || !(await toolsOf(client)).has('HandlerHelp')) {
+    return { name, arguments: args };
+  }
+  const { action: task, ...rest } = args;
+  return {
+    name: 'HandlerHelp',
+    arguments: {
+      action,
+      ...rest,
+      ...(task === undefined ? {} : { task }),
+    },
+  };
+}
+
 /** A call's JSON answer. */
 async function call(
   client: Client,
@@ -119,7 +150,7 @@ async function call(
   readonly json: unknown;
   readonly text: string;
 }> {
-  const result = await client.callTool({ name, arguments: args });
+  const result = await client.callTool(await routed(client, name, args));
   const content = Array.isArray(result.content) ? result.content : [];
   const first: unknown = content[0];
   const text = member(first, 'text');
@@ -312,6 +343,56 @@ describe('FindGuide, ReadGuide and FindTool', () => {
     }
   });
 
+  it('compact: HandlerHelp serves them as its actions, FindTool’s action as its task, and the guidance names them', async () => {
+    const served = await connect(compactSet);
+    try {
+      const tools = await toolsOf(served.client);
+      for (const name of NAMES) assert.equal(tools.has(name), false, name);
+      const help = tools.get('HandlerHelp');
+      assert.deepEqual(enumOf(help, 'action'), [
+        'find_tool',
+        'find_guide',
+        'read_guide',
+      ]);
+      assert.ok(enumOf(help, 'task').includes('read'));
+      assert.deepEqual(enumOf(help, 'action').includes('use_profile'), false);
+      const index = await call(served.client, 'ReadGuide', {
+        uri: 'mcp-abap://guide/index',
+      });
+      assert.equal(index.isError, false, index.text);
+      const text = stringOf(index.json, 'text');
+      assert.ok(text.includes('`HandlerHelp` `find_guide`'), text);
+      assert.ok(text.includes('`HandlerHelp` `find_tool` by task'), text);
+      assert.equal(text.includes('`FindGuide`'), false, text);
+      const instructions = served.client.getInstructions() ?? '';
+      assert.ok(
+        instructions.includes('ask HandlerHelp find_guide'),
+        instructions,
+      );
+      assert.equal(instructions.includes('FindGuide'), false, instructions);
+      // find_tool takes at least one filter.
+      const bare = await served.client.callTool({
+        name: 'HandlerHelp',
+        arguments: { action: 'find_tool' },
+      });
+      assert.equal(bare.isError, true);
+      // read_guide needs its uri, in SC12's words.
+      const noUri = await served.client.callTool({
+        name: 'HandlerHelp',
+        arguments: { action: 'read_guide' },
+      });
+      assert.equal(noUri.isError, true);
+      assert.ok(
+        JSON.stringify(noUri.content).includes(
+          'uri is required for read_guide',
+        ),
+        JSON.stringify(noUri.content),
+      );
+    } finally {
+      await served.close();
+    }
+  });
+
   it('FindTool filters by each facet', async () => {
     const served = await connect(fullToolSet);
     try {
@@ -378,7 +459,10 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         await served.close();
       }
     };
-    assert.deepEqual(await taskOf(['HandlerTest.atc_results', 'FindTool']), []);
+    assert.deepEqual(
+      await taskOf(['HandlerTest.atc_results', 'HandlerHelp.find_tool']),
+      [],
+    );
     const title = SHIPPED_USE_CASES.find(
       ({ name }) => name === 'find-business-rule',
     )?.title;
@@ -387,7 +471,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
       await taskOf([
         'HandlerTest.atc_results',
         'HandlerSearch.where_used',
-        'FindTool',
+        'HandlerHelp.find_tool',
       ]),
       [{ name: 'HandlerSearch', task: { title, values: ['where_used'] } }],
     );

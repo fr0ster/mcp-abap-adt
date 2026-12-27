@@ -45,25 +45,29 @@ import type { IAccessChecks } from '../lib/access/accessChecks.js';
 import { checkedArgumentsOf } from '../lib/access/checkedArguments.js';
 import {
   CHOOSE_PROFILE,
-  CHOOSE_PROFILE_DESCRIPTION,
   CHOOSE_PROFILE_FAILED_WORDS,
+  COMPACT_SWITCH_NAMES,
+  CORE_SWITCH_NAMES,
+  chooseProfileDescription,
   chooseProfileText,
   offersSwitch,
   type ProfileInForce,
   profileRefusedWords,
   SWITCH_INTERNAL_ERROR_WORDS,
-  SWITCH_RUNNING_WORDS,
   type SwitchedProfile,
+  type SwitchNames,
   type SwitchRoutes,
   switchFailedWords,
   switchNeedsLongSessionWords,
   switchNotUndoneWords,
+  switchRunningWords,
   type ToolProfileSwitch,
   USE_PROFILE,
   USE_PROFILE_NAME_WORDS,
   unknownProfileWords,
   useProfileAnswer,
   useProfileDescription,
+  useProfileNotes,
 } from '../lib/access/profileSwitch.js';
 import type { ToolAccess } from '../lib/access/toolAccess.js';
 import {
@@ -137,6 +141,12 @@ import {
   type CapabilityMap,
   UNKNOWN_CAPABILITIES,
 } from '../lib/capabilities/capabilityMap.js';
+import { HANDLER_HELP } from '../lib/compact/helpGroup.js';
+import {
+  compactGuideToolsGroup,
+  type HelpSwitch,
+  withHelpSwitch,
+} from '../lib/compact/helpTools.js';
 import { COMPACT_STATE_HANDLE_WORDS } from '../lib/compact/ownFields.js';
 import {
   CompactScriptHandlersGroup,
@@ -843,7 +853,8 @@ export abstract class BaseMcpServer extends McpServer {
   /** `UseProfile` and `choose-profile` as the SDK holds them: registered again after each switch, so they stay last. */
   private switchEntries:
     | {
-        readonly tool: RegisteredTool;
+        /** Core's `UseProfile`; compact serves the switch in `HandlerHelp` (`use_profile`). */
+        readonly tool: RegisteredTool | undefined;
         readonly prompt: RegisteredPrompt | undefined;
       }
     | undefined;
@@ -3471,15 +3482,58 @@ export abstract class BaseMcpServer extends McpServer {
     taken: ReadonlySet<string>,
   ): void {
     const group = this.guideGroup();
-    if (group === undefined) return;
+    const help = this.helpSwitch();
+    if (group === undefined && help === undefined) return;
     this.builtProviderView = undefined;
+    const filtered = group === undefined ? [] : filter([group]);
     this.registerSiteGroups(
-      filter([group]),
+      // Compact's switch is HandlerHelp's use_profile, beside every
+      // profile as core's UseProfile is: no allow list takes it.
+      help === undefined ? filtered : withHelpSwitch(filtered, help),
       scriptView ? [] : undefined,
       false,
       taken,
       true,
     );
+  }
+
+  /** The names the switch's words give its tools: compact's HandlerHelp actions, or core's. */
+  private switchNames(): SwitchNames {
+    return this.setKind === 'compact'
+      ? COMPACT_SWITCH_NAMES
+      : CORE_SWITCH_NAMES;
+  }
+
+  /**
+   * Compact's switch as `HandlerHelp` serves it (`use_profile`); its guide
+   * actions are the selected guide group's. `undefined` on core, and where
+   * no switch is served (none given, or it offers no profile).
+   */
+  private helpSwitch(): HelpSwitch | undefined {
+    if (this.setKind !== 'compact') return undefined;
+    const profiles = this.profileSwitch;
+    if (profiles === undefined || !offersSwitch(profiles)) return undefined;
+    return {
+      // Routed by its state_handle on Streamable HTTP: the instance
+      // reached is the long session's.
+      call: async (name, signal) => {
+        const answer = await this.useProfileCall(name, undefined, signal);
+        return {
+          content: answer.content.flatMap((item) =>
+            item.type === 'text' ? [{ type: 'text', text: item.text }] : [],
+          ),
+          ...(answer.isError === true ? { isError: true } : {}),
+        };
+      },
+      words: {
+        notes: useProfileNotes(
+          profiles.fixed,
+          this.promptsServed,
+          this.stateHandleArgument,
+          profiles.takesStored,
+        ),
+      },
+    };
   }
 
   /** What a selection for the view now is made from. */
@@ -3497,22 +3551,37 @@ export abstract class BaseMcpServer extends McpServer {
     };
   }
 
-  /** The guide tools' group in the provider view now; `undefined` where no provider offers guidance. */
-  private guideGroup(): IHandlerGroup | undefined {
-    if (this.resourceProviders.length === 0) return undefined;
-    const facts = this.startFacts();
-    const { providers, view } = facts;
+  /** What the providers offer the guide tools in the provider view now. */
+  private guideFacts() {
+    const { providers, view } = this.startFacts();
     const keeps = (kind: 'guide' | 'script'): boolean =>
       this.scriptRunOwner?.resources !== undefined &&
       offeredResourceKinds(this.resourceScopes).includes(kind);
+    return {
+      pages: providers.flatMap((each) => each.guidePages?.(view) ?? []),
+      cards: providers.flatMap((each) => each.toolCards?.(view) ?? []),
+      scripts: this.servedScripts,
+      view,
+      own: { guides: keeps('guide'), scripts: keeps('script') },
+    };
+  }
+
+  /**
+   * The guide tools' group in the provider view now; `undefined` where no
+   * provider offers guidance. Compact's are `HandlerHelp` (its guide
+   * actions; `use_profile` is added after the filter) and FindScript.
+   */
+  private guideGroup(): IHandlerGroup | undefined {
+    if (this.resourceProviders.length === 0) return undefined;
+    const facts = this.startFacts();
     return this.selections.guides.take(facts, () =>
-      guideToolsGroup(noConnectionContext(), {
-        pages: providers.flatMap((each) => each.guidePages?.(view) ?? []),
-        cards: providers.flatMap((each) => each.toolCards?.(view) ?? []),
-        scripts: this.servedScripts,
-        view,
-        own: { guides: keeps('guide'), scripts: keeps('script') },
-      }),
+      this.setKind === 'compact'
+        ? compactGuideToolsGroup(
+            noConnectionContext(),
+            this.guideFacts(),
+            undefined,
+          )
+        : guideToolsGroup(noConnectionContext(), this.guideFacts()),
     );
   }
 
@@ -3571,8 +3640,9 @@ export abstract class BaseMcpServer extends McpServer {
   private registerSwitchEntries(profiles: ToolProfileSwitch): void {
     const before = this.switchEntries;
     this.switchEntries = undefined;
-    before?.tool.remove();
+    before?.tool?.remove();
     before?.prompt?.remove();
+    const names = this.switchNames();
     const description = useProfileDescription(
       profiles.fixed,
       this.promptsServed,
@@ -3583,33 +3653,37 @@ export abstract class BaseMcpServer extends McpServer {
     const name = z.string().describe(USE_PROFILE_NAME_WORDS);
     // Streamable HTTP: the pool routes the call by its `state_handle`,
     // which the model can send only where the schema declares it.
-    const tool = this.stateHandleArgument
-      ? this.registerTool(
-          USE_PROFILE,
-          {
-            description,
-            inputSchema: {
-              name,
-              state_handle: z
-                .string()
-                .optional()
-                .describe(this.stateHandleWords),
-            },
-          },
-          (args, { signal }) =>
-            this.useProfileCall(args.name, args.state_handle, signal),
-        )
-      : this.registerTool(
-          USE_PROFILE,
-          { description, inputSchema: { name } },
-          (args, { signal }) =>
-            this.useProfileCall(args.name, undefined, signal),
-        );
+    // Compact serves the switch in HandlerHelp (use_profile), a site tool.
+    const tool =
+      this.setKind === 'compact'
+        ? undefined
+        : this.stateHandleArgument
+          ? this.registerTool(
+              USE_PROFILE,
+              {
+                description,
+                inputSchema: {
+                  name,
+                  state_handle: z
+                    .string()
+                    .optional()
+                    .describe(this.stateHandleWords),
+                },
+              },
+              (args, { signal }) =>
+                this.useProfileCall(args.name, args.state_handle, signal),
+            )
+          : this.registerTool(
+              USE_PROFILE,
+              { description, inputSchema: { name } },
+              (args, { signal }) =>
+                this.useProfileCall(args.name, undefined, signal),
+            );
     // The prompt paired with it: listed only where UseProfile is.
     const prompt = this.promptsServed
       ? this.registerPrompt(
           CHOOSE_PROFILE,
-          { description: CHOOSE_PROFILE_DESCRIPTION },
+          { description: chooseProfileDescription(names) },
           async () => {
             const key = this.callSessionKey();
             const offered = await this.askSwitch(key, () =>
@@ -3665,6 +3739,7 @@ export abstract class BaseMcpServer extends McpServer {
               : this.siteTools.has('HandlerSession')
                 ? 'HandlerSession'
                 : undefined,
+            this.switchNames(),
           ),
         );
       }
@@ -3738,7 +3813,9 @@ export abstract class BaseMcpServer extends McpServer {
       }
     | { readonly refusal: string }
   > {
-    if (this.switchRunning) return { refusal: SWITCH_RUNNING_WORDS };
+    if (this.switchRunning) {
+      return { refusal: switchRunningWords(this.switchNames()) };
+    }
     this.switchRunning = true;
     try {
       return await this.switchProfile(name, signal);
@@ -3837,7 +3914,11 @@ export abstract class BaseMcpServer extends McpServer {
     return {
       name,
       purpose,
-      tools: [...this.modelToolsRegistered.keys(), USE_PROFILE],
+      // Compact's switch is HandlerHelp's, among the model's tools.
+      tools:
+        this.setKind === 'compact'
+          ? [...this.modelToolsRegistered.keys()]
+          : [...this.modelToolsRegistered.keys(), USE_PROFILE],
       announced,
     };
   }
@@ -3980,6 +4061,12 @@ export abstract class BaseMcpServer extends McpServer {
     );
   }
 
+  /** Whether the model's HandlerHelp serves find_tool now. */
+  private servesHelpFindTool(): boolean {
+    const tool = this.modelViewTools.get(HANDLER_HELP);
+    return tool !== undefined && offersValue(tool, 'find_tool');
+  }
+
   /** The routes the switch's words may name: the model's run tool and FindTool, where served now. */
   private switchRoutes(): SwitchRoutes {
     const names = [...this.modelToolsRegistered.keys()];
@@ -3988,9 +4075,13 @@ export abstract class BaseMcpServer extends McpServer {
       runTool:
         names.find((name) => this.servesRun(name) && !startsScriptRuns(name)) ??
         names.find((name) => this.servesRun(name)),
-      findTool: names.includes(FIND_TOOL),
+      findTool:
+        this.setKind === 'compact'
+          ? this.servesHelpFindTool()
+          : names.includes(FIND_TOOL),
       // Streamable HTTP: the long session's switch, the client's list kept.
       longSession: this.stateHandleArgument,
+      ...(this.setKind === 'compact' ? { names: COMPACT_SWITCH_NAMES } : {}),
     };
   }
 
@@ -4218,6 +4309,9 @@ export abstract class BaseMcpServer extends McpServer {
                       prompt.profile,
                     ),
               guides: prompt.guides,
+              ...(this.setKind === 'compact'
+                ? { switcher: COMPACT_SWITCH_NAMES.call }
+                : {}),
             }),
           },
         },

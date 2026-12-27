@@ -98,14 +98,18 @@ allow-actions:
   - HandlerScript.get
   - HandlerScript.list
   - HandlerScript.stop
-  - FindGuide
-  - ReadGuide
-  - FindTool
+  - HandlerHelp.find_guide
+  - HandlerHelp.read_guide
+  - HandlerHelp.find_tool
   - ListResources
   - ReadResource
 ```
 
-**Use it.** Ask the model to switch to it (`UseProfile` with `name: class-review`), or pick the prompt `choose-profile`,
+On compact the guide tools are `HandlerHelp`'s actions (`find_guide`, `read_guide`, `find_tool`), and its switch is
+`HandlerHelp`'s `use_profile`, served beside every profile but `full`.
+
+**Use it.** Ask the model to switch to it (`UseProfile` with `name: class-review`; on compact `HandlerHelp` with
+`action: use_profile`), or pick the prompt `choose-profile`,
 which lists it with its purpose. One kept as `global` is also taken at the start; one of a session
 never is:
 

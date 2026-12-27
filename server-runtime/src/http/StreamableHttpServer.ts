@@ -71,9 +71,9 @@ import {
 } from '@mcp-abap-adt/lib/state';
 import {
   type InstructionProfile,
+  isProfileSwitchCall,
   type ProfileRules,
   type ToolProfileSwitch,
-  USE_PROFILE,
 } from '@mcp-abap-adt/lib/tool-set';
 import { type JsonValue, jsonAt, jsonOf } from '@mcp-abap-adt/lib/utils';
 import type { Logger } from '@mcp-abap-adt/logger';
@@ -373,13 +373,13 @@ function toolCallIds(body: JsonValue | undefined): RequestId[] {
   return ids;
 }
 
-/** Whether `message` is a `tools/call` of `UseProfile`. */
+/** Whether `message` is a `tools/call` of `UseProfile` (compact: HandlerHelp's use_profile). */
 function isSwitchCall(message: JSONRPCMessage): boolean {
   return (
     'method' in message &&
     'id' in message &&
     message.method === 'tools/call' &&
-    message.params?.name === USE_PROFILE
+    isProfileSwitchCall(message.params?.name, message.params?.arguments)
   );
 }
 

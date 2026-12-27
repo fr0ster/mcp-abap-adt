@@ -633,6 +633,24 @@ binary (`mcp-abap-adt-compact`) serves the leftover sessions, `mcp-abap-adt-comp
 An access entry with an old name stops the start: it names nothing among the compact tools; write the new entry from
 the table. `HandlerSession` alone covers every action of the transport.
 
+## Compact guide tools and the profile switch under HandlerHelp
+
+The compact binaries serve `FindTool`, `FindGuide`, `ReadGuide` and `UseProfile` as actions of one tool,
+`HandlerHelp`. `FindScript` stays a tool of its own. Core is unchanged.
+
+| Old call | `HandlerHelp` with | Access entry |
+| --- | --- | --- |
+| `FindTool` with `action`, `object`, `query` | `action: "find_tool"`, `task` (the old `action`), `object`, `query` | `HandlerHelp.find_tool` |
+| `FindGuide` with `query` | `action: "find_guide"`, `query` | `HandlerHelp.find_guide` |
+| `ReadGuide` with `uri` | `action: "read_guide"`, `uri` | `HandlerHelp.read_guide` |
+| `UseProfile` with `name` | `action: "use_profile"`, `name` | `HandlerHelp.use_profile` |
+
+`use_profile` is served beside every profile but `full`, as `UseProfile` was: no allow list takes it, and a deny or
+script-only entry `HandlerHelp.use_profile` (or `HandlerHelp` whole) takes it away. Where it is served `HandlerHelp`
+is not tagged `[read-only]`, since it changes the tool list. An access entry or profile with an old name stops the
+start: it names nothing among the compact tools; write the new entry from the table. A prompt that asks for a switch
+on compact says `First call HandlerHelp use_profile with the profile in <profile>`.
+
 ## Compact searches and repository reads under one name
 
 `HandlerSystem` and `HandlerRepository` are one tool, `HandlerSearch`, by `action`, and HandlerGet's part

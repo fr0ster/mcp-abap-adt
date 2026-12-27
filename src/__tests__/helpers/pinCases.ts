@@ -834,7 +834,10 @@ export async function runPinCase(
   // A guide tool is the server's own, built from the launcher's providers
   // (`launcher-providers`): no entry of the sets serves it.
   if (
-    !(c.setup === 'launcher-providers' && GUIDE_TOOL_NAMES.includes(c.tool))
+    !(
+      (c.setup === 'launcher-providers' && GUIDE_TOOL_NAMES.includes(c.tool)) ||
+      (c.setup === 'compact-launcher-providers' && c.tool === 'HandlerHelp')
+    )
   ) {
     entryOf(c.tool, c.variant, options);
   }

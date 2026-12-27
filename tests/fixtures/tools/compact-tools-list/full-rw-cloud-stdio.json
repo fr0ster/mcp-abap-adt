@@ -17,9 +17,7 @@
   "WriteScript",
   "ListResources",
   "DiscardResource",
-  "FindGuide",
-  "ReadGuide",
-  "FindTool",
+  "HandlerHelp",
   "FindScript"
  ],
  "digests": {
@@ -108,19 +106,9 @@
    "inputSchema": "44234398dd831fba8c099eb3b1aaec090688a0da7513d5cd3907420a78c0db7e",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
-  "FindGuide": {
-   "description": "2f04ff3749556a6ea19f9385a9a86f24fc56bb51f668f6d0ef9cf2f143a76b66",
-   "inputSchema": "15ec4a1da6b805a17d8b1b01ded47b1e06fc2d13b11e469f26323b9010f1ac9b",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "ReadGuide": {
-   "description": "b181779b4f595af2b9471d74c5d8cf916130499f7ccf87501359e700c19e42ae",
-   "inputSchema": "88c2f65cf7977b8ad88a72507c95527930ae3871907478f0868e4c74f8ced198",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "FindTool": {
-   "description": "d7b1b1973bbaaef0ab641e0553a9f093a1083b030c2fc8241f97177407ec1802",
-   "inputSchema": "e690d799015d81664d2d563e2c4ce570c256817da08d94ae9d189d190de2c437",
+  "HandlerHelp": {
+   "description": "f4a1268e52b1e349aec48fcb5ae9b439921cd4e270b5ee8d4523920aad8cc570",
+   "inputSchema": "72c5b15e3bfd1aa0e719954a35027a22631d799d861d55cd2ef1fce97e849af6",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "FindScript": {

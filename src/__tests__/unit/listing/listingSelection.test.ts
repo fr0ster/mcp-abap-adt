@@ -162,7 +162,10 @@ const ACTION_BESIDES: Readonly<
   HandlerSearch: {
     search_source: () => ({ query: 'x', packages: ['ZX'] }),
     search_object: () => ({ query: 'ZX' }),
-    where_used: usedObject,
+    // A stated list names each object by its type and name (GetWhereUsed's
+    // objects, 26.6.0).
+    where_used: (args) =>
+      states(args, 'objects') ? { objects: [ONE_OBJECT] } : usedObject(args),
     package_tree: (args) =>
       states(args, 'package_name') ? {} : { package_names: ['ZX'] },
     keyword_documentation: () => ({ query: 'loop' }),

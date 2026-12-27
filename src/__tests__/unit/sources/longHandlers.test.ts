@@ -21,6 +21,7 @@ import {
 } from '../../../../compact-readonly-entries/src/group';
 import { isBackgroundTool } from '../../../lib/backgroundRuns/tools';
 import { compactDebugEntries } from '../../../lib/compact/debug/group';
+import { HANDLER_SEARCH } from '../../../lib/compact/searchGroup';
 import { BackgroundRunHandlersGroup } from '../../../lib/handlers/groups/BackgroundRunHandlersGroup';
 import { DataHandlersGroup } from '../../../lib/handlers/groups/DataHandlersGroup';
 import { DebugHandlersGroup } from '../../../lib/handlers/groups/DebugHandlersGroup';
@@ -37,6 +38,9 @@ import type {
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import { LONG_TOOL_ADVICE, LONG_TOOLS } from '../../../lib/longTools';
 import { repositoryRoot } from '../../helpers/repoRoot';
+
+/** The constants a group tool's definition is named by. */
+const NAME_CONSTANTS: Readonly<Record<string, string>> = { HANDLER_SEARCH };
 
 const REPO = repositoryRoot(__dirname);
 
@@ -238,7 +242,13 @@ describe('the approved list of long tools', () => {
       assert.deepStrictEqual(
         {
           tool: entry.tool,
-          defined: source.includes(`name: '${entry.tool}'`),
+          defined:
+            source.includes(`name: '${entry.tool}'`) ||
+            // A group tool named by its constant (HandlerSearch, 26.6.0).
+            Object.entries(NAME_CONSTANTS).some(
+              ([constant, name]) =>
+                name === entry.tool && source.includes(`name: ${constant},`),
+            ),
         },
         { tool: entry.tool, defined: true },
       );

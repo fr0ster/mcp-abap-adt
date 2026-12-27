@@ -9,6 +9,7 @@ import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import * as z from 'zod';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { CompactReadOnlyHandlersGroup } from '../../../../compact-readonly-entries/src/group';
 import {
@@ -184,19 +185,20 @@ for (const variant of variants) {
       };
       await parity(
         variant,
-        'HandlerRead',
+        // A package's contents: HandlerSearch's flat package tree (26.6.0).
+        'HandlerSearch',
         {
-          object_name: args.package_name,
+          action: 'package_tree',
+          package_name: args.package_name,
+          flat: true,
           include_descriptions: args.include_descriptions,
           detail,
-          object_type: 'PACKAGE',
-          part: 'contents',
         },
         'GetPackageContents',
         args,
         a,
         b,
-        'PACKAGE.contents',
+        'package_tree',
       );
       assert.deepEqual(a.connection.requests, b.connection.requests);
     }
@@ -238,135 +240,9 @@ for (const variant of variants) {
     }
   });
 
-  it(`${variant}: node structure details, actual IDs, and blank ambiguity`, async () => {
-    for (const detail of details) {
-      for (const body of [nodeDocument, nodeObjects, incompleteNode]) {
-        const a = context(variant, body);
-        const b = context(variant, body);
-        const args = {
-          parent_type: 'DEVC/K',
-          parent_name: 'PACKAGE',
-          detail,
-          with_short_descriptions: body !== nodeDocument,
-        };
-        const read = await parity(
-          variant,
-          'HandlerRead',
-          {
-            part: 'node_structure',
-            object_adt_type: args.parent_type,
-            object_name: args.parent_name,
-            detail,
-            with_short_descriptions: args.with_short_descriptions,
-          },
-          'GetNodeStructureLow',
-          args,
-          a,
-          b,
-          'node_structure',
-        );
-        assert.deepEqual(a.connection.requests, b.connection.requests);
-        assert.equal(a.connection.requests.length, 1);
-        // At terse the structured answer is the terse text (`parity`
-        // compared it with the direct one): no typed listing to compare.
-        if (detail === 'terse') assertTerseText(read, 'node_structure');
-        else if (detail === 'medium') assertMediumText(read, 'node_structure');
-        else if (detail === 'full') {
-          assert.equal(
-            jsonAt(read.structuredContent, 'answer', 'data', 'node_id'),
-            '000000',
-          );
-          const items = jsonAt(
-            read.structuredContent,
-            'answer',
-            'data',
-            'items',
-          );
-          assert.ok(Array.isArray(items));
-          if (body === incompleteNode) {
-            assert.equal(
-              jsonAt(
-                read.structuredContent,
-                'answer',
-                'data',
-                'totals',
-                'not_loaded',
-              ),
-              1,
-            );
-            assert.ok(
-              items.some(
-                (item) =>
-                  jsonAt(item, 'object_name') === null &&
-                  jsonAt(item, 'role') === 'result',
-              ),
-            );
-          }
-        }
-      }
-      const a = context(variant, '');
-      const compact = await entry(variant, 'HandlerRead').call(a, {
-        part: 'node_structure',
-        object_adt_type: 'DEVC/K',
-        object_name: 'PACKAGE',
-        node_id: '29',
-        detail,
-      });
-      assert.equal(servedSchema(variant, 'HandlerRead'), undefined);
-      assert.equal(a.connection.requests.length, 1);
-      const b = context(variant, '', packageMetadata);
-      const low = await entry(variant, 'GetNodeStructureLow').call(b, {
-        parent_type: 'DEVC/K',
-        parent_name: 'PACKAGE',
-        node_id: '29',
-        detail,
-      });
-      await checkedAnswer(schema(variant, 'GetNodeStructureLow'), low);
-      assert.notEqual(low.isError, true, JSON.stringify(low));
-      assert.equal(b.connection.requests.length, 2);
-      if (detail === 'raw') {
-        assert.deepEqual(
-          jsonAt(compact.structuredContent, 'answer', 'data', 'responses'),
-          [{ status: 200, body: '' }],
-        );
-        assert.deepEqual(
-          jsonAt(low.structuredContent, 'answer', 'data', 'responses'),
-          [
-            { status: 200, body: '' },
-            { status: 200, body: packageMetadata },
-          ],
-        );
-      } else if (detail === 'terse') {
-        // The terse text states the blank body; the structured answer is it.
-        assert.ok(
-          assertTerseText(compact, 'node_structure').includes(
-            'package holds no objects',
-          ),
-        );
-        assertTerseText(low);
-      } else if (detail === 'medium') {
-        // The medium text states the blank body; the structured answer is it.
-        assert.match(
-          JSON.stringify(assertMediumText(compact, 'node_structure')),
-          /package holds no objects/,
-        );
-        assertMediumText(low);
-      } else {
-        assert.match(
-          String(jsonAt(compact.structuredContent, 'answer', 'data', 'blank')),
-          /package holds no objects/,
-        );
-        assert.equal(
-          jsonAt(compact.structuredContent, 'answer', 'data', 'node_id'),
-          '29',
-        );
-        assert.equal(
-          jsonAt(low.structuredContent, 'answer', 'data', 'blank'),
-          undefined,
-        );
-      }
-    }
-  });
+  // A node structure is no compact route since 26.6.0: HandlerSearch's
+  // object_list lists a node's objects (spec §3), its answers checked with
+  // its parity in the search tests.
 
   it(`${variant}: partial targets and outline views, including index pages`, async () => {
     const args = { object_name: 'zprog' };
@@ -405,10 +281,17 @@ for (const variant of variants) {
       const connection = world({}, variant);
       const result = await entry(variant, 'HandlerRead').call(
         { connection },
-        { ...compact, view: 'index', limit: 1, offset },
+        {
+          ...compact,
+          part: 'outline',
+          outline_view: 'index',
+          limit: 1,
+          offset,
+        },
       );
       assert.notEqual(result.isError, true, JSON.stringify(result));
-      await checkedAnswer(schema(variant, 'HandlerRead'), result);
+      // HandlerRead is mixed: no output schema of its own to check.
+      assert.equal(servedSchema(variant, 'HandlerRead'), undefined);
       const fullWorld = world({}, variant);
       const expected = await handleGetObjectOutline(
         { connection: fullWorld },
@@ -494,27 +377,25 @@ it('deny-list narrowing removes the partial root types it removes from input; th
         name,
       );
     }
+    // HandlerRead has no output schema to reduce (it is mixed since
+    // 26.6.0): the denied types leave its input, the others stay.
     const found = narrowed.find(
       (each) => each.toolDefinition.name === 'HandlerRead',
     );
     assert.ok(found);
-    const reduced = servedDefinition(
-      found.toolDefinition,
-      variant,
-    )?.outputSchema;
-    assert.ok(reduced);
-    const original = await entry(variant, 'HandlerRead').call(
-      { connection: world({}, variant) },
-      {
-        object_type: 'PROGRAM',
-        object_name: 'zprog',
-        outline_view: 'kinds',
-        part: 'outline',
-      },
+    const served = servedDefinition(found.toolDefinition, variant);
+    assert.ok(served);
+    const input = z.toJSONSchema(served.inputSchema, { io: 'input' });
+    const types = jsonAt(
+      jsonValueOf(input),
+      'properties',
+      'object_type',
+      'enum',
     );
-    assert.notEqual(original.isError, true, JSON.stringify(original));
-    assert.ok(original.structuredContent);
-    await rejectsAnswer(reduced, original.structuredContent);
+    assert.ok(Array.isArray(types));
+    assert.equal(types.includes('TABLE'), false);
+    assert.equal(types.includes('PROGRAM'), false);
+    assert.ok(types.includes('CLASS'));
   }
 });
 
@@ -528,11 +409,18 @@ it('real SDK lists and delivers compact schemas only when opted in', async () =>
       });
       const client = new Client({ name: 'compact-test', version: '1' });
       const ctx = { connection: world({}, variant), systemType: variant };
-      const bodies = [searchDocument, source, source];
+      // One fresh connection per call: the search, the two reads, and the
+      // outline (HandlerRead's, 26.6.0) on the source-parts world.
+      const connections = [
+        () => context(variant, searchDocument).connection,
+        () => context(variant, source).connection,
+        () => context(variant, source).connection,
+        () => world({}, variant),
+      ];
       registerFreshConnectionFactory(ctx.connection, async () => {
-        const body = bodies.shift();
-        assert.ok(body !== undefined);
-        return context(variant, body).connection;
+        const next = connections.shift();
+        assert.ok(next !== undefined);
+        return next();
       });
       const group = new CompactReadOnlyHandlersGroup(ctx);
       group.registerHandlersOnCall(server, async () => ctx, {
@@ -547,7 +435,8 @@ it('real SDK lists and delivers compact schemas only when opted in', async () =>
             .filter((tool) => tool.outputSchema !== undefined)
             .map((tool) => tool.name)
             .sort(),
-          structuredContent ? ['HandlerRead'] : [],
+          // HandlerRead and HandlerSearch are mixed: no output schema.
+          [],
         );
         const calls = [
           {
@@ -582,13 +471,11 @@ it('real SDK lists and delivers compact schemas only when opted in', async () =>
             legacyAnswer.push(result.content);
           } else {
             assert.deepEqual(result.content, legacyAnswer[index]);
-            if (call.name === 'HandlerRead')
-              assert.ok(
-                schema(variant, call.name).safeParse(result.structuredContent)
-                  .success,
-              );
             // A route with no structured form: its text alone.
-            else if (call.arguments.object_type === 'PROGRAM')
+            if (
+              call.arguments.object_type === 'PROGRAM' &&
+              !('part' in call.arguments)
+            )
               assert.equal(Object.hasOwn(result, 'structuredContent'), false);
             else
               assert.equal(
@@ -609,7 +496,7 @@ it('HandlerRead and HandlerSearch acknowledgments are their text alone; retrieva
   for (const structuredContent of [false, true]) {
     const backgroundRuns = new InMemoryBackgroundRuns();
     const s = await batchStand({
-      tools: ['HandlerRead', 'HandlerSearch', 'HandlerRead'],
+      tools: ['HandlerRead', 'HandlerSearch'],
       groups: [new CompactScriptHandlersGroup(noConnectionContext())],
       part: (request) => ({
         status: 200,
@@ -631,14 +518,11 @@ it('HandlerRead and HandlerSearch acknowledgments are their text alone; retrieva
           listed.find((tool) => tool.name === name)?.outputSchema,
           undefined,
         );
-      const partial = listed.find((tool) => tool.name === 'HandlerRead');
-      assert.ok(partial);
-      if (structuredContent) {
-        const json = JSON.stringify(partial.outputSchema);
-        assert.ok(!json.includes('background_started'));
-        assert.ok(!json.includes('batch_recorded'));
-        assert.ok(!json.includes('envelope_recorded'));
-      }
+      // HandlerRead is mixed (26.6.0): no output schema, so no
+      // acknowledgment shape can leak into one.
+      const read = listed.find((tool) => tool.name === 'HandlerRead');
+      assert.ok(read);
+      assert.equal(read.outputSchema, undefined);
       const started = await s.call('HandlerSearch', {
         action: 'search_object',
         query: 'OBJECT*',

@@ -129,20 +129,27 @@ describe('the compact tool surface', () => {
     // HandlerRepository (22).
     // 26.6.0: HandlerRead in place of HandlerGet, HandlerGetPartial and
     // HandlerVersionHistory (20).
-    // 26.6.0: HandlerWrite in place of the ten write tools (12).
-    assert.equal(frozen.length, 12);
-    assert.equal(current.length, 12);
+    // 26.6.0: HandlerWrite in place of the ten write tools (11 rows, 10
+    // tools: the fixture holds a row per half of HandlerTest, `current` one
+    // per name).
+    assert.equal(frozen.length, 11);
+    assert.equal(new Set(frozen.map((row) => row.name)).size, 10);
+    assert.equal(current.length, 10);
   });
 
   it('has the same tools', () => {
     assert.deepStrictEqual(
       current.map((row) => row.name).sort(),
-      frozen.map((row) => row.name).sort(),
+      [...new Set(frozen.map((row) => row.name))].sort(),
     );
   });
 
   /** The parameters a tool lost by decision, by tool. */
-  const REMOVED: Readonly<Record<string, readonly string[]>> = {};
+  const REMOVED: Readonly<Record<string, readonly string[]>> = {
+    // 26.6.0, the owner: HandlerRead reads no PACKAGE contents; a package's
+    // objects are HandlerSearch's package_tree (flat), which takes both.
+    HandlerRead: ['package_names', 'include_descriptions'],
+  };
 
   /** The parameters that became required by decision, by tool. */
   const TIGHTENED: Readonly<Record<string, readonly string[]>> = {

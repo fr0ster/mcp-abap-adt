@@ -77,7 +77,10 @@ const tool = (name: string, property: string, handler: Handler) =>
     toolDefinition: {
       name,
       description: name,
-      inputSchema: z.object({ [property]: z.string().optional() }),
+      inputSchema: z.object({
+        action: z.string().optional(),
+        [property]: z.string().optional(),
+      }),
     },
     call: handler as never,
   }) as HandlerEntry;
@@ -94,7 +97,9 @@ const group = {
       return { isError: false, content: [{ type: 'text', text: 'a' }] };
     }),
     tool(
-      'HandlerServiceBindingListTypes',
+      // HandlerWrite's binding_types: one entry of the batch table (26.6.0,
+      // HandlerServiceBindingListTypes before).
+      'HandlerWrite',
       'interface_name',
       async (context, _args) => {
         await context.connection.makeAdtRequest({
@@ -136,8 +141,8 @@ const ledger = new HandlerLedger();
     arguments: { program_name: 'PROG_A' },
   });
   await client.callTool({
-    name: 'HandlerServiceBindingListTypes',
-    arguments: { interface_name: 'IF_A' },
+    name: 'HandlerWrite',
+    arguments: { action: 'binding_types', interface_name: 'IF_A' },
   });
   const recorded = [...(owner.opened()?.recorded ?? [])];
 

@@ -199,8 +199,17 @@ describe('the four tool sets', () => {
         compactModifyEntries,
       ]),
     ]);
-    // The 12 compact tools but the data tool (HandlerGetData, opt-in).
-    assert.equal(both.length, 11);
+    // The domain tools both halves serve but the data tool (HandlerGetData,
+    // opt-in); the others have groups of their own (below) (2026-12-27).
+    assert.deepStrictEqual([...both].sort(), [
+      'HandlerFeed',
+      'HandlerProfile',
+      'HandlerRead',
+      'HandlerSearch',
+      'HandlerTest',
+      'HandlerTransport',
+      'HandlerWrite',
+    ]);
     assert.deepStrictEqual(
       shape(compact.groups(context, 'stdio', { dataTools: false })),
       [
@@ -219,9 +228,16 @@ describe('the four tool sets', () => {
 
   it('compact-ro: the reads with the runs, the debugger and its batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
     const half = namesOf([new CompactReadOnlyHandlersGroup(context)]);
-    // The 9 that change nothing but the data tool (HandlerGetData, opt-in);
-    // HandlerWrite there serves its reads alone.
-    assert.equal(half.length, 8);
+    // The domain tools that change nothing but the data tool (HandlerGetData,
+    // opt-in); HandlerWrite there serves its reads alone (2026-12-27).
+    assert.deepStrictEqual([...half].sort(), [
+      'HandlerFeed',
+      'HandlerProfile',
+      'HandlerRead',
+      'HandlerSearch',
+      'HandlerTest',
+      'HandlerWrite',
+    ]);
     // The runs share the group, so HandlerTest's and HandlerProfile's halves join.
     assert.ok(half.includes('HandlerTest'));
     assert.deepStrictEqual(

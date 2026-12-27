@@ -2,7 +2,7 @@
   {
     "tool": "HandlerRead",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
     "sends": "one request: GET the type's source (as the full set's Get<Type>, part source)",
     "when": [
       {
@@ -36,7 +36,7 @@
   {
     "tool": "HandlerRead",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
     "sends": "one request: GET the type's metadata document (as the full set's Get<Type>, part metadata); FUNCTION_MODULE at the group its arguments name",
     "when": [
       {
@@ -82,7 +82,7 @@
   {
     "tool": "HandlerRead",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
     "sends": "one request: GET the action log of a transport request or task (as the full set's ReadTransportActionLog)",
     "when": [
       {
@@ -98,7 +98,7 @@
   {
     "tool": "HandlerRead",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
     "sends": "GET /sap/bc/adt/repository/objectstructure?objecttype=…&objectname=…",
     "when": [
       {
@@ -110,7 +110,7 @@
   {
     "tool": "HandlerRead",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
     "sends": "as the full set's draft read: for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together",
     "when": [
       {
@@ -128,7 +128,7 @@
   {
     "tool": "HandlerRead",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
     "sends": "one request: GET the object's element info (as the full set's GetDdicFields)",
     "when": [
       {
@@ -938,7 +938,7 @@
   {
     "tool": "HandlerRead",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerVersionHistory.ts#handleHandlerVersionHistory",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
     "sends": "one request: GET the object's version feed; function modules and enhancements can need dependent requests",
     "when": [
       {
@@ -954,7 +954,7 @@
   {
     "tool": "HandlerRead",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerVersionHistory.ts#handleHandlerVersionHistory",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
     "sends": "one request for source or two independent requests for diff: GET each content URI given",
     "when": [
       {

@@ -490,10 +490,11 @@ describe('registerHandlersOnCall (the path registerOnServer registers by)', () =
     } finally {
       await client.close();
     }
+    // A long read (PACKAGE contents before 26.6.0 moved to HandlerSearch).
     const answer = await call(server, 'HandlerRead', {
-      object_type: 'PACKAGE',
-      object_name: 'ZPKG',
-      part: 'contents',
+      object_type: 'CLASS',
+      object_name: 'ZCL_A',
+      part: 'source',
       background: true,
     });
     assert.ok(!answer.includes(BACKGROUND_NOT_FOR_RUN_WORDS));

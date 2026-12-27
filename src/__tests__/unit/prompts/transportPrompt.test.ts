@@ -510,9 +510,20 @@ describe('the sent entry fields come from ENTRY_ARGUMENT alone', () => {
   });
 
   it('the generator names no sent entry field itself', () => {
-    const text = readFileSync(
+    const source = readFileSync(
       join(repositoryRoot(__dirname), 'src/lib/prompts/transportPrompt.ts'),
       'utf8',
+    );
+    // HandlerRead names the request or task itself by object_name (SC2,
+    // 26.6.0): those two pairs are no entry field.
+    const readNames = [
+      "['object_name', userValue(number)]",
+      "['object_name', userValue(given.number)]",
+    ];
+    for (const pair of readNames) assert.ok(source.includes(pair), pair);
+    const text = readNames.reduce(
+      (rest, pair) => rest.split(pair).join(''),
+      source,
     );
     for (const literal of ["'object_name'", "'position'", "'pgmid'"]) {
       assert.ok(!text.includes(literal), literal);

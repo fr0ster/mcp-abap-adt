@@ -22,6 +22,7 @@ import {
   batchEntries,
   whenHolds,
 } from '../../../lib/batch/eligibility';
+import { HANDLER_SEARCH } from '../../../lib/compact/searchGroup';
 import { HANDLER_WRITE } from '../../../lib/compact/write/definitions';
 import { BackgroundRunHandlersGroup } from '../../../lib/handlers/groups/BackgroundRunHandlersGroup';
 import { DataHandlersGroup } from '../../../lib/handlers/groups/DataHandlersGroup';
@@ -107,7 +108,9 @@ const LONG_BY_REQUESTS: Readonly<
   RuntimeAnalyzeProfilerTrace: 'independent',
   HandlerGetData: 'independent',
   HandlerProfile: 'independent',
-  HandlerGet: 'by-arguments',
+  HandlerRead: 'by-arguments',
+  // Its actions' entries are each listed under when (26.6.0).
+  HandlerTest: 'by-arguments',
   HandlerSearch: 'by-arguments',
   GetWhereUsed: 'by-arguments',
   RuntimeListFeeds: 'by-arguments',
@@ -161,6 +164,16 @@ function namesTool(source: string, tool: string, fn: string): boolean {
     source.includes(
       'export const TOOL_DEFINITION = handlerWriteToolDefinition(',
     )
+  ) {
+    return true;
+  }
+  // HandlerSearch's definition is named by its constant.
+  if (tool === HANDLER_SEARCH && source.includes('name: HANDLER_SEARCH,'))
+    return true;
+  // HandlerTest's run half defines it through its contract's builder.
+  if (
+    tool === 'HandlerTest' &&
+    source.includes('export const TOOL_DEFINITION = handlerTestToolDefinition(')
   ) {
     return true;
   }

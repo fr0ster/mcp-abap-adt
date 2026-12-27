@@ -70,7 +70,10 @@ const tool = (name: string, property: string, handler: Handler) =>
     toolDefinition: {
       name,
       description: name,
-      inputSchema: z.object({ [property]: z.string().optional() }),
+      inputSchema: z.object({
+        action: z.string().optional(),
+        [property]: z.string().optional(),
+      }),
     },
     call: handler as never,
   }) as HandlerEntry;
@@ -87,7 +90,9 @@ const group = {
       return { isError: false, content: [{ type: 'text', text: 'a' }] };
     }),
     tool(
-      'HandlerServiceBindingListTypes',
+      // HandlerWrite's binding_types: one entry of the batch table (26.6.0,
+      // HandlerServiceBindingListTypes before).
+      'HandlerWrite',
       'interface_name',
       async (context, _args) => {
         const first = context.connection.makeAdtRequest({
@@ -136,7 +141,10 @@ const ledger = new HandlerLedger();
 
   await call('HandlerBatch', { action: 'begin' });
   await call('HandlerProfile', { program_name: 'PROG_A' });
-  await call('HandlerServiceBindingListTypes', { interface_name: 'IF_A' });
+  await call('HandlerWrite', {
+    action: 'binding_types',
+    interface_name: 'IF_A',
+  });
   const recorded: RecordedCall[] = [...(owner.opened()?.recorded ?? [])];
   const summary = textOf(await call('HandlerBatch', { action: 'end' }));
   const read = textOf(
@@ -145,7 +153,7 @@ const ledger = new HandlerLedger();
 
   // Number 2 is never read: its handler waits at its first request.
   await turns();
-  const settledBefore = ledger.endedOf('HandlerServiceBindingListTypes');
+  const settledBefore = ledger.endedOf('HandlerWrite');
 
   if (how === 'replace') {
     await call('HandlerBatch', { action: 'begin' });

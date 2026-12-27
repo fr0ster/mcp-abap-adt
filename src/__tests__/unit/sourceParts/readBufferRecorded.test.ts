@@ -77,7 +77,10 @@ function probe(
         toolDefinition: {
           name,
           description: name,
-          inputSchema: z.object({ [argument]: z.string().optional() }),
+          inputSchema: z.object({
+            action: z.string().optional(),
+            [argument]: z.string().optional(),
+          }),
         },
         // Two parameters: the server hands `(context, args)` by the arity.
         call: async (context: HandlerContext, _args: unknown) => {
@@ -101,13 +104,19 @@ describe('a recorded call reads whole', () => {
     const s = await batchStand({
       tools: [],
       part: sap,
-      groups: [probe('HandlerServiceBindingValidate', 'program_name', seen)],
+      groups: [probe('HandlerWrite', 'object_name', seen)],
     });
     s.useContext(headerContext(HEADERS));
     try {
-      await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
+      await s.call('HandlerWrite', {
+        action: 'validate',
+        object_name: 'PROG_A',
+      });
       s.begin();
-      await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
+      await s.call('HandlerWrite', {
+        action: 'validate',
+        object_name: 'PROG_A',
+      });
       await s.end();
       assert.equal(seen.length, 2);
       assert.notEqual(seen[0], undefined);
@@ -149,10 +158,13 @@ describe('a recorded call reads whole', () => {
     const s = await batchStand({
       tools: [],
       part: sap,
-      groups: [probe('HandlerServiceBindingValidate', 'program_name', seen)],
+      groups: [probe('HandlerWrite', 'object_name', seen)],
     });
     try {
-      await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
+      await s.call('HandlerWrite', {
+        action: 'validate',
+        object_name: 'PROG_A',
+      });
       assert.equal(seen.length, 1);
       assert.notEqual(seen[0], undefined);
     } finally {
@@ -165,15 +177,16 @@ describe('a recorded call reads whole', () => {
     const s = await batchStand({
       tools: [],
       part: sap,
-      groups: [probe('HandlerServiceBindingValidate', 'program_name', seen)],
+      groups: [probe('HandlerWrite', 'object_name', seen)],
     });
     try {
       // The scope is the instance's: whoever reaches the instance reads
       // its kept texts; who reaches it is the host's.
       for (const headers of [HEADERS, RENEWED, OTHER_USER]) {
         s.useContext(headerContext(headers));
-        await s.call('HandlerServiceBindingValidate', {
-          program_name: 'PROG_A',
+        await s.call('HandlerWrite', {
+          action: 'validate',
+          object_name: 'PROG_A',
         });
       }
       const [a, renewed, other] = seen;

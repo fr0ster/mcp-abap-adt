@@ -174,11 +174,11 @@ describe('each declared variant’s tools carry that variant’s description', (
         assert.notEqual(set, undefined);
         if (set === undefined) return;
         const tools = await listed(set, variant);
-        let checked = 0;
+        const checked: string[] = [];
         for (const tool of tools) {
           const members = membersOf(tool.name);
           if (members.any.size === 0) continue;
-          checked += 1;
+          checked.push(tool.name);
           const outside = membersNamed(
             tool.description ?? '',
             members.any,
@@ -191,7 +191,13 @@ describe('each declared variant’s tools carry that variant’s description', (
             },
           );
         }
-        assert.ok(checked > 3);
+        // The tools whose object_type the projection lists (2026-12-27): the
+        // check reads each of them, so it is not vacuous.
+        assert.deepStrictEqual(checked.sort(), [
+          'HandlerProfile',
+          'HandlerRead',
+          'HandlerTest',
+        ]);
       });
     }
   }

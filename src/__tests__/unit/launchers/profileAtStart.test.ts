@@ -738,7 +738,9 @@ for (const [label, start] of [
       assert.ok(profiled.tools.some((tool) => tool.name === 'HandlerScript'));
       const expected = shipped(COMPACT, ANALYSIS)
         .allow.filter((grant) => grant.startsWith('HandlerRead.'))
-        .map((grant) => grant.slice('HandlerRead.'.length))
+        // A grant names a type, or a type's part (`HandlerRead.CLASS.source`).
+        .map((grant) => grant.slice('HandlerRead.'.length).split('.')[0] ?? '')
+        .filter((type, at, all) => all.indexOf(type) === at)
         .sort();
       assert.deepEqual(objectTypes(get.inputSchema).sort(), expected);
       assert.ok(objectTypes(get.inputSchema).includes('PROGRAM'));

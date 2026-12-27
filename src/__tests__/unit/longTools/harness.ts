@@ -90,7 +90,11 @@ export const LONG_TOOL_ARGS: Record<string, Record<string, unknown>> = {
     trace_id_or_uri: 'trace-placeholder-1',
     view: 'hitlist',
   },
-  HandlerGet: { object_type: 'CLASS', class_name: 'PLACEHOLDER_CLASS' },
+  HandlerRead: { object_type: 'CLASS', object_name: 'PLACEHOLDER_CLASS' },
+  HandlerTest: {
+    action: 'atc_findings',
+    worklist_id: 'worklist-placeholder-1',
+  },
   HandlerSearch: { action: 'search_object', query: 'PLACEHOLDER*' },
 };
 

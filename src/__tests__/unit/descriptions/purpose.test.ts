@@ -453,7 +453,10 @@ describe("a purpose opens with the verb of the tool's own action", () => {
     assert.equal(actionOf('GetClassVersionSource'), 'Get');
     assert.equal(actionOf('HandlerBackgroundRunGet'), 'Get');
     assert.equal(actionOf('HandlerProfileRun'), 'Run');
-    assert.equal(actionOf('HandlerSearch'), undefined);
+    // HandlerSearch's name is its verb (26.6.0); a group named by its
+    // subject alone has none.
+    assert.equal(actionOf('HandlerSearch'), 'Search');
+    assert.equal(actionOf('HandlerFeed'), undefined);
   });
 });
 

@@ -517,6 +517,11 @@ const COMPACT: BatchEntryCase[] = [
     body: INACTIVE_OBJECTS,
   },
   { tool: 'HandlerSearch', args: { action: 'adt_types' } },
+  // The virtual folders (HandlerGet's virtual_folders before 26.6.0).
+  {
+    tool: 'HandlerSearch',
+    args: { action: 'browse', object_search_pattern: 'Z*' },
+  },
   {
     tool: 'HandlerRead',
     args: { part: 'versions', object_type: 'CLASS', object_name: 'CLAS_A' },

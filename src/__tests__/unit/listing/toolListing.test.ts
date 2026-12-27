@@ -26,7 +26,6 @@ import { describe, it } from 'node:test';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import {
   compactActionLogRoutes,
-  compactContentsRoutes,
   compactDraftRoutes,
   compactMainProgramsRoutes,
   compactMetadataRoutes,
@@ -115,8 +114,9 @@ const COMPACT_SOURCES: Readonly<
   'src/lib/compact/repositoryReads.ts': {
     none: "the definitions of HandlerRead's version parts: its handler routes",
   },
-  'src/lib/compact/compactSchemas.ts': {
-    none: 'the compact schemas: they name the tools in their words alone',
+  'src/lib/compact/searchGroup.ts': { tool: 'HandlerSearch' },
+  'compact-readonly-entries/src/handlers/handleHandlerTest.ts': {
+    none: 'HandlerTest: it names the ATC tools its actions call, and routes to no listing',
   },
   'src/lib/compact/fieldTexts.ts': {
     none: "compact's text table: it names the tools in its words alone",
@@ -180,10 +180,6 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
     {
       target: 'GetPackage',
       prefix: [part('metadata'), on('object_type', 'PACKAGE')],
-    },
-    {
-      target: 'GetPackageContents',
-      prefix: [part('contents'), on('object_type', 'PACKAGE')],
     },
     {
       target: 'GetMainPrograms',
@@ -463,7 +459,6 @@ describe('a tool declares listing exactly when its terse answer is a listing', (
       ['metadata', compactMetadataRoutes],
       ['urls', compactUrlRoutes],
       ['action_log', compactActionLogRoutes],
-      ['contents', compactContentsRoutes],
       [
         'main_programs',
         {

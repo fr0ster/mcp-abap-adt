@@ -158,11 +158,15 @@ describe('test 4: the deny list, through the listed tools', () => {
     );
     assert.ok(lockedAsClass.has('class'));
     assert.ok(lockedAsClass.has('behavior_implementation'));
-    // A class's local include is no prompt type: its include argument
-    // names it on a CLASS write.
+    // A class's local include is a prompt type, written as CLASS with its
+    // include (2026-12-27: typing never cuts functionality), and locked as
+    // the class.
+    // UNIT_TEST is HandlerTest's (D5): no write prompt type.
     for (const type of EMPTIED_INCLUDE_TYPES) {
-      assert.ok(!updates.includes(type.toLowerCase()), type);
-      assert.ok(!deletes.includes(type.toLowerCase()), type);
+      const served = type !== 'UNIT_TEST';
+      assert.equal(updates.includes(type.toLowerCase()), served, type);
+      assert.equal(deletes.includes(type.toLowerCase()), served, type);
+      assert.equal(lockedAsClass.has(type.toLowerCase()), served, type);
     }
     const denied = await open(compactToolSet, [
       'HandlerWrite.lock.CLASS',
@@ -173,8 +177,17 @@ describe('test 4: the deny list, through the listed tools', () => {
       updatesLeft,
       updates.filter((type) => !lockedAsClass.has(type)),
     );
-    // A delete takes no lock: the pair leaves it whole.
-    assert.deepEqual(await served(denied, 'delete'), deletes);
+    // A delete takes no lock: the pair leaves it whole, but for a class's
+    // local includes, deleted by an empty write under the class's lock.
+    assert.deepEqual(
+      await served(denied, 'delete'),
+      deletes.filter(
+        (type) =>
+          !EMPTIED_INCLUDE_TYPES.some(
+            (emptied) => emptied.toLowerCase() === type,
+          ),
+      ),
+    );
     await assertAsked(
       denied,
       'update',
@@ -204,7 +217,15 @@ describe('test 4: the deny list, through the listed tools', () => {
         'HandlerWrite.lock',
       ],
     );
-    assert.deepEqual(await served(client, 'update'), ['class']);
+    // A local include's update is the class's update with include
+    // (2026-12-27): granted with CLASS's.
+    assert.deepEqual(await served(client, 'update'), [
+      'class',
+      'local_test_class',
+      'local_types',
+      'local_definitions',
+      'local_macros',
+    ]);
   });
 
   for (const [set, family, entry] of [

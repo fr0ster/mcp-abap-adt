@@ -35,7 +35,18 @@ function typeWordsOf(
 ): string {
   const narrowing = NARROWINGS.get(tool);
   assert.ok(narrowing !== undefined, tool);
-  return objectTypeWordsOf(narrowing.definition('onprem', members, undefined));
+  // HandlerWrite narrows its types by the pairs a profile allows (its values
+  // are its actions'), so the pairs left are given as well (26.6.0).
+  return objectTypeWordsOf(
+    narrowing.definition(
+      'onprem',
+      members,
+      undefined,
+      undefined,
+      false,
+      (type) => members.includes(type),
+    ),
+  );
 }
 
 /** The object_type words of a listed definition. */

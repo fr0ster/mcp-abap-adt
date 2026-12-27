@@ -107,8 +107,8 @@ const CASES: readonly Case[] = [
   ],
   [
     'HandlerRead',
-    { object_type: 'PACKAGE', part: 'contents' },
-    'Package name is required',
+    { object_type: 'PACKAGE', part: 'metadata' },
+    'HandlerRead: GetPackage: package_name is required at object_name',
   ],
   [
     'HandlerRead',

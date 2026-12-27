@@ -112,12 +112,14 @@ const SERVED_COUNTS: Readonly<
     onprem: { get: 26, check: 14, unit_test: 6, where_used: 18, transport: 4 },
     cloud: { get: 25, check: 14, unit_test: 6, where_used: 18, transport: 4 },
   },
+  // compact: UNIT_TEST is HandlerTest's (D5), its source written as
+  // LOCAL_TEST_CLASS: one update and one delete fewer (2026-12-27).
   compact: {
     onprem: {
       create: 20,
       get: 26,
-      update: 26,
-      delete: 26,
+      update: 25,
+      delete: 25,
       activate: 20,
       check: 14,
       unit_test: 6,
@@ -127,8 +129,8 @@ const SERVED_COUNTS: Readonly<
     cloud: {
       create: 16,
       get: 25,
-      update: 22,
-      delete: 22,
+      update: 21,
+      delete: 21,
       activate: 16,
       check: 14,
       unit_test: 6,

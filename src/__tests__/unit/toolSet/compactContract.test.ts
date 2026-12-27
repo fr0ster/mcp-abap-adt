@@ -33,7 +33,10 @@ import {
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { ACTION_FACTS } from '../../../lib/compact/actionFacts';
-import { FIELD_TEXTS } from '../../../lib/compact/fieldTexts';
+import {
+  FIELD_TEXTS,
+  OBJECT_TYPE_TEXTS,
+} from '../../../lib/compact/fieldTexts';
 import {
   type ExceptionGroup,
   SHARED_EXCEPTIONS,
@@ -47,6 +50,7 @@ import {
   type SharedFieldName,
   sharedJsonTypeOf,
   sharedValuesOf,
+  withFacts,
 } from '../../../lib/compact/sharedFields';
 import { levelWords } from '../../../lib/strategies/detail';
 import { compactToolSetsOf } from '../../../lib/toolSet';
@@ -486,6 +490,32 @@ function withoutActionsNamed(text: string): string {
   return actionsOnly ? text.slice(colon + 2) : text;
 }
 
+/** Every type's facts the object_type words may carry (OBJECT_TYPE_TEXTS), by type. */
+const TYPE_FACTS: ReadonlyArray<readonly [string, string]> = Object.values(
+  OBJECT_TYPE_TEXTS,
+).flatMap((texts) => Object.entries<string>(texts.facts));
+
+/**
+ * `text` without the type facts it ends with, each of a type in `types`
+ * (`undefined`: any type): the words a shared object_type says after the
+ * shared ones are the facts of the types it lists, nothing else (2026-12-27).
+ */
+function withoutTypeFacts(
+  text: string,
+  types: readonly string[] | undefined,
+): string {
+  let rest = text;
+  for (;;) {
+    const fact = TYPE_FACTS.find(
+      ([type, words]) =>
+        (types === undefined || types.includes(type)) &&
+        rest.endsWith(` ${words}`),
+    );
+    if (fact === undefined) return rest;
+    rest = rest.slice(0, rest.length - fact[1].length - 1);
+  }
+}
+
 /** The faults of one shared property, as listed under `at`. */
 function sharedFaults(
   at: string,
@@ -510,7 +540,14 @@ function sharedFaults(
       );
     }
   }
-  const text = textOf(property);
+  // A shared object_type may add the facts of the types it lists.
+  const text =
+    name === 'object_type'
+      ? withoutTypeFacts(
+          textOf(property),
+          stringsOf(memberOf(property, 'enum')),
+        )
+      : textOf(property);
   // SC6: a detail of fewer levels says the shared words of those it offers.
   const offered = LEVEL_ORDER.filter((level) =>
     stringsOf(memberOf(property, 'enum')).includes(level),
@@ -755,8 +792,26 @@ function contractFaults(
     const body = text.slice(prefix.length);
     const own = contract.own[name];
     const shared = isSharedFieldName(name) ? contract.shared[name] : undefined;
-    const words = own?.text ?? shared?.textFor(open);
-    if (words !== undefined && body !== words) {
+    // An own field's words for an action are said where it is open
+    // (withFacts); a shared object_type's type facts are those of the types
+    // listed, which the contract of every type cannot know.
+    const listedTypes =
+      name === 'object_type'
+        ? stringsOf(memberOf(properties[name], 'enum'))
+        : undefined;
+    const words =
+      own !== undefined
+        ? withFacts(own.text, own.facts, open)
+        : shared === undefined
+          ? undefined
+          : name === 'object_type'
+            ? withoutTypeFacts(shared.textFor(open), undefined)
+            : shared.textFor(open);
+    const served =
+      name === 'object_type' && own === undefined
+        ? withoutTypeFacts(body, listedTypes)
+        : body;
+    if (words !== undefined && served !== words) {
       faults.push(`${name}: not the words its contract declares`);
     }
   }

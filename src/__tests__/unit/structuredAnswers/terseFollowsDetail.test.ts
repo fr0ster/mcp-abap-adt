@@ -144,13 +144,14 @@ const CASES: Readonly<Record<string, TerseCase>> = {
     ...search,
     args: { query: 'OBJECT*', action: 'search_object' },
   },
-  'HandlerRead PACKAGE.contents': {
+  // A package's contents: HandlerSearch's flat package tree (26.6.0).
+  'HandlerSearch package_tree': {
     ...contents,
     args: {
+      action: 'package_tree',
       include_descriptions: contents.args.include_descriptions,
-      object_type: 'PACKAGE',
-      object_name: 'PACKAGE',
-      part: 'contents',
+      package_name: 'PACKAGE',
+      flat: true,
     },
   },
   'HandlerRead node_structure': {
@@ -427,14 +428,6 @@ const SIZE_CASES: Readonly<Record<string, readonly SizeCall[]>> = {
       ...call,
       args: { ...call.args, object_type: 'CLASS' },
     })),
-    CASES['HandlerRead PACKAGE.contents'] ?? {
-      ...contents,
-      args: {
-        object_type: 'PACKAGE',
-        object_name: 'PACKAGE',
-        part: 'contents',
-      },
-    },
     ...(['PROGRAM', 'CLASS', 'FUNCTION_GROUP'] as const).map((object_type) => ({
       args: { object_type, object_name: 'OBJECT', part: 'enhancements' },
       context: bindingsOn,
@@ -503,6 +496,10 @@ const SIZE_CASES: Readonly<Record<string, readonly SizeCall[]>> = {
   HandlerSearch: [
     CASES['HandlerSearch where_used'] ?? whereUsed,
     CASES['HandlerSearch search_object'] ?? search,
+    CASES['HandlerSearch package_tree'] ?? {
+      ...contents,
+      args: { action: 'package_tree', package_name: 'PACKAGE', flat: true },
+    },
     {
       args: { action: 'transports', user: 'USER' },
       context: (variant) => answering(variant, ['']),

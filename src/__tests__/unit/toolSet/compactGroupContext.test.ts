@@ -126,7 +126,7 @@ describe('compact groups read the context of the current request', () => {
 });
 
 /**
- * One group, `HandlerTest`, from the halves of two packages: the read half
+ * One group, `HandlerHalves`, from the halves of two packages: the read half
  * serves two reads, the run half the one run. Built through the production
  * `defineTool`, each handler answering which half ran.
  */
@@ -137,12 +137,15 @@ function half(
     readonly shared?: z.ZodType;
     readonly output?: z.ZodObject;
     readonly readOnlyHint?: true;
+    readonly name?: string;
   } = {},
 ) {
   return (): HandlerEntry[] => [
     defineTool(
       {
-        name: 'HandlerTest',
+        // No tool with a contract of its own (HandlerTest, HandlerWrite and
+        // HandlerProfile are built from theirs, 26.6.0): joined field by field.
+        name: more.name ?? 'HandlerHalves',
         description: `the ${answer} half`,
         inputSchema: z.object({
           action: z.enum(actions),
@@ -188,10 +191,19 @@ describe('one group assembled from the halves of two packages', () => {
       'read_field',
       'run_field',
     ]);
-    // A run is no read: the whole group is not hinted.
-    assert.equal(definition?.readOnlyHint, undefined);
-    // Two halves of reads only: the union is hinted.
-    const reads = toolsOf(readHalf, half(['unit_result'], 'more'))[0];
+    // A write is no read, by the tool's action facts (HandlerAbapGit's repos
+    // and pull): the whole group is not hinted.
+    const mixed = toolsOf(
+      half(['repos'], 'read', { name: 'HandlerAbapGit' }),
+      half(['pull'], 'run', { name: 'HandlerAbapGit' }),
+    )[0];
+    assert.equal(mixed?.toolDefinition.readOnlyHint, undefined);
+    // Two halves of reads only, by the tool's action facts (HandlerFeed's
+    // list and view): the union is hinted.
+    const reads = toolsOf(
+      half(['list'], 'read', { name: 'HandlerFeed' }),
+      half(['view'], 'more', { name: 'HandlerFeed' }),
+    )[0];
     assert.equal(reads?.toolDefinition.readOnlyHint, true);
   });
 
@@ -208,7 +220,7 @@ describe('one group assembled from the halves of two packages', () => {
     );
     await assert.rejects(
       entry.call(context, { action: 'nothing' }),
-      /Invalid arguments for tool HandlerTest/,
+      /Invalid arguments for tool HandlerHalves/,
     );
   });
 
@@ -218,14 +230,14 @@ describe('one group assembled from the halves of two packages', () => {
     assert.deepEqual(actionsOf(entry), ['syntax', 'unit_status']);
     await assert.rejects(
       entry.call(context, { action: 'unit_run' }),
-      /Invalid arguments for tool HandlerTest/,
+      /Invalid arguments for tool HandlerHalves/,
     );
   });
 
   it('refuses two halves declaring the same action, at assembly', () => {
     assert.throws(
       () => toolsOf(readHalf, half(['syntax'], 'again')),
-      /HandlerTest: the action syntax is declared by two halves/,
+      /HandlerHalves: the action syntax is declared by two halves/,
     );
   });
 
@@ -241,7 +253,7 @@ describe('one group assembled from the halves of two packages', () => {
           half(['syntax'], 'a', { shared: z.string() }),
           half(['unit_run'], 'b', { shared: z.number() }),
         ),
-      /HandlerTest: the field shared is declared differently by two halves/,
+      /HandlerHalves: the field shared is declared differently by two halves/,
     );
   });
 
@@ -260,7 +272,7 @@ describe('one group assembled from the halves of two packages', () => {
           half(['syntax'], 'a', { output }),
           half(['unit_run'], 'b', { output: z.object({ ok: z.string() }) }),
         ),
-      /HandlerTest: the halves declare different output schemas/,
+      /HandlerHalves: the halves declare different output schemas/,
     );
   });
 

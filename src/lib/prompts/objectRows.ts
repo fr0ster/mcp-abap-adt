@@ -161,7 +161,12 @@ import {
 } from '../compact/compactObjectTypes.js';
 import type { COMPACT_READ_TAKES } from '../compact/compactSchemas.js';
 import { isSourceless } from '../compact/sourceless.js';
-import { placementOf, type RoutedAction } from '../compact/write/arguments.js';
+import {
+  CLASS_INCLUDE_TYPES,
+  placementOf,
+  type RoutedAction,
+} from '../compact/write/arguments.js';
+import type { ClassInclude } from '../compact/write/definitions.js';
 import { HANDLER_WRITE } from '../compact/write/definitions.js';
 import type { ToolDefinition } from '../handlers/interfaces.js';
 import type { JsonValue } from '../json.js';
@@ -612,25 +617,48 @@ function inVocabulary<T extends CompactObjectType>(
   );
 }
 
-/** The types D5 drops from HandlerWrite: a class's local include is CLASS with `include`, the unit tests HandlerTest's. */
-type DroppedType =
-  | 'LOCAL_TEST_CLASS'
-  | 'LOCAL_TYPES'
-  | 'LOCAL_DEFINITIONS'
-  | 'LOCAL_MACROS'
-  | 'UNIT_TEST';
+/** The type D5 drops from HandlerWrite: the unit tests are HandlerTest's. */
+type DroppedType = 'UNIT_TEST';
 
-/** A type HandlerWrite writes whole: none D5 drops. */
+/**
+ * A type a HandlerWrite row serves: none D5 drops. A class's local include
+ * stays a member, written as `CLASS` with its `include` (`CLASS_INCLUDE_OF`).
+ */
 function writtenWhole<T extends string>(
   type: T,
 ): type is Exclude<T, DroppedType> {
-  return (
-    type !== 'LOCAL_TEST_CLASS' &&
-    type !== 'LOCAL_TYPES' &&
-    type !== 'LOCAL_DEFINITIONS' &&
-    type !== 'LOCAL_MACROS' &&
-    type !== 'UNIT_TEST'
+  return type !== 'UNIT_TEST';
+}
+
+/**
+ * The members a compact row writes or reads as `CLASS` with an `include`
+ * (D5: the class's local includes have no type of their own in
+ * HandlerRead and HandlerWrite), by the include each stands for.
+ */
+export const CLASS_INCLUDE_OF: Partial<Record<PromptObjectType, ClassInclude>> =
+  Object.fromEntries(
+    Object.entries(CLASS_INCLUDE_TYPES).map(([include, type]) => [
+      type,
+      include,
+    ]),
   );
+
+/** The class include `member` stands for, where it is one. */
+export function classIncludeOf(
+  member: PromptObjectType,
+): ClassInclude | undefined {
+  return CLASS_INCLUDE_OF[member];
+}
+
+/** A class include member's token: `CLASS` with its `include`, `undefined` for any other member. */
+function includeToken(
+  member: PromptObjectType,
+  args: readonly string[],
+): string | undefined {
+  const include = classIncludeOf(member);
+  return include === undefined
+    ? undefined
+    : `CLASS(${[...args, `include ${include}`].join(', ')})`;
 }
 
 /** The vocabulary, in the order of the compact type names. */
@@ -664,10 +692,6 @@ export const COMPACT_ROWS = {
         member !== 'UNIT_TEST' &&
         member !== 'CDS_UNIT_TEST' &&
         member !== 'TRANSPORT' &&
-        member !== 'LOCAL_TEST_CLASS' &&
-        member !== 'LOCAL_TYPES' &&
-        member !== 'LOCAL_DEFINITIONS' &&
-        member !== 'LOCAL_MACROS' &&
         inVocabulary(member),
     ),
     // HandlerRead names every object by object_name (SC2).
@@ -682,6 +706,10 @@ export const COMPACT_ROWS = {
       SERVICE_DEFINITION: 'object_name',
       SERVICE_BINDING: 'object_name',
       CLASS: 'object_name',
+      LOCAL_TEST_CLASS: 'object_name',
+      LOCAL_TYPES: 'object_name',
+      LOCAL_DEFINITIONS: 'object_name',
+      LOCAL_MACROS: 'object_name',
       PROGRAM: 'object_name',
       INCLUDE: 'object_name',
       TYPE_GROUP: 'object_name',
@@ -695,7 +723,8 @@ export const COMPACT_ROWS = {
       ENHANCEMENT_IMPLEMENTATION: 'object_name',
       ENHANCEMENT_SPOT: 'object_name',
     },
-    token: readToken,
+    token: (member) =>
+      includeToken(member, ['object_name*']) ?? readToken(member),
   }),
   update: writeRow({
     action: 'update',
@@ -711,6 +740,10 @@ export const COMPACT_ROWS = {
       DDL: 'ddl_source',
       SERVICE_DEFINITION: 'source_code',
       CLASS: 'source_code',
+      LOCAL_TEST_CLASS: 'source_code',
+      LOCAL_TYPES: 'source_code',
+      LOCAL_DEFINITIONS: 'source_code',
+      LOCAL_MACROS: 'source_code',
       CDS_UNIT_TEST: 'test_class_source',
       PROGRAM: 'source_code',
       INCLUDE: 'source_code',
@@ -723,12 +756,19 @@ export const COMPACT_ROWS = {
       METADATA_EXTENSION: 'source_code',
       SERVICE_BINDING: undefined,
     },
-    token: (member) => updateToken(member),
+    token: (member) =>
+      includeToken(member, [
+        'object_name*',
+        'source_code*',
+        'transport_request',
+      ]) ?? updateToken(member),
   }),
   delete: writeRow({
     action: 'delete',
     members: COMPACT_DELETE.onprem.filter(inVocabulary).filter(writtenWhole),
-    token: (member) => deleteToken(member),
+    token: (member) =>
+      includeToken(member, ['object_name*', 'transport_request']) ??
+      deleteToken(member),
   }),
   activate: writeRow({
     action: 'activate',

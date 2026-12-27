@@ -16,7 +16,6 @@ import { closedOptionalArgument } from './completion.js';
 import {
   functionGroupArgument,
   functionGroupTakers,
-  groupValue,
   nameArguments,
   type ObjectName,
   objectNameOf,
@@ -25,6 +24,7 @@ import { jsonLiteral } from './instruction.js';
 import {
   COMPACT_ROWS,
   type CompactRow,
+  classIncludeOf,
   FULL_ROWS,
   type FullRow,
   historyKindOf,
@@ -35,13 +35,7 @@ import {
 } from './objectRows.js';
 import { promptRefusal, requiredWords } from './refusals.js';
 import { matchServed, requiredArgument } from './served.js';
-import {
-  hasProperty,
-  listedProperty,
-  longToolStep,
-  membersOn,
-  toolStep,
-} from './source.js';
+import { hasProperty, longToolStep, membersOn, toolStep } from './source.js';
 import type {
   AbapPrompt,
   ArgumentValue,
@@ -136,6 +130,13 @@ function compactRowOf<M extends PromptObjectType>(
 ): ServedRow | undefined {
   const tool = listed(source, compact.tool);
   const action = compact.action;
+  // A class's local include is the tool's CLASS with its include (D5): the
+  // row is served where CLASS is and the tool takes the include.
+  const include = classIncludeOf(member);
+  const typed = include === undefined ? member : 'CLASS';
+  const takesInclude =
+    include === undefined ||
+    tool?.inputSchema.shape.include?.safeParse(include).success === true;
   // A group's action takes its own types: of those the group offers, the
   // action's (and, narrowed, the pair a profile leaves).
   const allowsAction =
@@ -144,18 +145,21 @@ function compactRowOf<M extends PromptObjectType>(
     action === undefined ||
     ((!isWriteAction(action) ||
       writeTypesOf(action, source.kind === 'cloud' ? 'cloud' : 'onprem').some(
-        (type) => type === member,
+        (type) => type === typed,
       )) &&
-      (allowsAction === undefined || allowsAction(member, action)));
+      (allowsAction === undefined || allowsAction(typed, action)));
   // A group's half may list the tool without the action (compact-ro's
   // HandlerWrite serves its reads alone): the listed action enum decides.
   const servesAction =
     action === undefined ||
     tool?.inputSchema.shape.action?.safeParse(action).success === true;
-  return offers(source, tool, member) &&
-    servesAction &&
-    takes &&
-    alsoNeeds(member)
+  // A tool whose members are its actions (HandlerTest) offers a type its
+  // listed object_type takes.
+  const typesTaken =
+    action !== undefined &&
+    tool?.inputSchema.shape.object_type?.safeParse(typed).success === true;
+  const offered = typesTaken || offers(source, tool, typed);
+  return offered && takesInclude && servesAction && takes && alsoNeeds(member)
     ? {
         family: 'compact',
         type: member,
@@ -315,10 +319,23 @@ export function compactNamed(
         ...(row.action === undefined
           ? []
           : ([['action', userValue(row.action)]] as const)),
-        ['object_type', userValue(row.type)],
+        ...compactTyped(row.type),
         ...name,
       ]
     : [...name];
+}
+
+/** `object_type`, and the `include` of a class's local include (D5: `CLASS` with it). */
+function compactTyped(
+  type: PromptObjectType,
+): (readonly [string, ArgumentValue])[] {
+  const include = classIncludeOf(type);
+  return include === undefined
+    ? [['object_type', userValue(type)]]
+    : [
+        ['object_type', userValue('CLASS')],
+        ['include', userValue(include)],
+      ];
 }
 
 /** The optional arguments `keys` that `args` give and the listed schema of `tool` has. */

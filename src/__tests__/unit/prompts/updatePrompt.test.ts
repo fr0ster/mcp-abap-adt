@@ -219,9 +219,10 @@ describe('served counts (spec §6)', () => {
   for (const [family, set, kind, count] of [
     ['core', fullToolSet, 'onprem', 26],
     ['core', fullToolSet, 'cloud', 22],
-    // The class's local includes left the types (a CLASS write's include).
-    ['compact', compactToolSet, 'onprem', 21],
-    ['compact', compactToolSet, 'cloud', 17],
+    // A class's local includes are written as CLASS with their include:
+    // the prompt serves them as before (typing never cuts functionality).
+    ['compact', compactToolSet, 'onprem', 26],
+    ['compact', compactToolSet, 'cloud', 22],
   ] as const) {
     it(`${family} ${kind}: ${count}`, async () => {
       assert.equal(

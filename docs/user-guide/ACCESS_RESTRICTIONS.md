@@ -210,8 +210,12 @@ The rules:
 - A tool no script may call (the session, debugger batch and background-run
   tools) is closed for everyone by a script-only entry: the model does not see it, and a script's
   call is refused as before. An exact allow of it opens it to the model alone. The start line
-  counts these tools. An exact entry for such a tool does not stop the start, so one configuration
-  fits every binary. The script-run tools are the exception: a script-only entry never hides them,
+  counts these tools. The same holds for an action no script may call in a tool scripts may call
+  (compact `HandlerDebug`'s `batch_begin`, `batch_end` and `batch_answers`): under
+  `script-only-actions: [HandlerDebug]` or `[HandlerDebug.batch_end]` the model does not see it and
+  a script's call of it is refused, and the start line names each such action
+  (`closed for everyone: HandlerDebug.batch_end`). An exact entry for such a tool does not stop the
+  start, so one configuration fits every binary. The script-run tools are the exception: a script-only entry never hides them,
   and one that names one exactly stops the start ([below](#the-script-run-tools)).
 
 | X in allow | X in script-only | X in deny | Model | Script |
@@ -724,8 +728,9 @@ It names list counts, any explicit default action, the package-tree read when a 
 is configured, and the allow and deny entries that name a tool or value this launch does not serve (one of the other
 family, a writing tool under `--set ro`, a data tool without `--enable-data-tools`, one the stated system type does not
 have, `UseProfile` under `--profile full`). The script-only clause
-counts its entries, names the same kind of entries and counts the tools it closed for everyone
-(the tools no script may call); each part appears only when there is something to say. A model
+counts its entries, names the same kind of entries, counts the tools it closed for everyone
+(the tools no script may call) and names, after the count, the actions it closed for everyone
+(an action no script may call, as `HandlerDebug.batch_end`); each part appears only when there is something to say. A model
 ceiling (the profile `tiny`, or an embedder's) adds `model ceiling <n>`: how many of the
 ceiling's tools the model is served, counted before the guide tools and `UseProfile` are added. It depends on the launch:
 under `tiny` 9 on stdio and 11 on Streamable HTTP where script runs are served, fewer where they are not.

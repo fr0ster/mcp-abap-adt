@@ -1382,10 +1382,20 @@ for (const [label, start] of [
 
     it('a tool the stated system type does not serve is not counted as closed by the script-only list', async () => {
       // Compact's debugger is one tool now: a script still calls its
-      // actions but the batch ones, so script-only closes it for no one.
+      // actions but the batch ones, so script-only closes those for
+      // everyone, named.
       for (const [served, entry, onprem] of [
         [CORE, 'DebugBatchBegin', ' (closed for everyone: 1)'],
-        [COMPACT, 'HandlerDebug', ''],
+        [
+          COMPACT,
+          'HandlerDebug',
+          ' (closed for everyone: HandlerDebug.batch_begin, HandlerDebug.batch_end, HandlerDebug.batch_answers)',
+        ],
+        [
+          COMPACT,
+          'HandlerDebug.batch_end',
+          ' (closed for everyone: HandlerDebug.batch_end)',
+        ],
       ] as const) {
         for (const [kind, words] of [
           ['legacy', ` (matching nothing here: ${entry})`],

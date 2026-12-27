@@ -1054,6 +1054,46 @@ describe('toolAccess', () => {
     );
   });
 
+  it('an action no script may call is closed for everyone, by name', () => {
+    const groups = compactGroups();
+    const BATCH = [
+      'HandlerDebug.batch_begin',
+      'HandlerDebug.batch_end',
+      'HandlerDebug.batch_answers',
+    ];
+    // The model loses HandlerDebug, and no script may call its batch.
+    const whole = accessOf({ scriptOnly: ['HandlerDebug'] });
+    assert.equal(whole.closedForEveryone(groups), 0);
+    assert.deepEqual(
+      [...whole.closedActionsForEveryone(groups)].sort(),
+      [...BATCH].sort(),
+    );
+    // An entry naming one such action closes it alone.
+    assert.deepEqual(
+      accessOf({
+        scriptOnly: ['HandlerDebug.batch_end'],
+      }).closedActionsForEveryone(groups),
+      ['HandlerDebug.batch_end'],
+    );
+    // An entry naming an action a script may call closes nothing.
+    assert.deepEqual(
+      accessOf({
+        scriptOnly: ['HandlerDebug.get_stack'],
+      }).closedActionsForEveryone(groups),
+      [],
+    );
+    // A deny closes the batch anyway: not the list's doing.
+    assert.deepEqual(
+      accessOf({
+        scriptOnly: ['HandlerDebug'],
+        deny: ['HandlerDebug.batch_*'],
+      }).closedActionsForEveryone(groups),
+      [],
+    );
+    // No script-only list: nothing.
+    assert.deepEqual(accessOf({}).closedActionsForEveryone(groups), []);
+  });
+
   it('closed for everyone counts no script-run tool', () => {
     const groups = fixture(
       ...excludedFromScripts('script', [plain('RunScript')]),

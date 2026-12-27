@@ -21,7 +21,10 @@
 import { BACKGROUND_RUN_ACTIONS } from '../compact/scriptRuns/handleHandlerScript.js';
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
 import type { IHandlerGroup, SapEnvironment } from '../handlers/interfaces.js';
-import { scriptEligible } from '../scriptRuns/eligibility.js';
+import {
+  scriptEligible,
+  scriptExcludedActionsOf,
+} from '../scriptRuns/eligibility.js';
 import {
   accessBaseOf,
   isScriptRunTool,
@@ -162,6 +165,18 @@ export interface ToolAccess {
     groups: readonly IHandlerGroup[],
     environment?: SapEnvironment | undefined,
   ): number;
+  /**
+   * The actions, as `Tool.action`, a script-only entry closed for everyone
+   * in a tool scripts may call: out of the model's view of the tool, and an
+   * action no script may call (`scriptExcludedActionsOf`: the debugger's
+   * batch, HandlerScript's but `run`). Counted as {@link closedForEveryone}
+   * counts tools: not where deny, allow or the default close the action
+   * anyway; under a ceiling, where the script-only list names it.
+   */
+  closedActionsForEveryone(
+    groups: readonly IHandlerGroup[],
+    environment?: SapEnvironment | undefined,
+  ): readonly string[];
 }
 
 /** `groups` with each `BaseHandlerGroup` cut to the tools the ceiling keeps. */
@@ -367,7 +382,7 @@ export function toolAccess(
     return underRules(groups, script);
   }
 
-  return {
+  const access: ToolAccess = {
     forModel,
     forScripts,
     may(caller, tool, value) {
@@ -441,5 +456,37 @@ export function toolAccess(
             ),
         ).length;
     },
+    closedActionsForEveryone(groups, environment) {
+      if (!scriptOnlyGiven) return [];
+      const served = new Set(toolNamesOf(groups, environment));
+      const closed: string[] = [];
+      for (const entry of groups.flatMap((group) => group.getHandlers())) {
+        const name = entry.toolDefinition.name;
+        // A tool no script may call at all is closedForEveryone's.
+        if (!served.has(name) || !scriptEligible(entry)) continue;
+        const members = entry.toolDefinition.members;
+        for (const action of scriptExcludedActionsOf(name)) {
+          if (members !== undefined && !members.includes(action)) continue;
+          const named = scriptOnly.some(
+            (each) =>
+              namesText(each.tool, each.toolIsPrefix, name) &&
+              (each.value === undefined ||
+                namesText(each.value, each.valueIsPrefix, action)),
+          );
+          if (!named || access.may('model', name, action)) continue;
+          // Without a ceiling, an action deny, allow or the default close
+          // anyway is not the list's doing.
+          if (
+            ceiling === undefined &&
+            !offers(withoutScriptOnly, name, action)
+          ) {
+            continue;
+          }
+          closed.push(`${name}.${action}`);
+        }
+      }
+      return closed;
+    },
   };
+  return access;
 }

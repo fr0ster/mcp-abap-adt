@@ -4,7 +4,8 @@
  * in this start (a tool only the other family, another set, transport,
  * system type or switch serves; a mistyped name stops a launcher's start before it) — and the
  * strategy only for the tree strategy. The script-only list counts its
- * entries, names those matching nothing and the tools it closed for everyone,
+ * entries, names those matching nothing, counts the tools it closed for
+ * everyone and names the actions it closed for everyone,
  * and a model ceiling how many of its tools the model is served (script-only
  * spec §5.7).
  */
@@ -20,6 +21,11 @@ export interface UnmatchedEntries {
 /** What the script-only clause and the ceiling clause count. */
 export interface ScriptOnlyCounts {
   readonly closedForEveryone: number;
+  /**
+   * The actions, as `Tool.action`, closed for everyone in tools scripts may
+   * call (`ToolAccess.closedActionsForEveryone`), named after the count.
+   */
+  readonly closedActions?: readonly string[] | undefined;
   readonly ceiling: number | undefined;
 }
 
@@ -52,12 +58,17 @@ export function accessStartLine(
   const { allowedActions, defaultAction, deniedActions, lists } = restrictions;
   const scriptOnlyActions = restrictions.scriptOnlyActions ?? [];
   const closed = scriptOnly?.closedForEveryone ?? 0;
+  const closedActions = scriptOnly?.closedActions ?? [];
   const ceiling = scriptOnly?.ceiling;
   const scriptOnlyParts = [
     ...(unmatched.scriptOnly.length > 0
       ? [`matching nothing here: ${unmatched.scriptOnly.join(', ')}`]
       : []),
-    ...(closed > 0 ? [`closed for everyone: ${closed}`] : []),
+    ...(closed > 0 || closedActions.length > 0
+      ? [
+          `closed for everyone: ${[...(closed > 0 ? [`${closed}`] : []), ...closedActions].join(', ')}`,
+        ]
+      : []),
   ];
   const clauses = [
     ...(allowedActions === undefined

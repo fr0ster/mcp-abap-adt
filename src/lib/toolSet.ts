@@ -1080,6 +1080,7 @@ export function restrictedStart(
     accessChecks: accessChecksFor(restrictions.lists),
     startLine: accessStartLine(restrictions, unmatched, tree, {
       closedForEveryone: access.closedForEveryone(groups, environment),
+      closedActions: access.closedActionsForEveryone(groups, environment),
       ceiling:
         options?.modelCeiling === undefined
           ? undefined

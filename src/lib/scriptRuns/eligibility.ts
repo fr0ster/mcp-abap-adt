@@ -54,6 +54,11 @@ export function scriptExcludedAction(
   return EXCLUDED_ACTIONS.get(tool)?.get(action);
 }
 
+/** The actions of `tool` no script may call although the tool is eligible ({@link scriptExcludedAction}). */
+export function scriptExcludedActionsOf(tool: string): readonly string[] {
+  return [...(EXCLUDED_ACTIONS.get(tool)?.keys() ?? [])];
+}
+
 /** Whether a script run may call the tool of `entry`. */
 export function scriptEligible(
   entry: Pick<

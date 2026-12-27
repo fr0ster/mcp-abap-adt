@@ -131,6 +131,43 @@ describe('accessStartLine', () => {
     );
   });
 
+  it('script-only clause: the actions closed for everyone are named', () => {
+    assert.equal(
+      accessStartLine(
+        {
+          deniedActions: [],
+          scriptOnlyActions: scriptOnly('HandlerDebug', 'SessionTool'),
+          lists: {},
+        },
+        none,
+        false,
+        {
+          closedForEveryone: 1,
+          closedActions: ['HandlerDebug.batch_begin', 'HandlerDebug.batch_end'],
+          ceiling: undefined,
+        },
+      ),
+      '[MCP] Access restrictions: script-only-actions 2 (closed for everyone: 1, HandlerDebug.batch_begin, HandlerDebug.batch_end)',
+    );
+    assert.equal(
+      accessStartLine(
+        {
+          deniedActions: [],
+          scriptOnlyActions: scriptOnly('HandlerDebug.batch_end'),
+          lists: {},
+        },
+        none,
+        false,
+        {
+          closedForEveryone: 0,
+          closedActions: ['HandlerDebug.batch_end'],
+          ceiling: undefined,
+        },
+      ),
+      '[MCP] Access restrictions: script-only-actions 1 (closed for everyone: HandlerDebug.batch_end)',
+    );
+  });
+
   it('script-only clause, nothing to name', () => {
     assert.equal(
       accessStartLine(

@@ -217,11 +217,20 @@ function compactTools(): {
   const read = byName(compactReadOnlyEntries());
   const isRead = (action: unknown) =>
     WRITE_ACTIONS.some((each) => each === action && isWriteRead(each));
+  // HandlerTest's halves: the run half serves unit_run alone (26.6.0).
+  const takes = (entry: HandlerEntry | undefined, action: unknown) =>
+    entry?.toolDefinition.inputSchema.shape.action?.safeParse(action)
+      .success === true;
   return {
-    get: (tool, action) =>
-      tool === 'HandlerWrite'
-        ? (isRead(action) ? read : modify).get(tool)
-        : (modify.get(tool) ?? read.get(tool)),
+    get: (tool, action) => {
+      if (tool === 'HandlerWrite')
+        return (isRead(action) ? read : modify).get(tool);
+      if (tool === 'HandlerTest')
+        return [modify.get(tool), read.get(tool)].find((entry) =>
+          takes(entry, action),
+        );
+      return modify.get(tool) ?? read.get(tool);
+    },
   };
 }
 

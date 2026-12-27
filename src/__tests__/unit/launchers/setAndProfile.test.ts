@@ -1342,7 +1342,9 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
             'HandlerScript',
             'HandlerSession',
             'HandlerRead',
-            'HandlerRead',
+            // Another read tool (HandlerGetPartial is HandlerRead's since
+            // 26.6.0): a list naming HandlerRead closes it.
+            'HandlerSearch',
           ];
     /** Lists; the fixed tools they name and would close, or every one. */
     const LISTS: ReadonlyArray<

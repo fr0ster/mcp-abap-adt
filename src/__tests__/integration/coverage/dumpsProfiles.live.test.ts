@@ -14,12 +14,12 @@
  * - **Gateway errors.** `HandlerFeed` `list` reads the Gateway error log;
  *   `view` reads the newest error by its `detailUri`. A system that logged
  *   no Gateway error skips the case, naming why: no test makes one.
- * - **Profiles.** `HandlerProfileSchedule` schedules a trace and answers its
- *   profiler id; `HandlerProfileRun` runs the shared profiled class
+ * - **Profiles.** `HandlerProfile` `schedule` schedules a trace and answers
+ *   its profiler id; `run` runs the shared profiled class
  *   (`profiled_class_name`) under it. SAP writes the trace after the run: it
  *   is the one the trace list did not hold before and that names the class,
- *   readable once its state is `R` (Finished). `HandlerProfileList` lists
- *   it; `HandlerProfileView` reads its hit list raw and analysed.
+ *   readable once its state is `R` (Finished). `list` lists it; `view`
+ *   reads its hit list raw and analysed.
  *
  * **The waits.** SAP lists a dump and finishes a trace only after the run
  * that made it, so the cases read the feed and the trace list at a fixed
@@ -157,8 +157,11 @@ interface ListedTrace {
 }
 
 async function listedTraces(): Promise<ListedTrace[]> {
-  const listed = await livePrepare('HandlerProfileList', { detail: 'medium' });
-  return entriesOf('HandlerProfileList', listed).flatMap((entry) => {
+  const listed = await livePrepare('HandlerProfile', {
+    action: 'list',
+    detail: 'medium',
+  });
+  return entriesOf('HandlerProfile list', listed).flatMap((entry) => {
     const id = member(entry, 'id');
     const objectName = member(entry, 'objectName');
     const state = member(member(entry, 'state'), 'value');
@@ -299,34 +302,39 @@ liveSuite(['onprem', 'cloud'], 'Compact dumps and profiles', () => {
     );
   });
 
-  it('HandlerProfileSchedule schedules a trace, HandlerProfileRun runs the shared profiled class under it, HandlerProfileList lists the trace', async () => {
+  it('HandlerProfile schedule schedules a trace, run runs the shared profiled class under it, list lists the trace', async () => {
     const className = sharedClass('profiled_class_name');
     const seen = new Set((await listedTraces()).map((trace) => trace.id));
-    const scheduledAnswer = await liveCall('HandlerProfileSchedule', {
+    const scheduledAnswer = await liveCall('HandlerProfile', {
+      action: 'schedule',
       description: 'MCP coverage compact profile',
     });
     const scheduled = payloadOf(
-      succeeded('HandlerProfileSchedule', scheduledAnswer),
+      succeeded('HandlerProfile schedule', scheduledAnswer),
     );
     assert.equal(member(scheduled, 'success'), true);
     const profilerId = member(scheduled, 'profiler_id');
     assert.equal(typeof profilerId, 'string');
     assert.notEqual(profilerId, '');
 
-    const ranAnswer = await liveCall('HandlerProfileRun', {
+    const ranAnswer = await liveCall('HandlerProfile', {
+      action: 'run',
       target_type: 'CLASS',
       class_name: className,
       profiler_id: String(profilerId),
     });
-    const ran = payloadOf(succeeded('HandlerProfileRun', ranAnswer));
+    const ran = payloadOf(succeeded('HandlerProfile run', ranAnswer));
     assert.equal(member(ran, 'success'), true);
     assert.equal(member(ran, 'class_name'), className);
     assert.equal(member(member(ran, 'profile'), 'profiler_id'), profilerId);
 
     const trace = await untilTraceFinished(seen, className);
     found.trace = trace;
-    const listed = await liveCall('HandlerProfileList', { detail: 'medium' });
-    const entries = entriesOf('HandlerProfileList', listed);
+    const listed = await liveCall('HandlerProfile', {
+      action: 'list',
+      detail: 'medium',
+    });
+    const entries = entriesOf('HandlerProfile list', listed);
     assert.equal(member(payloadOf(listed), 'count'), entries.length);
     assert.ok(
       entries.some((entry) => member(entry, 'id') === trace),
@@ -334,56 +342,65 @@ liveSuite(['onprem', 'cloud'], 'Compact dumps and profiles', () => {
     );
   });
 
-  it('HandlerProfileView reads the trace hit list, raw and analysed', async () => {
+  it('HandlerProfile view reads the trace hit list, raw and analysed', async () => {
     const { trace } = found;
     if (trace === undefined) throw new Error('no trace was found');
-    const rawAnswer = await liveCall('HandlerProfileView', {
+    const rawAnswer = await liveCall('HandlerProfile', {
+      action: 'view',
       trace_id_or_uri: trace,
       view: 'hitlist',
     });
-    const raw = payloadOf(succeeded('HandlerProfileView', rawAnswer));
+    const raw = payloadOf(succeeded('HandlerProfile view', rawAnswer));
     assert.equal(member(raw, 'success'), true);
-    const analysedAnswer = await liveCall('HandlerProfileView', {
+    const analysedAnswer = await liveCall('HandlerProfile', {
+      action: 'view',
       trace_id_or_uri: trace,
       view: 'hitlist',
       mode: 'analyze',
       top: 5,
     });
-    const analysed = payloadOf(succeeded('HandlerProfileView', analysedAnswer));
+    const analysed = payloadOf(
+      succeeded('HandlerProfile view', analysedAnswer),
+    );
     assert.equal(member(analysed, 'success'), true);
     assert.notEqual(member(analysed, 'summary'), undefined);
   });
 
-  it('HandlerProfileView pages the hit list: limit, then the next page from next_offset', async () => {
+  it('HandlerProfile view pages the hit list: limit, then the next page from next_offset', async () => {
     const { trace } = found;
     if (trace === undefined) throw new Error('no trace was found');
-    const wholeAnswer = await liveCall('HandlerProfileView', {
+    const wholeAnswer = await liveCall('HandlerProfile', {
+      action: 'view',
       trace_id_or_uri: trace,
       view: 'hitlist',
     });
-    const whole = payloadOf(succeeded('HandlerProfileView whole', wholeAnswer));
+    const whole = payloadOf(
+      succeeded('HandlerProfile view whole', wholeAnswer),
+    );
     const total = Number(member(whole, 'total'));
     assert.ok(Number.isInteger(total));
-    const firstAnswer = await liveCall('HandlerProfileView', {
+    const firstAnswer = await liveCall('HandlerProfile', {
+      action: 'view',
       trace_id_or_uri: trace,
       view: 'hitlist',
       limit: 1,
     });
     const first = payloadOf(
-      succeeded('HandlerProfileView limit 1', firstAnswer),
+      succeeded('HandlerProfile view limit 1', firstAnswer),
     );
     assert.equal(member(first, 'total'), total);
     const entries = member(member(first, 'payload'), 'entries');
     assert.ok(Array.isArray(entries) && entries.length === Math.min(1, total));
     assert.equal(member(first, 'next_offset'), total > 1 ? 1 : undefined);
-    const secondAnswer = await liveCall('HandlerProfileView', {
+    const secondAnswer = await liveCall('HandlerProfile', {
+      action: 'view',
       trace_id_or_uri: trace,
       view: 'hitlist',
       limit: 1,
       offset: 1,
     });
     const second = payloadOf(
-      succeeded('HandlerProfileView offset 1', secondAnswer),
+      succeeded('HandlerProfile view offset 1', secondAnswer),
     );
     assert.equal(member(second, 'offset'), 1);
   });

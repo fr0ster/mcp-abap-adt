@@ -202,7 +202,7 @@ const STEP = {
     create: 'HandlerCreate',
     update: 'HandlerUpdate',
     activate: 'HandlerActivate',
-    run: 'HandlerProfileRun',
+    run: 'HandlerProfile',
     delete: 'HandlerDelete',
   },
 } as const;

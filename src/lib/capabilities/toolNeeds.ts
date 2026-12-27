@@ -193,8 +193,9 @@ function handlerGetData(_args: ToolArgs): Needs {
   return FREESTYLE;
 }
 
-/** `HandlerProfileRun`: the class run or the program run, by its target. */
-function handlerProfileRun(args: ToolArgs): Needs {
+/** `HandlerProfile`: `run` the class run or the program run, by its target; every other action the profiler. */
+function handlerProfile(args: ToolArgs): Needs {
+  if (args.action !== 'run') return PROFILER;
   return args.target_type === 'CLASS' ? CLASSRUN : PROGRAMRUN;
 }
 
@@ -469,10 +470,7 @@ export const SERVED_TOOLS = [
   'HandlerGetData',
   'HandlerGetPartial',
   'HandlerLock',
-  'HandlerProfileList',
-  'HandlerProfileRun',
-  'HandlerProfileSchedule',
-  'HandlerProfileView',
+  'HandlerProfile',
   'HandlerRepository',
   'HandlerScript',
   'HandlerServiceBindingListTypes',
@@ -844,10 +842,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   HandlerGetData: handlerGetData,
   HandlerGetPartial: NOTHING,
   HandlerLock: NOTHING,
-  HandlerProfileList: PROFILER,
-  HandlerProfileRun: handlerProfileRun,
-  HandlerProfileSchedule: PROFILER,
-  HandlerProfileView: PROFILER,
+  HandlerProfile: handlerProfile,
   HandlerRepository: NOTHING,
   HandlerScript: NOTHING,
   HandlerServiceBindingListTypes: NOTHING,

@@ -66,7 +66,7 @@ describe('the compact tool surface', () => {
     ),
   );
 
-  const current = [
+  const rows = [
     ...compactReadOnlyEntries(),
     // The data tool, opt-in: on the surface, served only when asked for.
     ...compactDataEntries(),
@@ -86,6 +86,24 @@ describe('the compact tool surface', () => {
       .sort()
       .join(', '),
   }));
+  // A group served by two halves (HandlerProfile) is one row: its inputs
+  // are the halves', each once, in the order they come.
+  const current = [...new Set(rows.map((row) => row.name))].map((name) => {
+    const halves = rows.filter((row) => row.name === name);
+    const [first] = halves;
+    assert.ok(first !== undefined);
+    const inputs = [
+      ...new Set(
+        halves.flatMap((row) =>
+          row.inputs === '(none)' ? [] : row.inputs.split(', '),
+        ),
+      ),
+    ];
+    return {
+      ...first,
+      inputs: inputs.length === 0 ? '(none)' : inputs.join(', '),
+    };
+  });
 
   it('enumerates the whole facade, so the assertions below are not vacuous', () => {
     // 24.2.0: HandlerUnlock is HandlerLock's `action: 'unlock'` (33).
@@ -94,8 +112,9 @@ describe('the compact tool surface', () => {
     // and the repository and version history reads (35).
     // 26.6.0: HandlerFeed in place of HandlerDumpList and HandlerDumpView (34).
     // 26.6.0: HandlerDebug in place of the five debugger tools (30).
-    assert.equal(frozen.length, 30);
-    assert.equal(current.length, 30);
+    // 26.6.0: HandlerProfile in place of the four profiler tools (27).
+    assert.equal(frozen.length, 27);
+    assert.equal(current.length, 27);
   });
 
   it('has the same tools', () => {

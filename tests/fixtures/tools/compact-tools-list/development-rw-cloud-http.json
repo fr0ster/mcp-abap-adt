@@ -8,6 +8,7 @@
   "HandlerCheckRun",
   "HandlerUnitTestStatus",
   "HandlerUnitTestResult",
+  "HandlerProfile",
   "HandlerFeed",
   "HandlerServiceBindingListTypes",
   "HandlerCreate",
@@ -17,7 +18,6 @@
   "HandlerTransport",
   "HandlerLock",
   "HandlerUnitTestRun",
-  "HandlerProfileRun",
   "HandlerDebug",
   "HandlerScript",
   "HandlerBatch",
@@ -74,6 +74,11 @@
    "inputSchema": "0416d69c6363daa9b4a8905983df4515bdb49d4eee3b8dd24790e711e0303f90",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
+  "HandlerProfile": {
+   "description": "50985e8353121da30fc6084035c5b3a931a801f85bbfac83ee0d39e7d04604c1",
+   "inputSchema": "d3b62036795243334d5cba86109197abcb7961073cb46f60f69cd002de55c342",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
   "HandlerFeed": {
    "description": "b4c9da1928a32ded1c460c1c65bbca264536cdb96ee17dbc0c50a695888ce9e6",
    "inputSchema": "219c14e0ee16305d24e9fb0ec530ccf89e2880c1a840d841020fb8922cc67632",
@@ -117,11 +122,6 @@
   "HandlerUnitTestRun": {
    "description": "16cdceb3fa1fc823e857c4783e4e76af6c7c1eb7bf9b2bfa615b92e59f369d45",
    "inputSchema": "8d31e07f0fabdd60ca0ca91bdcaefbb1562d3436d431f0fd37b2ae812b46544d",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerProfileRun": {
-   "description": "50985e8353121da30fc6084035c5b3a931a801f85bbfac83ee0d39e7d04604c1",
-   "inputSchema": "83179cbbac18e86376439826517f808c984162425798389c38ed6eba85f26e09",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerDebug": {
@@ -181,7 +181,7 @@
   },
   "FindTool": {
    "description": "d7b1b1973bbaaef0ab641e0553a9f093a1083b030c2fc8241f97177407ec1802",
-   "inputSchema": "6f5eb35bc442e971b13161d4d315f106b8baedb2de9817acfe8a3cc24812e0be",
+   "inputSchema": "96251e67c8b6326bef813db66cd50df43a35fbdd63d0286c8a17bf973b66df79",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "FindScript": {

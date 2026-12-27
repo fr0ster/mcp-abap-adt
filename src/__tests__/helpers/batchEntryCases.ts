@@ -620,14 +620,14 @@ const COMPACT: BatchEntryCase[] = [
     args: { sql_query: 'SELECT * FROM TAB_A', max_rows: 100 },
   },
   { tool: 'HandlerGetData', args: { object_name: 'TAB_A', max_rows: 100 } },
-  { tool: 'HandlerProfileList', args: {} },
+  { tool: 'HandlerProfile', args: { action: 'list' } },
   ...['hitlist', 'statements', 'db_accesses'].map((view) => ({
-    tool: 'HandlerProfileView',
-    args: { trace_id_or_uri: 'TRACE_A', view },
+    tool: 'HandlerProfile',
+    args: { action: 'view', trace_id_or_uri: 'TRACE_A', view },
   })),
   ...['hitlist', 'statements'].map((view) => ({
-    tool: 'HandlerProfileView',
-    args: { trace_id_or_uri: 'TRACE_A', view, mode: 'analyze' },
+    tool: 'HandlerProfile',
+    args: { action: 'view', trace_id_or_uri: 'TRACE_A', view, mode: 'analyze' },
   })),
   ...['default', 'summary', 'formatted'].map((dump_view) => ({
     tool: 'HandlerFeed',
@@ -1224,32 +1224,34 @@ const WRITES: BatchEntryCase[] = [
     args: { program_name: 'PROG_A', profile: false },
   },
   {
-    tool: 'HandlerProfileSchedule',
-    args: { description: 'text' },
+    tool: 'HandlerProfile',
+    args: { action: 'schedule', description: 'text' },
     headers: {
       location:
         '/sap/bc/adt/runtime/traces/abaptraces/parameters/PROFILER_PLACEHOLDER',
     },
   },
   {
-    tool: 'HandlerProfileRun',
-    args: { target_type: 'CLASS', class_name: 'CLAS_A' },
+    tool: 'HandlerProfile',
+    args: { action: 'run', target_type: 'CLASS', class_name: 'CLAS_A' },
   },
   {
-    tool: 'HandlerProfileRun',
-    args: { target_type: 'PROGRAM', program_name: 'PROG_A' },
+    tool: 'HandlerProfile',
+    args: { action: 'run', target_type: 'PROGRAM', program_name: 'PROG_A' },
   },
   {
-    tool: 'HandlerProfileRun',
+    tool: 'HandlerProfile',
     args: {
+      action: 'run',
       target_type: 'CLASS',
       class_name: 'CLAS_A',
       profiler_id: 'PROFILER_PLACEHOLDER',
     },
   },
   {
-    tool: 'HandlerProfileRun',
+    tool: 'HandlerProfile',
     args: {
+      action: 'run',
       target_type: 'PROGRAM',
       program_name: 'PROG_A',
       profiler_id: 'PROFILER_PLACEHOLDER',

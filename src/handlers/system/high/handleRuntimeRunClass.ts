@@ -146,7 +146,7 @@ export async function handleRuntimeRunClass(
 }
 
 /**
- * A class run in one request (compact `HandlerProfileRun`; spec §4.6, one
+ * A class run in one request (compact `HandlerProfile` `run`; spec §4.6, one
  * ADT request per tool call).
  *
  * With `profiler_id`: the one `POST /oo/classrun/{name}?profilerId=…` under

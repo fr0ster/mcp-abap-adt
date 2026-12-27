@@ -86,7 +86,7 @@ const CLASS_TOOLS: ReadonlyMap<string, ClassTool> = new Map<string, ClassTool>([
   ['HandlerUpdate', { action: 'change', typeField: 'object_type' }],
   ['HandlerLock', { action: 'change', typeField: 'object_type' }],
   ['HandlerActivate', { action: 'change', typeField: 'object_type' }],
-  ['HandlerProfileRun', { action: 'change', typeField: 'target_type' }],
+  ['HandlerProfile', { action: 'change', typeField: 'target_type' }],
   ['HandlerDelete', { action: 'delete', typeField: 'object_type' }],
 ]);
 

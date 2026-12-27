@@ -431,7 +431,7 @@ const NO_ACTION: readonly string[] = [
   'HandlerDebug',
   'HandlerFeed',
   'DebugBatchAnswers',
-  'HandlerProfileView',
+  'HandlerProfile',
   'HandlerRepository',
   'HandlerScript',
   'HandlerSession',

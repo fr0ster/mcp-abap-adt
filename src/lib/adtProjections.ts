@@ -1773,7 +1773,7 @@ export const COMPACT_DELETION_CHECK = projected<
   ServedName<'cloud', typeof COMPACT_DELETION_CHECK_ROUTES>
 >()({ onprem: DELETION_CHECK_ONPREM, cloud: DELETION_CHECK_ONPREM });
 
-/** What `HandlerProfileRun` runs under the profiler, each with its API. */
+/** What `HandlerProfile` `run` runs under the profiler, each with its API. */
 export const COMPACT_PROFILE_ROUTES = {
   CLASS: { api: 'class', operation: 'profile' },
   PROGRAM: { api: 'program', operation: 'profile' },
@@ -1781,7 +1781,7 @@ export const COMPACT_PROFILE_ROUTES = {
 
 const PROFILE_ONPREM = ['CLASS', 'PROGRAM'] as const;
 
-/** HandlerProfileRun's `target_type`. */
+/** HandlerProfile run's `target_type`. */
 export const COMPACT_PROFILE = projected<
   ServedName<'onprem', typeof COMPACT_PROFILE_ROUTES>,
   ServedName<'cloud', typeof COMPACT_PROFILE_ROUTES>

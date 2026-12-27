@@ -3,19 +3,19 @@
 Generated from the built packages, not from source text: these are the tool
 definitions a client receives.
 
-- Tools: 33
+- Tools: 31
 - Read-only half: `@mcp-abap-adt/compact-readonly-entries`
 - Modifying half: `@mcp-abap-adt/compact-modify`
 - Debugger verbs: `@mcp-abap-adt/compact`, served under `--set ro` and `--set rw` alike
 - `HandlerSession`: `@mcp-abap-adt/lib`, in every compact binary with its transport's actions: on stdio (`mcp-abap-adt-compact`) `leftover_list` and `leftover_logoff`, the leftover sessions, in both sets; on `-compact-http` `open` and `close`, the long session
-- `HandlerScript`: `@mcp-abap-adt/lib`, in every compact binary: its `run`, `stop`, `get` and `list` run and follow script runs where the host gave an owner of them, and its `run_get`, `run_list` and `run_discard` read the long reads called with `background: true` (without it a long read answers its result in the call), and a `HandlerProfileRun` called with `background: true`
+- `HandlerScript`: `@mcp-abap-adt/lib`, in every compact binary: its `run`, `stop`, `get` and `list` run and follow script runs where the host gave an owner of them, and its `run_get`, `run_list` and `run_discard` read the long reads called with `background: true` (without it a long read answers its result in the call), and a `HandlerProfile` `run` called with `background: true`
 - Batch mode: `HandlerBatch` of `@mcp-abap-adt/lib`, in every compact binary, on every transport. Every other tool's description, as the server lists it, ends with one sentence saying how a call of it behaves in batch mode: recordable, recordable for the arguments it names, or run outside batch mode; the descriptions on this page are the tools' own, without it ([Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md))
-- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerUnitTestRun`, `HandlerProfileSchedule`, `HandlerProfileRun`), the debugger, `HandlerBatch`, `HandlerScript` and `HandlerSession` (its `leftover_list` and `leftover_logoff`). The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session actions, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds
+- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerUnitTestRun`, `HandlerProfile` `schedule` and `run`), the debugger, `HandlerBatch`, `HandlerScript` and `HandlerSession` (its `leftover_list` and `leftover_logoff`). The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session actions, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds
 
 ## How it works
 
 One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with
-`object_type: "CLASS"` rather than a `CreateClass` tool. 33 schemas instead of
+`object_type: "CLASS"` rather than a `CreateClass` tool. 31 schemas instead of
 the object-oriented surface's hundreds, for a host that cannot select tools
 per request.
 
@@ -435,40 +435,30 @@ per request.
 - `format` — Result format.
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
-### HandlerProfileList
+### HandlerProfile
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Lists the ABAP profiler traces recorded in the system.
+**Description:** [read-only] Lists the ABAP profiler traces recorded in the system, reads a profiler trace view, analyzes a profiler trace view. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-
-### HandlerProfileView
-
-**Half:** `@mcp-abap-adt/compact-readonly-entries`
-
-**Description:** [read-only] Reads a profiler trace view, analyzes a profiler trace view. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
-- `trace_id_or_uri` (required) — Profiler trace id or URI.
-- `view` (required) — Profiler trace view kind.
-- `mode` — "raw" returns the parsed trace payload as-is (default). "analyze" returns a compact summary instead — totals plus the top-ranked entries — via the same trace view.
-- `top` — Number of top-ranked rows to include when mode is "analyze"; absent, every row, ranked. Ignored for mode "raw".
-- `with_system_events` — Include system events in analysis.
-- `id` — Optional statement/access id.
-- `with_details` — Include detailed payload.
-- `auto_drill_down_threshold` — Auto drill-down threshold.
-- `name` — Mode "raw": keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.
-- `limit` — Mode "raw": most items of the view in one page, after the name filter; absent, every item.
-- `offset` — Mode "raw": zero-based position of the page in the items kept. Requires limit. Use next_offset from the previous page with the same filters.
+- `action` (required) — The profiler work: list (the profiler traces recorded), view (one view of a trace, by its id).
+- `trace_id_or_uri` — view: required. Profiler trace id or URI.
+- `view` — view: required. Profiler trace view kind.
+- `mode` — view: "raw" returns the parsed trace payload as-is (default); name, limit and offset cut its items, offset with limit only, and next_offset of a page is the next page's offset with the same filters. "analyze" returns a compact summary instead — totals plus the top-ranked entries — via the same trace view; top counts its entries, absent every row, ranked.
+- `with_system_events` — view: Include system events in analysis.
+- `id` — view: Optional statement/access id.
+- `with_details` — view: Include detailed payload.
+- `auto_drill_down_threshold` — view: Auto drill-down threshold.
+- `name` — view: Mode "raw": keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.
+- `detail` — list: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `top` — view: The most entries to answer, ranked first.
+- `limit` — view: The most items to answer, from offset.
+- `offset` — view: The items to skip before the first answered, from 0.
+- `background` — view: Default false: the result comes in the call, however long it takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP, true needs the state_handle of a long session.
 
 ### HandlerFeed
 
@@ -923,55 +913,60 @@ per request.
 - `risk_level` — Allowed risk levels.
 - `duration` — Allowed duration classes.
 
-### HandlerProfileSchedule
+### HandlerProfile
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given.
+**Description:** Runs an ABAP class (CLAS), runs an ABAP report (PROG), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `description` — Profiler trace description.
-- `all_procedural_units` — Trace all procedural units.
-- `all_misc_abap_statements` — Trace miscellaneous ABAP statements.
-- `all_internal_table_events` — Trace internal table events.
-- `all_dynpro_events` — Trace dynpro events.
-- `aggregate` — Aggregate profiling data.
-- `explicit_on_off` — Use explicit on/off trace sections.
-- `with_rfc_tracing` — Enable RFC tracing.
-- `all_system_kernel_events` — Trace system kernel events.
-- `sql_trace` — Enable SQL trace.
-- `all_db_events` — Trace all DB events.
-- `max_size_for_trace_file` — Maximum trace file size.
-- `amdp_trace` — Enable AMDP tracing.
-- `max_time_for_tracing` — Maximum tracing time.
+- `action` (required) — The profiler work: run (a class or a report, under a scheduled trace or plain), schedule (a trace for a later profiled run).
+- `target_type` — run: required. Run target kind.
+- `class_name` — run: Class to run.
+- `program_name` — run: Program to run.
+- `profiler_id` — run: The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.
+- `description` — schedule: Profiler trace description.
+- `all_procedural_units` — schedule: Trace all procedural units.
+- `all_misc_abap_statements` — schedule: Trace miscellaneous ABAP statements.
+- `all_internal_table_events` — schedule: Trace internal table events.
+- `all_dynpro_events` — schedule: Trace dynpro events.
+- `aggregate` — schedule: Aggregate profiling data.
+- `explicit_on_off` — schedule: Use explicit on/off trace sections.
+- `with_rfc_tracing` — schedule: Enable RFC tracing.
+- `all_system_kernel_events` — schedule: Trace system kernel events.
+- `sql_trace` — schedule: Enable SQL trace.
+- `all_db_events` — schedule: Trace all DB events.
+- `max_size_for_trace_file` — schedule: Maximum trace file size.
+- `amdp_trace` — schedule: Enable AMDP tracing.
+- `max_time_for_tracing` — schedule: Maximum tracing time.
+- `background` — run: Default false: the result comes in the call, however long it takes. true: the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard removes it. A started run cannot be stopped. Over Streamable HTTP, true needs the state_handle of a long session.
 
-### HandlerProfileRun
-
-**Half:** `@mcp-abap-adt/compact-modify`
-
-**Description:** Runs an ABAP class (CLAS), runs an ABAP report (PROG).
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `target_type` (required) — Run target kind.
-- `class_name` — Class to run.
-- `program_name` — Program to run.
-- `profiler_id` — The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.
-- `background` — When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerScript run_get, and remove the background run with run_discard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.
-
-**On ABAP Cloud (`cloud`):** Runs an ABAP class (CLAS).
+**On ABAP Cloud (`cloud`):** Runs an ABAP class (CLAS), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given.
 
 **Parameters (`cloud`):**
 
-- `target_type` (required) — Run target kind.
-- `class_name` — Class to run.
-- `profiler_id` — The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.
-- `background` — When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerScript run_get, and remove the background run with run_discard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.
+- `action` (required) — The profiler work: run (a class, under a scheduled trace or plain), schedule (a trace for a later profiled run).
+- `target_type` — run: required. Run target kind.
+- `class_name` — run: Class to run.
+- `profiler_id` — run: The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.
+- `description` — schedule: Profiler trace description.
+- `all_procedural_units` — schedule: Trace all procedural units.
+- `all_misc_abap_statements` — schedule: Trace miscellaneous ABAP statements.
+- `all_internal_table_events` — schedule: Trace internal table events.
+- `all_dynpro_events` — schedule: Trace dynpro events.
+- `aggregate` — schedule: Aggregate profiling data.
+- `explicit_on_off` — schedule: Use explicit on/off trace sections.
+- `with_rfc_tracing` — schedule: Enable RFC tracing.
+- `all_system_kernel_events` — schedule: Trace system kernel events.
+- `sql_trace` — schedule: Enable SQL trace.
+- `all_db_events` — schedule: Trace all DB events.
+- `max_size_for_trace_file` — schedule: Maximum trace file size.
+- `amdp_trace` — schedule: Enable AMDP tracing.
+- `max_time_for_tracing` — schedule: Maximum tracing time.
+- `background` — run: Default false: the result comes in the call, however long it takes. true: the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard removes it. A started run cannot be stopped. Over Streamable HTTP, true needs the state_handle of a long session.
 
 ### HandlerDebug
 

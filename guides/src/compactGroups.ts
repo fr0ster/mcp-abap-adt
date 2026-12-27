@@ -198,10 +198,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   ],
   debugger: [{ tool: 'HandlerDebug' }],
   'runtime-trace': [
-    { tool: 'HandlerProfileRun' },
-    { tool: 'HandlerProfileSchedule' },
-    { tool: 'HandlerProfileList' },
-    { tool: 'HandlerProfileView' },
+    { tool: 'HandlerProfile' },
     { tool: 'HandlerFeed' },
     ...objectTools(['APPLICATION_LOG'], ['HandlerGet']),
   ],

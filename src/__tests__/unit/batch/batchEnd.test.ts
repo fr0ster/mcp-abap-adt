@@ -744,8 +744,8 @@ describe('BatchEnd', () => {
       getHandlers: () => [
         {
           toolDefinition: {
-            name: 'HandlerProfileList',
-            description: 'HandlerProfileList',
+            name: 'HandlerServiceBindingValidate',
+            description: 'HandlerServiceBindingValidate',
             inputSchema: z.object({ program_name: z.string().optional() }),
           },
           // Two parameters: the server hands `(context, args)` by the arity.
@@ -768,7 +768,7 @@ describe('BatchEnd', () => {
     });
     s.begin();
     assert.deepStrictEqual(
-      await s.call('HandlerProfileList', { program_name: 'PROG_A' }),
+      await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' }),
       {
         content: [],
       },
@@ -824,7 +824,7 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerProfileList', async (context) => {
+        own('HandlerServiceBindingValidate', async (context) => {
           await context.connection.makeAdtRequest(READ);
           after = true;
           return built('built when read');
@@ -833,7 +833,7 @@ describe('BatchEnd splits, the read answers', () => {
     });
     s.begin();
     assert.deepStrictEqual(
-      await s.call('HandlerProfileList', { program_name: 'PROG_A' }),
+      await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' }),
       {
         content: [],
       },
@@ -870,12 +870,12 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerProfileList', waitsForTheOther('first')),
+        own('HandlerServiceBindingValidate', waitsForTheOther('first')),
         own('HandlerServiceBindingListTypes', waitsForTheOther('second')),
       ],
     });
     s.begin();
-    await s.call('HandlerProfileList', { program_name: 'PROG_A' });
+    await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
     await s.call('HandlerServiceBindingListTypes', { class_name: 'CLAS_B' });
     await s.end();
     const entries = await withinTurns(s.answers([1, 2]), 500);
@@ -892,7 +892,7 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerProfileList', async (context) => {
+        own('HandlerServiceBindingValidate', async (context) => {
           await context.connection.makeAdtRequest(READ);
           runs += 1;
           return built(`run ${runs}`);
@@ -900,7 +900,7 @@ describe('BatchEnd splits, the read answers', () => {
       ],
     });
     s.begin();
-    await s.call('HandlerProfileList', { program_name: 'PROG_A' });
+    await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
     await s.end();
     const twice = await s.answers([1, 1]);
     const again = await s.answers([1]);
@@ -917,7 +917,7 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerProfileList', async (context) => {
+        own('HandlerServiceBindingValidate', async (context) => {
           await context.connection.makeAdtRequest(READ);
           await context.connection.makeAdtRequest({
             ...READ,
@@ -928,7 +928,7 @@ describe('BatchEnd splits, the read answers', () => {
       ],
     });
     s.begin();
-    await s.call('HandlerProfileList', { program_name: 'PROG_A' });
+    await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
     assert.deepStrictEqual((await s.end()).summary, {
       recorded: 1,
       sent: 1,
@@ -958,7 +958,7 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerProfileList', async (context) => {
+        own('HandlerServiceBindingValidate', async (context) => {
           try {
             await context.connection.makeAdtRequest(READ);
             return built('read');
@@ -969,7 +969,7 @@ describe('BatchEnd splits, the read answers', () => {
       ],
     });
     s.begin();
-    await s.call('HandlerProfileList', { program_name: 'PROG_A' });
+    await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
     await s.end();
     for (let turn = 0; turn < 20; turn += 1) {
       await new Promise((r) => setImmediate(r));
@@ -1005,12 +1005,12 @@ describe("BatchEnd's error, no map", () => {
       part: sap,
       envelope,
       groups: [
-        own('HandlerProfileList', noting('a')),
+        own('HandlerServiceBindingValidate', noting('a')),
         own('HandlerServiceBindingListTypes', noting('b')),
       ],
     });
     s.begin();
-    await s.call('HandlerProfileList', { program_name: 'PROG_A' });
+    await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
     await s.call('HandlerServiceBindingListTypes', { class_name: 'CLAS_B' });
     return { s, ran };
   }
@@ -1157,14 +1157,14 @@ describe('BatchEnd: more parts than requests', () => {
       envelope: async (parts) =>
         envelopeResponse([...parts, ...parts].map(sap)),
       groups: [
-        own('HandlerProfileList', async (context) => {
+        own('HandlerServiceBindingValidate', async (context) => {
           await context.connection.makeAdtRequest(READ);
           return built('a');
         }),
       ],
     });
     s.begin();
-    await s.call('HandlerProfileList', { program_name: 'PROG_A' });
+    await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
     const { answer, summary } = await s.end();
     assert.equal(answer.isError, true);
     assert.deepStrictEqual(summary, {
@@ -1191,7 +1191,7 @@ describe('a resumed handler reaching the connection after its part', () => {
           tools: [],
           part: sap,
           groups: [
-            own('HandlerProfileList', async (context) => {
+            own('HandlerServiceBindingValidate', async (context) => {
               await context.connection.makeAdtRequest(READ);
               await context.connection[member]();
               return built('never');
@@ -1199,7 +1199,9 @@ describe('a resumed handler reaching the connection after its part', () => {
           ],
         });
         s.begin();
-        await s.call('HandlerProfileList', { program_name: 'PROG_A' });
+        await s.call('HandlerServiceBindingValidate', {
+          program_name: 'PROG_A',
+        });
         await s.end();
         const [entry] = await s.answers([1]);
         assert.deepStrictEqual(payloadOf(entry as Answer), {

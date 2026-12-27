@@ -28,7 +28,7 @@
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @rfc [DDIF_FIELDINFO_GET]
  * @route sql: tool HandlerGet, tool HandlerGetData; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values
@@ -66,7 +66,7 @@ const TOOLS = {
     if (failure !== undefined) throw failure;
   },
   activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
-  run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
+  run: (className) => ['HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className }],
   remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
 };
 

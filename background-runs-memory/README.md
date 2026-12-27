@@ -4,7 +4,7 @@ The in-memory store of the MCP ABAP ADT server's **background runs**: an `IBackg
 contract of [`@mcp-abap-adt/lib`](https://www.npmjs.com/package/@mcp-abap-adt/lib) — that keeps
 each long session's runs and their answers in the process's memory.
 
-A class or program run (`RuntimeRunClass`, `RuntimeRunProgram`, compact `HandlerProfileRun`) called
+A class or program run (`RuntimeRunClass`, `RuntimeRunProgram`, compact `HandlerProfile` `run`) called
 with `background: true` answers at once with a `run_handle`; lib runs it on an ABAP session of its
 own, waits for SAP's answer, logs that session off and hands the answer to the store. The
 launchers of `mcp-abap-adt` and `mcp-abap-adt-http` create this store; lib

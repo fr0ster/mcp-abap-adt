@@ -1,5 +1,5 @@
 /**
- * HandlerProfileView hands the window of a trace view (`name`, `limit`,
+ * HandlerProfile's view hands the window of a trace view (`name`, `limit`,
  * `offset`) on to RuntimeGetProfilerTraceData: the page is cut from the view
  * SAP answered whole, one request each.
  *
@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { handleHandlerProfileView } from '../../../compact-readonly-entries/src/handlers/handleHandlerProfileView';
+import { handleHandlerProfileReads } from '../../../compact-readonly-entries/src/handlers/handleHandlerProfileReads';
 import { declareSystemKind } from '../../lib/systemKind';
 import { recordingConnection } from '../helpers/recordingConnection';
 
@@ -28,9 +28,9 @@ const HITLIST = `<?xml version="1.0" encoding="utf-8"?><trc:hitlist xmlns:trc="h
 async function view(args: Record<string, unknown>) {
   const connection = recordingConnection([{ data: HITLIST }]);
   declareSystemKind(connection, 'onprem');
-  const result = await handleHandlerProfileView(
+  const result = await handleHandlerProfileReads(
     { connection },
-    { trace_id_or_uri: 'PINTRACE', view: 'hitlist', ...args },
+    { action: 'view', trace_id_or_uri: 'PINTRACE', view: 'hitlist', ...args },
   );
   assert.equal(result.isError, false);
   return {
@@ -42,7 +42,7 @@ async function view(args: Record<string, unknown>) {
 const indexes = (answer: any): number[] =>
   answer.payload.entries.map((entry: any) => entry.index);
 
-describe('HandlerProfileView: the window of a trace view', () => {
+describe('HandlerProfile view: the window of a trace view', () => {
   it('without a window: the whole view, its total beside', async () => {
     const { answer, requests } = await view({});
     assert.deepEqual(indexes(answer), [1, 2, 3, 4]);

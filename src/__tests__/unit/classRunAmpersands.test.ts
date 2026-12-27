@@ -123,12 +123,12 @@ describe('the class run tools answer the output as written', () => {
     assert.equal(payloadOf(result).output, WRITTEN);
   });
 
-  it('the one-request run (compact HandlerProfileRun), plain', async () => {
+  it('the one-request run (compact HandlerProfile run), plain', async () => {
     const { connection, requests } = answering(RAW_BODY);
     const result = await handleRuntimeRunClassUnderProfiler(
       contextOver(connection),
       { class_name: 'ZCL_PROBE' },
-      'HandlerProfileRun',
+      'HandlerProfile',
     );
     assert.deepEqual(requests, ['POST /sap/bc/adt/oo/classrun/ZCL_PROBE']);
     assert.equal(payloadOf(result).output, WRITTEN);
@@ -139,7 +139,7 @@ describe('the class run tools answer the output as written', () => {
     const result = await handleRuntimeRunClassUnderProfiler(
       contextOver(connection),
       { class_name: 'ZCL_PROBE', profiler_id: 'P1' },
-      'HandlerProfileRun',
+      'HandlerProfile',
     );
     assert.deepEqual(requests, [
       'POST /sap/bc/adt/oo/classrun/ZCL_PROBE?profilerId=P1',

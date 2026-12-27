@@ -135,7 +135,7 @@ mcp-abap-adt --set ro --profile full --deny-actions='Debug*,AmdpDebug*,RuntimeRu
 For `mcp-abap-adt-compact-ro` (over HTTP the same line with `mcp-abap-adt-compact-http`):
 
 ```bash
-mcp-abap-adt-compact --set ro --profile full --deny-actions='HandlerDebug*,HandlerUnitTestRun,HandlerProfileRun,HandlerProfileSchedule,HandlerSession.leftover_logoff'
+mcp-abap-adt-compact --set ro --profile full --deny-actions='HandlerDebug*,HandlerUnitTestRun,HandlerProfile.run,HandlerProfile.schedule,HandlerSession.leftover_logoff'
 ```
 
 - The core line serves exactly the tools `mcp-abap-adt-ro` served. The compact line serves those of
@@ -572,6 +572,29 @@ An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script
 file) stops the start: it names nothing among the core or the compact tools, and the message says so; write the new
 entry from the table. `HandlerDebug*` still covers the whole debugger; a value prefix such as `HandlerDebugSession.get*`
 is now `HandlerDebug.get_*`.
+
+## The compact profiler under one name
+
+Four compact tools are one, `HandlerProfile`, by `action`. A model reads the tool list on every connection, so it needs
+nothing; an old name matters where a person wrote it down: in an access list or a tool profile, and in a script of your
+own that calls the tool.
+
+| Old call | `HandlerProfile` with | Access entry |
+| --- | --- | --- |
+| `HandlerProfileList` | `action: "list"` | `HandlerProfile.list` |
+| `HandlerProfileView` with `trace_id_or_uri`, `view` | `action: "view"`, the same arguments | `HandlerProfile.view` |
+| `HandlerProfileRun` with `target_type` | `action: "run"`, the same arguments | `HandlerProfile.run`, one target `HandlerProfile.run.CLASS` / `HandlerProfile.run.PROGRAM` |
+| `HandlerProfileSchedule` | `action: "schedule"`, the same arguments | `HandlerProfile.schedule` |
+
+`run` requires the target's name — `class_name` for a `CLASS`, `program_name` for a `PROGRAM` — and refuses the other
+one; a field one action needs is refused as `<field> is required for <action>`, a field the chosen action does not take
+as `<field> is not an argument of action <action>`. `background` is taken by `view` and `run` only. The library header
+names an action with the tool: `@calls [HandlerProfile]` stays a header without a value.
+
+An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
+file) stops the start: it names nothing among the core or the compact tools, and the message says so; write the new
+entry from the table. A prefix that covered the old names alone, such as `HandlerProfileR*`, matches no tool either;
+`HandlerProfile*` covers every action.
 
 ## Compact leftover sessions under HandlerSession
 

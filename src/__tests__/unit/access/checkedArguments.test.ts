@@ -586,8 +586,7 @@ describe('readOnlyToolNames', () => {
         'RunProgramUnitTest',
         'RunUnitTest',
         'HandlerUnitTestRun',
-        'HandlerProfileSchedule',
-        'HandlerProfileRun',
+        // HandlerProfile's list and view are reads: it is a read tool too.
         'LogoffLeftoverSession',
       ].sort(),
     );

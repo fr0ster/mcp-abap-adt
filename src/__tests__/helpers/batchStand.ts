@@ -31,10 +31,10 @@ import type {
 import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { CompactModifyHandlersGroup } from '../../../compact-modify/src/group';
+import { compactModifyEntries } from '../../../compact-modify/src/group';
 import {
-  CompactDataHandlersGroup,
-  CompactReadOnlyHandlersGroup,
+  compactDataEntries,
+  compactReadOnlyEntries,
 } from '../../../compact-readonly-entries/src/group';
 import { BaseMcpServer } from '../../embeddable/BaseMcpServer';
 import type { ConnectionSource } from '../../embeddable/ConnectionContext';
@@ -45,6 +45,7 @@ import { InstanceBatch } from '../../lib/batch/InstanceBatch';
 import type { InstanceEnvelopes } from '../../lib/batch/InstanceEnvelopes';
 import { communicationBatch } from '../../lib/batch/tools';
 import { CompactBatchHandlersGroup } from '../../lib/compact/batch/group';
+import { CompactHandlersGroup } from '../../lib/compact/group';
 import * as connectionFactory from '../../lib/connectionFactory';
 import { credentialFromDestination } from '../../lib/credentialSources';
 import {
@@ -151,9 +152,13 @@ function shippedGroup(names: string[]): IHandlerGroup[] {
     new DataHandlersGroup(placeholder),
     new RuntimeRunHandlersGroup(placeholder),
     new HighLevelHandlersGroup(placeholder),
-    new CompactReadOnlyHandlersGroup(placeholder),
-    new CompactDataHandlersGroup(placeholder),
-    new CompactModifyHandlersGroup(placeholder),
+    // The halves in one group, as the compact binaries serve them: a
+    // tool both serve (HandlerProfile) is joined into one.
+    new CompactHandlersGroup(placeholder, [
+      compactReadOnlyEntries,
+      compactDataEntries,
+      compactModifyEntries,
+    ]),
   ];
   return names.map((name) => {
     for (const group of groups) {

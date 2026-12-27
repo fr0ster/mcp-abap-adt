@@ -187,12 +187,17 @@ describe('the four tool sets', () => {
   });
 
   it('compact: both halves in one group, the debugger, the debugger batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
-    const both = namesOf([
-      new CompactReadOnlyHandlersGroup(context),
-      new CompactModifyHandlersGroup(context),
-    ]);
-    // The 28 compact tools but the data tool (HandlerGetData, opt-in).
-    assert.equal(both.length, 27);
+    // A tool both halves serve (HandlerProfile) is joined into one.
+    const both = [
+      ...new Set(
+        namesOf([
+          new CompactReadOnlyHandlersGroup(context),
+          new CompactModifyHandlersGroup(context),
+        ]),
+      ),
+    ];
+    // The 25 compact tools but the data tool (HandlerGetData, opt-in).
+    assert.equal(both.length, 24);
     assert.deepStrictEqual(
       shape(compact.groups(context, 'stdio', { dataTools: false })),
       [
@@ -211,24 +216,20 @@ describe('the four tool sets', () => {
 
   it('compact-ro: the reads, the runs, the debugger and its batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
     const half = namesOf([new CompactReadOnlyHandlersGroup(context)]);
-    // The 18 that change nothing but the data tool (HandlerGetData, opt-in).
-    assert.equal(half.length, 17);
+    // The 17 that change nothing but the data tool (HandlerGetData, opt-in).
+    assert.equal(half.length, 16);
     assert.deepStrictEqual(
       shape(compactRo.groups(context, 'stdio', { dataTools: false })),
       [
-        { group: 'CompactReadOnlyHandlers', tools: half },
+        // The runs share the group, so HandlerProfile's halves join.
+        {
+          group: 'CompactReadOnlyHandlers',
+          tools: [...half, 'HandlerUnitTestRun'],
+        },
         { group: 'CompactAbapGitHandlers', tools: ['HandlerAbapGit'] },
         { group: 'CompactScriptHandlers', tools: ['HandlerScript'] },
         { group: 'CompactBatchHandlers', tools: ['HandlerBatch'] },
         { group: 'CompactSessionHandlers', tools: ['HandlerSession'] },
-        {
-          group: 'CompactRunHandlers',
-          tools: [
-            'HandlerUnitTestRun',
-            'HandlerProfileSchedule',
-            'HandlerProfileRun',
-          ],
-        },
         {
           group: 'CompactDebugHandlers',
           tools: compactDebugEntries().map((e) => e.toolDefinition.name),

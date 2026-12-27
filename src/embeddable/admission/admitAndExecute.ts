@@ -51,7 +51,8 @@ import {
 } from '../../lib/auth/serverRefusal.js';
 import type { BackgroundRunKind } from '../../lib/backgroundRuns/run.js';
 import {
-  isBackgroundTool,
+  isBackgroundCall,
+  scopesBackgroundByAction,
   withoutBackground,
 } from '../../lib/backgroundRuns/tools.js';
 import type { BatchAvailability } from '../../lib/batch/availability.js';
@@ -581,9 +582,15 @@ async function runCall(
   // in the call: a `background` on it is refused, nothing sent.
   const longTool = isLongTool(entry.toolDefinition.name);
   const longRead = longTool && isLongRead(entry.toolDefinition.name, args);
+  // A run tool's call: a group that serves a long read beside a run decides
+  // by its action (`isBackgroundCall`), and a call of its other actions
+  // keeps its `background` for the action's own refusal (§12.3).
+  const runCall = isBackgroundCall(entry.toolDefinition.name, args);
+  const byAction = scopesBackgroundByAction(entry.toolDefinition.name);
   if (
     longTool &&
     !longRead &&
+    !byAction &&
     refusesBackground(entry.toolDefinition.name, args)
   ) {
     return return_error(new Error(BACKGROUND_NOT_FOR_RUN_WORDS));
@@ -599,17 +606,16 @@ async function runCall(
     const runsInBackground =
       recordInto !== undefined
         ? false
-        : isBackgroundTool(entry.toolDefinition.name)
+        : runCall
           ? site.background.requested(args)
           : longRead &&
             site.background.longReadInBackground(
               entry.toolDefinition.name,
               args,
             );
-    const handlerArgs =
-      isBackgroundTool(entry.toolDefinition.name) || longTool
-        ? withoutBackground(args)
-        : args;
+    const handlerArgs = (byAction ? runCall || longRead : runCall || longTool)
+      ? withoutBackground(args)
+      : args;
     // The call's connection and its turn, taken once: by the access
     // checks' package reader when it reads first, else here.
     const acquire = async () => {

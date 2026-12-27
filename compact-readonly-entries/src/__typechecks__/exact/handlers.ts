@@ -35,9 +35,9 @@ import {
   handleHandlerGetData,
 } from '../../handlers/handleHandlerGetData';
 import {
-  TOOL_DEFINITION as HandlerProfileView,
-  handleHandlerProfileView,
-} from '../../handlers/handleHandlerProfileView';
+  TOOL_DEFINITION as HandlerProfile,
+  handleHandlerProfileReads,
+} from '../../handlers/handleHandlerProfileReads';
 import {
   TOOL_DEFINITION as HandlerServiceBindingListTypes,
   handleHandlerServiceBindingListTypes,
@@ -83,7 +83,7 @@ export const pairings = [
   defineTool(HandlerCdsUnitTestResult, handleHandlerCdsUnitTestResult),
   defineTool(HandlerCdsUnitTestStatus, handleHandlerCdsUnitTestStatus),
   defineTool(HandlerFeed, handleHandlerFeed),
-  defineTool(HandlerProfileView, handleHandlerProfileView),
+  defineTool(HandlerProfile, handleHandlerProfileReads),
   defineTool(
     HandlerServiceBindingListTypes,
     handleHandlerServiceBindingListTypes,

@@ -16,11 +16,12 @@ import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { CompactModifyHandlersGroup } from '../../../../compact-modify/src/group';
+import { compactModifyEntries } from '../../../../compact-modify/src/group';
 import {
-  CompactDataHandlersGroup,
-  CompactReadOnlyHandlersGroup,
+  compactDataEntries,
+  compactReadOnlyEntries,
 } from '../../../../compact-readonly-entries/src/group';
+import { CompactHandlersGroup } from '../../../lib/compact/group';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { DataHandlersGroup } from '../../../lib/handlers/groups/DataHandlersGroup';
@@ -67,9 +68,13 @@ function shippedGroups(): Array<
     new DataHandlersGroup(placeholder),
     new RuntimeRunHandlersGroup(placeholder),
     new SearchHandlersGroup(placeholder),
-    new CompactReadOnlyHandlersGroup(placeholder),
-    new CompactDataHandlersGroup(placeholder),
-    new CompactModifyHandlersGroup(placeholder),
+    // The halves in one group, as the compact binaries serve them: a
+    // tool both serve (HandlerProfile) is joined into one.
+    new CompactHandlersGroup(placeholder, [
+      compactReadOnlyEntries,
+      compactDataEntries,
+      compactModifyEntries,
+    ]),
   ] as never;
 }
 

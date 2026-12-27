@@ -40,7 +40,7 @@
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls HandlerSystem where_used
@@ -573,7 +573,7 @@ try {
   await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
   lockHandle = undefined;
   await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-  const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
+  const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
   read = readOutput(ran.output ?? '');
   if (given !== undefined && read.includes.length === 0) {
     throw new Error(`${given}: no include of this class enhancement found (TRDIR has no ${given.padEnd(30, '=')}E)`);

@@ -17,8 +17,8 @@ import {
 } from '../../auth/serverRefusal.js';
 import {
   BACKGROUND_INVALID_WORDS,
+  isBackgroundCall,
   isBackgroundRunTool,
-  isBackgroundTool,
   longToolInTheCall,
   readBackground,
   withoutBackground,
@@ -221,7 +221,7 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
           // group registered on its own has no strategy, so a background run
           // is refused here, never run in the foreground instead.
           let args = given;
-          if (isBackgroundTool(toolName)) {
+          if (isBackgroundCall(toolName, given)) {
             const background = readBackground(given);
             if (background === null) {
               return return_error(new Error(BACKGROUND_INVALID_WORDS));

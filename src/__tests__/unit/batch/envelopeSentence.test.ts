@@ -43,11 +43,11 @@ describe('the envelope sentence', () => {
 
   it('no core entry: no sentence', () => {
     assert.equal(envelopeSentenceOf([]), undefined);
-    assert.equal(envelopeSentence('HandlerProfileList'), undefined);
+    assert.equal(envelopeSentence('HandlerProfile'), undefined);
   });
 
   it("the compact sentences are unchanged: a compact entry's tool keeps its sentence, a core-only tool none", () => {
-    assert.equal(batchSentence('HandlerProfileList'), RECORDABLE_SENTENCE);
+    assert.equal(batchSentence('HandlerProfile'), RECORDABLE_SENTENCE);
     assert.equal(batchSentence('GetClass'), OUTSIDE_BATCH_SENTENCE);
   });
 });

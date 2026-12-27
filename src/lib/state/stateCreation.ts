@@ -11,7 +11,7 @@
  * high-level update's own lock, a stateful SAP session used and closed in
  * the call, the read buffer's entries).
  */
-import { isBackgroundTool } from '../backgroundRuns/tools';
+import { isBackgroundCall } from '../backgroundRuns/tools';
 import type {
   HandlerEntry,
   StateCreatingCalls,
@@ -55,7 +55,9 @@ function matches(calls: StateCreatingCalls, args: ToolArgs): boolean {
 /** Whether the call asks to run in the background: a run tool's, or a listed long read's, explicit `background: true`. */
 export function asksBackground(tool: string, args: ToolArgs): boolean {
   if (args.background !== true) return false;
-  return isBackgroundTool(tool) || (isLongTool(tool) && isLongRead(tool, args));
+  return (
+    isBackgroundCall(tool, args) || (isLongTool(tool) && isLongRead(tool, args))
+  );
 }
 
 /** Whether a call of `entry` with `args` creates caller-visible state. */

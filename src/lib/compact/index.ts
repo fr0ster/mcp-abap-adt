@@ -108,11 +108,7 @@ export {
   compactGetSchemaWithoutNamesFor,
   compactLockSchema,
   compactLockSchemaFor,
-  compactProfileListSchema,
-  compactProfileRunSchema,
-  compactProfileRunSchemaFor,
   compactProfileScheduleSchema,
-  compactProfileViewSchema,
   compactServiceBindingListTypesSchema,
   compactServiceBindingValidateSchema,
   compactSystemSchemaFor,
@@ -166,6 +162,18 @@ export {
   messageMemberArguments,
   withoutMessageArguments,
 } from './messageArguments.js';
+export {
+  HANDLER_PROFILE,
+  type HandlerProfileArgs,
+  handlerProfileDefinition,
+  handlerProfileDefinitionFor,
+  isProfileAction,
+  PROFILE_ACTIONS,
+  PROFILE_CONTRACTS,
+  PROFILE_READS,
+  PROFILE_RUNS,
+  type ProfileAction,
+} from './profileGroup.js';
 export {
   CLASS_INCLUDE_MEMBERS,
   type COMPACT_ACTION_LOG_MEMBERS,

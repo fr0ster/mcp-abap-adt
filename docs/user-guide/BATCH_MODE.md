@@ -210,10 +210,10 @@ phases, each its own batch:
 
 Profiling a run is three phases, each its own batch:
 
-1. schedule — `HandlerProfileSchedule` with the profiling flags, answering the `profiler_id`;
-2. run — `HandlerProfileRun` with `target_type`, the class or program name and that `profiler_id`;
-3. the trace, as often as you choose — `HandlerProfileList` until the run's trace is listed, then
-   `HandlerProfileView` with its id.
+1. schedule — `HandlerProfile` `schedule` with the profiling flags, answering the `profiler_id`;
+2. run — `HandlerProfile` `run` with `target_type`, the class or program name and that `profiler_id`;
+3. the trace, as often as you choose — `HandlerProfile` `list` until the run's trace is listed, then
+   `view` with its id.
 
 Deleting is two phases, each its own batch:
 

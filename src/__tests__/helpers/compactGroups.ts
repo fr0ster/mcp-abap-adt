@@ -23,6 +23,10 @@ import {
   handlerDebugDefinition,
 } from '../../lib/compact/debug/handleHandlerDebug';
 import {
+  isProfileAction,
+  PROFILE_CONTRACTS,
+} from '../../lib/compact/profileGroup';
+import {
   handlerScriptDefinition,
   isScriptAction,
   SCRIPT_CONTRACT,
@@ -134,6 +138,19 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
         ).inputSchema,
     },
   ],
+  [
+    'HandlerProfile',
+    {
+      contract: PROFILE_CONTRACTS.both,
+      // The union's schema: every field some kind's action takes.
+      schemaOf: (open) =>
+        contractSchema(PROFILE_CONTRACTS.both, open.filter(isProfileAction)),
+      kinds: {
+        onprem: PROFILE_CONTRACTS.onprem,
+        cloud: PROFILE_CONTRACTS.cloud,
+      },
+    },
+  ],
 ]);
 
 /**
@@ -215,10 +232,6 @@ export const REGROUPED_INTO: Readonly<
   HandlerUnitTestResult: 'HandlerTest',
   HandlerCdsUnitTestStatus: 'HandlerTest',
   HandlerCdsUnitTestResult: 'HandlerTest',
-  HandlerProfileList: 'HandlerProfile',
-  HandlerProfileView: 'HandlerProfile',
-  HandlerProfileRun: 'HandlerProfile',
-  HandlerProfileSchedule: 'HandlerProfile',
   HandlerDebugSession: 'HandlerDebug',
   HandlerDebugStep: 'HandlerDebug',
   HandlerDebugBreakpoints: 'HandlerDebug',

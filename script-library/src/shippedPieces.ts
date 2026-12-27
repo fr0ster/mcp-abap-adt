@@ -8595,7 +8595,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerLock]' },
           { name: 'calls', text: '[HandlerUpdate]' },
           { name: 'calls', text: '[HandlerActivate]' },
-          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerProfile]' },
           { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'WriteResource' },
@@ -8621,7 +8621,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'HandlerLock',
         'HandlerUpdate',
         'HandlerActivate',
-        'HandlerProfileRun',
+        'HandlerProfile',
         'HandlerDelete',
         'HandlerGetData',
       ],
@@ -8666,7 +8666,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-application-logs.js',
       signature:
         'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.',
-      bytes: 33785,
+      bytes: 33794,
       block:
         '## read-application-logs\n\nReads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.\n\nAnswers: application logs (SLG1) with their messages, which SAP stores compressed.\n\n- Args: lognumbers?: string[], object?: string, subobject?: string, external_id?: string, from?: string, to?: string, user?: string, language?: string; give lognumbers, or object',
       run: {
@@ -8964,7 +8964,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerLock]' },
           { name: 'calls', text: '[HandlerUpdate]' },
           { name: 'calls', text: '[HandlerActivate]' },
-          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerProfile]' },
           { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'HandlerSystem where_used' },
@@ -8987,7 +8987,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'HandlerLock',
         'HandlerUpdate',
         'HandlerActivate',
-        'HandlerProfileRun',
+        'HandlerProfile',
         'HandlerDelete',
         'HandlerGetData',
       ],
@@ -9018,7 +9018,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
       signature:
         'read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: "sql"|"where-used"|"class", enhancements, absent, note: string, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
-      bytes: 31639,
+      bytes: 31648,
       block:
         '## read-class-enhancement\n\nReads the code of class enhancements, every include of each, by enhancement or by the class they enhance.\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods). Use it when an analysis needs that\ncode; `development` and `corpus` list such an enhancement as the gap `enhancement_unread`.\n\n- Args: enhancement?: string (with enhancement), class?: string (with class); give enhancement, or class',
       run: {
@@ -9188,7 +9188,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerLock]' },
           { name: 'calls', text: '[HandlerUpdate]' },
           { name: 'calls', text: '[HandlerActivate]' },
-          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerProfile]' },
           { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'WriteResource' },
@@ -9206,7 +9206,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'HandlerLock',
         'HandlerUpdate',
         'HandlerActivate',
-        'HandlerProfileRun',
+        'HandlerProfile',
         'HandlerDelete',
         'HandlerGetData',
       ],
@@ -9234,7 +9234,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-documentation.js',
       signature:
         'read-documentation(documents?: {…}[], messages?: {…}[], language; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 31051,
+      bytes: 31060,
       block:
         "## read-documentation\n\nReads object documentation and message long texts (SE61), the newest active version of each.\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — each document's newest\nactive version, in SAP's ITF.\n\n- Args: documents?: { id: string, object: string, language?: string, type?: \"E\"|\"T\" }[], messages?: { class: string, number: integer|string, language?: string }[], language: string; give documents, or messages",
       run: {
@@ -9408,7 +9408,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerLock]' },
           { name: 'calls', text: '[HandlerUpdate]' },
           { name: 'calls', text: '[HandlerActivate]' },
-          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerProfile]' },
           { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'HandlerGet ENHANCEMENT_IMPLEMENTATION' },
@@ -9446,7 +9446,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'HandlerLock',
         'HandlerUpdate',
         'HandlerActivate',
-        'HandlerProfileRun',
+        'HandlerProfile',
         'HandlerDelete',
         'HandlerGetData',
       ],
@@ -9497,7 +9497,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-enhancements.js',
       signature:
         'read-enhancements(badis?: (string|object)[], classic?: (string|object)[], functions?: string[], facts?; give badis, or classic, or functions, or facts) → { stored_in: string, resources, next, counts, stored: integer, refused, route: "sql"|"helper-class"|"adt", absent, gaps, incomplete, class_name: string, deleted: boolean, delete_failed: string } — Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
-      bytes: 51252,
+      bytes: 51261,
       block:
         '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
       run: {
@@ -9592,7 +9592,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerLock]' },
           { name: 'calls', text: '[HandlerUpdate]' },
           { name: 'calls', text: '[HandlerActivate]' },
-          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerProfile]' },
           { name: 'calls', text: '[HandlerDelete]' },
           { name: 'rfc', text: '[DDIF_FIELDINFO_GET]' },
           {
@@ -9620,7 +9620,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'HandlerLock',
         'HandlerUpdate',
         'HandlerActivate',
-        'HandlerProfileRun',
+        'HandlerProfile',
         'HandlerDelete',
       ],
       runs: [],
@@ -9666,7 +9666,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-field-catalog.js',
       signature:
         "read-field-catalog(objects: string[], language?: string) → { summary, data } — Reads the field catalog of tables, structures and views — each field's offset, domain, labels and fixed values beside its list facts —; returns { summary, data }, what was not read said first in the summary.",
-      bytes: 43915,
+      bytes: 43924,
       block:
         "## read-field-catalog\n\nReads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.\n\nAnswers: what the resolved field list of a table, a structure or a database view leaves out — each\nfield's position, offset, domain, check table, internal type and lengths, conversion exit, labels\nand fixed values — added to that list, for several objects in one run; what this server leaves\nunread (the offsets, which only DDIF_FIELDINFO_GET gives) comes first in the answer, with how to get\nit.\n\n- Args: objects: string[], language?: string",
       run: {
@@ -9950,7 +9950,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerLock]' },
           { name: 'calls', text: '[HandlerUpdate]' },
           { name: 'calls', text: '[HandlerActivate]' },
-          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerProfile]' },
           { name: 'calls', text: '[HandlerDelete]' },
           { name: 'rfc', text: '[RFC_READ_TABLE]' },
           { name: 'rfc', text: '[RFC_READ_TEXT]' },
@@ -9988,7 +9988,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'HandlerLock',
         'HandlerUpdate',
         'HandlerActivate',
-        'HandlerProfileRun',
+        'HandlerProfile',
         'HandlerDelete',
       ],
       runs: [],
@@ -10049,7 +10049,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
       signature:
         'read-sapscript-texts(texts: { object, name, id, language? }[]) → { summary, data } — Reads SAPscript texts, which ADT does not serve: their headers from STXH and their lines over RFC or inside a temporary class, by key or by name pattern; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 56447,
+      bytes: 56456,
       block:
         "## read-sapscript-texts\n\nReads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nby key or by name pattern: each text's title, style, form, creation and last change, and its lines,\nwhich SAP stores compressed; for a form, its pages and windows read from its definition. What stayed unread comes first in the answer, with how to get it.\n\n- Args: texts: { object: string, name: string, id: string, language?: string }[]",
       run: {
@@ -10150,7 +10150,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerLock]' },
           { name: 'calls', text: '[HandlerUpdate]' },
           { name: 'calls', text: '[HandlerActivate]' },
-          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerProfile]' },
           { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'WriteResource' },
@@ -10168,7 +10168,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'HandlerLock',
         'HandlerUpdate',
         'HandlerActivate',
-        'HandlerProfileRun',
+        'HandlerProfile',
         'HandlerDelete',
         'HandlerGetData',
       ],
@@ -10196,7 +10196,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-transport-keys.js',
       signature:
         'read-transport-keys(requests: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.',
-      bytes: 24805,
+      bytes: 24814,
       block:
         '## read-transport-keys\n\nReads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.\n\nAnswers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a\ncustomizing object a request carries; the transport tools name such an entry, and this script gives\nits keys. A request is read with its tasks.\n\n- Args: requests: string[]',
       run: {
@@ -10345,7 +10345,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerLock]' },
           { name: 'calls', text: '[HandlerUpdate]' },
           { name: 'calls', text: '[HandlerActivate]' },
-          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerProfile]' },
           { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'WriteResource' },
@@ -10371,7 +10371,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'HandlerLock',
         'HandlerUpdate',
         'HandlerActivate',
-        'HandlerProfileRun',
+        'HandlerProfile',
         'HandlerDelete',
         'HandlerGetData',
       ],
@@ -10411,7 +10411,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-version-history.js',
       signature:
         "read-version-history(name: string, type: string, version?: integer|string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, route: string, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
-      bytes: 53466,
+      bytes: 53475,
       block:
         "## read-version-history\n\nReads the version history of objects the version tools leave out, and one version's code or definition when asked.\n\nAnswers: the version history the version tools leave out — a package, a view, a table, a message\nclass, an enhancement implementation, a data element or a domain — as the version directory lists\nit, and one version's code (a program include, an enhancement implementation) or definition (a data\nelement, a domain). Use it when the version tools refuse the object type or list versions whose\ncontent SAP refuses.\n\n- Args: name: string, type: string, version?: integer|string",
       run: {
@@ -10594,7 +10594,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerLock]' },
           { name: 'calls', text: '[HandlerUpdate]' },
           { name: 'calls', text: '[HandlerActivate]' },
-          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerProfile]' },
           { name: 'calls', text: '[HandlerDelete]' },
           {
             name: 'route',
@@ -10621,7 +10621,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'HandlerLock',
         'HandlerUpdate',
         'HandlerActivate',
-        'HandlerProfileRun',
+        'HandlerProfile',
         'HandlerDelete',
       ],
       runs: [],
@@ -10658,7 +10658,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/screens.js',
       signature:
         'screens(action: "read"|"write", programs?: string[], screens?: string[], screen?: {…}, transport?) → { summary, data } — Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 40825,
+      bytes: 40834,
       block:
         '## screens\n\nReads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.\n\nAnswers: the screens (dynpros) of programs, which only this script serves — `read`: their list,\ntitles and element texts, their header, containers, elements and flow logic; `write`: one screen\nwritten in the shape `read` answers it (a new number creates it), generated, and read back. What\nstayed unread comes first in the answer, with how to get it. A write changes the program: give the\ntransport request where its package needs one.\n\n- Args: action: "read"|"write", programs?: string[], screens?: string[], screen?: { program: string, screen: string, header: object, containers: object[], fields: object[], flow_logic: string[], params?: object[] }, transport?: string',
       run: {

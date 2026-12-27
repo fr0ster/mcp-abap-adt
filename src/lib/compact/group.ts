@@ -22,6 +22,11 @@ import {
   type VariantToolDefinition,
 } from '../handlers/interfaces';
 import { hintOfActions } from './actionFacts';
+import {
+  HANDLER_PROFILE,
+  handlerProfileDefinition,
+  isProfileAction,
+} from './profileGroup';
 
 /** A half's entry builder: its tools, each taking the call's context at the call. */
 export type CompactEntryBuilder = () => HandlerEntry[];
@@ -97,6 +102,32 @@ function unionOutput(
   return head;
 }
 
+/** What a group's contract states of the tool two halves share. */
+interface ContractDefinition extends VariantToolDefinition {
+  readonly variants?: {
+    readonly onprem: VariantToolDefinition;
+    readonly cloud: VariantToolDefinition;
+  };
+  readonly readOnlyHint?: true;
+}
+
+/**
+ * The tools two halves share whose definition is their group's contract
+ * (spec §12), by name: built for the actions the halves serve together, so
+ * the joined schema keeps the contract's checks and its words scoped by the
+ * actions open, which a union of the halves' schemas would not.
+ */
+const CONTRACT_DEFINITIONS: ReadonlyMap<
+  string,
+  (actions: readonly string[]) => ContractDefinition
+> = new Map([
+  [
+    HANDLER_PROFILE,
+    (actions: readonly string[]) =>
+      handlerProfileDefinition(actions.filter(isProfileAction)),
+  ],
+]);
+
 /** One variant (or the own definition) of the halves' definitions, joined. */
 function unionVariant(
   tool: string,
@@ -147,7 +178,7 @@ function joined(tool: string, halves: readonly HandlerEntry[]): HandlerEntry {
     }
   }
   const definitions = halves.map((half) => half.toolDefinition);
-  const own = unionVariant(tool, definitions);
+  const contract = CONTRACT_DEFINITIONS.get(tool);
   const stated = definitions.some((definition) => definition.variants);
   const variant = (kind: 'onprem' | 'cloud'): VariantToolDefinition =>
     unionVariant(
@@ -157,7 +188,8 @@ function joined(tool: string, halves: readonly HandlerEntry[]): HandlerEntry {
       ),
     );
   const hinted = hintOfActions(tool, [[...owner.keys()]]) === true;
-  // What a half states of the whole tool is stated again below, from the union.
+  // What a half states of the whole tool is stated again below, from the
+  // contract or the union.
   const {
     readOnlyHint: _hint,
     outputSchema: _output,
@@ -165,14 +197,22 @@ function joined(tool: string, halves: readonly HandlerEntry[]): HandlerEntry {
     members: _members,
     ...rest
   } = first.toolDefinition;
-  const toolDefinition: ToolDefinition = {
-    ...rest,
-    ...own,
-    ...(stated
-      ? { variants: { onprem: variant('onprem'), cloud: variant('cloud') } }
-      : {}),
-    ...(hinted ? { readOnlyHint: true as const } : {}),
-  };
+  const toolDefinition: ToolDefinition =
+    contract !== undefined
+      ? { ...rest, ...contract([...owner.keys()]) }
+      : {
+          ...rest,
+          ...unionVariant(tool, definitions),
+          ...(stated
+            ? {
+                variants: {
+                  onprem: variant('onprem'),
+                  cloud: variant('cloud'),
+                },
+              }
+            : {}),
+          ...(hinted ? { readOnlyHint: true as const } : {}),
+        };
   return {
     toolDefinition,
     call: async (context, args) => {

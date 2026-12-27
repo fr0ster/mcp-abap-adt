@@ -3880,67 +3880,76 @@
       "after": "."
     }
   },
-  "HandlerProfileList": {
+  "HandlerProfile": {
     "keywords": [
       "profiler traces",
       "trace files",
       "SAT",
       "performance traces",
-      "list traces"
-    ],
-    "semantic": "List the ABAP profiler (SAT) traces that exist."
-  },
-  "HandlerProfileRun": {
-    "keywords": [
-      "run class",
-      "run program",
-      "execute report",
-      "console output",
-      "profile run",
-      "background run",
-      "output"
-    ],
-    "semantic": {
-      "before": "Run an ABAP ",
-      "items": [
-        {
-          "member": "CLASS",
-          "text": "class"
-        },
-        {
-          "member": "PROGRAM",
-          "text": "program"
-        }
-      ],
-      "join": "or",
-      "after": " and see its output, optionally under the profiler or in the background."
-    },
-    "members": {
-      "CLASS": ["run class"],
-      "PROGRAM": ["run program", "execute report"]
-    }
-  },
-  "HandlerProfileSchedule": {
-    "keywords": [
-      "schedule trace",
-      "profiler",
-      "SAT",
-      "performance trace",
-      "profiling"
-    ],
-    "semantic": "Prepare an ABAP profiler (SAT) trace so the next run is measured."
-  },
-  "HandlerProfileView": {
-    "keywords": [
+      "list traces",
       "profiler trace",
       "hitlist",
       "statements",
       "database accesses",
       "slowest",
       "performance analysis",
-      "SAT"
+      "run class",
+      "run program",
+      "execute report",
+      "console output",
+      "profile run",
+      "background run",
+      "output",
+      "schedule trace",
+      "profiler",
+      "performance trace",
+      "profiling"
     ],
-    "semantic": "Read or analyze an ABAP profiler trace: the hit list, the statements, the database accesses."
+    "members": {
+      "list": ["profiler traces", "trace files", "list traces"],
+      "view": [
+        "profiler trace",
+        "hitlist",
+        "statements",
+        "database accesses",
+        "slowest",
+        "performance analysis"
+      ],
+      "run": [
+        "run class",
+        "run program",
+        "execute report",
+        "console output",
+        "profile run",
+        "background run",
+        "output"
+      ],
+      "schedule": ["schedule trace", "performance trace", "profiling"]
+    },
+    "semantic": {
+      "before": "The ABAP profiler (SAT) by action: ",
+      "items": [
+        {
+          "member": "list",
+          "text": "list the traces that exist"
+        },
+        {
+          "member": "view",
+          "text": "read or analyze a trace: the hit list, the statements, the database accesses"
+        },
+        {
+          "member": "run",
+          "text": "run an ABAP class or program and see its output, optionally under the profiler or in the background"
+        },
+        {
+          "member": "schedule",
+          "text": "prepare a trace so the next run is measured"
+        }
+      ],
+      "join": "and",
+      "serial": true,
+      "after": "."
+    }
   },
   "HandlerScript": {
     "keywords": [

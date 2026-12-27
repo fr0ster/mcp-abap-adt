@@ -58,7 +58,7 @@ const CLASS_TOOLS = new Set([
   'HandlerCreate',
   'HandlerUpdate',
   'HandlerActivate',
-  'HandlerProfileRun',
+  'HandlerProfile',
   'HandlerDelete',
   'HandlerLock',
 ]);

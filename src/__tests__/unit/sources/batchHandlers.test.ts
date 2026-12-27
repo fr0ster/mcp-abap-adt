@@ -105,7 +105,7 @@ const LONG_BY_REQUESTS: Readonly<
   RuntimeGetProfilerTraceData: 'independent',
   RuntimeAnalyzeProfilerTrace: 'independent',
   HandlerGetData: 'independent',
-  HandlerProfileView: 'independent',
+  HandlerProfile: 'independent',
   HandlerGet: 'by-arguments',
   HandlerSystem: 'by-arguments',
   HandlerRepository: 'by-arguments',

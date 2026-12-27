@@ -110,7 +110,7 @@ destination at its start:
 serves its `HandlerSession` with `open` and `close` alone and writes no session file, since one such server holds the sessions of
 many users.
 
-**Background runs, in `mcp-abap-adt-compact`.** `HandlerProfileRun` takes `background: true` (no default):
+**Background runs, in `mcp-abap-adt-compact`.** `HandlerProfile`'s `run` takes `background: true` (no default):
 the call answers at once with a `run_handle`, and the run goes on in an ABAP session of its own
 until SAP answers — it cannot be cut. `HandlerScript`'s actions `run_get`, `run_list` and
 `run_discard` read, list and remove the long session's own runs (16 running at once

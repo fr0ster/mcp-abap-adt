@@ -11,11 +11,12 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import { CompactModifyHandlersGroup } from '../../../../compact-modify/src/group';
+import { compactModifyEntries } from '../../../../compact-modify/src/group';
 import {
-  CompactDataHandlersGroup,
-  CompactReadOnlyHandlersGroup,
+  compactDataEntries,
+  compactReadOnlyEntries,
 } from '../../../../compact-readonly-entries/src/group';
+import { CompactHandlersGroup } from '../../../lib/compact/group';
 import { BackgroundRunHandlersGroup } from '../../../lib/handlers/groups/BackgroundRunHandlersGroup';
 import { DataHandlersGroup } from '../../../lib/handlers/groups/DataHandlersGroup';
 import { HighLevelHandlersGroup } from '../../../lib/handlers/groups/HighLevelHandlersGroup';
@@ -92,9 +93,13 @@ describe('no tool takes session_id or session_state', () => {
     new SearchHandlersGroup(placeholder),
     new BackgroundRunHandlersGroup(placeholder),
     new LeftoverSessionHandlersGroup(placeholder),
-    new CompactReadOnlyHandlersGroup(placeholder),
-    new CompactDataHandlersGroup(placeholder),
-    new CompactModifyHandlersGroup(placeholder),
+    // The halves in one group, as the compact binaries serve them: a
+    // tool both serve (HandlerProfile) is joined into one.
+    new CompactHandlersGroup(placeholder, [
+      compactReadOnlyEntries,
+      compactDataEntries,
+      compactModifyEntries,
+    ]),
   ] as unknown as Array<{ getHandlers(): HandlerEntry[] }>;
   const tools = groups.flatMap((g) => g.getHandlers());
 

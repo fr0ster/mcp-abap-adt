@@ -126,10 +126,10 @@
     "sends": "as GetSqlQuery or GetTableContents"
   },
   {
-    "tool": "HandlerProfileView",
+    "tool": "HandlerProfile",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerProfileView.ts#handleHandlerProfileView",
-    "sends": "as RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace"
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerProfileReads.ts#handleHandlerProfileReads",
+    "sends": "as RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace (view); background applies to view only — run is a run tool's action (a code run in the background), list and schedule take none"
   },
   {
     "tool": "HandlerGet",

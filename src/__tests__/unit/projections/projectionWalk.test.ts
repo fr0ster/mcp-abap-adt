@@ -41,7 +41,7 @@ import {
   handleHandlerLock,
   handleHandlerLock as lockOrUnlock,
 } from '../../../../compact-modify/src/handlers/handleHandlerLock';
-import { handleHandlerProfileRun } from '../../../../compact-modify/src/handlers/handleHandlerProfileRun';
+import { handleHandlerProfileRuns } from '../../../../compact-modify/src/handlers/handleHandlerProfileRuns';
 import {
   TOOL_DEFINITION as HandlerUpdate,
   handleHandlerUpdate,
@@ -554,10 +554,11 @@ const WALKS: Readonly<Record<string, Walk>> = {
       }),
     routes: routesOf(COMPACT_DELETION_CHECK_ROUTES),
   }),
-  'HandlerProfileRun.target_type': walk({
+  'HandlerProfile.target_type': walk({
     values: COMPACT_PROFILE,
     send: (context, value) =>
-      handleHandlerProfileRun(context, {
+      handleHandlerProfileRuns(context, {
+        action: 'run',
         target_type: value,
         class_name: 'ZCL_A',
         program_name: 'ZPROG_A',

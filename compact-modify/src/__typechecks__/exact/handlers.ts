@@ -23,9 +23,9 @@ import {
   handleHandlerLock,
 } from '../../handlers/handleHandlerLock';
 import {
-  TOOL_DEFINITION as HandlerProfileRun,
-  handleHandlerProfileRun,
-} from '../../handlers/handleHandlerProfileRun';
+  TOOL_DEFINITION as HandlerProfile,
+  handleHandlerProfileRuns,
+} from '../../handlers/handleHandlerProfileRuns';
 import {
   TOOL_DEFINITION as HandlerTransport,
   handleHandlerTransport,
@@ -54,7 +54,7 @@ export const pairings = [
   defineTool(HandlerCreate, handleHandlerCreate),
   defineTool(HandlerDelete, handleHandlerDelete),
   defineTool(HandlerLock, handleHandlerLock),
-  defineTool(HandlerProfileRun, handleHandlerProfileRun),
+  defineTool(HandlerProfile, handleHandlerProfileRuns),
   defineTool(HandlerUpdate, handleHandlerUpdate),
   defineTool(HandlerTransport, handleHandlerTransport),
   defineTool(HandlerUnitTestRun, handleHandlerUnitTestRun),
@@ -100,14 +100,14 @@ export const handlerLockCloud: Accepts<
   typeof handleHandlerLock
 > = true;
 
-export const handlerProfileRunOnprem: Accepts<
-  (typeof HandlerProfileRun.variants)['onprem']['inputSchema'],
-  typeof handleHandlerProfileRun
+export const handlerProfileRunsOnprem: Accepts<
+  (typeof HandlerProfile.variants)['onprem']['inputSchema'],
+  typeof handleHandlerProfileRuns
 > = true;
 
-export const handlerProfileRunCloud: Accepts<
-  (typeof HandlerProfileRun.variants)['cloud']['inputSchema'],
-  typeof handleHandlerProfileRun
+export const handlerProfileRunsCloud: Accepts<
+  (typeof HandlerProfile.variants)['cloud']['inputSchema'],
+  typeof handleHandlerProfileRuns
 > = true;
 
 export const handlerUpdateOnprem: Accepts<

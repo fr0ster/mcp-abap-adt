@@ -61,18 +61,21 @@ each member (a keyword may sit under several), and may write its `semantic`
 as a list of items, each naming its member:
 
 ```json
-"HandlerProfileRun": {
-  "keywords": ["run class", "run program", "execute report", "…"],
+"HandlerProfile": {
+  "keywords": ["profiler traces", "hitlist", "run class", "schedule trace", "…"],
   "semantic": {
-    "before": "Run an ABAP ",
+    "before": "The ABAP profiler (SAT) by action: ",
     "items": [
-      { "member": "CLASS", "text": "class" },
-      { "member": "PROGRAM", "text": "program" }
+      { "member": "list", "text": "list the traces that exist" },
+      { "member": "view", "text": "read or analyze a trace" },
+      { "member": "run", "text": "run an ABAP class or program and see its output" },
+      { "member": "schedule", "text": "prepare a trace so the next run is measured" }
     ],
-    "join": "or",
-    "after": " and see its output, optionally under the profiler or in the background."
+    "join": "and",
+    "serial": true,
+    "after": "."
   },
-  "members": { "CLASS": ["run class"], "PROGRAM": ["run program", "execute report"] }
+  "members": { "list": ["profiler traces"], "view": ["hitlist"], "run": ["run class"], "schedule": ["schedule trace"] }
 }
 ```
 

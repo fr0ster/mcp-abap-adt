@@ -22,12 +22,21 @@ function tool(
   };
 }
 
-export const RUN_CLASS = tool('RuntimeRunClass', 'HandlerProfileRun', 'CLASS');
-export const RUN_PROGRAM = tool(
-  'RuntimeRunProgram',
-  'HandlerProfileRun',
-  'PROGRAM',
-);
+/** A run of `target` (compact `HandlerProfile` `run` with that `target_type`). */
+function run(core: string, target: 'CLASS' | 'PROGRAM') {
+  return {
+    tool: {
+      core,
+      compact: 'HandlerProfile',
+      compactValue: 'run',
+      compactPart: target,
+      compactField: 'target_type',
+    },
+  } as const;
+}
+
+export const RUN_CLASS = run('RuntimeRunClass', 'CLASS');
+export const RUN_PROGRAM = run('RuntimeRunProgram', 'PROGRAM');
 /** A run of a class or of a report. */
 export const RUN_ANY: Link = { anyOf: [RUN_CLASS, RUN_PROGRAM] };
 export const VERSIONS = tool(

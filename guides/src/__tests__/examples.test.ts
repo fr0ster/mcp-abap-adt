@@ -146,6 +146,21 @@ describe('a compact guide’s example', () => {
     );
   });
 
+  it('is absent where the schema offers no verified example’s route', async () => {
+    // HandlerAbapGit's one verified example is its repos: listed while the
+    // route is offered, none once repos is denied and the tool still listed.
+    const open = textOf(await viewOf(compactSet), 'tools/package');
+    assert.equal(
+      exampleOf(open, 'HandlerAbapGit'),
+      "- Example: `HandlerAbapGit({ action: 'repos' })`",
+    );
+    const denied = textOf(
+      await viewOf(compactSet, { denied: ['HandlerAbapGit.repos'] }),
+      'tools/package',
+    );
+    assert.equal(exampleOf(denied, 'HandlerAbapGit'), undefined);
+  });
+
   it('is a script’s call for a tool only a script reaches', async () => {
     const view = await viewOf(compactSet, {
       scriptOnly: ['HandlerRead'],

@@ -477,19 +477,38 @@ describe('fixed words name a tool only where the caller has it', () => {
   });
 
   it('a compact tool with nothing to say is named in the closing line only', async () => {
-    // Since the domain tools (2026-12-27) every compact tool of a hint may
-    // have something to say: each tool a closing line names has no block.
+    // Since the domain tools (2026-12-27) every compact tool of a hint has
+    // something to say: each tool a closing line names has no block.
     const view = await compact();
+    let read = 0;
     for (const group of TOOL_GROUPS) {
-      const read = provider.read(uriOf(hintOf(group)), view);
-      if (read === undefined) continue;
-      const also = lineOf(read.text, 'Also in this group:') ?? '';
-      for (const named of also.split('`').filter((_, at) => at % 2 === 1)) {
-        assert.equal(read.text.includes(`### ${named}\n`), false, group);
-      }
+      const hint = provider.read(uriOf(hintOf(group)), view);
+      if (hint === undefined) continue;
+      read += 1;
+      assert.deepStrictEqual(blockedAlsoNames(hint.text), [], group);
     }
+    assert.ok(read > 0);
+    // The check finds a tool both named and given a block.
+    const planted = [
+      '## Tools',
+      '',
+      '### HandlerFeed',
+      "- Example: `HandlerFeed({ action: 'list' })`",
+      '',
+      'Also in this group: `HandlerFeed`, `HandlerDebug`.',
+    ].join('\n');
+    assert.deepStrictEqual(blockedAlsoNames(planted), ['HandlerFeed']);
   });
 });
+
+/** The tools a hint's closing line names that also have a block of their own. */
+function blockedAlsoNames(text: string): string[] {
+  const also = lineOf(text, 'Also in this group:') ?? '';
+  return also
+    .split('`')
+    .filter((_, at) => at % 2 === 1)
+    .filter((named) => text.includes(`### ${named}\n`));
+}
 
 describe('the instruction lines', () => {
   it('name the index, its layers and the scripts guide', () => {

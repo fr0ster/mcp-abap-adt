@@ -81,7 +81,7 @@ const tool = (name: string, property: string, handler: Handler) =>
 const group = {
   getName: () => 'unread-numbers',
   getHandlers: () => [
-    tool('HandlerProfile', 'program_name', async (context, _args) => {
+    tool('HandlerRun', 'program_name', async (context, _args) => {
       await context.connection.makeAdtRequest({
         url: '/sap/bc/adt/programs/programs/prog_a/source/main',
         method: 'GET',
@@ -140,7 +140,7 @@ const ledger = new HandlerLedger();
     client.callTool({ name, arguments: args });
 
   await call('HandlerBatch', { action: 'begin' });
-  await call('HandlerProfile', { program_name: 'PROG_A' });
+  await call('HandlerRun', { action: 'run', program_name: 'PROG_A' });
   await call('HandlerWrite', {
     action: 'binding_types',
     interface_name: 'IF_A',

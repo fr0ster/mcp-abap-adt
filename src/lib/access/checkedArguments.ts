@@ -22,6 +22,7 @@ import type {
 import { LONG_TEXT_KIND_NAMES } from '../longTexts/kinds';
 import { isArgList, isArgObject } from '../toolArgValue.js';
 import type { AccessCall, NamedValue } from './accessChecks.js';
+import { readActionsOf } from './compactReadOnlyTools';
 
 /** The arguments that name a package. */
 export const PACKAGE_ARGUMENTS: readonly string[] = [
@@ -56,6 +57,8 @@ const PACKAGE_OBJECT_TOOLS: ReadonlySet<string> = new Set([
 /** The arguments naming a call's object and its type. */
 const OBJECT_NAME = 'object_name';
 const OBJECT_TYPE = 'object_type';
+/** The argument a compact group's call names its action by. */
+const ACTION_ARGUMENT = 'action';
 
 /** The arguments that name a transport request or task. */
 export const REQUEST_ARGUMENTS: readonly string[] = [
@@ -258,7 +261,7 @@ export const SQL_ARGUMENTS: ReadonlyMap<string, string> = new Map([
  */
 export const PACKAGE_TARGET_ARGUMENTS: ReadonlyMap<string, string> = new Map([
   ['RunAbapUnit', 'target'],
-  ['HandlerTest', 'target'],
+  ['HandlerRun', 'target'],
 ]);
 
 /**
@@ -332,6 +335,12 @@ export interface CheckedArguments {
    * actions take the one or the other.
    */
   readonly transportEntries: 'list' | 'object' | 'both' | undefined;
+  /**
+   * The read actions of a tool that also writes (`readActionsOf`): a call
+   * of one is checked as a read tool's is — no package or request
+   * argument, its tables still.
+   */
+  readonly readActions: readonly string[];
 }
 
 /** Every property a definition declares, on any variant. */
@@ -409,6 +418,10 @@ export function checkedArgumentsOf(
   const requests = changes
     ? REQUEST_ARGUMENTS.filter((argument) => declared.has(argument))
     : [];
+  const readActions =
+    changes && declared.has(ACTION_ARGUMENT)
+      ? readActionsOf(definition.name)
+      : [];
   const tableArgument = TABLE_ARGUMENTS.get(definition.name);
   const table =
     tableArgument !== undefined && declared.has(tableArgument)
@@ -455,6 +468,7 @@ export function checkedArgumentsOf(
     packageObject,
     activation,
     transportEntries,
+    readActions,
   };
 }
 
@@ -635,28 +649,34 @@ export function accessCallOf(
   args: ToolArgs,
 ): AccessCall | undefined {
   const packageCreate = isPackageCreate(tool, args);
-  const packages = [
-    ...namedValues(
-      args,
-      checked.packages.filter(
-        (argument) => argument !== PARENT_ARGUMENT || packageCreate,
-      ),
-    ),
-    ...packageTargetValues(args, checked.packageTarget),
-    ...activationValues(args, checked.activation),
-    ...transportEntryValues(args, checked.transportEntries),
-  ];
+  // A read action of a tool that also writes sends no change: its
+  // package and request arguments are not checked, as a read tool's are not.
+  const reads = checked.readActions.some((action) => action === args.action);
+  const packages: NamedValue[] = reads
+    ? []
+    : [
+        ...namedValues(
+          args,
+          checked.packages.filter(
+            (argument) => argument !== PARENT_ARGUMENT || packageCreate,
+          ),
+        ),
+        ...packageTargetValues(args, checked.packageTarget),
+        ...activationValues(args, checked.activation),
+        ...transportEntryValues(args, checked.transportEntries),
+      ];
   // An activation names its packages as the activation reads them
   // (`activationValues`): HandlerWrite's `activate` reads `objects[]` first,
   // so an `object_name` beside it is not the package object.
   if (
+    !reads &&
     checked.packageObject !== undefined &&
     !(checked.activation !== undefined && args.action === 'activate') &&
     named(args, OBJECT_TYPE) === 'PACKAGE'
   ) {
     packages.push(...namedValues(args, [checked.packageObject]));
   }
-  const requests = namedValues(args, checked.requests);
+  const requests = reads ? [] : namedValues(args, checked.requests);
   const queries = queryValues(args, checked.sql);
   // A stated query is what `HandlerGetData` reads, its `object_name` left
   // unread: the query's tables are checked, the unread name is not.

@@ -1,7 +1,7 @@
 /**
  * A unit run whose target is a package (`target.kind` `package`) checks the
  * package named in `target.name` against the allowed packages, before
- * anything is sent: `RunAbapUnit` and compact `HandlerTest` (action `unit_run`), through
+ * anything is sent: `RunAbapUnit` and compact `HandlerRun` (action `unit_run`), through
  * a server instance's own access-check path. An object target (a class, a
  * program) and the compact `tests` list (classes) are not checked: the server
  * makes no call to find an object's package. Neither tool takes a list of
@@ -60,7 +60,7 @@ function answerOf(result: object): { error?: unknown; message?: unknown } {
 
 /** A server serving `tool` on `connection` with `checks`. */
 function serverFor(
-  tool: 'RunAbapUnit' | 'HandlerTest',
+  tool: 'RunAbapUnit' | 'HandlerRun',
   connection: RecordingConnection,
   checks: IAccessChecks,
 ) {
@@ -87,7 +87,7 @@ function serverFor(
 
 /** Calls `tool` once with `args`; the answer and what was sent. */
 async function callOnce(
-  tool: 'RunAbapUnit' | 'HandlerTest',
+  tool: 'RunAbapUnit' | 'HandlerRun',
   checks: IAccessChecks,
   args: Record<string, unknown>,
   connection: RecordingConnection = recordingConnection(),
@@ -98,10 +98,10 @@ async function callOnce(
     serverFor(tool, connection, checks).connect(serverSide),
     client.connect(clientSide),
   ]);
-  // HandlerTest runs unit tests as its action unit_run.
+  // HandlerRun runs unit tests as its action unit_run.
   const result = await client.callTool({
     name: tool,
-    arguments: tool === 'HandlerTest' ? { action: 'unit_run', ...args } : args,
+    arguments: tool === 'HandlerRun' ? { action: 'unit_run', ...args } : args,
   });
   await client.close();
   return { answer: answerOf(result), requests: connection.requests };
@@ -117,7 +117,7 @@ const PACKAGE_TARGET = (name: string) => ({
   include_subpackages: false,
 });
 
-for (const tool of ['RunAbapUnit', 'HandlerTest'] as const) {
+for (const tool of ['RunAbapUnit', 'HandlerRun'] as const) {
   describe(`${tool}: a package target`, () => {
     it('refuses a package outside the allowed packages, nothing sent', async () => {
       const { answer, requests } = await callOnce(tool, allowedPackages('Z*'), {
@@ -182,10 +182,10 @@ for (const tool of ['RunAbapUnit', 'HandlerTest'] as const) {
   });
 }
 
-describe('HandlerTest unit_run: the tests list', () => {
+describe('HandlerRun unit_run: the tests list', () => {
   it('names classes only and is not checked', async () => {
     const { answer, requests } = await callOnce(
-      'HandlerTest',
+      'HandlerRun',
       allowedPackages('Z*'),
       {
         tests: [

@@ -147,18 +147,6 @@ export {
   withoutMessageArguments,
 } from './messageArguments.js';
 export {
-  HANDLER_PROFILE,
-  type HandlerProfileArgs,
-  handlerProfileDefinition,
-  handlerProfileDefinitionFor,
-  isProfileAction,
-  PROFILE_ACTIONS,
-  PROFILE_CONTRACTS,
-  PROFILE_READS,
-  PROFILE_RUNS,
-  type ProfileAction,
-} from './profileGroup.js';
-export {
   asReadType,
   fullReadLeft,
   HANDLER_READ,
@@ -182,9 +170,10 @@ export {
   readTypesOf,
   servesRead,
   type Takes as ReadFieldTakes,
+  TRACE_PARTS,
+  TRACE_VIEWS,
   versionKindOf,
 } from './readGroup.js';
-
 export {
   CLASS_INCLUDE_MEMBERS,
   type COMPACT_ACTION_LOG_MEMBERS,
@@ -201,6 +190,19 @@ export {
   type VersionAction,
   versionHistoryDefinition,
 } from './repositoryReads.js';
+export {
+  HANDLER_RUN,
+  type HandlerRunArgs,
+  handlerRunDefinitionFor,
+  handlerRunToolDefinition,
+  isRunAction,
+  RUN_ACTIONS,
+  RUN_CONTRACTS,
+  type RunAction,
+  type RunTarget,
+  runContract,
+  runTargetsOn,
+} from './runGroup.js';
 export {
   HANDLER_SEARCH,
   handlerSearchDefinition,
@@ -252,9 +254,7 @@ export {
   TEST_ACTIONS,
   TEST_CONTRACTS,
   TEST_READS,
-  TEST_RUNS,
   type TestAction,
-  type UnitRunArgs,
 } from './test/definitions.js';
 export type { HandlerTransportArgs } from './transportGroup.js';
 export {

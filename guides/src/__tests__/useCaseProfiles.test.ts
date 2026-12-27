@@ -712,7 +712,7 @@ describe('what a profile holds on one family it holds on the other', () => {
     assert.ok(useCase);
     for (const [family, tool, action] of [
       ['core', 'RunAbapUnit', undefined],
-      ['compact', 'HandlerTest', 'unit_run'],
+      ['compact', 'HandlerRun', 'unit_run'],
     ] as const) {
       const run: UseCaseCall | undefined = useCase[family].find(
         (call) => call.tool === tool && call.args.action === action,
@@ -857,7 +857,7 @@ describe('the use cases of development', () => {
             ['DebugStartListener', 'DebugGetVariables', 'DebugStep'],
           ]
         : [
-            ['HandlerProfile.run', 'HandlerTest.unit_run'],
+            ['HandlerRun.run', 'HandlerRun.unit_run'],
             [
               'HandlerDebug.listen',
               'HandlerDebug.get_variables',
@@ -956,10 +956,10 @@ describe('the use cases of development', () => {
             ]
           : [
               'HandlerRead.CLASS',
-              'HandlerProfile.run',
-              'HandlerTest.unit_run',
+              'HandlerRun.run',
+              'HandlerRun.unit_run',
               'HandlerTest.unit_result',
-              'HandlerTest.atc_run',
+              'HandlerRun.atc_run',
               'HandlerTest.atc_findings',
               'HandlerDebug.listen',
               'HandlerDebug.end',
@@ -1064,9 +1064,9 @@ describe('the use cases of support', () => {
             'RuntimeGetGatewayErrorLog',
           ]
         : [
-            'HandlerProfile.schedule',
-            'HandlerProfile.run',
-            'HandlerProfile.view',
+            'HandlerRun.schedule',
+            'HandlerRun.run',
+            'HandlerRead.RUNTIME_PROFILE',
             'HandlerFeed.view',
           ]) {
         assert.ok(grants.has(member), member);
@@ -2041,8 +2041,8 @@ describe('a development profile under ro', () => {
       // The check is its own grant on compact, no member of the class's
       // change cluster: a profile that checks calls it.
       { tool: 'HandlerTest', args: { action: 'syntax' } },
-      { tool: 'HandlerTest', args: { action: 'unit_run' } },
-      { tool: 'HandlerTest', args: { action: 'atc_run' } },
+      { tool: 'HandlerRun', args: { action: 'unit_run' } },
+      { tool: 'HandlerRun', args: { action: 'atc_run' } },
       {
         tool: 'HandlerDebug',
         args: { action: 'set_breakpoints' },
@@ -2088,9 +2088,9 @@ describe('a development profile under ro', () => {
         : [
             'HandlerRead.CLASS',
             'HandlerTest.syntax',
-            'HandlerTest.unit_run',
+            'HandlerRun.unit_run',
             'HandlerTest.unit_result',
-            'HandlerTest.atc_run',
+            'HandlerRun.atc_run',
             'HandlerTest.atc_findings',
             'HandlerDebug.listen',
             'HandlerDebug.get_variables',

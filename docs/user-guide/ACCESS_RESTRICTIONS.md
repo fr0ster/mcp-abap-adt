@@ -407,7 +407,7 @@ does not see it and cannot call it. No call checks a deny list.
 | `*` | every tool and action in the binary |
 | `Tool` | the tool (`DeleteClass`) |
 | `Prefix*` | every tool whose name starts with `Prefix` (`Delete*`) |
-| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerRead; HandlerWrite, as the pair of an action and a type: `HandlerWrite.lock.CLASS`), `target_type` (HandlerProfile's `run`: `HandlerProfile.CLASS`, or the pair `HandlerProfile.run.CLASS`), `action` (HandlerAbapGit, HandlerBatch, HandlerDebug, HandlerProfile, HandlerSearch, HandlerSession, HandlerTest, HandlerWrite), and on HandlerTest `object_type` too (`HandlerTest.syntax.CLASS` names the pair); a part of a type on HandlerRead (`HandlerRead.CLASS.source`); and `HandlerGetData.sql`, the `sql_query` mode |
+| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerRead; HandlerWrite, as the pair of an action and a type: `HandlerWrite.lock.CLASS`), `object_type` on HandlerRun (its `run`'s target: `HandlerRun.CLASS`, or the pair `HandlerRun.run.CLASS`), `action` (HandlerAbapGit, HandlerBatch, HandlerDebug, HandlerRun, HandlerSearch, HandlerSession, HandlerTest, HandlerWrite), and on HandlerTest `object_type` too (`HandlerTest.syntax.CLASS` names the pair); a part of a type on HandlerRead (`HandlerRead.CLASS.source`); and `HandlerGetData.sql`, the `sql_query` mode |
 | `Tool.CODE` | on HandlerWrite activate and HandlerRead, an ADT type code as the ADT tables write it (`HandlerWrite.activate.CLAS/OC`, `HandlerRead.DDLS/DF`) |
 | `Tool.prefix*` | every value (and, on HandlerWrite activate and HandlerRead, every code) starting with `prefix` (`HandlerDebug.get_*`; `HandlerWrite.activate.CLAS*` names `CLASS` and `CLAS/OC`) |
 
@@ -526,7 +526,7 @@ No read is, `CheckPackage` and `ValidateServiceBinding` among them, whatever pac
 checked call that names a package (`package_name`; with
 `object_type` `PACKAGE`, the `object_name` of a lock or an unlock; on a package create, the parent
 `super_package`; the `target.name` of a unit run whose `target.kind` is `package`: `RunAbapUnit`,
-compact `HandlerTest` `action: unit_run`; the `name` of each `objects[]` entry an activation reads as a package,
+compact `HandlerRun` `action: unit_run`; the `name` of each `objects[]` entry an activation reads as a package,
 and compact `HandlerWrite` `activate`'s `object_name` with `object_type` `PACKAGE` or an `object_adt_type`
 read so; the `object_name` of each transport entry whose type starts with `DEVC`) or a request (`transport_request`,
 `transport_number`, `target_number`) in its arguments runs only when each name matches its own

@@ -410,8 +410,10 @@ const each = (
 const SERVED_UNDER_RO: Partial<
   Record<CompactGroup, Readonly<Record<string, RoReason>>>
 > = {
-  HandlerTest: { unit_run: 'runs code (spec R4)' },
-  HandlerProfile: each(['run', 'schedule'], 'runs code (spec R4)'),
+  HandlerRun: each(
+    ['run', 'schedule', 'unit_run', 'atc_run'],
+    'runs code (spec R4)',
+  ),
   HandlerScript: {
     ...each(
       ['run', 'stop', 'run_discard', 'resource_discard'],
@@ -850,6 +852,29 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
       }
       assert.deepEqual(faults, []);
     });
+
+    if (start.profile === 'full') {
+      it(`${where}: 4b. HandlerRead and HandlerTest are hinted read-only, HandlerRun is served and is not`, () => {
+        const tools = listingOf(start);
+        const named = (name: string) =>
+          tools.find((tool) => tool.name === name);
+        for (const name of ['HandlerRead', 'HandlerTest']) {
+          const tool = named(name);
+          assert.ok(tool !== undefined, name);
+          assert.equal(hinted(tool), true, name);
+        }
+        // ro serves the runs too: a run changes no development object.
+        const run = named('HandlerRun');
+        assert.ok(run !== undefined, 'HandlerRun');
+        assert.equal(hinted(run), false);
+        assert.deepEqual(enumOf(run, 'action'), [
+          'run',
+          'schedule',
+          'unit_run',
+          'atc_run',
+        ]);
+      });
+    }
 
     it(`${where}: 4. readOnlyHint follows the actions left (M6)`, () => {
       const faults: string[] = [];

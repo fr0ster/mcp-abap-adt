@@ -3,9 +3,9 @@
   "HandlerRead",
   "HandlerSearch",
   "HandlerTest",
-  "HandlerProfile",
   "HandlerFeed",
   "HandlerWrite",
+  "HandlerRun",
   "HandlerAbapGit",
   "HandlerScript",
   "HandlerBatch",
@@ -23,24 +23,19 @@
  ],
  "digests": {
   "HandlerRead": {
-   "description": "b0137293ddd93008991eaf1f2b7bdad37539f6b8ea90f8ee8a0f89fbdc1baa3b",
-   "inputSchema": "a0da15b6e448a07041a151f956e76f89fa6e9a18f4ff45ba3a36f377c6904348",
+   "description": "5bfc05181a7bbe1fd3a1eb47fc4e7776fffd06fd2b3b2660b901aeb741dc36c7",
+   "inputSchema": "71b3c09cc5bf489ea151ca8cddfcdeb3bf9d360ab039a6c3b75b3187e1759deb",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerSearch": {
-   "description": "8fe2c13c72598aef7c45317afd13280de8e917a7d7651cff925cf07ff293221d",
+   "description": "b7493c77924045cd06638d2ed03ffa5bfa7724b64fff8084278e8d38cacfeaf6",
    "inputSchema": "973eefb978e16ad2f5b81e1a45f2fc1eba61350afddd37ce2a23456ba2fa9382",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerTest": {
-   "description": "bda86bb13e0f9e96e8221e6abf2f750e021e50593ef4c56cc314ec1e0c18f189",
-   "inputSchema": "1a6256acca298952cbb75c90bcb09c04477392e42e61a2a2323897d8e39528b0",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerProfile": {
-   "description": "90645bed74a623f2d54d489bd91ef0b3023902039453e75656e789114d797f27",
-   "inputSchema": "966732fbecdbab81454304f5b830c8324299ca8b976c983e717cb30296167092",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+   "description": "736f5265e24f759fb893896ac436d0b465cf27d1b51d24df4320934bba6fda12",
+   "inputSchema": "e84a88eeca10018ceac796c8e8620ea940bf4d1e3a51c00b169539548119ef8c",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerFeed": {
    "description": "b4c9da1928a32ded1c460c1c65bbca264536cdb96ee17dbc0c50a695888ce9e6",
@@ -49,8 +44,13 @@
   },
   "HandlerWrite": {
    "description": "07bc966d959c9a39f3b4db1c11e4459b561754b67732d4a012bf879aa2908f3e",
-   "inputSchema": "6610c832e8d6db64e427a2eaf843f59171080216fe1789098a6a6d17250b65c1",
+   "inputSchema": "bea4120e9a9efc32cdf4b3079aa8cd482b6ef4be61482512792819bf1992cbe0",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "HandlerRun": {
+   "description": "1ffc911a4f451b062bfe37284cf92837a274bcad572b7a088e3f1374f8f91fed",
+   "inputSchema": "ffccf36834e70d863280ec93204790ba350340ee9a8f86301aec27aa959f1b86",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerAbapGit": {
    "description": "f85236716f82b313ebe6669cc135459f6e9a4b91a450fc674d8f3d8db0eb3f0a",
@@ -114,7 +114,7 @@
   },
   "FindTool": {
    "description": "d7b1b1973bbaaef0ab641e0553a9f093a1083b030c2fc8241f97177407ec1802",
-   "inputSchema": "19ca128891370440e31cd62dc58545c0cd6667943db81de99e03d2edecdfb17a",
+   "inputSchema": "4875cef863f0453a06d1719098c64aa6d56dca2a3e87d9ac075eee8532082dc6",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "FindScript": {

@@ -126,16 +126,10 @@
     "sends": "as GetSqlQuery or GetTableContents"
   },
   {
-    "tool": "HandlerProfile",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerProfileReads.ts#handleHandlerProfileReads",
-    "sends": "as RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace (view); background applies to view only — run is a run tool's action (a code run in the background), list and schedule take none"
-  },
-  {
     "tool": "HandlerRead",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
-    "sends": "one GET per mode; part 'contents' of a package (or package_names) runs the nodestructure walk in ADT batch envelopes (with include_descriptions as single requests, several at a time), as GetPackageContents; parts outline and elements as GetClassDefinition and its kin, versions / version_source / version_diff as GetObjectVersions / GetObjectVersionSource / GetObjectVersionDiff; every part is a read and takes background"
+    "sends": "one GET per mode; part 'contents' of a package (or package_names) runs the nodestructure walk in ADT batch envelopes (with include_descriptions as single requests, several at a time), as GetPackageContents; parts outline and elements as GetClassDefinition and its kin, versions / version_source / version_diff as GetObjectVersions / GetObjectVersionSource / GetObjectVersionDiff, a RUNTIME_PROFILE's hitlist, statements and db_accesses as RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace; every part is a read and takes background but draft and traces, which are single requests in the call and refuse a background"
   },
   {
     "tool": "HandlerSearch",
@@ -147,6 +141,6 @@
     "tool": "HandlerTest",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
-    "sends": "as the full tool its action names: atc_findings as GetATCFindings, atc_results as ListATCResults, atc_result as GetATCResult; background applies to these reads only — syntax, the unit-test run and its status and result reads, atc_run starting an ATC run and atc_status reading one by its id are each an ordinary call on the instance's connection, and refuse a background"
+    "sends": "as the full tool its action names: atc_findings as GetATCFindings, atc_results as ListATCResults, atc_result as GetATCResult; background applies to these reads only — syntax, the unit-test run's status and result reads and atc_status reading an ATC run by its id are each an ordinary call on the instance's connection, and refuse a background"
   }
 ]

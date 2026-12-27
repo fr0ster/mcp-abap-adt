@@ -634,7 +634,7 @@ const SHORT_TYPE_LIST = 5;
  * HandlerGet's `background`, naming the read types left: by name when they
  * are few, else as the object reads; a call outside them (a unit-test or an
  * activation run) is refused in words that name it
- * (`BACKGROUND_NOT_FOR_RUN_WORDS`).
+ * (`backgroundNotForRunWords`).
  */
 function getBackground(left: Left, members: readonly string[]) {
   const types = left.of(BACKGROUND_READS);
@@ -2009,121 +2009,115 @@ export const compactUnitTestRunSchema = z.object({
       z.object({
         container_class: z
           .string()
-          .describe(FIELD_TEXTS.HandlerTest.container_class),
-        test_class: z.string().describe(FIELD_TEXTS.HandlerTest.test_class),
+          .describe(FIELD_TEXTS.HandlerRun.container_class),
+        test_class: z.string().describe(FIELD_TEXTS.HandlerRun.test_class),
       }),
     )
     .optional()
-    .describe(FIELD_TEXTS.HandlerTest.tests),
-  target: runTargetField(FIELD_TEXTS.HandlerTest).optional(),
+    .describe(FIELD_TEXTS.HandlerRun.tests),
+  target: runTargetField(FIELD_TEXTS.HandlerRun).optional(),
   runner: z
     .enum(['async', 'sync'])
     .default('async')
     .optional()
-    .describe(FIELD_TEXTS.HandlerTest.runner),
-  title: z.string().optional().describe(FIELD_TEXTS.HandlerTest.title),
-  context: z.string().optional().describe(FIELD_TEXTS.HandlerTest.context),
+    .describe(FIELD_TEXTS.HandlerRun.runner),
+  title: z.string().optional().describe(FIELD_TEXTS.HandlerRun.title),
+  context: z.string().optional().describe(FIELD_TEXTS.HandlerRun.context),
   scope: z
     .object({
       own_tests: z
         .boolean()
         .optional()
-        .describe(FIELD_TEXTS.HandlerTest.own_tests),
+        .describe(FIELD_TEXTS.HandlerRun.own_tests),
       foreign_tests: z
         .boolean()
         .optional()
-        .describe(FIELD_TEXTS.HandlerTest.foreign_tests),
+        .describe(FIELD_TEXTS.HandlerRun.foreign_tests),
       add_foreign_tests_as_preview: z
         .boolean()
         .optional()
-        .describe(FIELD_TEXTS.HandlerTest.add_foreign_tests_as_preview),
+        .describe(FIELD_TEXTS.HandlerRun.add_foreign_tests_as_preview),
     })
     .optional()
-    .describe(FIELD_TEXTS.HandlerTest.scope),
+    .describe(FIELD_TEXTS.HandlerRun.scope),
   risk_level: z
     .object({
       harmless: z
         .boolean()
         .optional()
-        .describe(FIELD_TEXTS.HandlerTest.harmless),
+        .describe(FIELD_TEXTS.HandlerRun.harmless),
       dangerous: z
         .boolean()
         .optional()
-        .describe(FIELD_TEXTS.HandlerTest.dangerous),
+        .describe(FIELD_TEXTS.HandlerRun.dangerous),
       critical: z
         .boolean()
         .optional()
-        .describe(FIELD_TEXTS.HandlerTest.critical),
+        .describe(FIELD_TEXTS.HandlerRun.critical),
     })
     .optional()
-    .describe(FIELD_TEXTS.HandlerTest.risk_level),
+    .describe(FIELD_TEXTS.HandlerRun.risk_level),
   duration: z
     .object({
-      short: z.boolean().optional().describe(FIELD_TEXTS.HandlerTest.short),
-      medium: z.boolean().optional().describe(FIELD_TEXTS.HandlerTest.medium),
-      long: z.boolean().optional().describe(FIELD_TEXTS.HandlerTest.long),
+      short: z.boolean().optional().describe(FIELD_TEXTS.HandlerRun.short),
+      medium: z.boolean().optional().describe(FIELD_TEXTS.HandlerRun.medium),
+      long: z.boolean().optional().describe(FIELD_TEXTS.HandlerRun.long),
     })
     .optional()
-    .describe(FIELD_TEXTS.HandlerTest.duration),
+    .describe(FIELD_TEXTS.HandlerRun.duration),
 });
 
 export const compactProfileScheduleSchema = z.object({
   description: z
     .string()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.description),
+    .describe(FIELD_TEXTS.HandlerRun.description),
   all_procedural_units: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.all_procedural_units),
+    .describe(FIELD_TEXTS.HandlerRun.all_procedural_units),
   all_misc_abap_statements: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.all_misc_abap_statements),
+    .describe(FIELD_TEXTS.HandlerRun.all_misc_abap_statements),
   all_internal_table_events: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.all_internal_table_events),
+    .describe(FIELD_TEXTS.HandlerRun.all_internal_table_events),
   all_dynpro_events: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.all_dynpro_events),
-  aggregate: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.aggregate),
+    .describe(FIELD_TEXTS.HandlerRun.all_dynpro_events),
+  aggregate: z.boolean().optional().describe(FIELD_TEXTS.HandlerRun.aggregate),
   explicit_on_off: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.explicit_on_off),
+    .describe(FIELD_TEXTS.HandlerRun.explicit_on_off),
   with_rfc_tracing: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.with_rfc_tracing),
+    .describe(FIELD_TEXTS.HandlerRun.with_rfc_tracing),
   all_system_kernel_events: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.all_system_kernel_events),
-  sql_trace: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.sql_trace),
+    .describe(FIELD_TEXTS.HandlerRun.all_system_kernel_events),
+  sql_trace: z.boolean().optional().describe(FIELD_TEXTS.HandlerRun.sql_trace),
   all_db_events: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.all_db_events),
+    .describe(FIELD_TEXTS.HandlerRun.all_db_events),
   max_size_for_trace_file: z
     .number()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.max_size_for_trace_file),
+    .describe(FIELD_TEXTS.HandlerRun.max_size_for_trace_file),
   amdp_trace: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.amdp_trace),
+    .describe(FIELD_TEXTS.HandlerRun.amdp_trace),
   max_time_for_tracing: z
     .number()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfile.max_time_for_tracing),
+    .describe(FIELD_TEXTS.HandlerRun.max_time_for_tracing),
 });
 
 /** `HandlerFeed`'s actions: a page of a feed, and one entry of it. */

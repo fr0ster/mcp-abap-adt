@@ -23,10 +23,6 @@ import {
   handleHandlerGetData,
 } from '../../handlers/handleHandlerGetData';
 import {
-  TOOL_DEFINITION as HandlerProfile,
-  handleHandlerProfileReads,
-} from '../../handlers/handleHandlerProfileReads';
-import {
   TOOL_DEFINITION as HandlerSearch,
   handleHandlerSearch,
 } from '../../handlers/handleHandlerSearch';
@@ -65,7 +61,6 @@ export const pairings = [
   defineTool(HandlerSearch, handleHandlerSearch),
   defineTool(HandlerGet, handleHandlerGet),
   defineTool(HandlerFeed, handleHandlerFeed),
-  defineTool(HandlerProfile, handleHandlerProfileReads),
   defineTool(
     HandlerServiceBindingListTypes,
     handleHandlerServiceBindingListTypes,

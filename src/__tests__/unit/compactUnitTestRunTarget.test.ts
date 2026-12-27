@@ -1,5 +1,5 @@
 /**
- * Compact HandlerTest's unit_run with a run target, against the real adt-clients
+ * Compact HandlerRun's unit_run with a run target, against the real adt-clients
  * over a recording connection: the target goes through the generic runner as
  * RunAbapUnit's does (the same schema piece, the same mapping), the run is
  * started and answered with its id, and exactly one of tests and target is
@@ -11,8 +11,8 @@ import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import {
   TOOL_DEFINITION as HandlerTestRun,
-  handleHandlerTest,
-} from '../../../compact-modify/src/handlers/handleHandlerTestRuns';
+  handleHandlerRun as handleHandlerTest,
+} from '../../../compact-modify/src/handlers/handleHandlerRun';
 import { TOOL_DEFINITION as RUN_ABAP_UNIT } from '../../handlers/unit_test/high/handleRunAbapUnit';
 import {
   RUN_TARGET_FIELD,
@@ -37,8 +37,8 @@ const STARTED = {
 
 const line = (r: RecordedRequest) => `${r.method} ${r.url.split('?')[0]}`;
 const body = (r: RecordedRequest | undefined) => String(r?.data);
-const textOf = (result: { content: ReadonlyArray<{ text: string }> }) =>
-  result.content[0]?.text ?? '';
+const textOf = (result: { content?: ReadonlyArray<{ text?: unknown }> }) =>
+  String(result.content?.[0]?.text ?? '');
 
 type Args = Omit<Parameters<typeof handleHandlerTest>[1], 'action'>;
 
@@ -51,7 +51,7 @@ async function start(args: Args) {
   return { connection, result };
 }
 
-describe('HandlerTest unit_run with target: started by target, answered with its run id', () => {
+describe('HandlerRun unit_run with target: started by target, answered with its run id', () => {
   const runners: Array<[string, Partial<Args>]> = [
     ['without runner', {}],
     ['runner async', { runner: 'async' }],
@@ -161,7 +161,7 @@ describe('HandlerTest unit_run with target: started by target, answered with its
   });
 });
 
-describe('HandlerTest unit_run: refused before anything is sent', () => {
+describe('HandlerRun unit_run: refused before anything is sent', () => {
   const refusals: Array<[string, Args, string]> = [
     [
       'both tests and target',
@@ -195,7 +195,7 @@ describe('HandlerTest unit_run: refused before anything is sent', () => {
           target: { kind: 'object', name: 'zcl_a', type: 'ZZZZ/ZZ' },
         },
       ),
-      'Invalid arguments for tool HandlerTest: Invalid option',
+      'Invalid arguments for tool HandlerRun: Invalid option',
     );
     await refused;
     assert.deepStrictEqual(connection.requests, []);
@@ -213,7 +213,7 @@ describe('HandlerTest unit_run: refused before anything is sent', () => {
   }
 });
 
-describe("HandlerTest unit_run's schema", () => {
+describe("HandlerRun unit_run's schema", () => {
   it("takes target in RunAbapUnit's shape, built in compact's own words: the same fields and words today", () => {
     assert.notEqual(compactUnitTestRunSchema.shape.target, RUN_TARGET_OPTIONAL);
     assert.equal(RUN_ABAP_UNIT.inputSchema.shape.target, RUN_TARGET_FIELD);
@@ -221,11 +221,14 @@ describe("HandlerTest unit_run's schema", () => {
       jsonAt(listedJson(compactUnitTestRunSchema), 'target'),
       jsonAt(listedJson(RUN_ABAP_UNIT.inputSchema), 'target'),
     );
-    // HandlerTest's own target, with unit_run alone open, is the same.
-    assert.deepStrictEqual(
-      jsonAt(listedJson(HandlerTestRun.inputSchema), 'target'),
-      jsonAt(listedJson(RUN_ABAP_UNIT.inputSchema), 'target'),
-    );
+    // HandlerRun's own target is the same, its description led by the one
+    // action that takes it.
+    const own = jsonAt(listedJson(HandlerTestRun.inputSchema), 'target');
+    const full = jsonAt(listedJson(RUN_ABAP_UNIT.inputSchema), 'target');
+    const { description, ...shape } = own;
+    const { description: fullDescription, ...fullShape } = full;
+    assert.equal(description, `unit_run: ${String(fullDescription)}`);
+    assert.deepStrictEqual(shape, fullShape);
   });
 
   it('requires neither tests nor target by schema: the handler takes exactly one', () => {

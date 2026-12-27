@@ -61,7 +61,7 @@ export const PROJECTED_ARGUMENTS: readonly ProjectedArgument[] = [
   each('HandlerValidate', 'object_type', true, COMPACT_VALIDATE),
   each('HandlerTest', 'object_type', true, COMPACT_CHECK),
   each('HandlerDeletionCheck', 'object_type', true, COMPACT_DELETION_CHECK),
-  each('HandlerProfile', 'target_type', true, COMPACT_PROFILE),
+  each('HandlerRun', 'object_type', true, COMPACT_PROFILE),
   each(
     'GetWhereUsed',
     'object_type',

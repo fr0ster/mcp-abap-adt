@@ -933,7 +933,7 @@ for (const transportName of [
         }
         // compact (compact regroup, 2026-12-27): the twelve domain tools
         // without --enable-data-tools (HandlerRead, HandlerSearch,
-        // HandlerTest, HandlerProfile, HandlerFeed, HandlerWrite,
+        // HandlerTest, HandlerRun, HandlerFeed, HandlerWrite,
         // HandlerTransport, HandlerAbapGit, HandlerDebug, HandlerScript,
         // HandlerSession, HandlerBatch; HandlerGetData is the thirteenth), the
         // five resource tools and FindGuide, ReadGuide, FindTool, FindScript.
@@ -949,7 +949,7 @@ for (const transportName of [
           }
         }
         // compact-ro: the same but HandlerTransport, which writes alone;
-        // HandlerTest, HandlerProfile and HandlerWrite with their reads.
+        // HandlerRun whole, HandlerWrite with its reads.
         assert.equal(compactRo.tools.length, 11 + 5 + 4);
         assert.ok(compactRo.tools.includes('HandlerScript'));
         assert.ok(compactRo.tools.includes('HandlerRead'));

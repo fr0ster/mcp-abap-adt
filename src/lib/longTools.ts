@@ -44,7 +44,6 @@ export const LONG_TOOLS: readonly string[] = [
   'RuntimeAnalyzeProfilerTrace',
   'HandlerFeed',
   'HandlerGetData',
-  'HandlerProfile',
   'HandlerRead',
   'HandlerSearch',
   'HandlerTest',
@@ -59,39 +58,34 @@ export function isLongTool(name: string): boolean {
 
 /**
  * The modes of a listed tool that are not reads: `HandlerRead`'s part
- * `draft` reads whose unactivated change an object holds; `HandlerTest`'s
- * reads but its ATC findings and results — the syntax check, the unit-test
- * run and its reads, `atc_run` starting an ATC run and `atc_status` reading
- * one by its id; `HandlerSearch`'s `inactive_objects`, `adt_types` and
+ * `draft` reads whose unactivated change an object holds, and its part
+ * `traces` lists the profiler traces; `HandlerTest`'s reads but its ATC
+ * findings and results — the syntax check, the unit-test run's reads and
+ * `atc_status` reading an ATC run by its id; `HandlerSearch`'s `inactive_objects`, `adt_types` and
  * `type_info` are single requests. Such a call is an ordinary one — the instance's
  * connection, in the call — and a `background` on it is refused
- * (`BACKGROUND_NOT_FOR_RUN_WORDS`), before anything is sent. A call is in a
+ * (`backgroundNotForRunWords`), before anything is sent. A call is in a
  * run mode when any one rule of its tool holds.
  */
 const NOT_A_READ: Readonly<
   Record<string, ReadonlyArray<{ argument: string; equals: readonly string[] }>>
 > = {
-  HandlerRead: [{ argument: 'part', equals: ['DRAFT'] }],
+  HandlerRead: [{ argument: 'part', equals: ['DRAFT', 'TRACES'] }],
   HandlerSearch: [
     {
       argument: 'action',
       equals: ['INACTIVE_OBJECTS', 'ADT_TYPES', 'TYPE_INFO'],
     },
   ],
-  // `view` is HandlerProfile's long read; `run` is a run tool's action
-  // (`isBackgroundCall`), `list` and `schedule` take no background.
-  HandlerProfile: [{ argument: 'action', equals: ['LIST', 'RUN', 'SCHEDULE'] }],
   HandlerTest: [
     {
       argument: 'action',
       equals: [
         'SYNTAX',
-        'UNIT_RUN',
         'UNIT_STATUS',
         'UNIT_RESULT',
         'CDS_STATUS',
         'CDS_RESULT',
-        'ATC_RUN',
         'ATC_STATUS',
       ],
     },
@@ -110,9 +104,15 @@ export function isLongRead(tool: string, args: ToolArgs): boolean {
   });
 }
 
-/** The fixed words of a `background` given to a listed tool's run mode. */
-export const BACKGROUND_NOT_FOR_RUN_WORDS =
-  'background applies to a read only: a unit test run (UNIT_TEST / CDS_UNIT_TEST) and an activation run (activation_status / activation_results) are read in the call, an ATC run (atc_run / atc_status) is started and followed in it, and they take none.';
+/**
+ * The words of a `background` given to a listed tool's run mode, in §12.3's
+ * form: HandlerRead's run mode is a part, every other tool's an action.
+ */
+export function backgroundNotForRunWords(tool: string, args: ToolArgs): string {
+  const [rule] = NOT_A_READ[tool] ?? [];
+  const argument = rule?.argument ?? 'action';
+  return `background is not an argument of ${argument} ${String(args[argument])}`;
+}
 
 /**
  * The words every listed tool's description carries. A description names

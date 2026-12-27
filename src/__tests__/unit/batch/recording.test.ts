@@ -373,7 +373,7 @@ describe('recording in batch mode', () => {
     const s = await stand([
       groupOf([
         tool(
-          'HandlerProfile',
+          'HandlerGetData',
           async (context, args) => {
             received = args;
             return oneGet('/class')(context, args);
@@ -385,13 +385,13 @@ describe('recording in batch mode', () => {
         ),
       ]),
     ]);
-    await s.call('HandlerProfile', {
+    await s.call('HandlerGetData', {
       class_name: 'ZCL_PLACEHOLDER',
       unknown: 1,
     });
     assert.equal(asked.mock.callCount(), 1);
     const [name, args, kind] = asked.mock.calls[0]?.arguments ?? [];
-    assert.equal(name, 'HandlerProfile');
+    assert.equal(name, 'HandlerGetData');
     assert.deepStrictEqual(args, {
       class_name: 'ZCL_PLACEHOLDER',
       version: 'active',
@@ -452,14 +452,14 @@ describe('recording in batch mode', () => {
   it('a handler that refuses its arguments before sending answers at once and takes no number', async () => {
     const s = await stand([
       groupOf([
-        tool('HandlerProfile', async () => ({
+        tool('HandlerGetData', async () => ({
           isError: true,
           content: [{ type: 'text', text: 'class_name is required' }],
         })),
         tool('HandlerWrite', oneGet('/program')),
       ]),
     ]);
-    const answer = await s.call('HandlerProfile', { name: '' });
+    const answer = await s.call('HandlerGetData', { name: '' });
     assert.deepStrictEqual(answer, {
       isError: true,
       content: [{ type: 'text', text: 'class_name is required' }],

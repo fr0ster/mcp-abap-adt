@@ -79,7 +79,7 @@ import type {
 import type { LeftoverSessions } from '../../lib/leftoverSessions/LeftoverSessions.js';
 import { runLongCall } from '../../lib/longCall.js';
 import {
-  BACKGROUND_NOT_FOR_RUN_WORDS,
+  backgroundNotForRunWords,
   isLongRead,
   isLongTool,
   refusesBackground,
@@ -593,7 +593,9 @@ async function runCall(
     !byAction &&
     refusesBackground(entry.toolDefinition.name, args)
   ) {
-    return return_error(new Error(BACKGROUND_NOT_FOR_RUN_WORDS));
+    return return_error(
+      new Error(backgroundNotForRunWords(entry.toolDefinition.name, args)),
+    );
   }
   try {
     // A run tool's `background` is the wrapper's: read, refused

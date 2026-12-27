@@ -133,7 +133,9 @@ export function keyOf(tool: string, args: ToolArgs): CoverageKey {
       ? declaredDimensions(tool).filter((dimension) => dimension !== 'action')
       : tool === 'FindTool'
         ? []
-        : tool === 'HandlerSearch' || tool === 'HandlerDebug'
+        : tool === 'HandlerSearch' ||
+            tool === 'HandlerDebug' ||
+            tool === 'HandlerRun'
           ? (['action'] as const)
           : declaredDimensions(tool);
   return keyFrom(tool, dimensions, (dimension) => {
@@ -275,6 +277,10 @@ const TABLES: Readonly<
   // holder or a step's target, part of the address, not of the key.
   HandlerDebug: (_variant, enums) =>
     (enums.get('action') ?? []).map((action) => `HandlerDebug#${action}`),
+  // HandlerRun routes by action; object_type names what a run runs, its
+  // address, not its key (as the profiler's run tool's target was).
+  HandlerRun: (_variant, enums) =>
+    (enums.get('action') ?? []).map((action) => `HandlerRun#${action}`),
   HandlerUpdate: (_variant, enums) => handlerUpdateKeys(enums),
   HandlerWrite: handlerWriteKeys,
   // HandlerTest routes by action; object_type is the syntax check's alone

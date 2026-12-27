@@ -5,9 +5,9 @@
  * `CompactReadOnlyHandlersGroup`. Everything here either writes to the repository
  * (`HandlerWrite`'s create, update, delete and activate, `HandlerTransport`),
  * takes an enqueue (`HandlerWrite` lock and unlock — a lock changes state and
- * blocks other users), or schedules a trace or
- * executes ABAP and leaves traces (`HandlerTest`'s unit_run, `HandlerProfile`'s
- * schedule and run — its reads are the read-only half's).
+ * blocks other users), or runs code (`HandlerRun`: a class or a report run,
+ * a profiler trace scheduled, an ABAP Unit run, an ATC run — what they leave
+ * is read through the read-only half's HandlerRead and HandlerTest).
  *
  * A consumer that wants the whole compact surface takes this group beside the
  * read-only one, which is what `CompactHandlersGroup` does and what the compact
@@ -21,13 +21,9 @@ import {
   stateCreatingCalls,
 } from '@mcp-abap-adt/lib/handlers';
 import {
-  TOOL_DEFINITION as HandlerProfile_Tool,
-  handleHandlerProfileRuns,
-} from './handlers/handleHandlerProfileRuns';
-import {
-  TOOL_DEFINITION as HandlerTest_Tool,
-  handleHandlerTest,
-} from './handlers/handleHandlerTestRuns';
+  TOOL_DEFINITION as HandlerRun_Tool,
+  handleHandlerRun,
+} from './handlers/handleHandlerRun';
 import {
   TOOL_DEFINITION as HandlerTransport_Tool,
   handleHandlerTransport,
@@ -60,15 +56,11 @@ export function compactModifyEntries(): HandlerEntry[] {
 
 /**
  * The entries of this half that run code and change no development object:
- * `HandlerTest`'s unit-test run, and `HandlerProfile`'s schedule and class and program run.
- * The set `ro` serves them (writing code is `rw`, running it is `ro`).
+ * `HandlerRun`, every run. The set `ro` serves them (writing code is `rw`,
+ * running it is `ro`).
  */
 export function compactRunEntries(): HandlerEntry[] {
-  return [
-    defineTool(HandlerTest_Tool, handleHandlerTest),
-    // HandlerProfile's run and schedule; the read-only half states its reads.
-    defineTool(HandlerProfile_Tool, handleHandlerProfileRuns),
-  ];
+  return [defineTool(HandlerRun_Tool, handleHandlerRun)];
 }
 
 export class CompactModifyHandlersGroup extends BaseHandlerGroup {

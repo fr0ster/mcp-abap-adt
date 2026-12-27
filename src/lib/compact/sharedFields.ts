@@ -229,7 +229,22 @@ export function sharedEnum<K extends SharedEnumName>(
   name: K,
   values: readonly SharedValue<K>[] = ENUMS[name],
 ): SharedField<K> {
-  return declared(name, z.enum(values), () => ENUM_TEXTS[name]);
+  return declared(name, z.enum(values), () => enumText(name, values));
+}
+
+/** The words of each version value (§12.4: only the values a field takes). */
+const VERSION_WORDS: ReadonlyMap<string, string> = new Map(
+  Object.entries(FIELD_TEXTS.common.version_values),
+);
+
+/** The words of a `version` that takes `values`: each value's, in order. */
+export function versionWords(values: readonly string[]): string {
+  return `${values.map((value) => VERSION_WORDS.get(value) ?? `"${value}"`).join(', ')}.`;
+}
+
+/** The words of the shared enum `name` with `values`: a narrowed `version` says only its values. */
+function enumText(name: SharedEnumName, values: readonly string[]): string {
+  return name === 'version' ? versionWords(values) : ENUM_TEXTS[name];
 }
 
 /**

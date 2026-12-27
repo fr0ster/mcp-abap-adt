@@ -1909,23 +1909,18 @@
     "tools": [
       {
         "name": "HandlerRead",
-        "description": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "dc63e5ea9e331eb6e2a3ec4aaff028311f87cd6ec52777d4720e271fc54881b4"
+        "description": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "6b6ab71490cdc5c0662446988a2b5a6e6336fcb82652452b67353f276ea691a3"
       },
       {
         "name": "HandlerSearch",
-        "description": "[read-only] Searches ABAP source for text in the objects named, a program (PROG) with its includes (PROG), or in packages (DEVC) when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, reads the ABAP keyword documentation, reads the system's inactive objects, reads the ADT repository type codes, describes repository objects by their known names, finds the DDIC structures (TABL) nested in or appended to a structure, reads a type whose DDIC kind is unknown, lists every object inside a composite object, browses the repository by facets for a name pattern. Runs on an ABAP session of its own and answers its result in the call. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
+        "description": "[read-only] Searches ABAP source for text in the objects named, a program with its includes, or in packages when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package with its subpackages and their objects, reads a user's transports, reads the ABAP keyword documentation, reads the system's inactive objects, reads the ADT repository type codes, describes repository objects by their known names, finds the DDIC structures nested in or appended to a structure, reads a type whose DDIC kind is unknown, lists every object inside a composite object, browses the repository by facets for a name pattern. Runs on an ABAP session of its own and answers its result in the call. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
         "schema": "704ba0e06caed27bd0594589613ce4fa038cbfd838af31e9a6842a6df9783047"
       },
       {
         "name": "HandlerTest",
-        "description": "Checks the syntax of a repository object, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a DEVC, giving the run's id at once or the finished result of the test classes, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection.",
-        "schema": "4185aeffce543ca43f377c9dc3eff58eeb624cfcf1b7cd8c61b449096705964e"
-      },
-      {
-        "name": "HandlerProfile",
-        "description": "Lists the ABAP profiler traces recorded in the system, reads a profiler trace view, analyzes a profiler trace view, runs an ABAP class (CLAS), runs an ABAP report (PROG), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "f256e97a9063d1f2c7fc24dc0c64c092667eb184b45d3bd452c9f3aacba83fe6"
+        "description": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection.",
+        "schema": "e0eda5c80ee16f41fbd1b3d41d382b4110ecba17ce6ceac96f3fa87d8fb1bf9f"
       },
       {
         "name": "HandlerFeed",
@@ -1935,12 +1930,17 @@
       {
         "name": "HandlerWrite",
         "description": "Creates a repository object, writes a repository object under its lock, deletes a repository object, checks whether a repository object can be deleted, locks a repository object for editing, releases a lock, activates repository objects, validates a new repository object's name, lists the OData binding types the system offers, reads an activation run's status, reads an activation run's results. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header). With part edits, send the source_hash and the first_line/last_line the source-part read gave; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out.",
-        "schema": "ea4c5635944105153b9ea56cfa999cb6aee3055924cd61a7b9b778cebd3c91d2"
+        "schema": "f32c33c2a520788e342f63d9ca512bca449cb679266c36de0b45e722dc7d0759"
       },
       {
         "name": "HandlerTransport",
         "description": "Creates a workbench or customizing transport with its first task, of the type asked, creates a task of the type asked under an existing transport, owned by the SAP user named, adds an existing ABAP object to a transport task, so it travels with the task's transport, removes a named object from a transport task, at its position among the task's objects, moves objects from one transport task to another, each at its position in the task it leaves, sorts the objects of a transport task and merges its duplicates.",
         "schema": "a18961c16dd29abebfd06d7bad9d1b58b9e2a56fcfd0dbefbbd9471bb9c3d181"
+      },
+      {
+        "name": "HandlerRun",
+        "description": "Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.",
+        "schema": "24becbc2036c36af66b770500c50d3c7fe768f74a5981c88f3d178a0d584045f"
       },
       {
         "name": "HandlerDebug",
@@ -1949,7 +1949,7 @@
       },
       {
         "name": "HandlerAbapGit",
-        "description": "Reads the linked abapGit repositories, checks a remote repository, reads a repository's staging, checks a repository's connection to its remote, reads a repository file, links a package (DEVC) to a remote repository, unlinks a repository from its package (DEVC), pulls a repository, pushes a commit to a remote branch, switches a repository's branch.",
+        "description": "Reads the linked abapGit repositories, checks a remote repository, reads a repository's staging, checks a repository's connection to its remote, reads a repository file, links a package to a remote repository, unlinks a repository from its package, pulls a repository, pushes a commit to a remote branch, switches a repository's branch.",
         "schema": "bc8f45f9d993fa993e237f7bbaaeba255d5929cd2d46840cfddd42fe6c4f2694"
       },
       {
@@ -1990,7 +1990,7 @@
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object or a few words of the task, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "79b03c2e3222aa91e595a0dfe49afc147d0962fac6115926d79583b86673ed50"
+        "schema": "24370e30bf55944c773a2b67c26c49e7e75da5d17af5ff34176c402330d0d419"
       },
       {
         "name": "FindScript",

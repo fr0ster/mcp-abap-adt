@@ -48,28 +48,36 @@ const MISSING: ReadonlyArray<
     'where_used',
     'object_name',
     { object_type: 'class' },
-    'HandlerSearch: GetWhereUsed: Object name is required at object_name',
+    'HandlerSearch: object_name is required for where_used at object_name',
   ],
   [
     'where_used',
     'object_type',
     { object_name: 'ZCL_A' },
-    'HandlerSearch: GetWhereUsed: Object type is required at object_type',
+    'HandlerSearch: object_type is required for where_used at object_type',
   ],
   [
     'package_tree',
     'package_name',
     {},
-    'HandlerSearch: GetPackageTree: package_name is required at package_name',
+    'HandlerSearch: package_name is required for package_tree at package_name',
   ],
   ['describe', 'objects', {}, 'objects is required for describe'],
   ['type_info', 'type_name', {}, 'type_name is required for type_info'],
+  // One name: a where-used object is named alone, its holder in
+  // parent_name (SC2); a joined GROUP|MODULE name is refused, nothing sent.
+  [
+    'where_used',
+    'object_name joined to its holder',
+    { object_name: 'ZFG|Z_FM', object_type: 'FUGR/FF' },
+    'object_name names the object alone; its holder goes in parent_name',
+  ],
   // A blank value is refused as a missing one (Codex, 24.0.0 re-review).
   [
     'where_used',
     'object_name blank',
     { object_name: '  ', object_type: 'class' },
-    'HandlerSearch: GetWhereUsed: Object name is required at object_name',
+    'HandlerSearch: object_name is required for where_used at object_name',
   ],
 ];
 

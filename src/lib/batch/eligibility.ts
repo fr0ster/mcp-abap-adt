@@ -214,7 +214,7 @@ export function batchEntries(): BatchEntry[] {
 const ABSENT_READS_AS: Readonly<Record<string, Record<string, string>>> = {
   HandlerRead: { part: 'source' },
   GetFunctionModule: { part: 'source' },
-  HandlerTest: { runner: 'async' },
+  HandlerRun: { runner: 'async' },
   RunUnitTest: { runner: 'async' },
   RunProgramUnitTest: { runner: 'async' },
   RunFunctionGroupUnitTest: { runner: 'async' },

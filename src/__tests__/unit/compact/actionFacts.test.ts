@@ -48,7 +48,7 @@ describe('the facts of each action', () => {
       'HandlerDebug',
       'HandlerFeed',
       'HandlerHelp',
-      'HandlerProfile',
+      'HandlerRun',
       'HandlerScript',
       'HandlerSearch',
       'HandlerSession',
@@ -71,17 +71,17 @@ describe('the facts of each action', () => {
     assert.deepEqual(writes.sort(), ['activate', 'create', 'delete']);
   });
 
-  it('HandlerTest: the unit run is no read; ATC run is a read, not ordered', () => {
+  it('HandlerTest: every action a read, none ordered', () => {
     const { reads, ordered, writes } = kinds('HandlerTest');
-    assert.deepEqual(writes, ['unit_run']);
+    assert.deepEqual(writes, []);
     assert.deepEqual(ordered, []);
-    assert.ok(reads.includes('atc_run') && reads.includes('unit_result'));
+    assert.ok(reads.includes('atc_status') && reads.includes('unit_result'));
   });
 
-  it('HandlerProfile: list and view read, run and schedule do not', () => {
-    const { reads, writes } = kinds('HandlerProfile');
-    assert.deepEqual(reads, ['list', 'view']);
-    assert.deepEqual(writes, ['run', 'schedule']);
+  it('HandlerRun: every action runs, none a read', () => {
+    const { reads, writes } = kinds('HandlerRun');
+    assert.deepEqual(reads, []);
+    assert.deepEqual(writes, ['run', 'schedule', 'unit_run', 'atc_run']);
   });
 
   it('HandlerAbapGit: branch_info counts as a read, the changes do not', () => {
@@ -148,13 +148,15 @@ describe('the facts of each action', () => {
 
 describe('the hint of the actions a group serves', () => {
   it('is set when every action is a read and none is ordered', () => {
-    assert.equal(hintOfActions('HandlerProfile', [['list', 'view']]), true);
     assert.equal(hintOfActions('HandlerAbapGit', [['branch_info']]), true);
-    assert.equal(hintOfActions('HandlerTest', [['syntax', 'atc_run']]), true);
+    assert.equal(
+      hintOfActions('HandlerTest', [['syntax', 'atc_status']]),
+      true,
+    );
   });
 
   it('is not set for one write, one ordered action, an unknown one or none', () => {
-    assert.equal(hintOfActions('HandlerProfile', [['list', 'run']]), false);
+    assert.equal(hintOfActions('HandlerRun', [['run']]), false);
     assert.equal(hintOfActions('HandlerWrite', [['validate', 'lock']]), false);
     assert.equal(hintOfActions('HandlerTest', [['syntax', 'nothing']]), false);
     assert.equal(hintOfActions('HandlerSession', [[]]), false);

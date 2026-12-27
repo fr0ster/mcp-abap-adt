@@ -34,7 +34,7 @@ import {
 } from '../../abapGit/arguments';
 import { ABAPGIT_DETAIL_LEVELS } from '../../abapGit/formats';
 import type { ProjectionVariant } from '../../adtProjections';
-import { pairsPurpose, toolDescription } from '../../description/index';
+import { codedPairsPurpose, toolDescription } from '../../description/index';
 import { FACTS, hintOfActions } from '../actionFacts';
 import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS } from '../fieldTexts';
@@ -316,7 +316,7 @@ export function handlerAbapGitDefinitionFor(
   return {
     description: toolDescription({
       ...(reads ? { tag: 'read-only' as const } : {}),
-      purpose: pairsPurpose(actions.map((action) => TEXTS.pairs[action])),
+      purpose: codedPairsPurpose(actions.map((action) => TEXTS.pairs[action])),
     }),
     inputSchema: contractSchema(ABAPGIT_CONTRACTS[variant], actions),
     members: actions,

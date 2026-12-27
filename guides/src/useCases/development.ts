@@ -884,8 +884,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       ACTIVATION_RESULT,
       {
-        tool: 'HandlerProfile',
-        args: { action: 'run', target_type: 'CLASS', class_name: 'ZCL_DEMO' },
+        tool: 'HandlerRun',
+        args: { action: 'run', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
       },
       ...COMPACT_DUMPS,
       ...COMPACT_DEBUG,
@@ -3027,8 +3027,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       ACTIVATION_RESULT,
       {
-        tool: 'HandlerProfile',
-        args: { action: 'run', target_type: 'CLASS', class_name: 'ZCL_DEMO' },
+        tool: 'HandlerRun',
+        args: { action: 'run', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
       },
       ...COMPACT_DUMPS,
       ...COMPACT_DEBUG,
@@ -3067,7 +3067,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         'UpdateFunctionInclude',
         'RunAbapUnit',
       ],
-      compact: ['HandlerWrite.update', 'HandlerTest.unit_run'],
+      compact: ['HandlerWrite.update', 'HandlerRun.unit_run'],
     },
     unchanged: {
       without: {
@@ -3339,7 +3339,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       ACTIVATION_RESULT,
       {
-        tool: 'HandlerTest',
+        tool: 'HandlerRun',
         args: {
           action: 'unit_run',
           target: { kind: 'object', name: 'ZI_DEMO', type: VIEW_MAIN },
@@ -3499,7 +3499,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerTest',
+        tool: 'HandlerRun',
         args: {
           action: 'atc_run',
           atc_objects: [{ object_type: 'PACKAGE', object_name: 'ZDEMO' }],

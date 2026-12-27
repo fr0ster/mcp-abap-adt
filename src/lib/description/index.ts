@@ -61,6 +61,7 @@ export {
   withScriptRunsParallelNote,
 } from './parallelCalls';
 export {
+  codedPairsPurpose,
   type Purpose,
   pairsPurpose,
   purpose,

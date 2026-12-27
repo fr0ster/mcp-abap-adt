@@ -1,5 +1,5 @@
 /**
- * Compact profiling in two actions of `HandlerProfile` (spec §4.6, the
+ * Compact profiling in two actions of `HandlerRun` (spec §4.6, the
  * owner's rule: compact is one ADT request per tool call; the consumer
  * chains and polls).
  *
@@ -27,9 +27,9 @@ import {
 import { declaredRequired } from '../../../src/__tests__/helpers/listedJson';
 import { SCHEDULE_WITHOUT_ID } from '../../../src/handlers/system/high/handleRuntimeCreateProfilerTraceParameters';
 import {
-  handleHandlerProfileRuns,
+  handleHandlerRun,
   TOOL_DEFINITION as runsTool,
-} from '../handlers/handleHandlerProfileRuns';
+} from '../handlers/handleHandlerRun';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -89,13 +89,13 @@ const schedule = (
   headers?: Record<string, string>,
 ) =>
   runWith(
-    handleHandlerProfileRuns as never,
+    handleHandlerRun as never,
     mode,
     { action: 'schedule', ...args },
     headers,
   );
 const run = (mode: Mode, args: Record<string, unknown>) =>
-  runWith(handleHandlerProfileRuns as never, mode, { action: 'run', ...args });
+  runWith(handleHandlerRun as never, mode, { action: 'run', ...args });
 
 /**
  * The runs: the arguments under a profiler, the one request each sends, its
@@ -114,7 +114,7 @@ const RUN_CALLS: Array<
 > = [
   [
     'CLASS',
-    { target_type: 'CLASS', class_name: 'clas_a', profiler_id: PROFILER_ID },
+    { object_type: 'CLASS', object_name: 'clas_a', profiler_id: PROFILER_ID },
     `POST /sap/bc/adt/oo/classrun/CLAS_A?profilerId=${ENCODED}`,
     'class_name',
     'POST /sap/bc/adt/oo/classrun/CLAS_A',
@@ -128,8 +128,8 @@ const RUN_CALLS: Array<
   [
     'PROGRAM',
     {
-      target_type: 'PROGRAM',
-      program_name: 'prog_a',
+      object_type: 'PROGRAM',
+      object_name: 'prog_a',
       profiler_id: PROFILER_ID,
     },
     `POST /sap/bc/adt/programs/programrun/PROG_A?profilerId=${ENCODED}`,
@@ -140,7 +140,7 @@ const RUN_CALLS: Array<
   ],
 ];
 
-describe('compact HandlerProfile schedule', () => {
+describe('compact HandlerRun schedule', () => {
   it('schedule: exactly one request, answers profilerId', async () => {
     const args = { description: 'trace', sql_trace: true };
     const [held, documented, refused] = await Promise.all(
@@ -178,7 +178,7 @@ describe('compact HandlerProfile schedule', () => {
   });
 });
 
-describe('compact HandlerProfile run', () => {
+describe('compact HandlerRun run', () => {
   for (const [
     _label,
     args,
@@ -200,7 +200,7 @@ describe('compact HandlerProfile run', () => {
         assert.notEqual(documented.answer?.isError, true);
         const answered = jsonOf(documented.answer);
         assert.equal(answered.success, true);
-        assert.equal(answered[nameKey], String(args[nameKey]).toUpperCase());
+        assert.equal(answered[nameKey], String(args.object_name).toUpperCase());
         assert.deepStrictEqual(answered.profile, profile);
 
         assert.equal(refused.answer?.isError, true);
@@ -220,7 +220,7 @@ describe('compact HandlerProfile run', () => {
         assert.notEqual(documented.answer?.isError, true);
         const answered = jsonOf(documented.answer);
         assert.equal(answered.success, true);
-        assert.equal(answered[nameKey], String(args[nameKey]).toUpperCase());
+        assert.equal(answered[nameKey], String(args.object_name).toUpperCase());
         assertNoProperty(answered, 'profile');
 
         assert.equal(refused.answer?.isError, true);
@@ -255,7 +255,7 @@ describe('compact HandlerProfile run', () => {
     });
   }
 
-  it('declares profiler_id optional, target_type required for run, the profiling flags for schedule alone', () => {
+  it('declares profiler_id optional, object_type and object_name required for run, the profiling flags for schedule alone', () => {
     const schema = runsTool.inputSchema;
     assert.deepStrictEqual(declaredRequired(schema), ['action']);
     assert.ok(Object.keys(schema.shape).includes('profiler_id'));
@@ -266,20 +266,21 @@ describe('compact HandlerProfile run', () => {
         : parsed.error.issues.map((issue) => issue.message);
     };
     assert.deepStrictEqual(words({ action: 'run' }), [
-      'target_type is required for run',
+      'object_type is required for run',
+      'object_name is required for run',
     ]);
     assert.deepStrictEqual(
       words({
         action: 'run',
-        target_type: 'CLASS',
-        class_name: 'ZCL_A',
+        object_type: 'CLASS',
+        object_name: 'ZCL_A',
         sql_trace: true,
       }),
       ['sql_trace is not an argument of action run'],
     );
     assert.deepStrictEqual(words({ action: 'schedule', sql_trace: true }), []);
-    assert.deepStrictEqual(words({ action: 'run', target_type: 'CLASS' }), [
-      'class_name is required for run of a CLASS',
+    assert.deepStrictEqual(words({ action: 'run', object_type: 'CLASS' }), [
+      'object_name is required for run',
     ]);
   });
 });

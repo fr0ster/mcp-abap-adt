@@ -149,10 +149,16 @@
     "sends": "POST /sap/bc/adt/datapreview/freestyle with sql_query, or with SELECT * FROM object_name, as the body"
   },
   {
-    "tool": "HandlerProfile",
+    "tool": "HandlerRead",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerProfileReads.ts#handleHandlerProfileReads",
-    "sends": "list: GET /sap/bc/adt/runtime/traces/abaptraces; view: GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally)"
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
+    "sends": "traces: GET /sap/bc/adt/runtime/traces/abaptraces; hitlist, statements, db_accesses: GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally)",
+    "when": [
+      {
+        "argument": "object_type",
+        "equals": ["RUNTIME_PROFILE"]
+      }
+    ]
   },
   {
     "tool": "HandlerFeed",
@@ -874,15 +880,21 @@
     ]
   },
   {
-    "tool": "HandlerProfile",
+    "tool": "HandlerRun",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerProfileRuns.ts#handleHandlerProfileRuns",
-    "sends": "schedule: POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id; run: POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}; with profiler_id, ?profilerId={profiler_id}"
+    "handler": "compact-modify/src/handlers/handleHandlerRun.ts#handleHandlerRun",
+    "sends": "schedule: POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id; run: POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}; with profiler_id, ?profilerId={profiler_id}",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["run", "schedule"]
+      }
+    ]
   },
   {
-    "tool": "HandlerTest",
+    "tool": "HandlerRun",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerTestRuns.ts#handleHandlerTest",
+    "handler": "compact-modify/src/handlers/handleHandlerRun.ts#handleHandlerRun",
     "sends": "unit_run: POST /sap/bc/adt/abapunit/testruns: runs every test class of each container named and answers the finished result",
     "when": [
       {
@@ -896,9 +908,9 @@
     ]
   },
   {
-    "tool": "HandlerTest",
+    "tool": "HandlerRun",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerTestRuns.ts#handleHandlerTest",
+    "handler": "compact-modify/src/handlers/handleHandlerRun.ts#handleHandlerRun",
     "sends": "unit_run: POST /sap/bc/adt/abapunit/runs: starts the run and answers its id; the result is read with unit_status / unit_result",
     "when": [
       {

@@ -101,13 +101,13 @@ const SCHEDULE_TRACE = 'schedule trace';
 export const SCHEDULE_WITHOUT_ID =
   'SAP answered the trace schedule without a profiler id: no Location header carried one, so no run can name it.';
 
-/** The profiling flags of a schedule, as compact's `HandlerProfile` `schedule` takes them. */
+/** The profiling flags of a schedule, as compact's `HandlerRun` `schedule` takes them. */
 export type ScheduleProfilerTraceArgs = z.output<
   typeof compactProfileScheduleSchema
 >;
 
 /**
- * The trace schedule in one request (compact `HandlerProfile` `schedule`; spec
+ * The trace schedule in one request (compact `HandlerRun` `schedule`; spec
  * §4.6, one ADT request per tool call).
  *
  * The one `POST /runtime/traces/abaptraces/parameters`, answered

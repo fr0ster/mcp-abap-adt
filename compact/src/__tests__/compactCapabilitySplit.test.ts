@@ -145,8 +145,10 @@ describe('the compact capability split holds across the packages', () => {
       );
     const read = handlersOf('compact-readonly-entries');
     const write = handlersOf('compact-modify');
-    assert.equal(read.length, 13);
-    assert.equal(write.length, 10);
+    // HandlerRun (2026-12-27): the profiler's reads and runs and the test
+    // runs, three files, one in the modifying half.
+    assert.equal(read.length, 12);
+    assert.equal(write.length, 9);
     assert.deepStrictEqual(
       read.filter((name) => write.includes(name)),
       [],

@@ -284,7 +284,7 @@ describe('the shipped tool profiles', () => {
       [
         compactSet,
         compactReadOnlySet,
-        ['HandlerProfile.run'],
+        ['HandlerRun.run'],
         'HandlerWrite.create.CLASS',
       ],
     ] as const) {

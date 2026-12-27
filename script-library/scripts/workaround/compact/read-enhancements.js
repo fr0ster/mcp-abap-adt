@@ -35,7 +35,7 @@
  * }
  * @purpose Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @calls HandlerRead ENHANCEMENT_IMPLEMENTATION
  * @calls HandlerSearch search_object
@@ -345,7 +345,7 @@ async function inHelperClass(className, source, description, read) {
     await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
+    const ran = await call('HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
     failure = error;

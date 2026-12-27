@@ -1,6 +1,6 @@
 /**
  * The compact ABAP Unit tools, pinned on each variant on
- * `recordingConnection` with real adt-clients code: HandlerTest's unit_run
+ * `recordingConnection` with real adt-clients code: HandlerRun's unit_run
  * starts a run of a class (its one start, answered with the run's location),
  * its unit_status and cds_status read a run's status without long polling,
  * and its cds_result reads a finished run's result. SAP's answers are the run documents the corpus captured.
@@ -28,7 +28,7 @@ const RESULT = {
 describe('onprem', () => {
   pinCases([
     {
-      tool: 'HandlerTest',
+      tool: 'HandlerRun',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -115,7 +115,7 @@ describe('onprem', () => {
 describe('cloud', () => {
   pinCases([
     {
-      tool: 'HandlerTest',
+      tool: 'HandlerRun',
       variant: 'cloud',
       stand: 'recording',
       args: {

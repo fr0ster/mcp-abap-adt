@@ -333,7 +333,7 @@ for (const set of SETS) {
 type Step = 'lock' | 'read' | 'stateful';
 
 /**
- * `HandlerProfile` served by a member of the test's own: it records its parts
+ * `HandlerRun` served by a member of the test's own: it records its parts
  * in `steps` order, synchronously, before awaiting any answer — a `lock`
  * asks for stateful and records a LOCK, a `read` records a GET, and
  * `stateful` asks for stateful and records a LOCK without ever restoring.
@@ -344,9 +344,12 @@ function memberOf(steps: Step[]): IHandlerGroup {
     getHandlers: () => [
       {
         toolDefinition: {
-          name: 'HandlerProfile',
-          description: 'HandlerProfile',
-          inputSchema: z.object({ program_name: z.string().optional() }),
+          name: 'HandlerRun',
+          description: 'HandlerRun',
+          inputSchema: z.object({
+            action: z.string().optional(),
+            program_name: z.string().optional(),
+          }),
         },
         call: async (context: HandlerContext, _args: unknown) => {
           const parts: Promise<unknown>[] = [];
@@ -399,8 +402,8 @@ describe('a call with a part of another kind', () => {
       },
     );
     refusedOtherKind(
-      await s.call('HandlerProfile', { program_name: 'PROG_A' }),
-      'HandlerProfile',
+      await s.call('HandlerRun', { action: 'run', program_name: 'PROG_A' }),
+      'HandlerRun',
       'LOCK',
       'stateless',
     );
@@ -437,11 +440,12 @@ describe('a call with a part of another kind', () => {
       groups: [memberOf(['read', 'lock', 'read'])],
     });
     s.begin();
-    const answer = await s.call('HandlerProfile', {
+    const answer = await s.call('HandlerRun', {
+      action: 'run',
       program_name: 'PROG_A',
     });
     const words =
-      'HandlerProfile is a LOCK request; this batch holds stateless requests — record it in the next batch. An earlier part of this call was recorded, under number 1, and will be sent at the batch end; its answer under that number is this refusal';
+      'HandlerRun is a LOCK request; this batch holds stateless requests — record it in the next batch. An earlier part of this call was recorded, under number 1, and will be sent at the batch end; its answer under that number is this refusal';
     assert.equal(answer.isError, true);
     assert.deepStrictEqual(payloadOf(answer), {
       error: 'batch_other_kind',
@@ -489,8 +493,8 @@ describe('a call with a part of another kind', () => {
       },
     );
     refusedOtherKind(
-      await s.call('HandlerProfile', { program_name: 'PROG_A' }),
-      'HandlerProfile',
+      await s.call('HandlerRun', { action: 'run', program_name: 'PROG_A' }),
+      'HandlerRun',
       'LOCK',
       'stateless',
     );

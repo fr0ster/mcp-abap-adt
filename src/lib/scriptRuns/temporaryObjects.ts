@@ -110,7 +110,7 @@ const CLASS_TOOLS: ReadonlyMap<string, ClassTool> = new Map<string, ClassTool>([
   ['RuntimeRunClass', { action: 'change' }],
   ['DeleteClass', { action: 'delete' }],
   ['HandlerWrite', { action: writeActionOf, typeField: 'object_type' }],
-  ['HandlerProfile', { action: 'change', typeField: 'target_type' }],
+  ['HandlerRun', { action: 'change', typeField: 'object_type' }],
 ]);
 
 /**

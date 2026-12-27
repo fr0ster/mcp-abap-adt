@@ -21,24 +21,16 @@ import {
 
 describe('facts by tool and action', () => {
   it('read and modify: no action answers by name, an action by its fact', () => {
-    // HandlerProfile, HandlerTest and HandlerWrite have a half in each
-    // list: their actions decide.
+    // HandlerWrite has a half in each list: its actions decide.
     for (const name of COMPACT_READ_ONLY_TOOL_NAMES.filter(
-      (each) =>
-        each !== 'HandlerProfile' &&
-        each !== 'HandlerTest' &&
-        each !== 'HandlerWrite',
+      (each) => each !== 'HandlerWrite',
     )) {
       assert.equal(isCompactRead(name), true);
       assert.equal(isCompactModify(name), false);
     }
-    for (const action of ['list', 'view']) {
-      assert.equal(isCompactRead('HandlerProfile', action), true);
-      assert.equal(isCompactModify('HandlerProfile', action), false);
-    }
-    for (const action of ['run', 'schedule']) {
-      assert.equal(isCompactRead('HandlerProfile', action), false);
-      assert.equal(isCompactModify('HandlerProfile', action), true);
+    for (const action of ['run', 'schedule', 'unit_run', 'atc_run']) {
+      assert.equal(isCompactRead('HandlerRun', action), false);
+      assert.equal(isCompactModify('HandlerRun', action), true);
     }
     assert.equal(isCompactModify('HandlerWrite'), true);
     assert.equal(isCompactRead('HandlerWrite'), true);
@@ -51,7 +43,7 @@ describe('facts by tool and action', () => {
     assert.equal(isCompactRead('HandlerAbapGit', 'pull'), false);
     assert.equal(isCompactModify('HandlerAbapGit', 'pull'), true);
     assert.equal(isCompactModify('HandlerAbapGit', 'repos'), false);
-    assert.equal(isCompactRead('HandlerTest', 'unit_run'), false);
+    assert.equal(isCompactRead('HandlerTest', 'unit_status'), true);
     // An action no table holds: the name decides.
     assert.equal(isCompactRead('HandlerRead', 'anything'), true);
   });
@@ -74,13 +66,13 @@ describe('facts by tool and action', () => {
     assert.equal(startsScriptRuns('HandlerScriptRun'), false);
   });
 
-  it('background: an action of HandlerAbapGit or HandlerProfile', () => {
+  it('background: an action of HandlerAbapGit or HandlerRun', () => {
     assert.equal(isBackgroundTool('HandlerAbapGit'), true);
-    assert.equal(isBackgroundTool('HandlerProfile'), true);
+    assert.equal(isBackgroundTool('HandlerRun'), true);
     assert.equal(isBackgroundTool('HandlerAbapGit', 'pull'), true);
     assert.equal(isBackgroundTool('HandlerAbapGit', 'repos'), false);
-    assert.equal(isBackgroundTool('HandlerProfile', 'run'), true);
-    assert.equal(isBackgroundTool('HandlerProfile', 'view'), false);
+    assert.equal(isBackgroundTool('HandlerRun', 'run'), true);
+    assert.equal(isBackgroundTool('HandlerRun', 'unit_run'), false);
   });
 
   it('script exclusion: the debugger batch actions of HandlerDebug', () => {

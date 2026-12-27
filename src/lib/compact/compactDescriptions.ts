@@ -145,6 +145,7 @@ const GAINED_READ_TOKENS: Tokens<Exclude<ReadType, ReadMember>> = {
   TRANSACTION: 'TRANSACTION(object_name*)',
   TRANSFORMATION: 'TRANSFORMATION(object_name*)',
   ACCESS_CONTROL: 'ACCESS_CONTROL(object_name*)',
+  RUNTIME_PROFILE: 'RUNTIME_PROFILE(object_name)',
 };
 
 /** HandlerRead's member token of `type`: today's table, else a gained type's. */
@@ -153,6 +154,7 @@ function readTypeToken(type: ReadType): string {
     case 'TRANSACTION':
     case 'TRANSFORMATION':
     case 'ACCESS_CONTROL':
+    case 'RUNTIME_PROFILE':
       return GAINED_READ_TOKENS[type];
     default:
       return READ_TOKENS[type];

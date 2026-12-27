@@ -202,7 +202,7 @@ const STEP = {
     create: 'HandlerWrite.create',
     update: 'HandlerWrite.update',
     activate: 'HandlerWrite.activate',
-    run: 'HandlerProfile',
+    run: 'HandlerRun',
     delete: 'HandlerWrite.delete',
   },
 } as const;
@@ -224,7 +224,7 @@ const toolOf = (step: string): string => step.split('.')[0] ?? step;
 const callName = (call: { readonly name: string; readonly args: JsonValue }) =>
   stepName(call.name, call.args);
 
-/** The class a create or delete names: core's class_name, compact HandlerWrite's object_name. */
+/** The class a create, a delete or a run names: core's class_name, compact's object_name. */
 const classOf = (args: JsonValue): string | undefined =>
   field(args, 'class_name') ?? field(args, 'object_name');
 
@@ -275,7 +275,7 @@ class ClassRunServer extends FixtureServer {
     if (name === step.run) {
       return ok({
         success: true,
-        class_name: field(args, 'class_name') ?? '',
+        class_name: classOf(args) ?? '',
         output: this.output,
       });
     }

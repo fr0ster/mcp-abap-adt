@@ -3,19 +3,19 @@
 Generated from the built packages, not from source text: these are the tool
 definitions a client receives.
 
-- Tools: 16
+- Tools: 14
 - Read-only half: `@mcp-abap-adt/compact-readonly-entries`
 - Modifying half: `@mcp-abap-adt/compact-modify`
 - Debugger verbs: `@mcp-abap-adt/compact`, served under `--set ro` and `--set rw` alike
 - `HandlerSession`: `@mcp-abap-adt/lib`, in every compact binary with its transport's actions: on stdio (`mcp-abap-adt-compact`) `leftover_list` and `leftover_logoff`, the leftover sessions, in both sets; on `-compact-http` `open` and `close`, the long session
-- `HandlerScript`: `@mcp-abap-adt/lib`, in every compact binary: its `run`, `stop`, `get` and `list` run and follow script runs where the host gave an owner of them, and its `run_get`, `run_list` and `run_discard` read the long reads called with `background: true` (without it a long read answers its result in the call), and a `HandlerProfile` `run` called with `background: true`
+- `HandlerScript`: `@mcp-abap-adt/lib`, in every compact binary: its `run`, `stop`, `get` and `list` run and follow script runs where the host gave an owner of them, and its `run_get`, `run_list` and `run_discard` read the long reads called with `background: true` (without it a long read answers its result in the call), and a `HandlerRun` `run` called with `background: true`
 - Batch mode: `HandlerBatch` of `@mcp-abap-adt/lib`, in every compact binary, on every transport. Every other tool's description, as the server lists it, ends with one sentence saying how a call of it behaves in batch mode: recordable, recordable for the arguments it names, or run outside batch mode; the descriptions on this page are the tools' own, without it ([Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md))
-- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerTest` `action: unit_run`, `HandlerProfile` `schedule` and `run`), the debugger, `HandlerBatch`, `HandlerScript` and `HandlerSession` (its `leftover_list` and `leftover_logoff`). The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session actions, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds
+- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerRun`: `run`, `schedule`, `unit_run` and `atc_run`), the debugger, `HandlerBatch`, `HandlerScript` and `HandlerSession` (its `leftover_list` and `leftover_logoff`). The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session actions, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds
 
 ## How it works
 
 One tool per OPERATION, with the object in `object_type`: `HandlerWrite` `create` with
-`object_type: "CLASS"` rather than a `CreateClass` tool. 16 schemas instead of
+`object_type: "CLASS"` rather than a `CreateClass` tool. 14 schemas instead of
 the object-oriented surface's hundreds, for a host that cannot select tools
 per request.
 
@@ -25,14 +25,14 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
+**Description:** [read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
 - `object_type` — The object's type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code.
-- `object_name` — For a message, its number; for an application log, the log number; for a transport, the request or task number; for a SAPscript text, the text name or a pattern with *; for a program variant, the variant or a pattern with *. The exact name of the object.
+- `object_name` — For a message, its number; for an application log, the log number; for a transport, the request or task number; for a SAPscript text, the text name or a pattern with *; for a program variant, the variant or a pattern with *; for a runtime profile, the trace id or URI the traces part lists. The exact name of the object.
 - `part` — The part of the object to read; each type answers the parts it has, and a part outside them is answered with the list of its parts. Absent: the object itself, its source, or its metadata for a type with no source.
 - `parent_name` — The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
 - `include` — source, size: A class's local include; the main source when omitted.
@@ -68,8 +68,15 @@ per request.
 - `element_name` — outline: Index or parts view: exact element name or a * mask, case ignored.
 - `element_parent` — outline: Index or parts view: keep children of this enclosing element name, case ignored.
 - `source_of` — outline: Parts view: ADT element types whose source comes with the elements.
-- `limit` — outline: Index view: The most items to answer, from offset.
-- `offset` — outline: Index view, with limit: use next_offset from the previous page with the same filters. The items to skip before the first answered, from 0.
+- `limit` — outline, hitlist, statements, db_accesses: Index view: A trace view in mode raw: the items cut to this many. The most items to answer, from offset.
+- `offset` — outline, hitlist, statements, db_accesses: Index view, with limit: use next_offset from the previous page with the same filters. A trace view in mode raw, with limit: next_offset of a page is the next page's offset with the same filters. The items to skip before the first answered, from 0.
+- `mode` — hitlist, statements, db_accesses: "raw" returns the parsed trace view as it is (default); entry_name, limit and offset cut its items. "analyze" returns a compact summary instead — totals plus the top-ranked entries; top counts its entries, absent every row, ranked.
+- `top` — hitlist, statements, db_accesses: The most entries to answer, ranked first.
+- `with_system_events` — hitlist, statements, db_accesses: Include system events in the view.
+- `entry_id` — hitlist, statements, db_accesses: Mode raw: one statement or database access, by its id.
+- `with_details` — hitlist, statements, db_accesses: Mode raw: include the detailed payload.
+- `auto_drill_down_threshold` — hitlist, statements, db_accesses: Mode raw: the auto drill-down threshold.
+- `entry_name` — hitlist, statements, db_accesses: Mode "raw": keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.
 - `targets` — elements: Element addresses, each the element's ADT type and name as the outline gives them, or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.
 - `read` — elements: One unit by name instead of targets: CLASS_DEFINITION of a CLASS; METHOD_DEFINITION of a CLASS; METHOD_BODY of a CLASS; MAIN_PROGRAM of a PROGRAM; EVENT_BODY of a PROGRAM; FORM_BODY of a PROGRAM; FUNCTION_MODULE_SIGNATURE of a FUNCTION_MODULE or its group with name the module; FUNCTION_MODULE_BODY of a FUNCTION_MODULE or its group with name the module. With it start_line and end_line are include lines, as list gives them.
 - `unit_name` — elements: With a read that names its unit (a method, an event, a form, a function module): the unit's name (a function module read of a FUNCTION_MODULE: its object_name, the same name optional here).
@@ -81,12 +88,12 @@ per request.
 - `content_uri_from` — version_diff: Content address of the old version from the object's version history on the connected system.
 - `content_uri_to` — version_diff: Content address of the new version from the object's version history on the connected system.
 
-**On ABAP Cloud (`cloud`):** [read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
+**On ABAP Cloud (`cloud`):** [read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
 
 **Parameters (`cloud`):**
 
 - `object_type` — The object's type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code.
-- `object_name` — For a message, its number; for an application log, the log number; for a transport, the request or task number; for a SAPscript text, the text name or a pattern with *; for a program variant, the variant or a pattern with *. The exact name of the object.
+- `object_name` — For a message, its number; for an application log, the log number; for a transport, the request or task number; for a SAPscript text, the text name or a pattern with *; for a program variant, the variant or a pattern with *; for a runtime profile, the trace id or URI the traces part lists. The exact name of the object.
 - `part` — The part of the object to read; each type answers the parts it has, and a part outside them is answered with the list of its parts. Absent: the object itself, its source, or its metadata for a type with no source.
 - `parent_name` — The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
 - `include` — source, size: A class's local include; the main source when omitted.
@@ -122,8 +129,15 @@ per request.
 - `element_name` — outline: Index or parts view: exact element name or a * mask, case ignored.
 - `element_parent` — outline: Index or parts view: keep children of this enclosing element name, case ignored.
 - `source_of` — outline: Parts view: ADT element types whose source comes with the elements.
-- `limit` — outline: Index view: The most items to answer, from offset.
-- `offset` — outline: Index view, with limit: use next_offset from the previous page with the same filters. The items to skip before the first answered, from 0.
+- `limit` — outline, hitlist, statements, db_accesses: Index view: A trace view in mode raw: the items cut to this many. The most items to answer, from offset.
+- `offset` — outline, hitlist, statements, db_accesses: Index view, with limit: use next_offset from the previous page with the same filters. A trace view in mode raw, with limit: next_offset of a page is the next page's offset with the same filters. The items to skip before the first answered, from 0.
+- `mode` — hitlist, statements, db_accesses: "raw" returns the parsed trace view as it is (default); entry_name, limit and offset cut its items. "analyze" returns a compact summary instead — totals plus the top-ranked entries; top counts its entries, absent every row, ranked.
+- `top` — hitlist, statements, db_accesses: The most entries to answer, ranked first.
+- `with_system_events` — hitlist, statements, db_accesses: Include system events in the view.
+- `entry_id` — hitlist, statements, db_accesses: Mode raw: one statement or database access, by its id.
+- `with_details` — hitlist, statements, db_accesses: Mode raw: include the detailed payload.
+- `auto_drill_down_threshold` — hitlist, statements, db_accesses: Mode raw: the auto drill-down threshold.
+- `entry_name` — hitlist, statements, db_accesses: Mode "raw": keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.
 - `targets` — elements: Element addresses, each the element's ADT type and name as the outline gives them, or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.
 - `read` — elements: One unit by name instead of targets: CLASS_DEFINITION of a CLASS; METHOD_DEFINITION of a CLASS; METHOD_BODY of a CLASS; MAIN_PROGRAM of a PROGRAM; EVENT_BODY of a PROGRAM; FORM_BODY of a PROGRAM; FUNCTION_MODULE_SIGNATURE of a FUNCTION_MODULE or its group with name the module; FUNCTION_MODULE_BODY of a FUNCTION_MODULE or its group with name the module. With it start_line and end_line are include lines, as list gives them.
 - `unit_name` — elements: With a read that names its unit (a method, an event, a form, a function module): the unit's name (a function module read of a FUNCTION_MODULE: its object_name, the same name optional here).
@@ -139,7 +153,7 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Searches ABAP source for text in the objects named, a program (PROG) with its includes (PROG), or in packages (DEVC) when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, reads the ABAP keyword documentation, reads the system's inactive objects, reads the ADT repository type codes, describes repository objects by their known names, finds the DDIC structures (TABL) nested in or appended to a structure, reads a type whose DDIC kind is unknown, lists every object inside a composite object, browses the repository by facets for a name pattern. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.
+**Description:** [read-only] Searches ABAP source for text in the objects named, a program with its includes, or in packages when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package with its subpackages and their objects, reads a user's transports, reads the ABAP keyword documentation, reads the system's inactive objects, reads the ADT repository type codes, describes repository objects by their known names, finds the DDIC structures nested in or appended to a structure, reads a type whose DDIC kind is unknown, lists every object inside a composite object, browses the repository by facets for a name pattern. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.
 
 **Available in:** cloud, onprem
 
@@ -201,21 +215,17 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run and its status answer in the call, on the instance's connection.
+**Description:** [read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run and its status answer in the call, on the instance's connection.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `action` (required) — The check or test run: syntax (check the syntax of an object), unit_status (the status of an ABAP Unit run), unit_result (the result of an ABAP Unit run), cds_status (the status of a CDS unit test run), cds_result (the result of a CDS unit test run), atc_run (start an ATC run), atc_status (the status of an ATC run), atc_findings (the findings of an ATC run), atc_results (the stored ATC results), atc_result (one stored ATC result).
+- `action` (required) — The check or test run: syntax (check the syntax of an object), unit_status (the status of an ABAP Unit run), unit_result (the result of an ABAP Unit run), cds_status (the status of a CDS unit test run), cds_result (the result of a CDS unit test run), atc_status (the status of an ATC run), atc_findings (the findings of an ATC run), atc_results (the stored ATC results), atc_result (one stored ATC result).
 - `source_code` — syntax: Source to check instead of the saved one; nothing is saved. A type whose check reads only the saved source refuses it.
 - `with_long_polling` — unit_status, cds_status: Use long polling while waiting for completion.
 - `with_navigation_uris` — unit_result, cds_result: Include ADT navigation URIs in the result payload.
 - `format` — unit_result, cds_result: Result format.
-- `atc_objects` — atc_run: required. The objects to check; one run may cover several. A package covers what is inside it; an include is checked as the object that owns it: parent_name names the function group of a function include, include the local include of a class.
-- `check_variant` — atc_run: ATC check variant. Omitted, the system's own default variant is used.
-- `max_findings` — atc_run: Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.
-- `wait` — atc_run: Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.
 - `worklist_id` — atc_findings: required. The worklist identifier an ATC run answered.
 - `created_by` — atc_results: required. Whose results: a user name, or * for every user.
 - `central_only` — atc_results: true lists central results only.
@@ -225,35 +235,10 @@ per request.
 - `object_type` — syntax: required. The object's type.
 - `object_name` — syntax: required. The exact name of the object.
 - `parent_name` — syntax: The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
-- `version` — syntax: "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+- `version` — syntax: "active" (default) activated, "inactive" saved, not activated.
 - `run_id` — unit_status, unit_result, cds_status, cds_result, atc_status: required. The id the run action answered.
 - `detail` — unit_result, cds_result, atc_findings, atc_results, atc_result: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `background` — atc_findings, atc_results, atc_result: Default false: the result comes in the call, however long it takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP, true needs the state_handle of a long session.
-
-### HandlerProfile
-
-**Half:** `@mcp-abap-adt/compact-readonly-entries`
-
-**Description:** [read-only] Lists the ABAP profiler traces recorded in the system, reads a profiler trace view, analyzes a profiler trace view. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `action` (required) — The profiler work: list (the profiler traces recorded), view (one view of a trace, by its id).
-- `trace_id_or_uri` — view: required. Profiler trace id or URI.
-- `view` — view: required. Profiler trace view kind.
-- `mode` — view: "raw" returns the parsed trace payload as-is (default); name, limit and offset cut its items, offset with limit only, and next_offset of a page is the next page's offset with the same filters. "analyze" returns a compact summary instead — totals plus the top-ranked entries — via the same trace view; top counts its entries, absent every row, ranked.
-- `with_system_events` — view: Include system events in analysis.
-- `id` — view: Optional statement/access id.
-- `with_details` — view: Include detailed payload.
-- `auto_drill_down_threshold` — view: Auto drill-down threshold.
-- `name` — view: Mode "raw": keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.
-- `detail` — list: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `top` — view: The most entries to answer, ranked first.
-- `limit` — view: The most items to answer, from offset.
-- `offset` — view: The items to skip before the first answered, from 0.
-- `background` — view: Default false: the result comes in the call, however long it takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP, true needs the state_handle of a long session.
 
 ### HandlerFeed
 
@@ -298,7 +283,7 @@ per request.
 - `action` (required) — The operation, required: delete_check (whether an object can be deleted), validate (check a new object's name), binding_types (the OData binding types the system offers), activation_status (an activation run's status), activation_results (an activation run's results).
 - `package_name` — validate: The package of the new object.
 - `description` — validate: The object's description; of a message class its short text, of a message its long text.
-- `super_package` — validate: The package a new package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other). lock: accepted for compatibility; the lock uses the package's name.
+- `super_package` — validate: The package a new package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other).
 - `superclass` — validate: Superclass of the new class.
 - `behavior_definition` — validate: The behavior definition a behavior implementation is for.
 - `implementation_type` — validate: A behavior definition's implementation type.
@@ -340,12 +325,12 @@ per request.
 
 - `action` (required) — The operation, required: create (a new object), update (write an object under its lock), delete (remove an object), lock (lock an object for editing), unlock (release the lock lock_handle names), activate (activate one object, or several together).
 - `part` — update: The part written: source (default) the source; metadata an include's or a form's metadata document (source_code); layout a form's XDP (layout); edits unified diffs of the source a part read gave (source_hash, edits). SAP keeps a form's writes only in this order: metadata, layout, source.
-- `lock_handle` — unlock: required. update, delete: optional. The handle the lock answered: update sends its write under it (a class include under the lock of its class; a message class and a message take their own locks and need none), delete empties an include or deletes a type group or a form under it, unlock releases it.
+- `lock_handle` — unlock: required. update, delete: optional. The handle the lock answered. update sends its write under it (a class include under the lock of its class; a message class and a message take their own locks and need none). delete empties an include or deletes a type group or a form under it. unlock releases it.
 - `transport_request` — create, update, delete: The transport request the change is recorded in, not a task. Required for a transportable package.
 - `package_name` — create: The package of the new object.
 - `description` — create, update: The object's description; of a message class its short text, of a message its long text.
 - `master_language` — create: Original language of the created object (e.g. EN, DE). Absent, the session language (SAP_LANGUAGE or x-sap-language) is used; with none, SAP's logon language applies.
-- `super_package` — create, lock: The package a new package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other). lock: accepted for compatibility; the lock uses the package's name.
+- `super_package` — create: The package a new package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other).
 - `package_type` — create: Package type of a new package.
 - `software_component` — create: Software component of a new package.
 - `transport_layer` — create: Transport layer of a new package.
@@ -393,7 +378,7 @@ per request.
 - `parent_name` — The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
 - `include` — update, delete: A class's local include; the main source when omitted.
 - `program_include` — update: An include by its name inside the program or function group; the object's own source when omitted.
-- `version` — update: "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+- `version` — update: "active" (default) activated, "inactive" saved, not activated.
 - `detail` — create, update, delete: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `objects` — activate: The objects activated together, each by its ADT type code.
 
@@ -423,40 +408,17 @@ per request.
 - `object_name` — add_object, remove_object: required. The exact name of the object.
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
-### HandlerTest
+### HandlerRun
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a DEVC, giving the run's id at once or the finished result of the test classes.
+**Description:** Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `action` (required) — The check or test run: unit_run (run ABAP Unit tests).
-- `tests` — Test classes to run, each named by its global class and its local test class (exactly one of tests and target).
-- `target` — What the run covers: an object (kind object, name, type) or a package (kind package, name, include_subpackages).
-- `runner` — async (default): starts the run and returns its run_id, whose status and result are read by run_id; suited to long suites. sync (tests only): one request that runs every test class of each container_class and returns the finished result. A target run is async.
-- `title` — Run title shown in ABAP Unit test logs; sent by the async runner.
-- `context` — Run context label; sent by the async runner.
-- `scope` — ABAP Unit test scope flags.
-- `risk_level` — Allowed risk levels.
-- `duration` — Allowed duration classes.
-
-### HandlerProfile
-
-**Half:** `@mcp-abap-adt/compact-modify`
-
-**Description:** Runs an ABAP class (CLAS), runs an ABAP report (PROG), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `action` (required) — The profiler work: run (a class or a report, under a scheduled trace or plain), schedule (a trace for a later profiled run).
-- `target_type` — run: required. Run target kind.
-- `class_name` — run: Class to run.
-- `program_name` — run: Program to run.
+- `action` (required) — The run: run (a class or a report, under a scheduled trace or plain), schedule (a profiler trace for a later profiled run), unit_run (run ABAP Unit tests), atc_run (start an ATC run).
 - `profiler_id` — run: The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.
 - `description` — schedule: Profiler trace description.
 - `all_procedural_units` — schedule: Trace all procedural units.
@@ -472,15 +434,27 @@ per request.
 - `max_size_for_trace_file` — schedule: Maximum trace file size.
 - `amdp_trace` — schedule: Enable AMDP tracing.
 - `max_time_for_tracing` — schedule: Maximum tracing time.
+- `tests` — unit_run: Test classes to run, each named by its global class and its local test class (exactly one of tests and target).
+- `target` — unit_run: What the run covers: an object (kind object, name, type) or a package (kind package, name, include_subpackages).
+- `runner` — unit_run: async (default): starts the run and returns its run_id, whose status and result are read by run_id; suited to long suites. sync (tests only): one request that runs every test class of each container_class and returns the finished result. A target run is async.
+- `title` — unit_run: Run title shown in ABAP Unit test logs; sent by the async runner.
+- `context` — unit_run: Run context label; sent by the async runner.
+- `scope` — unit_run: ABAP Unit test scope flags.
+- `risk_level` — unit_run: Allowed risk levels.
+- `duration` — unit_run: Allowed duration classes.
+- `atc_objects` — atc_run: required. The objects to check; one run may cover several. A package covers what is inside it; an include is checked as the object that owns it: parent_name names the function group of a function include, include the local include of a class.
+- `check_variant` — atc_run: ATC check variant. Omitted, the system's own default variant is used.
+- `max_findings` — atc_run: Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.
+- `wait` — atc_run: Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.
+- `object_type` — run: required. The object's type.
+- `object_name` — run: required. The exact name of the object.
 - `background` — run: Default false: the result comes in the call, however long it takes. true: the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard removes it. A started run cannot be stopped. Over Streamable HTTP, true needs the state_handle of a long session.
 
-**On ABAP Cloud (`cloud`):** Runs an ABAP class (CLAS), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given.
+**On ABAP Cloud (`cloud`):** Runs an ABAP classrun, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.
 
 **Parameters (`cloud`):**
 
-- `action` (required) — The profiler work: run (a class, under a scheduled trace or plain), schedule (a trace for a later profiled run).
-- `target_type` — run: required. Run target kind.
-- `class_name` — run: Class to run.
+- `action` (required) — The run: run (a class, under a scheduled trace or plain), schedule (a profiler trace for a later profiled run), unit_run (run ABAP Unit tests), atc_run (start an ATC run).
 - `profiler_id` — run: The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.
 - `description` — schedule: Profiler trace description.
 - `all_procedural_units` — schedule: Trace all procedural units.
@@ -496,6 +470,20 @@ per request.
 - `max_size_for_trace_file` — schedule: Maximum trace file size.
 - `amdp_trace` — schedule: Enable AMDP tracing.
 - `max_time_for_tracing` — schedule: Maximum tracing time.
+- `tests` — unit_run: Test classes to run, each named by its global class and its local test class (exactly one of tests and target).
+- `target` — unit_run: What the run covers: an object (kind object, name, type) or a package (kind package, name, include_subpackages).
+- `runner` — unit_run: async (default): starts the run and returns its run_id, whose status and result are read by run_id; suited to long suites. sync (tests only): one request that runs every test class of each container_class and returns the finished result. A target run is async.
+- `title` — unit_run: Run title shown in ABAP Unit test logs; sent by the async runner.
+- `context` — unit_run: Run context label; sent by the async runner.
+- `scope` — unit_run: ABAP Unit test scope flags.
+- `risk_level` — unit_run: Allowed risk levels.
+- `duration` — unit_run: Allowed duration classes.
+- `atc_objects` — atc_run: required. The objects to check; one run may cover several. A package covers what is inside it; an include is checked as the object that owns it: parent_name names the function group of a function include, include the local include of a class.
+- `check_variant` — atc_run: ATC check variant. Omitted, the system's own default variant is used.
+- `max_findings` — atc_run: Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.
+- `wait` — atc_run: Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.
+- `object_type` — run: required. The object's type.
+- `object_name` — run: required. The exact name of the object.
 - `background` — run: Default false: the result comes in the call, however long it takes. true: the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard removes it. A started run cannot be stopped. Over Streamable HTTP, true needs the state_handle of a long session.
 
 ### HandlerDebug
@@ -587,7 +575,7 @@ per request.
 
 **Half:** abapGit tools of `@mcp-abap-adt/lib` (`HandlerAbapGit` in every compact binary: its reads under `--set ro`, every action under `--set rw`), always listed; a call on a system whose discovery does not list abapGit is refused `abapgit_not_served`
 
-**Description:** Reads the linked abapGit repositories, checks a remote repository, reads a repository's staging, checks a repository's connection to its remote, reads a repository file, links a package (DEVC) to a remote repository, unlinks a repository from its package (DEVC), pulls a repository, pushes a commit to a remote branch, switches a repository's branch.
+**Description:** Reads the linked abapGit repositories, checks a remote repository, reads a repository's staging, checks a repository's connection to its remote, reads a repository file, links a package to a remote repository, unlinks a repository from its package, pulls a repository, pushes a commit to a remote branch, switches a repository's branch.
 
 **Available in:** all
 
@@ -609,7 +597,7 @@ per request.
 - `detail` — repos, external_repo, staging: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer.
 - `background` — link, pull, push: Default false: the result comes in the call, however long it takes. true: the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard removes it. A started run cannot be stopped. Over Streamable HTTP, true needs the state_handle of a long session.
 
-**On ABAP Cloud (`cloud`):** Reads the linked abapGit repositories, checks a remote repository, reads what an import would change, reads a repository's staging, checks a repository's connection to its remote, reads a repository file, reads a run's error log, reads a remote branch's information, links a package (DEVC) to a remote repository, unlinks a repository from its package (DEVC), pulls a repository, pushes a commit to a remote branch.
+**On ABAP Cloud (`cloud`):** Reads the linked abapGit repositories, checks a remote repository, reads what an import would change, reads a repository's staging, checks a repository's connection to its remote, reads a repository file, reads a run's error log, reads a remote branch's information, links a package to a remote repository, unlinks a repository from its package, pulls a repository, pushes a commit to a remote branch.
 
 **Parameters (`cloud`):**
 

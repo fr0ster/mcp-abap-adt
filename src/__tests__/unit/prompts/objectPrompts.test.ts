@@ -284,16 +284,15 @@ describe('served counts (spec §6)', () => {
         'compact',
         compactToolSet,
         'onprem',
-        // A class's local includes are deleted as CLASS with their include,
-        // as before (typing never cuts functionality); UNIT_TEST, the same
-        // test include as LOCAL_TEST_CLASS, is HandlerTest's (D5).
-        { create: 20, get: 26, delete: 25, activate: 20, check: 14 },
+        // A class's local includes, the unit tests among them, are deleted
+        // as CLASS with their include: the same rows as core (§12.8).
+        { create: 20, get: 26, delete: 26, activate: 20, check: 14 },
       ],
       [
         'compact',
         compactToolSet,
         'cloud',
-        { create: 16, get: 25, delete: 21, activate: 16, check: 14 },
+        { create: 16, get: 25, delete: 22, activate: 16, check: 14 },
       ],
       [
         'compact-ro',

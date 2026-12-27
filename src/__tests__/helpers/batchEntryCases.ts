@@ -583,14 +583,19 @@ const COMPACT: BatchEntryCase[] = [
     args: { sql_query: 'SELECT * FROM TAB_A', max_rows: 100 },
   },
   { tool: 'HandlerGetData', args: { object_name: 'TAB_A', max_rows: 100 } },
-  { tool: 'HandlerProfile', args: { action: 'list' } },
-  ...['hitlist', 'statements', 'db_accesses'].map((view) => ({
-    tool: 'HandlerProfile',
-    args: { action: 'view', trace_id_or_uri: 'TRACE_A', view },
+  { tool: 'HandlerRead', args: { object_type: 'RUNTIME_PROFILE' } },
+  ...['hitlist', 'statements', 'db_accesses'].map((part) => ({
+    tool: 'HandlerRead',
+    args: { object_type: 'RUNTIME_PROFILE', object_name: 'TRACE_A', part },
   })),
-  ...['hitlist', 'statements'].map((view) => ({
-    tool: 'HandlerProfile',
-    args: { action: 'view', trace_id_or_uri: 'TRACE_A', view, mode: 'analyze' },
+  ...['hitlist', 'statements'].map((part) => ({
+    tool: 'HandlerRead',
+    args: {
+      object_type: 'RUNTIME_PROFILE',
+      object_name: 'TRACE_A',
+      part,
+      mode: 'analyze',
+    },
   })),
   ...['default', 'summary', 'formatted'].map((dump_view) => ({
     tool: 'HandlerFeed',
@@ -633,7 +638,6 @@ const COMPACT: BatchEntryCase[] = [
       action: 'lock',
       object_type: 'PACKAGE',
       object_name: 'PKG_A',
-      super_package: 'PKG_SUPER',
     },
     connection: 'http',
   },
@@ -895,7 +899,11 @@ const COMPACT_TYPES = [
 ];
 
 const nameOf = (type: string) =>
-  type === 'FUNCTION_MODULE' ? 'FUGR_A|FM_A' : 'OBJ_A';
+  type === 'FUNCTION_MODULE' ? 'FM_A' : 'OBJ_A';
+
+/** A function module's group, named beside it in `parent_name`. */
+const parentOf = (type: string) =>
+  type === 'FUNCTION_MODULE' ? { parent_name: 'FUGR_A' } : {};
 
 const MOVED = [
   { object_name: 'CLAS_A', object_type: 'CLAS', position: '000001' },
@@ -983,6 +991,7 @@ const WRITES: BatchEntryCase[] = [
         action: 'validate',
         object_type,
         object_name: nameOf(object_type),
+        ...parentOf(object_type),
         package_name: 'PKG_A',
         description: 'text',
         super_package: 'PKG_SUPER',
@@ -1201,7 +1210,7 @@ const WRITES: BatchEntryCase[] = [
     args: { program_name: 'PROG_A', profile: false },
   },
   {
-    tool: 'HandlerProfile',
+    tool: 'HandlerRun',
     args: { action: 'schedule', description: 'text' },
     headers: {
       location:
@@ -1209,33 +1218,33 @@ const WRITES: BatchEntryCase[] = [
     },
   },
   {
-    tool: 'HandlerProfile',
-    args: { action: 'run', target_type: 'CLASS', class_name: 'CLAS_A' },
+    tool: 'HandlerRun',
+    args: { action: 'run', object_type: 'CLASS', object_name: 'CLAS_A' },
   },
   {
-    tool: 'HandlerProfile',
-    args: { action: 'run', target_type: 'PROGRAM', program_name: 'PROG_A' },
+    tool: 'HandlerRun',
+    args: { action: 'run', object_type: 'PROGRAM', object_name: 'PROG_A' },
   },
   {
-    tool: 'HandlerProfile',
+    tool: 'HandlerRun',
     args: {
       action: 'run',
-      target_type: 'CLASS',
-      class_name: 'CLAS_A',
+      object_type: 'CLASS',
+      object_name: 'CLAS_A',
       profiler_id: 'PROFILER_PLACEHOLDER',
     },
   },
   {
-    tool: 'HandlerProfile',
+    tool: 'HandlerRun',
     args: {
       action: 'run',
-      target_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_type: 'PROGRAM',
+      object_name: 'PROG_A',
       profiler_id: 'PROFILER_PLACEHOLDER',
     },
   },
   {
-    tool: 'HandlerTest',
+    tool: 'HandlerRun',
     args: {
       action: 'unit_run',
       tests: [
@@ -1247,7 +1256,7 @@ const WRITES: BatchEntryCase[] = [
     body: UNIT_RESULT,
   },
   ...[undefined, 'async'].map((runner) => ({
-    tool: 'HandlerTest',
+    tool: 'HandlerRun',
     args: {
       action: 'unit_run',
       tests: [
@@ -1258,7 +1267,7 @@ const WRITES: BatchEntryCase[] = [
     },
   })),
   ...[undefined, 'async'].map((runner) => ({
-    tool: 'HandlerTest',
+    tool: 'HandlerRun',
     args: {
       action: 'unit_run',
       target: { kind: 'object', name: 'PROG_A', type: 'PROG/P' },
@@ -1266,7 +1275,7 @@ const WRITES: BatchEntryCase[] = [
     },
   })),
   {
-    tool: 'HandlerTest',
+    tool: 'HandlerRun',
     args: {
       action: 'unit_run',
       target: { kind: 'package', name: 'PKG_A', include_subpackages: true },

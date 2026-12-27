@@ -20,6 +20,7 @@ import {
   compactReadOnlyEntries,
 } from '../../../../compact-readonly-entries/src/group';
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
+import { isBackgroundTool } from '../../../lib/backgroundRuns/tools';
 import { CompactHandlersGroup } from '../../../lib/compact/group';
 import { CompactScriptHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { createAbapConnection } from '../../../lib/connectionFactory';
@@ -85,11 +86,6 @@ export const LONG_TOOL_ARGS: Record<string, Record<string, unknown>> = {
   RuntimeAnalyzeProfilerTrace: { trace_id_or_uri: 'trace-placeholder-1' },
   HandlerFeed: { action: 'list' },
   HandlerGetData: { object_name: 'PLACEHOLDER_TABLE', max_rows: 5 },
-  HandlerProfile: {
-    action: 'view',
-    trace_id_or_uri: 'trace-placeholder-1',
-    view: 'hitlist',
-  },
   HandlerRead: { object_type: 'CLASS', object_name: 'PLACEHOLDER_CLASS' },
   HandlerTest: {
     action: 'atc_findings',
@@ -120,7 +116,7 @@ function shippedEntry(tool: string): {
     new RuntimeRunHandlersGroup(placeholder),
     new SearchHandlersGroup(placeholder),
     // The halves in one group, as the compact binaries serve them: a
-    // tool both serve (HandlerProfile, HandlerWrite) is joined into one.
+    // tool both serve (HandlerWrite) is joined into one.
     new CompactHandlersGroup(placeholder, [
       compactReadOnlyEntries,
       compactDataEntries,
@@ -206,7 +202,11 @@ export async function longStand(
     recordContext?: (context: HandlerContext) => void;
   } = {},
 ): Promise<LongStand> {
-  if (!LONG_TOOLS.includes(tool)) throw new Error(`${tool} is not listed`);
+  // A long tool, or a tool that runs in the background (HandlerRun): a
+  // stand of any other would test nothing of either.
+  if (!LONG_TOOLS.includes(tool) && !isBackgroundTool(tool)) {
+    throw new Error(`${tool} is not listed`);
+  }
   const standIn = await adtStandIn();
   stateSystemKind();
   const built = createAbapConnection(

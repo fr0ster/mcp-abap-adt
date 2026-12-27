@@ -44,13 +44,15 @@ const KINDS: readonly AbapSystemKind[] = ['onprem', 'cloud'];
 /**
  * The types of the vocabulary an operation does not work on (spec §2.2):
  * a transport request is the `transport` prompt's, and compact's
- * `UNIT_TEST` / `CDS_UNIT_TEST` read a run's result, not an object.
+ * `UNIT_TEST` / `CDS_UNIT_TEST` read a run's result, not an object, as
+ * `RUNTIME_PROFILE` reads a profiled run's trace (2026-12-27; core's `get`
+ * names no trace either).
  */
 const NOT_AN_OBJECT_OF: Readonly<
   Partial<Record<ObjectOperation, readonly PromptObjectType[]>>
 > = {
   create: ['TRANSPORT'],
-  get: ['TRANSPORT', 'UNIT_TEST', 'CDS_UNIT_TEST'],
+  get: ['TRANSPORT', 'UNIT_TEST', 'CDS_UNIT_TEST', 'RUNTIME_PROFILE'],
 };
 
 /** The types `operation` works on. */

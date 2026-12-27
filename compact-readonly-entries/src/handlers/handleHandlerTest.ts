@@ -1,20 +1,18 @@
 /**
- * `HandlerTest`'s read half (spec §7, §12): the syntax check, the status and
- * result reads of the ABAP Unit and CDS unit test runs, and the ATC run with
- * its status, findings and stored results — each the call of today's read.
- * The unit-test run is the other half's (`@mcp-abap-adt/compact-modify`);
- * the server joins the two into one tool (`assembledFromHalves`).
+ * `HandlerTest` (spec §7, §12; the run split of 2026-12-27): the syntax
+ * check, the status and result reads of the ABAP Unit and CDS unit test
+ * runs, and an ATC run's status, findings and stored results — each the call
+ * of today's read. Every action is a read; the runs are HandlerRun's
+ * (`@mcp-abap-adt/compact-modify`).
  *
  * Its schema is the group's contract (`contractSchema`): a field the action
  * does not take is refused, one it needs is required in SC12's words, before
  * anything is sent. An ATC action is the call of its full tool's entry, so
- * that tool's own schema parses what it is handed; its items are given in
- * the compact vocabulary and handed on in ATC's (`atcRunObjects`).
+ * that tool's own schema parses what it is handed.
  */
 
 import {
   acceptedOf,
-  atcRunObjects,
   COMPACT_CHECK_KINDS,
   HANDLER_TEST,
   type HandlerTestArgs,
@@ -43,7 +41,6 @@ import {
   handleGetUnitTestResultOnce,
   handleGetUnitTestStatus,
   handleListATCResults,
-  handleRunATC,
   READ_DEFINITIONS,
 } from '@mcp-abap-adt/lib/handlers/read';
 
@@ -51,7 +48,6 @@ const D = READ_DEFINITIONS;
 
 /** The ATC actions, each its full tool's entry: its schema parses the call. */
 const ATC_ENTRIES = {
-  atc_run: defineTool(D.RunATC, handleRunATC),
   atc_status: defineTool(D.GetATCRunStatus, handleGetATCRunStatus),
   atc_findings: defineTool(D.GetATCFindings, handleGetATCFindings),
   atc_results: defineTool(D.ListATCResults, handleListATCResults),
@@ -112,13 +108,8 @@ async function atcCall(
   context: HandlerContext,
   args: HandlerTestArgs,
 ): Promise<ToolResultLike> {
-  const { action, background: _background, atc_objects, ...given } = args;
+  const { action, background: _background, ...given } = args;
   switch (action) {
-    case 'atc_run': {
-      const objects = atcRunObjects(atc_objects ?? []);
-      if (objects instanceof Error) throw objects;
-      return ATC_ENTRIES.atc_run.call(context, { ...given, objects });
-    }
     case 'atc_status':
       return ATC_ENTRIES.atc_status.call(context, given);
     case 'atc_findings':
@@ -174,15 +165,12 @@ export async function handleHandlerTest(
         },
         HANDLER_TEST,
       );
-    case 'atc_run':
     case 'atc_status':
     case 'atc_findings':
     case 'atc_results':
     case 'atc_result':
       return compactAnswer(await atcCall(context, args), args.action, false);
     default:
-      throw new Error(
-        `${HANDLER_TEST}: the read half has no action ${args.action}`,
-      );
+      throw new Error(`${HANDLER_TEST}: no action ${args.action}`);
   }
 }

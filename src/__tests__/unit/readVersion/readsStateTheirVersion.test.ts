@@ -282,7 +282,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   GetWhereUsed: 'reads the where-used list',
   HandlerFeed: 'reads or runs runtime dumps, traces, feeds or messages',
   HandlerGetData: 'reads data through the data preview',
-  HandlerProfile: 'reads or runs runtime dumps, traces, feeds or messages',
+  HandlerRun: 'runs code, a profiler trace, ABAP Unit or ATC',
   HandlerTest:
     'runs a syntax check, ATC or ABAP Unit, or reads a run or its results',
   HandlerTransport: 'works on transport requests',

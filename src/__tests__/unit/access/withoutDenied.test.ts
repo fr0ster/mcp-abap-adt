@@ -107,7 +107,9 @@ describe('withoutDenied', () => {
     assert.ok(namesOf(compact('Delete*')).includes('HandlerWrite'));
   });
 
-  it('HandlerWrite.activate.CLASS: activating CLASS refused, CLASS kept for the other actions, BEHAVIOR_IMPLEMENTATION kept, the codes kept', async () => {
+  // A type and the ADT code that names it are one object to activate: a
+  // denial of either closes both (wave-2 review, Minor 10).
+  it('HandlerWrite.activate.CLASS: activating CLASS refused, by its code too, CLASS kept for the other actions, BEHAVIOR_IMPLEMENTATION kept, other codes kept', async () => {
     const entry = entryOf(
       compact('HandlerWrite.activate.CLASS'),
       'HandlerWrite',
@@ -115,13 +117,22 @@ describe('withoutDenied', () => {
     const types = enumOf(entry.toolDefinition, 'object_type');
     assert.ok(types.includes('CLASS'));
     assert.ok(types.includes('BEHAVIOR_IMPLEMENTATION'));
-    assert.ok(
-      enumOf(entry.toolDefinition, 'object_adt_type').includes('CLAS/OC'),
-    );
+    const codes = enumOf(entry.toolDefinition, 'object_adt_type');
+    assert.equal(codes.includes('CLAS/OC'), false);
+    assert.ok(codes.includes('INTF/OI'));
     await refuses(entry, {
       action: 'activate',
       object_type: 'CLASS',
       object_name: 'ZC',
+    });
+    await refuses(entry, {
+      action: 'activate',
+      object_adt_type: 'CLAS/OC',
+      object_name: 'ZC',
+    });
+    await refuses(entry, {
+      action: 'activate',
+      objects: [{ object_name: 'ZC', object_adt_type: 'CLAS/OC' }],
     });
     assert.equal(
       takes(entry, {
@@ -137,14 +148,22 @@ describe('withoutDenied', () => {
     );
   });
 
-  it('HandlerWrite.activate.CLAS/OC: the code refused in every spelling, CLASS and BEHAVIOR_IMPLEMENTATION kept', async () => {
+  it('HandlerWrite.activate.CLAS/OC: the code refused in every spelling, CLASS by its name too, CLASS kept for the other actions', async () => {
     const entry = entryOf(
       compact('HandlerWrite.activate.CLAS/OC'),
       'HandlerWrite',
     );
     const types = enumOf(entry.toolDefinition, 'object_type');
     assert.ok(types.includes('CLASS'));
-    assert.ok(types.includes('BEHAVIOR_IMPLEMENTATION'));
+    await refuses(entry, {
+      action: 'activate',
+      object_type: 'CLASS',
+      object_name: 'ZC',
+    });
+    assert.equal(
+      takes(entry, { action: 'lock', object_type: 'CLASS', object_name: 'ZC' }),
+      true,
+    );
     for (const code of ['CLAS/OC', 'clas/oc', 'class']) {
       await refuses(entry, {
         action: 'activate',
@@ -156,6 +175,29 @@ describe('withoutDenied', () => {
         objects: [{ object_name: 'ZC', object_adt_type: code }],
       });
     }
+  });
+
+  // The class named by its code is the class: a denial of the type closes
+  // its object_structure by code (wave-2 review, Minor 11).
+  it('HandlerRead.CLASS: object_structure refuses the class by its code', async () => {
+    const entry = entryOf(compact('HandlerRead.CLASS'), 'HandlerRead');
+    assert.equal(
+      enumOf(entry.toolDefinition, 'object_adt_type').includes('CLAS/OC'),
+      false,
+    );
+    await refuses(entry, {
+      part: 'object_structure',
+      object_adt_type: 'CLAS/OC',
+      object_name: 'ZC',
+    });
+    assert.equal(
+      takes(entry, {
+        part: 'object_structure',
+        object_adt_type: 'PROG/P',
+        object_name: 'ZP',
+      }),
+      true,
+    );
   });
 
   it('HandlerRead.CLAS/OC: object_adt_type refuses it', async () => {
@@ -246,9 +288,28 @@ describe('withoutDenied', () => {
         lock_handle: 'H',
       });
       assert.equal(takes(entry, update), true);
+      // A delete of the include empties it: closed by the same denial.
+      const emptying = {
+        action: 'delete',
+        object_type: 'CLASS',
+        object_name: 'ZC',
+        include: 'testclasses',
+        lock_handle: 'H',
+      };
+      await refuses(entry, emptying);
+      // The class's own delete stays.
+      assert.equal(
+        takes(entry, {
+          action: 'delete',
+          object_type: 'CLASS',
+          object_name: 'ZC',
+        }),
+        true,
+      );
       // Another type's denial leaves them open.
       const ddl = entryOf(compact('HandlerWrite.update.DDL'), 'HandlerWrite');
       assert.equal(takes(ddl, { ...update, include: 'implementations' }), true);
+      assert.equal(takes(ddl, emptying), true);
     });
   }
 
@@ -632,7 +693,7 @@ describe('withoutDenied', () => {
     });
   });
 
-  it("HandlerWrite's activate: names alone denied leaves codes; names and codes denied leave the action out, the tool kept", async () => {
+  it("HandlerWrite's activate: names alone denied close their codes, the codes no name stands for left; names and codes denied leave the action out, the tool kept", async () => {
     const names = entryOf(
       compact(
         ...COMPACT_ACTIVATE.onprem.map(
@@ -646,14 +707,13 @@ describe('withoutDenied', () => {
       object_type: 'INTERFACE',
       object_name: 'Z',
     });
-    assert.equal(
-      takes(names, {
-        action: 'activate',
-        object_adt_type: 'INTF/OI',
-        object_name: 'Z',
-      }),
-      true,
-    );
+    await refuses(names, {
+      action: 'activate',
+      object_adt_type: 'INTF/OI',
+      object_name: 'Z',
+    });
+    assert.ok(enumOf(names.toolDefinition, 'action').includes('activate'));
+    assert.ok(enumOf(names.toolDefinition, 'object_adt_type').length > 0);
     const everyCode = compact(
       ...[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(
         (letter) => `HandlerWrite.activate.${letter}*`,
@@ -696,44 +756,53 @@ describe('withoutDenied', () => {
     );
   });
 
-  it('HandlerProfile with every action denied is left out', () => {
+  it('HandlerRun with every action denied is left out', () => {
     assert.equal(
       namesOf(
         compact(
-          'HandlerProfile.list',
-          'HandlerProfile.view',
-          'HandlerProfile.run',
-          'HandlerProfile.schedule',
+          'HandlerRun.run',
+          'HandlerRun.schedule',
+          'HandlerRun.unit_run',
+          'HandlerRun.atc_run',
         ),
-      ).includes('HandlerProfile'),
+      ).includes('HandlerRun'),
       false,
     );
   });
 
-  it('HandlerProfile with both run targets denied keeps its other actions', () => {
+  it('HandlerRun with both run targets denied keeps its other actions', () => {
     const entry = entryOf(
-      compact('HandlerProfile.CLASS', 'HandlerProfile.PROGRAM'),
-      'HandlerProfile',
+      compact('HandlerRun.CLASS', 'HandlerRun.PROGRAM'),
+      'HandlerRun',
     );
     assert.deepEqual(enumOf(entry.toolDefinition, 'action'), [
-      'list',
-      'view',
       'schedule',
+      'unit_run',
+      'atc_run',
     ]);
   });
 
-  it('HandlerProfile with run CLASS denied runs a program alone', async () => {
-    const entry = entryOf(
-      compact('HandlerProfile.run.CLASS'),
-      'HandlerProfile',
-    );
-    assert.deepEqual(enumOf(entry.toolDefinition, 'target_type'), ['PROGRAM']);
+  it('HandlerRun with run CLASS denied runs a program alone', async () => {
+    const entry = entryOf(compact('HandlerRun.run.CLASS'), 'HandlerRun');
+    assert.deepEqual(enumOf(entry.toolDefinition, 'object_type'), ['PROGRAM']);
     assert.ok(enumOf(entry.toolDefinition, 'action').includes('run'));
     await refuses(entry, {
       action: 'run',
-      target_type: 'CLASS',
-      class_name: 'ZCL_A',
+      object_type: 'CLASS',
+      object_name: 'ZCL_A',
     });
+  });
+
+  it('HandlerRead.RUNTIME_PROFILE denied: no trace is read, the type is gone', async () => {
+    const entry = entryOf(
+      compact('HandlerRead.RUNTIME_PROFILE'),
+      'HandlerRead',
+    );
+    assert.equal(
+      enumOf(entry.toolDefinition, 'object_type').includes('RUNTIME_PROFILE'),
+      false,
+    );
+    await refuses(entry, { object_type: 'RUNTIME_PROFILE', part: 'traces' });
   });
 
   it('HandlerGetData.sql: sql_query gone; the given query never reaches SAP', async () => {

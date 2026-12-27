@@ -191,8 +191,7 @@ describe('the four tool sets', () => {
   });
 
   it('compact: both halves in one group, the debugger, the debugger batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
-    // A tool both halves serve (HandlerTest, HandlerProfile, HandlerWrite)
-    // is joined into one.
+    // A tool both halves serve (HandlerWrite) is joined into one.
     const both = namesOf([
       new CompactHandlersGroup(context, [
         compactReadOnlyEntries,
@@ -203,8 +202,8 @@ describe('the four tool sets', () => {
     // opt-in); the others have groups of their own (below) (2026-12-27).
     assert.deepStrictEqual([...both].sort(), [
       'HandlerFeed',
-      'HandlerProfile',
       'HandlerRead',
+      'HandlerRun',
       'HandlerSearch',
       'HandlerTest',
       'HandlerTransport',
@@ -232,20 +231,18 @@ describe('the four tool sets', () => {
     // opt-in); HandlerWrite there serves its reads alone (2026-12-27).
     assert.deepStrictEqual([...half].sort(), [
       'HandlerFeed',
-      'HandlerProfile',
       'HandlerRead',
       'HandlerSearch',
       'HandlerTest',
       'HandlerWrite',
     ]);
-    // The runs share the group, so HandlerTest's and HandlerProfile's halves join.
-    assert.ok(half.includes('HandlerTest'));
+    // The runs share the group: HandlerRun after the reads.
     assert.deepStrictEqual(
       shape(compactRo.groups(context, 'stdio', { dataTools: false })),
       [
         {
           group: 'CompactReadOnlyHandlers',
-          tools: [...half],
+          tools: [...half, 'HandlerRun'],
         },
         { group: 'CompactAbapGitHandlers', tools: ['HandlerAbapGit'] },
         { group: 'CompactScriptHandlers', tools: ['HandlerScript'] },

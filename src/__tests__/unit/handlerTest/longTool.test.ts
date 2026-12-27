@@ -22,12 +22,7 @@ import { format } from 'node:util';
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { runToolsOf } from '../../../lib/backgroundRuns/tools';
 import * as longCall from '../../../lib/longCall';
-import {
-  BACKGROUND_NOT_FOR_RUN_WORDS,
-  isLongRead,
-  isLongTool,
-  LONG_TOOLS,
-} from '../../../lib/longTools';
+import { isLongRead, isLongTool, LONG_TOOLS } from '../../../lib/longTools';
 import * as packageSessions from '../../../lib/packageSessions';
 import { assertMatchObject } from '../../helpers/assertions';
 import {
@@ -111,26 +106,32 @@ describe('HandlerTest is a long tool', () => {
 });
 
 describe('an ATC run and its status read are no long reads', () => {
+  // The ATC run is HandlerRun's (2026-12-27), its status read HandlerTest's.
   const calls = [
     {
-      action: 'atc_run',
-      atc_objects: [{ object_type: 'CLASS', object_name: 'ZCL_A' }],
+      tool: 'HandlerRun',
+      args: {
+        action: 'atc_run',
+        atc_objects: [{ object_type: 'CLASS', object_name: 'ZCL_A' }],
+      },
     },
-    { action: 'atc_status', run_id: 'run-placeholder-1' },
+    { tool: TOOL, args: { action: 'atc_status', run_id: 'run-placeholder-1' } },
   ];
-  for (const args of calls) {
+  for (const { tool, args } of calls) {
     it(
       format(
-        '%s refuses background, true or false, nothing sent; without it the call is sent',
+        '%s %s refuses background, true or false, nothing sent; without it the call is sent',
+        tool,
         args.action,
       ),
       async () => {
-        assert.equal(isLongRead(TOOL, args), false);
-        const stand = await longStand(TOOL, {
+        // No long read: HandlerRun is no long tool; atc_status no read of one.
+        assert.equal(isLongTool(tool) && isLongRead(tool, args), false);
+        const stand = await longStand(tool, {
           backgroundRuns: new InMemoryBackgroundRuns(),
         });
         try {
-          const refused = await stand.call(TOOL, { ...args, background: true });
+          const refused = await stand.call(tool, { ...args, background: true });
           assert.equal(refused.isError, true);
           // The contract refuses it first, in its own words (SC12).
           assert.ok(
@@ -143,7 +144,7 @@ describe('an ATC run and its status read are no long reads', () => {
             stand.standIn.requests.filter((r) => r.url.includes('/atc/')),
             [],
           );
-          const unasked = await stand.call(TOOL, {
+          const unasked = await stand.call(tool, {
             ...args,
             background: false,
           });
@@ -152,10 +153,10 @@ describe('an ATC run and its status read are no long reads', () => {
             stand.standIn.requests.filter((r) => r.url.includes('/atc/')),
             [],
           );
-          const passed = await stand.call(TOOL, args);
+          const passed = await stand.call(tool, args);
           assert.ok(
             !(passed.content?.[0]?.text ?? '').includes(
-              BACKGROUND_NOT_FOR_RUN_WORDS,
+              'background is not an argument of',
             ),
           );
           assert.ok(

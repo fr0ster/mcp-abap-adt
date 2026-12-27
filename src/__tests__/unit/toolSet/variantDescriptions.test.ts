@@ -194,8 +194,8 @@ describe('each declared variant’s tools carry that variant’s description', (
         // The tools whose object_type the projection lists (2026-12-27): the
         // check reads each of them, so it is not vacuous.
         assert.deepStrictEqual(checked.sort(), [
-          'HandlerProfile',
           'HandlerRead',
+          'HandlerRun',
           'HandlerTest',
         ]);
       });

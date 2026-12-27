@@ -63,7 +63,7 @@ describe('the texts (spec §2.3)', () => {
       }),
       [
         'Run the unit tests of the PACKAGE "SOME_PACKAGE".',
-        '1. Call HandlerTest with action: "unit_run", target: {"kind":"package","name":"SOME_PACKAGE","include_subpackages":true}; keep the run_id it answers.',
+        '1. Call HandlerRun with action: "unit_run", target: {"kind":"package","name":"SOME_PACKAGE","include_subpackages":true}; keep the run_id it answers.',
         '2. Call HandlerTest with action: "unit_status", run_id: the run_id from step 1, with_long_polling: true; keep the status it answers.',
         '3. When the status is FINISHED: call HandlerTest with action: "unit_result", run_id: the run_id from step 1. For any other status, answer the user with the run_id and the status SAP named, so the user can ask again.',
       ].join('\n'),

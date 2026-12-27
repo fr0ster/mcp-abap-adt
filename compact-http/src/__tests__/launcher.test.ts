@@ -104,13 +104,13 @@ describe('mcp-abap-adt-compact-http', () => {
     );
     assert.deepStrictEqual(
       modifying.filter((name) => ro.includes(name)).sort(),
-      // HandlerWrite's read half is served under ro too.
-      ['HandlerProfile', 'HandlerTest', 'HandlerWrite'],
+      // HandlerWrite's read half is served under ro too, and the runs.
+      ['HandlerRun', 'HandlerWrite'],
     );
     const reads = compactReadOnlyEntries().map(
       (entry) => entry.toolDefinition.name,
     );
-    assert.equal(reads.length, 6);
+    assert.equal(reads.length, 5);
     assert.ok(reads.includes('HandlerSearch'));
     assert.ok(reads.includes('HandlerRead'));
     for (const name of reads) assert.ok(ro.includes(name), name);

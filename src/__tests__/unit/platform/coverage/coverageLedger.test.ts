@@ -146,9 +146,10 @@ describe('the coverage ledger guard', () => {
     // HandlerSearch in place of HandlerSystem and HandlerRepository
     // (2026-12-25): one fewer.
     // HandlerRead in place of HandlerGet, HandlerGetPartial and
-    // HandlerVersionHistory (two fewer), HandlerProfile in place of four
-    // profile tools (three fewer), HandlerWrite in place of ten write tools
-    // (nine fewer) (2026-12-27): fourteen fewer.
+    // HandlerVersionHistory (two fewer), HandlerRun in place of four
+    // profile tools (three fewer; their trace reads are HandlerRead's),
+    // HandlerWrite in place of ten write tools (nine fewer) (2026-12-27):
+    // fourteen fewer.
     assert.equal(new Set(served.map((tool) => tool.name)).size, 348);
     assertEquals(of(findings, 'served-mismatch'), []);
   });

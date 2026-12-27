@@ -485,7 +485,7 @@ describe('a use case’s prompt', () => {
       ],
       ['development-build-data-model', 'UpdateTable', 'ExecuteReadEnvelope'],
       ['development-test-code', 'RunAbapUnit', 'GetClass'],
-      ['development-test-code', 'HandlerTest.unit_run', 'HandlerRead.CLASS'],
+      ['development-test-code', 'HandlerRun.unit_run', 'HandlerRead.CLASS'],
       ['development-write-code', 'UpdateClass', 'GetClass'],
       [
         'development-write-code',
@@ -497,8 +497,8 @@ describe('a use case’s prompt', () => {
       ['support-analyze-execution', 'DebugStartListener', 'RuntimeRunClass'],
       [
         'support-analyze-execution',
-        'HandlerProfile.view',
-        'HandlerProfile.run.CLASS',
+        'HandlerRead.RUNTIME_PROFILE',
+        'HandlerRun.run.CLASS',
       ],
       ['support-find-message-origin', 'GetWhereUsed', 'GetMessageClassMessage'],
       [

@@ -51,6 +51,12 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
       content_uri_to: '<comparison content_uri>',
     },
     { object_type: 'TRANSACTION', object_name: 'ZDEMO' },
+    { object_type: 'RUNTIME_PROFILE' },
+    {
+      object_type: 'RUNTIME_PROFILE',
+      object_name: '<trace id>',
+      part: 'hitlist',
+    },
   ],
   HandlerGetData: [
     { object_name: 'ZDEMO_TAB', max_rows: 100 },
@@ -107,18 +113,10 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   HandlerTest: [
     { action: 'syntax', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
     { action: 'syntax', object_type: 'PROGRAM', object_name: 'ZDEMO' },
-    {
-      action: 'unit_run',
-      target: { kind: 'object', name: 'ZCL_DEMO', type: CLASS_RUN_TYPE },
-    },
     { action: 'unit_status', run_id: '<run_id>' },
     { action: 'unit_result', run_id: '<run_id>' },
     { action: 'cds_status', run_id: '<run_id>' },
     { action: 'cds_result', run_id: '<run_id>' },
-    {
-      action: 'atc_run',
-      atc_objects: [{ object_type: 'CLASS', object_name: 'ZCL_DEMO' }],
-    },
     { action: 'atc_status', run_id: '<run_id>' },
     { action: 'atc_findings', worklist_id: '<worklist_id>' },
     { action: 'atc_results', created_by: '*' },
@@ -161,12 +159,18 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   HandlerAbapGit: [{ action: 'repos' }],
   // The runs first: a hint shows the first its schema takes, and a run
   // left on one target shows that target's.
-  HandlerProfile: [
-    { action: 'run', target_type: 'CLASS', class_name: 'ZCL_DEMO' },
-    { action: 'run', target_type: 'PROGRAM', program_name: 'ZDEMO' },
-    { action: 'list' },
-    { action: 'view', trace_id_or_uri: '<trace id>', view: 'hitlist' },
+  HandlerRun: [
+    { action: 'run', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+    { action: 'run', object_type: 'PROGRAM', object_name: 'ZDEMO' },
     { action: 'schedule' },
+    {
+      action: 'unit_run',
+      target: { kind: 'object', name: 'ZCL_DEMO', type: CLASS_RUN_TYPE },
+    },
+    {
+      action: 'atc_run',
+      atc_objects: [{ object_type: 'CLASS', object_name: 'ZCL_DEMO' }],
+    },
   ],
   HandlerFeed: [
     { action: 'list' },

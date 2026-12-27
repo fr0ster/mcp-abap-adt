@@ -273,7 +273,6 @@ describe('over RFC: HandlerLock → HandlerUpdate → HandlerUnlock PACKAGE', ()
         action: 'lock',
         object_type: 'PACKAGE',
         object_name: 'ZFRESH',
-        super_package: 'ZROOT',
       },
     });
     const handle = JSON.parse(textOf(locked)).lock_handle as string;

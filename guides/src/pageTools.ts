@@ -22,15 +22,15 @@ function tool(
   };
 }
 
-/** A run of `target` (compact `HandlerProfile` `run` with that `target_type`). */
+/** A run of `target` (compact `HandlerRun` `run` with that `object_type`). */
 function run(core: string, target: 'CLASS' | 'PROGRAM') {
   return {
     tool: {
       core,
-      compact: 'HandlerProfile',
+      compact: 'HandlerRun',
       compactValue: 'run',
       compactPart: target,
-      compactField: 'target_type',
+      compactField: 'object_type',
     },
   } as const;
 }
@@ -116,7 +116,7 @@ export const PROGRAM_VARIANT = tool(
   'HandlerRead',
   'PROGRAM_VARIANT',
 );
-export const UNIT_TEST = tool('RunUnitTest', 'HandlerTest', 'unit_run');
+export const UNIT_TEST = tool('RunUnitTest', 'HandlerRun', 'unit_run');
 /** The chosen parts of a program's source. */
 export const PROGRAM_PART = tool(
   'GetSourcePart',

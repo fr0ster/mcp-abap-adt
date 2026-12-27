@@ -42,18 +42,27 @@ function test(actions: readonly string[]): GroupTool {
   return { tool: 'HandlerTest', field: 'action', values: actions };
 }
 
-/** The syntax check, the ABAP Unit run and its reads, and ATC. */
-const CHECKS_AND_TESTS = test([
+/** `HandlerRun` restricted to `actions`. */
+function runs(actions: readonly string[]): GroupTool {
+  return { tool: 'HandlerRun', field: 'action', values: actions };
+}
+
+/** The syntax check, the ABAP Unit and ATC runs' reads. */
+const CHECKS = test([
   'syntax',
-  'unit_run',
   'unit_status',
   'unit_result',
-  'atc_run',
   'atc_status',
   'atc_findings',
   'atc_results',
   'atc_result',
 ]);
+
+/** The ABAP Unit run and the ATC run. */
+const TEST_RUNS = runs(['unit_run', 'atc_run']);
+
+/** The checks and the test runs, with their reads. */
+const CHECKS_AND_TESTS = [CHECKS, TEST_RUNS] as const;
 
 /** The syntax check alone, for the types with no unit tests of their own. */
 const SYNTAX = test(['syntax']);
@@ -79,13 +88,13 @@ export const COMPACT_GROUP_TOOLS: Readonly<
       'CLASS_TEXT_ELEMENTS',
     ]),
     ...ENHANCEMENTS,
-    CHECKS_AND_TESTS,
+    ...CHECKS_AND_TESTS,
   ],
   'program-include': [
     ...objectTools(['PROGRAM', 'INCLUDE', 'PROGRAM_TEXT_ELEMENTS']),
     ...objectTools(['PROGRAM_VARIANT', 'TRANSACTION'], ['HandlerRead']),
     ...ENHANCEMENTS,
-    CHECKS_AND_TESTS,
+    ...CHECKS_AND_TESTS,
   ],
   function: [
     ...objectTools([
@@ -94,14 +103,15 @@ export const COMPACT_GROUP_TOOLS: Readonly<
       'FUNCTION_INCLUDE',
       'FUNCTION_GROUP_TEXT_ELEMENTS',
     ]),
-    CHECKS_AND_TESTS,
+    ...CHECKS_AND_TESTS,
   ],
   cds: [
     ...objectTools(
       ['DDL', 'METADATA_EXTENSION', 'CDS_UNIT_TEST'],
       OBJECT_TOOLS,
     ),
-    test(['syntax', 'unit_run', 'cds_status', 'cds_result']),
+    test(['syntax', 'cds_status', 'cds_result']),
+    runs(['unit_run']),
     { tool: 'HandlerGetData' },
   ],
   ddic: [
@@ -169,9 +179,9 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   ],
   debugger: [{ tool: 'HandlerDebug' }],
   'runtime-trace': [
-    { tool: 'HandlerProfile' },
+    { tool: 'HandlerRun' },
     { tool: 'HandlerFeed' },
-    ...objectTools(['APPLICATION_LOG'], ['HandlerRead']),
+    ...objectTools(['APPLICATION_LOG', 'RUNTIME_PROFILE'], ['HandlerRead']),
   ],
   'scripts-resources': [
     { tool: 'HandlerScript' },

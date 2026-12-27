@@ -26,7 +26,7 @@
  * @purpose Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.
  * @calls [HandlerGetData]
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @route sql: tool HandlerGetData; when read: the screens, their types, titles and element texts
  * @route temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
  * @route write: temporary-class writes; when write: one screen written, generated and read back
@@ -61,7 +61,7 @@ const TOOLS = {
     if (failure !== undefined) throw failure;
   },
   activate: (className) => ['HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className }],
-  run: (className) => ['HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className }],
+  run: (className) => ['HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className }],
   remove: (className) => ['HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className }],
 };
 

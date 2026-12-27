@@ -278,7 +278,11 @@ export function writeContract(
     },
     own: {
       part: { schema: z.enum(WRITE_PARTS), text: TEXTS.part },
-      lock_handle: { schema: z.string(), text: TEXTS.lock_handle },
+      lock_handle: {
+        schema: z.string(),
+        text: TEXTS.lock_handle,
+        facts: TEXTS.lock_handle_facts,
+      },
       transport_request: { schema: z.string(), text: TEXTS.transport_request },
       package_name: { schema: z.string(), text: TEXTS.package_name },
       description: { schema: z.string(), text: TEXTS.description },
@@ -512,7 +516,7 @@ export function writeContract(
         needs: ['object_type', 'object_name'],
       },
       lock: {
-        takes: ['object_type', 'object_name', 'parent_name', 'super_package'],
+        takes: ['object_type', 'object_name', 'parent_name'],
         needs: ['object_type', 'object_name'],
       },
       unlock: {

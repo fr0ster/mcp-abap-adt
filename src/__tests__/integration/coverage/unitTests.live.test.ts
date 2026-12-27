@@ -223,18 +223,18 @@ liveSuite(['onprem', 'cloud'], 'ABAP Unit run reads', () => {
     assert.ok(JSON.stringify(member(payload, 'run_result')).includes('WAITS'));
   });
 
-  it('HandlerTest unit_run starts a run of the class, HandlerTest unit_status reads it running, then finished', async () => {
-    const started = await liveCall('HandlerTest', {
+  it('HandlerRun unit_run starts a run of the class, HandlerTest unit_status reads it running, then finished', async () => {
+    const started = await liveCall('HandlerRun', {
       action: 'unit_run',
       target: { kind: 'object', name: CLASS, type: 'CLAS/OC' },
     });
     const runId = member(
-      payloadOf(succeeded('HandlerTest unit_run', started)),
+      payloadOf(succeeded('HandlerRun unit_run', started)),
       'run_id',
     );
     if (typeof runId !== 'string' || runId === '') {
       throw new Error(
-        `HandlerTest unit_run answered no run_id: ${started.text}`,
+        `HandlerRun unit_run answered no run_id: ${started.text}`,
       );
     }
     const running = await liveCall('HandlerTest', {

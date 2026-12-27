@@ -181,6 +181,13 @@ const ACTION_BESIDES: Readonly<
   HandlerVersionHistory: {
     list: () => ({ object_name: 'ZX' }),
   },
+  // HandlerTest's ATC reads declare their listings (2026-12-27).
+  HandlerTest: {
+    syntax: () => ({ object_type: 'CLASS', object_name: 'ZX' }),
+    atc_findings: () => ({ worklist_id: 'ZX' }),
+    atc_results: () => ({ created_by: 'ZX' }),
+    atc_result: () => ({ display_id: 'ZX' }),
+  },
 };
 
 /** `args` with what `definition`'s rules ask besides. */

@@ -514,7 +514,8 @@ const CASES: readonly GroupCase[] = [
     args: {
       action: 'activate',
       object_type: 'FUNCTION_MODULE',
-      object_name: 'ZPIN_FG|ZPIN_FM',
+      object_name: 'ZPIN_FM',
+      parent_name: 'ZPIN_FG',
     },
     matched: [inGroup('ZPIN_FM', 'ZPIN_FG')],
     mismatched: [inGroup('ZPIN_FM', 'ZPIN_OTHER')],
@@ -628,7 +629,8 @@ const CASES: readonly GroupCase[] = [
     args: {
       action: 'delete_check',
       object_type: 'FUNCTION_MODULE',
-      object_name: 'ZPIN_FG|ZPIN_FM',
+      object_name: 'ZPIN_FM',
+      parent_name: 'ZPIN_FG',
     },
     matched: [inGroup('ZPIN_FM', 'ZPIN_FG')],
     mismatched: [inGroup('ZPIN_FM', 'ZPIN_OTHER')],
@@ -678,7 +680,8 @@ const CASES: readonly GroupCase[] = [
     args: {
       action: 'lock',
       object_type: 'FUNCTION_MODULE',
-      object_name: 'ZPIN_FG|ZPIN_FM',
+      object_name: 'ZPIN_FM',
+      parent_name: 'ZPIN_FG',
     },
     matched: [inGroup('ZPIN_FM', 'ZPIN_FG')],
     mismatched: [inGroup('ZPIN_FM', 'ZPIN_OTHER')],
@@ -702,7 +705,8 @@ const CASES: readonly GroupCase[] = [
     args: {
       action: 'unlock',
       object_type: 'FUNCTION_MODULE',
-      object_name: 'ZPIN_FG|ZPIN_FM',
+      object_name: 'ZPIN_FM',
+      parent_name: 'ZPIN_FG',
       lock_handle: 'H',
     },
     matched: [inGroup('ZPIN_FM', 'ZPIN_FG')],
@@ -724,7 +728,8 @@ const CASES: readonly GroupCase[] = [
     args: {
       action: 'where_used',
       object_type: 'functionmodule',
-      object_name: 'ZPIN_FG|ZPIN_FM',
+      object_name: 'ZPIN_FM',
+      parent_name: 'ZPIN_FG',
     },
     matched: [inGroup('ZPIN_FM', 'ZPIN_FG')],
     mismatched: [inGroup('ZPIN_FM', 'ZPIN_OTHER')],

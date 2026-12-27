@@ -569,13 +569,13 @@ describe('where the background-run tools are served: beside the run tools and th
       }),
     ],
   ] satisfies ReadonlyArray<[string, ToolSet]>) {
-    it(format('%s: served, HandlerProfile beside them', _kind), () => {
+    it(format('%s: served, HandlerRun beside them', _kind), () => {
       assert.equal(set.backgroundRuns, true);
       for (const transport of ['stdio', 'http'] as const) {
         const tools = namesOf(
           registryOf(set, transport, { dataTools: false }).getHandlerGroups(),
         );
-        assert.equal(tools.includes('HandlerProfile'), true);
+        assert.equal(tools.includes('HandlerRun'), true);
         for (const name of COMPACT) assert.equal(tools.includes(name), true);
       }
     });
@@ -689,7 +689,7 @@ describe('which tools take background', () => {
     ].sort();
     assert.deepStrictEqual(
       declaring,
-      // A tool both lists name (HandlerProfile: its run, its view) once.
+      // A tool both lists name once.
       [...new Set([...Object.keys(BACKGROUND_TOOLS), ...LONG_TOOLS])].sort(),
     );
     for (const definition of definitions.filter(declares)) {

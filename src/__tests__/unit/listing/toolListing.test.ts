@@ -92,9 +92,6 @@ const COMPACT_SOURCES: Readonly<
   'compact-readonly-entries/src/handlers/handleHandlerGetData.ts': {
     tool: 'HandlerGetData',
   },
-  'compact-readonly-entries/src/handlers/handleHandlerProfileReads.ts': {
-    tool: 'HandlerProfile',
-  },
   'compact-readonly-entries/src/handlers/handleHandlerFeed.ts': {
     tool: 'HandlerFeed',
   },
@@ -116,7 +113,7 @@ const COMPACT_SOURCES: Readonly<
   },
   'src/lib/compact/searchGroup.ts': { tool: 'HandlerSearch' },
   'compact-readonly-entries/src/handlers/handleHandlerTest.ts': {
-    none: 'HandlerTest: it names the ATC tools its actions call, and routes to no listing',
+    tool: 'HandlerTest',
   },
   'src/lib/compact/fieldTexts.ts': {
     none: "compact's text table: it names the tools in its words alone",
@@ -190,14 +187,18 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
       prefix: [part('action_log'), on('object_type', 'TRANSPORT')],
     },
     { target: 'GetObjectStructure', prefix: [part('object_structure')] },
+    // The trace list (2026-12-27): part traces is RUNTIME_PROFILE's alone.
+    { target: 'RuntimeListProfilerTraceFiles', prefix: [part('traces')] },
   ],
   HandlerGetData: [{ target: 'GetSqlQuery', prefix: [] }],
-  HandlerProfile: [
-    {
-      target: 'RuntimeListProfilerTraceFiles',
-      prefix: [on('action', 'list')],
-    },
-  ],
+  HandlerTest: [
+    ['atc_findings', 'GetATCFindings'],
+    ['atc_results', 'ListATCResults'],
+    ['atc_result', 'GetATCResult'],
+  ].map(([action = '', target = '']) => ({
+    target,
+    prefix: [on('action', action)],
+  })),
   HandlerFeed: [
     {
       target: 'RuntimeListFeeds',
@@ -494,6 +495,12 @@ describe('a tool declares listing exactly when its terse answer is a listing', (
           listing: mode.listing,
         }),
       ),
+      ...(
+        READ_DEFINITIONS.RuntimeListProfilerTraceFiles.listing?.modes ?? []
+      ).map((mode) => ({
+        when: [part('traces'), ...mode.when],
+        listing: mode.listing,
+      })),
     ];
     const listing = listingOf('HandlerRead');
     assert.ok(listing !== undefined);

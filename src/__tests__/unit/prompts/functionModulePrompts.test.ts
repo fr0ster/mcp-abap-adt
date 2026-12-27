@@ -332,7 +332,7 @@ describe('function_group given for a type that reads none is refused (M4)', () =
     [
       'compact',
       compactOnprem,
-      'HandlerTest with action: "unit_run", target: {"kind":"object","name":"ZFM","type":"FUNC"}',
+      'HandlerRun with action: "unit_run", target: {"kind":"object","name":"ZFM","type":"FUNC"}',
     ],
   ] as const) {
     it(`${label} unit_test function_module: the module's name alone, its group's tests, through prompts/get`, async () => {

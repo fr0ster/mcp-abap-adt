@@ -218,8 +218,8 @@ describe('a compact tool’s search texts name only the members its variant offe
       // The tools offering a member on premise only (2026-12-27): the check
       // reads each of them, so it is not vacuous.
       assert.deepStrictEqual(checked.sort(), [
-        'HandlerProfile',
         'HandlerRead',
+        'HandlerRun',
         'HandlerWrite',
       ]);
       assert.deepStrictEqual(naming, []);

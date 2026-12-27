@@ -6,7 +6,8 @@
  * these grants. Compact's script runs are HandlerScript's actions since
  * 2026-12-26. The compact grants re-recorded from the derived profiles when
  * the compact tools became the domain tools (HandlerRead, HandlerSearch,
- * HandlerTest, HandlerProfile, HandlerWrite; 2026-12-27).
+ * HandlerTest, HandlerWrite; 2026-12-27), and again when the runs became
+ * HandlerRun's and the profiler traces HandlerRead's (2026-12-27).
  */
 export interface RecordedProfile {
   readonly allow: readonly string[];
@@ -514,7 +515,6 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerFeed.list',
         'HandlerFeed.view',
         'HandlerGetData',
-        'HandlerProfile.run',
         'HandlerRead.ACCESS_CONTROL',
         'HandlerRead.ADOBE_FORM',
         'HandlerRead.BEHAVIOR_DEFINITION',
@@ -554,6 +554,9 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerRead.TRANSFORMATION',
         'HandlerRead.TRANSPORT',
         'HandlerRead.TYPE_GROUP',
+        'HandlerRun.atc_run',
+        'HandlerRun.run',
+        'HandlerRun.unit_run',
         'HandlerSearch.describe',
         'HandlerSearch.inactive_objects',
         'HandlerSearch.keyword_documentation',
@@ -566,11 +569,9 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerTest.atc_findings',
         'HandlerTest.atc_result',
         'HandlerTest.atc_results',
-        'HandlerTest.atc_run',
         'HandlerTest.atc_status',
         'HandlerTest.syntax',
         'HandlerTest.unit_result',
-        'HandlerTest.unit_run',
         'HandlerTest.unit_status',
         'HandlerTransport.add_object',
         'HandlerTransport.create_request',
@@ -751,10 +752,6 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerFeed.list',
         'HandlerFeed.view',
         'HandlerGetData',
-        'HandlerProfile.list',
-        'HandlerProfile.run',
-        'HandlerProfile.schedule',
-        'HandlerProfile.view',
         'HandlerRead.ACCESS_CONTROL',
         'HandlerRead.APPLICATION_LOG',
         'HandlerRead.BEHAVIOR_DEFINITION',
@@ -795,6 +792,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerRead.PROGRAM',
         'HandlerRead.PROGRAM_TEXT_ELEMENTS',
         'HandlerRead.PROGRAM_VARIANT',
+        'HandlerRead.RUNTIME_PROFILE',
         'HandlerRead.SERVICE_BINDING',
         'HandlerRead.SERVICE_DEFINITION',
         'HandlerRead.STRUCTURE',
@@ -804,6 +802,8 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerRead.TRANSFORMATION',
         'HandlerRead.TRANSPORT',
         'HandlerRead.TYPE_GROUP',
+        'HandlerRun.run',
+        'HandlerRun.schedule',
         'HandlerSearch.describe',
         'HandlerSearch.keyword_documentation',
         'HandlerSearch.package_tree',

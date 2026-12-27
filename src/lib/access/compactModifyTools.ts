@@ -10,8 +10,7 @@ import { ACTION_FACTS } from '../compact/actionFacts';
 export const COMPACT_MODIFY_TOOL_NAMES: readonly string[] = [
   'HandlerWrite',
   'HandlerTransport',
-  'HandlerTest',
-  'HandlerProfile',
+  'HandlerRun',
 ];
 
 /**

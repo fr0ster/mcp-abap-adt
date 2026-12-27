@@ -151,16 +151,22 @@ function fullRunRow(source: PromptSource, type: RunType): RunRow | undefined {
   };
 }
 
-/** The compact run's actions, in the order its steps call them. */
-const COMPACT_RUN_ACTIONS = ['unit_run', 'unit_status', 'unit_result'] as const;
+/** The compact reads of a run, in the order its steps call them (HandlerTest's). */
+const COMPACT_RESULT_ACTIONS = ['unit_status', 'unit_result'] as const;
+
+/** Compact's run (HandlerRun's `unit_run`) and its reads (HandlerTest's). */
+type CompactRunTools = {
+  readonly run: ListedPromptTool;
+  readonly test: ListedPromptTool;
+};
 
 /** The compact row of `type`: run, one long-polled status read, the result when it is FINISHED. */
-function compactRunRow(test: ListedPromptTool, type: RunType): RunRow {
+function compactRunRow({ run, test }: CompactRunTools, type: RunType): RunRow {
   return {
     type,
     steps: (name, includeSubpackages) => [
       toolStep(
-        test,
+        run,
         [
           ['action', userValue('unit_run')],
           ...targetArguments(type, name, includeSubpackages),
@@ -191,12 +197,19 @@ function compactRunRow(test: ListedPromptTool, type: RunType): RunRow {
   };
 }
 
-/** Compact's `HandlerTest`, when it is listed with the run's three actions. */
-function compactRunTool(source: PromptSource): ListedPromptTool | undefined {
+/**
+ * Compact's `HandlerRun` and `HandlerTest`, when the one is listed with
+ * `unit_run` and the other with the run's two reads.
+ */
+function compactRunTool(source: PromptSource): CompactRunTools | undefined {
+  const run = source.tools.get('HandlerRun');
   const test = source.tools.get('HandlerTest');
-  const served = test === undefined ? [] : (membersOn(test, source.kind) ?? []);
-  return COMPACT_RUN_ACTIONS.every((action) => served.includes(action))
-    ? test
+  if (run === undefined || test === undefined) return undefined;
+  const runs = membersOn(run, source.kind) ?? [];
+  const reads = membersOn(test, source.kind) ?? [];
+  return runs.includes('unit_run') &&
+    COMPACT_RESULT_ACTIONS.every((action) => reads.includes(action))
+    ? { run, test }
     : undefined;
 }
 

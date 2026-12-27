@@ -144,7 +144,7 @@ function half(
     defineTool(
       {
         // No tool with a contract of its own (HandlerTest, HandlerWrite and
-        // HandlerProfile are built from theirs, 26.6.0): joined field by field.
+        // HandlerRun are built from theirs, 26.6.0): joined field by field.
         name: more.name ?? 'HandlerHalves',
         description: `the ${answer} half`,
         inputSchema: z.object({

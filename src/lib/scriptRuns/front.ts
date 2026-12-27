@@ -6,6 +6,7 @@
  * order, then in the session's turn the strategy's `admit` and the abort
  * check — before the path's own execution.
  */
+import { readsByAction } from '../access/compactReadOnlyTools';
 import type { HandlerEntry } from '../handlers/interfaces';
 import { isJsonObject, type JsonValue, jsonOf } from '../json';
 import { readSafely } from '../readSafely';
@@ -312,7 +313,9 @@ export async function libraryDispatch<P extends SessionPlace>(
               {
                 name,
                 args,
-                readOnly: mapped.readOnly,
+                // A group's read action is a read, its tool's other
+                // actions beside it (`readsByAction`).
+                readOnly: mapped.readOnly || readsByAction(name, args),
                 caller: scripted.caller,
               },
               { signal },

@@ -110,8 +110,6 @@ export const ACTION_FACTS: ReadonlyMap<
           'unit_result',
           'cds_status',
           'cds_result',
-          // Tagged [read-only] today: an ATC run changes no object.
-          'atc_run',
           'atc_status',
           'atc_findings',
           'atc_results',
@@ -119,13 +117,13 @@ export const ACTION_FACTS: ReadonlyMap<
         ],
         READ,
       ),
-      // Runs code: a run is no read, even where the set is `ro`.
-      all(['unit_run'], WRITE),
     ),
   ],
   [
-    'HandlerProfile',
-    group(all(['list', 'view'], READ), all(['run', 'schedule'], WRITE)),
+    // Every run (the run split, 2026-12-27): a run is no read, even where
+    // the set is `ro`, so the tool carries no read-only hint.
+    'HandlerRun',
+    group(all(['run', 'schedule', 'unit_run', 'atc_run'], WRITE)),
   ],
   ['HandlerFeed', group(all(['list', 'view'], READ))],
   [

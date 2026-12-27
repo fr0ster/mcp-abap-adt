@@ -6,7 +6,7 @@
  *
  * The list is exactly the code-running tools whose run may write and run
  * long: `RuntimeRunClass`, `RuntimeRunProgram` and compact's
- * `HandlerProfile` run, and on premise abapGit's link, pull and push
+ * `HandlerRun` run, and on premise abapGit's link, pull and push
  * (`LinkAbapGitRepo`, `PullAbapGitRepo`, `PushAbapGitRepo`, compact's
  * `HandlerAbapGit`) — `background` without a default. The listed long
  * tools (`longTools.ts`) declare their own `background`, defaulting to
@@ -32,7 +32,7 @@ export const BACKGROUND_TOOLS: Readonly<
     get: 'GetBackgroundRun',
     discard: 'DiscardBackgroundRun',
   },
-  HandlerProfile: { get: 'HandlerScript', discard: 'HandlerScript' },
+  HandlerRun: { get: 'HandlerScript', discard: 'HandlerScript' },
   // On premise, SAP's link, pull and push are synchronous imports and
   // commits (spec §4.6): their on-premise schemas alone declare it.
   LinkAbapGitRepo: { get: 'GetBackgroundRun', discard: 'DiscardBackgroundRun' },
@@ -46,7 +46,7 @@ export const BACKGROUND_TOOLS: Readonly<
  * actions: the group's other actions take none.
  */
 const BACKGROUND_ACTIONS: ReadonlyMap<string, readonly string[]> = new Map([
-  ['HandlerProfile', ['run']],
+  ['HandlerRun', ['run']],
   ['HandlerAbapGit', ['link', 'pull', 'push']],
 ]);
 
@@ -65,7 +65,7 @@ export function isBackgroundTool(name: string, action?: string): boolean {
 /**
  * Whether a call of `tool` with `args` is a run tool's call, whose
  * `background` starts a code run. A group that serves a listed long read
- * beside its run (HandlerProfile: `view` and `run`) decides by the call's
+ * beside its run decides by the call's
  * `action`: its run actions are a run tool's, its other actions are not —
  * the long read goes the listed tool's way, the rest takes no background.
  * Every other tool by its name (`isBackgroundTool`).
@@ -301,8 +301,8 @@ const ABAPGIT_ACTION_OBJECTS: Readonly<
 /**
  * What a run tool's call runs, upper case, chosen by `tool` (and its
  * `action`): for an abapGit link its `package_name`, for a pull or a push
- * its `repository_key` — never whichever is present; otherwise its class or
- * program. `''` when none is named.
+ * its `repository_key` — never whichever is present; for HandlerRun its
+ * `object_name`; otherwise its class or program. `''` when none is named.
  */
 export function backgroundObjectOf(tool: string, args: ToolArgs): string {
   const action = args.action;
@@ -318,10 +318,12 @@ export function backgroundObjectOf(tool: string, args: ToolArgs): string {
   const pick =
     abapGit !== undefined
       ? args[abapGit]
-      : targetType === 'PROGRAM'
-        ? programName
-        : targetType === 'CLASS'
-          ? className
-          : (className ?? programName);
+      : tool === 'HandlerRun'
+        ? args.object_name
+        : targetType === 'PROGRAM'
+          ? programName
+          : targetType === 'CLASS'
+            ? className
+            : (className ?? programName);
   return typeof pick === 'string' ? pick.trim().toUpperCase() : '';
 }

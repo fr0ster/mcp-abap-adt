@@ -98,17 +98,17 @@ const CASES: readonly Case[] = [
   [
     'HandlerRead',
     { object_type: 'CLASS' },
-    'HandlerRead: GetClass: class_name is required at object_name',
+    'HandlerRead: object_name is required for CLASS at object_name',
   ],
   [
     'HandlerRead',
     { object_type: 'FUNCTION_MODULE' },
-    'FUNCTION_MODULE is named GROUP|MODULE, with parent_name, or alone: the module is required, and a group given is not blank',
+    'object_name is required for FUNCTION_MODULE',
   ],
   [
     'HandlerRead',
     { object_type: 'PACKAGE', part: 'metadata' },
-    'HandlerRead: GetPackage: package_name is required at object_name',
+    'object_name is required for PACKAGE',
   ],
   [
     'HandlerRead',
@@ -118,14 +118,14 @@ const CASES: readonly Case[] = [
   [
     'HandlerRead',
     { object_type: 'INCLUDE', part: 'main_programs' },
-    'HandlerRead: GetMainPrograms: Include name is required at object_name',
+    'object_name is required for INCLUDE',
   ],
   // A blank value is refused as a missing one, and a type outside the
   // variant's list as the handler refused it (Codex, 24.0.0 re-review).
   [
     'HandlerRead',
     { object_type: 'CLASS', object_name: '' },
-    'HandlerRead: GetClass: class_name is required at object_name',
+    'HandlerRead: object_name is required for CLASS at object_name',
   ],
   [
     'GetObjectInfo',

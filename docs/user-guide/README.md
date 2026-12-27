@@ -141,7 +141,7 @@ in `HandlerSearch` can run in the background. See
 
 ## Background runs of a class or a program
 
-A run of ABAP code (`RuntimeRunClass`, `RuntimeRunProgram`; compact `HandlerProfile` `run`, plain or
+A run of ABAP code (`RuntimeRunClass`, `RuntimeRunProgram`; compact `HandlerRun` `run`, plain or
 under a scheduled profiler trace) may write and may run long, and it cannot be cut: a running request dies with
 its connection, and its write is lost. With **`background: true`** the call answers at once with
 a `run_handle`; the run goes on in an ABAP session of its own until SAP answers, then that session

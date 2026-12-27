@@ -125,12 +125,10 @@ export const SEARCH_ACTIONS: Readonly<Record<string, string>> = {
 /** `HandlerTest`'s actions and what each does. */
 export const TEST_ACTIONS: Readonly<Record<string, string>> = {
   syntax: 'check',
-  unit_run: 'test',
   unit_status: 'test',
   unit_result: 'test',
   cds_status: 'test',
   cds_result: 'test',
-  atc_run: 'check',
   atc_status: 'check',
   atc_findings: 'check',
   atc_results: 'check',
@@ -198,6 +196,8 @@ export function actionsOf(name: string): string[] {
   ) {
     return ['debug'];
   }
+  // Compact's runs: code, a scheduled trace, ABAP Unit and ATC.
+  if (tool === 'Run') return ['run', 'trace', 'test', 'check'];
   if (tool.includes('Profile')) {
     return tool === 'ProfileRun' ? ['run', 'trace'] : ['trace'];
   }

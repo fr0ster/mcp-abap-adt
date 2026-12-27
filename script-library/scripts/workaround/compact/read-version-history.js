@@ -34,7 +34,7 @@
  * }
  * @purpose Reads the version history of objects the version tools leave out, and one version's code or definition when asked.
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @rfc [SVRS_GET_VERSION_REPS_40]
@@ -1000,7 +1000,7 @@ try {
   await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
   lockHandle = undefined;
   await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
-  const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
+  const ran = await call('HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className });
   read = readOutput(ran.output ?? '');
 } catch (error) {
   failure = error;

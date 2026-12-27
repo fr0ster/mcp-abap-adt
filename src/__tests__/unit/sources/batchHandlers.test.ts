@@ -107,7 +107,6 @@ const LONG_BY_REQUESTS: Readonly<
   RuntimeGetProfilerTraceData: 'independent',
   RuntimeAnalyzeProfilerTrace: 'independent',
   HandlerGetData: 'independent',
-  HandlerProfile: 'independent',
   HandlerRead: 'by-arguments',
   // Its actions' entries are each listed under when (26.6.0).
   HandlerTest: 'by-arguments',
@@ -170,10 +169,10 @@ function namesTool(source: string, tool: string, fn: string): boolean {
   // HandlerSearch's definition is named by its constant.
   if (tool === HANDLER_SEARCH && source.includes('name: HANDLER_SEARCH,'))
     return true;
-  // HandlerTest's run half defines it through its contract's builder.
+  // HandlerRun is defined through its contract's builder.
   if (
-    tool === 'HandlerTest' &&
-    source.includes('export const TOOL_DEFINITION = handlerTestToolDefinition(')
+    tool === 'HandlerRun' &&
+    source.includes('export const TOOL_DEFINITION = handlerRunToolDefinition(')
   ) {
     return true;
   }

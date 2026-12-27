@@ -50,6 +50,7 @@ import {
   type SharedFieldName,
   sharedJsonTypeOf,
   sharedValuesOf,
+  versionWords,
   withFacts,
 } from '../../../lib/compact/sharedFields';
 import { levelWords } from '../../../lib/strategies/detail';
@@ -552,10 +553,13 @@ function sharedFaults(
   const offered = LEVEL_ORDER.filter((level) =>
     stringsOf(memberOf(property, 'enum')).includes(level),
   );
+  // A version says the words of the values it takes (§12.4).
   const ending =
     name === 'detail' && offered.length > 0
       ? levelWords(offered)
-      : sharedEnding(name);
+      : name === 'version'
+        ? versionWords(stringsOf(memberOf(property, 'enum')))
+        : sharedEnding(name);
   const injected =
     name === 'state_handle' && text === COMPACT_STATE_HANDLE_WORDS;
   if (ending !== undefined && !injected && !text.endsWith(ending)) {

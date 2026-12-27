@@ -762,9 +762,12 @@ describe('BatchEnd', () => {
       getHandlers: () => [
         {
           toolDefinition: {
-            name: 'HandlerProfile',
-            description: 'HandlerProfile',
-            inputSchema: z.object({ program_name: z.string().optional() }),
+            name: 'HandlerRun',
+            description: 'HandlerRun',
+            inputSchema: z.object({
+              action: z.string().optional(),
+              program_name: z.string().optional(),
+            }),
           },
           // Two parameters: the server hands `(context, args)` by the arity.
           call: async (context: HandlerContext, _args: unknown) => {
@@ -786,7 +789,7 @@ describe('BatchEnd', () => {
     });
     s.begin();
     assert.deepStrictEqual(
-      await s.call('HandlerProfile', { program_name: 'PROG_A' }),
+      await s.call('HandlerRun', { action: 'run', program_name: 'PROG_A' }),
       {
         content: [],
       },
@@ -842,7 +845,7 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerProfile', async (context) => {
+        own('HandlerRun', async (context) => {
           await context.connection.makeAdtRequest(READ);
           after = true;
           return built('built when read');
@@ -851,7 +854,7 @@ describe('BatchEnd splits, the read answers', () => {
     });
     s.begin();
     assert.deepStrictEqual(
-      await s.call('HandlerProfile', { program_name: 'PROG_A' }),
+      await s.call('HandlerRun', { action: 'run', program_name: 'PROG_A' }),
       {
         content: [],
       },
@@ -913,7 +916,7 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerProfile', async (context) => {
+        own('HandlerRun', async (context) => {
           await context.connection.makeAdtRequest(READ);
           runs += 1;
           return built(`run ${runs}`);
@@ -921,7 +924,7 @@ describe('BatchEnd splits, the read answers', () => {
       ],
     });
     s.begin();
-    await s.call('HandlerProfile', { program_name: 'PROG_A' });
+    await s.call('HandlerRun', { action: 'run', program_name: 'PROG_A' });
     await s.end();
     const twice = await s.answers([1, 1]);
     const again = await s.answers([1]);
@@ -938,7 +941,7 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerProfile', async (context) => {
+        own('HandlerRun', async (context) => {
           await context.connection.makeAdtRequest(READ);
           await context.connection.makeAdtRequest({
             ...READ,
@@ -949,7 +952,7 @@ describe('BatchEnd splits, the read answers', () => {
       ],
     });
     s.begin();
-    await s.call('HandlerProfile', { program_name: 'PROG_A' });
+    await s.call('HandlerRun', { action: 'run', program_name: 'PROG_A' });
     assert.deepStrictEqual((await s.end()).summary, {
       recorded: 1,
       sent: 1,
@@ -979,7 +982,7 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerProfile', async (context) => {
+        own('HandlerRun', async (context) => {
           try {
             await context.connection.makeAdtRequest(READ);
             return built('read');
@@ -990,7 +993,7 @@ describe('BatchEnd splits, the read answers', () => {
       ],
     });
     s.begin();
-    await s.call('HandlerProfile', { program_name: 'PROG_A' });
+    await s.call('HandlerRun', { action: 'run', program_name: 'PROG_A' });
     await s.end();
     for (let turn = 0; turn < 20; turn += 1) {
       await new Promise((r) => setImmediate(r));
@@ -1177,14 +1180,14 @@ describe('BatchEnd: more parts than requests', () => {
       envelope: async (parts) =>
         envelopeResponse([...parts, ...parts].map(sap)),
       groups: [
-        own('HandlerProfile', async (context) => {
+        own('HandlerRun', async (context) => {
           await context.connection.makeAdtRequest(READ);
           return built('a');
         }),
       ],
     });
     s.begin();
-    await s.call('HandlerProfile', { program_name: 'PROG_A' });
+    await s.call('HandlerRun', { action: 'run', program_name: 'PROG_A' });
     const { answer, summary } = await s.end();
     assert.equal(answer.isError, true);
     assert.deepStrictEqual(summary, {
@@ -1211,7 +1214,7 @@ describe('a resumed handler reaching the connection after its part', () => {
           tools: [],
           part: sap,
           groups: [
-            own('HandlerProfile', async (context) => {
+            own('HandlerRun', async (context) => {
               await context.connection.makeAdtRequest(READ);
               await context.connection[member]();
               return built('never');
@@ -1219,7 +1222,8 @@ describe('a resumed handler reaching the connection after its part', () => {
           ],
         });
         s.begin();
-        await s.call('HandlerProfile', {
+        await s.call('HandlerRun', {
+          action: 'run',
           program_name: 'PROG_A',
         });
         await s.end();

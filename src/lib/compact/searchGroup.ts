@@ -21,9 +21,9 @@ import * as z from 'zod';
 import { type ProjectionVariant, TYPE_NAMES } from '../adtProjections';
 import { notATableType, tableTypeOf } from '../adtTypeCode';
 import {
+  codedPairsPurpose,
   type DescriptionParts,
   longRunning,
-  pairsPurpose,
   searchSourceCost,
   toolDescription,
 } from '../description/index';
@@ -678,6 +678,10 @@ function compactPath(
   }
 }
 
+/** The refusal of a where-used name joined to its holder (SC2). */
+const HELD_NAME_WORDS =
+  'object_name names the object alone; its holder goes in parent_name';
+
 /** The group's own rules of one action, beyond its full tool's (SC9, the old names' meaning). */
 function ownRules(
   variant: ProjectionVariant | undefined,
@@ -688,6 +692,19 @@ function ownRules(
   const refuse = (message: string, path: PropertyKey[]) =>
     ctx.addIssue({ code: 'custom', message, path });
   const items = itemsOf(args.objects) ?? [];
+  if (action === 'where_used') {
+    // One name: the object alone; its holder goes in parent_name (SC2).
+    const joined = (name: unknown) =>
+      typeof name === 'string' && name.includes('|');
+    if (joined(args.object_name)) {
+      refuse(HELD_NAME_WORDS, ['object_name']);
+    }
+    items.forEach((item, index) => {
+      if (joined(item.object_name)) {
+        refuse(HELD_NAME_WORDS, ['objects', index, 'object_name']);
+      }
+    });
+  }
   if (action === 'describe' || action === 'object_list') {
     items.forEach((item, index) => {
       for (const name of ['parent_type', 'parent_name'] as const) {
@@ -769,10 +786,22 @@ function searchTargetRule(variant: ProjectionVariant | undefined) {
     const parsed = schema.safeParse(searchTargetArgs(action, args));
     if (parsed.success) return;
     for (const issue of parsed.error.issues) {
+      const path = compactPath(action, issue.path);
+      const [field] = path;
+      // An issue on a field the call left out (or blank) is the action
+      // requiring it: §12.3's form, not the full tool's words.
+      const given = typeof field === 'string' ? args[field] : undefined;
+      const absent =
+        path.length === 1 &&
+        typeof field === 'string' &&
+        (given === undefined ||
+          (typeof given === 'string' && given.trim() === ''));
       ctx.addIssue({
         code: 'custom',
-        message: `${definition.name}: ${issue.message}`,
-        path: compactPath(action, issue.path),
+        message: absent
+          ? `${field} is required for ${action}`
+          : `${definition.name}: ${issue.message}`,
+        path,
       });
     }
   };
@@ -799,7 +828,7 @@ export function handlerSearchParts(
 ): DescriptionParts {
   return {
     tag: 'read-only',
-    purpose: pairsPurpose(actions.map((action) => SEARCH_PAIRS[action])),
+    purpose: codedPairsPurpose(actions.map((action) => SEARCH_PAIRS[action])),
     notes: [
       ...(actions.some(isLong) ? [longRunning] : []),
       ...(actions.includes('search_source') ? [searchSourceCost] : []),

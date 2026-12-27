@@ -213,7 +213,7 @@ const COMPACT: ReadonlyArray<readonly [string, readonly string[]]> = [
       'target_number',
     ],
   ],
-  ['HandlerTest', ['target.name']],
+  ['HandlerRun', ['target.name']],
 ];
 
 const argumentsOf = (checked: CheckedArguments): string[] =>
@@ -348,6 +348,7 @@ describe('the checked SQL queries (#443)', () => {
       packageObject: undefined,
       activation: undefined,
       transportEntries: undefined,
+      readActions: [],
     };
     assert.deepEqual(
       accessCallOf('HandlerGetData', checked, {
@@ -443,6 +444,7 @@ describe('accessCallOf', () => {
     packageObject: undefined,
     activation: undefined,
     transportEntries: undefined,
+    readActions: [],
   };
   const lock: CheckedArguments = {
     packages: ['super_package'],
@@ -456,6 +458,7 @@ describe('accessCallOf', () => {
     packageObject: 'object_name',
     activation: undefined,
     transportEntries: undefined,
+    readActions: [],
   };
 
   it('names a package lock by its object_name, and its super_package nowhere', () => {
@@ -538,6 +541,7 @@ describe('accessCallOf on a run target', () => {
     packageObject: undefined,
     activation: undefined,
     transportEntries: undefined,
+    readActions: [],
   };
 
   it('names a package target as target.name, trimmed and upper-cased', () => {
@@ -555,6 +559,43 @@ describe('accessCallOf on a run target', () => {
         target: { kind: 'object', name: 'YCL_X', type: 'CLAS/OC' },
       }),
       undefined,
+    );
+  });
+});
+
+// HandlerWrite's reads send no change: their package and request
+// arguments are not checked, as the read-only tools' were before the
+// regroup (wave-2 review I4); its writes keep their checks.
+describe('a read action of a tool that also writes', () => {
+  const write = entriesOf(compactToolSet).get('HandlerWrite');
+  assert.ok(write !== undefined);
+  const checked = checkedArgumentsOf(write.toolDefinition, readOnlyToolNames());
+  assert.ok(checked !== undefined);
+
+  it('validate and delete_check name no package or request', () => {
+    for (const args of [
+      {
+        action: 'validate',
+        object_type: 'CLASS',
+        object_name: 'ZCL_A',
+        package_name: 'ZPKG',
+      },
+      { action: 'delete_check', object_type: 'PACKAGE', object_name: 'ZPKG' },
+    ]) {
+      assert.equal(accessCallOf('HandlerWrite', checked, args), undefined);
+    }
+  });
+
+  it('create names its package and request as before', () => {
+    assert.deepEqual(
+      accessCallOf('HandlerWrite', checked, {
+        action: 'create',
+        object_type: 'CLASS',
+        object_name: 'ZCL_A',
+        package_name: 'ZPKG',
+        transport_request: 'A4HK900001',
+      })?.packages,
+      [{ argument: 'package_name', value: 'ZPKG' }],
     );
   });
 });
@@ -601,10 +642,8 @@ describe('readOnlyToolNames', () => {
         'RunFunctionModuleUnitTest',
         'RunProgramUnitTest',
         'RunUnitTest',
-        'HandlerTest',
-        // HandlerProfile's list and view are in the ro set, its run and
-        // schedule beside them: it runs code.
-        'HandlerProfile',
+        // HandlerRun runs code; the ro set serves it beside the reads.
+        'HandlerRun',
         // HandlerWrite's reads are in the ro set, its writes beside them: it writes.
         'HandlerWrite',
         'LogoffLeftoverSession',

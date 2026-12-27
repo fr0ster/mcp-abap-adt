@@ -88,7 +88,7 @@ const tool = (name: string, property: string, handler: Handler) =>
 const group = {
   getName: () => 'close-during-end',
   getHandlers: () => [
-    tool('HandlerProfile', 'program_name', async (context, _args) => {
+    tool('HandlerRun', 'program_name', async (context, _args) => {
       await context.connection.makeAdtRequest({
         url: '/sap/bc/adt/programs/programs/prog_a/source/main',
         method: 'GET',
@@ -137,8 +137,8 @@ const ledger = new HandlerLedger();
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
 
   await client.callTool({
-    name: 'HandlerProfile',
-    arguments: { program_name: 'PROG_A' },
+    name: 'HandlerRun',
+    arguments: { action: 'run', program_name: 'PROG_A' },
   });
   await client.callTool({
     name: 'HandlerWrite',

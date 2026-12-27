@@ -91,6 +91,10 @@ export const READ_PARTS = [
   'versions',
   'version_source',
   'version_diff',
+  'traces',
+  'hitlist',
+  'statements',
+  'db_accesses',
   'object_structure',
 ] as const;
 
@@ -119,6 +123,24 @@ export const HISTORY_PARTS = [
   'version_diff',
 ] as const satisfies readonly ReadPart[];
 
+/** The views of a profiler trace, each a part of a RUNTIME_PROFILE named by its id or URI. */
+export const TRACE_VIEWS = [
+  'hitlist',
+  'statements',
+  'db_accesses',
+] as const satisfies readonly ReadPart[];
+
+/** The parts of a RUNTIME_PROFILE (T20b): the traces recorded, and each view of one. */
+export const TRACE_PARTS = [
+  'traces',
+  ...TRACE_VIEWS,
+] as const satisfies readonly ReadPart[];
+
+/** Whether `part` is one of {@link TRACE_PARTS}. */
+export function isTracePart(part: string): boolean {
+  return TRACE_PARTS.some((each) => each === part);
+}
+
 /**
  * The read types §8 drops from HandlerRead: the run results (HandlerTest's)
  * and a class's local includes (CLASS + `include`, D5). They stay compact
@@ -133,11 +155,15 @@ const DROPPED_READ_TYPES: readonly CompactObjectType[] = [
   'LOCAL_MACROS',
 ];
 
-/** The types HandlerRead gains (SC15, C4): a transaction code, and the two history-only kinds. */
+/**
+ * The types HandlerRead gains (SC15, C4; T20b): a transaction code, the two
+ * history-only kinds, and the profiler traces (a trace read as an object).
+ */
 const GAINED_READ_TYPES = [
   'TRANSACTION',
   'TRANSFORMATION',
   'ACCESS_CONTROL',
+  'RUNTIME_PROFILE',
 ] as const satisfies readonly CompactObjectType[];
 
 /** A type HandlerRead reads. */
@@ -225,6 +251,8 @@ export function servesRead(
 ): boolean {
   const member = asReadType(type);
   if (member === undefined) return false;
+  // A trace answers its parts alone, and no other type answers them.
+  if (member === 'RUNTIME_PROFILE') return isTracePart(part);
   const read = isRead(variant, member);
   switch (part) {
     case 'source':
@@ -302,6 +330,7 @@ export interface Takes {
 const STATE_PARTS: readonly ReadPart[] = READ_TYPE_PARTS.filter(
   (part) =>
     !HISTORY_PARTS.some((history) => history === part) &&
+    !isTracePart(part) &&
     part !== 'enhancements' &&
     part !== 'action_log',
 );
@@ -361,8 +390,15 @@ const TAKES = {
   element_name: { parts: ['outline'] },
   element_parent: { parts: ['outline'] },
   source_of: { parts: ['outline'] },
-  limit: { parts: ['outline'] },
-  offset: { parts: ['outline'] },
+  limit: { parts: ['outline', ...TRACE_VIEWS] },
+  offset: { parts: ['outline', ...TRACE_VIEWS] },
+  mode: { parts: TRACE_VIEWS },
+  top: { parts: TRACE_VIEWS },
+  with_system_events: { parts: TRACE_VIEWS },
+  entry_id: { parts: TRACE_VIEWS },
+  with_details: { parts: TRACE_VIEWS },
+  auto_drill_down_threshold: { parts: TRACE_VIEWS },
+  entry_name: { parts: TRACE_VIEWS },
   targets: { parts: ['elements'] },
   read: { parts: ['elements'] },
   unit_name: { parts: ['elements'] },
@@ -514,6 +550,7 @@ export function readFieldsFor(left: ReadLeft) {
   const detail = sharedEnum('detail');
   const limit = sharedCount('limit');
   const offset = sharedCount('offset');
+  const top = sharedCount('top');
   const programInclude = sharedString('program_include');
   const objects = sharedObjects(
     {
@@ -625,10 +662,47 @@ export function readFieldsFor(left: ReadLeft) {
       .describe(`${prefix('source_of')}${T.source_of}`),
     limit: limit.schema
       .optional()
-      .describe(sharedWords(limit, `${prefix('limit')}${T.limit_outline}`)),
+      .describe(
+        sharedWords(
+          limit,
+          `${prefix('limit')}${pagedWords(open, T.limit_outline, T.limit_trace)}`,
+        ),
+      ),
     offset: offset.schema
       .optional()
-      .describe(sharedWords(offset, `${prefix('offset')}${T.offset_outline}`)),
+      .describe(
+        sharedWords(
+          offset,
+          `${prefix('offset')}${pagedWords(open, T.offset_outline, T.offset_trace)}`,
+        ),
+      ),
+    mode: z
+      .enum(['raw', 'analyze'])
+      .optional()
+      .describe(`${prefix('mode')}${T.mode}`),
+    top: top.schema.optional().describe(sharedWords(top, prefix('top').trim())),
+    with_system_events: z
+      .boolean()
+      .optional()
+      .describe(`${prefix('with_system_events')}${T.with_system_events}`),
+    entry_id: z
+      .number()
+      .optional()
+      .describe(`${prefix('entry_id')}${T.entry_id}`),
+    with_details: z
+      .boolean()
+      .optional()
+      .describe(`${prefix('with_details')}${T.with_details}`),
+    auto_drill_down_threshold: z
+      .number()
+      .optional()
+      .describe(
+        `${prefix('auto_drill_down_threshold')}${T.auto_drill_down_threshold}`,
+      ),
+    entry_name: z
+      .string()
+      .optional()
+      .describe(`${prefix('entry_name')}${T.entry_name}`),
     targets: z
       .array(targetField(P))
       .min(1)
@@ -719,6 +793,21 @@ export function handlerReadSchemaFor(left: ReadLeft): z.ZodObject {
   return z.object(shape);
 }
 
+/**
+ * The words of a paging field with `open`: the outline's index view, a
+ * trace view's raw items, or both, each only where its part is open.
+ */
+function pagedWords(
+  open: readonly ReadPart[],
+  outline: string,
+  trace: string,
+): string {
+  const outlined = open.includes('outline');
+  const traced = TRACE_VIEWS.some((view) => open.includes(view));
+  if (outlined && traced) return `${outline} ${trace}`;
+  return traced ? trace : outline;
+}
+
 /** `words` where `cond`, else nothing. */
 function when(cond: boolean, words: string): string {
   return cond ? words : '';
@@ -738,7 +827,8 @@ export function handlerReadDescriptionParts(left: ReadLeft) {
       part !== 'object_structure' &&
       part !== 'outline' &&
       part !== 'elements' &&
-      !HISTORY_PARTS.some((history) => history === part),
+      !HISTORY_PARTS.some((history) => history === part) &&
+      !isTracePart(part),
   );
   return {
     tag: 'read-only' as const,
@@ -754,6 +844,10 @@ export function handlerReadDescriptionParts(left: ReadLeft) {
         : []),
       ...(has('object_structure')
         ? [ROUTED_PURPOSE_TEXTS.HandlerGetStructure]
+        : []),
+      ...(has('traces') ? [ROUTED_PURPOSE_TEXTS.HandlerReadTraces] : []),
+      ...(TRACE_VIEWS.some(has)
+        ? [ROUTED_PURPOSE_TEXTS.HandlerReadTraceView]
         : []),
     ]),
     notes: [longRunning],
@@ -798,7 +892,8 @@ export function handlerReadDefinitionFor(left: ReadLeft) {
         open === type &&
         part !== 'outline' &&
         part !== 'elements' &&
-        !HISTORY_PARTS.some((history) => history === part),
+        !HISTORY_PARTS.some((history) => history === part) &&
+        !isTracePart(part),
     ),
   );
   const partial = COMPACT_PARTIAL_TYPES.filter((type) =>
@@ -807,8 +902,10 @@ export function handlerReadDefinitionFor(left: ReadLeft) {
         open === type && (part === 'outline' || part === 'elements'),
     ),
   );
-  const history = pairs.some(([, part]) =>
-    HISTORY_PARTS.some((each) => each === part),
+  // A trace's answers have no structured form, as a history part's.
+  const history = pairs.some(
+    ([, part]) =>
+      HISTORY_PARTS.some((each) => each === part) || isTracePart(part),
   );
   const open = openPartsOf(left);
   return {
@@ -830,10 +927,12 @@ export function handlerReadDefinitionFor(left: ReadLeft) {
 
 /**
  * The part a read of `type` takes when the call names none: the object
- * itself — its source, or its metadata where it has no source — and, for a
- * kind read through its history alone, its versions.
+ * itself — its source, or its metadata where it has no source — for a
+ * kind read through its history alone, its versions, and for a trace the
+ * traces recorded.
  */
 export function readDefaultPart(type: string): ReadPart {
+  if (type === 'RUNTIME_PROFILE') return 'traces';
   return type === 'TRANSFORMATION' || type === 'ACCESS_CONTROL'
     ? 'versions'
     : defaultReadPart(asReadType(type));

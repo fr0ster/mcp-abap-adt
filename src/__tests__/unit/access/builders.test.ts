@@ -21,11 +21,6 @@ import { TOOL_DEFINITION as batch } from '../../../lib/compact/batch/handleHandl
 import { handlerGetDataDefinition } from '../../../lib/compact/compactSchemas';
 import { TOOL_DEFINITION as debug } from '../../../lib/compact/debug/handleHandlerDebug';
 import {
-  HANDLER_PROFILE,
-  handlerProfileDefinition,
-  PROFILE_ACTIONS,
-} from '../../../lib/compact/profileGroup';
-import {
   handlerScriptDefinition,
   SCRIPT_ACTIONS,
 } from '../../../lib/compact/scriptRuns/handleHandlerScript';
@@ -69,19 +64,17 @@ const REGISTERED: ReadonlyMap<string, ToolDefinition> = new Map(
     handlerSessionTool(SESSION_ACTIONS),
     abapGit,
     handlerScriptDefinition(SCRIPT_ACTIONS),
-    // Both halves joined: every action.
-    { name: HANDLER_PROFILE, ...handlerProfileDefinition(PROFILE_ACTIONS) },
     handlerTestToolDefinition(TEST_ACTIONS),
   ].map((definition) => [definition.name, definition]),
 );
 
 /**
- * The argument a narrowing's `value` is of: HandlerProfile's values are
- * its run's targets and its other actions.
+ * The argument a narrowing's `value` is of: HandlerRun's values are its
+ * run's targets and its other actions.
  */
 function dispatchOf(tool: string, value: string): string {
-  if (tool === 'HandlerProfile') {
-    return value === 'CLASS' || value === 'PROGRAM' ? 'target_type' : 'action';
+  if (tool === 'HandlerRun') {
+    return value === 'CLASS' || value === 'PROGRAM' ? 'object_type' : 'action';
   }
   if (
     tool === 'HandlerBatch' ||
@@ -160,7 +153,7 @@ const PROSE: ReadonlyArray<readonly [string, string]> = [
   ['file', 'each staged file'],
   ['file', 'each changed file'],
   ['file', 'its file name'],
-  // A profiler trace view's words (HandlerProfile).
+  // A profiler trace view's words (HandlerRead).
   ['list', 'a hit list item'],
   ['list', 'the trace list'],
 ];

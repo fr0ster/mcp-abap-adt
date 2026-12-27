@@ -12,7 +12,7 @@ import {
   fullReadLeft,
   handlerReadSchemaFor,
 } from '../../lib/compact/readGroup';
-import { BACKGROUND_NOT_FOR_RUN_WORDS } from '../../lib/longTools';
+import { backgroundNotForRunWords } from '../../lib/longTools';
 import { jsonAt, listedJson } from '../helpers/listedJson';
 
 /** The `background` words of HandlerRead's whole schema on `variant`. */
@@ -35,14 +35,14 @@ describe("HandlerRead's background names how its reads take it", () => {
     });
   }
 
-  it('the refusal of a background run read names the run modes', () => {
-    assert.ok(
-      BACKGROUND_NOT_FOR_RUN_WORDS.includes('UNIT_TEST / CDS_UNIT_TEST'),
+  it('the refusal of a background run read names the argument and its mode (§12.3)', () => {
+    assert.equal(
+      backgroundNotForRunWords('HandlerRead', { part: 'draft' }),
+      'background is not an argument of part draft',
     );
-    assert.ok(
-      BACKGROUND_NOT_FOR_RUN_WORDS.includes(
-        'activation_status / activation_results',
-      ),
+    assert.equal(
+      backgroundNotForRunWords('HandlerSearch', { action: 'type_info' }),
+      'background is not an argument of action type_info',
     );
   });
 });

@@ -37,7 +37,7 @@
  * }
  * @purpose Reads the code of class enhancements, every include of each, by enhancement or by the class they enhance.
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @calls HandlerSearch where_used
  * @calls WriteResource
@@ -571,7 +571,7 @@ try {
   await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
   lockHandle = undefined;
   await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
-  const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
+  const ran = await call('HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className });
   read = readOutput(ran.output ?? '');
   if (given !== undefined && read.includes.length === 0) {
     throw new Error(`${given}: no include of this class enhancement found (TRDIR has no ${given.padEnd(30, '=')}E)`);

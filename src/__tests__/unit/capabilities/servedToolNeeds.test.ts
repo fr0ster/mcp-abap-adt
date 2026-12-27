@@ -94,13 +94,13 @@ describe('the compact tools read their needs from the call', () => {
     );
   });
 
-  it('HandlerProfile run: the class run or the program run', () => {
+  it('HandlerRun run: the class run or the program run', () => {
     assert.deepEqual(
-      needsOf('HandlerProfile', { action: 'run', target_type: 'CLASS' }),
+      needsOf('HandlerRun', { action: 'run', object_type: 'CLASS' }),
       ['oo/classrun'],
     );
     assert.deepEqual(
-      needsOf('HandlerProfile', { action: 'run', target_type: 'PROGRAM' }),
+      needsOf('HandlerRun', { action: 'run', object_type: 'PROGRAM' }),
       ['programs/programrun'],
     );
   });

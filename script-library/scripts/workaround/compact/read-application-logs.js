@@ -38,7 +38,7 @@
  * }
  * @purpose Reads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @rfc [BAPI_APPLICATIONLOG_GETDETAIL]
@@ -331,7 +331,7 @@ async function inHelperClass(className, source, description, read) {
     await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
+    const ran = await call('HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
     failure = error;

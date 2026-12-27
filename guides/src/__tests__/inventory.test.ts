@@ -237,16 +237,16 @@ describe('a compact schema left with one value (`const`)', () => {
     assert.ok(text.includes("`HandlerSearch({ action: 'where_used',"), text);
   });
 
-  it('with HandlerProfile run CLASS denied: the report run stays, no class example', async () => {
-    const view = await compact({ denied: ['HandlerProfile.run.CLASS'] });
+  it('with HandlerRun run CLASS denied: the report run stays, no class example', async () => {
+    const view = await compact({ denied: ['HandlerRun.run.CLASS'] });
     const hint = textOf(view, 'tools/runtime-trace');
     assert.ok(
       hint.includes(
-        "`HandlerProfile({ action: 'run', target_type: 'PROGRAM', program_name: 'ZDEMO' })`",
+        "`HandlerRun({ action: 'run', object_type: 'PROGRAM', object_name: 'ZDEMO' })`",
       ),
       hint,
     );
-    assert.equal(hint.includes("target_type: 'CLASS'"), false, hint);
+    assert.equal(hint.includes("object_type: 'CLASS'"), false, hint);
   });
 });
 

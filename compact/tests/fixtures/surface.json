@@ -1,8 +1,8 @@
 [
   {
     "group": "compact",
-    "name": "HandlerProfile",
-    "inputs": "action*, trace_id_or_uri, view, mode, with_system_events, id, with_details, auto_drill_down_threshold, name, detail, top, limit, offset, background, target_type, class_name, program_name, profiler_id, description, all_procedural_units, all_misc_abap_statements, all_internal_table_events, all_dynpro_events, aggregate, explicit_on_off, with_rfc_tracing, all_system_kernel_events, sql_trace, all_db_events, max_size_for_trace_file, amdp_trace, max_time_for_tracing",
+    "name": "HandlerRun",
+    "inputs": "action*, profiler_id, description, all_procedural_units, all_misc_abap_statements, all_internal_table_events, all_dynpro_events, aggregate, explicit_on_off, with_rfc_tracing, all_system_kernel_events, sql_trace, all_db_events, max_size_for_trace_file, amdp_trace, max_time_for_tracing, tests, target, runner, title, context, scope, risk_level, duration, atc_objects, check_variant, max_findings, wait, object_type, object_name, background",
     "available_in": "cloud, onprem"
   },
   {
@@ -38,13 +38,7 @@
   {
     "group": "compact",
     "name": "HandlerTest",
-    "inputs": "action*, tests, target, runner, title, context, scope, risk_level, duration",
-    "available_in": "cloud, onprem"
-  },
-  {
-    "group": "compact",
-    "name": "HandlerTest",
-    "inputs": "action*, tests, target, runner, title, context, scope, risk_level, duration",
+    "inputs": "action*, source_code, with_long_polling, with_navigation_uris, format, worklist_id, created_by, central_only, age_min, age_max, display_id, object_type, object_name, parent_name, version, run_id, detail, background",
     "available_in": "cloud, onprem"
   },
   {

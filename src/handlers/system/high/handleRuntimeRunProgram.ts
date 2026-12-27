@@ -133,7 +133,7 @@ export async function handleRuntimeRunProgram(
 }
 
 /**
- * A program run in one request (compact `HandlerProfile` `run`; spec §4.6, one
+ * A program run in one request (compact `HandlerRun` `run`; spec §4.6, one
  * ADT request per tool call).
  *
  * With `profiler_id`: the one `POST /programs/programrun/{name}?profilerId=…`

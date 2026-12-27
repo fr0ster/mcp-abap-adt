@@ -1,6 +1,7 @@
 /**
- * `HandlerTest`'s read half, against the real adt-clients over a recording
- * connection declared each variant:
+ * `HandlerTest`, against the real adt-clients over a recording connection
+ * declared each variant (and HandlerRun's `atc_run`, the run its reads
+ * follow):
  *
  * - each ATC action is its full tool's call: the same requests and answer
  *   (`atc_run` over SAP's recorded answers of a package run), its items
@@ -15,6 +16,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
+import { compactRunEntries } from '@mcp-abap-adt/compact-modify';
 import {
   atcRunObjects,
   syntaxTypesOn,
@@ -74,6 +76,11 @@ const ATC_READS = [
 
 const entry = defineTool(TOOL_DEFINITION, handleHandlerTest);
 
+/** HandlerRun's entry: the ATC run is its `atc_run`. */
+const runEntry = compactRunEntries().find(
+  (each) => each.toolDefinition.name === 'HandlerRun',
+);
+
 /** What a call answered, thrown or returned, as text. */
 async function answerOf(work: Promise<ToolResultLike>): Promise<string> {
   const answered = await work.then(
@@ -102,9 +109,13 @@ async function run(
   };
 }
 
-/** A HandlerTest call of `action` with `args`, through its entry. */
-const testOf = (action: string, args: ToolArgs) => (context: HandlerContext) =>
-  entry.call(context, { action, ...args });
+/** A HandlerTest call of `action` with `args` (an `atc_run` HandlerRun's), through its entry. */
+const testOf =
+  (action: string, args: ToolArgs) => (context: HandlerContext) => {
+    const tool = action === 'atc_run' ? runEntry : entry;
+    assert.ok(tool !== undefined, 'HandlerRun is a run entry');
+    return tool.call(context, { action, ...args });
+  };
 
 /** The call refused with `words`, nothing sent, on both variants. */
 async function refusedWith(action: string, args: ToolArgs, words: string) {
@@ -115,7 +126,7 @@ async function refusedWith(action: string, args: ToolArgs, words: string) {
   }
 }
 
-describe('HandlerTest, the read half', () => {
+describe('HandlerTest, every action a read', () => {
   const previous = process.env.SAP_SYSTEM_TYPE;
 
   beforeEach(() => {
@@ -131,11 +142,12 @@ describe('HandlerTest, the read half', () => {
     else process.env.SAP_SYSTEM_TYPE = previous;
   });
 
-  it('serves every action but the unit-test run, which is the modify half', () => {
-    assert.deepStrictEqual(
-      [...TEST_READS],
-      TEST_ACTIONS.filter((action) => action !== 'unit_run'),
-    );
+  it('serves every action, each a read: the runs are in HandlerRun', () => {
+    assert.deepStrictEqual([...TEST_READS], [...TEST_ACTIONS]);
+    const actions: readonly string[] = TEST_ACTIONS;
+    assert.equal(actions.includes('unit_run'), false);
+    assert.equal(actions.includes('atc_run'), false);
+    assert.equal(TOOL_DEFINITION.readOnlyHint, true);
     for (const variant of VARIANTS) {
       const action = listedJson(TOOL_DEFINITION.variants[variant].inputSchema)
         .properties?.action;
@@ -277,8 +289,8 @@ describe('HandlerTest, the read half', () => {
       );
       await refusedWith(
         'atc_status',
-        { run_id: 'RUN_A', atc_objects: [] },
-        'atc_objects is not an argument of action atc_status',
+        { run_id: 'RUN_A', worklist_id: 'W' },
+        'worklist_id is not an argument of action atc_status',
       );
     });
 
@@ -359,7 +371,7 @@ describe('HandlerTest, the read half', () => {
 
   describe('each variant offers what it serves', () => {
     for (const variant of VARIANTS) {
-      it(`${variant}: the syntax check's types, and the ATC item types SAP serves there`, () => {
+      it(`${variant}: the syntax check's types, and the ATC item types SAP serves there (HandlerRun's atc_run)`, () => {
         const json = listedJson(TOOL_DEFINITION.variants[variant].inputSchema);
         const syntax = json.properties?.object_type;
         assert.ok(typeof syntax === 'object');
@@ -368,7 +380,11 @@ describe('HandlerTest, the read half', () => {
           [...syntaxTypesOn(variant)],
           [...COMPACT_CHECK[variant]],
         );
-        const items = json.properties?.atc_objects;
+        assert.ok(runEntry !== undefined, 'HandlerRun is a run entry');
+        const runVariants = runEntry.toolDefinition.variants;
+        assert.ok(runVariants !== undefined, 'HandlerRun states its variants');
+        const items = listedJson(runVariants[variant].inputSchema).properties
+          ?.atc_objects;
         assert.ok(typeof items === 'object' && typeof items.items === 'object');
         const itemType =
           !Array.isArray(items.items) &&

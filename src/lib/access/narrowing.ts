@@ -41,13 +41,6 @@ import {
 import { DEBUG_ACTIONS } from '../compact/debug/actions';
 import { handlerDebugDefinition } from '../compact/debug/handleHandlerDebug';
 import {
-  handlerProfileDefinitionFor,
-  PROFILE_ACTIONS,
-  type ProfileAction,
-  type ProfileTarget,
-  targetsOn,
-} from '../compact/profileGroup';
-import {
   handlerReadDefinitionFor,
   READ_TYPE_PARTS,
   READ_TYPES,
@@ -55,6 +48,13 @@ import {
   readPartsOn,
   servesRead,
 } from '../compact/readGroup';
+import {
+  handlerRunDefinitionFor,
+  RUN_ACTIONS,
+  type RunAction,
+  type RunTarget,
+  runTargetsOn,
+} from '../compact/runGroup';
 import {
   handlerScriptDefinition,
   SCRIPT_ACTIONS,
@@ -150,6 +150,13 @@ interface NarrowingBase {
    * stands for, names it with that action.
    */
   readonly codeAction?: string;
+  /**
+   * The ADT code a denial of `value` as a whole closes too, where a call
+   * may name the same object by code (HandlerWrite's activate, HandlerRead's
+   * object_structure); with `codeAction`, a denial of that code closes the
+   * value's action back.
+   */
+  linkedCodeOf?(variant: ProjectionVariant, value: string): string | undefined;
   /**
    * The parts of `type` a second value may name (`Tool.TYPE.part`), where
    * the tool has them.
@@ -262,15 +269,15 @@ function fixed(
   };
 }
 
-/** Whether `value` is a target `HandlerProfile`'s run runs. */
-function isProfileTarget(value: string): value is ProfileTarget {
+/** Whether `value` is a target `HandlerRun`'s run runs. */
+function isRunTarget(value: string): value is RunTarget {
   return COMPACT_PROFILE.onprem.some((target) => target === value);
 }
 
-/** `HandlerProfile`'s values with `actions`: each action but the run, and the run's `targets` where it runs. */
-function profileValuesOf(
-  actions: readonly ProfileAction[],
-  targets: readonly ProfileTarget[],
+/** `HandlerRun`'s values with `actions`: each action but the run, and the run's `targets` where it runs. */
+function runValuesOf(
+  actions: readonly RunAction[],
+  targets: readonly RunTarget[],
 ): readonly string[] {
   return [
     ...actions.filter((action) => action !== 'run'),
@@ -309,6 +316,8 @@ const NARROWING_LIST: readonly Narrowing[] = [
     actions: READ_TYPE_PARTS,
     servesPair: servesRead,
     parts: readPartsOn,
+    linkedCodeOf: (_variant, type) =>
+      [...COMPACT_SOURCE_PART_CODES].find(([name]) => name === type)?.[1],
     closesPair: (type, part, denied) => {
       if (part !== 'outline' && part !== 'elements') return false;
       return [...COMPACT_SOURCE_PART_CODES].some(
@@ -351,22 +360,37 @@ const NARROWING_LIST: readonly Narrowing[] = [
       writeTypesOf(action, variant).some((each) => each === type),
     codes: (variant) => ACTIVATION_CODES[variant],
     codeAction: 'activate',
+    // A class include is written, and emptied by a delete, as a CLASS
+    // include: a denied update of a type written so closes both.
     closedCall: (args, denied) => {
-      if (args.action !== 'update' || args.object_type !== 'CLASS') {
+      const action = args.action;
+      if (
+        (action !== 'update' && action !== 'delete') ||
+        args.object_type !== 'CLASS'
+      ) {
         return undefined;
       }
-      if (args.include === undefined && args.part !== 'edits') return undefined;
+      if (
+        args.include === undefined &&
+        (action === 'delete' || args.part !== 'edits')
+      ) {
+        return undefined;
+      }
       const closer = CLASS_INCLUDE_WRITERS.find((type) =>
         denied(type, 'update'),
       );
       return closer === undefined
         ? undefined
-        : `update of a CLASS include or part is closed here: ${closer}'s update is denied, and it is written as a CLASS include`;
+        : `${action} of a CLASS include or part is closed here: ${closer}'s update is denied, and it is written as a CLASS include`;
     },
     servesActionOf: (original, actions) =>
       !opensWithTag(original.description, 'read-only') ||
       keptWriteActions(actions ?? WRITE_ACTIONS).some(isWriteRead),
     codeOf(variant, value) {
+      const member = acceptedOf(value, COMPACT_ACTIVATE[variant]);
+      return member === undefined ? undefined : COMPACT_ACTIVATE_ROUTES[member];
+    },
+    linkedCodeOf(variant, value) {
       const member = acceptedOf(value, COMPACT_ACTIVATE[variant]);
       return member === undefined ? undefined : COMPACT_ACTIVATE_ROUTES[member];
     },
@@ -391,37 +415,26 @@ const NARROWING_LIST: readonly Narrowing[] = [
       );
     },
   },
-  // Its actions are the halves' a set joins (the read-only half's list and
-  // view, the run half's run and schedule): a narrowing never gives a half
-  // the start did not serve back. The cloud runs a class only.
+  // Every run (the run split, 2026-12-27). The cloud runs a class only.
   {
     // Its values are its run targets and its other actions, each the
-    // value of itself: `HandlerProfile.run.CLASS` is a pair of the run and
-    // a target (spec §7), `HandlerProfile.list` the list alone.
-    tool: 'HandlerProfile',
-    values: (variant) => profileValuesOf(PROFILE_ACTIONS, targetsOn(variant)),
-    actions: PROFILE_ACTIONS,
+    // value of itself: `HandlerRun.run.CLASS` is a pair of the run and a
+    // target (spec §7), `HandlerRun.unit_run` the unit-test run alone.
+    tool: 'HandlerRun',
+    values: (variant) => runValuesOf(RUN_ACTIONS, runTargetsOn(variant)),
+    actions: RUN_ACTIONS,
     servesPair: (_variant, value, action) =>
-      action === 'run' ? isProfileTarget(value) : value === action,
-    // The halves a launch serves: the run's targets only where it serves
-    // the run.
-    servedBy: (original) =>
-      original.members === undefined
-        ? undefined
-        : profileValuesOf(
-            keptOf(PROFILE_ACTIONS, original.members),
-            COMPACT_PROFILE.onprem,
-          ),
+      action === 'run' ? isRunTarget(value) : value === action,
     definition: (variant, values, _codes, actions, _unnamed, allowsPair) => {
-      const targets = targetsOn(variant).filter(
+      const targets = runTargetsOn(variant).filter(
         (target) =>
           values.includes(target) && (allowsPair?.(target, 'run') ?? true),
       );
-      const left = keptOf(PROFILE_ACTIONS, actions ?? PROFILE_ACTIONS).filter(
+      const left = keptOf(RUN_ACTIONS, actions ?? RUN_ACTIONS).filter(
         (action) =>
           action === 'run' ? targets.length > 0 : values.includes(action),
       );
-      return handlerProfileDefinitionFor(variant, left, targets);
+      return handlerRunDefinitionFor(variant, left, targets);
     },
   },
   fixed('HandlerBatch', BATCH_ACTIONS, (values) =>

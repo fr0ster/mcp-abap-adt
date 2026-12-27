@@ -1,4 +1,5 @@
 import { ACTION_FACTS } from '../compact/actionFacts';
+import { isJsonObject, type JsonValue } from '../json';
 
 /**
  * The tool names of the compact read-only half and of the compact data tool
@@ -11,7 +12,6 @@ export const COMPACT_READ_ONLY_TOOL_NAMES: readonly string[] = [
   'HandlerRead',
   'HandlerSearch',
   'HandlerTest',
-  'HandlerProfile',
   'HandlerFeed',
   'HandlerWrite',
   'HandlerGetData',
@@ -30,4 +30,28 @@ export function isCompactRead(tool: string, action?: string): boolean {
   return of === undefined
     ? COMPACT_READ_ONLY_TOOL_NAMES.includes(tool)
     : of.read;
+}
+
+/**
+ * Whether a call of `tool` with `args` is a read by its action: a group that
+ * serves reads beside writes (HandlerWrite's validate and delete_check) is
+ * no read as a whole, but a call of one of its read actions is
+ * (`ACTION_FACTS`). `false` for a tool or action that table does not hold:
+ * the name decides there (`readOnlyToolNames`).
+ */
+export function readsByAction(tool: string, args: JsonValue): boolean {
+  // A script's arguments are its own data, from outside the type system.
+  const action = isJsonObject(args) ? args.action : undefined;
+  return (
+    typeof action === 'string' &&
+    ACTION_FACTS.get(tool)?.get(action)?.read === true
+  );
+}
+
+/** The read actions of `tool` (`ACTION_FACTS`), none for a tool that table does not hold. */
+export function readActionsOf(tool: string): readonly string[] {
+  const facts = ACTION_FACTS.get(tool);
+  return facts === undefined
+    ? []
+    : [...facts].flatMap(([action, of]) => (of.read ? [action] : []));
 }

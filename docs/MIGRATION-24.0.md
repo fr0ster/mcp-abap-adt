@@ -1273,7 +1273,7 @@ ADT requests, except where a row names an accepted difference.
 | `CheckDdlLow` | `HandlerTest` (action, object_type: DDL, object_name, version, source_code) | The low tool's ddl_source is HandlerTest syntax's source_code. |
 | `CheckDomainLow` | `HandlerTest` (action, object_type: DOMAIN, object_name, version) | The low tool passed an omitted version on as undefined, which the client checks as inactive; HandlerTest's syntax defaults to active, so state version. |
 | `CheckFunctionGroupLow` | `HandlerTest` (action, object_type: FUNCTION_GROUP, object_name, version) | The low tool passed an omitted version on as undefined, which the client checks as inactive; HandlerTest's syntax defaults to active, so state version. |
-| `CheckFunctionModuleLow` | `HandlerTest` (action, object_type: FUNCTION_MODULE, object_name, parent_name, version) | **accepted:** The compact call reads the module's metadata first (GET /sap/bc/adt/functions/groups/{group}/fmodules/{name}?version=workingArea) and sends the low tool's requests only when the function group the metadata names is the group given (#2): SAP ignores the group of a module's address. The lifecycle tools name a function module GROUP\|MODULE in object_name. |
+| `CheckFunctionModuleLow` | `HandlerTest` (action, object_type: FUNCTION_MODULE, object_name, parent_name, version) | **accepted:** The compact call reads the module's metadata first (GET /sap/bc/adt/functions/groups/{group}/fmodules/{name}?version=workingArea) and sends the low tool's requests only when the function group the metadata names is the group given (#2): SAP ignores the group of a module's address. The lifecycle tools name a function module in object_name and its group in parent_name. |
 | `CheckInterfaceLow` | `HandlerTest` (action, object_type: INTERFACE, object_name, version) | The low tool passed an omitted version on as undefined, which the client checks as inactive; HandlerTest's syntax defaults to active, so state version. |
 | `CheckMetadataExtensionLow` | `HandlerTest` (action, object_type: METADATA_EXTENSION, object_name, version) | the same requests |
 | `CheckPackageLow` | `HandlerTest` (action, object_type: PACKAGE, object_name) | the same requests |
@@ -1318,10 +1318,10 @@ ADT requests, except where a row names an accepted difference.
 | `LockDdlLow` | `HandlerWrite` (action, object_type: DDL, object_name) | the same requests |
 | `LockDomainLow` | `HandlerWrite` (action, object_type: DOMAIN, object_name) | the same requests |
 | `LockFunctionGroupLow` | `HandlerWrite` (action, object_type: FUNCTION_GROUP, object_name) | the same requests |
-| `LockFunctionModuleLow` | `HandlerWrite` (action, object_type: FUNCTION_MODULE, object_name) | **accepted:** The compact call reads the module's metadata first (GET /sap/bc/adt/functions/groups/{group}/fmodules/{name}?version=workingArea) and sends the low tool's requests only when the function group the metadata names is the group given (#2): SAP ignores the group of a module's address. The lifecycle tools name a function module GROUP\|MODULE in object_name. |
+| `LockFunctionModuleLow` | `HandlerWrite` (action, object_type: FUNCTION_MODULE, object_name, parent_name) | **accepted:** The compact call reads the module's metadata first (GET /sap/bc/adt/functions/groups/{group}/fmodules/{name}?version=workingArea) and sends the low tool's requests only when the function group the metadata names is the group given (#2): SAP ignores the group of a module's address. The lifecycle tools name a function module in object_name and its group in parent_name. |
 | `LockInterfaceLow` | `HandlerWrite` (action, object_type: INTERFACE, object_name) | the same requests |
 | `LockMetadataExtensionLow` | `HandlerWrite` (action, object_type: METADATA_EXTENSION, object_name) | the same requests |
-| `LockPackageLow` | `HandlerWrite` (action, object_type: PACKAGE, object_name, super_package) | the same requests |
+| `LockPackageLow` | `HandlerWrite` (action, object_type: PACKAGE, object_name) | the same requests |
 | `LockProgramLow` | `HandlerWrite` (action, object_type: PROGRAM, object_name) | the same requests |
 | `LockStructureLow` | `HandlerWrite` (action, object_type: STRUCTURE, object_name) | the same requests |
 | `LockTableLow` | `HandlerWrite` (action, object_type: TABLE, object_name) | the same requests |
@@ -1331,7 +1331,7 @@ ADT requests, except where a row names an accepted difference.
 | `UnlockDdlLow` | `HandlerWrite` (action, object_type: DDL, object_name, lock_handle) | the same requests |
 | `UnlockDomainLow` | `HandlerWrite` (action, object_type: DOMAIN, object_name, lock_handle) | the same requests |
 | `UnlockFunctionGroupLow` | `HandlerWrite` (action, object_type: FUNCTION_GROUP, object_name, lock_handle) | the same requests |
-| `UnlockFunctionModuleLow` | `HandlerWrite` (action, object_type: FUNCTION_MODULE, object_name, lock_handle) | **accepted:** The compact call reads the module's metadata first (GET /sap/bc/adt/functions/groups/{group}/fmodules/{name}?version=workingArea) and sends the low tool's requests only when the function group the metadata names is the group given (#2): SAP ignores the group of a module's address. The lifecycle tools name a function module GROUP\|MODULE in object_name. |
+| `UnlockFunctionModuleLow` | `HandlerWrite` (action, object_type: FUNCTION_MODULE, object_name, parent_name, lock_handle) | **accepted:** The compact call reads the module's metadata first (GET /sap/bc/adt/functions/groups/{group}/fmodules/{name}?version=workingArea) and sends the low tool's requests only when the function group the metadata names is the group given (#2): SAP ignores the group of a module's address. The lifecycle tools name a function module in object_name and its group in parent_name. |
 | `UnlockInterfaceLow` | `HandlerWrite` (action, object_type: INTERFACE, object_name, lock_handle) | the same requests |
 | `UnlockMetadataExtensionLow` | `HandlerWrite` (action, object_type: METADATA_EXTENSION, object_name, lock_handle) | the same requests |
 | `UnlockPackageLow` | `HandlerWrite` (action, object_type: PACKAGE, object_name, lock_handle) | the same requests |
@@ -1357,7 +1357,7 @@ ADT requests, except where a row names an accepted difference.
 | `ValidateDdlLow` | `HandlerWrite` (action, object_type: DDL, object_name, package_name, description) | the same requests |
 | `ValidateDomainLow` | `HandlerWrite` (action, object_type: DOMAIN, object_name, description, package_name) | the same requests |
 | `ValidateFunctionGroupLow` | `HandlerWrite` (action, object_type: FUNCTION_GROUP, object_name, package_name, description) | the same requests |
-| `ValidateFunctionModuleLow` | `HandlerWrite` (action, object_type: FUNCTION_MODULE, object_name, description) | The lifecycle tools name a function module GROUP\|MODULE in object_name. |
+| `ValidateFunctionModuleLow` | `HandlerWrite` (action, object_type: FUNCTION_MODULE, object_name, parent_name, description) | The lifecycle tools name a function module in object_name and its group in parent_name. |
 | `ValidateInterfaceLow` | `HandlerWrite` (action, object_type: INTERFACE, object_name, package_name, description) | the same requests |
 | `ValidateMetadataExtensionLow` | `HandlerWrite` (action, object_type: METADATA_EXTENSION, object_name, package_name, description) | the same requests |
 | `ValidatePackageLow` | `HandlerWrite` (action, object_type: PACKAGE, object_name, super_package) | the same requests |

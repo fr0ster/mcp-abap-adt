@@ -461,7 +461,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         'MemorySnapshotGet',
         'AmdpDebugStart',
       ],
-      compact: ['HandlerDebug', 'HandlerProfile.view'],
+      compact: ['HandlerDebug', 'HandlerRead.RUNTIME_PROFILE'],
     },
     core: [
       ...CORE_TRANSACTION,
@@ -629,7 +629,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       },
       ...COMPACT_TYPES,
       {
-        tool: 'HandlerProfile',
+        tool: 'HandlerRun',
         args: {
           action: 'schedule',
           description: 'Demo trace',
@@ -637,21 +637,21 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerProfile',
+        tool: 'HandlerRun',
         args: {
           action: 'run',
-          target_type: 'CLASS',
-          class_name: 'ZCL_DEMO',
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
           profiler_id: '<profiler id of the schedule>',
         },
       },
-      { tool: 'HandlerProfile', args: { action: 'list' } },
+      { tool: 'HandlerRead', args: { object_type: 'RUNTIME_PROFILE' } },
       {
-        tool: 'HandlerProfile',
+        tool: 'HandlerRead',
         args: {
-          action: 'view',
-          trace_id_or_uri: '<trace id from the list>',
-          view: 'hitlist',
+          object_type: 'RUNTIME_PROFILE',
+          object_name: '<trace id from the list>',
+          part: 'hitlist',
           mode: 'analyze',
           top: 20,
         },

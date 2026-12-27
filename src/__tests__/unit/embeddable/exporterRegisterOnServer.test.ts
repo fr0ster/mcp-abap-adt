@@ -36,10 +36,7 @@ import {
 } from '../../../lib/handlers/HandlerExporter';
 import type { SapEnvironment } from '../../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
-import {
-  BACKGROUND_NOT_FOR_RUN_WORDS,
-  isLongTool,
-} from '../../../lib/longTools';
+import { isLongTool } from '../../../lib/longTools';
 import { adtStandIn } from '../../helpers/adtStandIn';
 import { type Counting, countingConnection } from '../../helpers/batchHarness';
 import { silentLogger } from '../../helpers/lowToCompact';
@@ -497,7 +494,7 @@ describe('registerHandlersOnCall (the path registerOnServer registers by)', () =
       part: 'source',
       background: true,
     });
-    assert.ok(!answer.includes(BACKGROUND_NOT_FOR_RUN_WORDS));
+    assert.ok(!answer.includes('background is not an argument of'));
     assert.equal(asked, 1);
   });
 });

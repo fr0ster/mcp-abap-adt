@@ -3230,22 +3230,15 @@
       "syntax errors",
       "warnings",
       "compile",
-      "run unit tests",
       "ABAP Unit",
-      "execute tests",
-      "test class",
       "test results",
-      "run target",
-      "package tests",
       "unit test status",
       "finished",
       "progress",
       "passed",
       "failed",
       "CDS view unit test",
-      "run ATC",
       "ABAP Test Cockpit",
-      "check variant",
       "ATC run status",
       "ATC findings",
       "ATC results"
@@ -3258,34 +3251,21 @@
         "warnings",
         "compile"
       ],
-      "unit_run": [
-        "run unit tests",
-        "ABAP Unit",
-        "execute tests",
-        "test class",
-        "run target",
-        "package tests"
-      ],
-      "unit_status": ["unit test status", "finished", "progress"],
+      "unit_status": ["ABAP Unit", "unit test status", "finished", "progress"],
       "unit_result": ["test results", "passed", "failed"],
       "cds_status": ["CDS view unit test", "finished"],
       "cds_result": ["CDS view unit test", "passed", "failed"],
-      "atc_run": ["run ATC", "ABAP Test Cockpit", "check variant"],
-      "atc_status": ["ATC run status"],
+      "atc_status": ["ABAP Test Cockpit", "ATC run status"],
       "atc_findings": ["ATC findings"],
       "atc_results": ["ATC results"],
       "atc_result": ["ATC results"]
     },
     "semantic": {
-      "before": "Check and test by action: ",
+      "before": "Checks and test results by action: ",
       "items": [
         {
           "member": "syntax",
           "text": "run a syntax check on an object and see its errors and warnings"
-        },
-        {
-          "member": "unit_run",
-          "text": "run ABAP Unit tests of chosen test classes, an object or a package"
         },
         {
           "members": ["unit_status", "unit_result"],
@@ -3294,10 +3274,6 @@
         {
           "members": ["cds_status", "cds_result"],
           "text": "read a CDS view unit test run's status and result"
-        },
-        {
-          "member": "atc_run",
-          "text": "run ATC checks on objects and packages"
         },
         { "member": "atc_status", "text": "check an ATC run's status" },
         {
@@ -3485,19 +3461,8 @@
       "after": "."
     }
   },
-  "HandlerProfile": {
+  "HandlerRun": {
     "keywords": [
-      "profiler traces",
-      "trace files",
-      "SAT",
-      "performance traces",
-      "list traces",
-      "profiler trace",
-      "hitlist",
-      "statements",
-      "database accesses",
-      "slowest",
-      "performance analysis",
       "run class",
       "run program",
       "execute report",
@@ -3508,44 +3473,37 @@
       "schedule trace",
       "profiler",
       "performance trace",
-      "profiling"
+      "profiling",
+      "run unit tests",
+      "execute tests",
+      "test class",
+      "run target",
+      "package tests",
+      "run ATC",
+      "check variant"
     ],
     "members": {
-      "list": ["profiler traces", "trace files", "list traces"],
-      "view": [
-        "profiler trace",
-        "hitlist",
-        "statements",
-        "database accesses",
-        "slowest",
-        "performance analysis"
+      "CLASS": ["run class"],
+      "PROGRAM": ["run program", "execute report"],
+      "run": ["console output", "profile run", "background run", "output"],
+      "schedule": [
+        "schedule trace",
+        "profiler",
+        "performance trace",
+        "profiling"
       ],
-      "CLASS": [
-        "run class"
+      "unit_run": [
+        "run unit tests",
+        "execute tests",
+        "test class",
+        "run target",
+        "package tests"
       ],
-      "PROGRAM": [
-        "run program",
-        "execute report"
-      ],
-      "run": [
-        "console output",
-        "profile run",
-        "background run",
-        "output"
-      ],
-      "schedule": ["schedule trace", "performance trace", "profiling"]
+      "atc_run": ["run ATC", "check variant"]
     },
     "semantic": {
-      "before": "The ABAP profiler (SAT) by action: ",
+      "before": "Runs by action: ",
       "items": [
-        {
-          "member": "list",
-          "text": "list the traces that exist"
-        },
-        {
-          "member": "view",
-          "text": "read or analyze a trace: the hit list, the statements, the database accesses"
-        },
         {
           "member": "run",
           "text": "run ABAP code and see its output, optionally under the profiler or in the background"
@@ -3553,6 +3511,14 @@
         {
           "member": "schedule",
           "text": "prepare a trace so the next run is measured"
+        },
+        {
+          "member": "unit_run",
+          "text": "run ABAP Unit tests of chosen test classes, an object or a package"
+        },
+        {
+          "member": "atc_run",
+          "text": "run ATC checks on objects and packages"
         }
       ],
       "join": "and",
@@ -5381,6 +5347,15 @@
   },
   "HandlerRead": {
     "keywords": [
+      "profiler traces",
+      "trace files",
+      "list traces",
+      "profiler trace",
+      "hitlist",
+      "statements",
+      "database accesses",
+      "slowest",
+      "performance analysis",
       "program variant",
       "selection variant",
       "VARI",
@@ -5537,7 +5512,18 @@
       "LONG_TEXT": ["long text", "document text", "STXH", "STXL"],
       "APPLICATION_LOG": ["application log", "SLG1", "BALHDR", "log messages"],
       "PROGRAM_VARIANT": ["program variant", "selection variant", "VARI"],
-      "TRANSACTION": ["transaction code properties"]
+      "TRANSACTION": ["transaction code properties"],
+      "RUNTIME_PROFILE": [
+        "profiler traces",
+        "trace files",
+        "list traces",
+        "profiler trace",
+        "hitlist",
+        "statements",
+        "database accesses",
+        "slowest",
+        "performance analysis"
+      ]
     }
   },
   "HandlerWrite": {

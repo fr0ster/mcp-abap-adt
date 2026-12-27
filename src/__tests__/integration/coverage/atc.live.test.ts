@@ -1,5 +1,5 @@
 /**
- * `HandlerTest`'s ATC actions, live, on both systems: `atc_run` and
+ * `HandlerRun`'s `atc_run` and `HandlerTest`'s ATC reads, live, on both systems: `atc_run` and
  * `atc_status` in the call, and the reads `atc_findings`, `atc_results` and
  * `atc_result`, each through the server's dispatch
  * (`throughServer`) — with `background: false` in the call, and with
@@ -186,7 +186,7 @@ function expectFindingsOf(answer: LiveAnswer, id: string, least: number): void {
  * variant (the one given, else the system's own), and its worklist's id.
  */
 function ranOver(answer: LiveAnswer, waited: boolean, variant?: string) {
-  const payload = payloadOf(succeeded('HandlerTest atc_run', answer));
+  const payload = payloadOf(succeeded('HandlerRun atc_run', answer));
   assert.equal(member(payload, 'success'), true, answer.text);
   assert.equal(member(payload, 'waited'), waited, answer.text);
   const atc = atcCase();
@@ -239,7 +239,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerTest ATC', () => {
 
     it('atc_run with wait and a variant answers the counts, and atc_findings reads its worklist', async () => {
       const atc = atcCase();
-      const done = await liveCall('HandlerTest', {
+      const done = await liveCall('HandlerRun', {
         action: 'atc_run',
         atc_objects: [compactItem(atc)],
         check_variant: atc.checkVariant,
@@ -260,7 +260,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerTest ATC', () => {
 
     it('atc_run without wait or variant starts a run that atc_status follows to its end', async () => {
       const atc = atcCase();
-      const started = await liveCall('HandlerTest', {
+      const started = await liveCall('HandlerRun', {
         action: 'atc_run',
         atc_objects: [compactItem(atc)],
       });

@@ -4,7 +4,7 @@
  * Two kinds of run, decided by the tool that starts it:
  *
  * - **a code run** (`RuntimeRunClass`, `RuntimeRunProgram`, compact's
- *   `HandlerProfile` run, with `background: true`) cannot be cut: a running
+ *   `HandlerRun` run, with `background: true`) cannot be cut: a running
  *   synchronous request dies with its socket or its session, and its write
  *   is lost. Its kept answer stays until `DiscardBackgroundRun`;
  * - **a read run** (every listed long tool called with `background: true`;

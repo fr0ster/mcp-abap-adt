@@ -195,14 +195,14 @@ with the single-step tools:
    answered at once, as often as you choose; then `part: activation_results` for the messages it
    produced.
 
-Running unit tests with the synchronous runner is one call — `HandlerTest` `action: unit_run`
+Running unit tests with the synchronous runner is one call — `HandlerRun` `action: unit_run`
 with `runner: 'sync'`: one `POST /sap/bc/adt/abapunit/testruns`, its answer the finished result
 at the batch's end.
 `unit_run` runs every test class of each container named; a function module's run covers
 every test of its group. With the asynchronous runner (`runner: 'async'`, the default) it is three
 phases, each its own batch:
 
-1. start — `HandlerTest` `action: unit_run`, answering the run's `run_id` (with `tests`, or with
+1. start — `HandlerRun` `action: unit_run`, answering the run's `run_id` (with `tests`, or with
    `target`: all tests of one object of any run object type, or of a package — a target run takes
    this runner);
 2. the run's status, as often as you choose — `HandlerTest` `action: unit_status` (a CDS unit
@@ -212,10 +212,10 @@ phases, each its own batch:
 
 Profiling a run is three phases, each its own batch:
 
-1. schedule — `HandlerProfile` `schedule` with the profiling flags, answering the `profiler_id`;
-2. run — `HandlerProfile` `run` with `target_type`, the class or program name and that `profiler_id`;
-3. the trace, as often as you choose — `HandlerProfile` `list` until the run's trace is listed, then
-   `view` with its id.
+1. schedule — `HandlerRun` `schedule` with the profiling flags, answering the `profiler_id`;
+2. run — `HandlerRun` `run` with `object_type` (`CLASS` or `PROGRAM`), its `object_name` and that `profiler_id`;
+3. the trace, as often as you choose — `HandlerRead` with `object_type: RUNTIME_PROFILE` until the run's
+   trace is listed, then with its id in `object_name` and the view in `part`.
 
 Deleting is two phases, each its own batch:
 
@@ -695,16 +695,18 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerFeed` | when action is list and feed_type is any value but gateway_errors | GET /sap/bc/adt/runtime/dumps (feed_type system_messages: /sap/bc/adt/runtime/systemmessages) with $top (1 to 100), to, from and the dump filters: one page, SAP's next link answered as next_to |
 | `HandlerFeed` | when action is list and feed_type is gateway_errors and from is absent and to is absent | feed_type gateway_errors without from and to: GET /sap/bc/adt/gw/errorlog with $top (1 to 100), one page; with from or to the log tables may be read after the feed's answer, so it is not an entry |
 | `HandlerGetData` | every call | POST /sap/bc/adt/datapreview/freestyle with sql_query, or with SELECT * FROM object_name, as the body |
-| `HandlerProfile` | every call | list: GET /sap/bc/adt/runtime/traces/abaptraces; view: GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally) |
-| `HandlerProfile` | every call | schedule: POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id; run: POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}; with profiler_id, ?profilerId={profiler_id} |
 | `HandlerRead` | when part is source (absent reads as source) and object_type is one of TRANSPORT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INCLUDE, TYPE_GROUP, ADOBE_FORM, INTERFACE, FUNCTION_GROUP, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, CLASS_TEXT_ELEMENTS | one request: GET the type's source (as the full set's Get<Type>, part source) |
 | `HandlerRead` | when part is metadata (absent reads as metadata for PACKAGE, DOMAIN, DATA_ELEMENT, TABLE_TYPE, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE) and object_type is one of PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INCLUDE, TYPE_GROUP, ADOBE_FORM, INTERFACE, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, TABLE_TYPE, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE, TRANSPORT and a FUNCTION_MODULE, if read, is named with parent_name | one request: GET the type's metadata document (as the full set's Get<Type>, part metadata); FUNCTION_MODULE at the group its arguments name |
 | `HandlerRead` | when part is action_log and object_type is TRANSPORT | one request: GET the action log of a transport request or task (as the full set's ReadTransportActionLog) |
 | `HandlerRead` | when part is object_structure | GET /sap/bc/adt/repository/objectstructure?objecttype=…&objectname=… |
 | `HandlerRead` | when part is draft and a FUNCTION_MODULE, if read, is named with parent_name | as the full set's draft read: for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together |
 | `HandlerRead` | when the call reads a table's or a structure's components | one request: GET the object's element info (as the full set's GetDdicFields) |
+| `HandlerRead` | when object_type is RUNTIME_PROFILE | traces: GET /sap/bc/adt/runtime/traces/abaptraces; hitlist, statements, db_accesses: GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally) |
 | `HandlerRead` | when part is versions and object_type is any value but FUNCTION_MODULE, ENHANCEMENT_IMPLEMENTATION | one request: GET the object's version feed; function modules and enhancements can need dependent requests |
 | `HandlerRead` | when part is one of version_source, version_diff and object_type is any value but DOMAIN, DATA_ELEMENT, TABLE_TYPE | one request for source or two independent requests for diff: GET each content URI given |
+| `HandlerRun` | when action is one of run, schedule | schedule: POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id; run: POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}; with profiler_id, ?profilerId={profiler_id} |
+| `HandlerRun` | when action is unit_run and runner is sync | unit_run: POST /sap/bc/adt/abapunit/testruns: runs every test class of each container named and answers the finished result |
+| `HandlerRun` | when action is unit_run and runner is async (absent reads as async) | unit_run: POST /sap/bc/adt/abapunit/runs: starts the run and answers its id; the result is read with unit_status / unit_result |
 | `HandlerSearch` | when action is one of inactive_objects, adt_types | one request: GET inactive objects or the repository type list, as selected |
 | `HandlerSearch` | when action is browse | browse: POST /sap/bc/adt/repository/informationsystem/virtualfolders/contents |
 | `HandlerSearch` | when action is search_object | search_object: GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=…&maxResults=…[&objectType=…] |
@@ -714,8 +716,6 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerTest` | when action is unit_result and run_id is given | unit_result: GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
 | `HandlerTest` | when action is cds_result and run_id is given | cds_result: GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
 | `HandlerTest` | when action is syntax and object_type is any value but FUNCTION_MODULE | syntax: POST /sap/bc/adt/checkruns?reporters=abapCheckRun for the one object (/checkruns for a package) |
-| `HandlerTest` | when action is unit_run and runner is sync | unit_run: POST /sap/bc/adt/abapunit/testruns: runs every test class of each container named and answers the finished result |
-| `HandlerTest` | when action is unit_run and runner is async (absent reads as async) | unit_run: POST /sap/bc/adt/abapunit/runs: starts the run and answers its id; the result is read with unit_status / unit_result |
 | `HandlerTest` | when action is atc_status | atc_status: GET /sap/bc/adt/atc/runs/{id} |
 | `HandlerTest` | when action is atc_findings | atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false |
 | `HandlerTest` | when action is atc_results | atc_results: GET /sap/bc/adt/atc/results?createdBy={user}[&centralResult=true][&ageMin=N][&ageMax=N] |

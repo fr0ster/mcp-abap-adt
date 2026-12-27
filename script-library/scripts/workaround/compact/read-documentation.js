@@ -33,7 +33,7 @@
  * }
  * @purpose Reads object documentation and message long texts (SE61), the newest active version of each.
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @route sql: tool HandlerGetData
@@ -332,7 +332,7 @@ async function inHelperClass(className, source, description, read) {
     await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
+    const ran = await call('HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
     failure = error;

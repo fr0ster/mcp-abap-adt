@@ -25,12 +25,6 @@ import {
 } from '../handlers/interfaces';
 import { hintOfActions } from './actionFacts';
 import {
-  HANDLER_PROFILE,
-  handlerProfileDefinition,
-  isProfileAction,
-} from './profileGroup';
-import { HANDLER_TEST, handlerTestToolDefinition } from './test/definitions';
-import {
   HANDLER_WRITE,
   handlerWriteToolDefinitionFor,
   keptWriteActions,
@@ -153,23 +147,8 @@ const JOINED_DEFINITIONS: Readonly<
     >
   >
 > = {
-  [HANDLER_TEST]: (actions) => handlerTestToolDefinition(actions),
   [HANDLER_WRITE]: (actions) =>
     handlerWriteToolDefinitionFor(keptWriteActions(actions)),
-  // The first half's own fields (its name, its listing) beside the contract's.
-  [HANDLER_PROFILE]: (actions, first) => {
-    const {
-      readOnlyHint: _hint,
-      outputSchema: _output,
-      variants: _variants,
-      members: _members,
-      ...rest
-    } = first;
-    return {
-      ...rest,
-      ...handlerProfileDefinition(actions.filter(isProfileAction)),
-    };
-  },
 };
 
 /**

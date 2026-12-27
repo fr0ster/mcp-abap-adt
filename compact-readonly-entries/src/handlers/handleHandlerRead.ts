@@ -25,6 +25,7 @@ import {
   routedListing,
   servesRead,
   TABLE_CODES,
+  TRACE_VIEWS,
   toolDescription,
   versionKindOf,
 } from '@mcp-abap-adt/lib/compact-shared';
@@ -41,6 +42,9 @@ import {
 } from '@mcp-abap-adt/lib/handlers';
 import {
   handleGetTransaction,
+  handleRuntimeAnalyzeProfilerTrace,
+  handleRuntimeGetProfilerTraceData,
+  handleRuntimeListProfilerTraceFiles,
   READ_DEFINITIONS,
 } from '@mcp-abap-adt/lib/handlers/read';
 import { return_error } from '@mcp-abap-adt/lib/utils';
@@ -57,6 +61,14 @@ import {
   handleHandlerVersionHistory,
   TOOL_DEFINITION as VERSION_DEFINITION,
 } from './handleHandlerVersionHistory';
+
+/** A view of a profiler trace, a part of a RUNTIME_PROFILE. */
+type TraceView = (typeof TRACE_VIEWS)[number];
+
+/** `part` as a trace view, where it is one. */
+function traceViewOf(part: ReadPart): TraceView | undefined {
+  return TRACE_VIEWS.find((view) => view === part);
+}
 
 /** A variant HandlerRead is stated on. */
 type Variant = 'onprem' | 'cloud';
@@ -75,12 +87,25 @@ const TRANSACTION_READ = defineTool(
   handleGetTransaction,
 );
 
+/** RuntimeListProfilerTraceFiles's entry: the traces recorded. */
+const TRACE_LIST = defineTool(
+  READ_DEFINITIONS.RuntimeListProfilerTraceFiles,
+  handleRuntimeListProfilerTraceFiles,
+);
+
 /** What a call reads, past the boundary: the read it was, with that read's arguments. */
 type Plan =
   | { readonly kind: 'get'; readonly args: ToolArgs }
   | { readonly kind: 'partial'; readonly args: ToolArgs }
   | { readonly kind: 'versions'; readonly args: ToolArgs }
   | { readonly kind: 'transaction'; readonly args: ToolArgs }
+  | { readonly kind: 'traces'; readonly args: ToolArgs }
+  | {
+      readonly kind: 'trace';
+      readonly given: ReadGiven;
+      readonly trace: string;
+      readonly view: TraceView;
+    }
   | {
       readonly kind: 'refused';
       readonly path: string;
@@ -133,6 +158,13 @@ const SCOPED_FIELDS: readonly (keyof ReadGiven)[] = [
   'content_uri',
   'content_uri_from',
   'content_uri_to',
+  'mode',
+  'top',
+  'with_system_events',
+  'entry_id',
+  'with_details',
+  'auto_drill_down_threshold',
+  'entry_name',
 ];
 
 /** The one-pair view of what a call names: whether `field` is a field of its type and part. */
@@ -355,6 +387,19 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
     );
   }
   // One name: the function module alone, every part (its group is parent_name).
+  // A version read by its link names no object; every other read names it.
+  if (
+    type === 'FUNCTION_MODULE' &&
+    given.objects === undefined &&
+    given.content_uri === undefined &&
+    given.content_uri_from === undefined &&
+    (given.object_name === undefined || given.object_name.trim() === '')
+  ) {
+    return refused(
+      'object_name',
+      'object_name is required for FUNCTION_MODULE',
+    );
+  }
   if (type === 'FUNCTION_MODULE' && given.object_name?.includes('|') === true) {
     return refused(
       'object_name',
@@ -382,6 +427,7 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
   if (HISTORY_PARTS.some((history) => history === part)) {
     return versionArgs(given, type, part);
   }
+  if (type === 'RUNTIME_PROFILE') return traceOf(given, part);
   if (type === 'TRANSACTION') {
     return {
       kind: 'transaction',
@@ -392,6 +438,29 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
     };
   }
   return getArgs(given, type, part);
+}
+
+/**
+ * A trace read (T20b): `traces` lists the traces recorded and names none; a
+ * view reads one trace, named by its id or URI in `object_name`.
+ */
+function traceOf(given: ReadGiven, part: ReadPart): Plan {
+  const name = given.object_name?.trim() ?? '';
+  const view = traceViewOf(part);
+  if (view === undefined) {
+    if (name !== '') {
+      return refused(
+        'object_name',
+        'object_name does not apply to part traces: it lists every trace',
+      );
+    }
+    // At the level asked, terse when none is (compact parity).
+    return { kind: 'traces', args: { detail: given.detail ?? 'terse' } };
+  }
+  if (name === '') {
+    return refused('object_name', `object_name is required for ${part}`);
+  }
+  return { kind: 'trace', given, trace: name, view };
 }
 
 /** Whether `type` answers any part on `variant`. */
@@ -440,6 +509,9 @@ function pathOf(path: readonly PropertyKey[], plan: Plan): PropertyKey[] {
       ...rest,
     ];
   }
+  // A whole-object read's `name` is the object's (a text's name): unit_name
+  // is the partial read's alone.
+  if (plan.kind === 'get' && first === 'name') return ['object_name', ...rest];
   if (
     plan.kind === 'get' &&
     first.endsWith('_name') &&
@@ -465,16 +537,45 @@ function renamedWords(message: string): string {
   return words;
 }
 
-/** `error`'s issues, in HandlerRead's names. */
-function issuesOf(error: z.ZodError, plan: Plan): Issue[] {
-  return error.issues.map((issue) => ({
-    path: pathOf(issue.path, plan),
-    message: renamedWords(issue.message),
-  }));
+/**
+ * `error`'s issues, in HandlerRead's names. An issue on a field the call
+ * left out is the read requiring it: refused in §12.3's form, `<field> is
+ * required for <type>` — the read's own words name a tool and a field
+ * HandlerRead has not.
+ */
+function issuesOf(error: z.ZodError, plan: Plan, given: ReadGiven): Issue[] {
+  const type =
+    given.object_type === undefined ? undefined : String(given.object_type);
+  // A history part's own fields (its links) are the part's, not the type's.
+  const subject = plan.kind === 'versions' ? given.part : type;
+  return error.issues.map((issue) => {
+    const path = pathOf(issue.path, plan);
+    const [field] = path;
+    const absent =
+      path.length === 1 &&
+      typeof field === 'string' &&
+      Object.entries(given).every(
+        ([key, value]) =>
+          key !== field ||
+          value === undefined ||
+          (typeof value === 'string' && value.trim() === ''),
+      );
+    return {
+      path,
+      message:
+        absent && subject !== undefined
+          ? `${field} is required for ${subject}`
+          : renamedWords(issue.message),
+    };
+  });
 }
 
 /** The read `plan` is, its arguments parsed by that read's own schema: typed, or its refusals. */
-function parsedOf(plan: Exclude<Plan, { kind: 'refused' }>, variant: Variant) {
+function parsedOf(
+  plan: Exclude<Plan, { kind: 'refused' }>,
+  variant: Variant,
+  given: ReadGiven,
+) {
   switch (plan.kind) {
     case 'get': {
       const parsed = GET_DEFINITION.variants[variant].inputSchema.safeParse(
@@ -482,13 +583,19 @@ function parsedOf(plan: Exclude<Plan, { kind: 'refused' }>, variant: Variant) {
       );
       return parsed.success
         ? ({ kind: 'get', data: parsed.data } as const)
-        : ({ kind: 'refused', issues: issuesOf(parsed.error, plan) } as const);
+        : ({
+            kind: 'refused',
+            issues: issuesOf(parsed.error, plan, given),
+          } as const);
     }
     case 'partial': {
       const parsed = PARTIAL_DEFINITION.inputSchema.safeParse(plan.args);
       return parsed.success
         ? ({ kind: 'partial', data: parsed.data } as const)
-        : ({ kind: 'refused', issues: issuesOf(parsed.error, plan) } as const);
+        : ({
+            kind: 'refused',
+            issues: issuesOf(parsed.error, plan, given),
+          } as const);
     }
     case 'versions': {
       const parsed = VERSION_DEFINITION.inputSchema.safeParse(plan.args);
@@ -496,19 +603,39 @@ function parsedOf(plan: Exclude<Plan, { kind: 'refused' }>, variant: Variant) {
         plan.args,
       );
       if (!own.success) {
-        return { kind: 'refused', issues: issuesOf(own.error, plan) } as const;
+        return {
+          kind: 'refused',
+          issues: issuesOf(own.error, plan, given),
+        } as const;
       }
       return parsed.success
         ? ({ kind: 'versions', data: parsed.data } as const)
-        : ({ kind: 'refused', issues: issuesOf(parsed.error, plan) } as const);
+        : ({
+            kind: 'refused',
+            issues: issuesOf(parsed.error, plan, given),
+          } as const);
     }
+    case 'traces': {
+      const parsed = TRACE_LIST.toolDefinition.inputSchema.safeParse(plan.args);
+      return parsed.success
+        ? ({ kind: 'traces', data: parsed.data } as const)
+        : ({
+            kind: 'refused',
+            issues: issuesOf(parsed.error, plan, given),
+          } as const);
+    }
+    case 'trace':
+      return plan;
     case 'transaction': {
       const parsed = TRANSACTION_READ.toolDefinition.inputSchema.safeParse(
         plan.args,
       );
       return parsed.success
         ? ({ kind: 'transaction', data: parsed.data } as const)
-        : ({ kind: 'refused', issues: issuesOf(parsed.error, plan) } as const);
+        : ({
+            kind: 'refused',
+            issues: issuesOf(parsed.error, plan, given),
+          } as const);
     }
   }
 }
@@ -550,7 +677,7 @@ function readRules(variant: Variant) {
       });
       return;
     }
-    const parsed = parsedOf(plan, variant);
+    const parsed = parsedOf(plan, variant, given);
     if (parsed.kind !== 'refused') return;
     for (const issue of parsed.issues) {
       ctx.addIssue({
@@ -609,7 +736,10 @@ function readListing(): ToolListing {
   });
   const versions = routedListing(
     'part',
-    { versions: READ_DEFINITIONS.GetObjectVersions.listing },
+    {
+      versions: READ_DEFINITIONS.GetObjectVersions.listing,
+      traces: READ_DEFINITIONS.RuntimeListProfilerTraceFiles.listing,
+    },
     'source',
   );
   return { modes: [...versions.modes, ...routed] };
@@ -623,7 +753,7 @@ export async function handleHandlerRead(
     variantOf(context.connection) === 'cloud' ? 'cloud' : 'onprem';
   const plan = planOf(variant, given);
   if (plan.kind === 'refused') return return_error(new Error(plan.message));
-  const parsed = parsedOf(plan, variant);
+  const parsed = parsedOf(plan, variant, given);
   switch (parsed.kind) {
     case 'refused':
       return return_error(
@@ -645,5 +775,37 @@ export async function handleHandlerRead(
         'TRANSACTION.metadata',
         false,
       );
+    case 'traces':
+      return TRACE_LIST.call(context, parsed.data);
+    case 'trace':
+      return traceView(context, parsed.given, parsed.trace, parsed.view);
   }
+}
+
+/** One view of a trace: RuntimeGetProfilerTraceData, or RuntimeAnalyzeProfilerTrace in mode analyze. */
+function traceView(
+  context: HandlerContext,
+  given: ReadGiven,
+  trace: string,
+  view: TraceView,
+) {
+  if (given.mode === 'analyze') {
+    return handleRuntimeAnalyzeProfilerTrace(context, {
+      trace_id_or_uri: trace,
+      view,
+      top: given.top,
+      with_system_events: given.with_system_events,
+    });
+  }
+  return handleRuntimeGetProfilerTraceData(context, {
+    trace_id_or_uri: trace,
+    view,
+    with_system_events: given.with_system_events,
+    id: given.entry_id,
+    with_details: given.with_details,
+    auto_drill_down_threshold: given.auto_drill_down_threshold,
+    name: given.entry_name,
+    limit: given.limit,
+    offset: given.offset,
+  });
 }

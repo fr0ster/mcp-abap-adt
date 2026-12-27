@@ -96,7 +96,7 @@ describe('the compact tool surface', () => {
       .sort()
       .join(', '),
   }));
-  // A group served by two halves (HandlerProfile, HandlerWrite) is one row: its inputs
+  // A group served by two halves (HandlerWrite) is one row: its inputs
   // are the halves', each once, in the order they come.
   const current = [...new Set(rows.map((row) => row.name))].map((name) => {
     const halves = rows.filter((row) => row.name === name);
@@ -122,7 +122,8 @@ describe('the compact tool surface', () => {
     // and the repository and version history reads (35).
     // 26.6.0: HandlerFeed in place of HandlerDumpList and HandlerDumpView (34).
     // 26.6.0: HandlerDebug in place of the five debugger tools (30).
-    // 26.6.0: HandlerProfile in place of the four profiler tools (27).
+    // 26.6.0: HandlerProfile in place of the four profiler tools (27); since
+    // 2026-12-27 its runs are HandlerRun's and its traces HandlerRead's.
     // 26.6.0: HandlerTest in place of HandlerCheckRun and the five unit-test
     // tools, one entry in each half (23).
     // Compact regroup: HandlerSearch in place of HandlerSystem and
@@ -130,9 +131,11 @@ describe('the compact tool surface', () => {
     // 26.6.0: HandlerRead in place of HandlerGet, HandlerGetPartial and
     // HandlerVersionHistory (20).
     // 26.6.0: HandlerWrite in place of the ten write tools (11 rows, 10
-    // tools: the fixture holds a row per half of HandlerTest, `current` one
+    // tools: the fixture held a row per half of HandlerTest, `current` one
     // per name).
-    assert.equal(frozen.length, 11);
+    // Compact regroup (2026-12-27): HandlerRun in place of HandlerProfile,
+    // with HandlerTest's runs; HandlerTest, every action a read, one row (10).
+    assert.equal(frozen.length, 10);
     assert.equal(new Set(frozen.map((row) => row.name)).size, 10);
     assert.equal(current.length, 10);
   });
@@ -161,7 +164,7 @@ describe('the compact tool surface', () => {
   const LOOSENED: Readonly<Record<string, readonly string[]>> = {};
 
   /**
-   * One row per name: a tool with a half on each side (HandlerTest) holds a
+   * One row per name: a tool with a half on each side (HandlerWrite) holds a
    * row per half, and its parameters are those of both.
    */
   const joined = (rows: readonly Row[]): Row[] => {

@@ -31,14 +31,13 @@ const READS = 'reads or checks';
 
 const KIND_OF: Readonly<Record<string, typeof WRITES | typeof READS>> = {
   HandlerTransport: WRITES,
-  // Its schedule writes trace parameters; both halves are checked as one.
-  HandlerProfile: WRITES,
+  // Its schedule writes trace parameters; its runs run code.
+  HandlerRun: WRITES,
   HandlerFeed: READS,
   HandlerRead: READS,
   HandlerGetData: READS,
   HandlerSearch: READS,
-  // Its checks, ATC and unit-test reads, and the unit-test run of the
-  // modify half beside them.
+  // Its checks, ATC and unit-test reads.
   HandlerTest: READS,
 };
 
@@ -92,7 +91,7 @@ describe('compact tools and PROGRAM on ABAP cloud', () => {
     /\bPROGRAM\b/.test(stated.description);
 
   it('classifies every compact tool, and no other', () => {
-    // A tool both halves serve (HandlerTest) is one tool.
+    // A tool both halves serve (HandlerWrite) is one tool.
     assert.deepStrictEqual(
       [
         ...new Set(
@@ -117,7 +116,6 @@ describe('compact tools and PROGRAM on ABAP cloud', () => {
     // Every write tool of KIND_OF is served on cloud and yields a cloud
     // statement there, variants or not, so the write rule below examines
     // each of them: none is skipped as absent from cloud.
-    // A group of two halves (HandlerProfile) is one tool.
     const writesOnCloud = [
       ...new Set(
         entries

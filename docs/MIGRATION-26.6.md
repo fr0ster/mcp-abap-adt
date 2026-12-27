@@ -135,15 +135,15 @@ mcp-abap-adt --set ro --profile full --deny-actions='Debug*,AmdpDebug*,RuntimeRu
 For `mcp-abap-adt-compact-ro` (over HTTP the same line with `mcp-abap-adt-compact-http`):
 
 ```bash
-mcp-abap-adt-compact --set ro --profile full --deny-actions='HandlerDebug*,HandlerTest.unit_run,HandlerProfile.run,HandlerProfile.schedule,HandlerSession.leftover_logoff'
+mcp-abap-adt-compact --set ro --profile full --deny-actions='HandlerDebug*,HandlerRun.run,HandlerRun.schedule,HandlerRun.unit_run,HandlerSession.leftover_logoff'
 ```
 
 - The core line serves exactly the tools `mcp-abap-adt-ro` served. The compact line serves those of
   `mcp-abap-adt-compact-ro` and the reads compact has gained since: the repository reads of `HandlerSearch`
   (`inactive_objects`, `adt_types`, `describe`, `structures`, `type_info`, `object_list`) and `HandlerVersionHistory`,
-  new values of `HandlerGet` (message classes, a transport's action log), and `HandlerTest`'s `atc_run`, which starts
-  an ATC check, and `atc_status`. To leave them out too, add
-  `HandlerSearch.inactive_objects,HandlerSearch.adt_types,HandlerSearch.describe,HandlerSearch.structures,HandlerSearch.type_info,HandlerSearch.object_list,HandlerVersionHistory,HandlerTest.atc_run`
+  new values of `HandlerGet` (message classes, a transport's action log), and `HandlerRun`'s `atc_run`, which starts
+  an ATC check, and `HandlerTest`'s `atc_status`. To leave them out too, add
+  `HandlerSearch.inactive_objects,HandlerSearch.adt_types,HandlerSearch.describe,HandlerSearch.structures,HandlerSearch.type_info,HandlerSearch.object_list,HandlerVersionHistory,HandlerRun.atc_run`
   to the list.
 - The names are written out because a shorter pattern takes too much: `Run*` would also deny `RunATC` and `RunScript`,
   which the `-ro` command served, and `Runtime*` the reads of dumps and traces.
@@ -553,19 +553,20 @@ the YAML file) stops the start: it names nothing among the core or the compact t
 ## Compact checks, ATC and unit tests under one name
 
 `HandlerCheckRun`, the five unit-test tools and the ATC actions of `HandlerSystem` are one tool, `HandlerTest`, by
-`action`. An old name matters where a person wrote it down: in an access list or a tool profile, and in a script of
-your own that calls the tool.
+`action`; the two that start a run, the unit-test run and the ATC run, are `HandlerRun`'s (see
+[the compact runs](#compact-runs-under-handlerrun-profiler-traces-under-handlerread)). An old name matters where a
+person wrote it down: in an access list or a tool profile, and in a script of your own that calls the tool.
 
-| Old call | `HandlerTest` with | Access entry |
+| Old call | New call | Access entry |
 | --- | --- | --- |
 | `HandlerCheckRun` with `object_type`, `object_name` | `action: "syntax"`, the same arguments; a function module by its name with its group in `parent_name` (`object_name: "GROUP\|MODULE"` is not taken) | `HandlerTest.syntax` (`HandlerTest.syntax.<TYPE>` for one type; was `HandlerCheckRun.<TYPE>`) |
-| `HandlerUnitTestRun` | `action: "unit_run"`, the same arguments | `HandlerTest.unit_run` |
+| `HandlerUnitTestRun` | `HandlerRun` with `action: "unit_run"`, the same arguments | `HandlerRun.unit_run` |
 | `HandlerUnitTestStatus` / `HandlerUnitTestResult` | `action: "unit_status"` / `"unit_result"` | `HandlerTest.unit_status` / `.unit_result` |
 | `HandlerCdsUnitTestStatus` / `HandlerCdsUnitTestResult` | `action: "cds_status"` / `"cds_result"` | `HandlerTest.cds_status` / `.cds_result` |
-| `HandlerSystem` with `action: "atc_run"`, `"atc_status"`, `"atc_findings"`, `"atc_results"`, `"atc_result"` | the same `action`; an `atc_objects` item names its object as the other compact tools do: `object_type` (`CLASS`, `PROGRAM`, `INCLUDE`, `FUNCTION_INCLUDE`, …), `object_name`, `parent_name` (a function include's group), `include` (a class include) | `HandlerTest.atc_<…>` (was `HandlerSystem.atc_<…>`) |
+| `HandlerSystem` with `action: "atc_run"` | `HandlerRun` with `action: "atc_run"`; an `atc_objects` item names its object as the other compact tools do: `object_type`, `object_name`, `parent_name` (a function include's group), `include` (a class include) | `HandlerRun.atc_run` (was `HandlerSystem.atc_run`) |
+| `HandlerSystem` with `action: "atc_status"`, `"atc_findings"`, `"atc_results"`, `"atc_result"` | `HandlerTest` with the same `action` | `HandlerTest.atc_<…>` (was `HandlerSystem.atc_<…>`) |
 
-`--set ro` serves `HandlerTest` whole: its checks and reads, and `unit_run`, which runs code and changes no development
-object. Its ATC reads `atc_findings`, `atc_results` and `atc_result` take `background`; `atc_run` and `atc_status`
+Every action of `HandlerTest` is a read, and the tool is hinted read-only. Its ATC reads `atc_findings`, `atc_results` and `atc_result` take `background`; `atc_run` and `atc_status`
 answer in the call. A field the chosen action does not take is refused as `<field> is not an argument of action
 <action>`, and one it needs as `<field> is required for <action>`.
 
@@ -597,28 +598,34 @@ file) stops the start: it names nothing among the core or the compact tools, and
 entry from the table. `HandlerDebug*` still covers the whole debugger; a value prefix such as `HandlerDebugSession.get*`
 is now `HandlerDebug.get_*`.
 
-## The compact profiler under one name
+## Compact runs under HandlerRun, profiler traces under HandlerRead
 
-Four compact tools are one, `HandlerProfile`, by `action`. A model reads the tool list on every connection, so it needs
-nothing; an old name matters where a person wrote it down: in an access list or a tool profile, and in a script of your
-own that calls the tool.
+Every compact action that runs something is one tool, `HandlerRun`, by `action`: a class or a report run (plain or
+under a profiler trace), a profiler trace scheduled, an ABAP Unit run and an ATC run. A trace recorded by the profiler
+is read as an object, through `HandlerRead` with `object_type: "RUNTIME_PROFILE"`. A model reads the tool list on every
+connection, so it needs nothing; an old name matters where a person wrote it down: in an access list or a tool
+profile, and in a script of your own that calls the tool.
 
-| Old call | `HandlerProfile` with | Access entry |
+| Old call | New call | Access entry |
 | --- | --- | --- |
-| `HandlerProfileList` | `action: "list"` | `HandlerProfile.list` |
-| `HandlerProfileView` with `trace_id_or_uri`, `view` | `action: "view"`, the same arguments | `HandlerProfile.view` |
-| `HandlerProfileRun` with `target_type` | `action: "run"`, the same arguments | `HandlerProfile.run`, one target `HandlerProfile.run.CLASS` / `HandlerProfile.run.PROGRAM` |
-| `HandlerProfileSchedule` | `action: "schedule"`, the same arguments | `HandlerProfile.schedule` |
+| `HandlerProfileList` | `HandlerRead` with `object_type: "RUNTIME_PROFILE"` (its default part is `traces`, the trace list) | `HandlerRead.RUNTIME_PROFILE` |
+| `HandlerProfileView` with `trace_id_or_uri`, `view` | `HandlerRead` with `object_type: "RUNTIME_PROFILE"`, the trace in `object_name`, the view in `part` (`hitlist`, `statements`, `db_accesses`); a hit list entry's filter is `entry_name` (was `name`), a statement's `entry_id` (was `id`) | `HandlerRead.RUNTIME_PROFILE` |
+| `HandlerProfileRun` with `target_type`, `class_name` or `program_name` | `HandlerRun` with `action: "run"`, `object_type` (`CLASS`, `PROGRAM`) and `object_name` | `HandlerRun.run`, one target `HandlerRun.run.CLASS` / `HandlerRun.run.PROGRAM` |
+| `HandlerProfileSchedule` | `HandlerRun` with `action: "schedule"`, the same arguments | `HandlerRun.schedule` |
+| `HandlerUnitTestRun` | `HandlerRun` with `action: "unit_run"`, the same arguments | `HandlerRun.unit_run` |
+| `HandlerSystem` with `action: "atc_run"` | `HandlerRun` with `action: "atc_run"` | `HandlerRun.atc_run` |
 
-`run` requires the target's name — `class_name` for a `CLASS`, `program_name` for a `PROGRAM` — and refuses the other
-one; a field one action needs is refused as `<field> is required for <action>`, a field the chosen action does not take
-as `<field> is not an argument of action <action>`. `background` is taken by `view` and `run` only. The library header
-names an action with the tool: `@calls [HandlerProfile]` stays a header without a value.
+`--set ro` serves `HandlerRun` whole: a run runs code and changes no development object. `HandlerRun` is not hinted
+read-only; `HandlerRead` and `HandlerTest` are. `run` requires `object_type` and `object_name`; a field one action needs
+is refused as `<field> is required for <action>`, a field the chosen action does not take as `<field> is not an
+argument of action <action>`. `background` is taken by `run`. The trace list answers at the `detail` asked, terse by
+default; `object_name` does not apply to it (it lists every trace). The library header names the tool:
+`@calls [HandlerRun]`.
 
 An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
 file) stops the start: it names nothing among the core or the compact tools, and the message says so; write the new
-entry from the table. A prefix that covered the old names alone, such as `HandlerProfileR*`, matches no tool either;
-`HandlerProfile*` covers every action.
+entry from the table. A prefix that covered the old names alone, such as `HandlerProfile*`, matches no tool either;
+`HandlerRun*` covers every run.
 
 ## Compact leftover sessions under HandlerSession
 

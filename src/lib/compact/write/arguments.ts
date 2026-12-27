@@ -54,8 +54,13 @@ const CREATE_NAMES: { readonly [T in CreateType]: Placement } = {
   MESSAGE_CLASS_MESSAGE: named('msgno', 'message_class_name'),
 };
 
+/** The type D5 drops from the writes: the unit tests are HandlerTest's (no route name). */
+type DroppedType = 'UNIT_TEST';
+
 /** update: the route's name field per type (`COMPACT_UPDATE_TAKES`). */
-const UPDATE_NAMES: { readonly [T in UpdateType]: Placement } = {
+const UPDATE_NAMES: {
+  readonly [T in Exclude<UpdateType, DroppedType>]: Placement;
+} = {
   PACKAGE: named('package_name'),
   DOMAIN: named('domain_name'),
   DATA_ELEMENT: named('data_element_name'),
@@ -70,7 +75,6 @@ const UPDATE_NAMES: { readonly [T in UpdateType]: Placement } = {
   LOCAL_TYPES: named('class_name'),
   LOCAL_DEFINITIONS: named('class_name'),
   LOCAL_MACROS: named('class_name'),
-  UNIT_TEST: named('class_name'),
   CDS_UNIT_TEST: named('class_name'),
   PROGRAM: named('program_name'),
   INCLUDE: named('include_name'),
@@ -91,7 +95,9 @@ const UPDATE_NAMES: { readonly [T in UpdateType]: Placement } = {
 };
 
 /** delete: the route's name field per type (`COMPACT_DELETE_TAKES`). */
-const DELETE_NAMES: { readonly [T in DeleteType]: Placement } = {
+const DELETE_NAMES: {
+  readonly [T in Exclude<DeleteType, DroppedType>]: Placement;
+} = {
   PACKAGE: named('package_name'),
   DOMAIN: named('domain_name'),
   DATA_ELEMENT: named('data_element_name'),
@@ -117,7 +123,6 @@ const DELETE_NAMES: { readonly [T in DeleteType]: Placement } = {
   LOCAL_TYPES: named('class_name'),
   LOCAL_DEFINITIONS: named('class_name'),
   LOCAL_MACROS: named('class_name'),
-  UNIT_TEST: named('class_name'),
   MESSAGE_CLASS: named('message_class_name'),
   MESSAGE_CLASS_MESSAGE: named('msgno', 'message_class_name'),
 };
@@ -233,6 +238,18 @@ export function routeArgumentsOf(
     return {
       ok: false,
       words: `program_include is taken by update with part edits alone; nothing was sent`,
+    };
+  }
+  // One name: the function module alone; its function group goes in
+  // parent_name (SC2), whatever the action.
+  if (
+    type === 'FUNCTION_MODULE' &&
+    typeof args.object_name === 'string' &&
+    args.object_name.includes(MODULE_GROUP)
+  ) {
+    return {
+      ok: false,
+      words: `object_name names the function module alone; its function group goes in parent_name; nothing was sent`,
     };
   }
   const placement = placementOf(action, type);

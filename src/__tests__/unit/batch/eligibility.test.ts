@@ -29,7 +29,7 @@ const LOCK = 'LOCK_HANDLE_PLACEHOLDER';
 
 describe('eligible', () => {
   it('a listed tool with no when is eligible', () => {
-    assert.deepStrictEqual(eligible('HandlerProfile', {}, 'rfc', 'compact'), {
+    assert.deepStrictEqual(eligible('HandlerGetData', {}, 'rfc', 'compact'), {
       ok: true,
     });
   });
@@ -309,7 +309,6 @@ describe('eligible', () => {
       action: 'lock',
       object_type: 'PACKAGE',
       object_name: 'PKG_A',
-      super_package: 'PKG_SUPER',
     };
     assert.deepStrictEqual(eligible('HandlerWrite', pkg, 'http', 'compact'), {
       ok: true,
@@ -483,11 +482,11 @@ describe('eligible', () => {
     }
     assert.deepStrictEqual(
       eligible(
-        'HandlerProfile',
+        'HandlerRun',
         {
           action: 'run',
-          target_type: 'CLASS',
-          class_name: 'C',
+          object_type: 'CLASS',
+          object_name: 'C',
           profiler_id: 'P',
         },
         'http',
@@ -497,15 +496,15 @@ describe('eligible', () => {
     );
     assert.deepStrictEqual(
       eligible(
-        'HandlerProfile',
-        { action: 'run', target_type: 'CLASS', class_name: 'C' },
+        'HandlerRun',
+        { action: 'run', object_type: 'CLASS', object_name: 'C' },
         'http',
         'compact',
       ),
       { ok: true },
     );
     assert.deepStrictEqual(
-      eligible('HandlerProfile', { action: 'schedule' }, 'http', 'compact'),
+      eligible('HandlerRun', { action: 'schedule' }, 'http', 'compact'),
       {
         ok: true,
       },

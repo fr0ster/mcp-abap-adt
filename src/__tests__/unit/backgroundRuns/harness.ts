@@ -112,7 +112,7 @@ export function shippedGroups(): CompositeHandlersRegistry {
     new RuntimeRunHandlersGroup(placeholderContext),
     new BackgroundRunHandlersGroup(placeholderContext),
     // The halves in one group, as the compact binaries serve them: a tool
-    // both serve (HandlerProfile, HandlerWrite) is joined into one.
+    // both serve (HandlerWrite) is joined into one.
     new CompactHandlersGroup(placeholderContext, [
       compactReadOnlyEntries,
       compactDataEntries,

@@ -117,8 +117,10 @@ interface Names {
  * (owner, 2026-12-19), and the dumps list and view of one, HandlerFeed
  * (2026-12-22), and the script runs and background runs of one,
  * HandlerScript (2026-12-26), and the debugger of one, HandlerDebug
- * (2026-12-25), the profiler of one, HandlerProfile (2026-12-25), the
- * checks and unit tests of one, HandlerTest (2026-12-25), the searches
+ * (2026-12-25), the runs of one, HandlerRun (2026-12-27: the profiler's
+ * runs, the unit-test and ATC runs), the profiler traces read through
+ * HandlerRead (2026-12-27), the checks and test results of one,
+ * HandlerTest (2026-12-25), the searches
  * and repository reads of one, HandlerSearch (2026-12-25), the reads of
  * one, HandlerRead (2026-12-27), and every object write and its reads of
  * one, HandlerWrite (2026-12-25). The record keeps the old code's names; the
@@ -141,10 +143,10 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerBackgroundRunList', 'HandlerScript'],
   ['HandlerBackgroundRunDiscard', 'HandlerScript'],
   ['HandlerAbapGitGet', 'HandlerAbapGit'],
-  ['HandlerProfileList', 'HandlerProfile'],
-  ['HandlerProfileView', 'HandlerProfile'],
-  ['HandlerProfileRun', 'HandlerProfile'],
-  ['HandlerProfileSchedule', 'HandlerProfile'],
+  ['HandlerProfileList', 'HandlerRead'],
+  ['HandlerProfileView', 'HandlerRead'],
+  ['HandlerProfileRun', 'HandlerRun'],
+  ['HandlerProfileSchedule', 'HandlerRun'],
   ['HandlerDebugSession', 'HandlerDebug'],
   ['HandlerDebugStep', 'HandlerDebug'],
   ['HandlerDebugBreakpoints', 'HandlerDebug'],
@@ -153,7 +155,7 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerLeftoverSessionList', 'HandlerSession'],
   ['HandlerLeftoverSessionLogoff', 'HandlerSession'],
   ['HandlerCheckRun', 'HandlerTest'],
-  ['HandlerUnitTestRun', 'HandlerTest'],
+  ['HandlerUnitTestRun', 'HandlerRun'],
   ['HandlerUnitTestStatus', 'HandlerTest'],
   ['HandlerUnitTestResult', 'HandlerTest'],
   ['HandlerCdsUnitTestStatus', 'HandlerTest'],
@@ -174,17 +176,16 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
 
 /**
  * The actions that were tools of their own in the record, by the access
- * entry naming them now (compact's HandlerSession and HandlerProfile,
- * 2026-12-25): a deny entry
+ * entry naming them now (compact's HandlerSession, 2026-12-25, and
+ * HandlerRun, 2026-12-27): a deny entry
  * of one action is the former tool.
  */
 const FORMER_TOOL_OF: ReadonlyMap<string, string> = new Map([
   ['HandlerSession.leftover_list', 'HandlerLeftoverSessionList'],
   ['HandlerSession.leftover_logoff', 'HandlerLeftoverSessionLogoff'],
-  ['HandlerProfile.run', 'HandlerProfileRun'],
-  ['HandlerProfile.schedule', 'HandlerProfileSchedule'],
-  // Compact's HandlerTest, 2026-12-25.
-  ['HandlerTest.unit_run', 'HandlerUnitTestRun'],
+  ['HandlerRun.run', 'HandlerProfileRun'],
+  ['HandlerRun.schedule', 'HandlerProfileSchedule'],
+  ['HandlerRun.unit_run', 'HandlerUnitTestRun'],
 ]);
 
 /** The names the record holds for the binary of `kind` on stdio onprem, as recorded. */
@@ -219,10 +220,12 @@ const scriptNameNow = (text: string): string =>
 /**
  * The compact tools added on purpose since the record: the repository reads
  * (HandlerSearch's now, the name the record's HandlerSystem maps to) and the
- * version history, which read only, so both sets serve them. The comparison
- * expects them wherever the record lists compact's reads.
+ * version history, which read only, so both sets serve them, and the ATC
+ * run (HandlerSearch's when it came, HandlerRun's since 2026-12-27), which
+ * runs a check and changes no development object, so `ro` serves it too.
+ * The comparison expects them wherever the record lists compact's reads.
  */
-const ADDED_READS = ['HandlerSearch', 'HandlerRead'];
+const ADDED_READS = ['HandlerSearch', 'HandlerRead', 'HandlerRun'];
 
 /**
  * The core reads added on purpose since the record: `GetLongText`, the
@@ -531,7 +534,7 @@ const RUN_TOOLS = [
   'RunFunctionModuleUnitTest',
   'RunAbapUnit',
   'HandlerTest',
-  'HandlerProfile',
+  'HandlerRun',
 ];
 /** A session ended at SAP, which frees its locks: no object changes. */
 const LOGOFFS = ['LogoffLeftoverSession', 'HandlerSession'];
@@ -1082,7 +1085,7 @@ for (const transport of TRANSPORTS) {
         const [write, kept] =
           family === 'core'
             ? ['CreateClass', ['RuntimeRunClass', 'RuntimeRunProgram']]
-            : ['HandlerWrite.create', ['HandlerProfile']];
+            : ['HandlerWrite.create', ['HandlerRun']];
         for (const set of ['ro', 'rw']) {
           const started = await at(
             [`--set=${set}`, '--profile=development'],

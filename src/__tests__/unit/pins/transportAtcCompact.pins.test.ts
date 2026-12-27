@@ -4,7 +4,7 @@
  * real adt-clients code: `HandlerTransport` `create_task` (the task
  * created, then typed),  its `add_object` and `remove_object` (one
  * request each), `HandlerRead` `TRANSPORT` part `action_log`, and
- * `HandlerTest` `atc_run` (the system's variant, a worklist, the run) and
+ * `HandlerRun` `atc_run` (the system's variant, a worklist, the run) and
  * `atc_status`. The ATC run's answers are SAP's recorded ones.
  */
 import { describe } from 'node:test';
@@ -134,7 +134,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerTest',
+      tool: 'HandlerRun',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -288,7 +288,7 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerTest',
+      tool: 'HandlerRun',
       variant: 'cloud',
       stand: 'recording',
       args: {

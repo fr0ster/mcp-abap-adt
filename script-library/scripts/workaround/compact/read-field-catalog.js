@@ -25,7 +25,7 @@
  * @calls HandlerRead
  * @calls [HandlerGetData]
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @rfc [DDIF_FIELDINFO_GET]
  * @route sql: tool HandlerRead, tool HandlerGetData; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values
  * @route rfc: tool HandlerRead, rfc DDIF_FIELDINFO_GET; when the offsets, and what the SQL read leaves open
@@ -62,7 +62,7 @@ const TOOLS = {
     if (failure !== undefined) throw failure;
   },
   activate: (className) => ['HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className }],
-  run: (className) => ['HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className }],
+  run: (className) => ['HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className }],
   remove: (className) => ['HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className }],
 };
 

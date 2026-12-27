@@ -152,7 +152,7 @@ const PROJECTED: ReadonlyArray<readonly [string, string]> = [
   ['HandlerLock', 'object_type'],
   ['HandlerUpdate', 'object_type'],
   ['HandlerValidate', 'object_type'],
-  ['HandlerProfile', 'target_type'],
+  ['HandlerRun', 'object_type'],
 ];
 
 interface Case {
@@ -295,10 +295,11 @@ function argsFor(
     ...(member === 'FUNCTION_MODULE' || member === 'FUNCTION_INCLUDE'
       ? ['function_group_name']
       : []),
-    // HandlerRead names a nested object's holder in parent_name.
-    ...(tool === 'HandlerRead' && member in READ_PARENT ? ['parent_name'] : []),
-    ...(tool === 'HandlerProfile'
-      ? [member === 'CLASS' ? 'class_name' : 'program_name']
+    // HandlerRead names a nested object's holder in parent_name, every
+    // compact tool a function module's group.
+    ...((tool === 'HandlerRead' && member in READ_PARENT) ||
+    member === 'FUNCTION_MODULE'
+      ? ['parent_name']
       : []),
   ];
   const args: Record<string, unknown> = {};
@@ -306,22 +307,16 @@ function argsFor(
     if (!(key in declared)) continue;
     if (key === 'parent_name') {
       args[key] = READ_PARENT[member];
-    } else if (
-      key === 'object_name' &&
-      member === 'FUNCTION_MODULE' &&
-      tool === 'HandlerRead'
-    ) {
-      args[key] = 'FM_A';
     } else if (key === 'object_name' && member === 'FUNCTION_MODULE') {
-      args[key] = 'FUGR_A|FM_A';
+      args[key] = 'FM_A';
     } else if (key in VALUES) {
       args[key] = VALUES[key];
     } else if (FIRST_OF_ENUM.has(key)) {
       args[key] = firstEnum(definition, key) ?? ENUM_FREE[key];
     }
   }
-  // HandlerProfile's target is its run's.
-  const action = tool === 'HandlerProfile' ? { action: 'run' } : {};
+  // HandlerRun's target is its run's.
+  const action = tool === 'HandlerRun' ? { action: 'run' } : {};
   return { ...args, ...action, [argument]: member, ...given };
 }
 

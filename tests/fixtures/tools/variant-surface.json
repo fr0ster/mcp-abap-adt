@@ -777,8 +777,8 @@
         "HandlerDebug",
         "HandlerFeed",
         "HandlerGetData",
-        "HandlerProfile",
         "HandlerRead",
+        "HandlerRun",
         "HandlerScript",
         "HandlerSearch",
         "HandlerSession",
@@ -791,10 +791,6 @@
         "WriteScript"
       ],
       "members": {
-        "HandlerProfile.target_type": [
-          "CLASS",
-          "PROGRAM"
-        ],
         "HandlerRead.object_type": [
           "PACKAGE",
           "DOMAIN",
@@ -833,7 +829,12 @@
           "PROGRAM_VARIANT",
           "TRANSACTION",
           "TRANSFORMATION",
-          "ACCESS_CONTROL"
+          "ACCESS_CONTROL",
+          "RUNTIME_PROFILE"
+        ],
+        "HandlerRun.object_type": [
+          "CLASS",
+          "PROGRAM"
         ],
         "HandlerTest.object_type": [
           "CLASS",
@@ -853,50 +854,16 @@
         ]
       },
       "argumentDescriptions": {
-        "HandlerProfile.target_type": "run: required. Run target kind.",
         "HandlerRead.object_type": "The object's type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code.",
+        "HandlerRun.object_type": "run: required. The object's type.",
         "HandlerTest.object_type": "syntax: required. The object's type."
       },
       "descriptions": {
-        "HandlerProfile": "Lists the ABAP profiler traces recorded in the system, reads a profiler trace view, analyzes a profiler trace view, runs an ABAP class (CLAS), runs an ABAP report (PROG), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
-        "HandlerRead": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
-        "HandlerTest": "Checks the syntax of a repository object, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a DEVC, giving the run's id at once or the finished result of the test classes, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run and its status answer in the call, on the instance's connection."
+        "HandlerRead": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
+        "HandlerRun": "Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.",
+        "HandlerTest": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run and its status answer in the call, on the instance's connection."
       },
       "properties": {
-        "HandlerProfile": [
-          "action",
-          "trace_id_or_uri",
-          "view",
-          "mode",
-          "with_system_events",
-          "id",
-          "with_details",
-          "auto_drill_down_threshold",
-          "name",
-          "target_type",
-          "class_name",
-          "program_name",
-          "profiler_id",
-          "description",
-          "all_procedural_units",
-          "all_misc_abap_statements",
-          "all_internal_table_events",
-          "all_dynpro_events",
-          "aggregate",
-          "explicit_on_off",
-          "with_rfc_tracing",
-          "all_system_kernel_events",
-          "sql_trace",
-          "all_db_events",
-          "max_size_for_trace_file",
-          "amdp_trace",
-          "max_time_for_tracing",
-          "detail",
-          "top",
-          "limit",
-          "offset",
-          "background"
-        ],
         "HandlerRead": [
           "object_type",
           "object_name",
@@ -937,6 +904,13 @@
           "source_of",
           "limit",
           "offset",
+          "mode",
+          "top",
+          "with_system_events",
+          "entry_id",
+          "with_details",
+          "auto_drill_down_threshold",
+          "entry_name",
           "targets",
           "read",
           "unit_name",
@@ -948,9 +922,23 @@
           "content_uri_from",
           "content_uri_to"
         ],
-        "HandlerTest": [
+        "HandlerRun": [
           "action",
-          "source_code",
+          "profiler_id",
+          "description",
+          "all_procedural_units",
+          "all_misc_abap_statements",
+          "all_internal_table_events",
+          "all_dynpro_events",
+          "aggregate",
+          "explicit_on_off",
+          "with_rfc_tracing",
+          "all_system_kernel_events",
+          "sql_trace",
+          "all_db_events",
+          "max_size_for_trace_file",
+          "amdp_trace",
+          "max_time_for_tracing",
           "tests",
           "target",
           "runner",
@@ -959,13 +947,20 @@
           "scope",
           "risk_level",
           "duration",
-          "with_long_polling",
-          "with_navigation_uris",
-          "format",
           "atc_objects",
           "check_variant",
           "max_findings",
           "wait",
+          "object_type",
+          "object_name",
+          "background"
+        ],
+        "HandlerTest": [
+          "action",
+          "source_code",
+          "with_long_polling",
+          "with_navigation_uris",
+          "format",
           "worklist_id",
           "created_by",
           "central_only",
@@ -990,8 +985,8 @@
         "HandlerDebug",
         "HandlerFeed",
         "HandlerGetData",
-        "HandlerProfile",
         "HandlerRead",
+        "HandlerRun",
         "HandlerScript",
         "HandlerSearch",
         "HandlerSession",
@@ -1003,10 +998,6 @@
         "WriteScript"
       ],
       "members": {
-        "HandlerProfile.target_type": [
-          "CLASS",
-          "PROGRAM"
-        ],
         "HandlerRead.object_type": [
           "PACKAGE",
           "DOMAIN",
@@ -1045,7 +1036,12 @@
           "PROGRAM_VARIANT",
           "TRANSACTION",
           "TRANSFORMATION",
-          "ACCESS_CONTROL"
+          "ACCESS_CONTROL",
+          "RUNTIME_PROFILE"
+        ],
+        "HandlerRun.object_type": [
+          "CLASS",
+          "PROGRAM"
         ],
         "HandlerTest.object_type": [
           "CLASS",
@@ -1065,50 +1061,16 @@
         ]
       },
       "argumentDescriptions": {
-        "HandlerProfile.target_type": "run: required. Run target kind.",
         "HandlerRead.object_type": "The object's type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code.",
+        "HandlerRun.object_type": "run: required. The object's type.",
         "HandlerTest.object_type": "syntax: required. The object's type."
       },
       "descriptions": {
-        "HandlerProfile": "Lists the ABAP profiler traces recorded in the system, reads a profiler trace view, analyzes a profiler trace view, runs an ABAP class (CLAS), runs an ABAP report (PROG), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
-        "HandlerRead": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
-        "HandlerTest": "Checks the syntax of a repository object, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a DEVC, giving the run's id at once or the finished result of the test classes, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run and its status answer in the call, on the instance's connection."
+        "HandlerRead": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
+        "HandlerRun": "Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.",
+        "HandlerTest": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run and its status answer in the call, on the instance's connection."
       },
       "properties": {
-        "HandlerProfile": [
-          "action",
-          "trace_id_or_uri",
-          "view",
-          "mode",
-          "with_system_events",
-          "id",
-          "with_details",
-          "auto_drill_down_threshold",
-          "name",
-          "target_type",
-          "class_name",
-          "program_name",
-          "profiler_id",
-          "description",
-          "all_procedural_units",
-          "all_misc_abap_statements",
-          "all_internal_table_events",
-          "all_dynpro_events",
-          "aggregate",
-          "explicit_on_off",
-          "with_rfc_tracing",
-          "all_system_kernel_events",
-          "sql_trace",
-          "all_db_events",
-          "max_size_for_trace_file",
-          "amdp_trace",
-          "max_time_for_tracing",
-          "detail",
-          "top",
-          "limit",
-          "offset",
-          "background"
-        ],
         "HandlerRead": [
           "object_type",
           "object_name",
@@ -1149,6 +1111,13 @@
           "source_of",
           "limit",
           "offset",
+          "mode",
+          "top",
+          "with_system_events",
+          "entry_id",
+          "with_details",
+          "auto_drill_down_threshold",
+          "entry_name",
           "targets",
           "read",
           "unit_name",
@@ -1160,9 +1129,23 @@
           "content_uri_from",
           "content_uri_to"
         ],
-        "HandlerTest": [
+        "HandlerRun": [
           "action",
-          "source_code",
+          "profiler_id",
+          "description",
+          "all_procedural_units",
+          "all_misc_abap_statements",
+          "all_internal_table_events",
+          "all_dynpro_events",
+          "aggregate",
+          "explicit_on_off",
+          "with_rfc_tracing",
+          "all_system_kernel_events",
+          "sql_trace",
+          "all_db_events",
+          "max_size_for_trace_file",
+          "amdp_trace",
+          "max_time_for_tracing",
           "tests",
           "target",
           "runner",
@@ -1171,13 +1154,20 @@
           "scope",
           "risk_level",
           "duration",
-          "with_long_polling",
-          "with_navigation_uris",
-          "format",
           "atc_objects",
           "check_variant",
           "max_findings",
           "wait",
+          "object_type",
+          "object_name",
+          "background"
+        ],
+        "HandlerTest": [
+          "action",
+          "source_code",
+          "with_long_polling",
+          "with_navigation_uris",
+          "format",
           "worklist_id",
           "created_by",
           "central_only",
@@ -1924,8 +1914,8 @@
         "HandlerDebug",
         "HandlerFeed",
         "HandlerGetData",
-        "HandlerProfile",
         "HandlerRead",
+        "HandlerRun",
         "HandlerScript",
         "HandlerSearch",
         "HandlerSession",
@@ -1938,9 +1928,6 @@
         "WriteScript"
       ],
       "members": {
-        "HandlerProfile.target_type": [
-          "CLASS"
-        ],
         "HandlerRead.object_type": [
           "PACKAGE",
           "DOMAIN",
@@ -1978,7 +1965,11 @@
           "PROGRAM_VARIANT",
           "TRANSACTION",
           "TRANSFORMATION",
-          "ACCESS_CONTROL"
+          "ACCESS_CONTROL",
+          "RUNTIME_PROFILE"
+        ],
+        "HandlerRun.object_type": [
+          "CLASS"
         ],
         "HandlerTest.object_type": [
           "CLASS",
@@ -1998,49 +1989,16 @@
         ]
       },
       "argumentDescriptions": {
-        "HandlerProfile.target_type": "run: required. Run target kind.",
         "HandlerRead.object_type": "The object's type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code.",
+        "HandlerRun.object_type": "run: required. The object's type.",
         "HandlerTest.object_type": "syntax: required. The object's type."
       },
       "descriptions": {
-        "HandlerProfile": "Lists the ABAP profiler traces recorded in the system, reads a profiler trace view, analyzes a profiler trace view, runs an ABAP class (CLAS), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
-        "HandlerRead": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
-        "HandlerTest": "Checks the syntax of a repository object, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a DEVC, giving the run's id at once or the finished result of the test classes, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run and its status answer in the call, on the instance's connection."
+        "HandlerRead": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
+        "HandlerRun": "Runs an ABAP classrun, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.",
+        "HandlerTest": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run and its status answer in the call, on the instance's connection."
       },
       "properties": {
-        "HandlerProfile": [
-          "action",
-          "trace_id_or_uri",
-          "view",
-          "mode",
-          "with_system_events",
-          "id",
-          "with_details",
-          "auto_drill_down_threshold",
-          "name",
-          "target_type",
-          "class_name",
-          "profiler_id",
-          "description",
-          "all_procedural_units",
-          "all_misc_abap_statements",
-          "all_internal_table_events",
-          "all_dynpro_events",
-          "aggregate",
-          "explicit_on_off",
-          "with_rfc_tracing",
-          "all_system_kernel_events",
-          "sql_trace",
-          "all_db_events",
-          "max_size_for_trace_file",
-          "amdp_trace",
-          "max_time_for_tracing",
-          "detail",
-          "top",
-          "limit",
-          "offset",
-          "background"
-        ],
         "HandlerRead": [
           "object_type",
           "object_name",
@@ -2081,6 +2039,13 @@
           "source_of",
           "limit",
           "offset",
+          "mode",
+          "top",
+          "with_system_events",
+          "entry_id",
+          "with_details",
+          "auto_drill_down_threshold",
+          "entry_name",
           "targets",
           "read",
           "unit_name",
@@ -2092,9 +2057,23 @@
           "content_uri_from",
           "content_uri_to"
         ],
-        "HandlerTest": [
+        "HandlerRun": [
           "action",
-          "source_code",
+          "profiler_id",
+          "description",
+          "all_procedural_units",
+          "all_misc_abap_statements",
+          "all_internal_table_events",
+          "all_dynpro_events",
+          "aggregate",
+          "explicit_on_off",
+          "with_rfc_tracing",
+          "all_system_kernel_events",
+          "sql_trace",
+          "all_db_events",
+          "max_size_for_trace_file",
+          "amdp_trace",
+          "max_time_for_tracing",
           "tests",
           "target",
           "runner",
@@ -2103,13 +2082,20 @@
           "scope",
           "risk_level",
           "duration",
-          "with_long_polling",
-          "with_navigation_uris",
-          "format",
           "atc_objects",
           "check_variant",
           "max_findings",
           "wait",
+          "object_type",
+          "object_name",
+          "background"
+        ],
+        "HandlerTest": [
+          "action",
+          "source_code",
+          "with_long_polling",
+          "with_navigation_uris",
+          "format",
           "worklist_id",
           "created_by",
           "central_only",
@@ -2134,8 +2120,8 @@
         "HandlerDebug",
         "HandlerFeed",
         "HandlerGetData",
-        "HandlerProfile",
         "HandlerRead",
+        "HandlerRun",
         "HandlerScript",
         "HandlerSearch",
         "HandlerSession",
@@ -2147,9 +2133,6 @@
         "WriteScript"
       ],
       "members": {
-        "HandlerProfile.target_type": [
-          "CLASS"
-        ],
         "HandlerRead.object_type": [
           "PACKAGE",
           "DOMAIN",
@@ -2187,7 +2170,11 @@
           "PROGRAM_VARIANT",
           "TRANSACTION",
           "TRANSFORMATION",
-          "ACCESS_CONTROL"
+          "ACCESS_CONTROL",
+          "RUNTIME_PROFILE"
+        ],
+        "HandlerRun.object_type": [
+          "CLASS"
         ],
         "HandlerTest.object_type": [
           "CLASS",
@@ -2207,49 +2194,16 @@
         ]
       },
       "argumentDescriptions": {
-        "HandlerProfile.target_type": "run: required. Run target kind.",
         "HandlerRead.object_type": "The object's type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code.",
+        "HandlerRun.object_type": "run: required. The object's type.",
         "HandlerTest.object_type": "syntax: required. The object's type."
       },
       "descriptions": {
-        "HandlerProfile": "Lists the ABAP profiler traces recorded in the system, reads a profiler trace view, analyzes a profiler trace view, runs an ABAP class (CLAS), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
-        "HandlerRead": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
-        "HandlerTest": "Checks the syntax of a repository object, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a DEVC, giving the run's id at once or the finished result of the test classes, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run and its status answer in the call, on the instance's connection."
+        "HandlerRead": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
+        "HandlerRun": "Runs an ABAP classrun, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.",
+        "HandlerTest": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run and its status answer in the call, on the instance's connection."
       },
       "properties": {
-        "HandlerProfile": [
-          "action",
-          "trace_id_or_uri",
-          "view",
-          "mode",
-          "with_system_events",
-          "id",
-          "with_details",
-          "auto_drill_down_threshold",
-          "name",
-          "target_type",
-          "class_name",
-          "profiler_id",
-          "description",
-          "all_procedural_units",
-          "all_misc_abap_statements",
-          "all_internal_table_events",
-          "all_dynpro_events",
-          "aggregate",
-          "explicit_on_off",
-          "with_rfc_tracing",
-          "all_system_kernel_events",
-          "sql_trace",
-          "all_db_events",
-          "max_size_for_trace_file",
-          "amdp_trace",
-          "max_time_for_tracing",
-          "detail",
-          "top",
-          "limit",
-          "offset",
-          "background"
-        ],
         "HandlerRead": [
           "object_type",
           "object_name",
@@ -2290,6 +2244,13 @@
           "source_of",
           "limit",
           "offset",
+          "mode",
+          "top",
+          "with_system_events",
+          "entry_id",
+          "with_details",
+          "auto_drill_down_threshold",
+          "entry_name",
           "targets",
           "read",
           "unit_name",
@@ -2301,9 +2262,23 @@
           "content_uri_from",
           "content_uri_to"
         ],
-        "HandlerTest": [
+        "HandlerRun": [
           "action",
-          "source_code",
+          "profiler_id",
+          "description",
+          "all_procedural_units",
+          "all_misc_abap_statements",
+          "all_internal_table_events",
+          "all_dynpro_events",
+          "aggregate",
+          "explicit_on_off",
+          "with_rfc_tracing",
+          "all_system_kernel_events",
+          "sql_trace",
+          "all_db_events",
+          "max_size_for_trace_file",
+          "amdp_trace",
+          "max_time_for_tracing",
           "tests",
           "target",
           "runner",
@@ -2312,13 +2287,20 @@
           "scope",
           "risk_level",
           "duration",
-          "with_long_polling",
-          "with_navigation_uris",
-          "format",
           "atc_objects",
           "check_variant",
           "max_findings",
           "wait",
+          "object_type",
+          "object_name",
+          "background"
+        ],
+        "HandlerTest": [
+          "action",
+          "source_code",
+          "with_long_polling",
+          "with_navigation_uris",
+          "format",
           "worklist_id",
           "created_by",
           "central_only",

@@ -191,6 +191,8 @@ function compactObject(args: ToolArgs): Needs {
  */
 function handlerRead(args: ToolArgs): Needs {
   const part = args.part;
+  // A trace read (part or type) is the profiler's.
+  if (args.object_type === 'RUNTIME_PROFILE') return PROFILER;
   return part === 'outline' ||
     part === 'elements' ||
     part === 'versions' ||
@@ -238,10 +240,20 @@ function handlerGetData(_args: ToolArgs): Needs {
   return FREESTYLE;
 }
 
-/** `HandlerProfile`: `run` the class run or the program run, by its target; every other action the profiler. */
-function handlerProfile(args: ToolArgs): Needs {
-  if (args.action !== 'run') return PROFILER;
-  return args.target_type === 'CLASS' ? CLASSRUN : PROGRAMRUN;
+/**
+ * `HandlerRun`: `run` the class run or the program run, by its target;
+ * `schedule` the profiler; the unit-test and ATC runs nothing (their tools
+ * were served wherever ADT is).
+ */
+function handlerRun(args: ToolArgs): Needs {
+  switch (args.action) {
+    case 'run':
+      return args.object_type === 'CLASS' ? CLASSRUN : PROGRAMRUN;
+    case 'schedule':
+      return PROFILER;
+    default:
+      return NOTHING;
+  }
 }
 
 /** The compact debugger, `HandlerDebug`: the AMDP debugger for `kind: amdp`, else (its batch actions too) the ABAP debugger. */
@@ -505,8 +517,8 @@ export const SERVED_TOOLS = [
   'HandlerDebug',
   'HandlerFeed',
   'HandlerGetData',
-  'HandlerProfile',
   'HandlerRead',
+  'HandlerRun',
   'HandlerScript',
   'HandlerSearch',
   'HandlerSession',
@@ -860,8 +872,8 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   HandlerDebug: compactDebugger,
   HandlerFeed: NOTHING,
   HandlerGetData: handlerGetData,
-  HandlerProfile: handlerProfile,
   HandlerRead: handlerRead,
+  HandlerRun: handlerRun,
   HandlerScript: NOTHING,
   HandlerSearch: NOTHING,
   HandlerSession: NOTHING,

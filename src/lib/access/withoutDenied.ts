@@ -185,7 +185,16 @@ function allowsCode(
           narrowing.codeOf?.(variant, value) === code &&
           selects(selection.allowed, named(value)),
       );
+  // A value denied as a whole closes the code that names it too.
+  const linkedDenied = narrowing
+    .values(variant)
+    .some(
+      (value) =>
+        narrowing.linkedCodeOf?.(variant, value) === code &&
+        deniedIn(own, named(value)),
+    );
   return (
+    !linkedDenied &&
     (held || allows(own, ...named(code))) &&
     (within === undefined || allowsCode(narrowing, variant, within, code))
   );
@@ -223,6 +232,8 @@ function leftOn(
   const all = narrowing.values(variant);
   const allActions = narrowing.actions;
   const closesPair = narrowing.closesPair;
+  const codeDenied = (code: string | undefined, action: string) =>
+    code !== undefined && deniedIn(selection, [code, action]);
   const allowsPair = (type: string, action: string) =>
     (narrowing.servesPair?.(variant, type, action) ?? true) &&
     allows(selection, type, action) &&
@@ -230,7 +241,12 @@ function leftOn(
       !closesPair(type, action, (value) => deniedIn(selection, [value]))) &&
     (narrowing.tool !== 'HandlerWrite' ||
       action !== 'lock' ||
-      allows(selection, type, 'unlock'));
+      allows(selection, type, 'unlock')) &&
+    // A denied code closes the action that takes it for the value it names.
+    !(
+      action === narrowing.codeAction &&
+      codeDenied(narrowing.linkedCodeOf?.(variant, type), action)
+    );
   const values = all.filter((value) =>
     allActions === undefined
       ? allows(selection, value)
@@ -366,7 +382,7 @@ function narrowed(
   // A tool whose served values depend on its launch (compact's
   // HandlerSession, by transport) is narrowed over the values it serves.
   const served = given.servedBy?.(entry.toolDefinition);
-  // Those of them the variant has (HandlerProfile's PROGRAM run is on
+  // Those of them the variant has (HandlerRun's PROGRAM run is on
   // premise only).
   const narrowing: Narrowing =
     served === undefined

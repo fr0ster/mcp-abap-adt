@@ -1,19 +1,14 @@
 /**
- * `HandlerTest` (compact regroup, spec §7, §12): the checks and the test
- * runs, one tool by `action` — the syntax check of one object, the ABAP
- * Unit run with its status and result, the CDS unit test run's status and
- * result, and the ATC run with its status, findings and stored results.
+ * `HandlerTest` (compact regroup, spec §7, §12; the run split of
+ * 2026-12-27): the checks and the reads of the test runs, one tool by
+ * `action` — the syntax check of one object, the status and result of an
+ * ABAP Unit run and of a CDS unit test run, and the status, findings and
+ * stored results of an ATC run. Every action is a read, so the tool is
+ * read-only; the runs themselves are HandlerRun's (`runGroup.ts`), which
+ * takes the ATC item form from here ({@link atcItemsField}).
  *
- * Its halves are two packages (`assembledFromHalves`): the reads in the
- * read-only half, the unit-test run in the half that runs code, which the
- * `ro` set serves too (SC14: a run changes no development object). Both
- * build their entry from this contract, and the joined tool's definition is
- * built here once, from the actions the halves serve
- * ({@link handlerTestToolDefinition}).
- *
- * The contract is stated per system kind ({@link testContract}): an ATC
- * item's `object_type` takes the kinds that system's ATC takes (on premise
- * a program and an include too).
+ * An ATC item's `object_type` takes the kinds that system's ATC takes (on
+ * premise a program and an include too): {@link atcTypesOf}.
  */
 
 import type { AtcObjectType } from '@mcp-abap-adt/interfaces-adt';
@@ -25,8 +20,8 @@ import {
 } from '../../adtProjections';
 import {
   atcRunInCall,
+  codedPairsPurpose,
   longRunning,
-  pairsPurpose,
   toolDescription,
 } from '../../description/index';
 import { withInCallSchema } from '../../handlers/argumentRules';
@@ -34,7 +29,6 @@ import type { ToolArgs } from '../../handlers/interfaces';
 import { byVariant } from '../../variantDefinition';
 import { FACTS, hintOfActions } from '../actionFacts';
 import type { CompactObjectType } from '../compactObjectTypes';
-import { compactUnitTestRunSchema } from '../compactSchemas';
 import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS } from '../fieldTexts';
 import {
@@ -47,37 +41,21 @@ import {
 
 export const HANDLER_TEST: 'HandlerTest' = 'HandlerTest';
 
-/** The reads: the syntax check, the runs' status and result reads, the ATC reads. */
-export const TEST_READS = [
-  'syntax',
-  'unit_status',
-  'unit_result',
-  'cds_status',
-  'cds_result',
-  'atc_run',
-  'atc_status',
-  'atc_findings',
-  'atc_results',
-  'atc_result',
-] as const;
-
-/** What runs code: the unit-test run, served by the half that runs code. */
-export const TEST_RUNS = ['unit_run'] as const;
-
-/** `HandlerTest`'s actions, in the enum's order (spec §7). */
+/** `HandlerTest`'s actions, in the enum's order (spec §7): every one a read. */
 export const TEST_ACTIONS = [
   'syntax',
-  'unit_run',
   'unit_status',
   'unit_result',
   'cds_status',
   'cds_result',
-  'atc_run',
   'atc_status',
   'atc_findings',
   'atc_results',
   'atc_result',
 ] as const;
+
+/** The reads: every action of {@link TEST_ACTIONS}. */
+export const TEST_READS = TEST_ACTIONS;
 
 /** One of {@link TEST_ACTIONS}. */
 export type TestAction = (typeof TEST_ACTIONS)[number];
@@ -182,7 +160,21 @@ function atcItem(types: readonly AtcType[]) {
 /** One `atc_objects` item as a call gives it. */
 export type AtcItemArg = z.output<ReturnType<typeof atcItem>>;
 
-const RUN = compactUnitTestRunSchema.shape;
+/** The compact types an ATC item takes on `kind`: on `both`, those either kind takes. */
+export function atcTypesOf(kind: TestKind): readonly AtcType[] {
+  return kind === 'both'
+    ? ATC_TYPES.filter(
+        (type) =>
+          atcTypesOn('onprem').includes(type) ||
+          atcTypesOn('cloud').includes(type),
+      )
+    : atcTypesOn(kind);
+}
+
+/** `atc_objects` on `kind` (HandlerRun's atc_run): one item at least. */
+export function atcItemsField(kind: TestKind) {
+  return z.array(atcItem(atcTypesOf(kind))).min(1);
+}
 
 /** What each action takes and requires, `background` aside: the wrapper's in a background run. */
 const FIELDS_IN_CALL = {
@@ -195,19 +187,6 @@ const FIELDS_IN_CALL = {
       'source_code',
     ],
     needs: ['object_type', 'object_name'],
-  },
-  unit_run: {
-    takes: [
-      'tests',
-      'target',
-      'runner',
-      'title',
-      'context',
-      'scope',
-      'risk_level',
-      'duration',
-    ],
-    needs: [],
   },
   unit_status: {
     takes: ['run_id', 'with_long_polling'],
@@ -224,10 +203,6 @@ const FIELDS_IN_CALL = {
   cds_result: {
     takes: ['run_id', 'with_navigation_uris', 'format', 'detail'],
     needs: ['run_id'],
-  },
-  atc_run: {
-    takes: ['atc_objects', 'check_variant', 'max_findings', 'wait'],
-    needs: ['atc_objects'],
   },
   atc_status: { takes: ['run_id'], needs: ['run_id'] },
   atc_findings: {
@@ -249,28 +224,19 @@ const FIELDS_IN_CALL = {
  * takes and requires, and its fields — `object_type` the syntax check's
  * types, `object_name`, `parent_name` (a function module's group),
  * `version` the subset the check takes, `run_id` (SC11), `detail` and
- * `background` the shared ones; the run's and the ATC's fields its own.
+ * `background` the shared ones; the reads' fields its own. The contract is
+ * the same on every kind: `kind` is kept for the callers that state one.
  */
-export function testContract(kind: TestKind) {
-  const atcTypes =
-    kind === 'both'
-      ? ATC_TYPES.filter(
-          (type) =>
-            atcTypesOn('onprem').includes(type) ||
-            atcTypesOn('cloud').includes(type),
-        )
-      : atcTypesOn(kind);
+export function testContract(_kind: TestKind) {
   return groupContract({
     tool: HANDLER_TEST,
     actions: TEST_ACTIONS,
     facts: {
       syntax: FACTS.read,
-      unit_run: FACTS.write,
       unit_status: FACTS.read,
       unit_result: FACTS.read,
       cds_status: FACTS.read,
       cds_result: FACTS.read,
-      atc_run: FACTS.read,
       atc_status: FACTS.read,
       atc_findings: FACTS.read,
       atc_results: FACTS.read,
@@ -278,12 +244,10 @@ export function testContract(kind: TestKind) {
     },
     batch: {
       syntax: true,
-      unit_run: true,
       unit_status: true,
       unit_result: true,
       cds_status: true,
       cds_result: true,
-      atc_run: false,
       atc_status: true,
       atc_findings: true,
       atc_results: true,
@@ -291,14 +255,6 @@ export function testContract(kind: TestKind) {
     },
     own: {
       source_code: { schema: z.string(), text: TEXTS.source_code },
-      tests: { schema: RUN.tests.unwrap(), text: TEXTS.tests },
-      target: { schema: RUN.target.unwrap(), text: TEXTS.target },
-      runner: { schema: z.enum(['async', 'sync']), text: TEXTS.runner },
-      title: { schema: z.string(), text: TEXTS.title },
-      context: { schema: z.string(), text: TEXTS.context },
-      scope: { schema: RUN.scope.unwrap(), text: TEXTS.scope },
-      risk_level: { schema: RUN.risk_level.unwrap(), text: TEXTS.risk_level },
-      duration: { schema: RUN.duration.unwrap(), text: TEXTS.duration },
       with_long_polling: {
         schema: z.boolean(),
         text: TEXTS.with_long_polling,
@@ -308,16 +264,6 @@ export function testContract(kind: TestKind) {
         text: TEXTS.with_navigation_uris,
       },
       format: { schema: z.enum(['abapunit', 'junit']), text: TEXTS.format },
-      atc_objects: {
-        schema: z.array(atcItem(atcTypes)).min(1),
-        text: TEXTS.atc_objects,
-      },
-      check_variant: { schema: z.string(), text: TEXTS.check_variant },
-      max_findings: {
-        schema: z.number().int().min(1),
-        text: TEXTS.max_findings,
-      },
-      wait: { schema: z.boolean(), text: TEXTS.wait },
       worklist_id: { schema: z.string(), text: TEXTS.worklist_id },
       created_by: { schema: z.string(), text: TEXTS.created_by },
       central_only: { schema: z.boolean(), text: TEXTS.central_only },
@@ -397,9 +343,7 @@ export function handlerTestDefinitionFor(
   const long = open.some((action) =>
     TEST_LONG_READS.some((read) => read === action),
   );
-  const runsInCall = open.some(
-    (action) => action === 'atc_run' || action === 'atc_status',
-  );
+  const runsInCall = open.includes('atc_status');
   const all = types.length === syntaxTypesOn(variant).length;
   const contract = TEST_CONTRACTS[variant];
   const narrowed = all
@@ -424,7 +368,7 @@ export function handlerTestDefinitionFor(
   return {
     description: toolDescription({
       ...(reads ? { tag: 'read-only' as const } : {}),
-      purpose: pairsPurpose(open.map((action) => TEXTS.pairs[action])),
+      purpose: codedPairsPurpose(open.map((action) => TEXTS.pairs[action])),
       notes: [
         ...(long ? [longRunning] : []),
         ...(long && runsInCall ? [atcRunInCall] : []),
@@ -453,11 +397,8 @@ export function handlerTestToolDefinition(actions: readonly string[]) {
 /** The ADT state the syntax check reads: active unless stated. */
 export type SyntaxVersion = (typeof SYNTAX_VERSIONS)[number];
 
-/** The unit-test run's arguments, as `handleStartUnitTestRun` takes them. */
-export type UnitRunArgs = z.output<typeof compactUnitTestRunSchema>;
-
 /** `HandlerTest`'s arguments, each field as its schema types it, given or absent. */
-export interface HandlerTestArgs extends UnitRunArgs {
+export interface HandlerTestArgs {
   readonly action: string;
   readonly object_type?: string | undefined;
   readonly object_name?: string | undefined;
@@ -470,10 +411,6 @@ export interface HandlerTestArgs extends UnitRunArgs {
   readonly format?: 'abapunit' | 'junit' | undefined;
   readonly detail?: SharedValue<'detail'> | undefined;
   readonly background?: boolean | undefined;
-  readonly atc_objects?: readonly AtcItemArg[] | undefined;
-  readonly check_variant?: string | undefined;
-  readonly max_findings?: number | undefined;
-  readonly wait?: boolean | undefined;
   readonly worklist_id?: string | undefined;
   readonly created_by?: string | undefined;
   readonly central_only?: boolean | undefined;

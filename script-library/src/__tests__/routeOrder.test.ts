@@ -376,10 +376,11 @@ class RouteServer extends FixtureServer {
           : { success: true };
       return [ok(data), data];
     }
-    if (name === 'RuntimeRunClass' || name === 'HandlerProfile') {
+    if (name === 'RuntimeRunClass' || name === 'HandlerRun') {
       const data = {
         success: true,
-        class_name: field(args, 'class_name') ?? '',
+        class_name:
+          field(args, 'class_name') ?? field(args, 'object_name') ?? '',
         output: '',
       };
       return [ok(data), data];

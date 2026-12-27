@@ -83,8 +83,9 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
    - `HandlerWrite` `activate`
    - `HandlerWrite` `lock`
    - `HandlerWrite` `delete_check`
-   - `HandlerTest` — checks, ATC and unit tests by `action`: `syntax`, `unit_run`, `unit_status`, `unit_result`, `cds_status`, `cds_result`, `atc_run`, `atc_status`, `atc_findings`, `atc_results`, `atc_result`
-   - `HandlerProfile` — the profiler by `action`: `list` (the traces), `view` (one trace's hit list, statements or database accesses, raw or analysed), `run` (a class or a program, plainly or under a scheduled trace), `schedule` (a trace for the next run)
+   - `HandlerTest` — the checks and the test results by `action`, each a read: `syntax`, `unit_status`, `unit_result`, `cds_status`, `cds_result`, `atc_status`, `atc_findings`, `atc_results`, `atc_result`
+   - `HandlerRun` — the runs by `action`: `run` (a class or a program, plainly or under a scheduled trace), `schedule` (a trace for the next run), `unit_run` (ABAP Unit tests), `atc_run` (an ATC run)
+   - `HandlerRead` with `object_type: RUNTIME_PROFILE` — the profiler traces: part `traces` (the list), `hitlist`, `statements` or `db_accesses` (one trace's view, raw or analysed)
    - `HandlerFeed` — the runtime feeds by `action`: `list` (one page of the dumps, system messages or SAP Gateway errors), `view` (one dump or Gateway error by its link)
    - `HandlerWrite` `binding_types`, `HandlerWrite` `validate`
    - `HandlerTransport` — every transport write by `action`: `create_request`, `create_task`, `add_object`, `remove_object`, `move_objects`, `sort_and_compress`
@@ -120,7 +121,7 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
      - `CDS_UNIT_TEST`: `status`, `result`
      - `SERVICE_BINDING`: `list_types`, `validate`
      - `TRANSPORT`: a request or a task created, an object added, removed or moved, a task sorted and compressed, and read through `HandlerRead` (the objects of a request or task, each with its `position`; its header, part `metadata`; its action log, part `action_log`)
-     - `CLASS` / `PROGRAM`: profiling, `HandlerProfile` `schedule` then `run`
+     - `CLASS` / `PROGRAM`: profiling, `HandlerRun` `schedule` then `run`
      - `RUNTIME_PROFILE`: `viewProfiles`, `viewProfile`
      - `RUNTIME_DUMP`: `viewDumps`, `viewDump`
 
@@ -159,7 +160,7 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
      ([Background runs](README.md#background-runs-of-a-class-or-a-program)) — in both sets: running
      code changes no development object, and what the code writes is bounded by the SAP user's authorizations.
      Compact serves `HandlerScript` `run_get`, `run_list` and
-     `run_discard` beside `HandlerProfile`
+     `run_discard` beside `HandlerRun`
 
 8. **leftover sessions** - In every stdio binary (compact too), in no http one
    - `ListLeftoverSessions` and `LogoffLeftoverSession`, compact `HandlerSession` `leftover_list`

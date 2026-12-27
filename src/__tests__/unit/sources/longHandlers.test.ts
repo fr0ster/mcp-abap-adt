@@ -170,7 +170,7 @@ describe('the approved list of long tools', () => {
       'GetUnitTestResult',
       'RuntimeRunClass',
       'RuntimeRunProgram',
-      // HandlerProfile is listed for its view; its run is NOT_A_READ.
+      // HandlerRun is no long read: its runs are runs (BACKGROUND_TOOLS).
     ];
     for (const tool of notReads) {
       assert.deepStrictEqual(
@@ -265,8 +265,8 @@ describe('the approved list of long tools', () => {
           shipped: true,
         },
       );
-      // A tool served by two halves (HandlerProfile: the view's read, the
-      // run's code run) carries the long-tool words on its long read's half.
+      // A tool served by two halves carries the long-tool words on its long
+      // read's half.
       assert.deepStrictEqual(
         {
           tool,

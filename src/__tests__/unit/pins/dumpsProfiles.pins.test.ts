@@ -3,9 +3,10 @@
  * `recordingConnection` with real adt-clients code: HandlerFeed `list` reads
  * one page of the dumps feed, `view` one dump (its default view, and the
  * formatted one) or one Gateway error by its link or its opid and kind;
- * HandlerProfile `list` the trace list, `view` one view of a trace,
- * `schedule` schedules a trace (SAP answers its parameters' location), and
- * `run` runs a class under the profiler id it is given. SAP's answers are minimal
+ * HandlerRead of a RUNTIME_PROFILE the trace list, and one view of a
+ * trace by its part; HandlerRun `schedule` schedules a trace (SAP answers
+ * its parameters' location), and `run` runs a class under the profiler id it
+ * is given. SAP's answers are minimal
  * documents of each kind; only the requests are asserted.
  */
 import { describe } from 'node:test';
@@ -116,10 +117,10 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerProfile',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
-      args: { action: 'list' },
+      args: { object_type: 'RUNTIME_PROFILE', part: 'traces' },
       answers: [FEED],
       expected: [
         {
@@ -131,10 +132,14 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerProfile',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
-      args: { action: 'view', trace_id_or_uri: 'PINTRACE', view: 'hitlist' },
+      args: {
+        object_type: 'RUNTIME_PROFILE',
+        object_name: 'PINTRACE',
+        part: 'hitlist',
+      },
       answers: [FEED],
       expected: [
         {
@@ -146,7 +151,48 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerProfile',
+      tool: 'HandlerRead',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        object_type: 'RUNTIME_PROFILE',
+        object_name: 'PINTRACE',
+        part: 'statements',
+      },
+      answers: [FEED],
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/runtime/traces/abaptraces/PINTRACE/statements',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.runtime.traces.abaptraces.aggcalltree+xml, application/xml',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerRead',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        object_type: 'RUNTIME_PROFILE',
+        object_name: 'PINTRACE',
+        part: 'db_accesses',
+      },
+      answers: [FEED],
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/runtime/traces/abaptraces/PINTRACE/dbAccesses',
+          headers: { Accept: 'application/xml' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerRun',
       variant: 'onprem',
       stand: 'recording',
       args: { action: 'schedule', description: 'Pin trace' },
@@ -172,13 +218,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerProfile',
+      tool: 'HandlerRun',
       variant: 'onprem',
       stand: 'recording',
       args: {
         action: 'run',
-        target_type: 'CLASS',
-        class_name: 'ZCL_MCP_PIN',
+        object_type: 'CLASS',
+        object_name: 'ZCL_MCP_PIN',
         profiler_id: 'PINPROFILER',
       },
       answers: [{ status: 200, data: 'ran' }],
@@ -294,10 +340,10 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerProfile',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
-      args: { action: 'list' },
+      args: { object_type: 'RUNTIME_PROFILE', part: 'traces' },
       answers: [FEED],
       expected: [
         {
@@ -309,10 +355,14 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerProfile',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
-      args: { action: 'view', trace_id_or_uri: 'PINTRACE', view: 'hitlist' },
+      args: {
+        object_type: 'RUNTIME_PROFILE',
+        object_name: 'PINTRACE',
+        part: 'hitlist',
+      },
       answers: [FEED],
       expected: [
         {
@@ -324,7 +374,48 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerProfile',
+      tool: 'HandlerRead',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        object_type: 'RUNTIME_PROFILE',
+        object_name: 'PINTRACE',
+        part: 'statements',
+      },
+      answers: [FEED],
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/runtime/traces/abaptraces/PINTRACE/statements',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.runtime.traces.abaptraces.aggcalltree+xml, application/xml',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerRead',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        object_type: 'RUNTIME_PROFILE',
+        object_name: 'PINTRACE',
+        part: 'db_accesses',
+      },
+      answers: [FEED],
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/runtime/traces/abaptraces/PINTRACE/dbAccesses',
+          headers: { Accept: 'application/xml' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerRun',
       variant: 'cloud',
       stand: 'recording',
       args: { action: 'schedule', description: 'Pin trace' },
@@ -350,13 +441,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerProfile',
+      tool: 'HandlerRun',
       variant: 'cloud',
       stand: 'recording',
       args: {
         action: 'run',
-        target_type: 'CLASS',
-        class_name: 'ZCL_MCP_PIN',
+        object_type: 'CLASS',
+        object_name: 'ZCL_MCP_PIN',
         profiler_id: 'PINPROFILER',
       },
       answers: [{ status: 200, data: 'ran' }],

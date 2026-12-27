@@ -246,7 +246,6 @@ const OPERATIONS: Array<[string, string, Record<string, unknown>]> = [
       action: 'lock',
       object_type: 'PACKAGE',
       object_name: 'ZFRESH',
-      super_package: 'ZROOT',
     },
   ],
   [
@@ -312,7 +311,6 @@ describe('with the host’s freshConnection', () => {
         action: 'lock',
         object_type: 'PACKAGE',
         object_name: 'ZFRESH',
-        super_package: 'ZROOT',
       },
     });
     const lockHandle = JSON.parse(textOf(locked)).lock_handle as string;

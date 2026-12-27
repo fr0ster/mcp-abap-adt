@@ -39453,7 +39453,7 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
  * }
  * @purpose Reads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @rfc [BAPI_APPLICATIONLOG_GETDETAIL]
@@ -39746,7 +39746,7 @@ async function inHelperClass(className, source, description, read) {
     await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
+    const ran = await call('HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
     failure = error;
@@ -40472,7 +40472,7 @@ return stored({
  * }
  * @purpose Reads the code of class enhancements, every include of each, by enhancement or by the class they enhance.
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @calls HandlerSearch where_used
  * @calls WriteResource
@@ -41006,7 +41006,7 @@ try {
   await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
   lockHandle = undefined;
   await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
-  const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
+  const ran = await call('HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className });
   read = readOutput(ran.output ?? '');
   if (given !== undefined && read.includes.length === 0) {
     throw new Error(\`\${given}: no include of this class enhancement found (TRDIR has no \${given.padEnd(30, '=')}E)\`);
@@ -41089,7 +41089,7 @@ return stored({
  * }
  * @purpose Reads object documentation and message long texts (SE61), the newest active version of each.
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @route sql: tool HandlerGetData
@@ -41388,7 +41388,7 @@ async function inHelperClass(className, source, description, read) {
     await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
+    const ran = await call('HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
     failure = error;
@@ -41641,7 +41641,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * }
  * @purpose Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @calls HandlerRead ENHANCEMENT_IMPLEMENTATION
  * @calls HandlerSearch search_object
@@ -41951,7 +41951,7 @@ async function inHelperClass(className, source, description, read) {
     await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
+    const ran = await call('HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
     failure = error;
@@ -42593,7 +42593,7 @@ return stored({
  * @calls HandlerRead
  * @calls [HandlerGetData]
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @rfc [DDIF_FIELDINFO_GET]
  * @route sql: tool HandlerRead, tool HandlerGetData; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values
  * @route rfc: tool HandlerRead, rfc DDIF_FIELDINFO_GET; when the offsets, and what the SQL read leaves open
@@ -42630,7 +42630,7 @@ const TOOLS = {
     if (failure !== undefined) throw failure;
   },
   activate: (className) => ['HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className }],
-  run: (className) => ['HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className }],
+  run: (className) => ['HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className }],
   remove: (className) => ['HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className }],
 };
 
@@ -43835,7 +43835,7 @@ return stored({
  * @purpose Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.
  * @calls [HandlerGetData]
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @rfc [RFC_READ_TABLE]
  * @rfc [RFC_READ_TEXT]
  * @route sql+rfc: tool HandlerGetData, rfc RFC_READ_TEXT
@@ -43875,7 +43875,7 @@ const TOOLS = {
     if (failure !== undefined) throw failure;
   },
   activate: (className) => ['HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className }],
-  run: (className) => ['HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className }],
+  run: (className) => ['HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className }],
   remove: (className) => ['HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className }],
 };
 
@@ -45029,7 +45029,7 @@ return { summary, data };
  * }
  * @purpose Reads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @route sql: tool HandlerGetData
@@ -45290,7 +45290,7 @@ async function inHelperClass(className, source, description, read) {
     await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
+    const ran = await call('HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
     failure = error;
@@ -45521,7 +45521,7 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  * }
  * @purpose Reads the version history of objects the version tools leave out, and one version's code or definition when asked.
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @rfc [SVRS_GET_VERSION_REPS_40]
@@ -46487,7 +46487,7 @@ try {
   await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
   lockHandle = undefined;
   await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
-  const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
+  const ran = await call('HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className });
   read = readOutput(ran.output ?? '');
 } catch (error) {
   failure = error;
@@ -46552,7 +46552,7 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  * @purpose Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.
  * @calls [HandlerGetData]
  * @calls [HandlerWrite]
- * @calls [HandlerProfile]
+ * @calls [HandlerRun]
  * @route sql: tool HandlerGetData; when read: the screens, their types, titles and element texts
  * @route temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
  * @route write: temporary-class writes; when write: one screen written, generated and read back
@@ -46587,7 +46587,7 @@ const TOOLS = {
     if (failure !== undefined) throw failure;
   },
   activate: (className) => ['HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className }],
-  run: (className) => ['HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className }],
+  run: (className) => ['HandlerRun', { action: 'run', object_type: 'CLASS', object_name: className }],
   remove: (className) => ['HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className }],
 };
 

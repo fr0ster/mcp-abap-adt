@@ -334,13 +334,15 @@ describe('a compact call that names no value, under a profile', () => {
 
   it('the restrictions stay the bound: a denied code, and an allow list, which opens what it names', async () => {
     const profile = ['HandlerRead.CLASS', 'HandlerWrite.activate.CLASS'];
+    // A denied code closes the activation of its type: the profile's one
+    // write is closed, so the tool is not served.
     assert.equal(
       await sent(
         { profile, deny: ['HandlerWrite.activate.CLAS/OC'] },
         'HandlerWrite',
         listed('CLAS/OC'),
       ),
-      'refused',
+      'no tool',
     );
     for (const lists of [{ allow: profile }, { allow: profile, profile }]) {
       assert.equal(

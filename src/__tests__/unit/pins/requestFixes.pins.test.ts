@@ -105,7 +105,8 @@ const CASES: readonly PinCase[] = [
     args: {
       action: 'validate',
       object_type: 'FUNCTION_MODULE',
-      object_name: 'ZPIN_FUGR|ZPIN_FM',
+      object_name: 'ZPIN_FM',
+      parent_name: 'ZPIN_FUGR',
       description: 'Pin module',
     },
     answers: NAME_FREE,
@@ -128,7 +129,8 @@ const CASES: readonly PinCase[] = [
     args: {
       action: 'validate',
       object_type: 'FUNCTION_MODULE',
-      object_name: 'ZPIN_FUGR|ZPIN_FM',
+      object_name: 'ZPIN_FM',
+      parent_name: 'ZPIN_FUGR',
     },
     answers: NAME_FREE,
     refusal: 'answer',

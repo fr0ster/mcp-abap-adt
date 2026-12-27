@@ -41,7 +41,7 @@ import {
   handleHandlerLock,
   handleHandlerLock as lockOrUnlock,
 } from '../../../../compact-modify/src/handlers/handleHandlerLock';
-import { handleHandlerProfileRuns } from '../../../../compact-modify/src/handlers/handleHandlerProfileRuns';
+import { handleHandlerRun } from '../../../../compact-modify/src/handlers/handleHandlerRun';
 import {
   TOOL_DEFINITION as HandlerUpdate,
   handleHandlerUpdate,
@@ -444,6 +444,10 @@ const WALKS: Readonly<Record<string, Walk>> = {
         // The types whose one part is their metadata (the description's
         // "Parts per type").
         ...(METADATA_ONLY.has(value) ? { part: 'metadata' } : {}),
+        // A profiler trace is read by its views: its hit list here.
+        ...(value === 'RUNTIME_PROFILE'
+          ? { part: 'hitlist', object_name: 'ZTRACE_A' }
+          : {}),
         object_type: value,
       }),
     // The SAPscript text reads send no object request: they read STXH and
@@ -465,6 +469,14 @@ const WALKS: Readonly<Record<string, Walk>> = {
       ],
       ['TRANSFORMATION', codeRoute('XSLT/VT')],
       ['ACCESS_CONTROL', codeRoute('DCLS/DL')],
+      // A profiler trace (2026-12-27), by its id under the traces.
+      [
+        'RUNTIME_PROFILE',
+        {
+          collection: () => '/sap/bc/adt/runtime/traces/abaptraces',
+          addressed: true,
+        },
+      ],
     ]),
   }),
   'HandlerUpdate.object_type': walk({
@@ -569,14 +581,13 @@ const WALKS: Readonly<Record<string, Walk>> = {
       }),
     routes: routesOf(COMPACT_DELETION_CHECK_ROUTES),
   }),
-  'HandlerProfile.target_type': walk({
+  'HandlerRun.object_type': walk({
     values: COMPACT_PROFILE,
     send: (context, value) =>
-      handleHandlerProfileRuns(context, {
+      handleHandlerRun(context, {
         action: 'run',
-        target_type: value,
-        class_name: 'ZCL_A',
-        program_name: 'ZPROG_A',
+        object_type: value,
+        object_name: value === 'CLASS' ? 'ZCL_A' : 'ZPROG_A',
       }),
     routes: routesOf(COMPACT_PROFILE_ROUTES),
   }),

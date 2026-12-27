@@ -56,7 +56,7 @@ const CLASS_TOOLS = new Set([
   'RuntimeRunClass',
   'DeleteClass',
   'HandlerWrite',
-  'HandlerProfile',
+  'HandlerRun',
 ]);
 
 /** Whether `character` may be part of an ABAP name. */

@@ -161,12 +161,12 @@ describe('test 4: the deny list, through the listed tools', () => {
     // A class's local include is a prompt type, written as CLASS with its
     // include (2026-12-27: typing never cuts functionality), and locked as
     // the class.
-    // UNIT_TEST is HandlerTest's (D5): no write prompt type.
+    // UNIT_TEST too: the class's test include, as in core's row (§12.8,
+    // the regroup's second-wave review, 2026-12-27).
     for (const type of EMPTIED_INCLUDE_TYPES) {
-      const served = type !== 'UNIT_TEST';
-      assert.equal(updates.includes(type.toLowerCase()), served, type);
-      assert.equal(deletes.includes(type.toLowerCase()), served, type);
-      assert.equal(lockedAsClass.has(type.toLowerCase()), served, type);
+      assert.equal(updates.includes(type.toLowerCase()), true, type);
+      assert.equal(deletes.includes(type.toLowerCase()), true, type);
+      assert.equal(lockedAsClass.has(type.toLowerCase()), true, type);
     }
     const denied = await open(compactToolSet, [
       'HandlerWrite.lock.CLASS',
@@ -225,6 +225,7 @@ describe('test 4: the deny list, through the listed tools', () => {
       'local_types',
       'local_definitions',
       'local_macros',
+      'unit_test',
     ]);
   });
 

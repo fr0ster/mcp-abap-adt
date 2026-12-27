@@ -548,6 +548,49 @@ describe('scriptedDispatch', () => {
     assert.deepEqual(executed, []);
   });
 
+  // A group that serves reads beside writes is no read as a whole, but a
+  // call of its read action is (wave-2 review I4): HandlerTest's syntax
+  // check, HandlerWrite's validate and deletion check; their writes and
+  // runs are not.
+  it("admit sees a group's read action as readOnly, its write and run actions not", async () => {
+    const seen: { name: string; readOnly: boolean }[] = [];
+    const tools: IScriptTools = {
+      admit: (call) => {
+        seen.push({ name: call.name, readOnly: call.readOnly });
+        return { allowed: true };
+      },
+    };
+    const groups = new Map<string, MappedTool>([
+      ['HandlerTest', { entry: {}, readOnly: false }],
+      ['HandlerWrite', { entry: {}, readOnly: false }],
+    ]);
+    const scripted = await captureScriptTools(tools, CALLER, groups, live());
+    assert.ok(!('refused' in scripted));
+    const calls: readonly (readonly [string, string, boolean])[] = [
+      ['HandlerTest', 'syntax', true],
+      ['HandlerTest', 'unit_run', false],
+      ['HandlerWrite', 'validate', true],
+      ['HandlerWrite', 'delete_check', true],
+      ['HandlerWrite', 'create', false],
+      ['HandlerWrite', 'update', false],
+    ];
+    for (const [name, action] of calls) {
+      await scriptedDispatch(
+        scripted,
+        groups,
+        name,
+        { action },
+        live(),
+        async () => OK,
+        unkeyed(true),
+      );
+    }
+    assert.deepEqual(
+      seen.map((call) => call.readOnly),
+      calls.map(([, , readOnly]) => readOnly),
+    );
+  });
+
   it('admit sees caller, args and readOnly, per call; state it reads is seen', async () => {
     const seen: unknown[] = [];
     let open = false;

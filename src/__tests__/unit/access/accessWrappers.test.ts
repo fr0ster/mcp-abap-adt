@@ -341,9 +341,9 @@ describe('path 1: a server instance', () => {
 /**
  * A package's lock, unlock and update are checked by the package itself —
  * `object_name` with `object_type` `PACKAGE`, `package_name` on the update —
- * and a lock's `super_package`, which the lock never sends, reaches no
- * check: a package outside the allowed packages is refused with and without
- * it, and an allowed one locks.
+ * and a lock takes no `super_package`, which it would never send: a package
+ * outside the allowed packages is refused, a lock naming a super_package is
+ * refused before anything is sent, and an allowed one locks.
  */
 describe('a package is checked by its own name', () => {
   /** A server instance serving the compact write tools, with `checks`. */
@@ -376,17 +376,6 @@ describe('a package is checked by its own name', () => {
       'a lock without super_package',
       'HandlerWrite',
       { action: 'lock', object_type: 'PACKAGE', object_name: 'YFOO' },
-      OBJECT_WORDS,
-    ],
-    [
-      'a lock with an allowed super_package',
-      'HandlerWrite',
-      {
-        action: 'lock',
-        object_type: 'PACKAGE',
-        object_name: 'YFOO',
-        super_package: 'ZROOT',
-      },
       OBJECT_WORDS,
     ],
     [
@@ -449,7 +438,33 @@ describe('a package is checked by its own name', () => {
     });
   }
 
-  it('locks an allowed package, its super_package left unchecked', async () => {
+  it('refuses super_package on a lock, which sends none, sending nothing', async () => {
+    const connection = recordingConnection();
+    const client = await clientOf(
+      compactInstance(connection, allowedPackages('Z*')),
+    );
+    const before = connection.requests.length;
+    const answer = await client.call('HandlerWrite', {
+      action: 'lock',
+      object_type: 'PACKAGE',
+      object_name: 'ZFOO',
+      super_package: 'ZROOT',
+    });
+    await client.close();
+    assert.equal(answer.isError, true, JSON.stringify(answer.body));
+    assert.match(
+      JSON.stringify(answer.body),
+      /super_package is not an argument of action lock/,
+    );
+    assert.equal(
+      connection.requests
+        .slice(before)
+        .some((request) => request.url.includes('_action=LOCK')),
+      false,
+    );
+  });
+
+  it('locks an allowed package by its own name', async () => {
     const connection = recordingConnection();
     const client = await clientOf(
       compactInstance(connection, allowedPackages('Z*')),
@@ -458,7 +473,6 @@ describe('a package is checked by its own name', () => {
       action: 'lock',
       object_type: 'PACKAGE',
       object_name: 'ZFOO',
-      super_package: 'YROOT',
     });
     await client.close();
     assert.equal(answer.isError, false, JSON.stringify(answer.body));

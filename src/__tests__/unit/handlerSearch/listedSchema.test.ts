@@ -47,7 +47,7 @@ describe('the description', () => {
   it('starts with what it reads, marked read-only', () => {
     assert.equal(
       TOOL_DEFINITION.description.startsWith(
-        '[read-only] Searches ABAP source for text in the objects named, a program (PROG) with its includes (PROG), or in packages (DEVC) when its object is unknown, ',
+        '[read-only] Searches ABAP source for text in the objects named, a program with its includes, or in packages when its object is unknown, ',
       ),
       true,
       TOOL_DEFINITION.description,

@@ -26,18 +26,32 @@ const SCRIPT = {
 };
 
 /**
- * HandlerProfile's `name`: a constant, since its block also holds the
- * schedule's `description` field (a literal `name` beside a `description`
- * reads as a tool definition to the description sweep).
+ * The trace views' `entry_name` (HandlerRead): a constant, as it was in
+ * HandlerProfile's block beside the schedule's `description` field (a
+ * literal `name` beside a `description` reads as a tool definition to the
+ * description sweep).
  */
 const PROFILE_NAME_FILTER =
   'Mode "raw": keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.';
+
+/**
+ * A run target's `name` (HandlerRun): a constant, since the block holds the
+ * schedule's `description` field too (a literal `name` beside a
+ * `description` reads as a tool definition to the description sweep).
+ */
+const RUN_TARGET_NAME = 'Name of the object or the package.';
 
 export const FIELD_TEXTS = {
   common: {
     long_background: LONG_BACKGROUND,
     version:
       '"active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.',
+    /** Each version value's words: a field that takes fewer values says only theirs (§12.4). */
+    version_values: {
+      active: '"active" (default) activated',
+      inactive: '"inactive" saved, not activated',
+      workingArea: '"workingArea" ADT working area',
+    },
     start_line:
       'First line of the source to answer, from 1. Without it, from the first line.',
     end_line:
@@ -507,40 +521,28 @@ export const FIELD_TEXTS = {
     content_uri_to:
       "Content address of the NEW/compare version from the object's version history on the connected system.",
   },
-  HandlerProfile: {
-    action: 'The profiler work',
+  HandlerRun: {
+    action: 'The run',
     action_words: {
-      list: 'list (the profiler traces recorded)',
-      view: 'view (one view of a trace, by its id)',
       run: 'run (a class or a report, under a scheduled trace or plain)',
       // Where a class is the one target (ABAP Cloud, or a report's run denied).
       run_class: 'run (a class, under a scheduled trace or plain)',
       // Where a report is the one target (a class's run denied).
       run_program: 'run (a report, under a scheduled trace or plain)',
-      schedule: 'schedule (a trace for a later profiled run)',
+      schedule: 'schedule (a profiler trace for a later profiled run)',
+      unit_run: 'unit_run (run ABAP Unit tests)',
+      atc_run: 'atc_run (start an ATC run)',
     },
     pairs: {
-      list: 'lists the ABAP profiler traces recorded in the system',
-      view_read: 'reads a profiler trace view',
-      view_analyze: 'analyzes a profiler trace view',
-      run_class: 'runs an ABAP class',
+      // No type named as a word: object_type's enum states them.
+      run_class: 'runs an ABAP classrun',
       run_program: 'runs an ABAP report',
       schedule:
-        'schedules an ABAP profiler trace for a later profiled run of a class or a report, with the parameters given',
+        'schedules an ABAP profiler trace for a later profiled run, with the parameters given',
+      unit_run:
+        "runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes",
+      atc_run: 'runs ATC checks on objects and packages',
     },
-
-    trace_id_or_uri: 'Profiler trace id or URI.',
-    view: 'Profiler trace view kind.',
-    mode: '"raw" returns the parsed trace payload as-is (default); name, limit and offset cut its items, offset with limit only, and next_offset of a page is the next page\'s offset with the same filters. "analyze" returns a compact summary instead — totals plus the top-ranked entries — via the same trace view; top counts its entries, absent every row, ranked.',
-    with_system_events: 'Include system events in analysis.',
-    id: 'Optional statement/access id.',
-    with_details: 'Include detailed payload.',
-    auto_drill_down_threshold: 'Auto drill-down threshold.',
-    name: PROFILE_NAME_FILTER,
-
-    target_type: 'Run target kind.',
-    class_name: 'Class to run.',
-    program_name: 'Program to run.',
     profiler_id:
       'The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.',
 
@@ -558,6 +560,43 @@ export const FIELD_TEXTS = {
     max_size_for_trace_file: 'Maximum trace file size.',
     amdp_trace: 'Enable AMDP tracing.',
     max_time_for_tracing: 'Maximum tracing time.',
+
+    target:
+      'What the run covers: an object (kind object, name, type) or a package (kind package, name, include_subpackages).',
+    kind: 'object: one object, named by name and type. package: one package, named by name.',
+    name: RUN_TARGET_NAME,
+    type: "Run object type of the object (kind object; required there). FUNC runs the ABAP Unit tests of the module's whole function group.",
+    include_subpackages:
+      "Whether the run covers the package's subpackages too (kind package; required there).",
+    tests:
+      'Test classes to run, each named by its global class and its local test class (exactly one of tests and target).',
+    container_class: 'Productive class containing tests.',
+    test_class: 'Local/unit test class.',
+    runner:
+      'async (default): starts the run and returns its run_id, whose status and result are read by run_id; suited to long suites. sync (tests only): one request that runs every test class of each container_class and returns the finished result. A target run is async.',
+    title: 'Run title shown in ABAP Unit test logs; sent by the async runner.',
+    context: 'Run context label; sent by the async runner.',
+    scope: 'ABAP Unit test scope flags.',
+    own_tests: 'Include own tests.',
+    foreign_tests: 'Include foreign tests.',
+    add_foreign_tests_as_preview:
+      'Preview foreign tests without full inclusion.',
+    risk_level: 'Allowed risk levels.',
+    harmless: 'Allow harmless tests.',
+    dangerous: 'Allow dangerous tests.',
+    critical: 'Allow critical tests.',
+    duration: 'Allowed duration classes.',
+    short: 'Allow short tests.',
+    medium: 'Allow medium tests.',
+    long: 'Allow long tests.',
+
+    atc_objects:
+      'The objects to check; one run may cover several. A package covers what is inside it; an include is checked as the object that owns it: parent_name names the function group of a function include, include the local include of a class.',
+    check_variant:
+      "ATC check variant. Omitted, the system's own default variant is used.",
+    max_findings:
+      "Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.",
+    wait: 'Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.',
   },
   HandlerWrite: {
     action: 'The operation, required',
@@ -588,8 +627,15 @@ export const FIELD_TEXTS = {
       activation_status: "reads an activation run's status",
       activation_results: "reads an activation run's results",
     },
-    lock_handle:
-      'The handle the lock answered: update sends its write under it (a class include under the lock of its class; a message class and a message take their own locks and need none), delete empties an include or deletes a type group or a form under it, unlock releases it.',
+    lock_handle: 'The handle the lock answered.',
+    /** lock_handle's words per action: only the open actions' are said (§12.4). */
+    lock_handle_facts: {
+      update:
+        'update sends its write under it (a class include under the lock of its class; a message class and a message take their own locks and need none).',
+      delete:
+        'delete empties an include or deletes a type group or a form under it.',
+      unlock: 'unlock releases it.',
+    },
     transport_request:
       'The transport request the change is recorded in, not a task. Required for a transportable package.',
     package_name: 'The package of the new object.',
@@ -598,7 +644,7 @@ export const FIELD_TEXTS = {
     master_language:
       "Original language of the created object (e.g. EN, DE). Absent, the session language (SAP_LANGUAGE or x-sap-language) is used; with none, SAP's logon language applies.",
     super_package:
-      "The package a new package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other). lock: accepted for compatibility; the lock uses the package's name.",
+      'The package a new package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other).',
     package_type: 'Package type of a new package.',
     software_component: 'Software component of a new package.',
     transport_layer: 'Transport layer of a new package.',
@@ -941,7 +987,7 @@ export const FIELD_TEXTS = {
   HandlerRead: {
     part: 'The part of the object to read; each type answers the parts it has, and a part outside them is answered with the list of its parts. Absent: the object itself, its source, or its metadata for a type with no source.',
     object_name:
-      'For a message, its number; for an application log, the log number; for a transport, the request or task number; for a SAPscript text, the text name or a pattern with *; for a program variant, the variant or a pattern with *.',
+      'For a message, its number; for an application log, the log number; for a transport, the request or task number; for a SAPscript text, the text name or a pattern with *; for a program variant, the variant or a pattern with *; for a runtime profile, the trace id or URI the traces part lists.',
     object_adt_type:
       'ADT type code of the object whose repository tree is read.',
     objects: 'Enhancement hosts, read instead of one object.',
@@ -962,6 +1008,15 @@ export const FIELD_TEXTS = {
     limit_outline: 'Index view:',
     offset_outline:
       'Index view, with limit: use next_offset from the previous page with the same filters.',
+    limit_trace: 'A trace view in mode raw: the items cut to this many.',
+    offset_trace:
+      "A trace view in mode raw, with limit: next_offset of a page is the next page's offset with the same filters.",
+    mode: '"raw" returns the parsed trace view as it is (default); entry_name, limit and offset cut its items. "analyze" returns a compact summary instead — totals plus the top-ranked entries; top counts its entries, absent every row, ranked.',
+    with_system_events: 'Include system events in the view.',
+    entry_id: 'Mode raw: one statement or database access, by its id.',
+    with_details: 'Mode raw: include the detailed payload.',
+    auto_drill_down_threshold: 'Mode raw: the auto drill-down threshold.',
+    entry_name: PROFILE_NAME_FILTER,
     unit_name_bare: "With read: the unit's name.",
     unit_name_lead: 'With a read that names its unit',
     unit_name_module:
@@ -1308,12 +1363,10 @@ export const FIELD_TEXTS = {
     action: 'The check or test run',
     action_words: {
       syntax: 'syntax (check the syntax of an object)',
-      unit_run: 'unit_run (run ABAP Unit tests)',
       unit_status: 'unit_status (the status of an ABAP Unit run)',
       unit_result: 'unit_result (the result of an ABAP Unit run)',
       cds_status: 'cds_status (the status of a CDS unit test run)',
       cds_result: 'cds_result (the result of a CDS unit test run)',
-      atc_run: 'atc_run (start an ATC run)',
       atc_status: 'atc_status (the status of an ATC run)',
       atc_findings: 'atc_findings (the findings of an ATC run)',
       atc_results: 'atc_results (the stored ATC results)',
@@ -1321,13 +1374,10 @@ export const FIELD_TEXTS = {
     },
     pairs: {
       syntax: 'checks the syntax of a repository object',
-      unit_run:
-        "runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a DEVC, giving the run's id at once or the finished result of the test classes",
       unit_status: 'reads the status of an ABAP Unit test run by its id',
       unit_result: 'reads the result of an ABAP Unit test run by its id',
       cds_status: 'reads the status of a CDS unit test run by its id',
       cds_result: 'reads the result of a CDS unit test run by its id',
-      atc_run: 'runs ATC checks on objects and packages',
       atc_status: 'reads the status of an ATC run',
       atc_findings: "reads an ATC run's findings",
       atc_results: 'reads the stored ATC results',
@@ -1339,42 +1389,6 @@ export const FIELD_TEXTS = {
     with_navigation_uris: 'Include ADT navigation URIs in the result payload.',
     format: 'Result format.',
 
-    target:
-      'What the run covers: an object (kind object, name, type) or a package (kind package, name, include_subpackages).',
-    kind: 'object: one object, named by name and type. package: one package, named by name.',
-    name: 'Name of the object or the package.',
-    type: "Run object type of the object (kind object; required there). FUNC runs the ABAP Unit tests of the module's whole function group.",
-    include_subpackages:
-      "Whether the run covers the package's subpackages too (kind package; required there).",
-    tests:
-      'Test classes to run, each named by its global class and its local test class (exactly one of tests and target).',
-    container_class: 'Productive class containing tests.',
-    test_class: 'Local/unit test class.',
-    runner:
-      'async (default): starts the run and returns its run_id, whose status and result are read by run_id; suited to long suites. sync (tests only): one request that runs every test class of each container_class and returns the finished result. A target run is async.',
-    title: 'Run title shown in ABAP Unit test logs; sent by the async runner.',
-    context: 'Run context label; sent by the async runner.',
-    scope: 'ABAP Unit test scope flags.',
-    own_tests: 'Include own tests.',
-    foreign_tests: 'Include foreign tests.',
-    add_foreign_tests_as_preview:
-      'Preview foreign tests without full inclusion.',
-    risk_level: 'Allowed risk levels.',
-    harmless: 'Allow harmless tests.',
-    dangerous: 'Allow dangerous tests.',
-    critical: 'Allow critical tests.',
-    duration: 'Allowed duration classes.',
-    short: 'Allow short tests.',
-    medium: 'Allow medium tests.',
-    long: 'Allow long tests.',
-
-    atc_objects:
-      'The objects to check; one run may cover several. A package covers what is inside it; an include is checked as the object that owns it: parent_name names the function group of a function include, include the local include of a class.',
-    check_variant:
-      "ATC check variant. Omitted, the system's own default variant is used.",
-    max_findings:
-      "Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.",
-    wait: 'Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.',
     worklist_id: 'The worklist identifier an ATC run answered.',
     created_by: 'Whose results: a user name, or * for every user.',
     central_only: 'true lists central results only.',
@@ -1432,6 +1446,8 @@ export const ROUTED_PURPOSE_TEXTS = {
     'reads the outline of a source object, or chosen elements of it',
   HandlerReadVersions:
     "reads an object's historical versions, one of them, or the difference of two",
+  HandlerReadTraces: 'lists the ABAP profiler traces recorded in the system',
+  HandlerReadTraceView: 'reads or analyzes a view of a profiler trace',
   HandlerUpdate: 'Updates a repository object of the type object_type names.',
   HandlerUpdatePartial:
     'Updates part of a source object under the lock object_type names, by a unified diff relative to the part or to the whole source it lies in.',

@@ -22,10 +22,7 @@ import {
   DEBUG_CONTRACT,
   handlerDebugDefinition,
 } from '../../lib/compact/debug/handleHandlerDebug';
-import {
-  isProfileAction,
-  PROFILE_CONTRACTS,
-} from '../../lib/compact/profileGroup';
+import { isRunAction, RUN_CONTRACTS } from '../../lib/compact/runGroup';
 import {
   handlerScriptDefinition,
   isScriptAction,
@@ -64,7 +61,7 @@ export const COMPACT_GROUPS = [
   'HandlerGetData',
   'HandlerFeed',
   'HandlerTest',
-  'HandlerProfile',
+  'HandlerRun',
   'HandlerDebug',
   'HandlerTransport',
   'HandlerAbapGit',
@@ -174,15 +171,15 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
     },
   ],
   [
-    'HandlerProfile',
+    'HandlerRun',
     {
-      contract: PROFILE_CONTRACTS.both,
+      contract: RUN_CONTRACTS.both,
       // The union's schema: every field some kind's action takes.
       schemaOf: (open) =>
-        contractSchema(PROFILE_CONTRACTS.both, open.filter(isProfileAction)),
+        contractSchema(RUN_CONTRACTS.both, open.filter(isRunAction)),
       kinds: {
-        onprem: PROFILE_CONTRACTS.onprem,
-        cloud: PROFILE_CONTRACTS.cloud,
+        onprem: RUN_CONTRACTS.onprem,
+        cloud: RUN_CONTRACTS.cloud,
       },
     },
   ],
@@ -215,7 +212,7 @@ export const GROUP_TASK: Readonly<Record<CompactGroup, string>> = {
   HandlerFeed: 'T18',
   HandlerRead: 'T16',
   HandlerWrite: 'T21',
-  HandlerProfile: 'T20',
+  HandlerRun: 'T20b',
   HandlerTest: 'T19',
   HandlerSearch: 'T17',
   HandlerAbapGit: 'T15',

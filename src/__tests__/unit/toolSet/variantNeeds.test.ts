@@ -144,7 +144,7 @@ describe('servedDefinition', () => {
     const onprem = z.object({ onprem: z.boolean() });
     const cloud = z.object({ cloud: z.boolean() });
     const definition = {
-      ...tool('HandlerProfile', z.object({})),
+      ...tool('HandlerRun', z.object({})),
       variants: {
         onprem: { description: 'on premise', inputSchema: onprem },
         cloud: { description: 'on cloud', inputSchema: cloud },

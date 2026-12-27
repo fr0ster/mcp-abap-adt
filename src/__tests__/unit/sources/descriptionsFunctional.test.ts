@@ -81,12 +81,12 @@ const CHANGES_THE_SYSTEM: ReadonlySet<string> = new Set([
   'RunFunctionGroupUnitTest',
   'RunFunctionModuleUnitTest',
   'RunAbapUnit',
-  'HandlerTest',
   // A run of a class or a program, and a profiler trace scheduled.
   'RuntimeRunClass',
   'RuntimeRunProgram',
   'RuntimeCreateProfilerTraceParameters',
-  'HandlerProfile',
+  // Compact's runs, the unit-test and ATC runs among them (2026-12-27).
+  'HandlerRun',
   // A leftover SAP session logged off.
   'LogoffLeftoverSession',
   // The debugger: a session opened, changed or ended, a debuggee moved.
@@ -330,6 +330,8 @@ describe('tool descriptions are purely functional', () => {
       'DebugBatchAnswers',
       'HandlerBatch',
       'HandlerFeed',
+      // Every action a read since the runs went to HandlerRun (2026-12-27).
+      'HandlerTest',
       'Getaway',
     ]) {
       assert.deepEqual([name, marked(name)], [name, true]);
@@ -345,11 +347,10 @@ describe('tool descriptions are purely functional', () => {
       'HandlerTransport',
       'RunUnitTest',
       'RunAbapUnit',
-      'HandlerTest',
       'RuntimeRunClass',
       'RuntimeRunProgram',
       'RuntimeCreateProfilerTraceParameters',
-      'HandlerProfile',
+      'HandlerRun',
       'LogoffLeftoverSession',
       'DebugStep',
       'DebugSetBreakpoints',
@@ -527,8 +528,7 @@ const RUNS_CODE: ReadonlySet<string> = new Set([
   'RunAbapUnit',
   'RunScript',
   'RunScripts',
-  'HandlerTest',
-  'HandlerProfile',
+  'HandlerRun',
   'HandlerScript',
   // A session ended at SAP, which frees its locks.
   'LogoffLeftoverSession',

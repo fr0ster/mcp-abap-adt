@@ -250,7 +250,7 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'HandlerFeed',
   'HandlerRead',
   'HandlerGetData',
-  'HandlerProfile',
+  'HandlerRun',
   // Its run; its other actions are excluded by action (EXCLUDED_ACTIONS).
   'HandlerScript',
   'HandlerSearch',

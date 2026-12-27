@@ -94,8 +94,7 @@
           "args": {
             "action": "lock",
             "object_type": "PACKAGE",
-            "object_name": "PKG_A",
-            "super_package": "PKG_SUPER"
+            "object_name": "PKG_A"
           }
         }
       ],
@@ -2634,12 +2633,13 @@
           "args": {
             "action": "validate",
             "object_type": "FUNCTION_MODULE",
-            "object_name": "FUGR_A|FM_A",
+            "object_name": "FM_A",
+            "parent_name": "FUGR_A",
             "description": "Text"
           }
         }
       ],
-      "note": "The lifecycle tools name a function module GROUP|MODULE in object_name.",
+      "note": "The lifecycle tools name a function module in object_name and its group in parent_name.",
       "low_requests": [
         {
           "method": "POST",
@@ -2664,11 +2664,12 @@
           "args": {
             "action": "lock",
             "object_type": "FUNCTION_MODULE",
-            "object_name": "FUGR_A|FM_A"
+            "object_name": "FM_A",
+            "parent_name": "FUGR_A"
           }
         }
       ],
-      "note": "The lifecycle tools name a function module GROUP|MODULE in object_name.",
+      "note": "The lifecycle tools name a function module in object_name and its group in parent_name.",
       "low_requests": [
         {
           "method": "POST",
@@ -2699,12 +2700,13 @@
           "args": {
             "action": "unlock",
             "object_type": "FUNCTION_MODULE",
-            "object_name": "FUGR_A|FM_A",
+            "object_name": "FM_A",
+            "parent_name": "FUGR_A",
             "lock_handle": "LOCK_HANDLE_PLACEHOLDER"
           }
         }
       ],
-      "note": "The lifecycle tools name a function module GROUP|MODULE in object_name.",
+      "note": "The lifecycle tools name a function module in object_name and its group in parent_name.",
       "low_requests": [
         {
           "method": "POST",
@@ -2741,7 +2743,7 @@
           }
         }
       ],
-      "note": "The lifecycle tools name a function module GROUP|MODULE in object_name.",
+      "note": "The lifecycle tools name a function module in object_name and its group in parent_name.",
       "low_requests": [
         {
           "method": "POST",

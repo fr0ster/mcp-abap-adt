@@ -7545,15 +7545,18 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             field: 'action',
             values: [
               'syntax',
-              'unit_run',
               'unit_status',
               'unit_result',
-              'atc_run',
               'atc_status',
               'atc_findings',
               'atc_results',
               'atc_result',
             ],
+          },
+          {
+            tool: 'HandlerRun',
+            field: 'action',
+            values: ['unit_run', 'atc_run'],
           },
         ],
       },
@@ -7591,15 +7594,18 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             field: 'action',
             values: [
               'syntax',
-              'unit_run',
               'unit_status',
               'unit_result',
-              'atc_run',
               'atc_status',
               'atc_findings',
               'atc_results',
               'atc_result',
             ],
+          },
+          {
+            tool: 'HandlerRun',
+            field: 'action',
+            values: ['unit_run', 'atc_run'],
           },
         ],
       },
@@ -7637,15 +7643,18 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             field: 'action',
             values: [
               'syntax',
-              'unit_run',
               'unit_status',
               'unit_result',
-              'atc_run',
               'atc_status',
               'atc_findings',
               'atc_results',
               'atc_result',
             ],
+          },
+          {
+            tool: 'HandlerRun',
+            field: 'action',
+            values: ['unit_run', 'atc_run'],
           },
         ],
       },
@@ -7694,8 +7703,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           {
             tool: 'HandlerTest',
             field: 'action',
-            values: ['syntax', 'unit_run', 'cds_status', 'cds_result'],
+            values: ['syntax', 'cds_status', 'cds_result'],
           },
+          { tool: 'HandlerRun', field: 'action', values: ['unit_run'] },
           { tool: 'HandlerGetData' },
         ],
       },
@@ -7947,12 +7957,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         head: '# Runs, profiler traces and dumps\n\nRun a class that implements `if_oo_adt_classrun` (its console output comes back) or a report: the\nrun without a profiler id runs it plainly, a run with the profiler id a schedule answered is traced.\nA trace is read in views (hit list, statements, database accesses), each ranked.\n\nWhen something failed: the short dumps are listed, and one is read by its id. `HandlerRead` with object_type\nAPPLICATION_LOG reads the application logs (SLG1) a run wrote: each header and its messages, with their texts\nin a language asked for; a log it cannot decode is named first. Where a selection may hold many logs, list\nthe headers first.\n\nPitfalls: a run executes code on the system.\n',
         extras: [],
         entries: [
-          { tool: 'HandlerProfile' },
+          { tool: 'HandlerRun' },
           { tool: 'HandlerFeed' },
           {
             tool: 'HandlerRead',
             field: 'object_type',
-            values: ['APPLICATION_LOG'],
+            values: ['APPLICATION_LOG', 'RUNTIME_PROFILE'],
           },
         ],
       },
@@ -8266,10 +8276,10 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           {
             kind: 'tool',
-            name: '`HandlerProfile` `run` target_type `CLASS`',
-            tool: 'HandlerProfile',
+            name: '`HandlerRun` `run` object_type `CLASS`',
+            tool: 'HandlerRun',
             value: 'run',
-            part: { field: 'target_type', value: 'CLASS' },
+            part: { field: 'object_type', value: 'CLASS' },
           },
           {
             kind: 'anyOf',
@@ -8345,10 +8355,10 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               },
               {
                 kind: 'tool',
-                name: '`HandlerProfile` `run` target_type `CLASS`',
-                tool: 'HandlerProfile',
+                name: '`HandlerRun` `run` object_type `CLASS`',
+                tool: 'HandlerRun',
                 value: 'run',
-                part: { field: 'target_type', value: 'CLASS' },
+                part: { field: 'object_type', value: 'CLASS' },
               },
             ],
             callable: true,
@@ -8422,17 +8432,17 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             of: [
               {
                 kind: 'tool',
-                name: '`HandlerProfile` `run` target_type `CLASS`',
-                tool: 'HandlerProfile',
+                name: '`HandlerRun` `run` object_type `CLASS`',
+                tool: 'HandlerRun',
                 value: 'run',
-                part: { field: 'target_type', value: 'CLASS' },
+                part: { field: 'object_type', value: 'CLASS' },
               },
               {
                 kind: 'tool',
-                name: '`HandlerProfile` `run` target_type `PROGRAM`',
-                tool: 'HandlerProfile',
+                name: '`HandlerRun` `run` object_type `PROGRAM`',
+                tool: 'HandlerRun',
                 value: 'run',
-                part: { field: 'target_type', value: 'PROGRAM' },
+                part: { field: 'object_type', value: 'PROGRAM' },
               },
             ],
           },
@@ -8446,17 +8456,17 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 of: [
                   {
                     kind: 'tool',
-                    name: '`HandlerProfile` `run` target_type `CLASS`',
-                    tool: 'HandlerProfile',
+                    name: '`HandlerRun` `run` object_type `CLASS`',
+                    tool: 'HandlerRun',
                     value: 'run',
-                    part: { field: 'target_type', value: 'CLASS' },
+                    part: { field: 'object_type', value: 'CLASS' },
                   },
                   {
                     kind: 'tool',
-                    name: '`HandlerProfile` `run` target_type `PROGRAM`',
-                    tool: 'HandlerProfile',
+                    name: '`HandlerRun` `run` object_type `PROGRAM`',
+                    tool: 'HandlerRun',
                     value: 'run',
-                    part: { field: 'target_type', value: 'PROGRAM' },
+                    part: { field: 'object_type', value: 'PROGRAM' },
                   },
                 ],
               },
@@ -8470,17 +8480,17 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             see: [
               {
                 kind: 'tool',
-                name: '`HandlerProfile` `run` target_type `CLASS`',
-                tool: 'HandlerProfile',
+                name: '`HandlerRun` `run` object_type `CLASS`',
+                tool: 'HandlerRun',
                 value: 'run',
-                part: { field: 'target_type', value: 'CLASS' },
+                part: { field: 'object_type', value: 'CLASS' },
               },
               {
                 kind: 'tool',
-                name: '`HandlerProfile` `run` target_type `PROGRAM`',
-                tool: 'HandlerProfile',
+                name: '`HandlerRun` `run` object_type `PROGRAM`',
+                tool: 'HandlerRun',
                 value: 'run',
-                part: { field: 'target_type', value: 'PROGRAM' },
+                part: { field: 'object_type', value: 'PROGRAM' },
               },
             ],
             inScript: true,
@@ -9605,7 +9615,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerTest', value: 'syntax' },
           { tool: 'HandlerWrite', value: 'activate' },
           { tool: 'HandlerWrite', value: 'activation_results' },
-          { tool: 'HandlerProfile', value: 'run' },
+          { tool: 'HandlerRun', value: 'run' },
           { tool: 'HandlerFeed', value: 'list' },
           { tool: 'HandlerFeed', value: 'view' },
           { tool: 'HandlerDebug', value: 'set_breakpoints' },
@@ -10066,7 +10076,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerTest', value: 'syntax' },
           { tool: 'HandlerWrite', value: 'activate' },
           { tool: 'HandlerWrite', value: 'activation_results' },
-          { tool: 'HandlerProfile', value: 'run' },
+          { tool: 'HandlerRun', value: 'run' },
           { tool: 'HandlerFeed', value: 'list' },
           { tool: 'HandlerFeed', value: 'view' },
           { tool: 'HandlerDebug', value: 'set_breakpoints' },
@@ -10136,7 +10146,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerRead', value: 'DDL' },
           { tool: 'HandlerWrite', value: 'activate' },
           { tool: 'HandlerWrite', value: 'activation_results' },
-          { tool: 'HandlerTest', value: 'unit_run' },
+          { tool: 'HandlerRun', value: 'unit_run' },
           { tool: 'HandlerTest', value: 'unit_status' },
           { tool: 'HandlerTest', value: 'unit_result' },
           { tool: 'HandlerDebug', value: 'set_breakpoints' },
@@ -10162,7 +10172,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerWrite', value: 'update.PROGRAM' },
           { tool: 'HandlerWrite', value: 'update.INCLUDE' },
           { tool: 'HandlerWrite', value: 'update.FUNCTION_GROUP' },
-          { tool: 'HandlerTest', value: 'unit_run' },
+          { tool: 'HandlerRun', value: 'unit_run' },
         ],
         unchanged: {
           without: [
@@ -10226,7 +10236,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
         oneOf: ['object', 'package', 'result'],
         calls: [
-          { tool: 'HandlerTest', value: 'atc_run' },
+          { tool: 'HandlerRun', value: 'atc_run' },
           { tool: 'HandlerTest', value: 'atc_status' },
           { tool: 'HandlerTest', value: 'atc_findings' },
           { tool: 'HandlerTest', value: 'atc_results' },
@@ -10596,10 +10606,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerRead', value: 'DATA_ELEMENT' },
           { tool: 'HandlerRead', value: 'DOMAIN' },
           { tool: 'HandlerRead', value: 'TYPE_GROUP' },
-          { tool: 'HandlerProfile', value: 'schedule' },
-          { tool: 'HandlerProfile', value: 'run' },
-          { tool: 'HandlerProfile', value: 'list' },
-          { tool: 'HandlerProfile', value: 'view' },
+          { tool: 'HandlerRun', value: 'schedule' },
+          { tool: 'HandlerRun', value: 'run' },
+          { tool: 'HandlerRead', value: 'RUNTIME_PROFILE' },
           { tool: 'HandlerDebug', value: 'set_breakpoints' },
           { tool: 'HandlerDebug', value: 'listen' },
           { tool: 'HandlerDebug', value: 'attach' },
@@ -10660,7 +10669,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDebug', value: 'get_events', inScript: true },
           { tool: 'HandlerDebug', value: 'get_data_preview', inScript: true },
           { tool: 'HandlerDebug', value: 'stop', inScript: true },
-          { tool: 'HandlerProfile', value: 'view' },
+          { tool: 'HandlerRead', value: 'RUNTIME_PROFILE' },
         ],
       },
       {
@@ -11475,6 +11484,18 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               { name: 'object_name', value: 'ZDEMO' },
             ],
           },
+          {
+            text: "{ object_type: 'RUNTIME_PROFILE' }",
+            arguments: [{ name: 'object_type', value: 'RUNTIME_PROFILE' }],
+          },
+          {
+            text: "{ object_type: 'RUNTIME_PROFILE', object_name: '<trace id>', part: 'hitlist' }",
+            arguments: [
+              { name: 'object_type', value: 'RUNTIME_PROFILE' },
+              { name: 'object_name', value: '<trace id>' },
+              { name: 'part', value: 'hitlist' },
+            ],
+          },
         ],
         units: [
           {
@@ -11733,12 +11754,10 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         actions: [],
         actionsByValue: {
           syntax: 'check',
-          unit_run: 'test',
           unit_status: 'test',
           unit_result: 'test',
           cds_status: 'test',
           cds_result: 'test',
-          atc_run: 'check',
           atc_status: 'check',
           atc_findings: 'check',
           atc_results: 'check',
@@ -11763,8 +11782,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
         advice: [
           {
-            text: 'unit_run without waiting answers the run’s id at once; read its status (unit_status), then its result (unit_result).',
-            values: ['unit_run', 'unit_status', 'unit_result'],
+            text: 'A unit-test run started without waiting answers its id at once: read its status (unit_status), then its result (unit_result).',
+            values: ['unit_status', 'unit_result'],
           },
         ],
         call: "mcp.call('HandlerTest', { action: 'syntax', object_type: 'CLASS', object_name: 'ZCL_DEMO' })",
@@ -11783,13 +11802,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               { name: 'action', value: 'syntax' },
               { name: 'object_type', value: 'PROGRAM' },
               { name: 'object_name', value: 'ZDEMO' },
-            ],
-          },
-          {
-            text: "{ action: 'unit_run', target: { kind: 'object', name: 'ZCL_DEMO', type: 'CLAS/OC' } }",
-            arguments: [
-              { name: 'action', value: 'unit_run' },
-              { name: 'target' },
             ],
           },
           {
@@ -11821,13 +11833,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
           {
-            text: "{ action: 'atc_run', atc_objects: [{ object_type: 'CLASS', object_name: 'ZCL_DEMO' }] }",
-            arguments: [
-              { name: 'action', value: 'atc_run' },
-              { name: 'atc_objects' },
-            ],
-          },
-          {
             text: "{ action: 'atc_status', run_id: '<run_id>' }",
             arguments: [
               { name: 'action', value: 'atc_status' },
@@ -11853,6 +11858,68 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             arguments: [
               { name: 'action', value: 'atc_result' },
               { name: 'display_id', value: '<display_id>' },
+            ],
+          },
+        ],
+      },
+      HandlerRun: {
+        groups: [
+          'class-interface',
+          'program-include',
+          'function',
+          'cds',
+          'runtime-trace',
+        ],
+        actions: ['run', 'trace', 'test', 'check'],
+        objects: [
+          'class',
+          'interface',
+          'program',
+          'include',
+          'function',
+          'cds',
+          'log',
+        ],
+        advice: [
+          {
+            text: '`run` runs plainly without `profiler_id`; a class must implement `if_oo_adt_classrun`. `unit_run` without waiting answers the run’s id at once.',
+            values: ['run', 'unit_run'],
+          },
+        ],
+        call: "mcp.call('HandlerRun', { action: 'run', object_type: 'CLASS', object_name: 'ZCL_DEMO' })",
+        examples: [
+          {
+            text: "{ action: 'run', object_type: 'CLASS', object_name: 'ZCL_DEMO' }",
+            arguments: [
+              { name: 'action', value: 'run' },
+              { name: 'object_type', value: 'CLASS' },
+              { name: 'object_name', value: 'ZCL_DEMO' },
+            ],
+          },
+          {
+            text: "{ action: 'run', object_type: 'PROGRAM', object_name: 'ZDEMO' }",
+            arguments: [
+              { name: 'action', value: 'run' },
+              { name: 'object_type', value: 'PROGRAM' },
+              { name: 'object_name', value: 'ZDEMO' },
+            ],
+          },
+          {
+            text: "{ action: 'schedule' }",
+            arguments: [{ name: 'action', value: 'schedule' }],
+          },
+          {
+            text: "{ action: 'unit_run', target: { kind: 'object', name: 'ZCL_DEMO', type: 'CLAS/OC' } }",
+            arguments: [
+              { name: 'action', value: 'unit_run' },
+              { name: 'target' },
+            ],
+          },
+          {
+            text: "{ action: 'atc_run', atc_objects: [{ object_type: 'CLASS', object_name: 'ZCL_DEMO' }] }",
+            arguments: [
+              { name: 'action', value: 'atc_run' },
+              { name: 'atc_objects' },
             ],
           },
         ],
@@ -12121,52 +12188,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
       },
-      HandlerProfile: {
-        groups: ['runtime-trace'],
-        actions: ['trace'],
-        objects: ['class', 'program', 'log'],
-        advice: [
-          {
-            text: '`run` runs plainly without `profiler_id`; a class must implement `if_oo_adt_classrun`.',
-            values: ['run'],
-          },
-        ],
-        call: "mcp.call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: 'ZCL_DEMO' })",
-        examples: [
-          {
-            text: "{ action: 'run', target_type: 'CLASS', class_name: 'ZCL_DEMO' }",
-            arguments: [
-              { name: 'action', value: 'run' },
-              { name: 'target_type', value: 'CLASS' },
-              { name: 'class_name', value: 'ZCL_DEMO' },
-            ],
-          },
-          {
-            text: "{ action: 'run', target_type: 'PROGRAM', program_name: 'ZDEMO' }",
-            arguments: [
-              { name: 'action', value: 'run' },
-              { name: 'target_type', value: 'PROGRAM' },
-              { name: 'program_name', value: 'ZDEMO' },
-            ],
-          },
-          {
-            text: "{ action: 'list' }",
-            arguments: [{ name: 'action', value: 'list' }],
-          },
-          {
-            text: "{ action: 'view', trace_id_or_uri: '<trace id>', view: 'hitlist' }",
-            arguments: [
-              { name: 'action', value: 'view' },
-              { name: 'trace_id_or_uri', value: '<trace id>' },
-              { name: 'view', value: 'hitlist' },
-            ],
-          },
-          {
-            text: "{ action: 'schedule' }",
-            arguments: [{ name: 'action', value: 'schedule' }],
-          },
-        ],
-      },
       HandlerFeed: {
         groups: ['runtime-trace'],
         actions: ['read', 'log'],
@@ -12391,10 +12412,10 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             },
             {
               kind: 'tool',
-              name: '`HandlerProfile` `run` target_type `CLASS`',
-              tool: 'HandlerProfile',
+              name: '`HandlerRun` `run` object_type `CLASS`',
+              tool: 'HandlerRun',
               value: 'run',
-              part: { field: 'target_type', value: 'CLASS' },
+              part: { field: 'object_type', value: 'CLASS' },
             },
             {
               kind: 'anyOf',
@@ -12470,10 +12491,10 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 },
                 {
                   kind: 'tool',
-                  name: '`HandlerProfile` `run` target_type `CLASS`',
-                  tool: 'HandlerProfile',
+                  name: '`HandlerRun` `run` object_type `CLASS`',
+                  tool: 'HandlerRun',
                   value: 'run',
-                  part: { field: 'target_type', value: 'CLASS' },
+                  part: { field: 'object_type', value: 'CLASS' },
                 },
               ],
               callable: true,
@@ -12563,17 +12584,17 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               of: [
                 {
                   kind: 'tool',
-                  name: '`HandlerProfile` `run` target_type `CLASS`',
-                  tool: 'HandlerProfile',
+                  name: '`HandlerRun` `run` object_type `CLASS`',
+                  tool: 'HandlerRun',
                   value: 'run',
-                  part: { field: 'target_type', value: 'CLASS' },
+                  part: { field: 'object_type', value: 'CLASS' },
                 },
                 {
                   kind: 'tool',
-                  name: '`HandlerProfile` `run` target_type `PROGRAM`',
-                  tool: 'HandlerProfile',
+                  name: '`HandlerRun` `run` object_type `PROGRAM`',
+                  tool: 'HandlerRun',
                   value: 'run',
-                  part: { field: 'target_type', value: 'PROGRAM' },
+                  part: { field: 'object_type', value: 'PROGRAM' },
                 },
               ],
             },
@@ -12587,17 +12608,17 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                   of: [
                     {
                       kind: 'tool',
-                      name: '`HandlerProfile` `run` target_type `CLASS`',
-                      tool: 'HandlerProfile',
+                      name: '`HandlerRun` `run` object_type `CLASS`',
+                      tool: 'HandlerRun',
                       value: 'run',
-                      part: { field: 'target_type', value: 'CLASS' },
+                      part: { field: 'object_type', value: 'CLASS' },
                     },
                     {
                       kind: 'tool',
-                      name: '`HandlerProfile` `run` target_type `PROGRAM`',
-                      tool: 'HandlerProfile',
+                      name: '`HandlerRun` `run` object_type `PROGRAM`',
+                      tool: 'HandlerRun',
                       value: 'run',
-                      part: { field: 'target_type', value: 'PROGRAM' },
+                      part: { field: 'object_type', value: 'PROGRAM' },
                     },
                   ],
                 },
@@ -12611,17 +12632,17 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               see: [
                 {
                   kind: 'tool',
-                  name: '`HandlerProfile` `run` target_type `CLASS`',
-                  tool: 'HandlerProfile',
+                  name: '`HandlerRun` `run` object_type `CLASS`',
+                  tool: 'HandlerRun',
                   value: 'run',
-                  part: { field: 'target_type', value: 'CLASS' },
+                  part: { field: 'object_type', value: 'CLASS' },
                 },
                 {
                   kind: 'tool',
-                  name: '`HandlerProfile` `run` target_type `PROGRAM`',
-                  tool: 'HandlerProfile',
+                  name: '`HandlerRun` `run` object_type `PROGRAM`',
+                  tool: 'HandlerRun',
                   value: 'run',
-                  part: { field: 'target_type', value: 'PROGRAM' },
+                  part: { field: 'object_type', value: 'PROGRAM' },
                 },
               ],
               inScript: true,

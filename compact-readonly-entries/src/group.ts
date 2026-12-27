@@ -15,11 +15,11 @@
  * imports rather than of the intention.
  *
  * **Where the line is: whether the call changes the system.** A lock is an
- * enqueue, so it is not here. `HandlerTest`'s unit_run and `HandlerProfile`'s run
- * change no repository object but they EXECUTE ABAP and leave traces, so they
- * are the other half's: `HandlerProfile` is here with its reads alone.
- * `HandlerWrite`'s validate asks whether a name would be admissible,
- * `HandlerTest` runs a syntax check or ATC (its reads half) and
+ * enqueue, so it is not here. `HandlerRun`'s runs change no repository object
+ * but they EXECUTE ABAP or the checks and leave traces, so they are the other
+ * half's; the traces and the runs' results are read here (HandlerRead,
+ * HandlerTest). `HandlerWrite`'s validate asks whether a name would be
+ * admissible, `HandlerTest` runs a syntax check and
  * `HandlerWrite`'s delete_check asks whether an object can be deleted; they
  * answer without writing, so they are here.
  */
@@ -38,10 +38,6 @@ import {
   TOOL_DEFINITION as HandlerGetData_Tool,
   handleHandlerGetData,
 } from './handlers/handleHandlerGetData';
-import {
-  TOOL_DEFINITION as HandlerProfile_Tool,
-  handleHandlerProfileReads,
-} from './handlers/handleHandlerProfileReads';
 import {
   TOOL_DEFINITION as HandlerRead_Tool,
   handleHandlerRead,
@@ -68,8 +64,6 @@ export function compactReadOnlyEntries(): HandlerEntry[] {
     defineTool(HandlerRead_Tool, handleHandlerRead),
     defineTool(HandlerSearch_Tool, handleHandlerSearch),
     defineTool(HandlerTest_Tool, handleHandlerTest),
-    // HandlerProfile's reads; the run half states its run and schedule.
-    defineTool(HandlerProfile_Tool, handleHandlerProfileReads),
     defineTool(HandlerFeed_Tool, handleHandlerFeed),
     defineTool(HandlerWriteReads_Tool, handleHandlerWriteReads),
   ];

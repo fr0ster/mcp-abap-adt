@@ -539,7 +539,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     {
       name: 'run-atc',
       members: [
-        'HandlerTest.atc_run',
+        'HandlerRun.atc_run',
         'HandlerTest.atc_status',
         'HandlerTest.atc_findings',
       ],
@@ -551,7 +551,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     {
       name: 'run-unit-tests',
       members: [
-        'HandlerTest.unit_run',
+        'HandlerRun.unit_run',
         'HandlerTest.unit_status',
         'HandlerTest.unit_result',
       ],
@@ -572,7 +572,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     { name: 'read-dumps', members: ['HandlerFeed.list', 'HandlerFeed.view'] },
     {
       name: 'read-profiler-traces',
-      members: ['HandlerProfile.list', 'HandlerProfile.view'],
+      members: ['HandlerRead.RUNTIME_PROFILE'],
     },
     // The debugger: reading a stopped program, and interfering with it, are two.
     {
@@ -798,8 +798,8 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerTransport.move_objects',
     'HandlerTransport.sort_and_compress',
     // Running a class or a report.
-    'HandlerProfile.run',
-    'HandlerProfile.schedule',
+    'HandlerRun.run',
+    'HandlerRun.schedule',
     // The debugger, beside its clusters.
     'HandlerDebug.set_variable_value',
     'HandlerDebug.terminate_debuggee',

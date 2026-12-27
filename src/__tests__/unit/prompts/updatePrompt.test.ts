@@ -219,11 +219,10 @@ describe('served counts (spec §6)', () => {
   for (const [family, set, kind, count] of [
     ['core', fullToolSet, 'onprem', 26],
     ['core', fullToolSet, 'cloud', 22],
-    // A class's local includes are written as CLASS with their include,
-    // as before (typing never cuts functionality); UNIT_TEST, the same test
-    // include as LOCAL_TEST_CLASS, is HandlerTest's (D5).
-    ['compact', compactToolSet, 'onprem', 25],
-    ['compact', compactToolSet, 'cloud', 21],
+    // A class's local includes, the unit tests among them, are written as
+    // CLASS with their include: the same rows as core (§12.8).
+    ['compact', compactToolSet, 'onprem', 26],
+    ['compact', compactToolSet, 'cloud', 22],
   ] as const) {
     it(`${family} ${kind}: ${count}`, async () => {
       assert.equal(

@@ -617,31 +617,35 @@ function inVocabulary<T extends CompactObjectType>(
   );
 }
 
-/** The type D5 drops from HandlerWrite: the unit tests are HandlerTest's. */
-type DroppedType = 'UNIT_TEST';
-
-/**
- * A type a HandlerWrite row serves: none D5 drops. A class's local include
- * stays a member, written as `CLASS` with its `include` (`CLASS_INCLUDE_OF`).
- */
-function writtenWhole<T extends string>(
-  type: T,
-): type is Exclude<T, DroppedType> {
-  return type !== 'UNIT_TEST';
-}
-
 /**
  * The members a compact row writes or reads as `CLASS` with an `include`
  * (D5: the class's local includes have no type of their own in
  * HandlerRead and HandlerWrite), by the include each stands for.
  */
 export const CLASS_INCLUDE_OF: Partial<Record<PromptObjectType, ClassInclude>> =
-  Object.fromEntries(
-    Object.entries(CLASS_INCLUDE_TYPES).map(([include, type]) => [
-      type,
-      include,
-    ]),
-  );
+  {
+    ...Object.fromEntries(
+      Object.entries(CLASS_INCLUDE_TYPES).map(([include, type]) => [
+        type,
+        include,
+      ]),
+    ),
+    // The unit tests are the class's test include, as in core's row
+    // (§12.8: the same work in the same profile).
+    UNIT_TEST: 'testclasses',
+  };
+
+/**
+ * `members` with `UNIT_TEST` last: the served rows take the compact row's
+ * order first (`servedRows`), and core's operation prompts list it last, as
+ * they did before the compact row offered it (core unchanged, 2026-12-27).
+ */
+function unitTestLast<T extends string>(members: readonly T[]): T[] {
+  return [
+    ...members.filter((member) => member !== 'UNIT_TEST'),
+    ...members.filter((member) => member === 'UNIT_TEST'),
+  ];
+}
 
 /** The class include `member` stands for, where it is one. */
 export function classIncludeOf(
@@ -728,7 +732,7 @@ export const COMPACT_ROWS = {
   }),
   update: writeRow({
     action: 'update',
-    members: COMPACT_UPDATE.onprem.filter(inVocabulary).filter(writtenWhole),
+    members: unitTestLast(COMPACT_UPDATE.onprem.filter(inVocabulary)),
     content: {
       PACKAGE: 'source_code',
       DOMAIN: 'source_code',
@@ -741,6 +745,7 @@ export const COMPACT_ROWS = {
       SERVICE_DEFINITION: 'source_code',
       CLASS: 'source_code',
       LOCAL_TEST_CLASS: 'source_code',
+      UNIT_TEST: 'source_code',
       LOCAL_TYPES: 'source_code',
       LOCAL_DEFINITIONS: 'source_code',
       LOCAL_MACROS: 'source_code',
@@ -765,7 +770,7 @@ export const COMPACT_ROWS = {
   }),
   delete: writeRow({
     action: 'delete',
-    members: COMPACT_DELETE.onprem.filter(inVocabulary).filter(writtenWhole),
+    members: unitTestLast(COMPACT_DELETE.onprem.filter(inVocabulary)),
     token: (member) =>
       includeToken(member, ['object_name*', 'transport_request']) ??
       deleteToken(member),

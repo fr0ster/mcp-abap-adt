@@ -792,7 +792,7 @@ const compactLines = (transport: ServedTransport): readonly string[] => [
     transport,
     "the leftover SAP sessions of an ended process: HandlerSession (action 'leftover_list', 'leftover_logoff') — listed and logged off",
   ),
-  'background runs of the long reads and HandlerProfile run: read, list, cancel or discard',
+  'background runs of the long reads and HandlerRun run: read, list, cancel or discard',
   COMPACT_SCRIPT_RUNS_LINE,
   COMPACT_BATCH_LINE,
   COMPACT_DATA_LINE,
@@ -803,15 +803,15 @@ const compactLines = (transport: ServedTransport): readonly string[] => [
 const compactReadOnlyLines = (
   transport: ServedTransport,
 ): readonly string[] => [
-  'the compact reads, with the object in object_type: HandlerRead, HandlerWrite (its reads: validate, delete_check, ...), ..., HandlerSearch, the searches and repository reads by action, and HandlerTest, the checks, ATC and unit tests by action; no create, update, delete, activate, lock or unlock',
-  "the runs: HandlerTest (action 'unit_run'), HandlerProfile schedule and run",
+  'the compact reads, with the object in object_type: HandlerRead, HandlerWrite (its reads: validate, delete_check, ...), ..., HandlerSearch, the searches and repository reads by action, and HandlerTest, the checks and the test results by action; no create, update, delete, activate, lock or unlock',
+  'the runs: HandlerRun (a class or a report run, a profiler trace scheduled, ABAP Unit and ATC runs)',
   COMPACT_DEBUG_LINE,
   COMPACT_DEBUG_BATCH_LINE,
   ...leftoverLine(
     transport,
     "the leftover SAP sessions of an ended process: HandlerSession (action 'leftover_list', 'leftover_logoff') — listed and logged off",
   ),
-  'background runs of the long reads and HandlerProfile run: read, list, cancel or discard',
+  'background runs of the long reads and HandlerRun run: read, list, cancel or discard',
   COMPACT_SCRIPT_RUNS_LINE,
   COMPACT_BATCH_LINE,
   COMPACT_DATA_LINE,
@@ -868,8 +868,7 @@ function compactReadGroups(
   return [
     new CompactHandlersGroup(
       context,
-      // The data tool, opt-in; the runs beside the reads, so a tool both
-      // halves serve (HandlerTest, HandlerProfile) is joined into one.
+      // The data tool, opt-in; the runs (HandlerRun) beside the reads.
       [
         half.readOnly,
         ...(served.dataTools ? [half.data] : []),
@@ -880,7 +879,7 @@ function compactReadGroups(
     // abapGit's reads, always listed; served where the system's discovery lists it, decided at call time.
     new CompactAbapGitHandlersGroup(context, 'reads'),
     // HandlerScript: the script runs, and the background runs of the long
-    // reads and of HandlerProfile run.
+    // reads and of HandlerRun run.
     new CompactScriptHandlersGroup(context),
     new CompactBatchHandlersGroup(context),
     // HandlerSession: the leftover sessions on stdio, the long session on

@@ -62,6 +62,19 @@ async function everyServedTool(): Promise<Map<string, ServedOn>> {
   return served;
 }
 
+/** The `action` enum a listed schema (from tools/list, outside the type system) carries, or none. */
+function listedActions(schema: unknown): string[] | undefined {
+  if (typeof schema !== 'object' || schema === null) return undefined;
+  const properties: unknown = Reflect.get(schema, 'properties');
+  if (typeof properties !== 'object' || properties === null) return undefined;
+  const action: unknown = Reflect.get(properties, 'action');
+  if (typeof action !== 'object' || action === null) return undefined;
+  const values: unknown = Reflect.get(action, 'enum');
+  return Array.isArray(values)
+    ? values.filter((value): value is string => typeof value === 'string')
+    : undefined;
+}
+
 describe('tools/tool-search.json', () => {
   let served: Map<string, ServedOn>;
   before(async () => {
@@ -111,7 +124,12 @@ describe('tools/tool-search.json', () => {
       const text = toolSearchText(
         name,
         definition?.variants?.[variantOfEnvironment(systemType)].members ??
-          definition?.members,
+          definition?.members ??
+          // HandlerHelp, which the server adds beside the registry: its
+          // members are the actions it lists.
+          (name === 'HandlerHelp'
+            ? listedActions(tool.inputSchema)
+            : undefined),
       );
       if (
         text === undefined ||

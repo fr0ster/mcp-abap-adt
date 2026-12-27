@@ -1365,9 +1365,11 @@ export const FIELD_TEXTS = {
     },
     task: 'What the tool does.',
     object: 'What the tool works on.',
-    uri: 'The page to read: a uri find_guide answers.',
+    // Each finder named only where it is open: a closed action is never named.
+    uri: "The page to read: a guide page's uri.",
     uri_facts: {
-      find_tool: 'Or a schema_uri find_tool answers.',
+      find_tool: "find_tool answers a tool's schema_uri.",
+      find_guide: "find_guide answers a page's uri.",
     },
     name: 'The tool profile to switch to.',
   },

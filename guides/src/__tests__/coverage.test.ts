@@ -113,8 +113,11 @@ describe('the tool hints cover every tool set', () => {
         .flatMap((each) => [...each.names]),
     );
     // The guide tools are the server's where guide providers are
-    // registered: no tool set serves them by itself.
+    // registered: no tool set serves them by itself (compact's are
+    // HandlerHelp's actions, 2026-12-25).
     const guideTool = (name: string) => GUIDE_TOOL_NAMES.includes(name);
+    const compactGuideTool = (name: string) =>
+      name === 'HandlerHelp' || guideTool(name);
     for (const [group, tools] of Object.entries(CORE_GROUP_TOOLS)) {
       for (const tool of tools)
         assert.ok(coreNames.has(tool) || guideTool(tool), `${group}: ${tool}`);
@@ -122,7 +125,7 @@ describe('the tool hints cover every tool set', () => {
     for (const [group, entries] of Object.entries(COMPACT_GROUP_TOOLS)) {
       for (const entry of entries) {
         assert.ok(
-          compactNames.has(entry.tool) || guideTool(entry.tool),
+          compactNames.has(entry.tool) || compactGuideTool(entry.tool),
           `${group}: ${entry.tool}`,
         );
       }

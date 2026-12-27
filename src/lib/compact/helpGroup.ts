@@ -15,7 +15,7 @@
  * families find and read the same pages. The definition is built from the actions it serves (`handlerHelpDefinition`):
  * a field only a closed action takes is left out. It is hinted read-only
  * only where `use_profile` is not served (§12.5): a switch changes what the
- * server serves next, and runs in its order (`ordered`).
+ * server serves next, a write.
  */
 import * as z from 'zod';
 import {
@@ -75,7 +75,7 @@ export function helpContractOf(facets: HelpFacets | undefined) {
       find_guide: FACTS.read,
       read_guide: FACTS.read,
       // Changes what the server serves next, one switch at a time.
-      use_profile: FACTS.ordered,
+      use_profile: FACTS.write,
     },
     batch: {
       find_tool: false,

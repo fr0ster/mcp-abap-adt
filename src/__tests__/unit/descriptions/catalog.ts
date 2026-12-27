@@ -3,7 +3,7 @@
  * description (with the sentence appended at registration), parameter
  * names and the search texts of `_meta`, per set, from a `BaseMcpServer` with a batch owner
  * and the resource providers every launcher registers, so the guide tools
- * (FindGuide, ReadGuide, FindTool) are in every catalog, as a launched
+ * (FindGuide, ReadGuide, FindTool; on compact HandlerHelp) are in every catalog, as a launched
  * binary lists them.
  */
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
@@ -88,9 +88,13 @@ class CatalogServer extends BaseMcpServer {
     registry: IHandlersRegistry,
     systemType: SystemType,
     structuredContent: boolean,
+    toolSetKind: 'core' | 'compact',
   ) {
     super({
       structuredContent,
+      // As the launchers: the family names its guide tools (compact's
+      // HandlerHelp, core's FindGuide, ReadGuide and FindTool).
+      toolSetKind,
       name: 'tool-catalog',
       version: '1.0.0',
       logger: silent as never,
@@ -118,6 +122,7 @@ export async function servedCatalog(
     registryOf(set, transport, { dataTools: true }),
     systemType,
     structuredContent,
+    set.kind.startsWith('compact') ? 'compact' : 'core',
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'tool-catalog', version: '1.0.0' });

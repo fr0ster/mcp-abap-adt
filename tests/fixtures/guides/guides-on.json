@@ -1980,7 +1980,7 @@
       {
         "name": "HandlerHelp",
         "description": "[read-only] Finds the tools this server serves by task, object or a few words of the task, with each tool's purpose and tool hint, and a script-only tool's call, finds the guidance for a multi-step task — tool hints, workarounds and ready library scripts this server offers — from words of the task, reads one guide page this server offers: a tool hint, a workaround, a library catalog, a script-only tool's schema or the user's own guide.",
-        "schema": "dcd1c495824c7facc36f5afc81d393b453fc9fd85204a0fbcd003e6ed02c96eb"
+        "schema": "c7227fd017615c8b63ff64de37572dbd6c64bc2ed26cbe8dca239b6b5b67a083"
       },
       {
         "name": "FindScript",

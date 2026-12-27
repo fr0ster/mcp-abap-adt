@@ -21,6 +21,10 @@ import { TOOL_DEFINITION as batch } from '../../../lib/compact/batch/handleHandl
 import { handlerGetDataDefinition } from '../../../lib/compact/compactSchemas';
 import { TOOL_DEFINITION as debug } from '../../../lib/compact/debug/handleHandlerDebug';
 import {
+  HELP_ACTIONS,
+  handlerHelpDefinition,
+} from '../../../lib/compact/helpGroup';
+import {
   handlerScriptDefinition,
   SCRIPT_ACTIONS,
 } from '../../../lib/compact/scriptRuns/handleHandlerScript';
@@ -65,6 +69,9 @@ const REGISTERED: ReadonlyMap<string, ToolDefinition> = new Map(
     abapGit,
     handlerScriptDefinition(SCRIPT_ACTIONS),
     handlerTestToolDefinition(TEST_ACTIONS),
+    // HandlerHelp: registered by the server beside the sets (its facets
+    // read from what the start listed; none here).
+    handlerHelpDefinition(HELP_ACTIONS, undefined),
   ].map((definition) => [definition.name, definition]),
 );
 
@@ -84,6 +91,7 @@ function dispatchOf(tool: string, value: string): string {
     tool === 'HandlerAbapGit' ||
     tool === 'HandlerTransport' ||
     tool === 'HandlerFeed' ||
+    tool === 'HandlerHelp' ||
     tool === 'HandlerScript'
   ) {
     return 'action';

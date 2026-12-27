@@ -430,6 +430,7 @@ const NO_ACTION: readonly string[] = [
   'HandlerBatch',
   'HandlerDebug',
   'HandlerFeed',
+  'HandlerHelp',
   'DebugBatchAnswers',
   'HandlerRun',
   'HandlerScript',

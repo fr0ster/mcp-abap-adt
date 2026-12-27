@@ -1,6 +1,6 @@
 # Compact repository reads
 
-`HandlerSearch` and `HandlerVersionHistory` are read-only tools. They
+`HandlerSearch` and `HandlerRead`'s version parts are read-only. They
 use the corresponding core reads and answer in the same format at each
 supported detail level.
 
@@ -41,19 +41,19 @@ the server offers `background`, every action but `inactive_objects`,
 `adt_types` and `type_info` (one request each) takes it. Retrieve the result
 with `HandlerScript` `run_get`.
 
-Use `HandlerGet` for a repository node, ADT object structure or the resolved
-field list of a table or structure, and `HandlerGetPartial` for a source
-outline or one unit. A program's includes are the elements of type `PROG/I`
-in its `HandlerGetPartial` outline (`element_types`); read each one on its
-own.
+Use `HandlerRead` for an ADT object structure (part `object_structure`) or
+the resolved field list of a table or structure (part `fields`), and its parts
+`outline` and `elements` for a source outline or one unit. A program's
+includes are the elements of type `PROG/I` in its `HandlerRead` outline
+(`element_types`); read each one on its own.
 
 ## Historical versions
 
-| `HandlerVersionHistory` action | Core tool | What to supply |
+| `HandlerRead` part | Core tool | What to supply |
 | --- | --- | --- |
-| `list` | `GetObjectVersions` | `object_type`, `object_name`, optional `detail`. Identify a function module as `GROUP|MODULE` or give `function_group_name` separately. |
-| `source` | `GetObjectVersionSource` | `object_type` and the `content_uri` from the list. |
-| `diff` | `GetObjectVersionDiff` | `object_type`, `content_uri_from` for the base, and `content_uri_to` for the comparison. |
+| `versions` | `GetObjectVersions` | `object_type`, `object_name`, optional `detail`. A function module names its function group in `parent_name`. |
+| `version_source` | `GetObjectVersionSource` | `object_type`, `object_name` and the `content_uri` from the list. |
+| `version_diff` | `GetObjectVersionDiff` | `object_type`, `object_name`, `content_uri_from` for the base, and `content_uri_to` for the comparison. |
 
 For source and diff, use content addresses from the named kind’s version
 history on the connected system. The single-level reads accept explicit

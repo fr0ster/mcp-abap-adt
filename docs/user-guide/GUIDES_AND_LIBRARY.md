@@ -71,12 +71,12 @@ of your own: [Your own profiles, prompts and guides](OWN_PROFILES_PROMPTS_GUIDES
   with something to add comes with its advice line (what it answers and how large, its pitfalls),
   and a tool with nothing to add is named alone in the closing "Also in this group" line; a tool
   only a script reaches (under the profile `tiny`, every SAP tool) is shown with its call: `mcp.call('GetClass', { class_name })`. On compact a group lists the
-  `Handler*` tools with that group's values of their dispatch field — `HandlerGet` in
+  `Handler*` tools with that group's values of their dispatch field — `HandlerRead` in
   `program-include` with `PROGRAM`, `INCLUDE` and `PROGRAM_TEXT_ELEMENTS` —, their other dispatch
   fields whole (`HandlerWrite` `lock`'s `lock` and `unlock`), and an example of the arguments: the least
   arguments of one route, from a table of examples checked against each tool's handler and schema,
   the first whose route the registered schema still offers. A tool or route with none shows no
-  example. `HandlerGetPartial` also shows its reads of one unit by name and its lists of names
+  example. `HandlerRead` also shows its reads of one unit by name and its lists of names
   (`- By name:`, its `read` and `list` values), each where the registered schema offers it.
 - **A workaround** covers what ADT offers no tool for: a helper class that calls standard function
   modules — code no tool runs (a function module, a report with selection values), a sequence of
@@ -95,7 +95,7 @@ of your own: [Your own profiles, prompts and guides](OWN_PROFILES_PROMPTS_GUIDES
   the library script `workaround/read-version-history.js` does it in one run), and a class
   enhancement's code, which ADT does not serve (`class-enhancement`: its …E, …EIMP and …EMnnn
   includes found in `TRDIR` and read with `READ REPORT`, by the enhancement or by the class it
-  enhances; `workaround/read-class-enhancement.js`). The include read (`GetInclude`, compact `HandlerGet` `INCLUDE`) reads an include named by more than 30 characters — ADT refuses such a name before reading it, `500` `SADT_RESOURCE 028` — from its version history: the active source from the list's `00000` entry, the inactive one from `99999` (else `00000`), the answer marked `read_from`. Where the list holds no such entry, for the working area and the metadata, it answers `ADT_INCLUDE_NAME_TOO_LONG`: whether the include exists (`WB_VERSIONING 001`: absent), and for one that exists or is open the ways to its source — the version history tools of its family, `RPY_PROGRAM_READ` from a script, and this script. Its helper class needs the class tools: `--set rw` serves them to the model; under `--set ro` a library workaround script gets them only with `--allow-temporary-objects`, for its own temporary class. Where a
+  enhances; `workaround/read-class-enhancement.js`). The include read (`GetInclude`, compact `HandlerRead` `INCLUDE`) reads an include named by more than 30 characters — ADT refuses such a name before reading it, `500` `SADT_RESOURCE 028` — from its version history: the active source from the list's `00000` entry, the inactive one from `99999` (else `00000`), the answer marked `read_from`. Where the list holds no such entry, for the working area and the metadata, it answers `ADT_INCLUDE_NAME_TOO_LONG`: whether the include exists (`WB_VERSIONING 001`: absent), and for one that exists or is open the ways to its source — the version history tools of its family, `RPY_PROGRAM_READ` from a script, and this script. Its helper class needs the class tools: `--set rw` serves them to the model; under `--set ro` a library workaround script gets them only with `--allow-temporary-objects`, for its own temporary class. Where a
   tool already covers the work — a table read (the data hints name the SQL read, customizing kept
   in plain tables included), short dumps, text elements, system messages, the SAP Gateway error
   log — there is no workaround; the tool hint names it. The data tools are off by default, though,
@@ -109,7 +109,7 @@ of your own: [Your own profiles, prompts and guides](OWN_PROFILES_PROMPTS_GUIDES
   model has them, the session keys a script may use (`{ session: n }`, n from 0 to the bound minus
   one), sub-runs and the debugger's wait from a script only where a script may call them, and a run
   by URI (a library script, a sub-run's `script_uri`) only where the caller may start one; on
-  compact it shows a `mcp.call('HandlerGet', { object_type, … })` example.
+  compact it shows a `mcp.call('HandlerRead', { object_type, … })` example.
 
 The guides follow the access configuration: a denied tool is neither listed nor described (the
 fixed words of a guide name a tool only where the caller has it), a compact hint shows only the
@@ -305,7 +305,7 @@ workaround's route and helper class. The library's unit tests check every run of
 ### analysis
 
 Nine scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `code-facts`, `excerpt`, `impact`, `classes` and `read-sapscript-form` (a SAPscript form whole and the texts it includes, answered `{ summary, data }`), each in a core and a compact version
-(the compact `corpus` reads through `HandlerGet` and `HandlerGetPartial`), and one composing script per use
+(the compact `corpus` reads through `HandlerSearch` `package_tree` and `HandlerRead`), and one composing script per use
 case that runs them in one run — `explain-development` and `examine-change` —, listed only where a
 script may run a script (a nesting depth of at least 1), and `write-specification`, which runs
 `explain-development` and `code-facts` and is listed where the nesting depth is at least 2 (the default is 3). The catalog
@@ -480,7 +480,7 @@ SAP once and kept in resources.
     development: it is counted in `dropped_requests`, one entry per request, not a gap.
   - An **enhancement implementation** of the development's requests or package hierarchy:
     - a source code plugin (`HOOK_IMPL`): read through the objects it hooks — those read whole, as
-      below, and those one step outside —, else by its name (`GetEnhancementImpl`; on compact `HandlerGet`
+      below, and those one step outside —, else by its name (`GetEnhancementImpl`; on compact `HandlerRead`
       `ENHANCEMENT_IMPLEMENTATION`), each a development unit
       `ENHO <NAME> / enhancement <NAME>: full code`, linked to the object it hooks where that is
       known (the hooked object, or the one its metadata names; one that hooks several places is listed
@@ -1441,7 +1441,7 @@ labels and fixed values — added to that list.
 Each object is read by the routes in order, each only for what the ones before it leave open, and
 a route refused for one object or one kind of fact leaves the rest read:
 
-1. **ADT**: the field list by `GetDdicFields` (compact: `HandlerGet` part `fields`, which serves
+1. **ADT**: the field list by `GetDdicFields` (compact: `HandlerRead` part `fields`, which serves
    tables, structures and views alike), one read per object side by side;
 2. **SQL** (`--enable-data-tools`): `DD03L` joined with `DD04L`, `DD04T` and `DD03T` in one read for
    every object (positions, domains, check tables, internal types and lengths, references, output

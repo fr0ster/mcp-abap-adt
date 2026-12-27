@@ -121,7 +121,7 @@ YAML key alike. One message names every fault of all three lists and of the conf
 [profiles](#tool-profiles), each with the place it stands in:
 
 ```
-[MCP] --deny-actions names nothing among the core or compact tools: "DeleteClas", "Foo*"; MCP_ALLOW_ACTIONS names nothing among the core or compact tools: "HandlerGet.CLAS"; the server did not start
+[MCP] --deny-actions names nothing among the core or compact tools: "DeleteClas", "Foo*"; MCP_ALLOW_ACTIONS names nothing among the core or compact tools: "HandlerRead.CLAS"; the server did not start
 ```
 
 - An entry is judged against everything the four binaries serve: core and compact, either set, either transport, every
@@ -137,7 +137,7 @@ YAML key alike. One message names every fault of all three lists and of the conf
   ([below](#denied-actions)); a core binary names it in the start line. In `allow-actions` it opened nothing and stops the start: write `HandlerWrite.unlock`.
 - `GetIncludesList` and `HandlerRepository.include_tree` were removed in 26.6.0. An entry naming either stops the start in any of
   the three lists, as an entry that names nothing among the core or the compact tools. A program's includes are the elements of type `PROG/I` in its outline
-  (`GetObjectOutline`, or `HandlerGetPartial` on compact), each then read on its own.
+  (`GetObjectOutline`, or `HandlerRead` part `outline` on compact), each then read on its own.
 
 ## Select tools and actions
 
@@ -154,14 +154,14 @@ restrictions:
 
 Under `--profile full` this exposes the four named tools to the model. `--set ro` stays the bound: an entry that
 names a tool only `rw` has adds nothing. SAP authorization and the package, request and table checks still apply.
-Use `allow-actions: [HandlerGet.PROGRAM]` on a compact binary to expose only program reads
-through `HandlerGet`. To read a function group's enhancements, use `object_type: "FUNCTION_GROUP"`
-and grant `HandlerGet.FUNCTION_GROUP`. Compact refuses `SAPL<group>` as a `PROGRAM` enhancement
+Use `allow-actions: [HandlerRead.PROGRAM]` on a compact binary to expose only program reads
+through `HandlerRead`. To read a function group's enhancements, use `object_type: "FUNCTION_GROUP"`
+and grant `HandlerRead.FUNCTION_GROUP`. Compact refuses `SAPL<group>` as a `PROGRAM` enhancement
 host in both single and list reads. A whole-tool grant includes all of the actions the binary serves for it.
 The allowlist takes exact `Tool` or `Tool.value` entries, including exact supported ADT codes.
 
 **An allowlist narrows a compact tool to the values it grants.** Under `--deny-actions=*
---allow-actions=HandlerGet.PROGRAM`, `HandlerGet` is listed with `object_type` `PROGRAM` alone; a
+--allow-actions=HandlerRead.PROGRAM`, `HandlerRead` is listed with `object_type` `PROGRAM` alone; a
 call naming another value is refused, nothing sent. `HandlerGetData.sql` alone leaves the SQL
 mode, with `sql_query` required. A tool with two dispatching arguments needs a value of each:
 `HandlerWrite.lock` alone lists no `HandlerWrite` `lock`; `HandlerWrite.lock.CLASS,HandlerWrite.lock` lists it for
@@ -202,11 +202,9 @@ The rules:
   allowlist nor the script-only list is then closed for the model and for scripts. Script-only
   opens a tool for scripts.
 - **A script-only `Tool.value` entry narrows the model's tool and leaves the script's whole.**
-  With `script-only-actions: [HandlerGet.CLASS]`, the model's `HandlerGet` lists no `CLASS`, and a
-  script's `HandlerGet` takes it.
-- Script-only opens only what it names. It does not re-open a route a deny closed: under
-  `deny-actions: [HandlerGet]` and `script-only-actions: [HandlerGet]`, scripts get `HandlerGet`
-  and not `HandlerGetPartial`; name `HandlerGetPartial` too to open it.
+  With `script-only-actions: [HandlerRead.CLASS]`, the model's `HandlerRead` lists no `CLASS`, and a
+  script's `HandlerRead` takes it.
+- Script-only opens only what it names. It does not re-open a route a deny closed.
 - A tool no script may call (the session, debugger batch and background-run
   tools) is closed for everyone by a script-only entry: the model does not see it, and a script's
   call is refused as before. An exact allow of it opens it to the model alone. The start line
@@ -432,8 +430,8 @@ does not see it and cannot call it. No call checks a deny list.
   same way; a script's view is not listed and keeps it. Most values of a narrowed tool have
   words: a keyword, a part of the semantic sentence, or both (`HandlerAbapGit.modified_objects`
   has the keyword `modified objects` and "the modified objects"; `HandlerDebug`'s memory
-  and data preview actions have their own phrases). `HandlerGetPartial` has no search text per
-  object type, so narrowing its types changes none. A keyword that names no single value stays
+  and data preview actions have their own phrases). `HandlerRead`'s `outline` and `elements` have no search text per
+  object type, so narrowing their types changes none. A keyword that names no single value stays
   while any value of the tool is offered; a tool narrowed to one value keeps the words the values
   share, and its sentence keeps only that value's items beside the wording all values share
   (`HandlerDebug.set_stack_position` alone: "select a stack frame", no stepping;
@@ -442,17 +440,17 @@ does not see it and cannot call it. No call checks a deny list.
   with "Change one method, form, module or a few lines of".
 - **An ADT code is a value of its own.** Denying a name leaves its code; `HandlerWrite.activate.CLAS/OC`
   closes the code. While any code of the tool is denied, its code arguments (`objects[].type`
-  and `object_adt_type` on HandlerWrite activate, `object_adt_type` on HandlerGet) take codes as
+  and `object_adt_type` on HandlerWrite activate, `object_adt_type` on HandlerRead) take codes as
   written in upper case only; without a denied code they take every spelling as before.
 - A compact tool stays while any value of any form is left: HandlerWrite activate is removed only
-  when every name and every code is denied; HandlerGet and HandlerGetData only by their tool
-  entry. A tool with every name denied but codes left (HandlerWrite activate, HandlerGet's address
-  parts) loses `object_type`; a variant with nothing left drops out of the tool's
+  when every name and every code is denied; HandlerRead and HandlerGetData only by their tool
+  entry. A tool with every name denied but codes left (HandlerWrite activate, HandlerRead's
+  `object_structure`) loses `object_type`; a variant with nothing left drops out of the tool's
   `available_in`.
-- **HandlerGetPartial is narrowed by object type.** `HandlerGetPartial.CLASS`
-  removes class outlines and class source parts from the tool. Existing
-  `HandlerGet` denials carry over: `HandlerGet` removes the new tool and
-  `HandlerGet.CLASS` or `HandlerGet.CLAS/OC` removes its class reads.
+- **HandlerRead is narrowed by object type and part.** `HandlerRead.CLASS` removes every class
+  read; `HandlerRead.CLASS.outline` or `HandlerRead.CLASS.elements` one part of it. A denied ADT
+  code of a type with source parts (`HandlerRead.CLAS/OC`) removes that type's `outline` and
+  `elements` and its `object_structure` by that code; its whole source stays.
 - **A partial update is HandlerWrite's `update`, narrowed by object type.**
   `HandlerWrite.update.CLASS` closes the update of classes, whole or by `part: "edits"`;
   `HandlerWrite.update` closes every update. Each object is written there under its own type
@@ -501,7 +499,7 @@ does not see it and cannot call it. No call checks a deny list.
   write (`UpdateClass` with `activate: true`).
 - An entry that names nothing among the core or the compact tools stops the start ([A mistake in an action list](#a-mistake-in-an-action-list)).
   One that only this launch does not serve is named in the start line.
-- **Repository and version reads.** Use `HandlerSearch.structures` to select a repository action. Use `HandlerVersionHistory.source` to select an action across kinds or `HandlerVersionHistory.enhancement` to select a kind across its supported actions. The listed arguments follow the available actions and kinds. Source and diff take content addresses from the selected kind’s version history.
+- **Repository and version reads.** Use `HandlerSearch.structures` to select a repository action. Use `HandlerRead.CLASS.versions` to select the version list of one type, or `HandlerRead.CLASS` for every part of it. The listed arguments follow the parts and types left. `version_source` and `version_diff` take content addresses from that type's version history.
 - **HandlerSearch is narrowed by `action`** (`HandlerSearch.where_used`, `HandlerSearch.transports`):
   a denied action leaves the `action` enum, the description, and every argument only denied
   actions take; an argument another action left takes too stays, in that action's words.
@@ -542,7 +540,7 @@ list. A call that names several is refused whole when one is outside.
   the server reads the given parent before the create, and a parent that cannot be read refuses
   the call `package_tree_unreadable`. Without a list nothing is read.
 
-- **Reads are not checked** (`GetPackage`, `GetTransport`, `HandlerGet`).
+- **Reads are not checked** (`GetPackage`, `GetTransport`, `HandlerRead`).
 - An argument not given, or blank, is not checked: the call runs, and SAP may refuse it. The
   server makes no call to SAP to find an object's package or request — but for the package-tree
   read below, and the abapGit repository list, which an abapGit call addressed by
@@ -574,13 +572,13 @@ list. A call that names several is refused whole when one is outside.
 
 Apply to the data tools (`GetTableContents`, `GetSqlQuery`, compact `HandlerGetData`'s table
 read and `sql_query`), served only with `--enable-data-tools`, and to the SAPscript text reads
-(`GetLongText`, compact `HandlerGet` with `object_type` `FORM`, `STYLE`, `STANDARD_TEXT` or
+(`GetLongText`, compact `HandlerRead` with `object_type` `FORM`, `STYLE`, `STANDARD_TEXT` or
 `LONG_TEXT`), served without the flag: they read `STXH` and `STXL`, and a list that refuses
 either refuses the read before anything is sent; and to the application-log read (`GetApplicationLog`,
-compact `HandlerGet` with `object_type` `APPLICATION_LOG`), served without the flag: it reads
+compact `HandlerRead` with `object_type` `APPLICATION_LOG`), served without the flag: it reads
 `BALHDR`, `BALDAT` unless its messages are declined (`messages` / `log_messages` false), and `T100`
 only with a language (`language` / `log_language`); and to the program-variant read
-(`GetProgramVariant`, compact `HandlerGet` with `object_type` `PROGRAM_VARIANT`), served without
+(`GetProgramVariant`, compact `HandlerRead` with `object_type` `PROGRAM_VARIANT`), served without
 the flag: it reads `VARID`, `VARI` unless its values are declined (`values` / `variant_values`
 false), and `VARIT` only with a language (`language` / `variant_language`). A list that refuses a table the call reads
 refuses the read before anything is sent; a table the call does not read is not checked. Either a list of tables whose data
@@ -887,8 +885,7 @@ profiles:
 profile: my-reads
 ```
 
-**On compact a value brings the calls that name none.** A profile that holds any value of `HandlerGet` also serves its
-parts that name no object (the result of an activation run, by `run_id`). In `objects` and `object_adt_type`
+**On compact a value brings its codes.** In `objects` and `object_adt_type`
 `HandlerWrite` `activate` takes the ADT codes of the values the profile holds (`HandlerWrite.activate.CLASS` opens `CLAS/OC`) and the
 codes the profile names itself, no others. `restrictions` still decide: an `allow-actions` list there opens only what it names.
 
@@ -924,8 +921,8 @@ profile: my-task
 profiles:
   my-task:
     allow-actions:
-      - HandlerGet.CLASS
-      - HandlerGet.PROGRAM
+      - HandlerRead.CLASS
+      - HandlerRead.PROGRAM
       - HandlerScript.run
       - HandlerScript.get
       - HandlerScript.list
@@ -952,7 +949,7 @@ every faulty profile, its key and its entries, with the faults of the `restricti
 ```
 
 - An entry that names no tool, or no value of its tool. `GetClass` in a compact binary's file is one, and so is
-  `HandlerGet` in a core one's. The 23.x name `HandlerUnlock` is one too: write `HandlerWrite.unlock`.
+  `HandlerRead` in a core one's. The 23.x name `HandlerUnlock` is one too: write `HandlerWrite.unlock`.
 - A malformed entry (`Get*`), a list that is not one, any key but `allow-actions` and `purpose`, a `purpose` that is not one
   line of text.
 - No `allow-actions`, or an empty list: a profile lists what it serves.
@@ -1004,7 +1001,7 @@ tool reads a recorded failed authorization check. On compact no tool reads the d
 content of a memory snapshot.
 
 A background run keeps the result tools where served. On compact a profile
-grants an action or object type by its value, such as `HandlerGet.PROGRAM`.
+grants an action or object type by its value, such as `HandlerRead.PROGRAM`.
 
 | Profile | Scope | core | compact | with `--set ro` |
 |---|---|---|---|---|
@@ -1153,7 +1150,7 @@ Handlers an embedder takes into its own hands (a registry of its own, its own pa
 exported entries' arguments) are its own. See
 [HANDLERS_MANAGEMENT.md](HANDLERS_MANAGEMENT.md).
 
-## GetObjectDraft and HandlerGet `part: 'draft'`
+## GetObjectDraft and HandlerRead `part: 'draft'`
 
 Not a restriction: a read in every binary that tells whether an object holds an unactivated
 change and whose. The model calls it when it wants to know and decides what to do; SAP lets the
@@ -1175,7 +1172,7 @@ draft. Another user's lock is not visible to it.
 | METADATA_EXTENSION, SERVICE_DEFINITION | the source; `changed_at` and `age_seconds` are `null`: their ETag carries no time |
 
 An include that does not exist has no entry. Every type the draft tool reads is also in
-`HandlerGet`'s `object_type`, so `part: 'draft'` serves the same types.
+`HandlerRead`'s `object_type`, so `part: 'draft'` serves the same types.
 
 **Not offered:** a package and a message class (their ETags do not follow the version), and a
 service binding (its change is a publication, not an unactivated write).

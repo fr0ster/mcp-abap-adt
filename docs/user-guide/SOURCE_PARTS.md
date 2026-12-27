@@ -80,17 +80,17 @@ and any interface comment after it), `GetFunctionModuleBody`. A unit read takes 
 unit, so a long event block is read in pieces; a range outside it answers
 `range_outside`.
 
-On compact, `HandlerGetPartial` serves the same: `read` (`CLASS_DEFINITION`,
+On compact, `HandlerRead` part `elements` serves the same: `read` (`CLASS_DEFINITION`,
 `METHOD_DEFINITION`, `METHOD_BODY`, `MAIN_PROGRAM`, `EVENT_BODY`,
 `FORM_BODY`, `FUNCTION_MODULE_SIGNATURE`, `FUNCTION_MODULE_BODY`) with
-`name` (an event also with `occurrence` and `include`), and `list`
+`unit_name` (an event also with `occurrence` and `program_include`), and `list`
 (`METHODS`, `EVENTS`, `FORMS`), each answering what its core tool answers.
 With `read`, `start_line` and `end_line` are include lines; with `targets`
 they count from the element.
 
 ### What a part read answers: `detail`
 
-`GetSourcePart`, the unit reads and compact `HandlerGetPartial` (`targets`,
+`GetSourcePart`, the unit reads and compact `HandlerRead` `elements` (`targets`,
 `read`) take `detail`. At `terse`, the default, a part is one head line, then
 its lines as SAP holds them (LF line ends), each after its number in the
 include:
@@ -117,18 +117,19 @@ diff for `UpdateSourcePart` is written without them. The number is the one
 `start_line` and `end_line` of a unit read take, and the one the ADT editor
 shows in that include. `GetProgramMain` numbers a range, and answers the whole
 source bare. So does every read of an object's source (`GetInclude`,
-`GetProgram`, `GetClass`, …, compact `HandlerGet`): with `start_line` or
+`GetProgram`, `GetClass`, …, compact `HandlerRead`): with `start_line` or
 `end_line` the lines in `source` are numbered, the whole source is bare.
 `full` answers the JSON answer (address, `etag`, `line_count`, version,
 object) with its typed record, which scripts read.
 
 ## Compact tools
 
-Use `HandlerGet` for the whole source or its size. Use `HandlerGetPartial`
-to browse the structure and read selected code with the same `object_type`
-and `object_name` in both steps.
+Use `HandlerRead` for the whole source or its size (parts `source` and
+`size`). Use its part `outline` to browse the structure and its part
+`elements` to read selected code, with the same `object_type` and
+`object_name` in both steps.
 
-- With no targets, filters or page size, the tool returns the outline's
+- With no filters or page size, part `outline` returns the outline's
   `kinds` view with counts by element type and include.
 - A filter (`element_types`, `element_name` or `parent`) or a `limit`
   selects the `index` view by default. The index lists element names and
@@ -140,32 +141,32 @@ and `object_name` in both steps.
   To page, set `limit` and pass the returned `next_offset` as `offset`
   with the same filters. Supply a limit on each page and omit the offset
   for the first page.
-- Request `view: "parts"` for the same outline and element interfaces as
-  Core's `GetObjectOutline`, with `source_of` for the sources beside them. Pass `targets` to retrieve code with the
+- Request `outline_view: "parts"` for the same outline and element interfaces as
+  Core's `GetObjectOutline`, with `source_of` for the sources beside them. Pass `targets` with part `elements` to retrieve code with the
   same result as Core's `GetSourcePart`. A target accepts an address or
   ref, and a single target can take a line range.
 
 Classes, interfaces, programs, includes and function groups support both
 structure and target reads. For a function module, browse the function
-group for the outline, or pass a `FUNCTION_MODULE` and its
-`function_group_name` with targets.
+group for the outline, or pass a `FUNCTION_MODULE` and its function group
+in `parent_name` with part `elements`.
 
 ```jsonc
 // Get the structure summary of a class.
-HandlerGetPartial { "object_type": "CLASS", "object_name": "ZCL_REPORT" }
+HandlerRead { "object_type": "CLASS", "object_name": "ZCL_REPORT", "part": "outline" }
 // Browse the first 20 matching elements.
-HandlerGetPartial { "object_type": "CLASS", "object_name": "ZCL_REPORT",
-                    "element_name": "*FILTER*", "limit": 20 }
+HandlerRead { "object_type": "CLASS", "object_name": "ZCL_REPORT", "part": "outline",
+              "element_name": "*FILTER*", "limit": 20 }
 // Read a method's implementation by its short address from the index.
-HandlerGetPartial { "object_type": "CLASS", "object_name": "ZCL_REPORT",
-                    "targets": [{ "address": { "type": "CLAS/OM", "name": "RUN" } }] }
+HandlerRead { "object_type": "CLASS", "object_name": "ZCL_REPORT", "part": "elements",
+              "targets": [{ "address": { "type": "CLAS/OM", "name": "RUN" } }] }
 // Or by the ref the index gave an element whose type and name are not unique.
-HandlerGetPartial { "object_type": "CLASS", "object_name": "ZCL_REPORT",
-                    "targets": [{ "ref": "…" }] }
+HandlerRead { "object_type": "CLASS", "object_name": "ZCL_REPORT", "part": "elements",
+              "targets": [{ "ref": "…" }] }
 ```
 
-`HandlerGet` reads no outline and no source part: since 26.0.0 these reads
-are `HandlerGetPartial`'s alone (see `docs/MIGRATION-26.0.md`).
+Before 26.6.0 these reads were `HandlerGetPartial`'s (see
+`docs/MIGRATION-26.6.md`).
 
 ## An example
 
@@ -316,7 +317,7 @@ text the answer's `source_hash` is of. So a change that only adds a final line
 end or trailing blanks is written, and SAP does not keep it.
 
 A read answers that text with LF line ends (the source reads, `GetSourcePart`,
-`HandlerGetPartial`, the version source): inside a JSON answer each CRLF is
+`HandlerRead` `elements`, the version source): inside a JSON answer each CRLF is
 escaped into four characters, about 5 % more text for no information. The line
 numbers and the `source_hash` are those of SAP's text, so a diff of the LF text
 applies as before. An outline's interface texts (`view: "parts"`) are answered
@@ -436,7 +437,7 @@ in `UpdateSourcePart`, the includes that tool writes
 
 ## Batch mode
 
-`GetSourcePart`, `HandlerGetPartial`, the outline's views, `UpdateSourcePart`
+`GetSourcePart`, `HandlerRead` `outline` and `elements`, the outline's views, `UpdateSourcePart`
 and `HandlerWrite` `update` with `part: "edits"` need one answer before the next request, so they
 run outside batch mode. A source read with `part: "size"` is recordable as its
 whole read is.

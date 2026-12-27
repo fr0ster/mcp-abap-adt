@@ -31,7 +31,7 @@ kind is open at a time. See
 2. **Recording.** From now on, a call of a tool none of whose requests depends on another's
    answer is recorded and answers nothing (an empty content). Every recorded call is numbered,
    in the order made, from 1 — one number per call, covering every request it put into the
-   batch (`HandlerGet` `part: 'draft'` sends each part's three version reads together, under its
+   batch (`HandlerRead` `part: 'draft'` sends each part's three version reads together, under its
    one number).
    A call refused, or one whose handler refused its arguments before sending anything, takes no
    number: a call no entry of the table below admits is refused `batch_not_recordable`, and a
@@ -163,8 +163,8 @@ A tool that builds a request from an earlier answer cannot be recorded — a hig
 writes it back patched, a `404` fallback, a poll. Run such work as phases, each its own batch,
 with the single-step tools:
 
-1. create — `HandlerCreate` (compact);
-2. lock — `HandlerLock`; read the lock handles with `HandlerBatch` `answers` (over Streamable HTTP the
+1. create — `HandlerWrite` `create` (compact);
+2. lock — `HandlerWrite` `lock`; read the lock handles with `HandlerBatch` `answers` (over Streamable HTTP the
    lock is the instance's held state: every later phase sends that instance's `state_handle`).
    The instance holds a lock once its number is read, and only while the SAP session the
    envelope went out on is still the instance's: a lock read after that session ended answers
@@ -180,16 +180,16 @@ with the single-step tools:
    pooled instance stays held for a lock that no longer exists, until the instance ends and its
    session's logoff releases every lock. Read every lock number and every unlock number before the
    next phase's `HandlerBatch` `end`;
-3. write — `HandlerUpdate` with `lock_handle` (for PACKAGE, DOMAIN, DATA_ELEMENT and
-   FUNCTION_GROUP the whole metadata document in `source_code`, read beforehand with `HandlerGet`
+3. write — `HandlerWrite` `update` with `lock_handle` (for PACKAGE, DOMAIN, DATA_ELEMENT and
+   FUNCTION_GROUP the whole metadata document in `source_code`, read beforehand with `HandlerRead`
    part `metadata`);
-4. unlock — `HandlerLock` `action: unlock`;
-5. read back, check — `HandlerGet` (one part per call: `source`, `metadata`), `HandlerTest`
+4. unlock — `HandlerWrite` `action: unlock`;
+5. read back, check — `HandlerRead` (one part per call: `source`, `metadata`), `HandlerTest`
    `action: syntax`.
-6. activate — `HandlerActivate`: one object of a type the per-object activation maps answers its
+6. activate — `HandlerWrite` `activate`: one object of a type the per-object activation maps answers its
    verdict; a list (`objects[]`), an `object_adt_type`, PACKAGE, SERVICE_DEFINITION and
    SERVICE_BINDING start an activation run and answer `{ run_id }`;
-7. the run's state — `HandlerGet` `part: activation_status` with that `run_id` (`running` while
+7. the run's state — `HandlerWrite` `action: activation_status` with that `run_id` (`running` while
    the run goes on; `finished`, `error` or `failed` once it ended): with `with_long_polling: true`
    one read that SAP holds until the run ends and that answers its final status, without it a read
    answered at once, as often as you choose; then `part: activation_results` for the messages it
@@ -207,7 +207,7 @@ phases, each its own batch:
    this runner);
 2. the run's status, as often as you choose — `HandlerTest` `action: unit_status` (a CDS unit
    test: `cds_status`) with that `run_id`, until it says `FINISHED`;
-3. the result — `HandlerTest` `action: unit_result` (`cds_result`, or `HandlerGet` with
+3. the result — `HandlerTest` `action: unit_result` (`cds_result`, or `HandlerRead` with
    `object_type: UNIT_TEST` / `CDS_UNIT_TEST`) with the `run_id`.
 
 Profiling a run is three phases, each its own batch:
@@ -219,13 +219,13 @@ Profiling a run is three phases, each its own batch:
 
 Deleting is two phases, each its own batch:
 
-1. deletion check — `HandlerDeletionCheck` per object; read each verdict with `HandlerBatch` `answers`;
-2. delete — `HandlerDelete` for the objects whose check permitted it: the deletion request alone,
+1. deletion check — `HandlerWrite` `delete_check` per object; read each verdict with `HandlerBatch` `answers`;
+2. delete — `HandlerWrite` `delete` for the objects whose check permitted it: the deletion request alone,
    with no lock held on the object (a held lock is what makes ADT refuse a deletion).
 
 A class include (`LOCAL_TEST_CLASS`, `LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS`) and a
 class's unit tests (`UNIT_TEST`) are removed by writing them empty under the class lock: lock
-(`HandlerLock` `object_type: CLASS`), delete (`HandlerDelete` with that `lock_handle`), unlock,
+(`HandlerWrite` `lock` with `object_type: CLASS`), delete (`HandlerWrite` `delete` with that `lock_handle`), unlock,
 activate — each phase its own batch, as a write.
 
 A message class and one message of it are exceptions to what follows: in compact, as in the full
@@ -233,42 +233,42 @@ set, the class's update and delete and the message's create, update and delete a
 requests, each built from the answer before it, so they are refused in batch mode. Both reads and
 the create of a message class are one request each and are recorded.
 
-Compact `HandlerCreate` is one request for every other type, in batch mode and outside it alike: the
+Compact `HandlerWrite` `create` is one request for every other type, in batch mode and outside it alike: the
 create request of the type's create alone — no validation, lock, write, check or activation, no
 service-group read for a service binding, no read-back after a function group's `400`; the object
 is created inactive with what the create carries. Its schema lists only what a create sends —
 `activate`, `fields`, `source_code`, `fixed_values`, `test_class_source`, a class's `abstract`, a
 behavior definition's `root_entity`, a behavior implementation's `behavior_definition` are gone
-from it: the content goes in through the write phase, the activation through `HandlerActivate`.
+from it: the content goes in through the write phase, the activation through `HandlerWrite` `activate`.
 `UNIT_TEST` and `CDS_UNIT_TEST` are refused before anything is
 sent: their create is a chain (the test classes' lock, write, unlock and activation; a CDS unit
-test also checks the view and creates the class first) — "HandlerCreate does not create <type>:
+test also checks the view and creates the class first) — "HandlerWrite does not create <type>:
 its create is a chain of requests, not one — use CreateUnitTest / CreateCdsUnitTest of the full
 set". A `PACKAGE` is recorded over HTTP only: over RFC a package is created in an ABAP session of
 its own, outside the batch.
 
-Compact `HandlerUpdate` is one request for every other type, in batch mode and outside it alike: the
+Compact `HandlerWrite` `update` is one request for every other type, in batch mode and outside it alike: the
 write of the type under the `lock_handle` the caller passes (required) — the `PUT` of the source,
-of the class include (`LOCAL_*`, `UNIT_TEST`, `CDS_UNIT_TEST`, `BEHAVIOR_IMPLEMENTATION`) or of
+of the class include (`CLASS` with `include`, `CDS_UNIT_TEST`, `BEHAVIOR_IMPLEMENTATION`) or of
 the metadata document, and for `SERVICE_BINDING` its publication request. For PACKAGE, DOMAIN,
 DATA_ELEMENT, FUNCTION_GROUP and TABLE_TYPE, and for INCLUDE with `part: 'metadata'`, `source_code`
 is the whole metadata document, sent byte for byte:
 nothing is read before the write or after it. Locking, unlocking and activating are their own
-calls (`HandlerLock`, `HandlerLock` `action: unlock`, `HandlerActivate`); for `LOCAL_*`, `UNIT_TEST` and
-`CDS_UNIT_TEST` the lock is the class's — `HandlerLock` with `object_type: CLASS`. A `PACKAGE` update is recorded over HTTP
+calls (`HandlerWrite` `lock`, `unlock`, `activate`); for a class include and
+`CDS_UNIT_TEST` the lock is the class's — `HandlerWrite` `lock` with `object_type: CLASS`. A `PACKAGE` update is recorded over HTTP
 only: over RFC the package lock is held in an ABAP session of its own, outside the batch.
 
-Compact `HandlerDelete` is one request for every other type, in batch mode and outside it alike: the
+Compact `HandlerWrite` `delete` is one request for every other type, in batch mode and outside it alike: the
 deletion request alone, as adt-clients' `delete()` sends it — no lock, no deletion check; SAP's
-answer is the result, as it came. `HandlerDeletionCheck` sends the one deletion check
+answer is the result, as it came. `HandlerWrite` `delete_check` sends the one deletion check
 (`POST /sap/bc/adt/deletion/check`) and answers SAP's verdict as it came: `deletable: true` with
 SAP's message when it carries one (a permitted check whose message says the object does not exist
 included), or SAP's refusal in its words.
-For `LOCAL_*` and `UNIT_TEST` (a `DELETE` on an include answers `405`), `HandlerDelete` is one
+For a class include (`CLASS` with `include`; a `DELETE` on an include answers `405`), `HandlerWrite` `delete` is one
 `PUT` of empty content under the `lock_handle` given — the class's lock; no lock, unlock or
 activation of its own. `CDS_UNIT_TEST` deletes its test class.
 
-Compact `HandlerGet` is one request per part, in batch mode and outside it alike: `part: source`
+Compact `HandlerRead` is one request per part, in batch mode and outside it alike: `part: source`
 the source alone, `part: metadata` the metadata document alone, each answered
 `{ part: 'source', source }` or `{ part: 'metadata', metadata }` beside the object's name. PACKAGE,
 DOMAIN, DATA_ELEMENT and TABLE_TYPE have a metadata document and no source: an
@@ -279,15 +279,15 @@ is read at the group its arguments name — `function_module_name` as `GROUP|MOD
 first). `node_structure` of a package (`DEVC/K`) is one request: SAP answers an
 empty package and a package that does not exist with the same blank body, and that answer is the
 empty listing with `blank` stating both readings — `part: metadata` of the package tells them
-apart. `urls` (up to five requests, each built from an earlier answer) and `contents` (the package
-walk) are refused in batch mode (`batch_not_recordable`).
+apart. `urls` (up to five requests, each built from an earlier answer) is refused in batch mode
+(`batch_not_recordable`).
 
-Compact `HandlerActivate` is one request, in batch mode and outside it alike. One object of
+Compact `HandlerWrite` `activate` is one request, in batch mode and outside it alike. One object of
 CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, DOMAIN, DATA_ELEMENT,
 BEHAVIOR_DEFINITION or METADATA_EXTENSION (by `object_type` or its ADT code) is the per-object
 `POST /sap/bc/adt/activation`, answering the verdict. Every other call is the one
 `POST /sap/bc/adt/activation/runs`, answering `{ run_id }`: the run was accepted and has no verdict
-yet (an answer without a run id is a failure with `step: start activation run`). `HandlerGet` reads it by that id, one request per part: `activation_status`
+yet (an answer without a run id is a failure with `step: start activation run`). `HandlerWrite` reads it by that id, one request per action: `activation_status`
 (`GET /sap/bc/adt/activation/runs/{run_id}`, answered `{ run_id, part, status, document }`) and
 `activation_results` (`GET /sap/bc/adt/activation/results/{run_id}`, answered
 `{ run_id, part, messages, document }`), each with SAP's document as it came. `activation_status`
@@ -308,7 +308,7 @@ own batch: `HandlerFeed` `list` with `to` set to the previous answer's `next_to`
 carries no `next_to`. The next link's page starts at the boundary second, inclusive: entries of that
 second may repeat; match them by `dump_id`.
 
-Compact `HandlerTest` `action: unit_result` / `cds_result` and `HandlerGet` with `object_type:
+Compact `HandlerTest` `action: unit_result` / `cds_result` and `HandlerRead` with `object_type:
 UNIT_TEST` / `CDS_UNIT_TEST` are one request each, in batch mode and outside it alike: the
 `GET /sap/bc/adt/abapunit/results/{run_id}` alone, answered `{ success, run_id, run_result }` with
 the result document SAP answered, parsed. The run's status is its own call
@@ -335,18 +335,18 @@ Measured 2026-10-19 (`src/__tests__/integration/batch/communicationBatch.test.ts
 client, with three objects — a class, an interface and a domain — in a package with a transport
 request. Each phase was one `HandlerBatch` begin, the calls, end, then the answers by number:
 
-1. reads — `HandlerGet` part `metadata` of each object, each answering `404` (the names are free);
-2. create — `HandlerCreate` × 3;
-3. reads — `HandlerGet` part `metadata` of the domain, the document its write sends back whole;
-4. lock — `HandlerLock` × 3, the lock handles read from the answers;
-5. write — `HandlerUpdate` × 3 under those handles: the class's and the interface's sources, the
+1. reads — `HandlerRead` part `metadata` of each object, each answering `404` (the names are free);
+2. create — `HandlerWrite` `create` × 3;
+3. reads — `HandlerRead` part `metadata` of the domain, the document its write sends back whole;
+4. lock — `HandlerWrite` `lock` × 3, the lock handles read from the answers;
+5. write — `HandlerWrite` `update` × 3 under those handles: the class's and the interface's sources, the
    domain's whole document in `source_code`;
-6. unlock — `HandlerLock` `action: unlock` × 3;
-7. activate — `HandlerActivate` × 3, one object each, each answering `activated: true`;
-8. reads — `HandlerGet` × 3: the sources and the document as written;
-9. deletion check — `HandlerDeletionCheck` × 3, each answering `deletable: true`;
-10. delete — `HandlerDelete` × 3;
-11. reads — `HandlerGet` part `metadata` of each object, each answering `404`.
+6. unlock — `HandlerWrite` `action: unlock` × 3;
+7. activate — `HandlerWrite` `activate` × 3, one object each, each answering `activated: true`;
+8. reads — `HandlerRead` × 3: the sources and the document as written;
+9. deletion check — `HandlerWrite` `delete_check` × 3, each answering `deletable: true`;
+10. delete — `HandlerWrite` `delete` × 3;
+11. reads — `HandlerRead` part `metadata` of each object, each answering `404`.
 
 | Destination | Result | Runs |
 |---|---|---|
@@ -393,7 +393,7 @@ Within those rules, the tools below send a phase of one read — and, in some, t
 object — as single requests rather than as an envelope of one part. That is an implementation
 choice, not a rule: an envelope of one part would be as correct.
 
-- **Function module group checks.** A group activation (`ActivateObjects`, `HandlerActivate` with
+- **Function module group checks.** A group activation (`ActivateObjects`, `HandlerWrite` `activate` with
   `objects`) and `GetWhereUsed` with several `GROUP|FM` targets check, before anything else, that
   each function module is in the group its reference names, from the module's metadata. Two or
   more modules have their metadata reads in one envelope; the answer is the one read one after
@@ -533,7 +533,7 @@ measured on a system.
 The tools that read several independent things inside one call (the package walks,
 `GetObjectInfo`, `SearchSource`, `GetStructuresList`, `GetEnhancements`,
 `DescribeByList`, `GetWhereUsed`, `RuntimeListFeeds`, and the function module group checks of a
-group activation — `ActivateObjects`, `HandlerActivate` with `objects`)
+group activation — `ActivateObjects`, `HandlerWrite` `activate` with `objects`)
 send them in envelopes to `/sap/bc/adt/communication/batch`.
 Whether a destination has that endpoint is learned only from the outer status of its first
 envelope: `2xx` means served, for good; `404` means not served, and from then on that
@@ -671,7 +671,7 @@ whose `HandlerBatch` `end` failed answers that error alone, with no raw part.
 
 A call refused by the access restrictions ([Access restrictions](ACCESS_RESTRICTIONS.md)) is
 refused when it is recorded, before anything else: it takes no number. A package-tree read the
-check makes is sent on the instance's connection at once, not recorded. `HandlerGet`
+check makes is sent on the instance's connection at once, not recorded. `HandlerRead`
 `part: 'draft'` is recorded: each part's three version reads go into the envelope,
 and a `$batch` part keeps its `ETag` (measured).
 

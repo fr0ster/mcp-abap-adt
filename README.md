@@ -19,11 +19,11 @@ compact tool set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. Wha
 - **Read any repository object**: source and metadata of classes, interfaces, programs, includes, function groups and modules, DDIC, CDS, RAP behavior, service definitions and bindings, message classes, enhancements, type groups (**new in 25.0.0**) — [Read-only tools](docs/user-guide/AVAILABLE_TOOLS_READONLY.md).
 - **Compact repository reads and version history**: browse repository trees and DDIC types, or list, read and compare historical versions, including enhancement versions. See [Compact repository reads](docs/user-guide/COMPACT_REPOSITORY_READS.md).
 - **Structure and outline**: an object's components with the source lines each occupies, package trees and contents, includes and main programs (onprem and cloud) — `GetObjectOutline`, `GetObjectStructure`, `GetPackageTree`.
-- **Source code in parts** (**new in 25.0.0**): an object's size without its text (`part: "size"`), its outline by element kind or element with each piece's interface (`GetObjectOutline` `view`), and one element at a time (`GetSourcePart`). Compact reads them with `HandlerGetPartial` (**new in 26.0.0**): the structure, browsed, and selected code — [Source Parts](docs/user-guide/SOURCE_PARTS.md).
+- **Source code in parts** (**new in 25.0.0**): an object's size without its text (`part: "size"`), its outline by element kind or element with each piece's interface (`GetObjectOutline` `view`), and one element at a time (`GetSourcePart`). Compact reads them with `HandlerRead` parts `outline` and `elements` (`HandlerGetPartial` before 26.6.0): the structure, browsed, and selected code — [Source Parts](docs/user-guide/SOURCE_PARTS.md).
 - **ABAP keyword documentation** (**new in 25.0.0**): the connected system's own documentation, a page for a word or a topic a link names — `GetAbapKeywordDocumentation`, compact `HandlerSearch` `keyword_documentation`.
 - **Versions and diffs**: list an object's versions, read an old version, compare two — [Common tools](docs/user-guide/AVAILABLE_TOOLS.md#high-level-common).
 - **Enhancement analysis**: Compact reads active bindings, named implementation source and BAdI spot metadata. See [Enhancements in Compact](docs/user-guide/HANDLERS_MANAGEMENT.md#enhancements-in-compact).
-- **Draft detection**: see whether an object holds an unactivated change, and whose — `GetObjectDraft` (compact `HandlerGet` `part: 'draft'`), [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md#getobjectdraft-and-handlerget-part-draft).
+- **Draft detection**: see whether an object holds an unactivated change, and whose — `GetObjectDraft` (compact `HandlerRead` `part: 'draft'`), [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md#getobjectdraft-and-handlerread-part-draft).
 
 **Develop and change**
 - **Full CRUD**: create, read, update, delete, check and activate classes (with their local includes), interfaces, programs and includes (onprem), function groups and modules, packages, domains, data elements, tables, structures, table types, CDS views, RAP behavior definitions and implementations, metadata extensions, service definitions and bindings, message classes, type groups (onprem, **new in 25.0.0**) — [High-level tools](docs/user-guide/AVAILABLE_TOOLS_HIGH.md), compact `HandlerWrite` `create` / `HandlerWrite` `update` / `HandlerWrite` `delete`. Message classes and single messages in compact: [Message classes in compact](docs/user-guide/HANDLERS_MANAGEMENT.md#message-classes-in-compact).
@@ -434,7 +434,7 @@ create or update, a fallback after a `404`, a poll. Run such work as phases, eac
 with the single-step tools: create (compact `HandlerWrite` `create`, one request), lock (`HandlerWrite` `lock`;
 the handles read with `HandlerBatch` `action: 'answers'`), write (`HandlerWrite` `update` with `lock_handle`, one request;
 the whole metadata document in `source_code` for PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP and TABLE_TYPE, and for INCLUDE with `part: 'metadata'`), unlock
-(`HandlerWrite` `action: unlock`), read back (`HandlerRead`, one request per part: `source` or `metadata`), activate (`HandlerWrite` `activate`, one request; a list, an `object_adt_type` and the types the per-object activation leaves to a run answer `{ run_id }`), and the run's state (`HandlerRead` `part: activation_status`, then `activation_results`, by `run_id`; with `with_long_polling: true` the status read is one request SAP holds until the run ends, without it a read answered at once, as often as you choose); a unit-test run is one request with the synchronous runner (`HandlerUnitTestRun` with `runner: 'sync'`, answering the finished result) or, with the asynchronous runner (`runner: 'async'`, the default), its start (`HandlerUnitTestRun`, answering `run_id`; by `tests`, or by a run `target` — an object of any run type or a package — which takes this runner), its status (`HandlerUnitTestStatus`, as often as you choose, until `FINISHED`) and its result (`HandlerUnitTestResult`, one request); a profiled run is its schedule (`HandlerProfileSchedule`, answering `profiler_id`), the run under it (`HandlerProfileRun` with that `profiler_id`) and its trace (`HandlerProfileList`, as often as you choose, then `HandlerProfileView`); a deletion is a deletion check (`HandlerWrite` `delete_check`, one request) and then
+(`HandlerWrite` `action: unlock`), read back (`HandlerRead`, one request per part: `source` or `metadata`), activate (`HandlerWrite` `activate`, one request; a list, an `object_adt_type` and the types the per-object activation leaves to a run answer `{ run_id }`), and the run's state (`HandlerWrite` `activation_status`, then `activation_results`, by `run_id`; with `with_long_polling: true` the status read is one request SAP holds until the run ends, without it a read answered at once, as often as you choose); a unit-test run is one request with the synchronous runner (`HandlerTest` `unit_run` with `runner: 'sync'`, answering the finished result) or, with the asynchronous runner (`runner: 'async'`, the default), its start (`HandlerTest` `unit_run`, answering `run_id`; by `tests`, or by a run `target` — an object of any run type or a package — which takes this runner), its status (`HandlerTest` `unit_status`, as often as you choose, until `FINISHED`) and its result (`HandlerTest` `unit_result`, one request); a profiled run is its schedule (`HandlerProfile` `schedule`, answering `profiler_id`), the run under it (`HandlerProfile` `run` with that `profiler_id`) and its trace (`HandlerProfile` `list`, as often as you choose, then `view`); a deletion is a deletion check (`HandlerWrite` `delete_check`, one request) and then
 the delete (`HandlerWrite` `delete`, the deletion request alone). A message class's update and delete and a message's create, update and delete are chains and run outside batch mode. A batch holds one kind of request — LOCK, UNLOCK or stateless, as its first
 recorded call decides — so each batch end sends one envelope; a call of another kind is refused
 `batch_other_kind`: record it in the next batch. A transport create (`HandlerTransport`
@@ -461,7 +461,7 @@ At the limit it stops starting targets and finishes those already in flight. Ove
 always one. 24.2.2 and earlier kept 8.
 
 A model that reads a large object in parts (`GetSourcePart`, `GetObjectOutline`, compact
-`HandlerGetPartial`) reads the same includes again and again. The read buffer keeps what those
+`HandlerRead` parts `outline` and `elements`) reads the same includes again and again. The read buffer keeps what those
 reads fetched — every source on the `ETag` SAP answered with it, a class's source and outline
 on its metadata's `ETag` — and the next read asks SAP with `If-None-Match`: a text SAP answers
 `304 Not Modified` for comes from what was kept; a `200` is answered as SAP gave it and, with an
@@ -532,8 +532,7 @@ On a compact binary the same prompt answers:
 
 ```
 Get the CLASS "ZCL_DEMO".
-1. Call HandlerGet with object_type: "CLASS", class_name: "ZCL_DEMO", background: false.
-CLASS takes CLASS(class_name*); * marks a required argument.
+1. Call HandlerRead with object_type: "CLASS", object_name: "ZCL_DEMO", background: false.
 ```
 
 A value of several words does not fit a slash command, whose arguments Claude Code splits on
@@ -551,7 +550,7 @@ whitespace; a client that asks for the arguments in a form, or a `prompts/get`, 
 }
 ```
 
-answers a four-step instruction: read with `HandlerGet`, lock with `HandlerWrite` `lock`, write with
+answers a four-step instruction: read with `HandlerRead`, lock with `HandlerWrite` `lock`, write with
 `HandlerWrite` `update` (`lock_handle` from the lock), unlock with `HandlerWrite` `action: unlock`. A value the user did
 not give is listed in the instruction as still to fill.
 
@@ -594,7 +593,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 - **🏗️ Domains and data elements**: `GetDomain`, `CreateDomain`, `UpdateDomain`, `DeleteDomain`, `CheckDomain`, `ActivateDomain`; `GetDataElement`, `CreateDataElement`, `UpdateDataElement`, `DeleteDataElement`, `CheckDataElement`, `ActivateDataElement`
 - **🗄️ Tables and structures**: `GetTable`, `CreateTable`, `UpdateTable`, `DeleteTable`, `CheckTable`, `ActivateTable`; `GetStructure`, `GetStructuresList`, `CreateStructure`, `UpdateStructure`, `DeleteStructure`, `CheckStructure`, `ActivateStructure`
 - **🧾 Table types**: `GetTableType`, `CreateTableType`, `UpdateTableType`, `DeleteTableType`, `CheckTableType`, `ActivateTableType` — the create and the update take the definition (row type, access, key) and answer the definition SAP stored
-- **📋 Field lists**: `GetDdicFields` (compact `HandlerGet` part `fields`) — every field of a table, structure or database view in one call, the fields of its includes and append structures resolved
+- **📋 Field lists**: `GetDdicFields` (compact `HandlerRead` part `fields`) — every field of a table, structure or database view in one call, the fields of its includes and append structures resolved
 - **⚙️ Table technical settings**: `GetTableSettings`, `UpdateTableSettings` — the settings given are written, the rest kept as stored; the update activates the table when asked
 - **🔤 Text elements**: `GetTextElements` reads program and function group text symbols, selection texts and headings, and class text symbols, on premise and in ABAP Cloud. `UpdateTextElements` writes each supplied part as a complete list. Program text writes are available on premise. Function group and class text writes are available on both system types.
 - **👁️ CDS data definitions**: `GetDdl`, `CreateDdl`, `UpdateDdl`, `DeleteDdl`, `CheckDdl`, `ActivateDdl`
@@ -994,23 +993,23 @@ Package, request and table restrictions are formal checks of a call's
 arguments; SAP's authorization remains the boundary. The server names what it read in one start
 line (`[MCP] Access restrictions: …`). See
 [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md), which also describes
-`GetObjectDraft` (compact: `HandlerGet` `part: 'draft'`): whether an object holds an
+`GetObjectDraft` (compact: `HandlerRead` `part: 'draft'`): whether an object holds an
 unactivated change, and whose.
 
 #### The data tools: off unless enabled
 
 `GetSqlQuery` (a freestyle ABAP SQL `SELECT`) and `GetTableContents` (the rows of a table or CDS
 view), and their compact form `HandlerGetData`, read business data through ADT's data preview.
-`GetLongText` (compact: `HandlerGet` with `object_type` `FORM`, `STYLE`, `STANDARD_TEXT` or
+`GetLongText` (compact: `HandlerRead` with `object_type` `FORM`, `STYLE`, `STANDARD_TEXT` or
 `LONG_TEXT`) reads SAPscript texts through the same preview — the headers from `STXH` and the
 lines from `STXL`, whose compressed cluster it decodes itself; a text it cannot decode is named
 first, with its key and the reason — but it is no data tool: it is listed without the flag, every
 text object included; `STXH` and `STXL` stay under `--denied-tables` / `--allowed-tables`.
-`GetApplicationLog` (compact: `HandlerGet` with `object_type` `APPLICATION_LOG`) reads application
+`GetApplicationLog` (compact: `HandlerRead` with `object_type` `APPLICATION_LOG`) reads application
 logs (SLG1) the same way — the headers from `BALHDR`, the messages from the `BALDAT` cluster it
 decodes itself, their texts from `T100`; a log it cannot decode is named first, with its number and
 the reason — and is no data tool either: `BALHDR`, `BALDAT` and `T100` stay under the table lists.
-`GetProgramVariant` (compact: `HandlerGet` with `object_type` `PROGRAM_VARIANT`) reads a program's
+`GetProgramVariant` (compact: `HandlerRead` with `object_type` `PROGRAM_VARIANT`) reads a program's
 variants the same way — the headers from `VARID`, their texts from `VARIT`, the values from the
 `VARI` cluster it decodes itself; a variant it cannot decode is named first, with the reason — and
 is no data tool either: `VARID`, `VARIT` and `VARI` stay under the table lists.

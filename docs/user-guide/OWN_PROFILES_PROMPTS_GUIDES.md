@@ -93,7 +93,7 @@ tools: compact
 allow-actions:
   - HandlerSearch.search_object
   - HandlerSearch.where_used
-  - HandlerGet.CLASS
+  - HandlerRead.CLASS
   - HandlerScript.run
   - HandlerScript.get
   - HandlerScript.list
@@ -150,7 +150,7 @@ name: class-change-rules
 description: How a change of a public class method is examined here. Read it before such a method is changed.
 ---
 1. Find the users of the class with HandlerSearch (where_used).
-2. Read the code of each with HandlerGet, and look for the parameters that change.
+2. Read the code of each with HandlerRead, and look for the parameters that change.
 3. Name the users the change breaks, the ones outside the package first.
 ```
 

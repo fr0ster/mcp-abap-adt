@@ -439,7 +439,7 @@ tag in descriptions stays as the set decides it.
 - An empty list switches off every hint the server's configuration supplies: YAML `[]`, and `none` on the
   CLI and in the environment (a blank value counts as not given). A hint a registry of your own gives its
   tools itself stays (below).
-- Patterns name tools only. A value pattern (`HandlerGet.CLASS`) is refused at startup.
+- Patterns name tools only. A value pattern (`HandlerRead.CLASS`) is refused at startup.
 - A server given a registry that registers its own tools (`handlersRegistry`, through the SDK's
   `registerTool` or `tool`) applies the list at that registration too: a tool the list names gets
   `readOnlyHint: true` beside the annotations its registry gave it. There the list only adds: a hint
@@ -1199,7 +1199,7 @@ they neither see nor release it. The compact chain on one key, at any bound, com
 ```js
 const lock = await mcp.call('HandlerWrite lock', { /* object, action: 'lock' */ });
 const handle = lock.structuredContent.answer.data.lock_handle;
-await mcp.call('HandlerGet', { /* the same object */ });
+await mcp.call('HandlerRead', { /* the same object */ });
 await mcp.call('HandlerWrite create', { /* another object */ }); // no handle: runs on the same key
 await mcp.call('HandlerWrite update', { /* the object, source */, lock_handle: handle });
 await mcp.call('HandlerWrite lock', { /* the object, action: 'unlock', lock_handle: handle */ });

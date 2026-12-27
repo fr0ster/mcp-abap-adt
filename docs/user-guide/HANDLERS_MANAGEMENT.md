@@ -89,29 +89,27 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
    - `HandlerWrite` `binding_types`, `HandlerWrite` `validate`
    - `HandlerTransport` — every transport write by `action`: `create_request`, `create_task`, `add_object`, `remove_object`, `move_objects`, `sort_and_compress`
    - `HandlerWrite` `create`
-   - `HandlerGet` — includes `part: "enhancements"` for the active enhancement bindings of a program, include, class or function group.
-   - `HandlerGetPartial` — a structure summary, filtered or paged index, and selected source elements. See [Source Parts](SOURCE_PARTS.md).
+   - `HandlerRead` — includes `part: "enhancements"` for the active enhancement bindings of a program, include, class or function group; `outline` and `elements` for a structure summary, filtered or paged index, and selected source elements (see [Source Parts](SOURCE_PARTS.md)); `versions`, `version_source` and `version_diff` for the historical versions (see [Compact repository reads](COMPACT_REPOSITORY_READS.md)).
    - `HandlerSearch` — the searches and repository reads by `action`: `search_source`, `search_object`, `where_used`, `package_tree`, `transports`, `keyword_documentation`, `browse`, `inactive_objects`, `adt_types`, `describe`, `object_list`, `structures`, `type_info`, each one full tool's call (`SearchSource`, `SearchObject`, `GetWhereUsed`, `GetPackageTree`, `ListTransports`, `GetAbapKeywordDocumentation`, `GetVirtualFoldersLow`, `GetInactiveObjects`, `GetAdtTypes`, `DescribeByList`, `GetObjectsList`, `GetStructuresList`, `GetTypeInfo`) in the compact contract's arguments. See [Compact repository reads](COMPACT_REPOSITORY_READS.md).
-   - `HandlerVersionHistory` — historical versions in the read-only tool group. See [Compact repository reads](COMPACT_REPOSITORY_READS.md).
    - `HandlerGetData` (a data tool: served only with `--enable-data-tools`)
    - `HandlerAbapGit` (the abapGit reads, branch info among them, and link, unlink, pull, push and branch switch; under `--set ro` the reads alone) — see [abapGit](../../README.md#abapgit-the-git-loop-on-a-package)
    - `HandlerWrite` `update`
    - `HandlerWrite` `update` with `part: "edits"` — a part of a class, interface, program, include, function group include or function module changed by a unified diff, under the lock `HandlerWrite` `lock` took (`FUNCTION_INCLUDE` for a function group's include). See [Source Parts](SOURCE_PARTS.md#compact-handlerupdatepartial).
    - `HandlerWrite` `delete`
    - Contract:
-     - CRUD via `HandlerGet` and `HandlerWrite` `create` / `update` / `delete` + required `object_type`
-     - `HandlerGet` also takes `part` — `source`, `metadata`,
-       `urls`, `contents`, `action_log` (a transport's), or `enhancements` ([below](#enhancements-in-compact)); without it, the object itself: its source, or its
+     - CRUD via `HandlerRead` and `HandlerWrite` `create` / `update` / `delete` + required `object_type`
+     - `HandlerRead` also takes `part` — `source`, `metadata`,
+       `urls`, `action_log` (a transport's), or `enhancements` ([below](#enhancements-in-compact)); without it, the object itself: its source, or its
        metadata for a type with no source (PACKAGE, DOMAIN, DATA_ELEMENT,
        TABLE_TYPE, ENHANCEMENT_SPOT, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE). `metadata` routes to the reader that returns the object's metadata
        document, for the object types that have one; `urls` answers the service,
        `$metadata` and browser preview URLs and exists for a service binding
-       alone; `contents` lists a package's members, one line each (`package_names`: several packages, one entry each, read together in ADT batch envelopes). A part an object type does not offer is refused by name and the
+       alone; a package's members are `HandlerSearch` `package_tree` with `flat: true`. A part an object type does not offer is refused by name and the
        refusal says which parts it does offer — never substituted with another.
-     - `HandlerGet` with `object_type: CLASS` also takes `include` — `definitions`,
+     - `HandlerRead` with `object_type: CLASS` also takes `include` — `definitions`,
        `implementations`, `macros` or `testclasses` — for `part` `source` and `size`;
        `start_line` / `end_line` count in that include
-     - Lifecycle via `HandlerWrite` `validate` / `activate` / `lock` / `unlock` / `delete_check` and `HandlerCheckRun`
+     - Lifecycle via `HandlerWrite` `validate` / `activate` / `lock` / `unlock` / `delete_check` and `HandlerTest` `syntax`
      - Runtime/tests/service-binding/transport via dedicated compact handlers
    - Source of truth for compact route coverage:
      - `src/lib/compact/compactMatrix.ts`
@@ -121,7 +119,7 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
      - `UNIT_TEST`: `run`, `status`, `result`
      - `CDS_UNIT_TEST`: `status`, `result`
      - `SERVICE_BINDING`: `list_types`, `validate`
-     - `TRANSPORT`: a request or a task created, an object added, removed or moved, a task sorted and compressed, and read through `HandlerGet` (the objects of a request or task, each with its `position`; its header, part `metadata`; its action log, part `action_log`)
+     - `TRANSPORT`: a request or a task created, an object added, removed or moved, a task sorted and compressed, and read through `HandlerRead` (the objects of a request or task, each with its `position`; its header, part `metadata`; its action log, part `action_log`)
      - `CLASS` / `PROGRAM`: profiling, `HandlerProfile` `schedule` then `run`
      - `RUNTIME_PROFILE`: `viewProfiles`, `viewProfile`
      - `RUNTIME_DUMP`: `viewDumps`, `viewDump`
@@ -312,7 +310,7 @@ Each call sends the requests of its core tool and answers as that tool does.
 
 | Tool | `MESSAGE_CLASS` | `MESSAGE_CLASS_MESSAGE` |
 | --- | --- | --- |
-| `HandlerGet` | The active class document, with every message (`GetMessageClass`). `part` may be left out: the type has `metadata` alone. | One active message: its number, text, self-explanatory and long-text flags, last changer and change time (`GetMessageClassMessage`); `detail` `full` adds the element, `raw` answers the class document. |
+| `HandlerRead` | The active class document, with every message (`GetMessageClass`). `part` may be left out: the type has `metadata` alone. | One active message: its number, text, self-explanatory and long-text flags, last changer and change time (`GetMessageClassMessage`); `detail` `full` adds the element, `raw` answers the class document. |
 | `HandlerWrite` `create` | `package_name`, optional `description` and `master_language` (`CreateMessageClass`). | `msgtext`, optional `self_explanatory` and `description`, in an existing class (`CreateMessageClassMessage`); a number the class already holds is refused. |
 | `HandlerWrite` `update` | The class's `description` (`UpdateMessageClass`). | `msgtext`, optional `self_explanatory` and `description`; a number the class lacks is created (`UpdateMessageClassMessage`). |
 | `HandlerWrite` `delete` | The class with all its messages, after the deletion check (`DeleteMessageClass`). | One message; the class and its other messages stay (`DeleteMessageClassMessage`). A number the class does not hold is an error, and nothing is written. |
@@ -540,7 +538,7 @@ The launcher passes no strategy: one tool per operation comes from the same-name
 
 ### Enhancements in Compact
 
-Use `HandlerGet` with `part: "enhancements"` for one active program, include,
+Use `HandlerRead` with `part: "enhancements"` for one active program, include,
 class or function group. Give the object type and its name, or give `objects`
 with the type and name of each host. Use `include_nested: true` to read the
 enhancements of a program's or function group's includes, and `max_includes`

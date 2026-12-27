@@ -13,7 +13,7 @@
  * name found taken is left alone.
  *
  * Then the same on compact, with a class of its own: `HandlerCreate`,
- * `HandlerGet`, `HandlerUpdate`, `HandlerDeletionCheck` and `HandlerDelete`
+ * `HandlerRead`, `HandlerUpdate`, `HandlerDeletionCheck` and `HandlerDelete`
  * of `MESSAGE_CLASS` and `MESSAGE_CLASS_MESSAGE`, and the class's delete
  * with a `msgno`, refused where the single message's delete is denied.
  */
@@ -196,9 +196,9 @@ liveSuite(
   () => {
     const ofClass = { object_type: 'MESSAGE_CLASS' } as const;
     const named = { message_class_name: COMPACT_CLASS };
-    const reading = { tool: 'HandlerGet', args: { ...ofClass, ...named } };
+    const reading = { tool: 'HandlerRead', args: { ...ofClass, ...named } };
     const readOf = (msgno: string) => ({
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       args: { object_type: 'MESSAGE_CLASS_MESSAGE', ...named, msgno },
     });
     let nameWasFree = false;
@@ -211,7 +211,7 @@ liveSuite(
       await expectAbsent(reading);
     });
 
-    it('HandlerCreate, HandlerGet and HandlerUpdate of MESSAGE_CLASS', async () => {
+    it('HandlerCreate, HandlerRead and HandlerUpdate of MESSAGE_CLASS', async () => {
       await expectNameFree(reading);
       nameWasFree = true;
       const created = await liveCall('HandlerCreate', {
@@ -224,12 +224,12 @@ liveSuite(
       succeeded('HandlerCreate MESSAGE_CLASS', created);
       classCreated = true;
       recordCreated('HandlerDelete', { ...ofClass, ...named, ...onRequest() });
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'MESSAGE_CLASS',
         part: 'metadata',
-        message_class_name: COMPACT_CLASS,
+        object_name: COMPACT_CLASS,
       });
-      succeeded('HandlerGet MESSAGE_CLASS', read);
+      succeeded('HandlerRead MESSAGE_CLASS', read);
       assert.ok(read.text.includes('MCP message class live case'));
       const updated = await liveCall('HandlerUpdate', {
         object_type: 'MESSAGE_CLASS',
@@ -239,13 +239,13 @@ liveSuite(
       });
       succeeded('HandlerUpdate MESSAGE_CLASS', updated);
       const changed = succeeded(
-        'HandlerGet after the update',
-        await livePrepare('HandlerGet', { ...ofClass, ...named }),
+        'HandlerRead after the update',
+        await livePrepare('HandlerRead', { ...ofClass, ...named }),
       );
       assert.ok(changed.text.includes('MCP message class changed'));
     });
 
-    it('HandlerCreate, HandlerGet, HandlerUpdate and HandlerDelete of MESSAGE_CLASS_MESSAGE', async () => {
+    it('HandlerCreate, HandlerRead, HandlerUpdate and HandlerDelete of MESSAGE_CLASS_MESSAGE', async () => {
       assert.ok(classCreated, NOT_OURS);
       succeeded(
         'HandlerCreate of the message kept',
@@ -267,13 +267,13 @@ liveSuite(
         transport_request: request(),
       });
       succeeded('HandlerCreate MESSAGE_CLASS_MESSAGE', created);
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'MESSAGE_CLASS_MESSAGE',
         part: 'metadata',
-        message_class_name: COMPACT_CLASS,
-        msgno: NUMBER,
+        parent_name: COMPACT_CLASS,
+        object_name: NUMBER,
       });
-      succeeded('HandlerGet MESSAGE_CLASS_MESSAGE', read);
+      succeeded('HandlerRead MESSAGE_CLASS_MESSAGE', read);
       assert.ok(read.text.includes('MCP message &1'));
       const updated = await liveCall('HandlerUpdate', {
         object_type: 'MESSAGE_CLASS_MESSAGE',
@@ -284,8 +284,8 @@ liveSuite(
       });
       succeeded('HandlerUpdate MESSAGE_CLASS_MESSAGE', updated);
       const changed = succeeded(
-        'HandlerGet after the update',
-        await livePrepare('HandlerGet', readOf(NUMBER).args),
+        'HandlerRead after the update',
+        await livePrepare('HandlerRead', readOf(NUMBER).args),
       );
       assert.ok(changed.text.includes('MCP message changed &1'));
       const deleted = await liveCall('HandlerDelete', {
@@ -296,16 +296,16 @@ liveSuite(
       });
       succeeded('HandlerDelete MESSAGE_CLASS_MESSAGE', deleted);
       await expectAbsent({
-        tool: 'HandlerGet',
+        tool: 'HandlerRead',
         args: {
           object_type: 'MESSAGE_CLASS_MESSAGE',
-          message_class_name: COMPACT_CLASS,
-          msgno: NUMBER,
+          parent_name: COMPACT_CLASS,
+          object_name: NUMBER,
         },
       });
       const kept = succeeded(
-        'HandlerGet of the message kept',
-        await livePrepare('HandlerGet', readOf(KEPT).args),
+        'HandlerRead of the message kept',
+        await livePrepare('HandlerRead', readOf(KEPT).args),
       );
       assert.ok(kept.text.includes('MCP message kept'));
     });
@@ -314,8 +314,8 @@ liveSuite(
       assert.ok(classCreated, NOT_OURS);
       assert.ok(keptCreated, 'message 002 was not created');
       const before = succeeded(
-        'HandlerGet of the class before',
-        await livePrepare('HandlerGet', reading.args),
+        'HandlerRead of the class before',
+        await livePrepare('HandlerRead', reading.args),
       );
       const absent = await livePrepare('HandlerDelete', {
         ...readOf(ABSENT).args,
@@ -331,13 +331,13 @@ liveSuite(
       assert.equal(taken.isError, true, taken.text);
       assert.ok(taken.text.includes('already exists'), taken.text);
       const unchanged = succeeded(
-        'HandlerGet of the class after',
-        await livePrepare('HandlerGet', reading.args),
+        'HandlerRead of the class after',
+        await livePrepare('HandlerRead', reading.args),
       );
       assert.equal(unchanged.text, before.text);
       const kept = succeeded(
-        'HandlerGet of the message kept',
-        await livePrepare('HandlerGet', readOf(KEPT).args),
+        'HandlerRead of the message kept',
+        await livePrepare('HandlerRead', readOf(KEPT).args),
       );
       assert.ok(kept.text.includes('MCP message kept'));
     });
@@ -368,12 +368,12 @@ liveSuite(
             refused.text,
           );
           succeeded(
-            'HandlerGet of the class',
-            await livePrepare('HandlerGet', reading.args),
+            'HandlerRead of the class',
+            await livePrepare('HandlerRead', reading.args),
           );
           const kept = succeeded(
-            'HandlerGet of the message kept',
-            await livePrepare('HandlerGet', readOf(KEPT).args),
+            'HandlerRead of the message kept',
+            await livePrepare('HandlerRead', readOf(KEPT).args),
           );
           assert.ok(kept.text.includes('MCP message kept'));
         });
@@ -395,10 +395,10 @@ liveSuite(
       });
       succeeded('HandlerDelete MESSAGE_CLASS', deleted);
       await expectAbsent({
-        tool: 'HandlerGet',
+        tool: 'HandlerRead',
         args: {
           object_type: 'MESSAGE_CLASS',
-          message_class_name: COMPACT_CLASS,
+          object_name: COMPACT_CLASS,
         },
       });
     });

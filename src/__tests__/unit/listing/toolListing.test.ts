@@ -7,7 +7,7 @@
  *   and those tools — and only those — declare `listing`; every compact
  *   source that names such a tool is named with the compact tool that
  *   routes to it, and that compact tool carries the target's modes, each
- *   under the selectors of its route; HandlerGet's route files name exactly
+ *   under the selectors of its route; HandlerRead's route files name exactly
  *   the tools its listing routes to;
  * - match: every recorded terse answer of such a tool (the terse goldens
  *   and the shipped readings) is written as the one mode its call's
@@ -76,16 +76,22 @@ const COMPACT_SOURCES: Readonly<
     tool: 'HandlerRepository',
   },
   'compact-readonly-entries/src/handlers/handleHandlerVersionHistory.ts': {
-    tool: 'HandlerVersionHistory',
+    tool: 'HandlerRead',
   },
   'compact-readonly-entries/src/handlers/handleHandlerGet.ts': {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
   },
   'compact-readonly-entries/src/handlers/compactReadRoutes.ts': {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
   },
   'compact-readonly-entries/src/handlers/compactPartRoutes.ts': {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
+  },
+  'compact-readonly-entries/src/handlers/handleHandlerRead.ts': {
+    tool: 'HandlerRead',
+  },
+  'src/lib/compact/readGroup.ts': {
+    none: "HandlerRead's fields and words: its handler routes",
   },
   'compact-readonly-entries/src/handlers/handleHandlerGetData.ts': {
     tool: 'HandlerGetData',
@@ -98,7 +104,7 @@ const COMPACT_SOURCES: Readonly<
   },
   'src/lib/compact/abapGit/definitions.ts': { tool: 'HandlerAbapGit' },
   'compact-readonly-entries/src/handlers/compactGetRefusals.ts': {
-    none: "HandlerGet's refusals: they name the tools, they route nothing",
+    none: "HandlerRead's refusals: they name the tools, they route nothing",
   },
   'compact-readonly-entries/src/group.ts': {
     none: 'the group: it names the data tools in its words alone',
@@ -110,7 +116,7 @@ const COMPACT_SOURCES: Readonly<
     none: 'a confirmation read before a write: its answer is not the tool answer',
   },
   'src/lib/compact/repositoryReads.ts': {
-    none: 'the definitions of HandlerRepository and HandlerVersionHistory: their handlers route',
+    none: 'the definitions of HandlerRepository and HandlerRead: their handlers route',
   },
   'src/lib/compact/compactSchemas.ts': {
     none: 'the compact schemas: they name the tools in their words alone',
@@ -138,7 +144,7 @@ interface Route {
   };
 }
 
-/** HandlerGet's `part`: a call that names none reads the source. */
+/** HandlerRead's `part`: a call that names none reads the source. */
 const part = (value: string): ArgumentSelector => ({
   argument: 'part',
   equals: value,
@@ -168,7 +174,6 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
   })),
   HandlerRepository: [
     ['inactive_objects', 'GetInactiveObjects'],
-    ['transaction', 'GetTransaction'],
     ['adt_types', 'GetAdtTypes'],
     ['describe', 'DescribeByList'],
     ['object_list', 'GetObjectsList'],
@@ -177,10 +182,8 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
     target,
     prefix: [on('action', action)],
   })),
-  HandlerVersionHistory: [
-    { target: 'GetObjectVersions', prefix: [on('action', 'list')] },
-  ],
-  HandlerGet: [
+  HandlerRead: [
+    { target: 'GetObjectVersions', prefix: [part('versions')] },
     {
       target: 'ReadTransportObjects',
       prefix: [part('source'), on('object_type', 'TRANSPORT')],
@@ -201,7 +204,6 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
       target: 'ReadTransportActionLog',
       prefix: [part('action_log'), on('object_type', 'TRANSPORT')],
     },
-    { target: 'GetNodeStructureLow', prefix: [part('node_structure')] },
     { target: 'GetObjectStructure', prefix: [part('object_structure')] },
   ],
   HandlerGetData: [{ target: 'GetSqlQuery', prefix: [] }],
@@ -294,7 +296,7 @@ const ENTRIES = everyEntry();
  * its own, and why: each must still declare its listing.
  */
 const UNSERVED_WHY: Readonly<Record<string, string>> = {
-  GetNodeStructureLow: "served only as HandlerGet's node_structure part",
+  GetNodeStructureLow: "served only as HandlerRead's node_structure part",
 };
 
 /** The unserved definitions, from the read definitions a compact tool takes them from. */
@@ -451,7 +453,7 @@ describe('a tool declares listing exactly when its terse answer is a listing', (
     }
   });
 
-  it("HandlerGet's listing is every listing its route tables reach, under the part and type that route it", () => {
+  it("HandlerRead's listing is every listing its route tables reach, under the part and type that route it", () => {
     const sourceTable: Readonly<
       Partial<Record<CompactObjectType, CompactRoute>>
     > = compactSourceEntries;
@@ -489,14 +491,22 @@ describe('a tool declares listing exactly when its terse answer is a listing', (
           })),
         ),
       ),
-      ...Object.entries(ADDRESS_ROUTES).flatMap(([name, route]) =>
-        (route.toolDefinition.listing?.modes ?? []).map((mode) => ({
-          when: [part(name), ...mode.when],
+      ...Object.entries(ADDRESS_ROUTES)
+        .filter(([name]) => name === 'object_structure')
+        .flatMap(([name, route]) =>
+          (route.toolDefinition.listing?.modes ?? []).map((mode) => ({
+            when: [part(name), ...mode.when],
+            listing: mode.listing,
+          })),
+        ),
+      ...(READ_DEFINITIONS.GetObjectVersions.listing?.modes ?? []).map(
+        (mode) => ({
+          when: [part('versions'), ...mode.when],
           listing: mode.listing,
-        })),
+        }),
       ),
     ];
-    const listing = listingOf('HandlerGet');
+    const listing = listingOf('HandlerRead');
     assert.ok(listing !== undefined);
     assert.ok(reached.length > 0);
     assert.equal(listing.modes.length, reached.length);

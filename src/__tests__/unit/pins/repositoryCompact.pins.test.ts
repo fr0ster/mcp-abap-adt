@@ -1,5 +1,5 @@
 /**
- * `HandlerRepository` and `HandlerVersionHistory`, each action pinned on
+ * `HandlerRepository` and `HandlerRead`, each action pinned on
  * each variant on `recordingConnection` with real adt-clients code: each
  * call sends what its core tool sends (`repositoryReads.test.ts` compares the
  * two). SAP's answers are the documents the corpus captured, or a minimal one
@@ -107,10 +107,11 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerRepository',
+      // A transaction is read by HandlerRead (26.6.0), its properties as before.
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
-      args: { action: 'transaction', transaction_name: 'SE80' },
+      args: { object_type: 'TRANSACTION', object_name: 'SE80' },
       answers: [TRANSACTION],
       expected: [
         {
@@ -308,10 +309,10 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerVersionHistory',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
-      args: { action: 'list', object_type: 'class', object_name: 'ZPIN' },
+      args: { part: 'versions', object_type: 'CLASS', object_name: 'ZPIN' },
       answers: [FEED],
       expected: [
         {
@@ -323,12 +324,12 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerVersionHistory',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
-        action: 'source',
-        object_type: 'class',
+        part: 'version_source',
+        object_type: 'CLASS',
         content_uri: `${CLASS_FEED}/20260101000000/00001/content`,
       },
       answers: [OLD],
@@ -342,12 +343,12 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerVersionHistory',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
-        action: 'diff',
-        object_type: 'class',
+        part: 'version_diff',
+        object_type: 'CLASS',
         content_uri_from: `${CLASS_FEED}/20260101000000/00001/content`,
         content_uri_to: `${CLASS_FEED}/20260102000000/00002/content`,
       },
@@ -548,10 +549,11 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerRepository',
+      // A transaction is read by HandlerRead (26.6.0), its properties as before.
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
-      args: { action: 'transaction', transaction_name: 'SE80' },
+      args: { object_type: 'TRANSACTION', object_name: 'SE80' },
       answers: [TRANSACTION],
       expected: [
         {
@@ -749,10 +751,10 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerVersionHistory',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
-      args: { action: 'list', object_type: 'class', object_name: 'ZPIN' },
+      args: { part: 'versions', object_type: 'CLASS', object_name: 'ZPIN' },
       answers: [FEED],
       expected: [
         {
@@ -764,12 +766,12 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerVersionHistory',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
-        action: 'source',
-        object_type: 'class',
+        part: 'version_source',
+        object_type: 'CLASS',
         content_uri: `${CLASS_FEED}/20260101000000/00001/content`,
       },
       answers: [OLD],
@@ -783,12 +785,12 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerVersionHistory',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
-        action: 'diff',
-        object_type: 'class',
+        part: 'version_diff',
+        object_type: 'CLASS',
         content_uri_from: `${CLASS_FEED}/20260101000000/00001/content`,
         content_uri_to: `${CLASS_FEED}/20260102000000/00002/content`,
       },

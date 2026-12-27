@@ -48,7 +48,10 @@ describe('parseReadOnlyHintList', () => {
   });
 
   it('a value pattern is refused, naming it', () => {
-    for (const raw of ['HandlerGet.CLASS', ['GetClass', 'HandlerGet.CLAS*']]) {
+    for (const raw of [
+      'HandlerRead.CLASS',
+      ['GetClass', 'HandlerRead.CLAS*'],
+    ]) {
       assert.throws(
         () => parseReadOnlyHintList(raw, '--read-only-hint-actions'),
         (error: unknown) =>
@@ -169,16 +172,16 @@ for (const [name, read] of READERS) {
       );
     });
 
-    it('HandlerGet.CLASS stops the start, named in its form', () => {
+    it('HandlerRead.CLASS stops the start, named in its form', () => {
       const cases: ReadonlyArray<() => unknown> = [
-        () => read(['--read-only-hint-actions=HandlerGet.CLASS'], {}, null),
+        () => read(['--read-only-hint-actions=HandlerRead.CLASS'], {}, null),
         () =>
-          read([], { MCP_READ_ONLY_HINT_ACTIONS: 'HandlerGet.CLASS' }, null),
+          read([], { MCP_READ_ONLY_HINT_ACTIONS: 'HandlerRead.CLASS' }, null),
         () =>
           read(
             [],
             {},
-            { annotations: { 'read-only-hint': ['HandlerGet.CLASS'] } },
+            { annotations: { 'read-only-hint': ['HandlerRead.CLASS'] } },
           ),
       ];
       const forms = [
@@ -193,7 +196,7 @@ for (const [name, read] of READERS) {
           (error: unknown) =>
             error instanceof ParameterRefusal &&
             error.words.includes(form) &&
-            error.words.includes('"HandlerGet.CLASS"'),
+            error.words.includes('"HandlerRead.CLASS"'),
         );
       }
     });

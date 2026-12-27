@@ -2,7 +2,7 @@
  * Each launcher serves one named tool profile (`--profile`, named tool
  * profiles design 2026-12-16): stdio and Streamable HTTP, each started
  * in-process, list exactly the tools the profile
- * leaves of the set — on compact `HandlerGet` with the profile's values
+ * leaves of the set — on compact `HandlerRead` with the profile's values
  * alone —, a `restrictions` deny still closes one of them (the
  * intersection, never the union), and the prompts are the use cases'
  * (with the operation prompts beside them under `--tool-prompts=on`, each
@@ -427,8 +427,8 @@ describe('an own profile is judged by the launch when it is written', () => {
 
   for (const [family, entry, foreign] of [
     // A tool this launch leaves out is no fault.
-    ['core', 'GetSqlQuery', 'HandlerGet'],
-    ['compact', 'HandlerGet.CLASS', 'GetClass'],
+    ['core', 'GetSqlQuery', 'HandlerRead'],
+    ['compact', 'HandlerRead.CLASS', 'GetClass'],
   ] as const) {
     const yaml: YamlConfig = {
       profiles: {
@@ -478,7 +478,7 @@ describe('an own profile is judged by the launch when it is written', () => {
           for (const [text, refusal] of cases(
             'core',
             'GetSqlQuery',
-            'HandlerGet',
+            'HandlerRead',
           )) {
             judged(
               wordsOf(
@@ -715,14 +715,14 @@ for (const [label, start] of [
       ]);
     });
 
-    it('compact: HandlerGet offers only the profile’s values', async () => {
+    it('compact: HandlerRead offers only the profile’s values', async () => {
       const profiled = surface(await start(COMPACT, [`--profile=${ANALYSIS}`]));
-      const get = profiled.tools.find((tool) => tool.name === 'HandlerGet');
+      const get = profiled.tools.find((tool) => tool.name === 'HandlerRead');
       assert.ok(get !== undefined);
       assert.ok(profiled.tools.some((tool) => tool.name === 'HandlerScript'));
       const expected = shipped(COMPACT, ANALYSIS)
-        .allow.filter((grant) => grant.startsWith('HandlerGet.'))
-        .map((grant) => grant.slice('HandlerGet.'.length))
+        .allow.filter((grant) => grant.startsWith('HandlerRead.'))
+        .map((grant) => grant.slice('HandlerRead.'.length))
         .sort();
       assert.deepEqual(objectTypes(get.inputSchema).sort(), expected);
       assert.ok(objectTypes(get.inputSchema).includes('PROGRAM'));
@@ -736,10 +736,10 @@ for (const [label, start] of [
       const profiled = surface(
         await start(COMPACT, [
           `--profile=${ANALYSIS}`,
-          '--deny-actions=HandlerGet.INCLUDE',
+          '--deny-actions=HandlerRead.INCLUDE',
         ]),
       );
-      const get = profiled.tools.find((tool) => tool.name === 'HandlerGet');
+      const get = profiled.tools.find((tool) => tool.name === 'HandlerRead');
       assert.ok(get !== undefined);
       const types = objectTypes(get.inputSchema);
       assert.ok(types.includes('PROGRAM'), types.join());
@@ -883,8 +883,8 @@ for (const [label, start] of [
             profiles: {
               own: {
                 'allow-actions': [
-                  'HandlerGet.CLASS',
-                  'HandlerGet.CLAS',
+                  'HandlerRead.CLASS',
+                  'HandlerRead.CLAS',
                   'GetClass',
                   // A deny of it closes HandlerLock's unlock; an allow opens nothing.
                   'HandlerUnlock',
@@ -894,7 +894,7 @@ for (const [label, start] of [
             },
           })
         ).includes(
-          `allow-actions (config file) ${NOTHING_COMPACT} "HandlerGet.CLAS", "GetClass", "HandlerUnlock";`,
+          `allow-actions (config file) ${NOTHING_COMPACT} "HandlerRead.CLAS", "GetClass", "HandlerUnlock";`,
         ),
       );
     });
@@ -902,7 +902,7 @@ for (const [label, start] of [
     it('a profile holds no deny-actions: the key stops the start like any unknown one', async () => {
       for (const [served, allow, deny] of [
         [CORE, 'GetClass', 'DeleteClass'],
-        [COMPACT, 'HandlerGet', 'HandlerDelete'],
+        [COMPACT, 'HandlerRead', 'HandlerDelete'],
       ] as const) {
         for (const argv of [['--profile=own'], []]) {
           assert.equal(
@@ -981,7 +981,7 @@ for (const [label, start] of [
           profiles: {
             own: {
               'allow-actions': [
-                'HandlerGet.CLASS',
+                'HandlerRead.CLASS',
                 'HandlerCreate.CLASS',
                 'HandlerGetData.sql',
               ],
@@ -990,7 +990,7 @@ for (const [label, start] of [
         }),
       );
       assert.deepEqual(compact.tools.map((tool) => tool.name).sort(), [
-        'HandlerGet',
+        'HandlerRead',
         'UseProfile',
       ]);
     });
@@ -1156,8 +1156,12 @@ for (const [label, start] of [
     it('an entry of a restriction list that names nothing in either family stops the start, in every form', async () => {
       for (const [served, known, faults] of [
         // A typo beside the other family's name: the typo alone is told.
-        [CORE, 'GetClass,HandlerGet', ['GetClas', 'HandlerGe']],
-        [COMPACT, 'HandlerGet.CLASS,GetClass', ['HandlerGet.CLAS', 'GetClas']],
+        [CORE, 'GetClass,HandlerRead', ['GetClas', 'HandlerGe']],
+        [
+          COMPACT,
+          'HandlerRead.CLASS,GetClass',
+          ['HandlerRead.CLAS', 'GetClas'],
+        ],
       ] as const) {
         const told = faults.map((each) => `"${each}"`).join(', ');
         const value = [known, ...faults].join();
@@ -1191,8 +1195,8 @@ for (const [label, start] of [
         [CORE, '*,Delete*,HandlerDel*,Foo*', '"Foo*"'],
         [
           COMPACT,
-          'Handler*,HandlerGet.C*,HandlerGet.Q*,Get*',
-          '"HandlerGet.Q*"',
+          'Handler*,HandlerRead.C*,HandlerRead.Q*,Get*',
+          '"HandlerRead.Q*"',
         ],
       ] as const) {
         for (const cli of ['--deny-actions', '--script-only-actions']) {
@@ -1276,14 +1280,14 @@ for (const [label, start] of [
         const allowed = surface(
           await start(served, [
             WHOLE,
-            '--allow-actions=GetClass,HandlerGet.CLASS,FindGuide',
+            '--allow-actions=GetClass,HandlerRead.CLASS,FindGuide',
           ]),
         );
         assert.deepEqual(allowed.tools.map((tool) => tool.name).sort(), [
           'FindGuide',
-          served === CORE ? 'GetClass' : 'HandlerGet',
+          served === CORE ? 'GetClass' : 'HandlerRead',
         ]);
-        const other = served === CORE ? 'HandlerGet.CLASS' : 'GetClass';
+        const other = served === CORE ? 'HandlerRead.CLASS' : 'GetClass';
         assert.ok(
           allowed.lines.some((line) =>
             line.includes(`allow-actions 3 (matching nothing here: ${other})`),
@@ -1295,8 +1299,8 @@ for (const [label, start] of [
 
     it('a profile of the config file keeps to its own family', async () => {
       for (const [served, nothing, own, other] of [
-        [CORE, NOTHING, 'GetClass', 'HandlerGet'],
-        [COMPACT, NOTHING_COMPACT, 'HandlerGet', 'GetClass'],
+        [CORE, NOTHING, 'GetClass', 'HandlerRead'],
+        [COMPACT, NOTHING_COMPACT, 'HandlerRead', 'GetClass'],
       ] as const) {
         assert.equal(
           await refusalOf(served, {
@@ -1349,8 +1353,8 @@ for (const [label, start] of [
     it('the start line names what the stated system type does not serve, in each list', async () => {
       for (const [served, entry, here] of [
         [CORE, 'RuntimeRunProgram', 'GetClass'],
-        [COMPACT, 'HandlerProfileRun.PROGRAM', 'HandlerGet.CLASS'],
-        [COMPACT, 'HandlerCreate.PROGRAM', 'HandlerGet.CLASS'],
+        [COMPACT, 'HandlerProfileRun.PROGRAM', 'HandlerRead.CLASS'],
+        [COMPACT, 'HandlerCreate.PROGRAM', 'HandlerRead.CLASS'],
       ] as const) {
         for (const [list, cli] of FORMS) {
           for (const [kind, named] of [

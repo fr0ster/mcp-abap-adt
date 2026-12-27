@@ -204,10 +204,10 @@ describe('a page whose requirements are gone', () => {
       assert.ok(bare !== undefined);
       assert.equal(bare.advice, undefined);
     }
-    // Compact: what part `enhancements` leaves out, beside HandlerGet
+    // Compact: what part `enhancements` leaves out, beside HandlerRead
     // wherever the part is served; the script only with the library.
     const line = 'a class enhancement (pre-, post- and overwrite';
-    for (const denied of [[], ['HandlerGetPartial']]) {
+    for (const denied of [[], ['HandlerRead.CLASS.outline']]) {
       const compact = await viewOf(compactSet, {
         denied,
         temporaryObjects: true,
@@ -226,7 +226,7 @@ describe('a page whose requirements are gone', () => {
   it('the helper class says to read a table’s columns before the class selects from it, where the field list is served', async () => {
     for (const [set, named] of [
       [fullToolSet, '`GetDdicFields`'],
-      [compactSet, '`HandlerGet` `TABLE`'],
+      [compactSet, '`HandlerRead` `TABLE`'],
     ] as const) {
       const view = await viewOf(set);
       const text = textOf(alone, view, workaroundUri('helper-class'));

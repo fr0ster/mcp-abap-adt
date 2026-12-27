@@ -1,5 +1,5 @@
 /**
- * `HandlerGet` of a CLASS with `include`: the class's own include read in
+ * `HandlerRead` of a CLASS with `include`: the class's own include read in
  * place of its main source, its lines counted in that include, the include
  * named in the answer — the read and the answer of the full set's
  * `GetLocal*` tool, whose member the access rules keep or deny.
@@ -51,14 +51,14 @@ async function run(tool: string, args: ToolArgs) {
   return { isError: answer.isError === true, text, urls: connection.urls };
 }
 
-describe('HandlerGet CLASS with include', () => {
+describe('HandlerRead CLASS with include', () => {
   for (const [include, full] of INCLUDES) {
     const range = { start_line: 2, end_line: 3 };
 
     it(`${include}: the lines asked, counted in that include, as ${full}`, async () => {
-      const read = await run('HandlerGet', {
+      const read = await run('HandlerRead', {
         object_type: 'CLASS',
-        class_name: 'ZCL_DEMO',
+        object_name: 'ZCL_DEMO',
         include,
         ...range,
       });
@@ -77,7 +77,7 @@ describe('HandlerGet CLASS with include', () => {
     });
 
     it(`${include}: its size, naming the include`, async () => {
-      const read = await run('HandlerGet', {
+      const read = await run('HandlerRead', {
         object_type: 'CLASS',
         object_name: 'ZCL_DEMO',
         include,
@@ -93,16 +93,15 @@ describe('HandlerGet CLASS with include', () => {
   }
 
   for (const args of [
-    { object_type: 'CLASS', class_name: 'ZCL_DEMO', part: 'metadata' },
-    { object_type: 'CLASS', class_name: 'ZCL_DEMO', part: 'enhancements' },
-    { object_type: 'CLASS', class_name: 'ZCL_DEMO', part: 'draft' },
-    { object_type: 'PROGRAM', program_name: 'ZDEMO' },
-    { object_type: 'LOCAL_TYPES', class_name: 'ZCL_DEMO' },
+    { object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'metadata' },
+    { object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'enhancements' },
+    { object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'draft' },
+    { object_type: 'PROGRAM', object_name: 'ZDEMO' },
   ]) {
     it(`is refused by the schema, nothing sent: ${JSON.stringify(args)}`, async () => {
       await assert.rejects(
-        run('HandlerGet', { ...args, include: 'macros' }),
-        /include names an include of a class/,
+        run('HandlerRead', { ...args, include: 'macros' }),
+        /include (names an include of a class|does not apply to)/,
       );
     });
   }

@@ -4,7 +4,7 @@
  * value at the parse of its listed schema, sending nothing, and runs the
  * values left.
  *
- * - `HandlerGet.CLAS/OC`: `object_structure` of an interface runs; of a
+ * - `HandlerRead.CLAS/OC`: `object_structure` of an interface runs; of a
  *   class by `CLAS/OC`, refused.
  * - `HandlerActivate.CLASS`: a class is activated by `CLAS/OC`;
  *   `object_type: 'CLASS'` refused.
@@ -83,13 +83,13 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
   });
 
   withRestriction(
-    'HandlerGet with CLAS/OC denied',
-    denied('HandlerGet.CLAS/OC'),
+    'HandlerRead with CLAS/OC denied',
+    denied('HandlerRead.CLAS/OC'),
     () => {
       it('object_structure of an interface with CLAS/OC denied', async () => {
         succeeded(
-          'HandlerGet object_structure',
-          await livePrepare('HandlerGet', {
+          'HandlerRead object_structure',
+          await livePrepare('HandlerRead', {
             part: 'object_structure',
             object_adt_type: 'INTF/OI',
             object_name: 'ZIF_MCP_SHARED',
@@ -98,7 +98,7 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
       });
 
       it('CLAS/OC refused at the parse', async () => {
-        await refusedAtParse('HandlerGet', {
+        await refusedAtParse('HandlerRead', {
           part: 'object_structure',
           object_adt_type: 'CLAS/OC',
           object_name: 'ZCL_MCP_SHARED_CLS',

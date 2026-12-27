@@ -139,7 +139,7 @@ describe('GetTableType', () => {
   for (const version of READ_VERSIONS) {
     it(
       format(
-        'compact HandlerGet TABLE_TYPE passes its version (%s) to the read',
+        'compact HandlerRead TABLE_TYPE passes its version (%s) to the read',
         version,
       ),
       async () => {
@@ -156,7 +156,7 @@ describe('GetTableType', () => {
     );
   }
 
-  it('compact HandlerGet TABLE_TYPE takes version', () => {
+  it('compact HandlerRead TABLE_TYPE takes version', () => {
     assert.ok(COMPACT_READ_TAKES.members.TABLE_TYPE.includes('version'));
   });
 

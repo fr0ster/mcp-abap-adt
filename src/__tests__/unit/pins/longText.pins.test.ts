@@ -1,6 +1,6 @@
 /**
  * The long-text read, pinned on each variant on `recordingConnection`:
- * `GetLongText`, and compact `HandlerGet` with `object_type` `FORM`,
+ * `GetLongText`, and compact `HandlerRead` with `object_type` `FORM`,
  * `STYLE`, `STANDARD_TEXT` and `LONG_TEXT` through the same handler, send the `STXH` read, then the `STXL` read of the same
  * selection, both to the free-style data preview, the row count the largest
  * SAP accepts, no `ORDER BY`. SAP's answers are preview documents of a
@@ -160,13 +160,13 @@ describe('onprem', () => {
       ran: readsTheLine,
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         part: 'source',
         object_type: 'FORM',
-        text_name: 'HG-E',
+        object_name: 'HG-E',
         text_id: 'DEF',
         text_language: 'E',
       },
@@ -196,13 +196,13 @@ describe('onprem', () => {
       ran: readsTheLine,
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         part: 'source',
         object_type: 'STYLE',
-        text_name: 'HG-E',
+        object_name: 'HG-E',
         text_language: 'E',
       },
       answers,
@@ -231,14 +231,14 @@ describe('onprem', () => {
       ran: readsTheLine,
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         part: 'source',
         object_type: 'LONG_TEXT',
         text_object: 'VBBK',
-        text_name: 'HG-E',
+        object_name: 'HG-E',
         text_language: 'E',
       },
       answers,
@@ -297,13 +297,13 @@ describe('onprem', () => {
       ran: readsTheLine,
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         part: 'source',
         object_type: 'STANDARD_TEXT',
-        text_name: 'HG-E',
+        object_name: 'HG-E',
         text_id: 'ST',
         text_language: 'E',
       },
@@ -458,13 +458,13 @@ describe('cloud', () => {
       ran: readsTheLine,
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         part: 'source',
         object_type: 'FORM',
-        text_name: 'HG-E',
+        object_name: 'HG-E',
         text_id: 'DEF',
         text_language: 'E',
       },
@@ -494,13 +494,13 @@ describe('cloud', () => {
       ran: readsTheLine,
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         part: 'source',
         object_type: 'STYLE',
-        text_name: 'HG-E',
+        object_name: 'HG-E',
         text_language: 'E',
       },
       answers,
@@ -529,14 +529,14 @@ describe('cloud', () => {
       ran: readsTheLine,
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         part: 'source',
         object_type: 'LONG_TEXT',
         text_object: 'VBBK',
-        text_name: 'HG-E',
+        object_name: 'HG-E',
         text_language: 'E',
       },
       answers,
@@ -595,13 +595,13 @@ describe('cloud', () => {
       ran: readsTheLine,
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         part: 'source',
         object_type: 'STANDARD_TEXT',
-        text_name: 'HG-E',
+        object_name: 'HG-E',
         text_id: 'ST',
         text_language: 'E',
       },

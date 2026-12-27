@@ -77,7 +77,7 @@ const DEBUG_BATCH = {
 const READ = {
   core: { tool: 'GetClass', args: {}, sentence: ENVELOPE_SENTENCE },
   compact: {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: { object_type: 'CLASS' },
     sentence: undefined,
   },
@@ -349,7 +349,7 @@ async function readTogether(
   for (const [index, name] of CLASSES.entries()) {
     const recorded = await textOf(client, tool, {
       ...args,
-      class_name: name,
+      ...(core ? { class_name: name } : { object_name: name }),
       ...into,
       ...session,
     });
@@ -521,7 +521,7 @@ describe('a read offers recording only where a batch can be opened and sent', ()
       const { tools } = await listedWith('compact', [
         `--deny-actions=${denied}`,
       ]);
-      for (const name of ['HandlerGet', 'HandlerProfileList']) {
+      for (const name of ['HandlerRead', 'HandlerProfileList']) {
         const { description } = tools.get(name) ?? {};
         assert.ok(description, name);
         assert.ok(!description.includes('in batch mode'), description);
@@ -535,7 +535,7 @@ describe('under a restriction no compact description says whether it records', (
     ['HandlerCheckRun.FUNCTION_MODULE', 'HandlerCheckRun'],
     ['HandlerActivate.PACKAGE', 'HandlerActivate'],
     ['HandlerActivate.FUNCTION_MODULE', 'HandlerActivate'],
-    ['HandlerVersionHistory.table_type', 'HandlerVersionHistory'],
+    ['HandlerRead.TABLE_TYPE', 'HandlerRead'],
   ] as const) {
     it(allowed, async () => {
       const { tools } = await listedWith(
@@ -561,7 +561,7 @@ describe('a goal is offered where a call of its own reaches it', () => {
     [
       'compact',
       ['HandlerSystem.keyword_documentation', 'HandlerRepository.describe'],
-      ['HandlerGet.PACKAGE', 'HandlerCreate.PACKAGE'],
+      ['HandlerRead.PACKAGE', 'HandlerCreate.PACKAGE'],
     ],
   ] as const) {
     it(`${family}: the keyword documentation and a list of names alone offer none`, async () => {
@@ -584,7 +584,7 @@ describe('a goal is offered where a call of its own reaches it', () => {
 
 for (const family of ['core', 'compact'] as const) {
   describe(`${family}: the batch sentence names what is served`, () => {
-    const denied = family === 'core' ? 'GetTable' : 'HandlerGet.TABLE';
+    const denied = family === 'core' ? 'GetTable' : 'HandlerRead.TABLE';
     for (const [title, argv] of [
       ...['analysis', 'development', 'support', 'full'].map(
         (profile) => [profile, [`--profile=${profile}`]] as const,
@@ -609,7 +609,7 @@ for (const family of ['core', 'compact'] as const) {
             assert.ok(checked > 0);
           } else {
             // Compact describes no batch: HandlerBatch states the rule.
-            const get = tools.find(({ name }) => name === 'HandlerGet');
+            const get = tools.find(({ name }) => name === 'HandlerRead');
             for (const words of BATCH_WORDS) {
               assert.ok(!(get?.description ?? '').includes(words));
             }

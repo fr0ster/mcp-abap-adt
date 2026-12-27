@@ -39,13 +39,13 @@ afterEach(() => {
 });
 
 it('a recorded read runs on the kind the server states, not SAP_SYSTEM_TYPE', async () => {
-  const stand = await batchStand({ tools: ['HandlerGet'], part: sap });
+  const stand = await batchStand({ tools: ['HandlerRead'], part: sap });
   try {
     stand.begin();
     const recorded = await withinTurns(
-      stand.call('HandlerGet', {
+      stand.call('HandlerRead', {
         object_type: 'PROGRAM',
-        program_name: 'PROG_A',
+        object_name: 'PROG_A',
       }),
     );
     assert.ok(!recorded.isError);

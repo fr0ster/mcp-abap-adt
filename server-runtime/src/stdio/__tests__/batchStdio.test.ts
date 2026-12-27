@@ -38,9 +38,9 @@ it("stdio: the batch is the one instance's; the client's close drops it with not
     });
     assert.equal(owner.mode(), 'communication');
     assert.deepStrictEqual(
-      await s.callTool('HandlerGet', {
+      await s.callTool('HandlerRead', {
         object_type: 'PROGRAM',
-        program_name: 'PROG_A',
+        object_name: 'PROG_A',
       }),
       {
         text: '',
@@ -48,9 +48,9 @@ it("stdio: the batch is the one instance's; the client's close drops it with not
       },
     );
     assert.deepStrictEqual(
-      await s.callTool('HandlerGet', {
+      await s.callTool('HandlerRead', {
         object_type: 'INTERFACE',
-        interface_name: 'IF_A',
+        object_name: 'IF_A',
       }),
       {
         text: '',

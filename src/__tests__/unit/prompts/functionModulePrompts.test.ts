@@ -65,13 +65,13 @@ describe('compact /update function_module: each tool its own form', () => {
     GROUPED,
   ).steps;
 
-  it('reads with HandlerGet by function_module_name and function_group_name', () => {
+  it('reads with HandlerRead by object_name and parent_name', () => {
     const [read] = steps;
     assert.ok(read);
-    assert.equal(read.tool, 'HandlerGet');
+    assert.equal(read.tool, 'HandlerRead');
     const sent = userArguments(read);
-    assert.equal(sent.function_module_name, 'ZFM');
-    assert.equal(sent.function_group_name, 'ZFG');
+    assert.equal(sent.object_name, 'ZFM');
+    assert.equal(sent.parent_name, 'ZFG');
     assert.deepEqual(read.stillToFill, []);
   });
 
@@ -192,13 +192,19 @@ describe('the form per tool', () => {
     });
   }
 
-  for (const prompt of ['create', 'get', 'delete']) {
+  for (const prompt of ['create', 'delete']) {
     it(`compact ${prompt}: function_module_name and function_group_name`, () => {
       const sent = userArguments(firstStep(compactOnprem, prompt));
       assert.equal(sent.function_module_name, 'ZFM');
       assert.equal(sent.function_group_name, 'ZFG');
     });
   }
+
+  it('compact get: object_name and parent_name, the HandlerRead way', () => {
+    const sent = userArguments(firstStep(compactOnprem, 'get'));
+    assert.equal(sent.object_name, 'ZFM');
+    assert.equal(sent.parent_name, 'ZFG');
+  });
 
   for (const prompt of ['activate', 'check', 'where_used']) {
     it(`compact ${prompt}: object_name GROUP|MODULE`, () => {

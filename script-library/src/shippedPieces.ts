@@ -3410,7 +3410,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/corpus.js',
       signature:
         'corpus(package?, objects?: {…}[], transport?, root?: {…}, development?, packages?: string[], transports?: string[], namespace?, depth?: integer, subpackages?: boolean, name?; give package, or objects, or transport, or root, or development) → { index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, unread: integer, stored_in: string, resources, next } — Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.',
-      bytes: 159972,
+      bytes: 159973,
       block:
         '## corpus\n\nReads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.\n\nAnswers: what code does this package, this set of objects, this development (a transport\nrequest), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from\nSAP once and kept in resources.\n\n- Args: package?: string (with package), objects?: { type: string, name: string }[] (with objects), transport?: string (with transport), root?: { type: string, name: string } (with root), development?: string (with development), packages?: string[] (with root and a scope), transports?: string[] (with root and a scope), namespace?: string (with root and a scope), depth?: integer (with root), subpackages?: boolean (with package), name?: string; give package, or objects, or transport, or root, or development\n- Stores: `corpus-index`',
       run: {
@@ -3782,7 +3782,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/development.js',
       signature:
         'development(root?: {…}, packages?: string[], transports?: string[], namespace?, name?; give root, or packages) → { development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, stored_in: string, resources, next } — Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.',
-      bytes: 51293,
+      bytes: 51294,
       block:
         '## development\n\nComputes a development from a root or packages: its packages, namespace, transports and members, modifications included.\n\nAnswers: what one development is — its packages, namespace and transport requests, and its\nmembers — written to one resource, `<name> / development`. Use it first when the analysis is of a\ndevelopment: `corpus` and `impact` take its URI as `development`.\n\n- Args: root?: { type: string, name: string } (with root), packages?: string[] (with packages (or beside root)), transports?: string[], namespace?: string, name?: string; give root, or packages\n- Stores: `development`',
       run: {

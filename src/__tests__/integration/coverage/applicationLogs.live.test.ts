@@ -7,7 +7,7 @@
  * from `BALHDR` and `BALDAT`, decodes it here and fills the texts from
  * `T100`; its messages must be those, message for message, text for text.
  *
- * Compact `HandlerGet` reads the same log as `APPLICATION_LOG` through the
+ * Compact `HandlerRead` reads the same log as `APPLICATION_LOG` through the
  * same handler.
  *
  * On premise only: the SQL read of these tables is served there; on ABAP
@@ -101,11 +101,11 @@ liveSuite(['onprem'], 'application logs read from their tables', () => {
     readsAsBapi('BALDAT_00000000000007697093.json', raw);
   });
 
-  it('compact HandlerGet APPLICATION_LOG reads the log as the BAPI gave it', async () => {
-    const raw = await liveCall('HandlerGet', {
+  it('compact HandlerRead APPLICATION_LOG reads the log as the BAPI gave it', async () => {
+    const raw = await liveCall('HandlerRead', {
       part: 'source',
       object_type: 'APPLICATION_LOG',
-      log_number: '00000000000013235115',
+      object_name: '00000000000013235115',
       log_language: 'E',
     });
     readsAsBapi('BALDAT_00000000000013235115.json', raw);

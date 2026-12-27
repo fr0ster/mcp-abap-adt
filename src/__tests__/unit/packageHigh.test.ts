@@ -1,7 +1,7 @@
 /**
  * The high UpdatePackage and DeletePackage (19.0.0): one atomic tool each.
  * Compact HandlerDelete PACKAGE sends DeletePackage's deletion alone; compact's update is
- * the consumer's chain, one request per call — HandlerGet part metadata, then
+ * the consumer's chain, one request per call — HandlerRead part metadata, then
  * HandlerUpdate with the changed document under lock_handle.
  *
  * - UpdatePackage locks, reads the package's metadata, writes it back with
@@ -168,7 +168,7 @@ describe('UpdatePackage (high)', () => {
   });
 });
 
-describe('compact PACKAGE update: HandlerGet part metadata, then HandlerUpdate under lock_handle', () => {
+describe('compact PACKAGE update: HandlerRead part metadata, then HandlerUpdate under lock_handle', () => {
   it('sends the GET and the PUT the low tool sent, one per call', async () => {
     const low = lowRequestsOf('UpdatePackageLow') as Array<{
       data?: unknown;
@@ -176,10 +176,10 @@ describe('compact PACKAGE update: HandlerGet part metadata, then HandlerUpdate u
     const connection = parityConnection();
     const read = (await compactTool(
       connection,
-      'HandlerGet',
+      'HandlerRead',
     )({
       object_type: 'PACKAGE',
-      package_name: 'PKG_A',
+      object_name: 'PKG_A',
       part: 'metadata',
     })) as { isError?: boolean };
     assert.ok(!read.isError);

@@ -193,7 +193,7 @@ describe('the compact rules', () => {
     });
     assert.deepStrictEqual(
       compactFaults(
-        'HandlerGet',
+        'HandlerRead',
         "Reads a repository object's structure.",
         TYPES,
       ),
@@ -225,11 +225,11 @@ describe('the compact rules', () => {
   it(`states the batch rule in ${BATCH_RULE_TOOL} alone`, () => {
     const rule = 'In batch mode a call that cannot be recorded is refused.';
     assert.deepStrictEqual(compactFaults(BATCH_RULE_TOOL, rule, []), []);
-    assert.deepStrictEqual(compactFaults('HandlerGet', rule, []), [
+    assert.deepStrictEqual(compactFaults('HandlerRead', rule, []), [
       'states the batch rule ("batch mode")',
     ]);
     assert.deepStrictEqual(
-      compactFaults('HandlerGet', 'Recordable: a call is numbered.', []),
+      compactFaults('HandlerRead', 'Recordable: a call is numbered.', []),
       ['states the batch rule ("recordable")'],
     );
   });
@@ -439,7 +439,7 @@ const NO_ACTION: readonly string[] = [
   'HandlerTransport',
   'HandlerUnitTestResult',
   'HandlerUnitTestStatus',
-  'HandlerVersionHistory',
+  'HandlerRead',
   'MemorySnapshotDelta',
 ];
 

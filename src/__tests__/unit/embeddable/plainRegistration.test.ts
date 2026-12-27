@@ -1015,9 +1015,9 @@ describe('registerTool and the access decision', () => {
       'HandlerGetData',
     ],
     [
-      'script-only HandlerGet.CLASS',
-      { scriptOnly: ['HandlerGet.CLASS'] },
-      'HandlerGet',
+      'script-only HandlerRead.CLASS',
+      { scriptOnly: ['HandlerRead.CLASS'] },
+      'HandlerRead',
     ],
     [
       'deny HandlerUpdate.CLASS',

@@ -119,12 +119,13 @@ const CASES: Readonly<Record<string, TerseCase>> = {
   GetFormBody: partRead({ program_name: 'zprog', form_name: 'CALC' }),
   GetFunctionModuleSignature: partRead(partModule),
   GetFunctionModuleBody: partRead(partModule),
-  HandlerGetPartial: partRead(
+  HandlerRead: partRead(
     {
       object_type: 'PROGRAM',
       object_name: 'zprog',
       read: 'FORM_BODY',
-      name: 'CALC',
+      unit_name: 'CALC',
+      part: 'elements',
     },
     'read',
   ),
@@ -143,16 +144,16 @@ const CASES: Readonly<Record<string, TerseCase>> = {
     ...search,
     args: { ...search.args, action: 'search_object' },
   },
-  'HandlerGet PACKAGE.contents': {
+  'HandlerRead PACKAGE.contents': {
     ...contents,
     args: {
-      ...contents.args,
+      include_descriptions: contents.args.include_descriptions,
       object_type: 'PACKAGE',
       object_name: 'PACKAGE',
       part: 'contents',
     },
   },
-  'HandlerGet node_structure': {
+  'HandlerRead node_structure': {
     ...nodes,
     args: {
       part: 'node_structure',
@@ -417,17 +418,23 @@ const SIZE_CASES: Readonly<Record<string, readonly SizeCall[]>> = {
       context: (variant) => answering(variant, [nodeObjects]),
     },
   ],
-  HandlerGet: [
-    ...sourceReads({ table_name: 'OBJECT' }).map((call) => ({
+  HandlerRead: [
+    ...sourceReads({ object_name: 'OBJECT' }).map((call) => ({
       ...call,
       args: { ...call.args, object_type: 'TABLE' },
     })),
-    ...sourceReads({ class_name: 'OBJECT' }).map((call) => ({
+    ...sourceReads({ object_name: 'OBJECT' }).map((call) => ({
       ...call,
       args: { ...call.args, object_type: 'CLASS' },
     })),
-    CASES['HandlerGet PACKAGE.contents'] ?? contents,
-    CASES['HandlerGet node_structure'] ?? nodes,
+    CASES['HandlerRead PACKAGE.contents'] ?? {
+      ...contents,
+      args: {
+        object_type: 'PACKAGE',
+        object_name: 'PACKAGE',
+        part: 'contents',
+      },
+    },
     ...(['PROGRAM', 'CLASS', 'FUNCTION_GROUP'] as const).map((object_type) => ({
       args: { object_type, object_name: 'OBJECT', part: 'enhancements' },
       context: bindingsOn,
@@ -451,9 +458,46 @@ const SIZE_CASES: Readonly<Record<string, readonly SizeCall[]>> = {
       structuredAt: BINDINGS_STRUCTURED,
     },
     {
-      args: { object_type: 'PROGRAM', program_name: 'OBJECT' },
+      args: { object_type: 'PROGRAM', object_name: 'OBJECT' },
       context: (variant) => answering(variant, [source]),
       unstructured: true,
+    },
+    {
+      args: {
+        object_type: 'PROGRAM',
+        object_name: 'zprog',
+        part: 'elements',
+        targets: [{ address: { type: 'PROG/PU', name: 'CALC' } }],
+      },
+      context: worldOf,
+    },
+    ...(['kinds', 'parts', 'index'] as const).map((view) => ({
+      args: {
+        object_type: 'PROGRAM',
+        object_name: 'zprog',
+        part: 'outline',
+        outline_view: view,
+      },
+      context: worldOf,
+    })),
+    {
+      args: {
+        object_type: 'PROGRAM',
+        object_name: 'zprog',
+        part: 'elements',
+        read: 'FORM_BODY',
+        unit_name: 'CALC',
+      },
+      context: worldOf,
+    },
+    {
+      args: {
+        object_type: 'PROGRAM',
+        object_name: 'zprog',
+        part: 'elements',
+        list: 'EVENTS',
+      },
+      context: worldOf,
     },
   ],
   HandlerSystem: [
@@ -465,33 +509,6 @@ const SIZE_CASES: Readonly<Record<string, readonly SizeCall[]>> = {
       unstructured: true,
     },
   ],
-  HandlerGetPartial: [
-    {
-      args: {
-        object_type: 'PROGRAM',
-        object_name: 'zprog',
-        targets: [{ address: { type: 'PROG/PU', name: 'CALC' } }],
-      },
-      context: worldOf,
-    },
-    ...(['kinds', 'parts', 'index'] as const).map((view) => ({
-      args: { object_type: 'PROGRAM', object_name: 'zprog', view },
-      context: worldOf,
-    })),
-    {
-      args: {
-        object_type: 'PROGRAM',
-        object_name: 'zprog',
-        read: 'FORM_BODY',
-        name: 'CALC',
-      },
-      context: worldOf,
-    },
-    {
-      args: { object_type: 'PROGRAM', object_name: 'zprog', list: 'EVENTS' },
-      context: worldOf,
-    },
-  ],
 };
 
 /**
@@ -499,7 +516,7 @@ const SIZE_CASES: Readonly<Record<string, readonly SizeCall[]>> = {
  * structured form: they declare no output schema (MCP requires structured
  * content on every success of a tool that declares one).
  */
-const MIXED = new Set(['HandlerGet', 'HandlerSystem']);
+const MIXED = new Set(['HandlerRead', 'HandlerSystem']);
 
 /**
  * The owner's permanent exception (decided 2026-12-17): at `full` the

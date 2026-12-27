@@ -1,20 +1,19 @@
 /**
- * The parts a narrowed `HandlerGet` lists are the ones it serves: for each
- * object type alone, `part` offers what the type's routes answer and the
- * parts that name no object, and its words name no other. Every part and
+ * The parts a narrowed `HandlerRead` lists are the ones it serves: for each
+ * object type alone, `part` offers the parts the type answers
+ * (`readPartsOn`); its words, the same for every narrowing, name none. Every part and
  * every type there is goes through, so a new one cannot be missed.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { COMPACT_READ } from '@mcp-abap-adt/lib/compact-shared';
 import * as z from 'zod';
 import { NARROWINGS } from '../../../src/lib/access/narrowing';
+import { READ_TYPES, readPartsOn } from '../../../src/lib/compact/readGroup';
 import { schemaOn } from '../../../src/lib/handlers/interfaces';
-import { hasSourcePart, partsFor } from '../handlers/compactPartRoutes';
 
-const ADDRESSED = ['object_structure', 'node_structure'];
-const UNNAMED = ['virtual_folders', 'activation_status', 'activation_results'];
+/** The part that names its object by ADT code, served beside the types. */
+const ADDRESSED = ['object_structure'];
 
 const PART = z.object({
   properties: z.object({
@@ -22,13 +21,13 @@ const PART = z.object({
   }),
 });
 
-/** `part` of HandlerGet on `variant` with `values` and `codes` left. */
+/** `part` of HandlerRead on `variant` with `values` and `codes` left. */
 function partOf(
   variant: 'onprem' | 'cloud',
   values: readonly string[],
   codes: readonly string[] | undefined,
 ) {
-  const narrowing = NARROWINGS.get('HandlerGet');
+  const narrowing = NARROWINGS.get('HandlerRead');
   assert.ok(narrowing);
   const { description, inputSchema } = narrowing.definition(
     variant,
@@ -39,51 +38,38 @@ function partOf(
   );
   return PART.parse(
     z.toJSONSchema(
-      schemaOn({ name: 'HandlerGet', description, inputSchema }, variant),
+      schemaOn({ name: 'HandlerRead', description, inputSchema }, variant),
       { io: 'input' },
     ),
   ).properties.part;
 }
 
 for (const variant of ['onprem', 'cloud'] as const) {
-  describe(`the parts a narrowed HandlerGet lists (${variant})`, () => {
-    const types = COMPACT_READ[variant];
+  describe(`the parts a narrowed HandlerRead lists (${variant})`, () => {
+    const types = READ_TYPES[variant];
     const every = partOf(variant, types, undefined).enum;
 
     it('are, for every type there is, every part some type serves', () => {
       assert.deepEqual(
         new Set(every),
         new Set([
-          ...types.flatMap((type) =>
-            partsFor(type, hasSourcePart(type), variant),
-          ),
+          ...types.flatMap((type) => readPartsOn(variant, type)),
           ...ADDRESSED,
-          ...UNNAMED,
         ]),
       );
     });
 
     for (const type of types) {
-      it(`${type} alone: the ones it serves, in its words too`, () => {
+      it(`${type} alone: the ones it serves`, () => {
         const part = partOf(variant, [type], []);
-        const served = [
-          ...partsFor(type, hasSourcePart(type), variant),
-          ...UNNAMED,
-        ];
+        const served = readPartsOn(variant, type);
         assert.deepEqual(new Set(part.enum), new Set(served));
-        // "a type with no source (PACKAGE)" names the types, not the part.
-        const words = part.description
-          .toLowerCase()
-          .split('no source (')
-          .join('');
-        for (const each of every) {
-          // A part is named as `<part> (` or `<part>:`; `size` opens its sentence.
-          const named =
-            each === 'size'
-              ? words.includes('size returns')
-              : words.includes(`${each} (`) || words.includes(`${each}:`);
-          assert.equal(named, part.enum.includes(each), each);
-        }
+        // The words are the same for every narrowing: they name no part,
+        // the enum lists them.
+        assert.equal(
+          part.description,
+          partOf(variant, types, undefined).description,
+        );
       });
     }
   });

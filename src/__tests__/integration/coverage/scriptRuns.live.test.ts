@@ -22,7 +22,7 @@
  * - `RunScripts` / `HandlerScript` `run` (on premise: each session key opens
  *   a SAP connection of its own): one call of several scripts, each reading
  *   another shared object — the two classes' sources and the package's
- *   metadata (`GetClass`, `GetPackage`; compact `HandlerGet`) — on a session
+ *   metadata (`GetClass`, `GetPackage`; compact `HandlerRead`) — on a session
  *   of its own; the call answers each run's document in input order, each
  *   `finished` with its own read and no other's. A suite of its own gives
  *   the owner `scriptRunsParallel: 2`: three scripts all answered, the third
@@ -746,8 +746,8 @@ const handle = JSON.parse(textOf(locked)).lock_handle;
 let read;
 let written;
 try {
-  read = await mcp.call('HandlerGet', { object_type: 'CLASS', part: 'source', class_name: className });
-  if (read.isError) throw new Error('HandlerGet: ' + textOf(read));
+  read = await mcp.call('HandlerRead', { object_type: 'CLASS', part: 'source', object_name: className });
+  if (read.isError) throw new Error('HandlerRead: ' + textOf(read));
   written = await mcp.call('HandlerUpdate', {
     object_type: 'CLASS',
     class_name: className,
@@ -1039,7 +1039,7 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
     );
   });
 
-  it('HandlerScript run: two scripts, each reading another shared class through HandlerGet on its own session, answer in input order, each its own read', async () => {
+  it('HandlerScript run: two scripts, each reading another shared class through HandlerRead on its own session, answer in input order, each its own read', async () => {
     if (!scriptRunsHere()) return;
     // Each session key has a SAP connection of its own: on premise.
     if (configuredSystem() !== 'onprem') {
@@ -1056,8 +1056,8 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
     const [first, second] = named.classNames;
     const reads: ScriptRead[] = [first, second].map((name, index) => ({
       name,
-      tool: 'HandlerGet',
-      input: { object_type: 'CLASS', part: 'source', class_name: name },
+      tool: 'HandlerRead',
+      input: { object_type: 'CLASS', part: 'source', object_name: name },
       session: index + 1,
     }));
     const answer = await liveCall('HandlerScript', {
@@ -1135,7 +1135,7 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       );
     });
 
-    it('HandlerScript run: lock, HandlerGet, HandlerUpdate under the handle and unlock complete on session 0 at the default bound', async () => {
+    it('HandlerScript run: lock, HandlerRead, HandlerUpdate under the handle and unlock complete on session 0 at the default bound', async () => {
       if (!scriptRunsHere()) return;
       // The lock's stateful session and the read on it: on premise.
       if (configuredSystem() !== 'onprem') {

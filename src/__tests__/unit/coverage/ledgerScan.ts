@@ -577,7 +577,7 @@ function pinRow(
   if (!isSystemKind(variantText)) problems.push('variant-not-literal');
   const part = given.get('part');
   if (
-    tool === 'HandlerGet' &&
+    tool === 'HandlerRead' &&
     given.has('object_type') &&
     part !== undefined &&
     isTypelessPart(part)

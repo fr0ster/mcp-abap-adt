@@ -90,13 +90,13 @@ describe('parseOwnProfile', () => {
   it('reads the four keys', () => {
     assert.deepEqual(
       parseOwnProfile(
-        'name: my-reads\npurpose: >\n  Reads\n  alone\ntools: compact\nallow-actions:\n  - HandlerGet.CLASS\n  - RunScript\n',
+        'name: my-reads\npurpose: >\n  Reads\n  alone\ntools: compact\nallow-actions:\n  - HandlerRead.CLASS\n  - RunScript\n',
       ),
       {
         name: 'my-reads',
         purpose: 'Reads alone',
         tools: 'compact',
-        allow: ['HandlerGet.CLASS', 'RunScript'],
+        allow: ['HandlerRead.CLASS', 'RunScript'],
       },
     );
     assert.deepEqual(parseOwnProfile(ownProfile()), {
@@ -390,18 +390,18 @@ describe('the rules a host gives none of', () => {
       valueIsPrefix: false as const,
     });
     const list = [
-      entry('HandlerGet', 'CLASS'),
+      entry('HandlerRead', 'CLASS'),
       entry('HandlerUpdate'),
       entry('HandlerGetData'),
       entry('RunScript'),
       entry('HandlerScript', 'run'),
       entry('UseProfile'),
-      entry('HandlerGet', 'KLASS'),
+      entry('HandlerRead', 'KLASS'),
       entry('GetClass'),
     ];
     assert.deepEqual(compact.unmatched(list), [
       'RunScript',
-      'HandlerGet.KLASS',
+      'HandlerRead.KLASS',
       'GetClass',
     ]);
   });
@@ -466,7 +466,7 @@ describe('a write of a faulty document is refused, nothing stored', () => {
     try {
       const { payload } = await s.write({
         kind: 'profile',
-        text: ownProfile({ tools: 'compact', allow: ['HandlerGet'] }),
+        text: ownProfile({ tools: 'compact', allow: ['HandlerRead'] }),
       });
       assert.equal(
         payload.message,

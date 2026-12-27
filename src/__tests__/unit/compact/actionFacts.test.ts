@@ -168,7 +168,7 @@ describe('the hint of the actions a group serves', () => {
   });
 
   it('leaves a tool with no actions of its own to its own mark', () => {
-    assert.equal(hintOfActions('HandlerGet', [['x']]), undefined);
+    assert.equal(hintOfActions('HandlerRead', [['x']]), undefined);
     assert.equal(hintOfActions('GetClass', [[]]), undefined);
   });
 });

@@ -88,13 +88,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'MESSAGE_CLASS',
         part: 'metadata',
-        message_class_name: 'ZMCP_PIN_MC',
+        object_name: 'ZMCP_PIN_MC',
       },
       answers: [CLASS_DOC],
       expected: [
@@ -463,14 +463,14 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'MESSAGE_CLASS_MESSAGE',
         part: 'metadata',
-        message_class_name: 'ZMCP_PIN_MC',
-        msgno: '001',
+        parent_name: 'ZMCP_PIN_MC',
+        object_name: '001',
       },
       answers: [CLASS_DOC],
       expected: [
@@ -841,13 +841,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'MESSAGE_CLASS',
         part: 'metadata',
-        message_class_name: 'ZMCP_PIN_MC',
+        object_name: 'ZMCP_PIN_MC',
       },
       answers: [CLASS_DOC],
       expected: [
@@ -1229,14 +1229,14 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'MESSAGE_CLASS_MESSAGE',
         part: 'metadata',
-        message_class_name: 'ZMCP_PIN_MC',
-        msgno: '001',
+        parent_name: 'ZMCP_PIN_MC',
+        object_name: '001',
       },
       answers: [CLASS_DOC],
       expected: [

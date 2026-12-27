@@ -83,8 +83,8 @@ const CALLS: Record<
 > = {
   full: { name: 'GetAdtTypes', args: {} },
   compact: {
-    name: 'HandlerGet',
-    args: { object_type: 'CLASS', class_name: 'ZCL_HARD_PROBE' },
+    name: 'HandlerRead',
+    args: { object_type: 'CLASS', object_name: 'ZCL_HARD_PROBE' },
   },
   tiny: SCRIPT_CALL,
   'tiny-ro': SCRIPT_CALL,
@@ -274,7 +274,7 @@ for (const kind of KINDS) {
       await check(launched, COMMANDS.http.full, kind, 'full');
     });
 
-    it('the compact stdio binary answers initialize and a HandlerGet call reaches the stand', async () => {
+    it('the compact stdio binary answers initialize and a HandlerRead call reaches the stand', async () => {
       const launched = await launchStdio({
         set: 'compact',
         kind,
@@ -284,7 +284,7 @@ for (const kind of KINDS) {
       await check(launched, COMMANDS.stdio.compact, kind, 'compact');
     });
 
-    it('the compact HTTP binary prints its listening line and a header-authenticated HandlerGet call reaches the stand', async () => {
+    it('the compact HTTP binary prints its listening line and a header-authenticated HandlerRead call reaches the stand', async () => {
       const launched = await launchHttp({
         set: 'compact',
         kind,

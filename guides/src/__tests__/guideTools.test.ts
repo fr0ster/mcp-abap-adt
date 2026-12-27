@@ -405,7 +405,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
           'matches',
         ).find((entry) => stringOf(entry, 'name') === name);
       for (const query of ['FORM_BODY', 'form body']) {
-        const form = await match(query, 'HandlerGetPartial');
+        const form = await match(query, 'HandlerRead');
         assert.deepEqual(member(form, 'route'), {
           field: 'read',
           value: 'FORM_BODY',
@@ -413,10 +413,10 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         });
         assert.equal(stringOf(form, 'group'), 'program-include');
       }
-      const node = await match('node_structure', 'HandlerGet');
-      assert.deepEqual(member(node, 'route'), {
+      const diff = await match('version_diff', 'HandlerRead');
+      assert.deepEqual(member(diff, 'route'), {
         field: 'part',
-        value: 'node_structure',
+        value: 'version_diff',
       });
       const where = await match('enable_only_types', 'HandlerSystem');
       assert.deepEqual(member(where, 'route'), {
@@ -434,7 +434,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
 
   it('FindTool excludes compact modes denied by the active view', async () => {
     const served = await connect(compactSet, {
-      denied: ['HandlerSystem.where_used', 'HandlerGetPartial.PROGRAM'],
+      denied: ['HandlerSystem.where_used', 'HandlerRead.PROGRAM.elements'],
     });
     try {
       for (const query of ['enable_only_types', 'FORM_BODY']) {
@@ -455,13 +455,13 @@ describe('FindGuide, ReadGuide and FindTool', () => {
       query: string,
     ): Promise<unknown> => {
       const served = await connect(compactSet, {
-        denied: denied.map((type) => `HandlerGet.${type}`),
+        denied: denied.map((type) => `HandlerRead.${type}`),
       });
       try {
         const entry = listOf(
           (await call(served.client, 'FindTool', { query })).json,
           'matches',
-        ).find((each) => stringOf(each, 'name') === 'HandlerGet');
+        ).find((each) => stringOf(each, 'name') === 'HandlerRead');
         return entry === undefined
           ? undefined
           : (member(entry, 'route') ?? 'no route');
@@ -516,10 +516,12 @@ describe('FindGuide, ReadGuide and FindTool', () => {
     });
     for (const read of reads) assert.ok(classes?.includes(read), read);
     const types = ['ENHANCEMENT_IMPLEMENTATION', 'ENHANCEMENT_SPOT'].map(
-      (type) => `HandlerGet.${type}`,
+      (type) => `HandlerRead.${type}`,
     );
     for (const denied of [[], types.slice(0, 1), types.slice(1)]) {
-      assert.deepEqual(await found(compactSet, denied, object), ['HandlerGet']);
+      assert.deepEqual(await found(compactSet, denied, object), [
+        'HandlerRead',
+      ]);
     }
     assert.equal(await found(compactSet, types, object), undefined);
   });
@@ -540,7 +542,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
       }
     };
     const tools = [
-      'HandlerGet',
+      'HandlerRead',
       'HandlerCreate',
       'HandlerUpdate',
       'HandlerDelete',
@@ -556,12 +558,12 @@ describe('FindGuide, ReadGuide and FindTool', () => {
       for (const tool of tools) assert.ok(open.includes(tool), open.join(' '));
       const narrowed = await found(
         types.flatMap((type) => [
-          `HandlerGet.${type}`,
+          `HandlerRead.${type}`,
           `HandlerDelete.${type}`,
         ]),
         args,
       );
-      assert.equal(narrowed.includes('HandlerGet'), false, words);
+      assert.equal(narrowed.includes('HandlerRead'), false, words);
       assert.equal(narrowed.includes('HandlerDelete'), false, words);
       assert.ok(narrowed.includes('HandlerUpdate'), narrowed.join(' '));
     }

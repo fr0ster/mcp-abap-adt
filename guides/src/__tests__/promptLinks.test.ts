@@ -55,9 +55,9 @@ function served(view: ProviderView, link: Link): boolean {
   );
 }
 
-/** A view's tools, `HandlerGet`'s `part` enum without `contents`. */
+/** A view's tools, `HandlerRead`'s `part` enum without `contents`. */
 function withoutContents(view: ProviderView): ProviderView {
-  return withoutValue(view, 'HandlerGet', 'part', 'contents');
+  return withoutValue(view, 'HandlerRead', 'part', 'contents');
 }
 
 /** A view's tools, `name`'s `field` enum without `value`. */
@@ -104,7 +104,7 @@ function withoutValue(
 const listOf = (core: string, value: string) => ({
   tool: {
     core,
-    compact: 'HandlerGetPartial',
+    compact: 'HandlerRead',
     compactValue: 'PROGRAM',
     compactPart: value,
     compactField: 'list' as const,
@@ -122,7 +122,7 @@ const TRANSPORTS = {
 
 const PACKAGE_CONTENTS: Link = {
   tool: {
-    compact: 'HandlerGet',
+    compact: 'HandlerRead',
     compactValue: 'PACKAGE',
     compactPart: 'contents',
   },
@@ -152,7 +152,7 @@ describe('the prompt links', () => {
     // The same link without the part stays served on the cut view.
     assert.equal(
       served(withoutContents(compact), {
-        tool: { compact: 'HandlerGet', compactValue: 'PACKAGE' },
+        tool: { compact: 'HandlerRead', compactValue: 'PACKAGE' },
       }),
       true,
     );
@@ -168,18 +168,15 @@ describe('the prompt links', () => {
       requires: [],
       steps: [{ text: 'A step.', see: [LIST_EVENTS] }],
     });
-    assert.ok(
-      step?.includes('`HandlerGetPartial` `PROGRAM` list `EVENTS`'),
-      step,
-    );
+    assert.ok(step?.includes('`HandlerRead` `PROGRAM` list `EVENTS`'), step);
     // Its value cut from the list enum, the program type still offered: the
     // link is gone; the program's other list stays.
-    const cut = withoutValue(compact, 'HandlerGetPartial', 'list', 'EVENTS');
+    const cut = withoutValue(compact, 'HandlerRead', 'list', 'EVENTS');
     assert.equal(served(cut, LIST_EVENTS), false);
     assert.equal(served(cut, LIST_FORMS), true);
     // Without the program type the list is not offered: neither is the link.
     const noProgram = await viewOf(compactSet, {
-      denied: ['HandlerGetPartial.PROGRAM'],
+      denied: ['HandlerRead.PROGRAM'],
     });
     assert.equal(served(noProgram, LIST_EVENTS), false);
     // Core names its own tool.

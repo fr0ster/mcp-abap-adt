@@ -21554,7 +21554,7 @@ async function enhancementFacts(names, types) {
   const readable = names.filter((name) => ENHANCEMENT_TOOLS[types.get(name)] !== undefined);
   const answers = await inLanes(readable, async (name, key) =>
     settled(
-      'HandlerGet',
+      'HandlerRead',
       await mcp.call(
         'HandlerRead',
         { object_type: 'ENHANCEMENT_IMPLEMENTATION', object_name: name, part: 'metadata' },
@@ -24369,7 +24369,7 @@ async function enhancementFacts(names, types) {
   const readable = names.filter((name) => ENHANCEMENT_TOOLS[types.get(name)] !== undefined);
   const answers = await inLanes(readable, async (name, key) =>
     settled(
-      'HandlerGet',
+      'HandlerRead',
       await mcp.call(
         'HandlerRead',
         { object_type: 'ENHANCEMENT_IMPLEMENTATION', object_name: name, part: 'metadata' },

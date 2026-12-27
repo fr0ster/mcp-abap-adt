@@ -289,7 +289,7 @@ describe('a cloud system with a basic credential', () => {
       );
     }
     for (const tool of [
-      'HandlerGet',
+      'HandlerRead',
       'HandlerCheckRun',
       'HandlerDeletionCheck',
     ]) {

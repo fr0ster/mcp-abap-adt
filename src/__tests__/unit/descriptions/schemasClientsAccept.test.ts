@@ -1,7 +1,7 @@
 /**
  * Every published schema is one the clients accept (bench, 2026-12-17,
  * `20261217-profiles-stdio.md`): Claude Code refused compact
- * `HandlerGetPartial` whole — `Tool 'HandlerGetPartial' has an invalid
+ * `HandlerRead` whole — `Tool 'HandlerRead' has an invalid
  * outputSchema: items value must be ["object","boolean"]` — for a tuple,
  * published as `items: [ {…}, {…} ]` (the draft-07 array form). The words are
  * those of Ajv's meta-schema check under JSON Schema 2020-12, where `items`

@@ -42,9 +42,8 @@ const KIND_OF: Readonly<Record<string, typeof WRITES | typeof READS>> = {
   HandlerCheckRun: READS,
   HandlerDeletionCheck: READS,
   HandlerFeed: READS,
-  HandlerGet: READS,
+  HandlerRead: READS,
   HandlerGetData: READS,
-  HandlerGetPartial: READS,
   HandlerProfileList: READS,
   HandlerProfileRun: READS,
   HandlerProfileView: READS,
@@ -52,7 +51,6 @@ const KIND_OF: Readonly<Record<string, typeof WRITES | typeof READS>> = {
   HandlerServiceBindingValidate: READS,
   HandlerRepository: READS,
   HandlerSystem: READS,
-  HandlerVersionHistory: READS,
   HandlerUnitTestResult: READS,
   HandlerUnitTestRun: READS,
   HandlerUnitTestStatus: READS,
@@ -63,8 +61,7 @@ const KIND_OF: Readonly<Record<string, typeof WRITES | typeof READS>> = {
 const READS_PROGRAM_ON_CLOUD = [
   'HandlerCheckRun',
   'HandlerDeletionCheck',
-  'HandlerGet',
-  'HandlerGetPartial',
+  'HandlerRead',
 ] as const;
 
 describe('compact tools and PROGRAM on ABAP cloud', () => {
@@ -197,7 +194,7 @@ describe('compact tools that offer INCLUDE on ABAP cloud', () => {
         .filter((entry) => membersOn(entry, 'cloud').includes('INCLUDE'))
         .map((entry) => entry.toolDefinition.name)
         .sort(),
-      ['HandlerDeletionCheck', 'HandlerGet'],
+      ['HandlerDeletionCheck', 'HandlerRead'],
     );
   });
 });

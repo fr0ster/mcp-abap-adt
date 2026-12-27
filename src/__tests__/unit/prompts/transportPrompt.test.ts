@@ -87,7 +87,7 @@ describe('the texts (spec §2.5)', () => {
       }),
       [
         'Move entries of the task "SOME_TASK" to the task "OTHER_TASK".',
-        '1. Read the task\'s entries: call HandlerGet with object_type: "TRANSPORT", transport_number: "SOME_TASK", background: false.',
+        '1. Read the task\'s entries: call HandlerRead with object_type: "TRANSPORT", object_name: "SOME_TASK", background: false.',
         '2. Call HandlerTransport with action: "move_objects", transport_number: "SOME_TASK", target_number: "OTHER_TASK", objects: the entries to move from step 1, each as { object_name: the entry\'s name, object_type: the entry\'s type, position: the entry\'s position, pgmid: the entry\'s pgmid }. The entries to move are chosen with the user. An entry the read answers without a position is named to the user and left out of the call.',
       ].join('\n'),
     );
@@ -112,7 +112,7 @@ describe('the texts (spec §2.5)', () => {
       { action: 'log', number: 'SOME_TASK' },
       [
         'Read the action log of the request or task "SOME_TASK".',
-        '1. Call HandlerGet with object_type: "TRANSPORT", part: "action_log", transport_number: "SOME_TASK", background: false.',
+        '1. Call HandlerRead with object_type: "TRANSPORT", part: "action_log", object_name: "SOME_TASK", background: false.',
       ],
     ],
     [
@@ -136,7 +136,7 @@ describe('the texts (spec §2.5)', () => {
       },
       [
         'Remove the CLASS "SOME_CLASS" from the task "SOME_TASK".',
-        '1. Read the task\'s entries: call HandlerGet with object_type: "TRANSPORT", transport_number: "SOME_TASK", background: false. Take the entry whose name is "SOME_CLASS", type "CLAS" and pgmid "R3TR".',
+        '1. Read the task\'s entries: call HandlerRead with object_type: "TRANSPORT", object_name: "SOME_TASK", background: false. Take the entry whose name is "SOME_CLASS", type "CLAS" and pgmid "R3TR".',
         '2. Call HandlerTransport with action: "remove_object", transport_number: "SOME_TASK", object_name: the name from step 1, object_type: the type from step 1, position: the position from step 1, pgmid: the pgmid from step 1. An entry the read answers without a position is named to the user and left out of the call.',
       ],
     ],
@@ -336,8 +336,8 @@ describe('the deny list', () => {
     );
   });
 
-  it('HandlerGet.TRANSPORT removes objects and move_objects', async () => {
-    const actions = await actionsOf(compactToolSet, ['HandlerGet.TRANSPORT']);
+  it('HandlerRead.TRANSPORT removes objects and move_objects', async () => {
+    const actions = await actionsOf(compactToolSet, ['HandlerRead.TRANSPORT']);
     assert.ok(!actions.includes('objects'));
     assert.ok(!actions.includes('move_objects'));
     assert.ok(actions.includes('list'));
@@ -350,8 +350,8 @@ describe('the deny list', () => {
     ['HandlerTransport.remove_object', 'remove_object'],
     ['HandlerTransport.move_objects', 'move_objects'],
     ['HandlerTransport.sort_and_compress', 'sort_compress'],
-    ['HandlerGet.TRANSPORT', 'log'],
-    ['HandlerGet.TRANSPORT', 'remove_object'],
+    ['HandlerRead.TRANSPORT', 'log'],
+    ['HandlerRead.TRANSPORT', 'remove_object'],
   ] as const) {
     it(`${denied} removes ${action}`, async () => {
       assert.ok(!(await actionsOf(compactToolSet, [denied])).includes(action));

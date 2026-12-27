@@ -743,8 +743,7 @@ function outlinesRead(server: FixtureServer): string[] {
   return server.calls
     .filter(
       (call) =>
-        (call.name === 'GetObjectOutline' ||
-          call.name === 'HandlerGetPartial') &&
+        (call.name === 'GetObjectOutline' || call.name === 'HandlerRead') &&
         JSON.stringify(call.args).includes('"view":"parts"'),
     )
     .map((call) => {
@@ -1993,7 +1992,7 @@ for (const set of SETS) {
         server.calls.some(
           (call) =>
             call.name === 'GetPackage' ||
-            (call.name === 'HandlerGet' &&
+            (call.name === 'HandlerRead' &&
               JSON.stringify(call.args).includes('SAP_STD')),
         ),
         false,

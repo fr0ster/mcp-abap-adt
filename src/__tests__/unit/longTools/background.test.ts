@@ -13,7 +13,7 @@
  *   result in the call, on a session of its own, logged off after the
  *   answer, and keeps nothing.
  *
- * `HandlerGet`'s run-reading parts (`UNIT_TEST` / `CDS_UNIT_TEST`,
+ * `HandlerRead`'s run-reading parts (`UNIT_TEST` / `CDS_UNIT_TEST`,
  * `activation_status` / `activation_results`) are read in the call: a
  * `background` there is refused before anything is sent, and without one
  * the call runs on the instance's connection. `SearchSource` is on the list
@@ -273,14 +273,14 @@ for (const [runArgs, path] of [
     '/activation/results/run-placeholder-1',
   ],
 ] satisfies [Record<string, string>, string][]) {
-  describe(format("HandlerGet's run part %o", runArgs), () => {
+  describe(format("HandlerRead's run part %o", runArgs), () => {
     it('background with a run-reading part is refused before anything is sent', async () => {
-      const stand = await longStand('HandlerGet', {
+      const stand = await longStand('HandlerRead', {
         backgroundRuns: new InMemoryBackgroundRuns(),
       });
       try {
         for (const background of [true, false]) {
-          const answer = await stand.call('HandlerGet', {
+          const answer = await stand.call('HandlerRead', {
             ...runArgs,
             background,
           });
@@ -302,11 +302,11 @@ for (const [runArgs, path] of [
     });
 
     it("a run-reading part answers in the call, on the instance's connection", async () => {
-      const stand = await longStand('HandlerGet', {
+      const stand = await longStand('HandlerRead', {
         backgroundRuns: new InMemoryBackgroundRuns(),
       });
       try {
-        const answer = await stand.call('HandlerGet', runArgs);
+        const answer = await stand.call('HandlerRead', runArgs);
         assert.equal(payloadOf(answer).run_handle, undefined);
         const reads = stand.standIn.requests.filter((r) =>
           r.url.includes(path),

@@ -383,13 +383,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'CLASS',
         part: 'size',
-        class_name: 'ZCL_SP',
+        object_name: 'ZCL_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -404,13 +404,14 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
-        object_type: 'LOCAL_TYPES',
+        object_type: 'CLASS',
+        include: 'implementations',
         part: 'size',
-        class_name: 'ZCL_SP',
+        object_name: 'ZCL_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -425,13 +426,14 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
-        object_type: 'LOCAL_DEFINITIONS',
+        object_type: 'CLASS',
+        include: 'definitions',
         part: 'size',
-        class_name: 'ZCL_SP',
+        object_name: 'ZCL_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -446,13 +448,14 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
-        object_type: 'LOCAL_MACROS',
+        object_type: 'CLASS',
+        include: 'macros',
         part: 'size',
-        class_name: 'ZCL_SP',
+        object_name: 'ZCL_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -467,13 +470,14 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
-        object_type: 'LOCAL_TEST_CLASS',
+        object_type: 'CLASS',
+        include: 'testclasses',
         part: 'size',
-        class_name: 'ZCL_SP',
+        object_name: 'ZCL_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -488,13 +492,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'INTERFACE',
         part: 'size',
-        interface_name: 'ZIF_SP',
+        object_name: 'ZIF_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -509,13 +513,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'PROGRAM',
         part: 'size',
-        program_name: 'ZSP_PROG',
+        object_name: 'ZSP_PROG',
       },
       answers: [SOURCE],
       expected: [
@@ -530,13 +534,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'INCLUDE',
         part: 'size',
-        include_name: 'ZSP_INCL',
+        object_name: 'ZSP_INCL',
       },
       answers: [SOURCE],
       expected: [
@@ -551,14 +555,14 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'FUNCTION_MODULE',
         part: 'size',
-        function_module_name: 'Z_MCP_SHR_FM',
-        function_group_name: 'ZMCP_SHR_FGRP',
+        object_name: 'Z_MCP_SHR_FM',
+        parent_name: 'ZMCP_SHR_FGRP',
       },
       answers: [MODULE_METADATA, SOURCE],
       expected: [
@@ -582,13 +586,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'DDL',
         part: 'size',
-        ddl_name: 'ZSP_DDL',
+        object_name: 'ZSP_DDL',
       },
       answers: [SOURCE],
       expected: [
@@ -603,13 +607,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'BEHAVIOR_DEFINITION',
         part: 'size',
-        behavior_definition_name: 'ZSP_BDEF',
+        object_name: 'ZSP_BDEF',
       },
       answers: [SOURCE],
       expected: [
@@ -624,13 +628,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'BEHAVIOR_IMPLEMENTATION',
         part: 'size',
-        behavior_implementation_name: 'ZBP_SP',
+        object_name: 'ZBP_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -645,13 +649,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'SERVICE_DEFINITION',
         part: 'size',
-        service_definition_name: 'ZSP_SRVD',
+        object_name: 'ZSP_SRVD',
       },
       answers: [SOURCE],
       expected: [
@@ -666,13 +670,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'METADATA_EXTENSION',
         part: 'size',
-        metadata_extension_name: 'ZSP_DDLX',
+        object_name: 'ZSP_DDLX',
       },
       answers: [SOURCE],
       expected: [
@@ -687,13 +691,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'TABLE',
         part: 'size',
-        table_name: 'ZSP_TAB',
+        object_name: 'ZSP_TAB',
       },
       answers: [SOURCE],
       expected: [
@@ -708,13 +712,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'STRUCTURE',
         part: 'size',
-        structure_name: 'ZSP_STRU',
+        object_name: 'ZSP_STRU',
       },
       answers: [SOURCE],
       expected: [
@@ -1334,13 +1338,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'CLASS',
         part: 'size',
-        class_name: 'ZCL_SP',
+        object_name: 'ZCL_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -1355,13 +1359,14 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
-        object_type: 'LOCAL_TYPES',
+        object_type: 'CLASS',
+        include: 'implementations',
         part: 'size',
-        class_name: 'ZCL_SP',
+        object_name: 'ZCL_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -1376,13 +1381,14 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
-        object_type: 'LOCAL_DEFINITIONS',
+        object_type: 'CLASS',
+        include: 'definitions',
         part: 'size',
-        class_name: 'ZCL_SP',
+        object_name: 'ZCL_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -1397,13 +1403,14 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
-        object_type: 'LOCAL_MACROS',
+        object_type: 'CLASS',
+        include: 'macros',
         part: 'size',
-        class_name: 'ZCL_SP',
+        object_name: 'ZCL_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -1418,13 +1425,14 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
-        object_type: 'LOCAL_TEST_CLASS',
+        object_type: 'CLASS',
+        include: 'testclasses',
         part: 'size',
-        class_name: 'ZCL_SP',
+        object_name: 'ZCL_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -1439,13 +1447,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'INTERFACE',
         part: 'size',
-        interface_name: 'ZIF_SP',
+        object_name: 'ZIF_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -1460,13 +1468,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'PROGRAM',
         part: 'size',
-        program_name: 'ZSP_PROG',
+        object_name: 'ZSP_PROG',
       },
       answers: [SOURCE],
       expected: [
@@ -1481,13 +1489,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'INCLUDE',
         part: 'size',
-        include_name: 'ZSP_INCL',
+        object_name: 'ZSP_INCL',
       },
       answers: [SOURCE],
       expected: [
@@ -1502,14 +1510,14 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'FUNCTION_MODULE',
         part: 'size',
-        function_module_name: 'Z_MCP_SHR_FM',
-        function_group_name: 'ZMCP_SHR_FGRP',
+        object_name: 'Z_MCP_SHR_FM',
+        parent_name: 'ZMCP_SHR_FGRP',
       },
       answers: [MODULE_METADATA, SOURCE],
       expected: [
@@ -1533,13 +1541,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'DDL',
         part: 'size',
-        ddl_name: 'ZSP_DDL',
+        object_name: 'ZSP_DDL',
       },
       answers: [SOURCE],
       expected: [
@@ -1554,13 +1562,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'BEHAVIOR_DEFINITION',
         part: 'size',
-        behavior_definition_name: 'ZSP_BDEF',
+        object_name: 'ZSP_BDEF',
       },
       answers: [SOURCE],
       expected: [
@@ -1575,13 +1583,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'BEHAVIOR_IMPLEMENTATION',
         part: 'size',
-        behavior_implementation_name: 'ZBP_SP',
+        object_name: 'ZBP_SP',
       },
       answers: [SOURCE],
       expected: [
@@ -1596,13 +1604,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'SERVICE_DEFINITION',
         part: 'size',
-        service_definition_name: 'ZSP_SRVD',
+        object_name: 'ZSP_SRVD',
       },
       answers: [SOURCE],
       expected: [
@@ -1617,13 +1625,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'METADATA_EXTENSION',
         part: 'size',
-        metadata_extension_name: 'ZSP_DDLX',
+        object_name: 'ZSP_DDLX',
       },
       answers: [SOURCE],
       expected: [
@@ -1638,13 +1646,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'TABLE',
         part: 'size',
-        table_name: 'ZSP_TAB',
+        object_name: 'ZSP_TAB',
       },
       answers: [SOURCE],
       expected: [
@@ -1659,13 +1667,13 @@ describe('source parts', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'STRUCTURE',
         part: 'size',
-        structure_name: 'ZSP_STRU',
+        object_name: 'ZSP_STRU',
       },
       answers: [SOURCE],
       expected: [
@@ -1950,7 +1958,7 @@ const FUNCTION_GROUP_REF =
 describe('Compact partial source requests', () => {
   pinCases([
     {
-      tool: 'HandlerGetPartial',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -1961,6 +1969,7 @@ describe('Compact partial source requests', () => {
             ref: CLASS_REF,
           },
         ],
+        part: 'elements',
       },
       answers: PART_SOURCE,
       expected: [
@@ -1975,7 +1984,7 @@ describe('Compact partial source requests', () => {
       ],
     },
     {
-      tool: 'HandlerGetPartial',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -1986,6 +1995,7 @@ describe('Compact partial source requests', () => {
             ref: INTERFACE_REF,
           },
         ],
+        part: 'elements',
       },
       answers: PART_SOURCE,
       expected: [
@@ -2000,7 +2010,7 @@ describe('Compact partial source requests', () => {
       ],
     },
     {
-      tool: 'HandlerGetPartial',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -2011,6 +2021,7 @@ describe('Compact partial source requests', () => {
             ref: PROGRAM_REF,
           },
         ],
+        part: 'elements',
       },
       answers: PART_SOURCE,
       expected: [
@@ -2025,7 +2036,7 @@ describe('Compact partial source requests', () => {
       ],
     },
     {
-      tool: 'HandlerGetPartial',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -2036,6 +2047,7 @@ describe('Compact partial source requests', () => {
             ref: INCLUDE_REF,
           },
         ],
+        part: 'elements',
       },
       answers: PART_SOURCE,
       expected: [
@@ -2050,7 +2062,7 @@ describe('Compact partial source requests', () => {
       ],
     },
     {
-      tool: 'HandlerGetPartial',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -2061,6 +2073,7 @@ describe('Compact partial source requests', () => {
             ref: FUNCTION_GROUP_REF,
           },
         ],
+        part: 'elements',
       },
       answers: PART_SOURCE,
       expected: [
@@ -2075,13 +2088,13 @@ describe('Compact partial source requests', () => {
       ],
     },
     {
-      tool: 'HandlerGetPartial',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'FUNCTION_MODULE',
         object_name: 'Z_SP_FM',
-        function_group_name: 'ZSP_FG',
+        parent_name: 'ZSP_FG',
         targets: [
           {
             address: {
@@ -2090,6 +2103,7 @@ describe('Compact partial source requests', () => {
             },
           },
         ],
+        part: 'elements',
       },
       answers: PART_SOURCE,
       expected: [
@@ -2104,7 +2118,7 @@ describe('Compact partial source requests', () => {
       ],
     },
     {
-      tool: 'HandlerGetPartial',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -2115,6 +2129,7 @@ describe('Compact partial source requests', () => {
             ref: CLASS_REF,
           },
         ],
+        part: 'elements',
       },
       answers: PART_SOURCE,
       expected: [
@@ -2129,7 +2144,7 @@ describe('Compact partial source requests', () => {
       ],
     },
     {
-      tool: 'HandlerGetPartial',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -2140,6 +2155,7 @@ describe('Compact partial source requests', () => {
             ref: INTERFACE_REF,
           },
         ],
+        part: 'elements',
       },
       answers: PART_SOURCE,
       expected: [
@@ -2154,7 +2170,7 @@ describe('Compact partial source requests', () => {
       ],
     },
     {
-      tool: 'HandlerGetPartial',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -2165,6 +2181,7 @@ describe('Compact partial source requests', () => {
             ref: PROGRAM_REF,
           },
         ],
+        part: 'elements',
       },
       answers: PART_SOURCE,
       expected: [
@@ -2179,7 +2196,7 @@ describe('Compact partial source requests', () => {
       ],
     },
     {
-      tool: 'HandlerGetPartial',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -2190,6 +2207,7 @@ describe('Compact partial source requests', () => {
             ref: INCLUDE_REF,
           },
         ],
+        part: 'elements',
       },
       answers: PART_SOURCE,
       expected: [
@@ -2204,7 +2222,7 @@ describe('Compact partial source requests', () => {
       ],
     },
     {
-      tool: 'HandlerGetPartial',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -2215,6 +2233,7 @@ describe('Compact partial source requests', () => {
             ref: FUNCTION_GROUP_REF,
           },
         ],
+        part: 'elements',
       },
       answers: PART_SOURCE,
       expected: [
@@ -2229,13 +2248,13 @@ describe('Compact partial source requests', () => {
       ],
     },
     {
-      tool: 'HandlerGetPartial',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'FUNCTION_MODULE',
         object_name: 'Z_SP_FM',
-        function_group_name: 'ZSP_FG',
+        parent_name: 'ZSP_FG',
         targets: [
           {
             address: {
@@ -2244,6 +2263,7 @@ describe('Compact partial source requests', () => {
             },
           },
         ],
+        part: 'elements',
       },
       answers: PART_SOURCE,
       expected: [

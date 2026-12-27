@@ -3,7 +3,7 @@
  * into a communication batch — a tool must be listed, an entry's `when` must
  * hold for the arguments, and its `connection` (when it names one) must be
  * the call's. Arguments are compared as the handlers read them: upper-cased,
- * an absent `part` of `HandlerGet` read as `source`.
+ * an absent `part` of `HandlerRead` read as `source`.
  */
 
 import assert from 'node:assert/strict';
@@ -60,12 +60,15 @@ describe('eligible', () => {
     }
   });
 
-  it('HandlerGet TRANSPORT is admitted with part metadata as without part: the same one request', () => {
+  it('HandlerRead TRANSPORT is admitted with part metadata as without part: the same one request', () => {
     const args = { object_type: 'TRANSPORT', transport_number: 'ZZZK900001' };
     for (const asked of [args, { ...args, part: 'metadata' }]) {
-      assert.deepStrictEqual(eligible('HandlerGet', asked, 'http', 'compact'), {
-        ok: true,
-      });
+      assert.deepStrictEqual(
+        eligible('HandlerRead', asked, 'http', 'compact'),
+        {
+          ok: true,
+        },
+      );
     }
   });
 
@@ -169,63 +172,36 @@ describe('eligible', () => {
     });
   });
 
-  it('HandlerGet part contents is not eligible, UNIT_TEST/CDS_UNIT_TEST with run_id are; absent part reads as source, a package part as metadata', () => {
-    const cls = { object_type: 'CLASS', class_name: 'CLAS_A' };
-    assert.deepStrictEqual(eligible('HandlerGet', cls, 'http', 'compact'), {
+  it('HandlerRead part contents is not eligible; absent part reads as source, a package part as metadata', () => {
+    const cls = { object_type: 'CLASS', object_name: 'CLAS_A' };
+    assert.deepStrictEqual(eligible('HandlerRead', cls, 'http', 'compact'), {
       ok: true,
     });
     assert.deepStrictEqual(
-      eligible('HandlerGet', { ...cls, part: 'source' }, 'http', 'compact'),
+      eligible('HandlerRead', { ...cls, part: 'source' }, 'http', 'compact'),
       {
         ok: true,
       },
     );
-    const pkg = { object_type: 'PACKAGE', package_name: 'PKG_A' };
+    const pkg = { object_type: 'PACKAGE', object_name: 'PKG_A' };
     assert.deepStrictEqual(
-      eligible('HandlerGet', { ...pkg, part: 'metadata' }, 'http', 'compact'),
+      eligible('HandlerRead', { ...pkg, part: 'metadata' }, 'http', 'compact'),
       { ok: true },
     );
     // A package has no source: part source is refused and sends nothing, so
     // nothing admits it; an absent part reads its metadata, one request.
     assert.deepStrictEqual(
-      eligible('HandlerGet', { ...pkg, part: 'source' }, 'http', 'compact'),
+      eligible('HandlerRead', { ...pkg, part: 'source' }, 'http', 'compact'),
       { ok: false, reason: 'arguments' },
     );
-    assert.deepStrictEqual(eligible('HandlerGet', pkg, 'http', 'compact'), {
+    assert.deepStrictEqual(eligible('HandlerRead', pkg, 'http', 'compact'), {
       ok: true,
     });
     assert.deepStrictEqual(
-      eligible('HandlerGet', { ...pkg, part: 'contents' }, 'http', 'compact'),
+      eligible('HandlerRead', { ...pkg, part: 'contents' }, 'http', 'compact'),
       { ok: false, reason: 'arguments' },
     );
-    // A unit-test run's result: one request, with its run_id.
-    for (const object_type of ['UNIT_TEST', 'CDS_UNIT_TEST']) {
-      assert.deepStrictEqual(
-        eligible(
-          'HandlerGet',
-          { object_type, run_id: 'RUN_A' },
-          'http',
-          'compact',
-        ),
-        { ok: true },
-      );
-      assert.deepStrictEqual(
-        eligible('HandlerGet', { object_type }, 'http', 'compact'),
-        {
-          ok: false,
-          reason: 'arguments',
-        },
-      );
-      assert.deepStrictEqual(
-        eligible(
-          'HandlerGet',
-          { object_type, part: 'metadata', run_id: 'RUN_A' },
-          'http',
-          'compact',
-        ),
-        { ok: false, reason: 'arguments' },
-      );
-    }
+    // A unit-test run's result is read by its own tool, with its run_id.
     for (const tool of ['HandlerUnitTestResult', 'HandlerCdsUnitTestResult']) {
       assert.deepStrictEqual(
         eligible(tool, { run_id: 'RUN_A' }, 'http', 'compact'),
@@ -242,8 +218,8 @@ describe('eligible', () => {
     for (const part of ['source', 'metadata']) {
       assert.deepStrictEqual(
         eligible(
-          'HandlerGet',
-          { object_type: 'CLASS', part, class_name: 'CLAS_A' },
+          'HandlerRead',
+          { object_type: 'CLASS', part, object_name: 'CLAS_A' },
           'http',
           'compact',
         ),
@@ -255,12 +231,12 @@ describe('eligible', () => {
     // metadata is the one request, checked locally.
     const module = (part: string) =>
       eligible(
-        'HandlerGet',
+        'HandlerRead',
         {
           object_type: 'FUNCTION_MODULE',
           part,
-          function_module_name: 'FM_A',
-          function_group_name: 'FUGR_A',
+          object_name: 'FM_A',
+          parent_name: 'FUGR_A',
         },
         'http',
         'compact',
@@ -269,20 +245,17 @@ describe('eligible', () => {
       [module('source'), module('metadata')],
       [{ ok: false, reason: 'arguments' }, { ok: true }],
     );
-    // Its group given in any of the ways the tool takes; without one a
+    // Its group given in parent_name; without one a
     // repository search is answered first, so nothing of it is recorded.
     for (const part of ['metadata', 'draft']) {
       for (const [names, admitted] of [
-        [{ function_module_name: 'FUGR_A|FM_A' }, true],
-        [{ object_name: 'FUGR_A|FM_A' }, true],
-        [{ object_name: 'FM_A', function_group_name: 'FUGR_A' }, true],
-        [{ function_module_name: 'FM_A' }, false],
+        [{ object_name: 'FM_A', parent_name: 'FUGR_A' }, true],
         [{ object_name: 'FM_A' }, false],
-        [{ object_name: 'FM_A', function_group_name: ' ' }, false],
+        [{ object_name: 'FM_A', parent_name: ' ' }, false],
       ] as const) {
         assert.equal(
           eligible(
-            'HandlerGet',
+            'HandlerRead',
             { object_type: 'function_module', part, ...names },
             'http',
             'compact',
@@ -292,29 +265,6 @@ describe('eligible', () => {
         );
       }
     }
-    // A package node is one request too: its blank body is answered as it is.
-    assert.deepStrictEqual(
-      eligible(
-        'HandlerGet',
-        { part: 'node_structure', object_adt_type: 'devc/k', object_name: 'P' },
-        'http',
-        'compact',
-      ),
-      { ok: true },
-    );
-    assert.deepStrictEqual(
-      eligible(
-        'HandlerGet',
-        {
-          part: 'node_structure',
-          object_adt_type: 'CLAS/OC',
-          object_name: 'C',
-        },
-        'http',
-        'compact',
-      ),
-      { ok: true },
-    );
   });
 
   it('HandlerLock PACKAGE over rfc is not eligible', () => {
@@ -370,17 +320,6 @@ describe('eligible', () => {
         eligible(
           'HandlerUpdate',
           { object_type, source_code: '<doc/>', lock_handle: LOCK },
-          'http',
-          'compact',
-        ),
-        { ok: true },
-      );
-    }
-    for (const object_type of ['unit_test', 'UNIT_TEST']) {
-      assert.deepStrictEqual(
-        eligible(
-          'HandlerGet',
-          { object_type, run_id: 'RUN_A' },
           'http',
           'compact',
         ),
@@ -484,19 +423,6 @@ describe('eligible', () => {
         },
       );
     }
-    // The activation run's reads, by run_id.
-    for (const part of ['activation_status', 'activation_results']) {
-      assert.deepStrictEqual(
-        eligible('HandlerGet', { part, run_id: 'R' }, 'http', 'compact'),
-        {
-          ok: true,
-        },
-      );
-      assert.deepStrictEqual(
-        eligible('HandlerGet', { part }, 'http', 'compact'),
-        no,
-      );
-    }
     assert.deepStrictEqual(
       eligible(
         'HandlerProfileRun',
@@ -533,7 +459,7 @@ describe('eligible', () => {
     );
     assert.deepStrictEqual(
       eligible(
-        'HandlerGet',
+        'HandlerRead',
         { part: 'node_structure', object_name: 'C' },
         'http',
         'compact',
@@ -758,7 +684,7 @@ describe('eligible by set', () => {
     });
     assert.deepStrictEqual(
       eligible(
-        'HandlerGet',
+        'HandlerRead',
         { object_type: 'CLASS', object_name: 'CLAS_A' },
         'http',
         'core',
@@ -801,23 +727,23 @@ describe('eligible by set', () => {
     assert.equal(absentReadsAs('GetFunctionModule', 'part'), 'source');
   });
 
-  it("an absent part of HandlerGet reads as its type's: metadata for a type with no source, else source", () => {
+  it("an absent part of HandlerRead reads as its type's: metadata for a type with no source, else source", () => {
     for (const type of ['PACKAGE', 'domain', 'DATA_ELEMENT', 'TABLE_TYPE']) {
       assert.equal(
-        absentReadsAs('HandlerGet', 'part', { object_type: type }),
+        absentReadsAs('HandlerRead', 'part', { object_type: type }),
         'metadata',
         type,
       );
     }
     for (const type of ['CLASS', 'FUNCTION_GROUP']) {
       assert.equal(
-        absentReadsAs('HandlerGet', 'part', { object_type: type }),
+        absentReadsAs('HandlerRead', 'part', { object_type: type }),
         'source',
         type,
       );
     }
-    assert.equal(absentReadsAs('HandlerGet', 'part', {}), 'source');
-    assert.equal(absentReadsAs('HandlerGet', 'part'), 'source');
+    assert.equal(absentReadsAs('HandlerRead', 'part', {}), 'source');
+    assert.equal(absentReadsAs('HandlerRead', 'part'), 'source');
   });
 });
 

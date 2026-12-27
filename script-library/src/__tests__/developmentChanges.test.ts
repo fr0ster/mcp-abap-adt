@@ -168,17 +168,18 @@ class ChangesServer extends WorldServer {
     // With `history`, every object's versions name the development's request.
     if (
       this.history &&
-      (name === 'GetObjectVersions' || name === 'HandlerVersionHistory')
+      (name === 'GetObjectVersions' ||
+        (name === 'HandlerRead' && call.part === 'versions'))
     ) {
       return super.answer(name, { ...call, object_name: 'ZROOT' });
     }
     // A program's source, as its tool answers it: a JSON text in both sets.
     const program = this.programs.find(
-      (each) => each.name === call.program_name,
+      (each) => each.name === (call.program_name ?? call.object_name),
     );
     if (
       program !== undefined &&
-      (name === 'GetProgram' || name === 'HandlerGet') &&
+      (name === 'GetProgram' || name === 'HandlerRead') &&
       (call.part === undefined || call.part === 'source')
     ) {
       return json({ success: true, source: program.sources[0]?.text ?? '' });

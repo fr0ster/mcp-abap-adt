@@ -2,7 +2,7 @@
  * A version list's or a version's failure, read by the cause SAP names
  * (`versionRefusal.ts`, measured on premise 2026-12-21). Each case runs
  * through the version tools of both families — core `GetObjectVersions` /
- * `GetObjectVersionSource`, compact `HandlerVersionHistory` `list` /
+ * `GetObjectVersionSource`, compact `HandlerRead` `list` /
  * `source` — over a connection double that answers SAP's measured answer.
  * Runs anywhere.
  */
@@ -83,12 +83,12 @@ const FAMILIES = [
   {
     family: 'compact',
     list: [
-      'HandlerVersionHistory',
-      { action: 'list', object_type: 'include', object_name: NAME },
+      'HandlerRead',
+      { part: 'versions', object_type: 'INCLUDE', object_name: NAME },
     ],
     source: [
-      'HandlerVersionHistory',
-      { action: 'source', object_type: 'include', content_uri: CONTENT },
+      'HandlerRead',
+      { part: 'version_source', object_type: 'INCLUDE', content_uri: CONTENT },
     ],
   },
 ] as const;

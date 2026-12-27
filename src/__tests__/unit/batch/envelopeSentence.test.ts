@@ -95,11 +95,11 @@ describe('the sentence names only what the served schema offers', () => {
     );
   });
 
-  it('HandlerGet: the types read as metadata are those served, and a part not offered is no form', () => {
+  it('HandlerRead: the types read as metadata are those served, and a part not offered is no form', () => {
     assert.equal(
       tail(
         batchSentence(
-          'HandlerGet',
+          'HandlerRead',
           fields({
             object_type: z.enum(['CLASS', 'DOMAIN']),
             part: z.enum(['source', 'metadata', 'draft']).optional(),
@@ -114,7 +114,7 @@ describe('the sentence names only what the served schema offers', () => {
     assert.equal(
       tail(
         batchSentence(
-          'HandlerGet',
+          'HandlerRead',
           fields({
             object_type: z.enum(['DOMAIN', 'ENHANCEMENT_SPOT']),
             part: z.enum(['metadata']).optional(),
@@ -134,11 +134,16 @@ describe('the sentence names only what the served schema offers', () => {
     assert.equal(
       tail(
         batchSentence(
-          'HandlerGet',
-          fields({ ...module, part: z.enum(['draft']).optional() }),
+          'HandlerRead',
+          fields({
+            object_type: module.object_type,
+            object_name: z.string(),
+            parent_name: z.string().optional(),
+            part: z.enum(['draft']).optional(),
+          }),
         ),
       ),
-      'When part is draft and a FUNCTION_MODULE, if read, is named GROUP|MODULE or with function_group_name',
+      'When part is draft and a FUNCTION_MODULE, if read, is named with parent_name',
     );
     assert.equal(
       envelopeSentence('GetObjectDraft', fields(module))?.startsWith(
@@ -204,20 +209,20 @@ describe('the sentence names only what the served schema offers', () => {
     const history = (kinds: [string, ...string[]]) =>
       tail(
         batchSentence(
-          'HandlerVersionHistory',
+          'HandlerRead',
           fields({
-            action: z.enum(['list', 'source', 'diff']),
+            part: z.enum(['versions', 'version_source', 'version_diff']),
             object_type: z.enum(kinds),
           }),
         ),
       );
     assert.equal(
-      history(['table_type', 'domain', 'data_element']),
-      'When action is list',
+      history(['TABLE_TYPE', 'DOMAIN', 'DATA_ELEMENT']),
+      'When part is versions',
     );
     assert.equal(
-      history(['class', 'table_type']),
-      'When action is list; or action is one of source, diff and object_type is any value but table_type',
+      history(['CLASS', 'TABLE_TYPE']),
+      'When part is versions; or part is one of version_source, version_diff and object_type is any value but TABLE_TYPE',
     );
   });
 

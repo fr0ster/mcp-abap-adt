@@ -123,7 +123,7 @@ liveSuite(['onprem', 'cloud'], "A table's technical settings", () => {
     assert.equal(member(member(settings, 'buffering'), 'allowed'), 'N');
   });
 
-  it('compact: HandlerLock, HandlerUpdate and HandlerUnlock write the settings, HandlerActivate the table, HandlerGet reads them', async () => {
+  it('compact: HandlerLock, HandlerUpdate and HandlerUnlock write the settings, HandlerActivate the table, HandlerRead reads them', async () => {
     const locked = await liveCall('HandlerLock', {
       object_type: 'TABLE_SETTINGS',
       object_name: TABLE,
@@ -164,13 +164,13 @@ liveSuite(['onprem', 'cloud'], "A table's technical settings", () => {
         object_name: TABLE,
       }),
     );
-    const read = await liveCall('HandlerGet', {
+    const read = await liveCall('HandlerRead', {
       object_type: 'TABLE_SETTINGS',
       part: 'source',
-      table_name: TABLE,
+      object_name: TABLE,
       version: 'active',
     });
-    const settings = payloadOf(succeeded('HandlerGet TABLE_SETTINGS', read));
+    const settings = payloadOf(succeeded('HandlerRead TABLE_SETTINGS', read));
     assert.equal(member(settings, 'data_class'), 'APPL2');
   });
 

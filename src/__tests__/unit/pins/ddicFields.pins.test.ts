@@ -1,6 +1,6 @@
 /**
  * The field list, pinned on each variant on `recordingConnection`: one GET
- * of the element info, for GetDdicFields and for compact HandlerGet part
+ * of the element info, for GetDdicFields and for compact HandlerRead part
  * `fields` of a table and of a structure. SAP's answer is the document
  * measured on premise (2026-12-14), sanitised.
  */
@@ -30,10 +30,10 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
-      args: { object_type: 'TABLE', part: 'fields', table_name: 'ZFX_TAB' },
+      args: { object_type: 'TABLE', part: 'fields', object_name: 'ZFX_TAB' },
       answers: [read],
       expected: [
         {
@@ -45,13 +45,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'STRUCTURE',
         part: 'fields',
-        structure_name: 'ZFX_STRU',
+        object_name: 'ZFX_STRU',
       },
       answers: [read],
       expected: [
@@ -84,10 +84,10 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
-      args: { object_type: 'TABLE', part: 'fields', table_name: 'ZFX_TAB' },
+      args: { object_type: 'TABLE', part: 'fields', object_name: 'ZFX_TAB' },
       answers: [read],
       expected: [
         {
@@ -99,13 +99,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'STRUCTURE',
         part: 'fields',
-        structure_name: 'ZFX_STRU',
+        object_name: 'ZFX_STRU',
       },
       answers: [read],
       expected: [

@@ -40,9 +40,9 @@ import {
   handleHandlerDeletionCheck,
 } from '../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
 import {
-  TOOL_DEFINITION as HandlerGet,
-  handleHandlerGet,
-} from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+  TOOL_DEFINITION as HandlerRead,
+  handleHandlerRead,
+} from '../../../../compact-readonly-entries/src/handlers/handleHandlerRead';
 import {
   TOOL_DEFINITION as HandlerValidate,
   handleHandlerValidate,
@@ -413,18 +413,18 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
   // Through the tool's entry, as the model's call: a value outside its
   // schema's members is refused there, before the handler.
   ...family(
-    'HandlerGet.object_type',
+    'HandlerRead.object_type',
     variant,
     (context, value) =>
-      defineTool(HandlerGet, handleHandlerGet).call(context, {
+      defineTool(HandlerRead, handleHandlerRead).call(context, {
         object_type: value,
-        class_name: 'ZA',
+        object_name: 'ZA',
       }),
     {
       valid: 'CLASS',
-      lower: schemaRefused('HandlerGet'),
-      name: ['CLAS/OC', schemaRefused('HandlerGet')],
-      wrong: ['RUNTIME_DUMP', schemaRefused('HandlerGet')],
+      lower: schemaRefused('HandlerRead'),
+      name: ['CLAS/OC', schemaRefused('HandlerRead')],
+      wrong: ['RUNTIME_DUMP', schemaRefused('HandlerRead')],
     },
   ),
   // Through the tool's entry, as the model's call: a value outside its

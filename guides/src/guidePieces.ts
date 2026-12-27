@@ -11890,10 +11890,10 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
           {
-            text: "{ object_type: 'ENHANCEMENT_IMPLEMENTATION', object_name: 'ZDEMO', part: 'versions' }",
+            text: "{ object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'versions' }",
             arguments: [
-              { name: 'object_type', value: 'ENHANCEMENT_IMPLEMENTATION' },
-              { name: 'object_name', value: 'ZDEMO' },
+              { name: 'object_type', value: 'CLASS' },
+              { name: 'object_name', value: 'ZCL_DEMO' },
               { name: 'part', value: 'versions' },
             ],
           },

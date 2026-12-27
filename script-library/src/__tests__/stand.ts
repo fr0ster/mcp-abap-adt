@@ -101,12 +101,12 @@ function fixture(
 
 /**
  * `ga/core/a.js` calls GetClass and declares `parallel`, `ga/core/b.js`
- * calls GetProgram and declares none, `ga/compact/a.js` calls HandlerGet.
+ * calls GetProgram and declares none, `ga/compact/a.js` calls HandlerRead.
  */
 export const SCRIPTS: readonly LibraryScript[] = [
   fixture('core', 'a', 'Reads the classes.', ['GetClass'], true),
   fixture('core', 'b', 'Reads the programs.', ['GetProgram']),
-  fixture('compact', 'a', 'Reads the classes, compact.', ['HandlerGet']),
+  fixture('compact', 'a', 'Reads the classes, compact.', ['HandlerRead']),
 ];
 
 export const A_SECTION = 'Use a to answer which classes a scope holds.';

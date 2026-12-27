@@ -1,5 +1,5 @@
 /**
- * Activate family, live (plan C3; `HandlerGet` `activation_status` added in
+ * Activate family, live (plan C3; `HandlerRead` `activation_status` added in
  * C2d).
  *
  * `activation_status` reads a run the test starts itself: classes it
@@ -94,7 +94,7 @@ liveSuite(['onprem', 'cloud'], 'activation_status reads a run', () => {
     // A run still going holds its objects: wait for it to end (one long
     // poll SAP holds until then) before the classes are deleted.
     if (run.id !== undefined) {
-      await livePrepare('HandlerGet', {
+      await livePrepare('HandlerRead', {
         part: 'activation_status',
         run_id: run.id,
         with_long_polling: true,
@@ -148,7 +148,7 @@ liveSuite(['onprem', 'cloud'], 'activation_status reads a run', () => {
     run.id = runId;
 
     // Without long polling: answered at once, the run still going.
-    const plain = await liveCall('HandlerGet', {
+    const plain = await liveCall('HandlerRead', {
       part: 'activation_status',
       run_id: runId,
     });
@@ -158,7 +158,7 @@ liveSuite(['onprem', 'cloud'], 'activation_status reads a run', () => {
     assert.equal(TERMINAL.has(String(going)), false);
 
     // With it: held until the run ends, answered with the final status.
-    const held = await liveCall('HandlerGet', {
+    const held = await liveCall('HandlerRead', {
       part: 'activation_status',
       run_id: runId,
       with_long_polling: true,
@@ -168,7 +168,7 @@ liveSuite(['onprem', 'cloud'], 'activation_status reads a run', () => {
     assert.equal(TERMINAL.has(String(ended)), true);
 
     // Read back: a plain read now answers the same final status.
-    const after = await liveCall('HandlerGet', {
+    const after = await liveCall('HandlerRead', {
       part: 'activation_status',
       run_id: runId,
     });

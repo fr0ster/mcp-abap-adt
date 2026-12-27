@@ -42,7 +42,7 @@ const TOOLS: readonly ToolTokens[] = [
     tokens: (v) => COMPACT_CREATE[v].map(createToken),
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     description: (v) => memberTokens('HandlerRead', v),
     tokens: (v) => COMPACT_READ[v].map(readToken),
   },
@@ -102,7 +102,7 @@ describe('a token names its member with the arguments it takes', () => {
     assert.equal(lockToken('CLASS'), 'CLASS(object_name*)');
     assert.equal(lockToken('PACKAGE'), 'PACKAGE(object_name*, super_package)');
     assert.equal(checkToken('CLASS'), 'CLASS(object_name*)');
-    assert.equal(readToken('CLASS'), 'CLASS(class_name*)');
+    assert.equal(readToken('CLASS'), 'CLASS(object_name*, include)');
     assert.equal(activateToken('CLASS'), 'CLASS');
     assert.equal(
       activateToken('FUNCTION_MODULE'),

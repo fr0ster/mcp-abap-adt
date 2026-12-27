@@ -8,7 +8,7 @@
  * content is the answer, marked `read_from`; else an error that says what
  * the include is: absent (`404` `WB_VERSIONING 001`), present with the ways
  * to its source, or open (any other failure of the list) with the ways.
- * Both families: core `GetInclude`, compact `HandlerGet` `INCLUDE`, each
+ * Both families: core `GetInclude`, compact `HandlerRead` `INCLUDE`, each
  * naming its own version tools. Runs anywhere: a connection double answers
  * ADT.
  */
@@ -189,19 +189,19 @@ const FAMILIES = [
     }),
     list: `GetObjectVersions (object_type include, object_name ${LONG})`,
     source: 'GetObjectVersionSource (object_type include, content_uri)',
-    foreign: 'HandlerVersionHistory',
+    foreign: 'HandlerRead',
   },
   {
-    family: 'compact HandlerGet INCLUDE',
-    tool: 'HandlerGet',
+    family: 'compact HandlerRead INCLUDE',
+    tool: 'HandlerRead',
     args: (name: string, extra: Record<string, unknown> = {}) => ({
       object_type: 'INCLUDE',
       object_name: name,
       ...extra,
     }),
-    list: `HandlerVersionHistory (action list, object_type include, object_name ${LONG})`,
+    list: `HandlerRead (object_type INCLUDE, object_name ${LONG}, part versions)`,
     source:
-      'HandlerVersionHistory (action source, object_type include, content_uri)',
+      'HandlerRead (object_type INCLUDE, part version_source, content_uri)',
     foreign: 'GetObjectVersion',
   },
 ] as const;

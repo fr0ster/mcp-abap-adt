@@ -303,7 +303,10 @@ export const compactVersions = (
           kind === 'enhancement'
             ? 'ENHANCEMENT_IMPLEMENTATION'
             : kind.toUpperCase(),
-        object_name: VERSIONED[kind],
+        // One name: a function module alone, its group the holder.
+        ...(kind === 'function_module'
+          ? { object_name: 'Z_DEMO', parent_name: 'ZDEMO' }
+          : { object_name: VERSIONED[kind] }),
         part: 'versions',
       },
       ...(VERSIONED_ON_CLOUD.has(kind) ? {} : { system: 'onprem' }),

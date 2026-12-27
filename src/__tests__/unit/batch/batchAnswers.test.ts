@@ -115,21 +115,21 @@ describe('HandlerBatch answers', () => {
 
   it("served while a batch is open: the last batch's answers, nothing sent, nothing recorded", async () => {
     const s = await batchStand({
-      tools: ['HandlerGet'],
+      tools: ['HandlerRead'],
       part: () => ({ status: 200, statusText: 'OK', body: 'source' }),
     });
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_name: 'PROG_A',
     });
     await s.end();
     const [first] = await s.answers([1]);
     // The next phase is recorded; the previous phase's answers stay readable.
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_B',
+      object_name: 'PROG_B',
     });
     assert.deepStrictEqual(await s.answers([1, 2]), [first, none(2)]);
     assert.deepStrictEqual(

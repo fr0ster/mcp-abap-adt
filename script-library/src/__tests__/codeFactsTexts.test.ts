@@ -25,6 +25,7 @@ import {
   type Row,
   SETS,
 } from './fixtures/factsCorpus';
+import { legacyRead } from './fixtures/legacyRead';
 
 const sapRefusal = (message: string): McpResult => ({
   isError: true,
@@ -64,8 +65,9 @@ class SapServer extends FixtureServer {
   }
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
-    const given = args as JsonObject;
-    const compact = name === 'HandlerGet';
+    // A HandlerRead call, with each type's own name field as the fake reads it.
+    const given = legacyRead(name, args).args as JsonObject;
+    const compact = name === 'HandlerRead';
     const type = compact ? String(given.object_type) : name;
     const texts = TEXT_OBJECTS[type];
     if (type === 'GetTextElements' || texts !== undefined) {
@@ -542,14 +544,14 @@ describe('code-facts.js: the texts of the messages', () => {
     assert.equal(core.includes('GetTextElements'), false);
     const compact = await together('compact');
     assert.equal(
-      compact.filter((name) => name === 'HandlerGet MESSAGE_CLASS').length,
+      compact.filter((name) => name === 'HandlerRead MESSAGE_CLASS').length,
       40,
     );
     assert.equal(
-      compact.filter((name) => name === 'HandlerGet TABLE').length,
+      compact.filter((name) => name === 'HandlerRead TABLE').length,
       2,
     );
-    assert.equal(compact.includes('HandlerGet PROGRAM_TEXT_ELEMENTS'), false);
+    assert.equal(compact.includes('HandlerRead PROGRAM_TEXT_ELEMENTS'), false);
   });
 
   inBoth(
@@ -571,7 +573,7 @@ describe('code-facts.js: the texts of the messages', () => {
       const reads = server.calls.filter(
         (call) =>
           call.name === 'GetTextElements' ||
-          (call.name === 'HandlerGet' &&
+          (call.name === 'HandlerRead' &&
             String((call.args as JsonObject).object_type).endsWith(
               '_TEXT_ELEMENTS',
             )),

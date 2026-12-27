@@ -293,17 +293,18 @@ describe("a script's call", () => {
       'got CLAS ACTIVATION_STATUS',
     ],
   ] as const) {
-    it(`serves the compact HandlerGet's run mode (${label}) where the session lists it with background, as the model's same call is`, async () => {
+    it(`serves the compact HandlerRead's run mode (${label}) where the session lists it with background, as the model's same call is`, async () => {
       const w = world(new InMemoryBackgroundRuns());
       const { snapshot } = await snapshotOf(w);
       const { callSite, context } = detachedContext(snapshot, {}, 1);
       const site = callSite();
       assert.equal(
-        'background' in (site.tools.get('HandlerGet')?.inputSchema.shape ?? {}),
+        'background' in
+          (site.tools.get('HandlerRead')?.inputSchema.shape ?? {}),
         true,
       );
       await context.connect();
-      const answer = await dispatchScriptCall(site, 'HandlerGet', { ...args });
+      const answer = await dispatchScriptCall(site, 'HandlerRead', { ...args });
       assert.equal(answer.isError, undefined, textOf(answer));
       assert.equal(textOf(answer), answered);
       assert.equal(w.seen.length, 1);
@@ -627,9 +628,9 @@ describe("a script run's sessions by key", () => {
     };
   }
 
-  it('bound 1: the compact chain lock → HandlerGet → update → unlock completes on session 0, the read sent stateless', async () => {
+  it('bound 1: the compact chain lock → HandlerRead → update → unlock completes on session 0, the read sent stateless', async () => {
     const handlerGet = compactReadOnlyEntries().filter(
-      (entry) => entry.toolDefinition.name === 'HandlerGet',
+      (entry) => entry.toolDefinition.name === 'HandlerRead',
     );
     // Every connection a request went out on.
     const used = new Set<FakeConnection>();
@@ -641,9 +642,9 @@ describe("a script run's sessions by key", () => {
       },
     });
     await locked(child, 1);
-    child.call(2, 'HandlerGet', {
+    child.call(2, 'HandlerRead', {
       object_type: 'CLASS',
-      class_name: 'ZCL_A',
+      object_name: 'ZCL_A',
     });
     const read = await answerOf(child, 2);
     assert.notEqual(read.isError, true, read.content[0]?.text);
@@ -1187,11 +1188,11 @@ describe("a run's sessions beside the long session", () => {
 /**
  * A real instance's source (`BaseMcpServer`'s snapshot), not the stands'
  * injected set: on a session holding a lock, any call runs — the compact
- * HandlerGet, `Echo` (which the real source does not declare read-only) and
+ * HandlerRead, `Echo` (which the real source does not declare read-only) and
  * a lock of another object.
  */
 describe("a run's sessions on an instance's own source", () => {
-  it('a lock, then HandlerGet, a call naming no handle and a lock of another object on the same session run', async () => {
+  it('a lock, then HandlerRead, a call naming no handle and a lock of another object on the same session run', async () => {
     const events: string[] = [];
     const seen: Seen[] = [];
     const starting = sapConnection('starting', 'EMB', events);
@@ -1218,7 +1219,7 @@ describe("a run's sessions on an instance's own source", () => {
     );
     assert.notEqual(lock.isError, true, textOf(lock));
     const read = await context.dispatch(
-      'HandlerGet',
+      'HandlerRead',
       { object_type: 'CLASS', object_name: 'ZCL_A' },
       signal,
       0,

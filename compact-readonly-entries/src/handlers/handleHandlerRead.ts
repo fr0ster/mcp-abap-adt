@@ -17,10 +17,12 @@ import {
   handlerReadDefinitionFor,
   handlerReadDescriptionParts,
   handlerReadSchemaFor,
+  READ_PARTS,
   type ReadPart,
   readDefaultPart,
   readFieldsFor,
   readPartsOn,
+  routedListing,
   servesRead,
   TABLE_CODES,
   toolDescription,
@@ -33,6 +35,7 @@ import {
   outputSchemaField,
   ruledOnAllGiven,
   type ToolArgs,
+  type ToolListing,
   variantOf,
   withInCallSchema,
 } from '@mcp-abap-adt/lib/handlers';
@@ -512,6 +515,12 @@ function parsedOf(plan: Exclude<Plan, { kind: 'refused' }>, variant: Variant) {
   }
 }
 
+/** The arguments a call wrapper adds to HandlerRead's schema and routes itself. */
+const ROUTED_HANDLES: ReadonlySet<string> = new Set([
+  'state_handle',
+  'envelope_handle',
+]);
+
 /** HandlerRead's rules on `variant`: the plan, then the read's own schema. */
 function readRules(variant: Variant) {
   const declared = new Set(Object.keys(fieldsOn(variant).shape));
@@ -519,7 +528,11 @@ function readRules(variant: Variant) {
     // The schema keeps what it does not declare (`ruledOnAllGiven`): an
     // argument HandlerRead has not is refused, never read by the engine
     // behind it (a per-type name such as package_name is gone, T16).
-    const unknown = Object.keys(given).filter((key) => !declared.has(key));
+    // The handles the call's wrappers add to every schema (the long
+    // session's, the read envelope's) are theirs to route, not a read's.
+    const unknown = Object.keys(given).filter(
+      (key) => !declared.has(key) && !ROUTED_HANDLES.has(key),
+    );
     if (unknown.length > 0) {
       for (const key of unknown) {
         ctx.addIssue({
@@ -576,7 +589,33 @@ export const TOOL_DEFINITION = {
   }),
   // No variant stated: the fields alone, the rules unread.
   inputSchema: fieldsOn('onprem'),
+  listing: readListing(),
 } as const;
+
+/**
+ * HandlerRead's listing: the listing of each part it routes to a tool whose
+ * terse answer is one, under that part (and, where the route reads it, the
+ * object type) — the source, metadata and other object parts as the legacy
+ * read routes them, and `versions` as GetObjectVersions writes it.
+ */
+function readListing(): ToolListing {
+  const parts: readonly string[] = READ_PARTS;
+  const routed = GET_DEFINITION.listing.modes.filter((mode) => {
+    const [first] = mode.when;
+    return (
+      first !== undefined &&
+      'equals' in first &&
+      first.argument === 'part' &&
+      parts.includes(String(first.equals))
+    );
+  });
+  const versions = routedListing(
+    'part',
+    { versions: READ_DEFINITIONS.GetObjectVersions.listing },
+    'source',
+  );
+  return { modes: [...versions.modes, ...routed] };
+}
 
 export async function handleHandlerRead(
   context: HandlerContext,

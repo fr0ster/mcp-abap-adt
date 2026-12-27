@@ -267,25 +267,25 @@ liveSuite(['onprem'], 'Function group reads', () => {
     );
   });
 
-  it('HandlerGet reads the function group as GetFunctionGroup does: part source its main program, part metadata its document', async () => {
-    const source = await liveCall('HandlerGet', {
+  it('HandlerRead reads the function group as GetFunctionGroup does: part source its main program, part metadata its document', async () => {
+    const source = await liveCall('HandlerRead', {
       object_type: 'FUNCTION_GROUP',
       object_name: 'SUSR',
       part: 'source',
     });
     assert.ok(
-      succeeded('HandlerGet FUNCTION_GROUP', source)
+      succeeded('HandlerRead FUNCTION_GROUP', source)
         .text.toUpperCase()
         .includes('LSUSRTOP'),
       source.text,
     );
-    const metadata = await liveCall('HandlerGet', {
+    const metadata = await liveCall('HandlerRead', {
       object_type: 'FUNCTION_GROUP',
       object_name: 'SUSR',
       part: 'metadata',
     });
     assert.ok(
-      !succeeded('HandlerGet FUNCTION_GROUP metadata', metadata)
+      !succeeded('HandlerRead FUNCTION_GROUP metadata', metadata)
         .text.toUpperCase()
         .includes('LSUSRTOP'),
       metadata.text,

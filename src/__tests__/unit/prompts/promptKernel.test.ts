@@ -94,7 +94,7 @@ describe('renderInstruction', () => {
       headline: 'Update the CLASS "SOME_CLASS".',
       steps: [
         {
-          tool: 'HandlerGet',
+          tool: 'HandlerRead',
           lead: 'Read it',
           arguments: [['object_type', { from: 'user', value: 'CLASS' }]],
           stillToFill: [],
@@ -356,7 +356,7 @@ describe('longToolStep', () => {
           transport: 'stdio',
           backgroundRuns,
         }),
-        'HandlerGet',
+        'HandlerRead',
       ),
       [['object_type', { from: 'user', value: 'CLASS' }]],
     );

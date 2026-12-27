@@ -1,12 +1,12 @@
 /**
- * Compact parity (spec §5.7, §5.8): `HandlerGetPartial`'s outline views and
- * targets, and `HandlerGet`'s `size`, answer exactly what the full tools
+ * Compact parity (spec §5.7, §5.8): `HandlerRead`'s outline views and
+ * targets (parts `outline` and `elements`), and its `size`, answer exactly what the full tools
  * answer on the same recording, and send the same requests — a view as
  * `GetObjectOutline` (the parts view's interfaces included), targets as
  * `GetSourcePart`, `size` as the type's source read with part "size". On a
  * stated legacy system each is refused before any request; `size` on a type
- * with no source to size is refused, nothing sent. `HandlerGet` reads no
- * outline and no source part: those are `HandlerGetPartial`'s alone.
+ * with no source to size is refused, nothing sent. A part HandlerRead does
+ * not have (`node_structure`, `source_part`) is refused, nothing sent.
  */
 
 import assert from 'node:assert/strict';
@@ -39,7 +39,7 @@ async function run(
 async function both(
   full: [string, ToolArgs],
   compact: ToolArgs,
-  compactTool = 'HandlerGet',
+  compactTool = 'HandlerRead',
 ) {
   const fullWorld = world();
   const compactWorld = world();
@@ -51,23 +51,28 @@ async function both(
   };
 }
 
-describe('compact HandlerGet: parity with the full tools', () => {
+describe('compact HandlerRead: parity with the full tools', () => {
   for (const view of ['kinds', 'parts'] as const) {
-    it(`HandlerGetPartial view ${view} answers as GetObjectOutline`, async () => {
+    it(`HandlerRead view ${view} answers as GetObjectOutline`, async () => {
       const ran = await both(
         [
           'GetObjectOutline',
           { object_type: 'PROG/P', object_name: 'zprog', view },
         ],
-        { object_type: 'PROGRAM', object_name: 'zprog', view },
-        'HandlerGetPartial',
+        {
+          object_type: 'PROGRAM',
+          object_name: 'zprog',
+          part: 'outline',
+          outline_view: view,
+        },
+        'HandlerRead',
       );
       assert.equal(ran.full.isError, false);
       assert.deepStrictEqual(ran.compact, ran.full);
     });
   }
 
-  it('HandlerGetPartial with a filter: the same narrowed parts view', async () => {
+  it('HandlerRead with a filter: the same narrowed parts view', async () => {
     const ran = await both(
       [
         'GetObjectOutline',
@@ -81,15 +86,16 @@ describe('compact HandlerGet: parity with the full tools', () => {
       {
         object_type: 'PROGRAM',
         object_name: 'zprog',
-        view: 'parts',
+        outline_view: 'parts',
         element_types: ['PROG/PLM'],
+        part: 'outline',
       },
-      'HandlerGetPartial',
+      'HandlerRead',
     );
     assert.deepStrictEqual(ran.compact, ran.full);
   });
 
-  it('HandlerGetPartial with source_of: the parts view with the same sources, by the same requests', async () => {
+  it('HandlerRead with source_of: the parts view with the same sources, by the same requests', async () => {
     const source_of = ['PROG/PU', 'PROG/PLM'];
     const ran = await both(
       [
@@ -104,10 +110,11 @@ describe('compact HandlerGet: parity with the full tools', () => {
       {
         object_type: 'PROGRAM',
         object_name: 'zprog',
-        view: 'parts',
+        outline_view: 'parts',
         source_of,
+        part: 'outline',
       },
-      'HandlerGetPartial',
+      'HandlerRead',
     );
     assert.equal(ran.full.isError, false);
     assert.ok(ran.full.text.includes('"parts":[{"kind":"part"'));
@@ -120,16 +127,17 @@ describe('compact HandlerGet: parity with the full tools', () => {
     ['targets', { targets: [{ address: { type: 'PROG/PU', name: 'CALC' } }] }],
     ['read', { read: 'FORM_BODY', name: 'CALC' }],
   ] as const) {
-    it(`HandlerGetPartial with source_of and ${name}: refused, nothing sent`, async () => {
+    it(`HandlerRead with source_of and ${name}: refused, nothing sent`, async () => {
       const connection = world();
       await assert.rejects(
         run(
-          'HandlerGetPartial',
+          'HandlerRead',
           {
             object_type: 'PROGRAM',
             object_name: 'zprog',
             source_of: ['PROG/PU'],
             ...given,
+            part: 'outline',
           },
           connection,
         ),
@@ -138,7 +146,7 @@ describe('compact HandlerGet: parity with the full tools', () => {
     });
   }
 
-  it('HandlerGetPartial with targets answers as GetSourcePart', async () => {
+  it('HandlerRead with targets answers as GetSourcePart', async () => {
     const targets = [
       { address: { type: 'PROG/PU', name: 'CALC' } },
       { address: { type: 'PROG/PE', name: 'END-OF-SELECTION', occurrence: 2 } },
@@ -148,20 +156,25 @@ describe('compact HandlerGet: parity with the full tools', () => {
         'GetSourcePart',
         { object_type: 'PROG/P', object_name: 'zprog', targets },
       ],
-      { object_type: 'PROGRAM', object_name: 'zprog', targets },
-      'HandlerGetPartial',
+      {
+        object_type: 'PROGRAM',
+        object_name: 'zprog',
+        part: 'elements',
+        targets,
+      },
+      'HandlerRead',
     );
     assert.equal(ran.full.isError, false);
     assert.deepStrictEqual(ran.compact, ran.full);
   });
 
-  for (const part of ['outline', 'source_part'] as const) {
-    it(`HandlerGet takes no part ${part}: refused, nothing sent`, async () => {
+  for (const part of ['node_structure', 'source_part'] as const) {
+    it(`HandlerRead takes no part ${part}: refused, nothing sent`, async () => {
       const connection = recordingConnection();
       declareSystemKind(connection, 'onprem');
       await assert.rejects(
         run(
-          'HandlerGet',
+          'HandlerRead',
           {
             part,
             object_type: 'PROGRAM',
@@ -175,6 +188,23 @@ describe('compact HandlerGet: parity with the full tools', () => {
       assert.deepStrictEqual(connection.requests, []);
     });
   }
+
+  /** A class include, read as HandlerRead names it: CLASS with its include. */
+  const LOCAL_INCLUDES: ReadonlyMap<string, string> = new Map([
+    ['LOCAL_TYPES', 'implementations'],
+    ['LOCAL_DEFINITIONS', 'definitions'],
+    ['LOCAL_MACROS', 'macros'],
+    ['LOCAL_TEST_CLASS', 'testclasses'],
+  ]);
+  /** HandlerRead's arguments for `type` named by the core tool's `name`. */
+  const readArgsOf = (type: string, name: Readonly<Record<string, string>>) => {
+    const include = LOCAL_INCLUDES.get(type);
+    return {
+      object_type: include === undefined ? type : 'CLASS',
+      object_name: Object.values(name)[0],
+      ...(include === undefined ? {} : { include }),
+    };
+  };
 
   for (const [type, tool, name] of [
     ['CLASS', 'GetClass', { class_name: 'ZCL_SP' }],
@@ -215,8 +245,8 @@ describe('compact HandlerGet: parity with the full tools', () => {
       declareSystemKind(compact, 'onprem');
       const fullAnswer = await run(tool, { ...name, part: 'size' }, full);
       const compactAnswer = await run(
-        'HandlerGet',
-        { object_type: type, part: 'size', ...name },
+        'HandlerRead',
+        { ...readArgsOf(type, name), part: 'size' },
         compact,
       );
       assert.equal(JSON.parse(fullAnswer.text).part, 'size');
@@ -230,7 +260,7 @@ describe('compact HandlerGet: parity with the full tools', () => {
       ['GetProgram', { program_name: 'zprog', start_line: 2, end_line: 3 }],
       {
         object_type: 'PROGRAM',
-        program_name: 'zprog',
+        object_name: 'zprog',
         start_line: 2,
         end_line: 3,
         background: false,
@@ -247,19 +277,23 @@ describe('compact HandlerGet: parity with the full tools', () => {
   it('part size answers as the source read with part "size"', async () => {
     const ran = await both(
       ['GetProgram', { program_name: 'zprog', part: 'size' }],
-      { part: 'size', object_type: 'PROGRAM', program_name: 'zprog' },
+      { part: 'size', object_type: 'PROGRAM', object_name: 'zprog' },
     );
     assert.equal(ran.full.isError, false);
     assert.deepStrictEqual(ran.compact, ran.full);
   });
 });
 
-describe('compact HandlerGetPartial', () => {
-  const identity = { object_type: 'PROGRAM', object_name: 'zprog' };
+describe('compact HandlerRead', () => {
+  const identity = {
+    object_type: 'PROGRAM',
+    object_name: 'zprog',
+    part: 'outline',
+  };
 
   it('summarizes the structure by default without a page size', async () => {
     const connection = world();
-    const answer = await run('HandlerGetPartial', identity, connection);
+    const answer = await run('HandlerRead', identity, connection);
     const outline = JSON.parse(answer.text);
     assert.equal(answer.isError, false);
     assert.equal(outline.view, 'kinds');
@@ -273,7 +307,7 @@ describe('compact HandlerGetPartial', () => {
   it('defaults to a bounded outline without reading interfaces', async () => {
     const connection = world();
     const answer = await run(
-      'HandlerGetPartial',
+      'HandlerRead',
       { ...identity, limit: 1 },
       connection,
     );
@@ -289,11 +323,12 @@ describe('compact HandlerGetPartial', () => {
     );
 
     const next = await run(
-      'HandlerGetPartial',
+      'HandlerRead',
       {
         ...identity,
         offset: index.next_offset,
         limit: 1,
+        part: 'outline',
       },
       world(),
     );
@@ -302,10 +337,11 @@ describe('compact HandlerGetPartial', () => {
 
   it('filters the default outline and accepts its short address as a target', async () => {
     const answer = await run(
-      'HandlerGetPartial',
+      'HandlerRead',
       {
         ...identity,
         element_name: 'CALC',
+        part: 'outline',
       },
       world(),
     );
@@ -328,8 +364,8 @@ describe('compact HandlerGetPartial', () => {
       full,
     );
     const compactResult = await run(
-      'HandlerGetPartial',
-      { ...identity, targets },
+      'HandlerRead',
+      { ...identity, targets, part: 'elements' },
       compact,
     );
     assert.equal(fullResult.isError, false);
@@ -353,11 +389,12 @@ describe('compact HandlerGetPartial', () => {
       full,
     );
     const compactResult = await run(
-      'HandlerGetPartial',
+      'HandlerRead',
       {
         ...identity,
-        view: 'parts',
+        outline_view: 'parts',
         element_name: 'CALC',
+        part: 'outline',
       },
       compact,
     );
@@ -370,40 +407,47 @@ describe('compact HandlerGetPartial', () => {
     const connection = world();
     await assert.rejects(
       run(
-        'HandlerGetPartial',
+        'HandlerRead',
         {
           ...identity,
-          view: 'parts',
+          outline_view: 'parts',
           targets: [{ address: { type: 'PROG/PU', name: 'CALC' } }],
+          part: 'elements',
         },
         connection,
       ),
-      /outline arguments/,
+      /outline_view does not apply to part elements of a PROGRAM/,
     );
     assert.deepStrictEqual(connection.lines(), []);
   });
 });
 
-describe('compact HandlerGet and HandlerGetPartial: refused before any request', () => {
+describe('compact HandlerRead: refused before any request', () => {
   for (const [tool, label, args] of [
     [
-      'HandlerGet',
+      'HandlerRead',
       'part size',
-      { part: 'size', object_type: 'PROGRAM', program_name: 'zprog' },
+      { part: 'size', object_type: 'PROGRAM', object_name: 'zprog' },
     ],
     [
-      'HandlerGetPartial',
+      'HandlerRead',
       'targets',
       {
         object_type: 'PROGRAM',
         object_name: 'zprog',
         targets: [{ address: { type: 'PROG/PU', name: 'CALC' } }],
+        part: 'elements',
       },
     ],
     [
-      'HandlerGetPartial',
+      'HandlerRead',
       'view parts',
-      { object_type: 'PROGRAM', object_name: 'zprog', view: 'parts' },
+      {
+        object_type: 'PROGRAM',
+        object_name: 'zprog',
+        outline_view: 'parts',
+        part: 'outline',
+      },
     ],
   ] as const) {
     it(`a stated legacy system, ${tool} ${label}: not_served_on_legacy`, async () => {
@@ -421,8 +465,8 @@ describe('compact HandlerGet and HandlerGetPartial: refused before any request',
     declareSystemKind(connection, 'onprem');
     await assert.rejects(
       run(
-        'HandlerGet',
-        { part: 'size', object_type: 'DOMAIN', domain_name: 'ZD' },
+        'HandlerRead',
+        { part: 'size', object_type: 'DOMAIN', object_name: 'ZD' },
         connection,
       ),
       /part=size is not available for object_type=DOMAIN/,
@@ -430,16 +474,17 @@ describe('compact HandlerGet and HandlerGetPartial: refused before any request',
     assert.deepStrictEqual(connection.requests, []);
   });
 
-  it('HandlerGetPartial on a type not read in parts: refused, nothing sent', async () => {
+  it('HandlerRead on a type not read in parts: refused, nothing sent', async () => {
     const connection = recordingConnection();
     declareSystemKind(connection, 'onprem');
     await assert.rejects(
       run(
-        'HandlerGetPartial',
+        'HandlerRead',
         {
           object_type: 'DDL',
           object_name: 'ZV',
           targets: [{ address: { type: 'X', name: 'Y' } }],
+          part: 'elements',
         },
         connection,
       ),

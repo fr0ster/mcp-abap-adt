@@ -8,7 +8,7 @@
  * connection is a fake that answers envelopes part by part (`batchStand`).
  * The batch tool is the served `HandlerBatch` (batch mode is the compact
  * sets'); the dispatch is the real one. The calls recorded are the compact
- * tools' (`HandlerGet`, `HandlerLock`, `HandlerUnlock`) and the test's own.
+ * tools' (`HandlerRead`, `HandlerLock`, `HandlerUnlock`) and the test's own.
  */
 
 // lib/connectionFactory's names replaced on the module that defines them
@@ -93,7 +93,7 @@ function sap(inner: InnerRequest): PartAnswer {
   };
 }
 
-const TOOLS = ['HandlerGet', 'HandlerLock'];
+const TOOLS = ['HandlerRead', 'HandlerLock'];
 
 /** The program's source, whose three versions a draft read sends. */
 const DRAFT_SOURCE = '/sap/bc/adt/programs/programs/prog_a/source/main';
@@ -101,7 +101,7 @@ const DRAFT_SOURCE = '/sap/bc/adt/programs/programs/prog_a/source/main';
 /** A draft read: the one part's three versions, sent together. */
 const DRAFT_ARGS = {
   object_type: 'PROGRAM',
-  program_name: 'PROG_A',
+  object_name: 'PROG_A',
   part: 'draft',
 };
 
@@ -176,9 +176,9 @@ describe('BatchEnd', () => {
     });
     s.begin();
     assert.deepStrictEqual(
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'PROGRAM',
-        program_name: 'PROG_A',
+        object_name: 'PROG_A',
       }),
       {
         content: [],
@@ -197,9 +197,9 @@ describe('BatchEnd', () => {
     // call replaces it, and BatchEnd holds its use, so no logoff comes
     // under it.
     s.loseSession();
-    const later = s.call('HandlerGet', {
+    const later = s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_B',
+      object_name: 'PROG_B',
     });
     await new Promise((r) => setImmediate(r));
     assert.equal(s.built.length, 3);
@@ -269,13 +269,13 @@ describe('BatchEnd', () => {
         object_type: 'CLASS',
         object_name: 'CLAS_A',
       }),
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'PROGRAM',
-        program_name: 'PROG_A',
+        object_name: 'PROG_A',
       }),
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'PROGRAM',
-        program_name: 'MISSING',
+        object_name: 'MISSING',
       }),
     ];
     // The LOCK phase and the read phase, each its own batch.
@@ -295,13 +295,13 @@ describe('BatchEnd', () => {
     const locked = await s.answers([1]);
     s.begin();
     for (const answer of [
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'PROGRAM',
-        program_name: 'PROG_A',
+        object_name: 'PROG_A',
       }),
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'PROGRAM',
-        program_name: 'MISSING',
+        object_name: 'MISSING',
       }),
     ]) {
       assert.deepStrictEqual(answer, { content: [] });
@@ -333,12 +333,12 @@ describe('BatchEnd', () => {
 
   it("a call with two independent parts answers the handler's one answer built from both, under its one number", async () => {
     const s = await batchStand({ tools: TOOLS, part: sap });
-    const direct = await s.call('HandlerGet', DRAFT_ARGS);
+    const direct = await s.call('HandlerRead', DRAFT_ARGS);
     s.begin();
-    await s.call('HandlerGet', DRAFT_ARGS);
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', DRAFT_ARGS);
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_name: 'PROG_A',
     });
     const { summary } = await s.end();
     assert.deepStrictEqual(summary, { recorded: 2, sent: 4, received: 4 });
@@ -371,13 +371,13 @@ describe('BatchEnd', () => {
       },
     });
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_name: 'PROG_A',
     });
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'INTERFACE',
-      interface_name: 'INTF_A',
+      object_name: 'INTF_A',
     });
     const { answer, summary } = await s.end();
     assert.equal(answer.isError, true);
@@ -400,17 +400,17 @@ describe('BatchEnd', () => {
   it('BatchEnd answers { recorded, sent, received }; a 404 part is no failure of BatchEnd', async () => {
     const s = await batchStand({ tools: TOOLS, part: sap });
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'MISSING',
+      object_name: 'MISSING',
     });
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_name: 'PROG_A',
     });
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'INTERFACE',
-      interface_name: 'MISSING_TOO',
+      object_name: 'MISSING_TOO',
     });
     const { answer, summary } = await s.end();
     assert.ok(!answer.isError);
@@ -431,17 +431,17 @@ describe('BatchEnd', () => {
     }
     assert.equal(s.owner.mode(), 'communication');
     assert.deepStrictEqual(
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'PROGRAM',
-        program_name: 'MISSING',
+        object_name: 'MISSING',
       }),
       {
         content: [],
       },
     );
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_name: 'PROG_A',
     });
     // Nothing was sent while recording.
     assert.equal(s.built.flatMap((b) => b.envelopes).length, 0);
@@ -473,9 +473,9 @@ describe('BatchEnd', () => {
   it('empty batch answers { recorded: 0, sent: 0, received: 0 } and replaces the map with an empty one', async () => {
     const s = await batchStand({ tools: TOOLS, part: sap });
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_name: 'PROG_A',
     });
     await s.end();
     assertMatchObject((await s.answers([1]))[0], { number: 1 });
@@ -502,15 +502,18 @@ describe('BatchEnd', () => {
       },
     });
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'INTERFACE',
-      interface_name: 'INTF_A',
+      object_name: 'INTF_A',
     });
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_name: 'PROG_A',
     });
-    await s.call('HandlerGet', { object_type: 'CLASS', class_name: 'CLAS_A' });
+    await s.call('HandlerRead', {
+      object_type: 'CLASS',
+      object_name: 'CLAS_A',
+    });
     const { answer } = await s.end();
     const read = failureOf(refused);
     assert.equal(read?.error, 'authentication_failed');
@@ -571,11 +574,14 @@ describe('BatchEnd', () => {
   it('a resolve failing at BatchEnd: the call answers it, mode off, no map, every number read answers it as it came, nothing sent', async () => {
     const s = await batchStand({ tools: TOOLS, part: sap });
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_name: 'PROG_A',
     });
-    await s.call('HandlerGet', { object_type: 'CLASS', class_name: 'CLAS_A' });
+    await s.call('HandlerRead', {
+      object_type: 'CLASS',
+      object_name: 'CLAS_A',
+    });
     s.failResolve(new AuthRefusedError(refusal(), 'logon'));
     const { answer } = await s.end();
     assert.equal(answer.isError, true);
@@ -606,7 +612,7 @@ describe('BatchEnd', () => {
   it('keepRawParts off: no raw; on: raw is one entry per part, in the order sent, each { status, status_text, headers, body: "" for a bodyless 200 }', async () => {
     const off = await batchStand({ tools: TOOLS, part: sap });
     off.begin();
-    await off.call('HandlerGet', DRAFT_ARGS);
+    await off.call('HandlerRead', DRAFT_ARGS);
     await off.end();
     assertNoProperty((await off.answers([1]))[0], 'raw');
     await off.close();
@@ -619,7 +625,7 @@ describe('BatchEnd', () => {
       heldLocks: holding(LOCK_HANDLE_OF_XML),
     });
     on.begin();
-    await on.call('HandlerGet', DRAFT_ARGS);
+    await on.call('HandlerRead', DRAFT_ARGS);
     await on.end();
     const [read] = await on.answers([1]);
     on.begin();
@@ -653,9 +659,9 @@ describe('BatchEnd', () => {
         object_type: 'CLASS',
         object_name: 'CLAS_A',
       }),
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'PROGRAM',
-        program_name: 'PROG_A',
+        object_name: 'PROG_A',
       }),
       await s.call('HandlerLock', {
         action: 'unlock',
@@ -663,15 +669,15 @@ describe('BatchEnd', () => {
         object_name: 'CLAS_A',
         lock_handle: LOCK_HANDLE_OF_XML,
       }),
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'INTERFACE',
-        interface_name: 'INTF_A',
+        object_name: 'INTF_A',
       }),
     ];
     const entries: unknown[] = [];
     for (const [name, args] of [
       ['HandlerLock', { object_type: 'CLASS', object_name: 'CLAS_A' }],
-      ['HandlerGet', { object_type: 'PROGRAM', program_name: 'PROG_A' }],
+      ['HandlerRead', { object_type: 'PROGRAM', object_name: 'PROG_A' }],
       [
         'HandlerLock',
         {
@@ -681,7 +687,7 @@ describe('BatchEnd', () => {
           lock_handle: LOCK_HANDLE_OF_XML,
         },
       ],
-      ['HandlerGet', { object_type: 'INTERFACE', interface_name: 'INTF_A' }],
+      ['HandlerRead', { object_type: 'INTERFACE', object_name: 'INTF_A' }],
     ] as const) {
       s.begin();
       await s.call(name, args);
@@ -717,9 +723,9 @@ describe('BatchEnd', () => {
       },
     });
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_name: 'PROG_A',
     });
     const first = s.owner.opened();
     // The moment BatchEnd's batch ends, before its failure reaches the
@@ -1076,21 +1082,21 @@ describe("BatchEnd's error, no map", () => {
       },
     });
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_name: 'PROG_A',
     });
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_B',
+      object_name: 'PROG_B',
     });
     await s.end();
     assertNoProperty((await s.answers([2]))[0], 'error');
     fail = true;
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_C',
+      object_name: 'PROG_C',
     });
     const { answer } = await s.end();
     assert.equal(answer.isError, true);

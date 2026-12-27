@@ -1,5 +1,5 @@
 /**
- * `GetObjectDraft` and `HandlerGet` `part: 'draft'`, pinned by literal: one
+ * `GetObjectDraft` and `HandlerRead` `part: 'draft'`, pinned by literal: one
  * key per type each reads, per variant. Each part of the object is read at
  * `version=active`, `inactive` and `workingArea`, all sent together, in the
  * order of its parts (on premise a class's includes; on the cloud its main
@@ -11,10 +11,10 @@ import { pinCases } from '../../helpers/pinCases';
 
 pinCases([
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
-    args: { object_type: 'PROGRAM', part: 'draft', program_name: 'PROG_A' },
+    args: { object_type: 'PROGRAM', part: 'draft', object_name: 'PROG_A' },
     expected: [
       {
         method: 'GET',
@@ -63,10 +63,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
-    args: { object_type: 'INCLUDE', part: 'draft', include_name: 'INCL_A' },
+    args: { object_type: 'INCLUDE', part: 'draft', object_name: 'INCL_A' },
     expected: [
       {
         method: 'GET',
@@ -115,10 +115,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
-    args: { object_type: 'INTERFACE', part: 'draft', interface_name: 'INTF_A' },
+    args: { object_type: 'INTERFACE', part: 'draft', object_name: 'INTF_A' },
     expected: [
       {
         method: 'GET',
@@ -167,10 +167,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
-    args: { object_type: 'CLASS', part: 'draft', class_name: 'CLAS_A' },
+    args: { object_type: 'CLASS', part: 'draft', object_name: 'CLAS_A' },
     expected: [
       {
         method: 'GET',
@@ -327,13 +327,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'BEHAVIOR_IMPLEMENTATION',
       part: 'draft',
-      behavior_implementation_name: 'BIMP_A',
+      object_name: 'BIMP_A',
     },
     expected: [
       {
@@ -491,14 +491,14 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'FUNCTION_MODULE',
       part: 'draft',
-      function_module_name: 'FM_A',
-      function_group_name: 'FUGR_A',
+      object_name: 'FM_A',
+      parent_name: 'FUGR_A',
     },
     expected: [
       {
@@ -552,13 +552,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'FUNCTION_GROUP',
       part: 'draft',
-      function_group_name: 'FUGR_A',
+      object_name: 'FUGR_A',
     },
     expected: [
       {
@@ -608,10 +608,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
-    args: { object_type: 'DDL', part: 'draft', ddl_name: 'DDL_A' },
+    args: { object_type: 'DDL', part: 'draft', object_name: 'DDL_A' },
     expected: [
       {
         method: 'GET',
@@ -660,13 +660,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'BEHAVIOR_DEFINITION',
       part: 'draft',
-      behavior_definition_name: 'BDEF_A',
+      object_name: 'BDEF_A',
     },
     expected: [
       {
@@ -716,13 +716,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'METADATA_EXTENSION',
       part: 'draft',
-      metadata_extension_name: 'DDLX_A',
+      object_name: 'DDLX_A',
     },
     expected: [
       {
@@ -772,13 +772,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'SERVICE_DEFINITION',
       part: 'draft',
-      service_definition_name: 'SRVD_A',
+      object_name: 'SRVD_A',
     },
     expected: [
       {
@@ -828,10 +828,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
-    args: { object_type: 'TABLE', part: 'draft', table_name: 'TAB_A' },
+    args: { object_type: 'TABLE', part: 'draft', object_name: 'TAB_A' },
     expected: [
       {
         method: 'GET',
@@ -880,10 +880,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
-    args: { object_type: 'STRUCTURE', part: 'draft', structure_name: 'STRU_A' },
+    args: { object_type: 'STRUCTURE', part: 'draft', object_name: 'STRU_A' },
     expected: [
       {
         method: 'GET',
@@ -932,10 +932,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
-    args: { object_type: 'DOMAIN', part: 'draft', domain_name: 'DOMA_A' },
+    args: { object_type: 'DOMAIN', part: 'draft', object_name: 'DOMA_A' },
     expected: [
       {
         method: 'GET',
@@ -1002,13 +1002,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'DATA_ELEMENT',
       part: 'draft',
-      data_element_name: 'DTEL_A',
+      object_name: 'DTEL_A',
     },
     expected: [
       {
@@ -1076,13 +1076,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'TABLE_TYPE',
       part: 'draft',
-      table_type_name: 'TTYP_A',
+      object_name: 'TTYP_A',
     },
     expected: [
       {
@@ -1132,10 +1132,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
-    args: { object_type: 'INTERFACE', part: 'draft', interface_name: 'INTF_A' },
+    args: { object_type: 'INTERFACE', part: 'draft', object_name: 'INTF_A' },
     expected: [
       {
         method: 'GET',
@@ -1184,10 +1184,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
-    args: { object_type: 'CLASS', part: 'draft', class_name: 'CLAS_A' },
+    args: { object_type: 'CLASS', part: 'draft', object_name: 'CLAS_A' },
     expected: [
       {
         method: 'GET',
@@ -1344,13 +1344,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
     args: {
       object_type: 'BEHAVIOR_IMPLEMENTATION',
       part: 'draft',
-      behavior_implementation_name: 'BIMP_A',
+      object_name: 'BIMP_A',
     },
     expected: [
       {
@@ -1508,14 +1508,14 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
     args: {
       object_type: 'FUNCTION_MODULE',
       part: 'draft',
-      function_module_name: 'FM_A',
-      function_group_name: 'FUGR_A',
+      object_name: 'FM_A',
+      parent_name: 'FUGR_A',
     },
     expected: [
       {
@@ -1569,13 +1569,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
     args: {
       object_type: 'FUNCTION_GROUP',
       part: 'draft',
-      function_group_name: 'FUGR_A',
+      object_name: 'FUGR_A',
     },
     expected: [
       {
@@ -1625,10 +1625,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
-    args: { object_type: 'DDL', part: 'draft', ddl_name: 'DDL_A' },
+    args: { object_type: 'DDL', part: 'draft', object_name: 'DDL_A' },
     expected: [
       {
         method: 'GET',
@@ -1677,13 +1677,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
     args: {
       object_type: 'BEHAVIOR_DEFINITION',
       part: 'draft',
-      behavior_definition_name: 'BDEF_A',
+      object_name: 'BDEF_A',
     },
     expected: [
       {
@@ -1733,13 +1733,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
     args: {
       object_type: 'METADATA_EXTENSION',
       part: 'draft',
-      metadata_extension_name: 'DDLX_A',
+      object_name: 'DDLX_A',
     },
     expected: [
       {
@@ -1789,13 +1789,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
     args: {
       object_type: 'SERVICE_DEFINITION',
       part: 'draft',
-      service_definition_name: 'SRVD_A',
+      object_name: 'SRVD_A',
     },
     expected: [
       {
@@ -1845,10 +1845,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
-    args: { object_type: 'TABLE', part: 'draft', table_name: 'TAB_A' },
+    args: { object_type: 'TABLE', part: 'draft', object_name: 'TAB_A' },
     expected: [
       {
         method: 'GET',
@@ -1897,10 +1897,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
-    args: { object_type: 'STRUCTURE', part: 'draft', structure_name: 'STRU_A' },
+    args: { object_type: 'STRUCTURE', part: 'draft', object_name: 'STRU_A' },
     expected: [
       {
         method: 'GET',
@@ -1949,10 +1949,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
-    args: { object_type: 'DOMAIN', part: 'draft', domain_name: 'DOMA_A' },
+    args: { object_type: 'DOMAIN', part: 'draft', object_name: 'DOMA_A' },
     expected: [
       {
         method: 'GET',
@@ -2019,13 +2019,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
     args: {
       object_type: 'DATA_ELEMENT',
       part: 'draft',
-      data_element_name: 'DTEL_A',
+      object_name: 'DTEL_A',
     },
     expected: [
       {
@@ -2093,13 +2093,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
     args: {
       object_type: 'TABLE_TYPE',
       part: 'draft',
-      table_type_name: 'TTYP_A',
+      object_name: 'TTYP_A',
     },
     expected: [
       {

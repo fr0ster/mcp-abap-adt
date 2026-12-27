@@ -53,10 +53,10 @@ liveSuite(['onprem'], 'a class create sends the type discovery names', () => {
       }),
     );
     const metadata = succeeded(
-      `HandlerGet metadata ${name}`,
-      await livePrepare('HandlerGet', {
+      `HandlerRead metadata ${name}`,
+      await livePrepare('HandlerRead', {
         object_type: 'CLASS',
-        class_name: name,
+        object_name: name,
         part: 'metadata',
       }),
     );

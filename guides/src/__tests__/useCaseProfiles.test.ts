@@ -132,10 +132,14 @@ function argumentFaults(
   });
 }
 
+/** The HandlerRead type of a version kind (`enhancement` reads as an implementation). */
+const readTypeOf = (kind: string): string =>
+  kind === 'enhancement' ? 'ENHANCEMENT_IMPLEMENTATION' : kind.toUpperCase();
+
 /** A read of a table: what a compact profile that activates needs to read the run's result. */
 const READ_TABLE: UseCaseCall = {
-  tool: 'HandlerGet',
-  args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
+  tool: 'HandlerRead',
+  args: { object_type: 'TABLE', object_name: 'ZDEMO_TAB' },
 };
 
 /** What `run` fails with. */
@@ -253,10 +257,10 @@ describe('the shipped use cases', () => {
                 args: { object_type: 'include', object_name: 'ZDEMO_F01' },
               }
             : {
-                tool: 'HandlerVersionHistory',
+                tool: 'HandlerRead',
                 args: {
-                  action: 'list',
-                  object_type: 'include',
+                  part: 'versions',
+                  object_type: 'INCLUDE',
                   object_name: 'ZDEMO_F01',
                 },
               };
@@ -320,7 +324,7 @@ describe('the shipped use cases', () => {
   /** The tools of those calls, per family: no other call goes unsent, and these say why in `answeredOnly`. */
   const UNSENT = {
     core: ['GetObjectVersionSource', 'GetSourcePart', 'UpdateSourcePart'],
-    compact: ['HandlerUpdate', 'HandlerUpdatePartial', 'HandlerVersionHistory'],
+    compact: ['HandlerUpdate', 'HandlerUpdatePartial', 'HandlerRead'],
   } as const;
 
   for (const { name } of FAMILIES) {
@@ -474,8 +478,11 @@ describe('what a profile holds on one family it holds on the other', () => {
       assert.deepEqual(
         VERSIONED_KINDS.onprem.filter(
           (kind) =>
-            !grantsOf('compact', group).includes(
-              `HandlerVersionHistory.${kind}`,
+            !grantsOf('compact', group).some((grant) =>
+              [
+                `HandlerRead.${readTypeOf(kind)}`,
+                `HandlerRead.${readTypeOf(kind)}.versions`,
+              ].includes(grant),
             ),
         ),
         [],
@@ -495,10 +502,10 @@ describe('what a profile holds on one family it holds on the other', () => {
           'GetTypeGroup',
         ],
         [
-          'HandlerGet.INCLUDE',
+          'HandlerRead.INCLUDE',
           'HandlerSystem.package_tree',
           'HandlerSystem.keyword_documentation',
-          'HandlerGet.TYPE_GROUP',
+          'HandlerRead.TYPE_GROUP',
         ],
       ],
       [
@@ -510,10 +517,10 @@ describe('what a profile holds on one family it holds on the other', () => {
           'GetTypeGroup',
         ],
         [
-          'HandlerGet.INCLUDE',
-          'HandlerGet.PACKAGE',
+          'HandlerRead.INCLUDE',
+          'HandlerRead.PACKAGE',
           'HandlerSystem.keyword_documentation',
-          'HandlerGet.TYPE_GROUP',
+          'HandlerRead.TYPE_GROUP',
           'HandlerSystem.package_tree',
           'HandlerUpdate.CDS_UNIT_TEST',
         ],
@@ -555,7 +562,7 @@ describe('what a profile holds on one family it holds on the other', () => {
       ],
     } as const;
     for (const family of ['core', 'compact'] as const) {
-      const read = family === 'core' ? 'GetPackage' : 'HandlerGet.PACKAGE';
+      const read = family === 'core' ? 'GetPackage' : 'HandlerRead.PACKAGE';
       assert.ok(grantsOf(family, 'development').includes(read), family);
       for (const group of ['analysis', 'development', 'support'] as const) {
         assert.deepEqual(
@@ -606,24 +613,21 @@ describe('what a profile holds on one family it holds on the other', () => {
           ...DEBUG.core,
         ],
         compact: [
-          'HandlerGet.LOCAL_DEFINITIONS',
-          'HandlerGet.LOCAL_MACROS',
-          'HandlerGet.LOCAL_TEST_CLASS',
-          'HandlerGet.INTERFACE',
-          'HandlerGet.FUNCTION_GROUP',
-          'HandlerGetPartial.FUNCTION_GROUP',
-          'HandlerGet.TABLE',
-          'HandlerGet.STRUCTURE',
-          'HandlerGet.TABLE_TYPE',
-          'HandlerGet.DATA_ELEMENT',
-          'HandlerGet.DOMAIN',
-          'HandlerGet.TYPE_GROUP',
+          'HandlerRead.CLASS',
+          'HandlerRead.INTERFACE',
+          'HandlerRead.FUNCTION_GROUP',
+          'HandlerRead.TABLE',
+          'HandlerRead.STRUCTURE',
+          'HandlerRead.TABLE_TYPE',
+          'HandlerRead.DATA_ELEMENT',
+          'HandlerRead.DOMAIN',
+          'HandlerRead.TYPE_GROUP',
           'HandlerSystem.keyword_documentation',
           'HandlerSystem.package_tree',
-          'HandlerGet.PROGRAM_TEXT_ELEMENTS',
-          'HandlerGet.CLASS_TEXT_ELEMENTS',
-          'HandlerGet.FUNCTION_GROUP_TEXT_ELEMENTS',
-          'HandlerGet.MESSAGE_CLASS',
+          'HandlerRead.PROGRAM_TEXT_ELEMENTS',
+          'HandlerRead.CLASS_TEXT_ELEMENTS',
+          'HandlerRead.FUNCTION_GROUP_TEXT_ELEMENTS',
+          'HandlerRead.MESSAGE_CLASS',
           ...DEBUG.compact,
         ],
       },
@@ -635,9 +639,9 @@ describe('what a profile holds on one family it holds on the other', () => {
           'GetPackage',
         ],
         compact: [
-          'HandlerGet.PACKAGE',
-          'HandlerGet.CLASS_TEXT_ELEMENTS',
-          'HandlerGet.FUNCTION_GROUP_TEXT_ELEMENTS',
+          'HandlerRead.PACKAGE',
+          'HandlerRead.CLASS_TEXT_ELEMENTS',
+          'HandlerRead.FUNCTION_GROUP_TEXT_ELEMENTS',
           'HandlerRepository.inactive_objects',
           'HandlerRepository.structures',
         ],
@@ -719,7 +723,7 @@ describe('what a profile holds on one family it holds on the other', () => {
   it('the source of an enhancement is read on premise alone: cloud leaves it out of every profile', async () => {
     for (const [name, grant] of [
       ['core', 'GetEnhancementImpl'],
-      ['compact', 'HandlerGet.ENHANCEMENT_IMPLEMENTATION'],
+      ['compact', 'HandlerRead.ENHANCEMENT_IMPLEMENTATION'],
     ] as const) {
       const set = TOOL_SETS[name];
       assert.ok(set);
@@ -845,16 +849,16 @@ describe('the use cases of development', () => {
       const made = profileOf(of.name);
       const reads = made.flatMap((grant) => {
         if (grant.startsWith('HandlerUpdatePartial.')) {
-          return [grant.replace('HandlerUpdatePartial', 'HandlerGetPartial')];
+          return [grant.replace('HandlerUpdatePartial', 'HandlerRead')];
         }
         // The test class of a CDS view is read as a class's local test class is.
         if (grant === 'HandlerUpdate.CDS_UNIT_TEST') {
-          return ['HandlerGet.LOCAL_TEST_CLASS'];
+          return ['HandlerRead.CLASS'];
         }
         // The metadata of an include is a part of its read.
         if (grant === 'UpdateIncludeMetadata') return ['GetInclude'];
         if (grant.startsWith('HandlerUpdate.')) {
-          return [grant.replace('HandlerUpdate', 'HandlerGet')];
+          return [grant.replace('HandlerUpdate', 'HandlerRead')];
         }
         return grant.startsWith('Update')
           ? [grant.replace('Update', 'Get')]
@@ -919,7 +923,7 @@ describe('the use cases of development', () => {
               'DebugStop',
             ]
           : [
-              'HandlerGet.CLASS',
+              'HandlerRead.CLASS',
               'HandlerProfileRun',
               'HandlerUnitTestRun',
               'HandlerUnitTestResult',
@@ -953,7 +957,7 @@ describe('the use cases of development', () => {
       assert.ok(
         compact.some(
           ({ tool, args }) =>
-            tool === 'HandlerGet' && args.part === 'activation_results',
+            tool === 'HandlerRead' && args.part === 'activation_results',
         ),
         name,
       );
@@ -1283,7 +1287,7 @@ describe('a cluster on each launch', () => {
       [
         'HandlerActivate.TABLE',
         'HandlerCheckRun.TABLE',
-        'HandlerGet.TABLE',
+        'HandlerRead.TABLE',
         'HandlerLock.TABLE',
         'HandlerLock.TABLE_SETTINGS',
         'HandlerUpdate.TABLE',
@@ -1300,14 +1304,14 @@ describe('a legacy system', () => {
         ({ systemType }) => systemType === 'legacy',
       );
       assert.equal(legacy.length, 4);
-      const read = name === 'core' ? 'GetClass' : 'HandlerGet.CLASS';
+      const read = name === 'core' ? 'GetClass' : 'HandlerRead.CLASS';
       assert.ok(legacy.every(({ members }) => !members.has(read)));
       checkCalls(family, SHIPPED_USE_CASES);
     });
 
     it(`${name}: a cluster served in part there is refused`, () => {
       const cluster = { name: 'half', members: ['ReadResource'] };
-      const read = name === 'core' ? 'GetClass' : 'HandlerGet.CLASS';
+      const read = name === 'core' ? 'GetClass' : 'HandlerRead.CLASS';
       assert.equal(
         failureOf(() =>
           checkWhole(
@@ -1377,11 +1381,11 @@ describe('the declared compact profiles', () => {
 
   it('a use case call its profile does not serve is refused, with the launches', () => {
     const call: UseCaseCall = {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       args: { object_type: 'STYLE', object_name: 'ZSTYLE' },
     };
     const without = COMPACT_PROFILES.analysis.filter(
-      (grant) => grant !== 'HandlerGet.STYLE',
+      (grant) => grant !== 'HandlerRead.STYLE',
     );
     assert.equal(
       failureOf(() =>
@@ -1389,18 +1393,18 @@ describe('the declared compact profiles', () => {
           useCaseOf('analysis', 'compact', [call]),
         ]),
       ),
-      'the use case a-test-goal calls HandlerGet.STYLE, which the profile analysis does not serve on onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw, onprem stdio ro, cloud stdio ro, onprem http ro, cloud http ro',
+      'the use case a-test-goal calls HandlerRead.STYLE, which the profile analysis does not serve on onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw, onprem stdio ro, cloud stdio ro, onprem http ro, cloud http ro',
     );
   });
 
   it('a script call is asked of the family, not of the profile', () => {
     const call: UseCaseCall = {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       args: { object_type: 'STYLE', object_name: 'ZSTYLE' },
       inScript: true,
     };
     const without = COMPACT_PROFILES.analysis.filter(
-      (grant) => grant !== 'HandlerGet.STYLE',
+      (grant) => grant !== 'HandlerRead.STYLE',
     );
     assert.ok(
       make(declared({ analysis: without }), [
@@ -1472,7 +1476,7 @@ describe('the declared compact profiles', () => {
 
 describe('a compact call that names no value of its tool', () => {
   const RESULT: UseCaseCall = {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: { part: 'activation_results', run_id: 'RUN1' },
   };
   const LIST: UseCaseCall = {
@@ -1497,7 +1501,7 @@ describe('a compact call that names no value of its tool', () => {
   it('is refused where the profile holds no value of the tool', () => {
     assert.equal(
       failureOf(() => madeOf(COMPACT, 'development', [RESULT])),
-      'the use case a-test-goal calls HandlerGet with no value, and development holds no value of it',
+      'the use case a-test-goal calls HandlerRead with no value, and development holds no value of it',
     );
   });
 
@@ -1608,7 +1612,7 @@ describe('a compact call that names no value of its tool', () => {
   it('an activation without the tool that reads its result is refused', () => {
     assert.equal(
       failureOf(() => madeOf(COMPACT, 'development', [UPDATE])),
-      'the profile development holds HandlerActivate and no value of HandlerGet, which reads its result',
+      'the profile development holds HandlerActivate and no value of HandlerRead, which reads its result',
     );
   });
 
@@ -1618,12 +1622,12 @@ describe('a compact call that names no value of its tool', () => {
     const view = await viewOf(compact, {
       profile: toolProfileOf(
         'mine',
-        { allow: ['HandlerGet.TABLE', 'HandlerActivate.TABLE'] },
+        { allow: ['HandlerRead.TABLE', 'HandlerActivate.TABLE'] },
         'a test',
       ),
     });
     for (const [tool, field] of [
-      ['HandlerGet', 'part'],
+      ['HandlerRead', 'part'],
       ['HandlerActivate', 'objects'],
     ] as const) {
       const listed = view.modelTools.get(tool);
@@ -1674,7 +1678,7 @@ describe('interfering with a running program', () => {
     it(`${of.name}: no cluster brings it to development`, () => {
       const [member] = of.clusters.supportOnly;
       assert.ok(member);
-      const read = of.name === 'core' ? 'GetClass' : 'HandlerGet.CLASS';
+      const read = of.name === 'core' ? 'GetClass' : 'HandlerRead.CLASS';
       const wide: FamilyClusters = {
         ...of.clusters,
         clusters: [{ name: 'too-wide', members: [read, member] }],
@@ -1688,7 +1692,7 @@ describe('interfering with a running program', () => {
               useCaseOf('development', of.name, [
                 of.name === 'core'
                   ? { tool: 'GetClass', args: {} }
-                  : { tool: 'HandlerGet', args: { object_type: 'CLASS' } },
+                  : { tool: 'HandlerRead', args: { object_type: 'CLASS' } },
               ]),
             ],
             'development',
@@ -1731,7 +1735,7 @@ describe('making a profile', () => {
       [
         'HandlerActivate.DDL',
         'HandlerCheckRun.DDL',
-        'HandlerGet.TABLE',
+        'HandlerRead.TABLE',
         'HandlerLock.DDL',
         'HandlerSystem.search_object',
         'HandlerUpdate.DDL',
@@ -1804,7 +1808,7 @@ describe('making a profile', () => {
         checkWhole(COMPACT.family, COMPACT.clusters, 'development', [
           'HandlerLock.DDL',
           'HandlerCheckRun.DDL',
-          'HandlerGet.DDL',
+          'HandlerRead.DDL',
         ]),
       ),
       'the profile development holds a part of the cluster change-ddl of compact on onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw; missing: HandlerUpdate.DDL, HandlerActivate.DDL',
@@ -1894,12 +1898,12 @@ describe('what a server picks from the finished lists', () => {
     const set = TOOL_SETS.compact;
     assert.ok(set);
     assert.deepEqual(
-      servedTools(await viewOf(set, { denied: ['HandlerGet.CLASS'] }), [
-        'HandlerGet.CLASS',
-        'HandlerGet.DDL',
+      servedTools(await viewOf(set, { denied: ['HandlerRead.CLASS'] }), [
+        'HandlerRead.CLASS',
+        'HandlerRead.DDL',
         'HandlerGetData',
       ]),
-      ['HandlerGet.DDL', 'HandlerGetData'],
+      ['HandlerRead.DDL', 'HandlerGetData'],
     );
   });
 });
@@ -1916,7 +1920,7 @@ describe('a development profile under ro', () => {
       { tool: 'DebugSetBreakpoints', args: {} },
     ],
     compact: [
-      { tool: 'HandlerGet', args: { object_type: 'CLASS' } },
+      { tool: 'HandlerRead', args: { object_type: 'CLASS' } },
       { tool: 'HandlerCreate', args: { object_type: 'CLASS' } },
       { tool: 'HandlerUpdate', args: { object_type: 'CLASS' } },
       { tool: 'HandlerUnitTestRun', args: {} },
@@ -1964,7 +1968,7 @@ describe('a development profile under ro', () => {
             'DebugStep',
           ]
         : [
-            'HandlerGet.CLASS',
+            'HandlerRead.CLASS',
             'HandlerCheckRun.CLASS',
             'HandlerUnitTestRun',
             'HandlerUnitTestResult',

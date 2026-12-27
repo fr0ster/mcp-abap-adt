@@ -1,5 +1,5 @@
 /**
- * `HandlerVersionHistory`, live, read only: `list`, `source` and `diff`
+ * `HandlerRead`, live, read only: `list`, `source` and `diff`
  * beside `GetObjectVersions`, `GetObjectVersionSource` and
  * `GetObjectVersionDiff`, the answers the same — and the addresses SAP gives
  * in a version list read exactly as they came. Both tools admit a content
@@ -81,7 +81,7 @@ function same(
 ): void {
   const step = [action, ...addresses].join(' ');
   succeeded(`${step} on core`, core);
-  succeeded(`HandlerVersionHistory ${step}`, compact);
+  succeeded(`HandlerRead ${step}`, compact);
   assert.equal(compact.text, core.text, step);
 }
 
@@ -93,8 +93,8 @@ async function readsWhatWasListed(
   admitted(object_type, addresses);
   const { from, to } = ends(addresses);
   const source = { object_type, content_uri: to };
-  const read = await livePrepare('HandlerVersionHistory', {
-    action: 'source',
+  const read = await livePrepare('HandlerRead', {
+    part: 'version_source',
     ...source,
   });
   same('source', read, await livePrepare('GetObjectVersionSource', source), to);
@@ -103,7 +103,7 @@ async function readsWhatWasListed(
   const two = { object_type, content_uri_from: from, content_uri_to: to };
   same(
     'diff',
-    await livePrepare('HandlerVersionHistory', { action: 'diff', ...two }),
+    await livePrepare('HandlerRead', { part: 'version_diff', ...two }),
     await livePrepare('GetObjectVersionDiff', two),
     from,
     to,
@@ -116,8 +116,8 @@ async function roundTrip(
   object_name: string,
 ): Promise<void> {
   const asked = { object_type, object_name, detail: 'full' };
-  const listed = await livePrepare('HandlerVersionHistory', {
-    action: 'list',
+  const listed = await livePrepare('HandlerRead', {
+    part: 'versions',
     ...asked,
   });
   same('list', listed, await livePrepare('GetObjectVersions', asked));
@@ -200,12 +200,12 @@ function configuredName(param: string): string | undefined {
   return undefined;
 }
 
-liveSuite(['onprem', 'cloud'], 'HandlerVersionHistory answers as core', () => {
+liveSuite(['onprem', 'cloud'], 'HandlerRead answers as core', () => {
   it('list, source and diff of a class', async () => {
     const asked = { object_type: 'class', object_name: 'ZCL_MCP_SHARED_CLS' };
-    const terse = await liveCall('HandlerVersionHistory', {
-      action: 'list',
-      object_type: 'class',
+    const terse = await liveCall('HandlerRead', {
+      part: 'versions',
+      object_type: 'CLASS',
       object_name: 'ZCL_MCP_SHARED_CLS',
     });
     same('list', terse, await livePrepare('GetObjectVersions', asked));
@@ -220,9 +220,9 @@ liveSuite(['onprem', 'cloud'], 'HandlerVersionHistory answers as core', () => {
       assert.ok(terse.text.includes(address), `${address}: ${terse.text}`);
     }
     const { from, to } = ends(addresses);
-    const read = await liveCall('HandlerVersionHistory', {
-      action: 'source',
-      object_type: 'class',
+    const read = await liveCall('HandlerRead', {
+      part: 'version_source',
+      object_type: 'CLASS',
       content_uri: to,
     });
     same(
@@ -238,9 +238,9 @@ liveSuite(['onprem', 'cloud'], 'HandlerVersionHistory answers as core', () => {
       read.text.toLowerCase().includes('class zcl_mcp_shared_cls'),
       read.text,
     );
-    const compared = await liveCall('HandlerVersionHistory', {
-      action: 'diff',
-      object_type: 'class',
+    const compared = await liveCall('HandlerRead', {
+      part: 'version_diff',
+      object_type: 'CLASS',
       content_uri_from: from,
       content_uri_to: to,
     });
@@ -306,53 +306,49 @@ liveSuite(['onprem', 'cloud'], 'HandlerVersionHistory answers as core', () => {
   });
 });
 
-liveSuite(
-  ['onprem'],
-  'HandlerVersionHistory answers as core, on premise',
-  () => {
-    it('an include whose name holds an angle bracket', async () => {
-      await roundTripOfFound('include', {
-        pattern: '<*',
-        searched: 'INCL',
-        type: 'PROG/I',
-        holds: '<',
-      });
+liveSuite(['onprem'], 'HandlerRead answers as core, on premise', () => {
+  it('an include whose name holds an angle bracket', async () => {
+    await roundTripOfFound('include', {
+      pattern: '<*',
+      searched: 'INCL',
+      type: 'PROG/I',
+      holds: '<',
     });
+  });
 
-    it('an include', async () => {
-      const name = configuredName('include_name');
-      if (name !== undefined) await roundTrip('include', name);
-    });
+  it('an include', async () => {
+    const name = configuredName('include_name');
+    if (name !== undefined) await roundTrip('include', name);
+  });
 
-    it('a service binding', async () => {
-      const name = configuredName('service_binding_name');
-      if (name !== undefined) await roundTrip('service_binding', name);
-    });
+  it('a service binding', async () => {
+    const name = configuredName('service_binding_name');
+    if (name !== undefined) await roundTrip('service_binding', name);
+  });
 
-    it('a source code plugin', async () => {
-      const name = configuredName('enhancement_name');
-      if (name !== undefined) await roundTrip('enhancement', name);
-    });
+  it('a source code plugin', async () => {
+    const name = configuredName('enhancement_name');
+    if (name !== undefined) await roundTrip('enhancement', name);
+  });
 
-    it('a class enhancement, its two includes', async () => {
-      const name = configuredName('class_enhancement_name');
-      if (name === undefined) return;
-      const asked = {
-        object_type: 'enhancement',
-        object_name: name,
-        detail: 'full',
-      };
-      const listed = await livePrepare('HandlerVersionHistory', {
-        action: 'list',
-        ...asked,
-      });
-      same('list', listed, await livePrepare('GetObjectVersions', asked));
-      const parts = payloadOf(listed);
-      assert.ok(Array.isArray(parts) && parts.length === 2, listed.text);
-      for (const part of parts) {
-        assert.equal(member(part, 'object_type'), 'include', listed.text);
-        await readsWhatWasListed('include', addressesOf(part));
-      }
+  it('a class enhancement, its two includes', async () => {
+    const name = configuredName('class_enhancement_name');
+    if (name === undefined) return;
+    const asked = {
+      object_type: 'enhancement',
+      object_name: name,
+      detail: 'full',
+    };
+    const listed = await livePrepare('HandlerRead', {
+      part: 'versions',
+      ...asked,
     });
-  },
-);
+    same('list', listed, await livePrepare('GetObjectVersions', asked));
+    const parts = payloadOf(listed);
+    assert.ok(Array.isArray(parts) && parts.length === 2, listed.text);
+    for (const part of parts) {
+      assert.equal(member(part, 'object_type'), 'include', listed.text);
+      await readsWhatWasListed('include', addressesOf(part));
+    }
+  });
+});

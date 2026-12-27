@@ -1,5 +1,5 @@
 /**
- * `HandlerGet` with `object_type: TRANSPORT` is the full set's
+ * `HandlerRead` with `object_type: TRANSPORT` is the full set's
  * `ReadTransportObjects`: the objects a transport request or task holds, each
  * with the `position` that `HandlerTransport` takes (and the full
  * set's `MoveTransportObjects` / `RemoveTransportObject`).
@@ -86,23 +86,21 @@ function recording(document: string = DOCUMENT) {
   return { context: { connection, logger: undefined } as never, sent };
 }
 
-describe('HandlerGet with object_type TRANSPORT', () => {
+describe('HandlerRead with object_type TRANSPORT', () => {
   it('routes to the full set’s ReadTransportObjects, and the matrix says get', () => {
     assert.notEqual(compactReadRouterMap.TRANSPORT.get, undefined);
     assert.notEqual(CompactGet.inputSchema.shape.transport_number, undefined);
     assert.ok(
-      memberTokens('HandlerRead', 'onprem').includes(
-        'TRANSPORT(transport_number*)',
-      ),
+      memberTokens('HandlerRead', 'onprem').includes('TRANSPORT(object_name*)'),
     );
     assert.deepStrictEqual(listedJson(FullRead.inputSchema).required, [
       'transport_number',
     ]);
   });
 
-  it('is still the one HandlerGet tool', () => {
+  it('is still the one HandlerRead tool', () => {
     const names = compactReadOnlyEntries().map((e) => e.toolDefinition.name);
-    assert.equal(names.filter((n) => n === 'HandlerGet').length, 1);
+    assert.equal(names.filter((n) => n === 'HandlerRead').length, 1);
   });
 
   it('answers what the full read answers, each object with its position', async () => {
@@ -178,7 +176,7 @@ describe('HandlerGet with object_type TRANSPORT', () => {
   });
 });
 
-describe('HandlerGet with object_type TRANSPORT and part metadata', () => {
+describe('HandlerRead with object_type TRANSPORT and part metadata', () => {
   for (const [label, document, number, kind] of [
     ['request', REQUEST, PARENT, 'request'],
     ['task', TASK_WITH_OBJECTS, TASK, 'task'],
@@ -208,10 +206,10 @@ describe('HandlerGet with object_type TRANSPORT and part metadata', () => {
   }
 });
 
-/** HandlerGet through its entry, as a client calls it. */
+/** HandlerRead through its entry, as a client calls it. */
 const compactGetEntry = defineTool(CompactGet, handleHandlerGet).call;
 
-describe('HandlerGet TRANSPORT answers what the full reads answer at every detail', () => {
+describe('HandlerRead TRANSPORT answers what the full reads answer at every detail', () => {
   for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
     it(`the entries (ReadTransportObjects) at detail ${detail}`, async () => {
       const compact = recording(WITH_AGGREGATE);
@@ -248,7 +246,7 @@ describe('HandlerGet TRANSPORT answers what the full reads answer at every detai
   }
 });
 
-describe('HandlerGet TRANSPORT part action_log is ReadTransportActionLog', () => {
+describe('HandlerRead TRANSPORT part action_log is ReadTransportActionLog', () => {
   const LOG = `<?xml version="1.0" encoding="utf-8"?><log:log xmlns:log="http://www.sap.com/adt/log"><log:entry><log:message><log:messageText key="TK(188)">Request created</log:messageText></log:message></log:entry><log:entry><log:message><log:messageText key="TK(0)">----------</log:messageText></log:message></log:entry><log:entry><log:message><log:messageText key="TK(189)">Object R3TR CLAS ZCL_A deleted</log:messageText></log:message></log:entry></log:log>`;
   for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
     it(`the same request and answer at detail ${detail}`, async () => {
@@ -290,7 +288,7 @@ describe('HandlerGet TRANSPORT part action_log is ReadTransportActionLog', () =>
   });
 });
 
-describe('HandlerGet part object_structure answers what GetObjectStructure answers at every detail', () => {
+describe('HandlerRead part object_structure answers what GetObjectStructure answers at every detail', () => {
   const STRUCTURE = `<?xml version="1.0" encoding="UTF-8"?><projectexplorer:objectstructure xmlns:projectexplorer="http://www.sap.com/adt/projectexplorer"><projectexplorer:node projectexplorer:nodeid="000002" projectexplorer:parentid="000001" projectexplorer:objecttype="CLAS/OM" projectexplorer:objectname="RUN" projectexplorer:description="A method"/></projectexplorer:objectstructure>`;
   for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
     it(`detail ${detail}`, async () => {

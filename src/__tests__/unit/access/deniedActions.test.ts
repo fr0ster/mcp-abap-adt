@@ -35,7 +35,7 @@ describe('parseDeniedEntry', () => {
   it('reads an ADT type code as a value, its "/" included', () => {
     for (const text of [
       'HandlerActivate.CLAS/OC',
-      'HandlerGet.DDLS/DF',
+      'HandlerRead.DDLS/DF',
       'HandlerActivate.ENHO/XHH',
     ]) {
       const entry = parseDeniedEntry(text, ROW);
@@ -77,7 +77,7 @@ describe('parseDeniedEntry', () => {
     });
 
     it('reads Tool.TYPE.part as a pair', () => {
-      const entry = parseDeniedEntry('HandlerGet.CLASS.source', ROW);
+      const entry = parseDeniedEntry('HandlerRead.CLASS.source', ROW);
       assert.equal(entry.value, 'CLASS');
       assert.equal(entry.second, 'source');
       assert.equal(entry.secondIsPrefix, false);
@@ -87,7 +87,7 @@ describe('parseDeniedEntry', () => {
       const every = parseDeniedEntry('HandlerLock.unlock.*', ROW);
       assert.equal(every.second, '');
       assert.equal(every.secondIsPrefix, true);
-      const some = parseDeniedEntry('HandlerGet.CLASS.so*', ROW);
+      const some = parseDeniedEntry('HandlerRead.CLASS.so*', ROW);
       assert.equal(some.second, 'so');
       assert.equal(some.secondIsPrefix, true);
       assert.equal(some.valueIsPrefix, false);
@@ -101,13 +101,17 @@ describe('parseDeniedEntry', () => {
         value: 'CLAS/OC',
         valueIsPrefix: false,
       });
-      const pair = parseDeniedEntry('HandlerGet.CLAS/OC.source', ROW);
+      const pair = parseDeniedEntry('HandlerRead.CLAS/OC.source', ROW);
       assert.equal(pair.value, 'CLAS/OC');
       assert.equal(pair.second, 'source');
     });
 
     it('a one-value entry carries no second key', () => {
-      for (const text of ['HandlerGet.CLASS', 'HandlerGet.CL*', 'HandlerGet']) {
+      for (const text of [
+        'HandlerRead.CLASS',
+        'HandlerRead.CL*',
+        'HandlerRead',
+      ]) {
         const entry = parseDeniedEntry(text, ROW);
         assert.equal('second' in entry, false);
         assert.equal('secondIsPrefix' in entry, false);
@@ -123,7 +127,7 @@ describe('parseDeniedEntry', () => {
       ['HandlerDelete.CLASS', 'HandlerDelete', false, 'CLASS', false],
       ['HandlerDebug.get_*', 'HandlerDebug', false, 'get_', true],
       ['HandlerActivate.CLAS/OC', 'HandlerActivate', false, 'CLAS/OC', false],
-      ['HandlerGet.DDLS/DF', 'HandlerGet', false, 'DDLS/DF', false],
+      ['HandlerRead.DDLS/DF', 'HandlerRead', false, 'DDLS/DF', false],
       ['HandlerLock.unlock', 'HandlerLock', false, 'unlock', false],
     ] as const) {
       it(text, () => {
@@ -142,7 +146,7 @@ describe('parseDeniedEntry', () => {
     '',
     '.CLASS',
     'Handler-Get',
-    'HandlerGet.CL ASS',
+    'HandlerRead.CL ASS',
     'Del*ete',
     '*.CLASS',
     'Delete*.CLASS',
@@ -156,8 +160,8 @@ describe('parseDeniedEntry', () => {
     'A.B.C*D',
     'A.B.C D',
     'HandlerUnlock.CLASS.x',
-    'HandlerGet.',
-    'HandlerGet.CL*SS',
+    'HandlerRead.',
+    'HandlerRead.CL*SS',
   ]) {
     it(`refuses "${text}", naming the form`, () => {
       assert.throws(
@@ -178,7 +182,7 @@ describe('parseScriptOnlyEntry', () => {
       '*',
       'GetClass',
       'Get*',
-      'HandlerGet.CLASS',
+      'HandlerRead.CLASS',
       'HandlerActivate.CLAS/OC',
       'HandlerDebug.get_*',
     ]) {
@@ -219,7 +223,7 @@ describe('parseScriptOnlyEntry', () => {
 
 describe('parseAllowedEntry with two values', () => {
   it('reads a pair and keeps the second value', () => {
-    const entry = parseAllowedEntry('HandlerGet.CLASS.source', ROW);
+    const entry = parseAllowedEntry('HandlerRead.CLASS.source', ROW);
     assert.equal(entry.value, 'CLASS');
     assert.equal(entry.second, 'source');
     assert.equal(entry.toolIsPrefix, false);
@@ -233,7 +237,11 @@ describe('parseAllowedEntry with two values', () => {
   });
 
   it('refuses a partial prefix on the second value, and any other prefix', () => {
-    for (const text of ['HandlerGet.CLASS.so*', 'HandlerGet.CL*', 'Handler*']) {
+    for (const text of [
+      'HandlerRead.CLASS.so*',
+      'HandlerRead.CL*',
+      'Handler*',
+    ]) {
       assert.throws(
         () => parseAllowedEntry(text, ROW),
         (error: unknown) =>

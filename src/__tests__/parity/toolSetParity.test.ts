@@ -172,7 +172,7 @@ const LAUNCHERS: Record<TransportName, Record<SetName, Launcher>> = {
  * A read about one class on each set: the tool that sends it differs,
  * nothing else. Where-used, because both sets' tools for it are listed long
  * tools and so behave alike — each on a connection of its own;
- * compact's class read (`HandlerGet`) is listed and full's (`GetClass`) is
+ * compact's class read (`HandlerRead`) is listed and full's (`GetClass`) is
  * not, so those two no longer share a failure path.
  */
 /**
@@ -421,7 +421,7 @@ function outcomeOf(result: unknown): Record<string, unknown> {
 
 /**
  * The `Authorization` headers the stand-in received since `from`. A logoff
- * presents the session, not the credential: compact's `HandlerGet` is a
+ * presents the session, not the credential: compact's `HandlerRead` is a
  * listed long tool whose own connection is logged off after its
  * answer, and the full set's `GetClass` is not.
  */
@@ -678,7 +678,7 @@ const COMPACT_RW = [
   'HandlerActivate',
   'HandlerCreate',
   'HandlerDelete',
-  'HandlerGet',
+  'HandlerRead',
   'HandlerLock',
   'HandlerTransport',
   'HandlerUpdate',
@@ -768,7 +768,7 @@ for (const transportName of [
         // The tools: the object-oriented surface, and the compact facade —
         // each binary's list is fixed by the binary.
         assert.ok(full.tools.includes('GetClass'));
-        assert.ok(!full.tools.includes('HandlerGet'));
+        assert.ok(!full.tools.includes('HandlerRead'));
         assert.ok(!compact.tools.includes('GetClass'));
         // The leftover-session tools are stdio's: every one on
         // a write binary and the list and logoff on a -ro one there; none on
@@ -948,8 +948,10 @@ for (const transportName of [
         // (the script runs and the background runs) and the five resource tools
         // (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
         // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
-        // and HandlerDumpView (26.6.0): one fewer.
-        assert.equal(compact.tools.length, 27 + 1 + 1 + 1 + 6 + 4 + 1);
+        // and HandlerDumpView (26.6.0): one fewer. HandlerRead in place of
+        // HandlerGet, HandlerGetPartial and HandlerVersionHistory (26.6.0):
+        // two fewer.
+        assert.equal(compact.tools.length, 27 + 1 + 1 + 1 + 6 + 4 + 1 - 2);
         {
           const actual = compact.tools;
           for (const expected of [
@@ -969,11 +971,16 @@ for (const transportName of [
         // reads) and the five resource
         // tools (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
         // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
-        // and HandlerDumpView (26.6.0): one fewer.
-        assert.equal(compactRo.tools.length, 17 + 3 + 1 + 1 + 1 + 6 + 4 + 1);
+        // and HandlerDumpView (26.6.0): one fewer. HandlerRead in place of
+        // HandlerGet, HandlerGetPartial and HandlerVersionHistory (26.6.0):
+        // two fewer.
+        assert.equal(
+          compactRo.tools.length,
+          17 + 3 + 1 + 1 + 1 + 6 + 4 + 1 - 2,
+        );
         assert.ok(compactRo.tools.includes('HandlerScript'));
-        assert.ok(compactRo.tools.includes('HandlerGet'));
-        assert.ok(compactRo.tools.includes('HandlerGetPartial'));
+        assert.ok(compactRo.tools.includes('HandlerRead'));
+        assert.ok(compactRo.tools.includes('HandlerRead'));
         assert.ok(compactRo.tools.includes('HandlerDeletionCheck'));
         assert.ok(compactRo.tools.includes('HandlerBatch'));
         assert.ok(compact.tools.includes('HandlerScript'));
@@ -998,7 +1005,7 @@ for (const transportName of [
           );
         }
         for (const name of [
-          ...COMPACT_RW.filter((n) => n !== 'HandlerGet'),
+          ...COMPACT_RW.filter((n) => n !== 'HandlerRead'),
           'HandlerLeftoverSessionResume',
         ]) {
           assert.deepStrictEqual(

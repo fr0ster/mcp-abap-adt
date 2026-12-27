@@ -260,7 +260,7 @@ describe('the granular reads (owner, 2026-12-17)', () => {
     assert.ok(classHint.includes('with `local_class`'), classHint);
     assert.ok(
       classHint.includes(
-        "- By name: `HandlerGetPartial({ object_type: 'CLASS', object_name: 'ZCL_DEMO', list: 'METHODS' })`",
+        "- By name: `HandlerRead({ object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'elements', list: 'METHODS' })`",
       ),
       classHint,
     );
@@ -269,13 +269,13 @@ describe('the granular reads (owner, 2026-12-17)', () => {
       program.includes("include: '<the include the list names it under>'"),
     );
     assert.ok(program.includes('start_line: 120, end_line: 160'), program);
-    // The class type denied: the class's reads are gone, the interface's
-    // partial read keeps the tool's own advice and no class example.
+    // The class's partial reads denied: the interface's partial read keeps
+    // the tool's own advice and no class example.
     const noClass = await viewOf(compactSet, {
-      denied: ['HandlerGetPartial.CLASS'],
+      denied: ['HandlerRead.CLASS.outline', 'HandlerRead.CLASS.elements'],
     });
     const narrowed = textOf(alone, noClass, 'tools/class-interface');
-    assert.ok(narrowed.includes('### HandlerGetPartial'), narrowed);
+    assert.ok(narrowed.includes('### HandlerRead'), narrowed);
     assert.ok(narrowed.includes('view `kinds`'), narrowed);
     assert.equal(narrowed.includes('`METHOD_BODY`'), false, narrowed);
     assert.equal(narrowed.includes("list: 'METHODS'"), false, narrowed);

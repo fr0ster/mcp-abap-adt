@@ -75,8 +75,7 @@
         "argument": "parent_name",
         "present": true,
         "filled": true,
-        "forTypes": ["FUNCTION_MODULE"],
-        "orIn": ["object_name"]
+        "forTypes": ["FUNCTION_MODULE"]
       }
     ]
   },
@@ -122,8 +121,7 @@
         "argument": "parent_name",
         "present": true,
         "filled": true,
-        "forTypes": ["FUNCTION_MODULE"],
-        "orIn": ["object_name"]
+        "forTypes": ["FUNCTION_MODULE"]
       }
     ]
   },

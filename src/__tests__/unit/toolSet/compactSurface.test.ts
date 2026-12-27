@@ -17,7 +17,10 @@
  * calls are `HandlerSystem`'s `search_object` and `where_used`; the fixture
  * holds `HandlerSystem` in their place. Two more by decision (26.6.0):
  * `HandlerDumpList` and `HandlerDumpView`, whose calls are `HandlerFeed`'s
- * `list` and `view`; the fixture holds `HandlerFeed` in their place.
+ * `list` and `view`; the fixture holds `HandlerFeed` in their place. Three
+ * more by decision (26.6.0, the owner): `HandlerGet`, `HandlerGetPartial`
+ * and `HandlerVersionHistory`, whose calls are `HandlerRead`'s, a part each;
+ * the fixture holds `HandlerRead` in their place.
  */
 
 import assert from 'node:assert/strict';
@@ -94,8 +97,10 @@ describe('the compact tool surface', () => {
     // and the repository and version history reads (35).
     // 26.6.0: HandlerFeed in place of HandlerDumpList and HandlerDumpView (34).
     // 26.6.0: HandlerDebug in place of the five debugger tools (30).
-    assert.equal(frozen.length, 30);
-    assert.equal(current.length, 30);
+    // 26.6.0: HandlerRead in place of HandlerGet, HandlerGetPartial and
+    // HandlerVersionHistory (28).
+    assert.equal(frozen.length, 28);
+    assert.equal(current.length, 28);
   });
 
   it('has the same tools', () => {

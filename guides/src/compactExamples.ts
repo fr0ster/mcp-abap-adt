@@ -37,11 +37,7 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     // With no part, a type with no source reads its metadata.
     { object_type: 'PACKAGE', object_name: 'ZDEMO' },
     { object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'outline' },
-    {
-      object_type: 'ENHANCEMENT_IMPLEMENTATION',
-      object_name: 'ZDEMO',
-      part: 'versions',
-    },
+    { object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'versions' },
     {
       object_type: 'CLASS',
       part: 'version_source',

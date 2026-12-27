@@ -332,7 +332,7 @@ const SOURCE_READS = new Set([
 /** Whether `call` reads sources, through the run. */
 const sourceRead = (call: Call): boolean =>
   SOURCE_READS.has(call.name) ||
-  (call.name === 'HandlerGet' && arg(call, 'part') === 'source');
+  (call.name === 'HandlerRead' && arg(call, 'part') === 'source');
 
 /** Whether the served entries answer `call`: a where-used call of either set. */
 const played = (call: Call): boolean =>

@@ -52,7 +52,7 @@ const fieldOf = (answer: McpResult, key: string): unknown =>
 const answersSource = (answer: McpResult): void =>
   assert.equal(textOf(answer), 'TYPE-POOL zpin.');
 
-/** The source part read (`HandlerGet`): the source with its name. */
+/** The source part read (`HandlerRead`): the source with its name. */
 const answersSourcePart = (answer: McpResult): void =>
   assert.equal(fieldOf(answer, 'source'), 'TYPE-POOL zpin.', textOf(answer));
 
@@ -139,13 +139,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'TYPE_GROUP',
       part: 'source',
-      type_group_name: 'ZPIN',
+      object_name: 'ZPIN',
     },
     answers: [SOURCE],
     ran: answersSourcePart,
@@ -161,13 +161,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'TYPE_GROUP',
       part: 'metadata',
-      type_group_name: 'ZPIN',
+      object_name: 'ZPIN',
     },
     answers: [METADATA],
     ran: answersMetadata,
@@ -393,13 +393,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
     args: {
       object_type: 'TYPE_GROUP',
       part: 'source',
-      type_group_name: 'ZPIN',
+      object_name: 'ZPIN',
     },
     answers: [SOURCE],
     ran: answersSourcePart,
@@ -415,13 +415,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
     args: {
       object_type: 'TYPE_GROUP',
       part: 'metadata',
-      type_group_name: 'ZPIN',
+      object_name: 'ZPIN',
     },
     answers: [METADATA],
     ran: answersMetadata,

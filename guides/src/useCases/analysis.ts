@@ -513,7 +513,8 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         tool: 'HandlerRead',
         args: {
           object_type: 'FUNCTION_MODULE',
-          object_name: 'ZDEMO|Z_DEMO',
+          object_name: 'Z_DEMO',
+          parent_name: 'ZDEMO',
         },
       },
       {
@@ -1424,7 +1425,8 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         tool: 'HandlerRead',
         args: {
           object_type: 'FUNCTION_MODULE',
-          object_name: 'ZDEMO|Z_DEMO',
+          object_name: 'Z_DEMO',
+          parent_name: 'ZDEMO',
         },
       },
       {
@@ -2739,7 +2741,8 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         tool: 'HandlerRead',
         args: {
           object_type: 'FUNCTION_MODULE',
-          object_name: 'ZDEMO|Z_DEMO',
+          object_name: 'Z_DEMO',
+          parent_name: 'ZDEMO',
         },
       },
       {

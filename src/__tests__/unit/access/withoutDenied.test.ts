@@ -130,8 +130,8 @@ describe('withoutDenied', () => {
     }
   });
 
-  it('HandlerGet.CLAS/OC: object_adt_type refuses it', async () => {
-    const entry = entryOf(compact('HandlerGet.CLAS/OC'), 'HandlerGet');
+  it('HandlerRead.CLAS/OC: object_adt_type refuses it', async () => {
+    const entry = entryOf(compact('HandlerRead.CLAS/OC'), 'HandlerRead');
     assert.equal(
       enumOf(entry.toolDefinition, 'object_adt_type').includes('CLAS/OC'),
       false,
@@ -144,26 +144,29 @@ describe('withoutDenied', () => {
     });
   });
 
-  it('keeps old HandlerGet restrictions on partial reads', async () => {
-    assert.equal(
-      namesOf(compact('HandlerGet')).includes('HandlerGetPartial'),
-      false,
-    );
-    for (const deny of [
-      'HandlerGet.CLASS',
-      'HandlerGet.CLAS/OC',
-      'HandlerGetPartial.CLASS',
-    ]) {
-      const entry = entryOf(compact(deny), 'HandlerGetPartial');
+  for (const deny of [
+    'HandlerRead.CLASS',
+    'HandlerRead.CLAS/OC',
+    'HandlerRead.CLASS.elements',
+  ]) {
+    it(`${deny} closes the partial reads of a class`, async () => {
+      const entry = entryOf(compact(deny), 'HandlerRead');
+      await refuses(entry, {
+        object_type: 'CLASS',
+        object_name: 'ZC',
+        part: 'elements',
+        targets: [{ address: { type: 'CLAS/OM', name: 'RUN' } }],
+      });
+    });
+  }
+
+  it('a HandlerRead denial of a type closes the type', async () => {
+    for (const deny of ['HandlerRead.CLASS', 'HandlerRead.CLAS/OC']) {
+      const entry = entryOf(compact(deny), 'HandlerRead');
       const types = enumOf(entry.toolDefinition, 'object_type');
       assert.ok(types.includes('PROGRAM'));
       assert.equal(types.includes('CLASS'), false);
       await refuses(entry, { object_type: 'CLASS', object_name: 'ZC' });
-      await refuses(entry, {
-        object_type: 'CLASS',
-        object_name: 'ZC',
-        targets: [{ address: { type: 'CLAS/OM', name: 'RUN' } }],
-      });
     }
   });
 
@@ -854,7 +857,7 @@ describe('tool access policy at registration', () => {
 
   it('does not restore background tools removed by the policy', async () => {
     const restrictions = readAccessRestrictions(
-      ['--allow-actions=HandlerGet.PROGRAM'],
+      ['--allow-actions=HandlerRead.PROGRAM'],
       {},
     );
     const { registry } = restrictedStart(
@@ -878,7 +881,7 @@ describe('tool access policy at registration', () => {
       const { tools } = await client.listTools();
       assert.deepEqual(
         tools.map((tool) => tool.name),
-        ['HandlerGet'],
+        ['HandlerRead'],
       );
       assert.equal(tools[0]?.inputSchema.properties?.background, undefined);
     } finally {
@@ -891,10 +894,10 @@ describe('tool access policy at registration', () => {
     const groups = configured(
       compactToolSet,
       '--deny-actions=*',
-      '--allow-actions=HandlerGet.PROGRAM',
+      '--allow-actions=HandlerRead.PROGRAM',
     );
-    assert.deepEqual(namesOf(groups), ['HandlerGet']);
-    const entry = entryOf(groups, 'HandlerGet');
+    assert.deepEqual(namesOf(groups), ['HandlerRead']);
+    const entry = entryOf(groups, 'HandlerRead');
     assert.deepEqual(enumOf(entry.toolDefinition, 'object_type'), ['PROGRAM']);
     await refuses(entry, { object_type: 'CLASS', class_name: 'ZC' });
     await refuses(entry, {

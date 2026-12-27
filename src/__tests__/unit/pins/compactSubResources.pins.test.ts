@@ -1,6 +1,6 @@
 /**
  * The compact sub-resource routes, pinned on each variant on
- * `recordingConnection`: HandlerGet reads TABLE_SETTINGS and the text
+ * `recordingConnection`: HandlerRead reads TABLE_SETTINGS and the text
  * elements; HandlerLock and HandlerUnlock take the settings' TABT lock and
  * the text elements' TEXT lock; HandlerUpdate writes under the caller's
  * lock_handle (the settings' patch: its read and its PUT; one PUT per text
@@ -41,13 +41,13 @@ const PARTS = [
 describe('onprem', () => {
   pinCases([
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'TABLE_SETTINGS',
         part: 'source',
-        table_name: 'ZMCP_PIN_TS',
+        object_name: 'ZMCP_PIN_TS',
       },
       answers: [settingsRead('onprem')],
       expected: [
@@ -62,13 +62,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'PROGRAM_TEXT_ELEMENTS',
         part: 'source',
-        program_name: 'ZMCP_PIN_TP',
+        object_name: 'ZMCP_PIN_TP',
       },
       answers: PARTS,
       expected: [
@@ -99,13 +99,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
         part: 'source',
-        function_group_name: 'ZMCP_PIN_TG',
+        object_name: 'ZMCP_PIN_TG',
       },
       answers: PARTS,
       expected: [
@@ -136,13 +136,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'CLASS_TEXT_ELEMENTS',
         part: 'source',
-        class_name: 'ZCL_MCP_PIN_TC',
+        object_name: 'ZCL_MCP_PIN_TC',
       },
       answers: [{ status: 200, data: SYMBOLS }],
       expected: [
@@ -428,13 +428,13 @@ describe('onprem', () => {
 describe('cloud', () => {
   pinCases([
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'TABLE_SETTINGS',
         part: 'source',
-        table_name: 'ZMCP_PIN_TS',
+        object_name: 'ZMCP_PIN_TS',
       },
       answers: [settingsRead('cloud')],
       expected: [
@@ -449,13 +449,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'PROGRAM_TEXT_ELEMENTS',
         part: 'source',
-        program_name: 'ZMCP_PIN_TP',
+        object_name: 'ZMCP_PIN_TP',
       },
       answers: PARTS,
       expected: [
@@ -486,13 +486,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
         part: 'source',
-        function_group_name: 'ZMCP_PIN_TG',
+        object_name: 'ZMCP_PIN_TG',
       },
       answers: PARTS,
       expected: [
@@ -523,13 +523,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'CLASS_TEXT_ELEMENTS',
         part: 'source',
-        class_name: 'ZCL_MCP_PIN_TC',
+        object_name: 'ZCL_MCP_PIN_TC',
       },
       answers: [{ status: 200, data: SYMBOLS }],
       expected: [

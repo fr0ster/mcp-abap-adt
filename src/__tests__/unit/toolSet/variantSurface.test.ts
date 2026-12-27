@@ -104,7 +104,7 @@ describe('the tool set of each declared variant (WRITE_VARIANT_SURFACE=1 rewrite
       assert.ok(!current.cloud.core.tools.includes(write));
     }
     assert.ok(
-      current.cloud.compact.members['HandlerGet.object_type'].includes(
+      current.cloud.compact.members['HandlerRead.object_type'].includes(
         'PROGRAM',
       ),
     );

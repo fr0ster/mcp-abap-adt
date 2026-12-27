@@ -168,12 +168,12 @@ describe('readOnlyHint: the default per set', () => {
     ],
     [
       'compact',
-      ['HandlerGet', 'HandlerGetPartial', 'HandlerSystem', 'HandlerGetData'],
+      ['HandlerRead', 'HandlerRead', 'HandlerSystem', 'HandlerGetData'],
       ['HandlerScript', 'HandlerLock', 'HandlerUpdate', 'HandlerBatch'],
     ],
     [
       'compact-ro',
-      ['HandlerGet', 'HandlerGetPartial', 'HandlerSystem', 'HandlerGetData'],
+      ['HandlerRead', 'HandlerRead', 'HandlerSystem', 'HandlerGetData'],
       ['HandlerScript', 'HandlerBatch', 'HandlerDebug'],
     ],
   ];
@@ -259,30 +259,30 @@ describe('readOnlyHint: a list names exactly the tools that carry it', () => {
 });
 
 describe('readOnlyHint: a value pattern stops the start', () => {
-  it('HandlerGet.CLASS as the lib option: the server is not built', () => {
+  it('HandlerRead.CLASS as the lib option: the server is not built', () => {
     assert.throws(
       () =>
         new StdioServer(
           registryOf(toolSets.stdio.compact, 'stdio', { dataTools: true }),
           undefined,
-          { toolAnnotations: { readOnlyHint: ['HandlerGet.CLASS'] } },
+          { toolAnnotations: { readOnlyHint: ['HandlerRead.CLASS'] } },
         ),
       (error: unknown) =>
         error instanceof ParameterRefusal &&
-        error.words.includes('"HandlerGet.CLASS"') &&
+        error.words.includes('"HandlerRead.CLASS"') &&
         error.words.includes('names tools, not values'),
     );
   });
 
-  it('HandlerGet.CLASS on the exporter: the exporter is not built', () => {
+  it('HandlerRead.CLASS on the exporter: the exporter is not built', () => {
     assert.throws(
       () =>
         new HandlerExporter({
-          toolAnnotations: { readOnlyHint: ['HandlerGet.CLASS'] },
+          toolAnnotations: { readOnlyHint: ['HandlerRead.CLASS'] },
         }),
       (error: unknown) =>
         error instanceof ParameterRefusal &&
-        error.words.includes('"HandlerGet.CLASS"'),
+        error.words.includes('"HandlerRead.CLASS"'),
     );
   });
 });

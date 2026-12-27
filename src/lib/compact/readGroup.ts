@@ -33,7 +33,11 @@ import {
 } from '../structuredAnswers/compact';
 import type { CompactObjectType } from './compactObjectTypes';
 import { COMPACT_MAIN_PROGRAMS } from './compactSchemas';
-import { FIELD_TEXTS, ROUTED_PURPOSE_TEXTS } from './fieldTexts';
+import {
+  FIELD_TEXTS,
+  OBJECT_TYPE_TEXTS,
+  ROUTED_PURPOSE_TEXTS,
+} from './fieldTexts';
 import {
   COMPACT_ACTION_LOG_MEMBERS,
   COMPACT_CONTENTS_MEMBERS,
@@ -456,6 +460,19 @@ function sharedWords<K extends SharedFieldName>(
   return own === '' ? shared : `${own} ${shared}`;
 }
 
+/**
+ * The sentence of each offered type whose read does something its verb does
+ * not say (`OBJECT_TYPE_TEXTS`): a service binding answers no source code.
+ */
+function typeFactsOf(types: readonly string[]): string[] {
+  const facts: Readonly<Record<string, string>> =
+    OBJECT_TYPE_TEXTS.HandlerGet.facts;
+  return types.flatMap((type) => {
+    const fact = facts[type];
+    return fact === undefined ? [] : [fact];
+  });
+}
+
 /** The read and list values of the elements types left. */
 function elementValues(types: readonly string[]) {
   const kept = COMPACT_PARTIAL_TYPES.filter((type) => types.includes(type));
@@ -519,7 +536,7 @@ export function readFieldsFor(left: ReadLeft) {
   return {
     object_type: objectType.schema
       .optional()
-      .describe(sharedWords(objectType, '')),
+      .describe([sharedWords(objectType, ''), ...typeFactsOf(types)].join(' ')),
     object_name: objectName.schema
       .optional()
       .describe(sharedWords(objectName, T.object_name)),

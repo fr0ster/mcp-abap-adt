@@ -79,7 +79,7 @@ describe('compact groups read the context of the current request', () => {
         (entry) => entry.toolDefinition.name === 'HandlerCreate',
       );
       const read = entries.find(
-        (entry) => entry.toolDefinition.name === 'HandlerGet',
+        (entry) => entry.toolDefinition.name === 'HandlerRead',
       );
       if (create !== undefined) {
         await create
@@ -89,10 +89,10 @@ describe('compact groups read the context of the current request', () => {
         // A read its schema takes: the router logs its route through the
         // context it was given, before SAP (what SAP answers is not read).
         await read
-          .call(probe, { object_type: 'CLASS', class_name: 'ZCL_PROBE' })
+          .call(probe, { object_type: 'CLASS', object_name: 'ZCL_PROBE' })
           .catch(() => undefined);
       } else {
-        throw new Error(`${name} serves neither HandlerCreate nor HandlerGet`);
+        throw new Error(`${name} serves neither HandlerCreate nor HandlerRead`);
       }
 
       // The handler logged through the context it was given, so it read the

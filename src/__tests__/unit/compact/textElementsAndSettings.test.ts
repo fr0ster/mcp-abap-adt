@@ -1,6 +1,6 @@
 /**
  * The compact sub-resource types: `TABLE_SETTINGS` and the three text
- * elements types are read by HandlerGet, written by HandlerUpdate under the
+ * elements types are read by HandlerRead, written by HandlerUpdate under the
  * caller's lock (one operation: no lock, unlock or activation inside), and
  * locked by HandlerLock / HandlerUnlock (the settings' TABT lock, the text
  * elements' TEXT lock).
@@ -38,7 +38,7 @@ import {
   handleHandlerUpdate,
 } from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
 import {
-  TOOL_DEFINITION as HandlerGet,
+  TOOL_DEFINITION as HandlerRead,
   handleHandlerGet,
 } from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import {
@@ -205,7 +205,7 @@ const lines = (requests: readonly IAbapRequestOptions[]) =>
     .filter((r) => !r.url.startsWith('/sap/bc/adt/discovery'))
     .map((r) => `${r.method} ${r.url}`);
 
-describe('HandlerGet: the sub-resources', () => {
+describe('HandlerRead: the sub-resources', () => {
   const reads = [
     [
       'TABLE_SETTINGS',
@@ -253,7 +253,7 @@ describe('HandlerGet: the sub-resources', () => {
   }
 });
 
-describe('HandlerGet: the parts of the text elements', () => {
+describe('HandlerRead: the parts of the text elements', () => {
   for (const [objectType, names, kind] of [
     ['PROGRAM_TEXT_ELEMENTS', { program_name: 'ZPROG_X' }, 'programs/zprog_x'],
     [
@@ -374,7 +374,7 @@ describe("HandlerUpdate: the sub-resources under the caller's lock", () => {
 
   it('the read-only compact build reads the four types and writes none', () => {
     const names = readOnlyToolNames();
-    assert.ok(names.has('HandlerGet'));
+    assert.ok(names.has('HandlerRead'));
     assert.ok(!names.has('HandlerUpdate'));
   });
 });
@@ -487,7 +487,7 @@ describe('HandlerLock, lock and unlock: the sub-resources', () => {
 });
 
 describe('the compact descriptions of the sub-resources', () => {
-  it("HandlerGet's member table names each sub-resource it reads, with its arguments", () => {
+  it("HandlerRead's member table names each sub-resource it reads, with its arguments", () => {
     const words = memberTokens('HandlerRead', 'onprem');
     for (const member of [
       'TABLE_SETTINGS',

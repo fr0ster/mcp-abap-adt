@@ -465,7 +465,7 @@ for (const transport of TRANSPORTS) {
 
     it("the other family's profile is no fault and cannot be started with", async () => {
       await kept(
-        ownProfile({ name: 'other', tools: 'compact', allow: ['HandlerGet'] }),
+        ownProfile({ name: 'other', tools: 'compact', allow: ['HandlerRead'] }),
       );
       await (await started(transport)).stop();
       const line = await refused(transport, ['--profile=other']);
@@ -892,7 +892,7 @@ describe('whose own profiles are seen', () => {
       ownProfile({
         name: 'classes',
         tools: 'compact',
-        allow: ['HandlerGet.CLASS'],
+        allow: ['HandlerRead.CLASS'],
       }),
     );
     const server = await started(
@@ -902,7 +902,7 @@ describe('whose own profiles are seen', () => {
       compactToolSets,
     );
     try {
-      assert.ok((await toolNames(server)).includes('HandlerGet'));
+      assert.ok((await toolNames(server)).includes('HandlerRead'));
       const own = await session('stdio', server);
       const other = await own.call('UseProfile', { name: 'core-reads' });
       assert.equal(other.isError, true);
@@ -1987,7 +1987,7 @@ describe('the prompts that have own work written', () => {
           if (profile !== 'full') {
             const { tools: shown } = await switched(by, 'class-review');
             assert.ok(
-              shown.includes(family === 'core' ? 'GetClass' : 'HandlerGet'),
+              shown.includes(family === 'core' ? 'GetClass' : 'HandlerRead'),
             );
           }
         } finally {

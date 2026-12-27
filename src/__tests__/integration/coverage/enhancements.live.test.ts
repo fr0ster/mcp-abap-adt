@@ -19,7 +19,7 @@
  * - on premise, the metadata of that plugin and of the first BAdI
  *   implementation (`ENHO/XHB`) the search finds, by name alone on both sets;
  *   on the cloud, SAP's refusal of the plugin's;
- * - compact `HandlerGet` beside each: the spot and the plugin by name;
+ * - compact `HandlerRead` beside each: the spot and the plugin by name;
  * - the bindings (`part: "enhancements"`) of a program, an include, a class,
  *   a function group and a function module (by its include), against `GetEnhancements` of the same object: the
  *   same implementations, compared both ways. On premise the hosts come from
@@ -104,7 +104,7 @@ function expectBindings(
   objectType: HostType,
   compact: LiveAnswer,
 ): void {
-  const bindings = payloadOf(succeeded(`HandlerGet ${host.name}`, compact));
+  const bindings = payloadOf(succeeded(`HandlerRead ${host.name}`, compact));
   assert.equal(member(bindings, 'object_name'), host.name);
   assert.equal(member(bindings, 'object_type'), objectType);
   const listed = namesOf(member(bindings, 'implementations'));
@@ -300,15 +300,15 @@ liveSuite(['onprem', 'cloud'], 'Enhancement reads', () => {
       assert.ok(succeeded('GetEnhancementSpot', read).text.includes(spot));
     });
 
-    it('HandlerGet reads the same spot', async () => {
+    it('HandlerRead reads the same spot', async () => {
       const { spot } = names;
       if (spot === undefined) throw new Error('no BAdI spot was found');
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'ENHANCEMENT_SPOT',
         part: 'metadata',
-        enhancement_spot: spot,
+        object_name: spot,
       });
-      assert.ok(succeeded('HandlerGet spot', read).text.includes(spot));
+      assert.ok(succeeded('HandlerRead spot', read).text.includes(spot));
     });
   });
 });
@@ -351,21 +351,21 @@ liveSuite(['onprem'], 'Source code plugin reads', () => {
       names.source = member(payload, 'source_code');
     });
 
-    it('HandlerGet reads the same plugin by its name', async () => {
+    it('HandlerRead reads the same plugin by its name', async () => {
       const { plugin, source } = names;
       if (plugin === undefined || source === undefined)
         throw new Error('no source code plugin was read');
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'ENHANCEMENT_IMPLEMENTATION',
         part: 'source',
-        enhancement_name: plugin,
+        object_name: plugin,
       });
-      const payload = payloadOf(succeeded('HandlerGet plugin', read));
+      const payload = payloadOf(succeeded('HandlerRead plugin', read));
       assert.equal(member(payload, 'enhancement_name'), plugin);
       assert.equal(member(payload, 'source_code'), source);
     });
 
-    it('GetEnhancementImpl and HandlerGet read the metadata of the plugin', async () => {
+    it('GetEnhancementImpl and HandlerRead read the metadata of the plugin', async () => {
       const { plugin } = names;
       if (plugin === undefined)
         throw new Error('no source code plugin was found');
@@ -380,18 +380,18 @@ liveSuite(['onprem'], 'Source code plugin reads', () => {
       assert.equal(member(metadata, 'name'), plugin);
       assert.equal(member(metadata, 'type'), 'ENHO/XHH');
       assert.equal(member(metadata, 'tool_type'), 'HOOK_IMPL');
-      const compact = await liveCall('HandlerGet', {
+      const compact = await liveCall('HandlerRead', {
         object_type: 'ENHANCEMENT_IMPLEMENTATION',
         part: 'metadata',
-        enhancement_name: plugin,
+        object_name: plugin,
       });
       assert.deepEqual(
-        member(payloadOf(succeeded('HandlerGet plugin', compact)), 'metadata'),
+        member(payloadOf(succeeded('HandlerRead plugin', compact)), 'metadata'),
         metadata,
       );
     });
 
-    it('GetEnhancementImpl and HandlerGet read a BAdI implementation by its name', async () => {
+    it('GetEnhancementImpl and HandlerRead read a BAdI implementation by its name', async () => {
       const { badi } = names;
       if (badi === undefined)
         throw new Error('no BAdI implementation was found');
@@ -407,51 +407,51 @@ liveSuite(['onprem'], 'Source code plugin reads', () => {
       assert.equal(member(metadata, 'type'), 'ENHO/XHB');
       assert.equal(member(metadata, 'tool_type'), 'BADI_IMPL');
       assert.ok(Array.isArray(member(metadata, 'badi_implementations')));
-      const compact = await liveCall('HandlerGet', {
+      const compact = await liveCall('HandlerRead', {
         object_type: 'ENHANCEMENT_IMPLEMENTATION',
         part: 'metadata',
-        enhancement_name: badi,
+        object_name: badi,
       });
       assert.deepEqual(
-        member(payloadOf(succeeded('HandlerGet BAdI', compact)), 'metadata'),
+        member(payloadOf(succeeded('HandlerRead BAdI', compact)), 'metadata'),
         metadata,
       );
     });
 
-    it('HandlerGet lists the plugins of a program as GetEnhancements does', async (t) => {
+    it('HandlerRead lists the plugins of a program as GetEnhancements does', async (t) => {
       const host = await hostWithPlugins('program');
       if (!orSkipped(t, host, noHost('program'))) return;
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'PROGRAM',
         part: 'enhancements',
-        program_name: host.name,
+        object_name: host.name,
       });
       expectBindings(host, 'program', read);
     });
 
-    it('HandlerGet lists the plugins of an include as GetEnhancements does', async (t) => {
+    it('HandlerRead lists the plugins of an include as GetEnhancements does', async (t) => {
       const host = await hostWithPlugins('include');
       if (!orSkipped(t, host, noHost('include'))) return;
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'INCLUDE',
         part: 'enhancements',
-        include_name: host.name,
+        object_name: host.name,
       });
       expectBindings(host, 'include', read);
     });
 
-    it('HandlerGet lists the plugins of a class as GetEnhancements does', async (t) => {
+    it('HandlerRead lists the plugins of a class as GetEnhancements does', async (t) => {
       const host = await hostWithPlugins('class');
       if (!orSkipped(t, host, noHost('class'))) return;
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'CLASS',
         part: 'enhancements',
-        class_name: host.name,
+        object_name: host.name,
       });
       expectBindings(host, 'class', read);
     });
 
-    it('HandlerGet lists the plugins of a function group as GetEnhancements does', async (t) => {
+    it('HandlerRead lists the plugins of a function group as GetEnhancements does', async (t) => {
       const host = await groupWithPlugin();
       if (
         !orSkipped(
@@ -461,15 +461,15 @@ liveSuite(['onprem'], 'Source code plugin reads', () => {
         )
       )
         return;
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'FUNCTION_GROUP',
         part: 'enhancements',
-        function_group_name: host.name,
+        object_name: host.name,
       });
       expectBindings(host, 'function_group', read);
     });
 
-    it('HandlerGet lists the plugins of a function module on its include, as GetEnhancements does', async (t) => {
+    it('HandlerRead lists the plugins of a function module on its include, as GetEnhancements does', async (t) => {
       const host = await moduleWithPlugin();
       if (
         !orSkipped(
@@ -479,10 +479,10 @@ liveSuite(['onprem'], 'Source code plugin reads', () => {
         )
       )
         return;
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'INCLUDE',
         part: 'enhancements',
-        include_name: host.name,
+        object_name: host.name,
       });
       expectBindings(host, 'include', read);
     });
@@ -537,14 +537,14 @@ liveSuite(['cloud'], 'Source code plugin reads refused', () => {
       assert.equal(typeof member(first, 'text'), 'string', read.text);
     });
 
-    it('HandlerGet answers the same refusal', async () => {
+    it('HandlerRead answers the same refusal', async () => {
       const { plugin } = names;
       if (plugin === undefined)
         throw new Error('no source code plugin was found');
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'ENHANCEMENT_IMPLEMENTATION',
         part: 'source',
-        enhancement_name: plugin,
+        object_name: plugin,
       });
       assert.equal(read.isError, true, read.text);
       assert.equal(member(payloadOf(read), 'status'), 403, read.text);
@@ -561,10 +561,10 @@ liveSuite(['cloud'], 'Source code plugin reads refused', () => {
       });
       assert.equal(core.isError, true, core.text);
       assert.equal(member(payloadOf(core), 'status'), 403, core.text);
-      const compact = await liveCall('HandlerGet', {
+      const compact = await liveCall('HandlerRead', {
         object_type: 'ENHANCEMENT_IMPLEMENTATION',
         part: 'metadata',
-        enhancement_name: plugin,
+        object_name: plugin,
       });
       assert.equal(compact.isError, true, compact.text);
       assert.equal(member(payloadOf(compact), 'status'), 403, compact.text);
@@ -592,10 +592,10 @@ liveSuite(['cloud'], 'Enhancement bindings of a host', () => {
       const name = hosts.program;
       if (!orSkipped(t, name, 'the search finds no program on this system'))
         return;
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'PROGRAM',
         part: 'enhancements',
-        program_name: name,
+        object_name: name,
       });
       const implementations = coreNames(await coreRead('program', name));
       expectBindings({ name, implementations }, 'program', read);
@@ -605,10 +605,10 @@ liveSuite(['cloud'], 'Enhancement bindings of a host', () => {
       const name = hosts.include;
       if (!orSkipped(t, name, 'the search finds no include on this system'))
         return;
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'INCLUDE',
         part: 'enhancements',
-        include_name: name,
+        object_name: name,
       });
       const implementations = coreNames(await coreRead('include', name));
       expectBindings({ name, implementations }, 'include', read);
@@ -618,10 +618,10 @@ liveSuite(['cloud'], 'Enhancement bindings of a host', () => {
       const name = hosts.class;
       if (!orSkipped(t, name, 'the search finds no class on this system'))
         return;
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'CLASS',
         part: 'enhancements',
-        class_name: name,
+        object_name: name,
       });
       const implementations = coreNames(await coreRead('class', name));
       expectBindings({ name, implementations }, 'class', read);
@@ -633,10 +633,10 @@ liveSuite(['cloud'], 'Enhancement bindings of a host', () => {
         !orSkipped(t, name, 'the search finds no function_group on this system')
       )
         return;
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'FUNCTION_GROUP',
         part: 'enhancements',
-        function_group_name: name,
+        object_name: name,
       });
       const implementations = coreNames(await coreRead('function_group', name));
       expectBindings({ name, implementations }, 'function_group', read);

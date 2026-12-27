@@ -638,16 +638,16 @@ describe("the exporter's run context: long reads", () => {
     assert.equal(r.made[0]?.logoffs, 0);
   });
 
-  it('HandlerGet UNIT_TEST and ACTIVATION_STATUS run on the main connection, without a connection of their own', async () => {
+  it('HandlerRead UNIT_TEST and ACTIVATION_STATUS run on the main connection, without a connection of their own', async () => {
     const s = stand();
     const r = exporterRun(s);
     const { child } = await r.start();
-    child.call(1, 'HandlerGet', {
+    child.call(1, 'HandlerRead', {
       object_type: 'UNIT_TEST',
       object_name: 'R1',
     });
     await answerTo(child, 1);
-    child.call(2, 'HandlerGet', {
+    child.call(2, 'HandlerRead', {
       object_type: 'CLASS',
       object_name: 'ZCL',
       part: 'ACTIVATION_STATUS',

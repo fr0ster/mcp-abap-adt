@@ -144,14 +144,14 @@ describe('the tool hints’ content', () => {
     const view = await viewOf(compactSet);
     for (const group of TOOL_GROUPS) {
       const text = hintOf(view, group) ?? '';
-      const block = text.split('### HandlerGet\n')[1]?.split('\n')[0] ?? '';
+      const block = text.split('### HandlerRead\n')[1]?.split('\n')[0] ?? '';
       const partial = [
         'class-interface',
         'program-include',
         'function',
       ].includes(group);
       assert.equal(
-        block.includes('`HandlerGetPartial`'),
+        block.includes('parts `outline` and `elements`'),
         partial,
         `${group}: ${block}`,
       );
@@ -186,7 +186,15 @@ describe('the tool hints’ content', () => {
       ['compact', {}, true],
       [
         'compact',
-        { denied: ['HandlerGetPartial', 'HandlerUpdatePartial'] },
+        {
+          denied: [
+            ...['CLASS', 'INTERFACE', 'PROGRAM', 'INCLUDE'].flatMap((type) => [
+              `HandlerRead.${type}.outline`,
+              `HandlerRead.${type}.elements`,
+            ]),
+            'HandlerUpdatePartial',
+          ],
+        },
         true,
       ],
     ];

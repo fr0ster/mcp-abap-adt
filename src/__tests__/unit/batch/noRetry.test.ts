@@ -77,13 +77,13 @@ describe('no retry in batch mode', () => {
   it("406 (supported Accept named) and 415 parts are the calls' answers; each request sent once; no follow-up envelope", async () => {
     const s = await batchStand({
       heldLocks: holding('LOCK_HANDLE_PLACEHOLDER'),
-      tools: ['HandlerGet', 'HandlerUpdate'],
+      tools: ['HandlerRead', 'HandlerUpdate'],
       part: picky,
     });
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_name: 'PROG_A',
     });
     await s.call('HandlerUpdate', WRITE);
     const { summary } = await s.end();
@@ -108,7 +108,7 @@ describe('no retry in batch mode', () => {
   it('an envelope answered 406 is not sent again', async () => {
     const s = await batchStand({
       heldLocks: holding('LOCK_HANDLE_PLACEHOLDER'),
-      tools: ['HandlerGet'],
+      tools: ['HandlerRead'],
       part: picky,
       // SAP refuses the envelope itself 406, naming another Accept.
       envelope: async () => {
@@ -118,9 +118,9 @@ describe('no retry in batch mode', () => {
       },
     });
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_name: 'PROG_A',
     });
     const { answer, summary } = await s.end();
     // the batch end's error, as it came; its one number answers the same.

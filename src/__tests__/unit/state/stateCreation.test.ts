@@ -480,16 +480,8 @@ describe('a call that creates state', () => {
       false,
     );
     assert.equal(asksBackground('RuntimeRunProgram', {}), false);
-    assert.equal(asksBackground('HandlerGet', { background: true }), true);
-    assert.equal(asksBackground('HandlerGet', {}), false);
-    // A run part is no read: its `background` is refused on its own.
-    assert.equal(
-      asksBackground('HandlerGet', {
-        background: true,
-        object_type: 'UNIT_TEST',
-      }),
-      false,
-    );
+    assert.equal(asksBackground('HandlerRead', { background: true }), true);
+    assert.equal(asksBackground('HandlerRead', {}), false);
     assert.equal(asksBackground('GetClass', { background: true }), false);
     // A tool that takes no `background`: the argument creates nothing.
     assert.equal(callCreatesState(entry(), { background: true }), false);

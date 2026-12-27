@@ -18,6 +18,7 @@ import {
   TOOL_DEFINITION as HANDLER_GET,
   handleHandlerGet,
 } from '../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+import { TOOL_DEFINITION as HANDLER_READ } from '../../../compact-readonly-entries/src/handlers/handleHandlerRead';
 import {
   handleGetLongText,
   matchesPattern,
@@ -395,7 +396,7 @@ describe('GetLongText takes the kind of text, the text object a preset kind fixe
   });
 });
 
-describe('on the server, GetLongText and compact HandlerGet send nothing for an object the kind rule refuses', () => {
+describe('on the server, GetLongText and compact HandlerRead send nothing for an object the kind rule refuses', () => {
   afterEach(() => {
     mock.restoreAll();
     resetProcessLatchForTests();
@@ -448,28 +449,28 @@ describe('on the server, GetLongText and compact HandlerGet send nothing for an 
       'object TEXT is read as kind STANDARD_TEXT',
     ],
     [
-      'HandlerGet',
+      'HandlerRead',
       {
         part: 'source',
         object_type: 'LONG_TEXT',
         text_object: 'TEXT',
-        text_name: 'ANY',
+        object_name: 'ANY',
       },
       'text_object TEXT is read as object_type STANDARD_TEXT',
     ],
     [
-      'HandlerGet',
+      'HandlerRead',
       {
         part: 'source',
         object_type: 'FORM',
         text_object: 'VBBK',
-        text_name: 'ANY',
+        object_name: 'ANY',
       },
-      'text_object is not given with object_type FORM, which reads FORM',
+      'text_object does not apply to part source of a FORM',
     ],
     [
-      'HandlerGet',
-      { part: 'source', object_type: 'LONG_TEXT', text_name: 'ANY' },
+      'HandlerRead',
+      { part: 'source', object_type: 'LONG_TEXT', object_name: 'ANY' },
       'text_object is required',
     ],
   ] as const) {
@@ -493,11 +494,11 @@ describe('on the server, GetLongText and compact HandlerGet send nothing for an 
   }
 });
 
-describe('compact HandlerGet reads SAPscript texts as GetLongText does', () => {
+describe('compact HandlerRead reads SAPscript texts as GetLongText does', () => {
   const schema = schemaOn(HANDLER_GET, 'onprem');
   const f = fixture('TEXT_HG-E_ST_E.json');
 
-  /** The bodies and answer of GetLongText on `core`, and of HandlerGet with `args` on a fresh connection. */
+  /** The bodies and answer of GetLongText on `core`, and of HandlerRead with `args` on a fresh connection. */
   async function both(
     core: Record<string, unknown>,
     compactArgs: Record<string, unknown>,
@@ -575,12 +576,12 @@ describe('compact HandlerGet reads SAPscript texts as GetLongText does', () => {
   });
 
   it('the table lists: STXH and STXL for each text type, nothing for another type', () => {
-    const checked = checkedArgumentsOf(HANDLER_GET, new Set());
+    const checked = checkedArgumentsOf(HANDLER_READ, new Set());
     assert.ok(checked !== undefined);
     for (const type of ['FORM', 'STYLE', 'STANDARD_TEXT', 'LONG_TEXT']) {
-      const call = accessCallOf('HandlerGet', checked, {
+      const call = accessCallOf('HandlerRead', checked, {
         object_type: type,
-        text_name: 'ANY',
+        object_name: 'ANY',
       });
       assert.deepEqual(
         call?.tables.map((t) => t.value),
@@ -588,15 +589,15 @@ describe('compact HandlerGet reads SAPscript texts as GetLongText does', () => {
         type,
       );
     }
-    const program = accessCallOf('HandlerGet', checked, {
+    const program = accessCallOf('HandlerRead', checked, {
       object_type: 'PROGRAM',
-      program_name: 'ZX',
+      object_name: 'ZX',
     });
     assert.deepEqual(program?.tables.map((t) => t.value) ?? [], []);
   });
 });
 
-describe('on the server, compact HandlerGet sends no text read the table lists or the system refuse', () => {
+describe('on the server, compact HandlerRead sends no text read the table lists or the system refuse', () => {
   afterEach(() => {
     mock.restoreAll();
     resetProcessLatchForTests();
@@ -605,10 +606,10 @@ describe('on the server, compact HandlerGet sends no text read the table lists o
   const NO_FREESTYLE =
     '<?xml version="1.0" encoding="utf-8"?><app:service xmlns:app="http://www.w3.org/2007/app" xmlns:atom="http://www.w3.org/2005/Atom"><app:workspace><atom:title>Data Preview</atom:title><app:collection href="/sap/bc/adt/datapreview/ddic"/></app:workspace></app:service>';
   const CALLS = [
-    { object_type: 'FORM', text_name: 'ANY' },
-    { object_type: 'STYLE', text_name: 'ANY' },
-    { object_type: 'STANDARD_TEXT', text_name: 'ANY' },
-    { object_type: 'LONG_TEXT', text_object: 'VBBK', text_name: 'ANY' },
+    { object_type: 'FORM', object_name: 'ANY' },
+    { object_type: 'STYLE', object_name: 'ANY' },
+    { object_type: 'STANDARD_TEXT', object_name: 'ANY' },
+    { object_type: 'LONG_TEXT', text_object: 'VBBK', object_name: 'ANY' },
   ] as const;
   const textOf = (answer: { content?: Array<{ text?: string }> }) =>
     (answer.content ?? []).map((p) => p.text ?? '').join('\n');
@@ -618,7 +619,7 @@ describe('on the server, compact HandlerGet sends no text read the table lists o
       process.env.SAP_SYSTEM_TYPE = 'onprem';
       const sent: InnerRequest[] = [];
       const s = await batchStand({
-        tools: ['HandlerGet'],
+        tools: ['HandlerRead'],
         accessChecks: listedAccessChecks({
           deniedTables: [parseTableEntry('STXL', 'denied-tables')],
         }),
@@ -627,7 +628,7 @@ describe('on the server, compact HandlerGet sends no text read the table lists o
           return { status: 200, body: '' };
         },
       });
-      const answer = await s.call('HandlerGet', { part: 'source', ...call });
+      const answer = await s.call('HandlerRead', { part: 'source', ...call });
       assert.equal(answer.isError, true, textOf(answer));
       assert.ok(textOf(answer).includes('STXL'), textOf(answer));
       assert.equal(
@@ -644,7 +645,7 @@ describe('on the server, compact HandlerGet sends no text read the table lists o
       process.env.SAP_SYSTEM_TYPE = 'onprem';
       const sent: InnerRequest[] = [];
       const s = await batchStand({
-        tools: ['HandlerGet'],
+        tools: ['HandlerRead'],
         part: (inner) => {
           if (inner.url.startsWith('/sap/bc/adt/discovery')) {
             return { status: 200, body: NO_FREESTYLE };
@@ -655,10 +656,10 @@ describe('on the server, compact HandlerGet sends no text read the table lists o
       });
       const args = { part: 'source', ...call };
       // The first call logs on and reads the discovery; the second sees the map.
-      await s.call('HandlerGet', args);
+      await s.call('HandlerRead', args);
       sent.length = 0;
       const before = s.built.flatMap((fake) => fake.envelopes).length;
-      const answer = await s.call('HandlerGet', args);
+      const answer = await s.call('HandlerRead', args);
       assert.equal(answer.isError, true);
       assert.ok(
         textOf(answer).includes(

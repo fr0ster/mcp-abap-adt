@@ -45,10 +45,10 @@ describe('thing pins', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
-      args: { object_type: 'CLASS', part: 'source', class_name: 'ZCL' },
+      args: { object_type: 'CLASS', part: 'source', object_name: 'ZCL' },
       expected: [
         {
           method: 'GET',
@@ -59,7 +59,7 @@ describe('thing pins', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: { part: 'object_structure', object_adt_type: 'CLAS/OC', object_name: 'ZCL' },
@@ -74,7 +74,7 @@ describe('thing pins', () => {
     },
     // a typeless part pinned under a type
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: { object_type: 'CLASS', part: 'object_structure', object_name: 'ZCL' },

@@ -111,9 +111,9 @@ describe('compact covers what the low set did', () => {
 
   for (const part of ['object_structure', 'node_structure']) {
     it(
-      format('HandlerGet part=%s needs object_adt_type and object_name', part),
+      format('HandlerRead part=%s needs object_adt_type and object_name', part),
       async () => {
-        const answered = await call('HandlerGet', {
+        const answered = await call('HandlerRead', {
           part,
           object_name: 'CLAS_A',
         });
@@ -129,11 +129,11 @@ describe('compact covers what the low set did', () => {
   for (const part of ['source', 'metadata', 'urls', 'contents']) {
     it(
       format(
-        'HandlerGet part=%s without object_type is refused: object_type is required',
+        'HandlerRead part=%s without object_type is refused: object_type is required',
         part,
       ),
       async () => {
-        const answered = await call('HandlerGet', { part });
+        const answered = await call('HandlerRead', { part });
         assert.equal(answered.isError, true);
         assert.ok(answered.text.includes('object_type is required'));
         assert.ok(!answered.text.includes('undefined'));
@@ -190,7 +190,7 @@ describe('compact covers what the low set did', () => {
       connection,
     );
     // One request per compact call: whether the group landed is the
-    // caller's next call (HandlerGet part metadata), not a read of ours.
+    // caller's next call (HandlerRead part metadata), not a read of ours.
     assert.deepStrictEqual(
       connection.requests.map((r) => r.method),
       ['POST'],

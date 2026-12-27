@@ -94,43 +94,38 @@ const CASES: readonly Case[] = [
     'parent_type and parent_name are required',
   ],
   ['HandlerGetData', { max_rows: 5 }, 'object_name or sql_query is required'],
-  ['HandlerGet', {}, 'object_type is required'],
+  ['HandlerRead', {}, 'object_type is required'],
   [
-    'HandlerGet',
+    'HandlerRead',
     { object_type: 'CLASS' },
-    'HandlerGet: GetClass: class_name is required at class_name',
+    'HandlerRead: GetClass: class_name is required at object_name',
   ],
   [
-    'HandlerGet',
+    'HandlerRead',
     { object_type: 'FUNCTION_MODULE' },
-    'FUNCTION_MODULE is named GROUP|MODULE, with function_group_name, or alone: the module is required, and a group given is not blank',
+    'FUNCTION_MODULE is named GROUP|MODULE, with parent_name, or alone: the module is required, and a group given is not blank',
   ],
   [
-    'HandlerGet',
+    'HandlerRead',
     { object_type: 'PACKAGE', part: 'contents' },
     'Package name is required',
   ],
   [
-    'HandlerGet',
-    { part: 'node_structure' },
-    'part=node_structure requires object_adt_type and object_name',
-  ],
-  [
-    'HandlerGet',
+    'HandlerRead',
     { object_type: 'DOMAIN', part: 'urls' },
     'part=urls is not available for object_type=DOMAIN',
   ],
   [
-    'HandlerGet',
+    'HandlerRead',
     { object_type: 'INCLUDE', part: 'main_programs' },
-    'HandlerGet: GetMainPrograms: Include name is required at include_name',
+    'HandlerRead: GetMainPrograms: Include name is required at object_name',
   ],
   // A blank value is refused as a missing one, and a type outside the
   // variant's list as the handler refused it (Codex, 24.0.0 re-review).
   [
-    'HandlerGet',
-    { object_type: 'CLASS', class_name: '' },
-    'HandlerGet: GetClass: class_name is required at class_name',
+    'HandlerRead',
+    { object_type: 'CLASS', object_name: '' },
+    'HandlerRead: GetClass: class_name is required at object_name',
   ],
   [
     'GetObjectInfo',
@@ -180,7 +175,7 @@ for (const [_n, injected, bg] of SETUPS) {
           try {
             const answer = await stand.call(tool, { ...args, background: bg });
             assert.equal(answer.isError, true);
-            assert.ok(textOf(answer).includes(words));
+            assert.ok(textOf(answer).includes(words), textOf(answer));
             assert.ok(!textOf(answer).includes('run_handle'));
             assert.equal(fresh.mock.callCount(), 0);
             assert.deepStrictEqual(
@@ -261,7 +256,7 @@ describe('registered on a plain McpServer', () => {
             arguments: args,
           })) as CallAnswer;
           assert.equal(answer.isError, true);
-          assert.ok(textOf(answer).includes(words));
+          assert.ok(textOf(answer).includes(words), textOf(answer));
           assert.deepStrictEqual(asked, []);
           assert.equal(fresh.mock.callCount(), 0);
           assert.equal(standIn.requests.length, before);

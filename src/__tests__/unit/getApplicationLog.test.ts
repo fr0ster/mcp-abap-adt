@@ -525,13 +525,13 @@ describe('the table lists speak for the tables GetApplicationLog reads', () => {
   });
 });
 
-describe("HandlerGet's log conditions hold for APPLICATION_LOG alone", () => {
+describe("HandlerRead's log conditions hold for APPLICATION_LOG alone", () => {
   it('another object type reading T100 or BALDAT is checked whatever the log arguments say', () => {
     // Not APPLICATION_LOG: no log condition applies, the table is read.
     for (const table of ['T100', 'BALDAT']) {
       assert.equal(
         callReadsTable(
-          'HandlerGet',
+          'HandlerRead',
           { object_type: 'FORM', log_messages: false },
           table,
         ),
@@ -540,21 +540,21 @@ describe("HandlerGet's log conditions hold for APPLICATION_LOG alone", () => {
       );
     }
     assert.equal(
-      callReadsTable('HandlerGet', { object_type: 'FORM' }, 'T100'),
+      callReadsTable('HandlerRead', { object_type: 'FORM' }, 'T100'),
       true,
     );
     // APPLICATION_LOG: T100 with a language, BALDAT unless declined.
     const log = { object_type: 'APPLICATION_LOG', log_object: 'X' };
-    assert.equal(callReadsTable('HandlerGet', log, 'T100'), false);
+    assert.equal(callReadsTable('HandlerRead', log, 'T100'), false);
     assert.equal(
-      callReadsTable('HandlerGet', { ...log, log_language: 'E' }, 'T100'),
+      callReadsTable('HandlerRead', { ...log, log_language: 'E' }, 'T100'),
       true,
     );
     assert.equal(
-      callReadsTable('HandlerGet', { ...log, log_messages: false }, 'BALDAT'),
+      callReadsTable('HandlerRead', { ...log, log_messages: false }, 'BALDAT'),
       false,
     );
-    assert.equal(callReadsTable('HandlerGet', log, 'BALDAT'), true);
+    assert.equal(callReadsTable('HandlerRead', log, 'BALDAT'), true);
   });
 });
 
@@ -572,7 +572,7 @@ describe('on the server, a denied T100 refuses only the calls that read it', () 
       with: { object: 'ZOBJ', language: 'E' },
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       without: { object_type: 'APPLICATION_LOG', log_object: 'ZOBJ' },
       with: {
         object_type: 'APPLICATION_LOG',

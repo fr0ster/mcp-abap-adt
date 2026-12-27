@@ -405,6 +405,42 @@ describe('the low set → compact mapping table', () => {
     );
   }
 
+  const walked = TABLE.rows.filter((r) => r.accepted?.kind === 'tree-walked');
+  for (const [_tool, row] of walked.map((r): [string, LowToCompactRow] => [
+    r.tool,
+    r,
+  ])) {
+    it(
+      format(
+        "%s (accepted, tree walked): the compact call reads the same parent's node structure from its root node, never the low call's node alone",
+        _tool,
+      ),
+      async () => {
+        const [low] = row.low_requests ?? [];
+        assert.equal(low?.url, '/sap/bc/adt/repository/nodestructure');
+        const sent = (await compactRequests(row)).map((r) => String(r.data));
+        // The root node of the same parent, by the nodestructure request.
+        assert.ok(
+          sent.some(
+            (data) =>
+              data.includes(
+                'POST /sap/bc/adt/repository/nodestructure?parent_type=CLAS%2FOC&parent_name=CLAS_A&',
+              ) && data.includes('<TV_NODEKEY>000000</TV_NODEKEY>'),
+          ),
+          sent.join('\n'),
+        );
+        // The node the low call named alone is not what is read first.
+        assert.ok(
+          String(low?.data).includes('<TV_NODEKEY>000005</TV_NODEKEY>'),
+        );
+        assert.equal(
+          sent.some((data) => data.includes('<TV_NODEKEY>000005</TV_NODEKEY>')),
+          false,
+        );
+      },
+    );
+  }
+
   const stated = TABLE.rows.filter(
     (r) => r.accepted?.kind === 'version-stated',
   );
@@ -581,14 +617,18 @@ describe('the low set → compact mapping table', () => {
     ['LockFunctionModuleLow', 'group-checked'],
     ['UnlockFunctionModuleLow', 'group-checked'],
     ['UpdateFunctionModuleLow', 'group-checked'],
+    // 26.6.0 (the compact regroup, spec: node_structure removed as a
+    // duplicate of HandlerSearch object_list): the parent's tree is walked
+    // from its root, not one node read.
+    ['GetNodeStructureLow', 'tree-walked'],
   ];
 
-  it('accepts exactly the 24 rows the owner accepted, each with its kind', () => {
+  it('accepts exactly the 25 rows the owner accepted, each with its kind', () => {
     const accepted = TABLE.rows
       .filter((r) => r.accepted)
       .map((r) => [r.tool, r.accepted?.kind] as [string, string | undefined])
       .sort((x, y) => x[0].localeCompare(y[0]));
-    assert.equal(ACCEPTED.length, 24);
+    assert.equal(ACCEPTED.length, 25);
     assert.deepStrictEqual(
       accepted,
       [...ACCEPTED].sort((x, y) => x[0].localeCompare(y[0])),
@@ -606,6 +646,7 @@ describe('the low set → compact mapping table', () => {
       'language-sent',
       'language-unstated',
       'program-type-removed',
+      'tree-walked',
       'version-stated',
     ]);
   });

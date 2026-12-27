@@ -3729,7 +3729,7 @@
       "tool": "GetNodeStructureLow",
       "group": "SystemHandlersGroup",
       "handler": "src/handlers/system/low/handleGetNodeStructure.ts",
-      "note": "A package's (DEVC/K) blank body: the low tool read the package's metadata to tell an empty package from an absent one; HandlerRead answers the empty listing with blank stating both readings, one request — read the package with HandlerRead part metadata to know which holds.",
+      "note": "HandlerSearch object_list lists the parent's whole tree, read from its root node; one node by its node_id is not asked for on its own.",
       "low_call": {
         "parent_type": "CLAS/OC",
         "parent_name": "CLAS_A",
@@ -3738,16 +3738,19 @@
       },
       "compact": [
         {
-          "tool": "HandlerGet",
+          "tool": "HandlerSearch",
           "args": {
-            "part": "node_structure",
-            "object_adt_type": "CLAS/OC",
-            "object_name": "CLAS_A",
-            "node_id": "000005",
-            "with_short_descriptions": true
+            "action": "object_list",
+            "object_type": "CLAS/OC",
+            "object_name": "CLAS_A"
           }
         }
       ],
+      "accepted": {
+        "kind": "tree-walked",
+        "reason": "26.6.0 (the compact regroup): compact's node_structure read went as a duplicate of HandlerSearch object_list, which walks the parent's tree from its root node (node 000000, in a batch) instead of expanding the one node the low call named. There is no single-call equivalent for one node.",
+        "since": "26.6.0"
+      },
       "low_requests": [
         {
           "method": "POST",

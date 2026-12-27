@@ -187,7 +187,7 @@ describe('the four tool sets', () => {
   });
 
   it('compact: both halves in one group, the debugger, the debugger batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
-    // A tool both halves serve (HandlerProfile) is joined into one.
+    // A tool both halves serve (HandlerTest, HandlerProfile) is joined into one.
     const both = [
       ...new Set(
         namesOf([
@@ -196,8 +196,8 @@ describe('the four tool sets', () => {
         ]),
       ),
     ];
-    // The 25 compact tools but the data tool (HandlerGetData, opt-in).
-    assert.equal(both.length, 24);
+    // The 20 compact tools but the data tool (HandlerGetData, opt-in).
+    assert.equal(both.length, 19);
     assert.deepStrictEqual(
       shape(compact.groups(context, 'stdio', { dataTools: false })),
       [
@@ -214,17 +214,18 @@ describe('the four tool sets', () => {
     );
   });
 
-  it('compact-ro: the reads, the runs, the debugger and its batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
+  it('compact-ro: the reads with the runs, the debugger and its batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
     const half = namesOf([new CompactReadOnlyHandlersGroup(context)]);
-    // The 17 that change nothing but the data tool (HandlerGetData, opt-in).
-    assert.equal(half.length, 16);
+    // The 13 that change nothing but the data tool (HandlerGetData, opt-in).
+    assert.equal(half.length, 12);
+    // The runs share the group, so HandlerTest's and HandlerProfile's halves join.
+    assert.ok(half.includes('HandlerTest'));
     assert.deepStrictEqual(
       shape(compactRo.groups(context, 'stdio', { dataTools: false })),
       [
-        // The runs share the group, so HandlerProfile's halves join.
         {
           group: 'CompactReadOnlyHandlers',
-          tools: [...half, 'HandlerUnitTestRun'],
+          tools: [...half],
         },
         { group: 'CompactAbapGitHandlers', tools: ['HandlerAbapGit'] },
         { group: 'CompactScriptHandlers', tools: ['HandlerScript'] },
@@ -671,7 +672,7 @@ describe('the full and the compact binaries duplicate no tool', () => {
         assert.ok(actual.some((e) => isDeepStrictEqual(e, expected)));
       }
     }
-    assert.ok(compactNames.size > 27);
+    assert.ok(compactNames.size > 20);
     assert.ok(highNames.length > 0);
   });
 

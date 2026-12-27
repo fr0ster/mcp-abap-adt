@@ -259,23 +259,39 @@
     "sends": "GET /sap/bc/adt/businessservices/bindings/bindingtypes"
   },
   {
-    "tool": "HandlerUnitTestStatus",
+    "tool": "HandlerTest",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerUnitTestStatus.ts#handleHandlerUnitTestStatus",
-    "sends": "GET /sap/bc/adt/abapunit/runs/{id}?withLongPolling=true"
-  },
-  {
-    "tool": "HandlerCdsUnitTestStatus",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerCdsUnitTestStatus.ts#handleHandlerCdsUnitTestStatus",
-    "sends": "GET /sap/bc/adt/abapunit/runs/{id}?withLongPolling=true"
-  },
-  {
-    "tool": "HandlerUnitTestResult",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerUnitTestResult.ts#handleHandlerUnitTestResult",
-    "sends": "GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false]",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "sends": "unit_status: GET /sap/bc/adt/abapunit/runs/{id}?withLongPolling=true",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["unit_status"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerTest",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "sends": "cds_status: GET /sap/bc/adt/abapunit/runs/{id}?withLongPolling=true",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["cds_status"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerTest",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "sends": "unit_result: GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false]",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["unit_result"]
+      },
       {
         "argument": "run_id",
         "present": true
@@ -323,11 +339,15 @@
     ]
   },
   {
-    "tool": "HandlerCdsUnitTestResult",
+    "tool": "HandlerTest",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerCdsUnitTestResult.ts#handleHandlerCdsUnitTestResult",
-    "sends": "GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false]",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "sends": "cds_result: GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false]",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["cds_result"]
+      },
       {
         "argument": "run_id",
         "present": true
@@ -777,11 +797,15 @@
     ]
   },
   {
-    "tool": "HandlerCheckRun",
+    "tool": "HandlerTest",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerCheckRun.ts#handleHandlerCheckRun",
-    "sends": "POST /sap/bc/adt/checkruns?reporters=abapCheckRun for the one object (/checkruns for a package)",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "sends": "syntax: POST /sap/bc/adt/checkruns?reporters=abapCheckRun for the one object (/checkruns for a package)",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["syntax"]
+      },
       {
         "argument": "object_type",
         "notEquals": ["FUNCTION_MODULE"]
@@ -855,11 +879,15 @@
     "sends": "schedule: POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id; run: POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}; with profiler_id, ?profilerId={profiler_id}"
   },
   {
-    "tool": "HandlerUnitTestRun",
+    "tool": "HandlerTest",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerUnitTestRun.ts#handleHandlerUnitTestRun",
-    "sends": "POST /sap/bc/adt/abapunit/testruns: runs every test class of each container named and answers the finished result",
+    "handler": "compact-modify/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "sends": "unit_run: POST /sap/bc/adt/abapunit/testruns: runs every test class of each container named and answers the finished result",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["unit_run"]
+      },
       {
         "argument": "runner",
         "equals": ["sync"]
@@ -867,11 +895,15 @@
     ]
   },
   {
-    "tool": "HandlerUnitTestRun",
+    "tool": "HandlerTest",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerUnitTestRun.ts#handleHandlerUnitTestRun",
-    "sends": "POST /sap/bc/adt/abapunit/runs: starts the run and answers its id; the result is read with HandlerUnitTestStatus / HandlerUnitTestResult",
+    "handler": "compact-modify/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "sends": "unit_run: POST /sap/bc/adt/abapunit/runs: starts the run and answers its id; the result is read with unit_status / unit_result",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["unit_run"]
+      },
       {
         "argument": "runner",
         "equals": ["async"]
@@ -981,9 +1013,9 @@
     ]
   },
   {
-    "tool": "HandlerSystem",
+    "tool": "HandlerTest",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
     "sends": "atc_status: GET /sap/bc/adt/atc/runs/{id}",
     "when": [
       {
@@ -993,9 +1025,9 @@
     ]
   },
   {
-    "tool": "HandlerSystem",
+    "tool": "HandlerTest",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
     "sends": "atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false",
     "when": [
       {
@@ -1005,9 +1037,9 @@
     ]
   },
   {
-    "tool": "HandlerSystem",
+    "tool": "HandlerTest",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
     "sends": "atc_results: GET /sap/bc/adt/atc/results?createdBy={user}[&centralResult=true][&ageMin=N][&ageMax=N]",
     "when": [
       {
@@ -1017,9 +1049,9 @@
     ]
   },
   {
-    "tool": "HandlerSystem",
+    "tool": "HandlerTest",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
     "sends": "atc_result: GET /sap/bc/adt/atc/results/{displayId}",
     "when": [
       {

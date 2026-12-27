@@ -30,7 +30,6 @@ const OBJECT_TOOLS = [
   'HandlerLock',
   'HandlerUpdatePartial',
   'HandlerUpdate',
-  'HandlerCheckRun',
   'HandlerActivate',
   'HandlerDeletionCheck',
   'HandlerDelete',
@@ -58,25 +57,32 @@ function repository(values: readonly string[]): GroupTool {
   return { tool: 'HandlerRepository', field: 'action', values };
 }
 
-const UNIT_TESTS: readonly GroupTool[] = [
-  { tool: 'HandlerUnitTestRun' },
-  { tool: 'HandlerUnitTestStatus' },
-  { tool: 'HandlerUnitTestResult' },
-];
+/** `HandlerTest` restricted to `actions`. */
+function test(actions: readonly string[]): GroupTool {
+  return { tool: 'HandlerTest', field: 'action', values: actions };
+}
 
-/** The enhancement objects read by their own name; a host's bindings are its type's part `enhancements`. */
-const ENHANCEMENTS = objectTools(
-  ['ENHANCEMENT_IMPLEMENTATION', 'ENHANCEMENT_SPOT'],
-  ['HandlerGet'],
-);
-
-const ATC = system([
+/** The syntax check, the ABAP Unit run and its reads, and ATC. */
+const CHECKS_AND_TESTS = test([
+  'syntax',
+  'unit_run',
+  'unit_status',
+  'unit_result',
   'atc_run',
   'atc_status',
   'atc_findings',
   'atc_results',
   'atc_result',
 ]);
+
+/** The syntax check alone, for the types with no unit tests of their own. */
+const SYNTAX = test(['syntax']);
+
+/** The enhancement objects read by their own name; a host's bindings are its type's part `enhancements`. */
+const ENHANCEMENTS = objectTools(
+  ['ENHANCEMENT_IMPLEMENTATION', 'ENHANCEMENT_SPOT'],
+  ['HandlerGet'],
+);
 
 export const COMPACT_GROUP_TOOLS: Readonly<
   Record<ToolGroup, readonly GroupTool[]>
@@ -93,16 +99,14 @@ export const COMPACT_GROUP_TOOLS: Readonly<
       'CLASS_TEXT_ELEMENTS',
     ]),
     ...ENHANCEMENTS,
-    ...UNIT_TESTS,
-    ATC,
+    CHECKS_AND_TESTS,
   ],
   'program-include': [
     ...objectTools(['PROGRAM', 'INCLUDE', 'PROGRAM_TEXT_ELEMENTS']),
     ...objectTools(['PROGRAM_VARIANT'], ['HandlerGet']),
     repository(['transaction']),
     ...ENHANCEMENTS,
-    ...UNIT_TESTS,
-    ATC,
+    CHECKS_AND_TESTS,
   ],
   function: [
     ...objectTools([
@@ -111,14 +115,11 @@ export const COMPACT_GROUP_TOOLS: Readonly<
       'FUNCTION_INCLUDE',
       'FUNCTION_GROUP_TEXT_ELEMENTS',
     ]),
-    ...UNIT_TESTS,
-    ATC,
+    CHECKS_AND_TESTS,
   ],
   cds: [
     ...objectTools(['DDL', 'METADATA_EXTENSION', 'CDS_UNIT_TEST'], WHOLE_TOOLS),
-    { tool: 'HandlerUnitTestRun' },
-    { tool: 'HandlerCdsUnitTestStatus' },
-    { tool: 'HandlerCdsUnitTestResult' },
+    test(['syntax', 'unit_run', 'cds_status', 'cds_result']),
     { tool: 'HandlerGetData' },
   ],
   ddic: [
@@ -137,6 +138,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
       ],
       WHOLE_TOOLS,
     ),
+    SYNTAX,
     { tool: 'HandlerGetData' },
   ],
   texts: [
@@ -168,11 +170,13 @@ export const COMPACT_GROUP_TOOLS: Readonly<
       ],
       WHOLE_TOOLS,
     ),
+    SYNTAX,
     { tool: 'HandlerServiceBindingListTypes' },
     { tool: 'HandlerServiceBindingValidate' },
   ],
   package: [
     ...objectTools(['PACKAGE'], WHOLE_TOOLS),
+    SYNTAX,
     system(['package_tree']),
     repository(['object_list']),
     { tool: 'HandlerAbapGit' },

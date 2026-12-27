@@ -90,21 +90,25 @@ const group = {
         return { isError: false, content: [{ type: 'text', text: 'a' }] };
       },
     ),
-    tool('HandlerUnitTestStatus', 'interface_name', async (context, _args) => {
-      const first = context.connection.makeAdtRequest({
-        url: '/sap/bc/adt/oo/interfaces/if_a/source/main',
-        method: 'GET',
-        timeout: 0,
-      });
-      const second = context.connection.makeAdtRequest({
-        url: '/sap/bc/adt/oo/interfaces/if_a',
-        method: 'GET',
-        timeout: 0,
-      });
-      await first;
-      await second;
-      return { isError: false, content: [{ type: 'text', text: 'b' }] };
-    }),
+    tool(
+      'HandlerServiceBindingListTypes',
+      'interface_name',
+      async (context, _args) => {
+        const first = context.connection.makeAdtRequest({
+          url: '/sap/bc/adt/oo/interfaces/if_a/source/main',
+          method: 'GET',
+          timeout: 0,
+        });
+        const second = context.connection.makeAdtRequest({
+          url: '/sap/bc/adt/oo/interfaces/if_a',
+          method: 'GET',
+          timeout: 0,
+        });
+        await first;
+        await second;
+        return { isError: false, content: [{ type: 'text', text: 'b' }] };
+      },
+    ),
   ],
   registerHandlers: () => undefined,
 } as unknown as IHandlerGroup;
@@ -136,7 +140,7 @@ const ledger = new HandlerLedger();
 
   await call('HandlerBatch', { action: 'begin' });
   await call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
-  await call('HandlerUnitTestStatus', { interface_name: 'IF_A' });
+  await call('HandlerServiceBindingListTypes', { interface_name: 'IF_A' });
   const recorded: RecordedCall[] = [...(owner.opened()?.recorded ?? [])];
   const summary = textOf(await call('HandlerBatch', { action: 'end' }));
   const read = textOf(
@@ -145,7 +149,7 @@ const ledger = new HandlerLedger();
 
   // Number 2 is never read: its handler waits at its first request.
   await turns();
-  const settledBefore = ledger.endedOf('HandlerUnitTestStatus');
+  const settledBefore = ledger.endedOf('HandlerServiceBindingListTypes');
 
   if (how === 'replace') {
     await call('HandlerBatch', { action: 'begin' });

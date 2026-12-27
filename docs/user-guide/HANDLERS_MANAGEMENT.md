@@ -82,10 +82,8 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
    - `HandlerValidate`
    - `HandlerActivate`
    - `HandlerLock`
-   - `HandlerCheckRun`
    - `HandlerDeletionCheck`
-   - `HandlerUnitTestRun`, `HandlerUnitTestStatus`, `HandlerUnitTestResult`
-   - `HandlerCdsUnitTestStatus`, `HandlerCdsUnitTestResult`
+   - `HandlerTest` — checks, ATC and unit tests by `action`: `syntax`, `unit_run`, `unit_status`, `unit_result`, `cds_status`, `cds_result`, `atc_run`, `atc_status`, `atc_findings`, `atc_results`, `atc_result`
    - `HandlerProfile` — the profiler by `action`: `list` (the traces), `view` (one trace's hit list, statements or database accesses, raw or analysed), `run` (a class or a program, plainly or under a scheduled trace), `schedule` (a trace for the next run)
    - `HandlerFeed` — the runtime feeds by `action`: `list` (one page of the dumps, system messages or SAP Gateway errors), `view` (one dump or Gateway error by its link)
    - `HandlerServiceBindingListTypes`, `HandlerServiceBindingValidate`

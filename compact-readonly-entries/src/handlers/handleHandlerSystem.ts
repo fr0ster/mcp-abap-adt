@@ -1,12 +1,11 @@
 /**
- * `HandlerSystem` (D25, DO21): the system-wide reads and the ATC run in one
- * compact tool.
+ * `HandlerSystem` (D25, DO21): the system-wide reads in one compact tool;
+ * the ATC run and its reads are `HandlerTest`'s.
  * Each `action` is the call of exactly one full tool's entry, so that tool's
  * own schema parses the arguments: a missing required argument is refused in
  * its words before anything is sent, and every key it does not declare — an
- * argument of another action among them — is dropped, but where an ATC run or
- * its status read is concerned: there it is refused. The action alone picks
- * the tool.
+ * argument of another action among them — is dropped. The action alone
+ * picks the tool.
  *
  * `HandlerSystem`'s own schema checks each action's arguments with its
  * target's schema (`compactSystemSchemaFor`), so a refused call is refused
@@ -14,8 +13,7 @@
  *
  * `background` is `HandlerSystem`'s own: the server decides it at the
  * dispatch (a listed long tool), and the target's call runs inside that run
- * or that synchronous call, on its connection. An ATC run and its status
- * read take none (`isLongRead`).
+ * or that synchronous call, on its connection.
  */
 
 import {
@@ -35,14 +33,9 @@ import {
 } from '@mcp-abap-adt/lib/handlers';
 import {
   handleGetAbapKeywordDocumentation,
-  handleGetATCFindings,
-  handleGetATCResult,
-  handleGetATCRunStatus,
   handleGetPackageTree,
   handleGetWhereUsed,
-  handleListATCResults,
   handleListTransports,
-  handleRunATC,
   handleSearchObject,
   handleSearchSource,
   READ_DEFINITIONS,
@@ -64,11 +57,6 @@ const SYSTEM_ENTRIES = {
   where_used: defineTool(D.GetWhereUsed, handleGetWhereUsed),
   package_tree: defineTool(D.GetPackageTree, handleGetPackageTree),
   transports: defineTool(D.ListTransports, handleListTransports),
-  atc_run: defineTool(D.RunATC, handleRunATC),
-  atc_status: defineTool(D.GetATCRunStatus, handleGetATCRunStatus),
-  atc_findings: defineTool(D.GetATCFindings, handleGetATCFindings),
-  atc_results: defineTool(D.ListATCResults, handleListATCResults),
-  atc_result: defineTool(D.GetATCResult, handleGetATCResult),
   keyword_documentation: defineTool(
     D.GetAbapKeywordDocumentation,
     handleGetAbapKeywordDocumentation,
@@ -82,11 +70,6 @@ const SYSTEM_TARGETS = {
   where_used: SYSTEM_ENTRIES.where_used.call,
   package_tree: SYSTEM_ENTRIES.package_tree.call,
   transports: SYSTEM_ENTRIES.transports.call,
-  atc_run: SYSTEM_ENTRIES.atc_run.call,
-  atc_status: SYSTEM_ENTRIES.atc_status.call,
-  atc_findings: SYSTEM_ENTRIES.atc_findings.call,
-  atc_results: SYSTEM_ENTRIES.atc_results.call,
-  atc_result: SYSTEM_ENTRIES.atc_result.call,
   keyword_documentation: SYSTEM_ENTRIES.keyword_documentation.call,
 } as const satisfies Readonly<Record<SystemAction, SystemTarget>>;
 

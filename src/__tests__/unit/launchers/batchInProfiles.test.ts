@@ -532,7 +532,7 @@ describe('a read offers recording only where a batch can be opened and sent', ()
 
 describe('under a restriction no compact description says whether it records', () => {
   for (const [allowed, tool] of [
-    ['HandlerCheckRun.FUNCTION_MODULE', 'HandlerCheckRun'],
+    ['HandlerTest.syntax.FUNCTION_MODULE', 'HandlerTest'],
     ['HandlerActivate.PACKAGE', 'HandlerActivate'],
     ['HandlerActivate.FUNCTION_MODULE', 'HandlerActivate'],
     ['HandlerVersionHistory.table_type', 'HandlerVersionHistory'],

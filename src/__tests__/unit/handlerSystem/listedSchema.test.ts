@@ -65,20 +65,17 @@ describe('the listed schema declares each action’s arguments once', () => {
           'variants' in full
             ? full.variants[variant].inputSchema
             : full.inputSchema;
-        // An ATC run's objects have a shape of their own beside where_used's:
-        // they are given as atc_objects, and a source search's as
-        // source_objects; a search's several types beside the scan's, given
-        // as search_object_types.
+        // A source search's objects have a shape of their own beside
+        // where_used's: they are given as source_objects; a search's several
+        // types beside the scan's, given as search_object_types.
         const fullProperties = Object.fromEntries(
           Object.entries(propertiesOf(listedJson(fullSchema))).map(
             ([name, node]) => [
-              action === 'atc_run' && name === 'objects'
-                ? 'atc_objects'
-                : action === 'search_source' && name === 'objects'
-                  ? 'source_objects'
-                  : action === 'search_object' && name === 'object_types'
-                    ? 'search_object_types'
-                    : name,
+              action === 'search_source' && name === 'objects'
+                ? 'source_objects'
+                : action === 'search_object' && name === 'object_types'
+                  ? 'search_object_types'
+                  : name,
               node,
             ],
           ),
@@ -152,9 +149,15 @@ describe('the listed schema declares each action’s arguments once', () => {
               node === undefined || typeof node === 'boolean'
                 ? ''
                 : (node.description ?? '');
-            const named = [':', ',', ' '].some((after) =>
-              words.includes(`${action}${after}`),
+            // Said alike by every action, the words name none (`said`).
+            const everyAction = SYSTEM_ACTIONS.every((each) =>
+              COMPACT_SYSTEM_TAKES.members[each].some((one) => one === name),
             );
+            const named =
+              everyAction ||
+              [':', ',', ' '].some((after) =>
+                words.includes(`${action}${after}`),
+              );
             assert.deepStrictEqual(
               { name, action, named },
               {
@@ -205,11 +208,6 @@ const REFUSED: ReadonlyArray<readonly [string, ToolArgs, string]> = [
     'include_subpackages',
   ],
   [
-    'atc_results age_min "1"',
-    { action: 'atc_results', created_by: '*', age_min: '1' },
-    'age_min',
-  ],
-  [
     "search_source objects (where-used's argument)",
     {
       action: 'search_source',
@@ -234,24 +232,19 @@ const REFUSED: ReadonlyArray<readonly [string, ToolArgs, string]> = [
     'query',
   ],
   [
-    'search_object worklist_id 123',
-    { action: 'search_object', object_name: 'Z*', worklist_id: 123 },
-    'worklist_id',
+    'search_object query 7',
+    { action: 'search_object', object_name: 'Z*', query: 7 },
+    'query',
   ],
   [
-    'atc_result packages "Z*"',
-    { action: 'atc_result', display_id: 'RESULT_A', packages: 'Z*' },
-    'packages',
-  ],
-  [
-    'where_used display_id 1',
+    'where_used package_name 1',
     {
       action: 'where_used',
       object_name: 'ZCL_A',
       object_type: 'class',
-      display_id: 1,
+      package_name: 1,
     },
-    'display_id',
+    'package_name',
   ],
 ];
 

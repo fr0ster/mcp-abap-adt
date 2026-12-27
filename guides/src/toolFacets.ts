@@ -113,6 +113,16 @@ export const SYSTEM_ACTIONS: Readonly<Record<string, string>> = {
   where_used: 'where-used',
   package_tree: 'read',
   transports: 'transport',
+};
+
+/** `HandlerTest`'s actions and what each does. */
+export const TEST_ACTIONS: Readonly<Record<string, string>> = {
+  syntax: 'check',
+  unit_run: 'test',
+  unit_status: 'test',
+  unit_result: 'test',
+  cds_status: 'test',
+  cds_result: 'test',
   atc_run: 'check',
   atc_status: 'check',
   atc_findings: 'check',
@@ -135,11 +145,12 @@ function bare(name: string): string {
 
 /**
  * What `name` does, by its name family; `[]` where none applies.
- * `HandlerSystem`'s actions are its `action` values' ({@link SYSTEM_ACTIONS}).
+ * `HandlerSystem`'s and `HandlerTest`'s actions are their `action` values'
+ * ({@link SYSTEM_ACTIONS}, {@link TEST_ACTIONS}).
  */
 export function actionsOf(name: string): string[] {
   if (GUIDE_TOOLS.has(name)) return ['guide'];
-  if (name === 'HandlerSystem') return [];
+  if (name === 'HandlerSystem' || name === 'HandlerTest') return [];
   if (name === 'HandlerRepository' || name === 'HandlerVersionHistory')
     return ['read'];
   const tool = bare(name);

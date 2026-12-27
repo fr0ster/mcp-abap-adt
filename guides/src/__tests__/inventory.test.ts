@@ -230,9 +230,6 @@ describe('a compact schema left with one value (`const`)', () => {
         'HandlerSystem.keyword_documentation',
         'HandlerSystem.package_tree',
         'HandlerSystem.transports',
-        'HandlerSystem.atc_findings',
-        'HandlerSystem.atc_results',
-        'HandlerSystem.atc_result',
       ],
     });
     const text = textOf(view, 'tools/search');

@@ -1673,7 +1673,7 @@ export const COMPACT_VALIDATE = projected<
   ),
 });
 
-/** What `HandlerCheckRun` checks, each with its API. */
+/** What `HandlerTest`'s syntax checks, each with its API. */
 export const COMPACT_CHECK_ROUTES = {
   CLASS: { api: 'class', operation: 'check' },
   PROGRAM: { api: 'program', operation: 'check' },
@@ -1708,7 +1708,7 @@ const CHECK_ONPREM = [
   'METADATA_EXTENSION',
 ] as const;
 
-/** HandlerCheckRun's `object_type`: a program is checked on both variants. */
+/** HandlerTest syntax's `object_type`: a program is checked on both variants. */
 export const COMPACT_CHECK = projected<
   ServedName<'onprem', typeof COMPACT_CHECK_ROUTES>,
   ServedName<'cloud', typeof COMPACT_CHECK_ROUTES>
@@ -1910,7 +1910,7 @@ export const CHECK_KINDS = projected<
   ServedName<'cloud', typeof CHECK_KIND_ROUTES>
 >()({ onprem: CHECK_KIND_LIST, cloud: CHECK_KIND_LIST });
 
-/** HandlerCheckRun's members, each with the kind it is checked as. */
+/** HandlerTest syntax's members, each with the kind it is checked as. */
 export const COMPACT_CHECK_KINDS = {
   CLASS: 'class',
   PROGRAM: 'program',

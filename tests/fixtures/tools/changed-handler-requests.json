@@ -328,7 +328,7 @@
     ],
     "ended": "error answer: {\"message\":\"SAP answered the activation run start without a run id: no Location header carried one, so the run cannot be read.\",\"origin\":\"refusal\",\"step\":\"start activation run\"}"
   },
-  "onprem HandlerCheckRun CLASS": {
+  "onprem HandlerTest CLASS": {
     "requests": [
       {
         "method": "POST",
@@ -342,7 +342,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "onprem HandlerCheckRun PROGRAM": {
+  "onprem HandlerTest PROGRAM": {
     "requests": [
       {
         "method": "POST",
@@ -356,7 +356,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "onprem HandlerCheckRun INTERFACE": {
+  "onprem HandlerTest INTERFACE": {
     "requests": [
       {
         "method": "POST",
@@ -370,7 +370,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "onprem HandlerCheckRun FUNCTION_GROUP": {
+  "onprem HandlerTest FUNCTION_GROUP": {
     "requests": [
       {
         "method": "POST",
@@ -384,7 +384,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "onprem HandlerCheckRun FUNCTION_MODULE": {
+  "onprem HandlerTest FUNCTION_MODULE": {
     "requests": [
       {
         "method": "GET",
@@ -405,7 +405,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "onprem HandlerCheckRun TABLE": {
+  "onprem HandlerTest TABLE": {
     "requests": [
       {
         "method": "POST",
@@ -419,7 +419,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "onprem HandlerCheckRun STRUCTURE": {
+  "onprem HandlerTest STRUCTURE": {
     "requests": [
       {
         "method": "POST",
@@ -433,7 +433,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "onprem HandlerCheckRun TABLE_TYPE": {
+  "onprem HandlerTest TABLE_TYPE": {
     "requests": [
       {
         "method": "POST",
@@ -447,7 +447,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "onprem HandlerCheckRun DDL": {
+  "onprem HandlerTest DDL": {
     "requests": [
       {
         "method": "POST",
@@ -461,7 +461,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "onprem HandlerCheckRun DOMAIN": {
+  "onprem HandlerTest DOMAIN": {
     "requests": [
       {
         "method": "POST",
@@ -475,7 +475,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "onprem HandlerCheckRun DATA_ELEMENT": {
+  "onprem HandlerTest DATA_ELEMENT": {
     "requests": [
       {
         "method": "POST",
@@ -489,7 +489,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "onprem HandlerCheckRun PACKAGE": {
+  "onprem HandlerTest PACKAGE": {
     "requests": [
       {
         "method": "POST",
@@ -503,7 +503,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "onprem HandlerCheckRun BEHAVIOR_DEFINITION": {
+  "onprem HandlerTest BEHAVIOR_DEFINITION": {
     "requests": [
       {
         "method": "POST",
@@ -517,7 +517,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "onprem HandlerCheckRun METADATA_EXTENSION": {
+  "onprem HandlerTest METADATA_EXTENSION": {
     "requests": [
       {
         "method": "POST",
@@ -6216,7 +6216,7 @@
     ],
     "ended": "error answer: {\"message\":\"SAP answered the activation run start without a run id: no Location header carried one, so the run cannot be read.\",\"origin\":\"refusal\",\"step\":\"start activation run\"}"
   },
-  "cloud HandlerCheckRun CLASS": {
+  "cloud HandlerTest CLASS": {
     "requests": [
       {
         "method": "POST",
@@ -6230,7 +6230,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "cloud HandlerCheckRun PROGRAM": {
+  "cloud HandlerTest PROGRAM": {
     "requests": [
       {
         "method": "POST",
@@ -6244,7 +6244,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "cloud HandlerCheckRun INTERFACE": {
+  "cloud HandlerTest INTERFACE": {
     "requests": [
       {
         "method": "POST",
@@ -6258,7 +6258,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "cloud HandlerCheckRun FUNCTION_GROUP": {
+  "cloud HandlerTest FUNCTION_GROUP": {
     "requests": [
       {
         "method": "POST",
@@ -6272,7 +6272,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "cloud HandlerCheckRun FUNCTION_MODULE": {
+  "cloud HandlerTest FUNCTION_MODULE": {
     "requests": [
       {
         "method": "GET",
@@ -6293,7 +6293,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "cloud HandlerCheckRun TABLE": {
+  "cloud HandlerTest TABLE": {
     "requests": [
       {
         "method": "POST",
@@ -6307,7 +6307,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "cloud HandlerCheckRun STRUCTURE": {
+  "cloud HandlerTest STRUCTURE": {
     "requests": [
       {
         "method": "POST",
@@ -6321,7 +6321,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "cloud HandlerCheckRun TABLE_TYPE": {
+  "cloud HandlerTest TABLE_TYPE": {
     "requests": [
       {
         "method": "POST",
@@ -6335,7 +6335,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "cloud HandlerCheckRun DDL": {
+  "cloud HandlerTest DDL": {
     "requests": [
       {
         "method": "POST",
@@ -6349,7 +6349,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "cloud HandlerCheckRun DOMAIN": {
+  "cloud HandlerTest DOMAIN": {
     "requests": [
       {
         "method": "POST",
@@ -6363,7 +6363,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "cloud HandlerCheckRun DATA_ELEMENT": {
+  "cloud HandlerTest DATA_ELEMENT": {
     "requests": [
       {
         "method": "POST",
@@ -6377,7 +6377,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "cloud HandlerCheckRun PACKAGE": {
+  "cloud HandlerTest PACKAGE": {
     "requests": [
       {
         "method": "POST",
@@ -6391,7 +6391,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "cloud HandlerCheckRun BEHAVIOR_DEFINITION": {
+  "cloud HandlerTest BEHAVIOR_DEFINITION": {
     "requests": [
       {
         "method": "POST",
@@ -6405,7 +6405,7 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"CheckObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for CheckObjectLow\"}"
   },
-  "cloud HandlerCheckRun METADATA_EXTENSION": {
+  "cloud HandlerTest METADATA_EXTENSION": {
     "requests": [
       {
         "method": "POST",

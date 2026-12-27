@@ -67,24 +67,6 @@ const MISSING: ReadonlyArray<
     {},
     'HandlerSystem: GetPackageTree: package_name is required at package_name',
   ],
-  [
-    'atc_findings',
-    'worklist_id',
-    {},
-    'HandlerSystem: GetATCFindings: worklist_id is required. RunATC answers one on every run. at worklist_id',
-  ],
-  [
-    'atc_results',
-    'created_by',
-    {},
-    'HandlerSystem: ListATCResults: created_by is required: a user name, or * for every user. at created_by',
-  ],
-  [
-    'atc_result',
-    'display_id',
-    {},
-    'HandlerSystem: GetATCResult: display_id is required. ListATCResults answers one per result. at display_id',
-  ],
   // A blank value is refused as a missing one (Codex, 24.0.0 re-review).
   [
     'search_object',
@@ -97,12 +79,6 @@ const MISSING: ReadonlyArray<
     'object_name blank',
     { object_name: '  ', object_type: 'class' },
     'HandlerSystem: GetWhereUsed: Object name is required at object_name',
-  ],
-  [
-    'atc_result',
-    'display_id blank',
-    { display_id: ' ' },
-    'HandlerSystem: GetATCResult: display_id is required. ListATCResults answers one per result. at display_id',
   ],
 ];
 

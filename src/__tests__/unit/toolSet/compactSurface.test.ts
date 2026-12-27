@@ -17,7 +17,10 @@
  * calls are `HandlerSystem`'s `search_object` and `where_used`; the fixture
  * holds `HandlerSystem` in their place. Two more by decision (26.6.0):
  * `HandlerDumpList` and `HandlerDumpView`, whose calls are `HandlerFeed`'s
- * `list` and `view`; the fixture holds `HandlerFeed` in their place.
+ * `list` and `view`; the fixture holds `HandlerFeed` in their place. Six
+ * more by decision (26.6.0): `HandlerCheckRun` and the five unit-test tools,
+ * whose calls are `HandlerTest`'s actions, with `HandlerSystem`'s ATC
+ * actions and their arguments; the fixture holds `HandlerTest` in their place.
  */
 
 import assert from 'node:assert/strict';
@@ -113,8 +116,10 @@ describe('the compact tool surface', () => {
     // 26.6.0: HandlerFeed in place of HandlerDumpList and HandlerDumpView (34).
     // 26.6.0: HandlerDebug in place of the five debugger tools (30).
     // 26.6.0: HandlerProfile in place of the four profiler tools (27).
-    assert.equal(frozen.length, 27);
-    assert.equal(current.length, 27);
+    // 26.6.0: HandlerTest in place of HandlerCheckRun and the five unit-test
+    // tools, one entry in each half (23).
+    assert.equal(frozen.length, 23);
+    assert.equal(current.length, 23);
   });
 
   it('has the same tools', () => {
@@ -150,9 +155,32 @@ describe('the compact tool surface', () => {
     HandlerUpdate: ['lock_handle'],
   };
 
+  /**
+   * One row per name: a tool with a half on each side (HandlerTest) holds a
+   * row per half, and its parameters are those of both.
+   */
+  const joined = (rows: readonly Row[]): Row[] => {
+    const byName = new Map<string, Row>();
+    for (const row of rows) {
+      const seen = byName.get(row.name);
+      byName.set(
+        row.name,
+        seen === undefined
+          ? row
+          : {
+              ...seen,
+              inputs: [...seen.inputs.split(', '), ...row.inputs.split(', ')]
+                .filter((input) => input !== '(none)')
+                .join(', '),
+            },
+      );
+    }
+    return [...byName.values()];
+  };
+
   it('loses no parameter and changes none from optional to required', () => {
-    const byName = new Map(frozen.map((row) => [row.name, row]));
-    for (const row of current) {
+    const byName = new Map(joined(frozen).map((row) => [row.name, row]));
+    for (const row of joined(current)) {
       const before = byName.get(row.name);
       if (!before) continue;
       const was = before.inputs === '(none)' ? [] : before.inputs.split(', ');

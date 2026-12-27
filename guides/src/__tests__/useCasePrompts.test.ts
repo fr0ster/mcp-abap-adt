@@ -481,7 +481,7 @@ describe('a use case’s prompt', () => {
       ],
       ['development-build-data-model', 'UpdateTable', 'ExecuteReadEnvelope'],
       ['development-test-code', 'RunAbapUnit', 'GetClass'],
-      ['development-test-code', 'HandlerUnitTestRun', 'HandlerGet.CLASS'],
+      ['development-test-code', 'HandlerTest.unit_run', 'HandlerGet.CLASS'],
       ['development-write-code', 'UpdateClass', 'GetClass'],
       ['development-write-code', 'HandlerUpdate.CLASS', 'HandlerUpdate.DDL'],
       ['support-analyze-dump', 'RuntimeGetDumpById', 'RuntimeListFeeds'],

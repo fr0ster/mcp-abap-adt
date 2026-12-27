@@ -417,17 +417,10 @@ const VERBS: Readonly<Record<string, readonly string[]>> = {
   Schedule: ['Schedules'],
 };
 
-/** The compact tools whose action is not their last action word. */
-const ACTION_OF: Readonly<Record<string, string>> = {
-  HandlerCheckRun: 'Check',
-};
-
 /** The tools whose name holds no action word: their purpose names the function. */
 const NO_ACTION: readonly string[] = [
   'HandlerAbapGit',
   'HandlerBatch',
-  'HandlerCdsUnitTestResult',
-  'HandlerCdsUnitTestStatus',
   'HandlerDebug',
   'HandlerFeed',
   'DebugBatchAnswers',
@@ -436,17 +429,14 @@ const NO_ACTION: readonly string[] = [
   'HandlerScript',
   'HandlerSession',
   'HandlerSystem',
+  'HandlerTest',
   'HandlerTransport',
-  'HandlerUnitTestResult',
-  'HandlerUnitTestStatus',
   'HandlerVersionHistory',
   'MemorySnapshotDelta',
 ];
 
 /** The action a tool's name states, or none. */
 function actionOf(name: string): string | undefined {
-  const own = ACTION_OF[name];
-  if (own !== undefined) return own;
   const words = name.match(/[A-Z][a-z]*/g) ?? [];
   const actions = words.filter((word) => VERBS[word] !== undefined);
   return name.startsWith('Handler') ? actions[actions.length - 1] : actions[0];
@@ -456,7 +446,7 @@ describe("a purpose opens with the verb of the tool's own action", () => {
   it('reads the action of a name', () => {
     assert.equal(actionOf('GetClassVersionSource'), 'Get');
     assert.equal(actionOf('HandlerBackgroundRunGet'), 'Get');
-    assert.equal(actionOf('HandlerCheckRun'), 'Check');
+    assert.equal(actionOf('HandlerProfileRun'), 'Run');
     assert.equal(actionOf('HandlerSystem'), undefined);
   });
 });

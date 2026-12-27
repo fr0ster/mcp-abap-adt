@@ -281,9 +281,6 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   GetUnitTestResult: 'runs ABAP Unit or reads a run',
   GetWhereUsed: 'reads the where-used list',
   HandlerActivate: 'activates',
-  HandlerCdsUnitTestResult: 'runs ABAP Unit or reads a run',
-  HandlerCdsUnitTestStatus: 'runs ABAP Unit or reads a run',
-  HandlerCheckRun: 'runs a syntax check',
   HandlerCreate: 'creates',
   HandlerDelete: 'deletes',
   HandlerDeletionCheck: 'checks a deletion',
@@ -293,12 +290,11 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   HandlerProfile: 'reads or runs runtime dumps, traces, feeds or messages',
   HandlerServiceBindingListTypes: 'lists the binding types',
   HandlerSystem:
-    'its search_source reads follow a package walk the fake does not answer (searchSourceVersions.test.ts asserts them); its other actions search the repository and read where-used lists, package trees, transports and ATC results',
+    'its search_source reads follow a package walk the fake does not answer (searchSourceVersions.test.ts asserts them); its other actions search the repository and read where-used lists, package trees and transports',
   HandlerServiceBindingValidate: 'validates a binding name',
+  HandlerTest:
+    'runs a syntax check, ATC or ABAP Unit, or reads a run or its results',
   HandlerTransport: 'works on transport requests',
-  HandlerUnitTestResult: 'runs ABAP Unit or reads a run',
-  HandlerUnitTestRun: 'runs ABAP Unit or reads a run',
-  HandlerUnitTestStatus: 'runs ABAP Unit or reads a run',
   HandlerUpdate: "writes the document it is given under the caller's lock",
   HandlerUpdatePartial:
     "writes under the caller's lock, which this context holds none of; its base reads are UpdateSourcePart's (its sample)",

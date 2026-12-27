@@ -378,17 +378,14 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         await served.close();
       }
     };
-    assert.deepEqual(
-      await taskOf(['HandlerSystem.atc_results', 'FindTool']),
-      [],
-    );
+    assert.deepEqual(await taskOf(['HandlerTest.atc_results', 'FindTool']), []);
     const title = SHIPPED_USE_CASES.find(
       ({ name }) => name === 'find-business-rule',
     )?.title;
     assert.ok(title);
     assert.deepEqual(
       await taskOf([
-        'HandlerSystem.atc_results',
+        'HandlerTest.atc_results',
         'HandlerSystem.where_used',
         'FindTool',
       ]),

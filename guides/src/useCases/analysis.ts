@@ -951,8 +951,9 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCheckRun',
+        tool: 'HandlerTest',
         args: {
+          action: 'syntax',
           object_type: 'CLASS',
           object_name: 'ZCL_DEMO',
           source_code: '<the whole planned source of the class>',
@@ -977,8 +978,9 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCheckRun',
+        tool: 'HandlerTest',
         args: {
+          action: 'syntax',
           object_type: 'INTERFACE',
           object_name: 'ZIF_DEMO',
           version: 'inactive',
@@ -994,8 +996,9 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCheckRun',
+        tool: 'HandlerTest',
         args: {
+          action: 'syntax',
           object_type: 'PROGRAM',
           object_name: 'ZDEMO',
           version: 'inactive',
@@ -1011,10 +1014,12 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCheckRun',
+        tool: 'HandlerTest',
         args: {
+          action: 'syntax',
           object_type: 'FUNCTION_MODULE',
-          object_name: 'ZDEMO|Z_DEMO',
+          object_name: 'Z_DEMO',
+          parent_name: 'ZDEMO',
           version: 'inactive',
         },
       },
@@ -1027,8 +1032,9 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCheckRun',
+        tool: 'HandlerTest',
         args: {
+          action: 'syntax',
           object_type: 'DDL',
           object_name: 'ZI_DEMO',
           version: 'inactive',
@@ -1043,8 +1049,9 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCheckRun',
+        tool: 'HandlerTest',
         args: {
+          action: 'syntax',
           object_type: 'BEHAVIOR_DEFINITION',
           object_name: 'ZI_DEMO',
           version: 'inactive',
@@ -1059,8 +1066,9 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCheckRun',
+        tool: 'HandlerTest',
         args: {
+          action: 'syntax',
           object_type: 'TABLE',
           object_name: 'ZDEMO_TAB',
           version: 'inactive',
@@ -1075,22 +1083,23 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCheckRun',
+        tool: 'HandlerTest',
         args: {
+          action: 'syntax',
           object_type: 'STRUCTURE',
           object_name: 'ZDEMO_S',
           version: 'inactive',
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerTest',
         args: {
           action: 'atc_results',
           created_by: '*',
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerTest',
         args: {
           action: 'atc_result',
           display_id: '<display_id from the list>',

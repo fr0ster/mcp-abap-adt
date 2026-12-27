@@ -12,9 +12,9 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
 import {
-  TOOL_DEFINITION as HandlerCheckRun,
-  handleHandlerCheckRun,
-} from '../../../compact-readonly-entries/src/handlers/handleHandlerCheckRun';
+  TOOL_DEFINITION as HandlerTest,
+  handleHandlerTest,
+} from '../../../compact-readonly-entries/src/handlers/handleHandlerTest';
 import {
   TOOL_DEFINITION as HandlerValidate,
   handleHandlerValidate,
@@ -246,7 +246,7 @@ describe('the arguments a compact tool needs for one object type', () => {
  * The table type's validation and check: one request each, on both variants,
  * named in the descriptions.
  */
-describe('HandlerValidate and HandlerCheckRun take a table type', () => {
+describe('HandlerValidate and HandlerTest syntax take a table type', () => {
   const previous = process.env.SAP_SYSTEM_TYPE;
 
   afterEach(() => {
@@ -283,13 +283,15 @@ describe('HandlerValidate and HandlerCheckRun take a table type', () => {
       const connection = recordingConnection();
       declareSystemKind(connection, variant);
       assert.ok(
-        memberTokens('HandlerCheckRun', variant).includes(
-          'TABLE_TYPE(object_name*)',
-        ),
+        HandlerTest.variants[variant].inputSchema.safeParse({
+          action: 'syntax',
+          object_type: 'TABLE_TYPE',
+          object_name: 'ZTTYP_A',
+        }).success,
       );
-      await handleHandlerCheckRun(
+      await handleHandlerTest(
         { connection },
-        { object_type: 'TABLE_TYPE', object_name: 'ZTTYP_A' },
+        { action: 'syntax', object_type: 'TABLE_TYPE', object_name: 'ZTTYP_A' },
       );
       assert.equal(connection.requests.length, 1);
       assert.ok(

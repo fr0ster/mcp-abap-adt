@@ -10,11 +10,8 @@ import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import { TOOL_DEFINITION as GetEnhancements } from '../../handlers/enhancement/readonly/handleGetEnhancements';
 import { TOOL_DEFINITION as GetUnitTestResult } from '../../handlers/unit_test/high/handleGetUnitTestResult';
-import {
-  compactCdsUnitTestResultSchema,
-  compactCreateSchema,
-  compactUnitTestResultSchema,
-} from '../../lib/compact/compactSchemas';
+import { compactCreateSchema } from '../../lib/compact/compactSchemas';
+import { handlerTestToolDefinition } from '../../lib/compact/test/definitions';
 import { assertMatchObject } from '../helpers/assertions';
 
 describe('the arguments a handler reads are declared by its schema', () => {
@@ -52,14 +49,13 @@ describe('the arguments a handler reads are declared by its schema', () => {
     );
   });
 
-  for (const [_tool, schema] of [
-    ['HandlerUnitTestResult', compactUnitTestResultSchema],
-    ['HandlerCdsUnitTestResult', compactCdsUnitTestResultSchema],
-  ] as const) {
-    it(format('%s takes detail', _tool), () => {
-      assertMatchObject(schema.parse({ run_id: 'R1', detail: 'full' }), {
-        detail: 'full',
-      });
+  for (const action of ['unit_result', 'cds_result'] as const) {
+    it(format('HandlerTest %s takes detail', action), () => {
+      const schema = handlerTestToolDefinition([action]).inputSchema;
+      assertMatchObject(
+        schema.parse({ action, run_id: 'R1', detail: 'full' }),
+        { detail: 'full' },
+      );
     });
   }
 

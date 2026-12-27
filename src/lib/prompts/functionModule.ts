@@ -73,7 +73,7 @@ export function objectNameOf(
 }
 
 /** The function group as a step sends it: the user's, else what the model fills in. */
-function groupValue(group: string | undefined): ArgumentValue {
+export function groupValue(group: string | undefined): ArgumentValue {
   return group === undefined
     ? { from: 'model', writes: 'the function group', awaits: FUNCTION_GROUP }
     : { from: 'user', value: group };

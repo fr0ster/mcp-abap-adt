@@ -15,11 +15,11 @@
  * imports rather than of the intention.
  *
  * **Where the line is: whether the call changes the system.** A lock is an
- * enqueue, so it is not here. `HandlerUnitTestRun` and `HandlerProfile`'s run change
- * no repository object but they EXECUTE ABAP and leave traces, which is not
- * something a read-only surface may offer: `HandlerProfile` is here with its
- * reads alone. `HandlerValidate` asks whether a name
- * would be admissible, `HandlerCheckRun` runs a syntax check and
+ * enqueue, so it is not here. `HandlerTest`'s unit_run and `HandlerProfile`'s run
+ * change no repository object but they EXECUTE ABAP and leave traces, so they
+ * are the other half's: `HandlerProfile` is here with its reads alone.
+ * `HandlerValidate` asks whether a name would be
+ * admissible, `HandlerTest` runs a syntax check or ATC (its reads half) and
  * `HandlerDeletionCheck` asks whether an object can be deleted; they answer
  * without writing, so they are here.
  */
@@ -29,18 +29,6 @@ import {
   defineTool,
   type HandlerEntry,
 } from '@mcp-abap-adt/lib/handlers';
-import {
-  TOOL_DEFINITION as HandlerCdsUnitTestResult_Tool,
-  handleHandlerCdsUnitTestResult,
-} from './handlers/handleHandlerCdsUnitTestResult';
-import {
-  TOOL_DEFINITION as HandlerCdsUnitTestStatus_Tool,
-  handleHandlerCdsUnitTestStatus,
-} from './handlers/handleHandlerCdsUnitTestStatus';
-import {
-  TOOL_DEFINITION as HandlerCheckRun_Tool,
-  handleHandlerCheckRun,
-} from './handlers/handleHandlerCheckRun';
 import {
   TOOL_DEFINITION as HandlerDeletionCheck_Tool,
   handleHandlerDeletionCheck,
@@ -82,13 +70,9 @@ import {
   handleHandlerSystem,
 } from './handlers/handleHandlerSystem';
 import {
-  TOOL_DEFINITION as HandlerUnitTestResult_Tool,
-  handleHandlerUnitTestResult,
-} from './handlers/handleHandlerUnitTestResult';
-import {
-  TOOL_DEFINITION as HandlerUnitTestStatus_Tool,
-  handleHandlerUnitTestStatus,
-} from './handlers/handleHandlerUnitTestStatus';
+  TOOL_DEFINITION as HandlerTest_Tool,
+  handleHandlerTest,
+} from './handlers/handleHandlerTest';
 import {
   TOOL_DEFINITION as HandlerValidate_Tool,
   handleHandlerValidate,
@@ -110,12 +94,8 @@ export function compactReadOnlyEntries(): HandlerEntry[] {
     defineTool(HandlerRepository_Tool, handleHandlerRepository),
     defineTool(HandlerVersionHistory_Tool, handleHandlerVersionHistory),
     defineTool(HandlerValidate_Tool, handleHandlerValidate),
-    defineTool(HandlerCheckRun_Tool, handleHandlerCheckRun),
     defineTool(HandlerDeletionCheck_Tool, handleHandlerDeletionCheck),
-    defineTool(HandlerUnitTestStatus_Tool, handleHandlerUnitTestStatus),
-    defineTool(HandlerUnitTestResult_Tool, handleHandlerUnitTestResult),
-    defineTool(HandlerCdsUnitTestStatus_Tool, handleHandlerCdsUnitTestStatus),
-    defineTool(HandlerCdsUnitTestResult_Tool, handleHandlerCdsUnitTestResult),
+    defineTool(HandlerTest_Tool, handleHandlerTest),
     // HandlerProfile's reads; the run half states its run and schedule.
     defineTool(HandlerProfile_Tool, handleHandlerProfileReads),
     defineTool(HandlerFeed_Tool, handleHandlerFeed),

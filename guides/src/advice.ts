@@ -346,9 +346,9 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     text: 'With `sql_query`, select only the columns and rows you need: it returns less than a whole-row read.',
     property: 'sql_query',
   },
-  HandlerUnitTestRun: {
-    text: 'Without waiting it answers the run’s id at once; read its status, then its result (`HandlerUnitTestResult`).',
-    names: ['HandlerUnitTestResult'],
+  HandlerTest: {
+    text: 'unit_run without waiting answers the run’s id at once; read its status (unit_status), then its result (unit_result).',
+    values: ['unit_run', 'unit_status', 'unit_result'],
   },
   HandlerProfile: {
     text: '`run` runs plainly without `profiler_id`; a class must implement `if_oo_adt_classrun`.',

@@ -200,13 +200,21 @@ describe('the form per tool', () => {
     });
   }
 
-  for (const prompt of ['activate', 'check', 'where_used']) {
+  for (const prompt of ['activate', 'where_used']) {
     it(`compact ${prompt}: object_name GROUP|MODULE`, () => {
       const sent = userArguments(firstStep(compactOnprem, prompt));
       assert.equal(sent.object_name, 'ZFG|ZFM');
       assert.equal(sent.function_group_name, undefined);
     });
   }
+
+  it('compact check: object_name the module, parent_name its group', () => {
+    const sent = userArguments(firstStep(compactOnprem, 'check'));
+    assert.equal(sent.action, 'syntax');
+    assert.equal(sent.object_name, 'ZFM');
+    assert.equal(sent.parent_name, 'ZFG');
+    assert.equal(sent.function_group_name, undefined);
+  });
 
   it('core where_used: object_name GROUP|MODULE', () => {
     assert.equal(
@@ -314,7 +322,7 @@ describe('function_group given for a type that reads none is refused (M4)', () =
     [
       'compact',
       compactOnprem,
-      'HandlerUnitTestRun with target: {"kind":"object","name":"ZFM","type":"FUNC"}',
+      'HandlerTest with action: "unit_run", target: {"kind":"object","name":"ZFM","type":"FUNC"}',
     ],
   ] as const) {
     it(`${label} unit_test function_module: the module's name alone, its group's tests, through prompts/get`, async () => {

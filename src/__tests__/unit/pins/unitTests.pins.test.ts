@@ -14,8 +14,8 @@
  * - `GetUnitTestResult`: the served full result reader;
  * - `RunUnitTest`: the run tools' wait through `runAndWait`;
  * - `RunAbapUnit`: the run tools' wait through `waitForRun` alone;
- * - `HandlerUnitTestResult`: the compact result tool, which reads only the
- *   result.
+ * - `HandlerTest` `unit_result`: the compact result read, which reads only
+ *   the result.
  */
 
 import assert from 'node:assert/strict';
@@ -653,10 +653,10 @@ describe('unit test run pins', () => {
     },
     // the compact result tool still reads only the result
     {
-      tool: 'HandlerUnitTestResult',
+      tool: 'HandlerTest',
       variant: 'onprem',
       stand: 'recording',
-      args: { run_id: RUN },
+      args: { action: 'unit_result', run_id: RUN },
       answers: [RESULT, FINISHED],
       expected: [
         {
@@ -669,10 +669,10 @@ describe('unit test run pins', () => {
     },
     // the compact result tool still reads only the result
     {
-      tool: 'HandlerUnitTestResult',
+      tool: 'HandlerTest',
       variant: 'cloud',
       stand: 'recording',
-      args: { run_id: RUN },
+      args: { action: 'unit_result', run_id: RUN },
       answers: [RESULT, FINISHED],
       expected: [
         {

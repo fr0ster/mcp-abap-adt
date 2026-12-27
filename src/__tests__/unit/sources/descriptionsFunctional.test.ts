@@ -86,7 +86,7 @@ const CHANGES_THE_SYSTEM: ReadonlySet<string> = new Set([
   'RunFunctionGroupUnitTest',
   'RunFunctionModuleUnitTest',
   'RunAbapUnit',
-  'HandlerUnitTestRun',
+  'HandlerTest',
   // A run of a class or a program, and a profiler trace scheduled.
   'RuntimeRunClass',
   'RuntimeRunProgram',
@@ -347,7 +347,7 @@ describe('tool descriptions are purely functional', () => {
       'HandlerTransport',
       'RunUnitTest',
       'RunAbapUnit',
-      'HandlerUnitTestRun',
+      'HandlerTest',
       'RuntimeRunClass',
       'RuntimeRunProgram',
       'RuntimeCreateProfilerTraceParameters',
@@ -529,7 +529,7 @@ const RUNS_CODE: ReadonlySet<string> = new Set([
   'RunAbapUnit',
   'RunScript',
   'RunScripts',
-  'HandlerUnitTestRun',
+  'HandlerTest',
   'HandlerProfile',
   'HandlerScript',
   // A session ended at SAP, which frees its locks.

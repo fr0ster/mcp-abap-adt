@@ -40,7 +40,6 @@ import {
 } from '../compact/batch/handleHandlerBatch';
 import {
   compactActivateDescription,
-  compactCheckRunDescription,
   compactCreateDescription,
   compactDeleteDescription,
   compactDeletionCheckDescription,
@@ -52,7 +51,6 @@ import {
 import {
   COMPACT_MAIN_PROGRAMS,
   compactActivateSchemaFor,
-  compactCheckRunSchemaFor,
   compactCreateSchemaFor,
   compactDeleteSchemaFor,
   compactDeletionCheckSchemaFor,
@@ -100,6 +98,10 @@ import {
   handlerGetPartialDefinitionFor,
   handlerUpdatePartialDefinitionFor,
 } from '../compact/sourceParts';
+import {
+  handlerTestDefinitionFor,
+  TEST_ACTIONS,
+} from '../compact/test/definitions';
 import { opensWithTag } from '../description/toolDescription';
 import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import type { VariantToolDefinition } from '../handlers/interfaces';
@@ -281,16 +283,24 @@ const NARROWING_LIST: readonly Narrowing[] = [
       };
     },
   },
+  // HandlerTest's second axis is its action: a type names the syntax check's
+  // object type, and every other action takes none, so a type alone opens
+  // every action (ruling T19).
   {
-    tool: 'HandlerCheckRun',
+    tool: 'HandlerTest',
     values: (variant) => COMPACT_CHECK[variant],
-    definition(variant, values) {
-      const members = keptOf(COMPACT_CHECK[variant], values);
-      return {
-        description: compactCheckRunDescription(variant, members),
-        inputSchema: compactCheckRunSchemaFor(members, COMPACT_CHECK[variant]),
-        members,
-      };
+    actions: TEST_ACTIONS,
+    servesPair: (variant, type, action) =>
+      action !== 'syntax' ||
+      COMPACT_CHECK[variant].some((each) => each === type),
+    definition(variant, values, _codes, actions, _unnamed, allowsPair) {
+      const types = keptOf(COMPACT_CHECK[variant], values).filter(
+        (type) => allowsPair?.(type, 'syntax') ?? true,
+      );
+      const left = keptOf(TEST_ACTIONS, actions ?? TEST_ACTIONS).filter(
+        (action) => action !== 'syntax' || types.length > 0,
+      );
+      return handlerTestDefinitionFor(variant, left, types);
     },
   },
   {

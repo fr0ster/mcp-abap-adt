@@ -9,10 +9,13 @@
  * angle brackets comes from an earlier answer; the names are examples.
  */
 
-import type { TableMainOf } from '@mcp-abap-adt/lib/compact-shared';
+import type { AdtCodes, TableMainOf } from '@mcp-abap-adt/lib/compact-shared';
 
 /** A class's object-directory type: the main type of its code. */
 const CLASS_DIRECTORY_TYPE: TableMainOf<'CLAS/OC'> = 'CLAS';
+
+/** A class as an ABAP Unit run names it. */
+const CLASS_RUN_TYPE: AdtCodes<'CLAS/OC'> = 'CLAS/OC';
 
 /** An argument value as an example writes it. */
 export type ExampleValue =
@@ -77,14 +80,6 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     { action: 'package_tree', package_name: 'ZDEMO' },
     { action: 'keyword_documentation', query: 'SELECT' },
     { action: 'transports' },
-    {
-      action: 'atc_run',
-      atc_objects: [{ name: 'ZCL_DEMO', type: 'class' }],
-    },
-    { action: 'atc_status', run_id: '<run_id>' },
-    { action: 'atc_findings', worklist_id: '<worklist_id>' },
-    { action: 'atc_results', created_by: '*' },
-    { action: 'atc_result', display_id: '<display_id>' },
   ],
   HandlerLock: [
     { object_type: 'CLASS', action: 'lock', object_name: 'ZCL_DEMO' },
@@ -113,14 +108,26 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   ],
   HandlerDeletionCheck: [{ object_type: 'CLASS', object_name: 'ZCL_DEMO' }],
   HandlerDelete: [{ object_type: 'CLASS', class_name: 'ZCL_DEMO' }],
-  HandlerCheckRun: [
-    { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
-    { object_type: 'PROGRAM', object_name: 'ZDEMO' },
+  HandlerTest: [
+    { action: 'syntax', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+    { action: 'syntax', object_type: 'PROGRAM', object_name: 'ZDEMO' },
+    {
+      action: 'unit_run',
+      target: { kind: 'object', name: 'ZCL_DEMO', type: CLASS_RUN_TYPE },
+    },
+    { action: 'unit_status', run_id: '<run_id>' },
+    { action: 'unit_result', run_id: '<run_id>' },
+    { action: 'cds_status', run_id: '<run_id>' },
+    { action: 'cds_result', run_id: '<run_id>' },
+    {
+      action: 'atc_run',
+      atc_objects: [{ object_type: 'CLASS', object_name: 'ZCL_DEMO' }],
+    },
+    { action: 'atc_status', run_id: '<run_id>' },
+    { action: 'atc_findings', worklist_id: '<worklist_id>' },
+    { action: 'atc_results', created_by: '*' },
+    { action: 'atc_result', display_id: '<display_id>' },
   ],
-  HandlerUnitTestStatus: [{ run_id: '<run_id>' }],
-  HandlerUnitTestResult: [{ run_id: '<run_id>' }],
-  HandlerCdsUnitTestStatus: [{ run_id: '<run_id>' }],
-  HandlerCdsUnitTestResult: [{ run_id: '<run_id>' }],
   HandlerServiceBindingListTypes: [{}],
   HandlerTransport: [
     { action: 'create_request', description: 'Demo change' },

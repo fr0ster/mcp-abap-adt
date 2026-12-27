@@ -1,5 +1,5 @@
 /**
- * Compact HandlerUnitTestRun with a run target, against the real adt-clients
+ * Compact HandlerTest's unit_run with a run target, against the real adt-clients
  * over a recording connection: the target goes through the generic runner as
  * RunAbapUnit's does (the same schema piece, the same mapping), the run is
  * started and answered with its id, and exactly one of tests and target is
@@ -10,9 +10,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import {
-  TOOL_DEFINITION as HandlerUnitTestRun,
-  handleHandlerUnitTestRun,
-} from '../../../compact-modify/src/handlers/handleHandlerUnitTestRun';
+  TOOL_DEFINITION as HandlerTestRun,
+  handleHandlerTest,
+} from '../../../compact-modify/src/handlers/handleHandlerTest';
 import { TOOL_DEFINITION as RUN_ABAP_UNIT } from '../../handlers/unit_test/high/handleRunAbapUnit';
 import {
   RUN_TARGET_FIELD,
@@ -40,15 +40,18 @@ const body = (r: RecordedRequest | undefined) => String(r?.data);
 const textOf = (result: { content: ReadonlyArray<{ text: string }> }) =>
   result.content[0]?.text ?? '';
 
-type Args = Parameters<typeof handleHandlerUnitTestRun>[1];
+type Args = Omit<Parameters<typeof handleHandlerTest>[1], 'action'>;
 
 async function start(args: Args) {
   const connection = recordingConnection([STARTED]);
-  const result = await handleHandlerUnitTestRun({ connection }, args);
+  const result = await handleHandlerTest(
+    { connection },
+    { action: 'unit_run', ...args },
+  );
   return { connection, result };
 }
 
-describe('HandlerUnitTestRun with target: started by target, answered with its run id', () => {
+describe('HandlerTest unit_run with target: started by target, answered with its run id', () => {
   const runners: Array<[string, Partial<Args>]> = [
     ['without runner', {}],
     ['runner async', { runner: 'async' }],
@@ -158,7 +161,7 @@ describe('HandlerUnitTestRun with target: started by target, answered with its r
   });
 });
 
-describe('HandlerUnitTestRun: refused before anything is sent', () => {
+describe('HandlerTest unit_run: refused before anything is sent', () => {
   const refusals: Array<[string, Args, string]> = [
     [
       'both tests and target',
@@ -185,11 +188,14 @@ describe('HandlerUnitTestRun: refused before anything is sent', () => {
   it('a target type outside the run registry: refused by the schema, nothing sent', async () => {
     const connection = recordingConnection([STARTED]);
     const refused = assertRejects(
-      defineTool(HandlerUnitTestRun, handleHandlerUnitTestRun).call(
+      defineTool(HandlerTestRun, handleHandlerTest).call(
         { connection },
-        { target: { kind: 'object', name: 'zcl_a', type: 'ZZZZ/ZZ' } },
+        {
+          action: 'unit_run',
+          target: { kind: 'object', name: 'zcl_a', type: 'ZZZZ/ZZ' },
+        },
       ),
-      'Invalid arguments for tool HandlerUnitTestRun: Invalid option',
+      'Invalid arguments for tool HandlerTest: Invalid option',
     );
     await refused;
     assert.deepStrictEqual(connection.requests, []);
@@ -207,7 +213,7 @@ describe('HandlerUnitTestRun: refused before anything is sent', () => {
   }
 });
 
-describe("HandlerUnitTestRun's schema", () => {
+describe("HandlerTest unit_run's schema", () => {
   it("takes target in RunAbapUnit's shape, built in compact's own words: the same fields and words today", () => {
     assert.notEqual(compactUnitTestRunSchema.shape.target, RUN_TARGET_OPTIONAL);
     assert.equal(RUN_ABAP_UNIT.inputSchema.shape.target, RUN_TARGET_FIELD);
@@ -215,9 +221,17 @@ describe("HandlerUnitTestRun's schema", () => {
       jsonAt(listedJson(compactUnitTestRunSchema), 'target'),
       jsonAt(listedJson(RUN_ABAP_UNIT.inputSchema), 'target'),
     );
+    // HandlerTest's own target, with unit_run alone open, is the same.
+    assert.deepStrictEqual(
+      jsonAt(listedJson(HandlerTestRun.inputSchema), 'target'),
+      jsonAt(listedJson(RUN_ABAP_UNIT.inputSchema), 'target'),
+    );
   });
 
   it('requires neither tests nor target by schema: the handler takes exactly one', () => {
     assert.deepStrictEqual(declaredRequired(compactUnitTestRunSchema), []);
+    assert.deepStrictEqual(declaredRequired(HandlerTestRun.inputSchema), [
+      'action',
+    ]);
   });
 });

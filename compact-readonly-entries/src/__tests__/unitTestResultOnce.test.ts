@@ -2,7 +2,7 @@
  * Compact unit-test results are read once (spec §4.6, the owner's rule:
  * compact is one ADT request per tool call; the consumer chains and polls).
  *
- * `HandlerUnitTestResult`, `HandlerCdsUnitTestResult` and `HandlerGet` of a
+ * `HandlerTest`'s unit_result and cds_result and `HandlerGet` of a
  * `UNIT_TEST` / `CDS_UNIT_TEST` run each send the one `GET
  * /sap/bc/adt/abapunit/results/{run_id}` — no status read first, no timer —
  * held open, answered with a document and answered `404` alike, and answer
@@ -22,15 +22,11 @@ import {
   countingConnection,
   type Mode,
 } from '../../../src/__tests__/helpers/batchHarness';
-import {
-  TOOL_DEFINITION as CDS_RESULT_TOOL,
-  handleHandlerCdsUnitTestResult,
-} from '../handlers/handleHandlerCdsUnitTestResult';
 import { handleHandlerGet } from '../handlers/handleHandlerGet';
 import {
-  handleHandlerUnitTestResult,
-  TOOL_DEFINITION as RESULT_TOOL,
-} from '../handlers/handleHandlerUnitTestResult';
+  handleHandlerTest,
+  TOOL_DEFINITION as TEST_TOOL,
+} from '../handlers/handleHandlerTest';
 
 // The process declares its system type, as every launcher requires: the
 // type argument is checked against the declared variant's projection.
@@ -79,6 +75,8 @@ const jsonOf = (answer?: Answer) =>
 const MODES: Mode[] = ['pending', 'document', 'not-found'];
 
 const RESULT_GET = 'GET /sap/bc/adt/abapunit/results/RUN_A';
+/** HandlerTest's result reads send the former tools' default: no navigation URIs. */
+const TEST_RESULT_GET = `${RESULT_GET}?withNavigationUris=false`;
 const FINISHED_RESULT = corpusBody(
   'unittest-run-passing--03-results-fa53c505dd7b1fd1abb8599833a05d44',
 );
@@ -93,42 +91,48 @@ const RESULT_CALLS: Array<
     (context: HandlerContext, args: never) => unknown,
     Record<string, unknown>,
     string,
+    string,
   ]
 > = [
   [
-    'HandlerUnitTestResult',
-    handleHandlerUnitTestResult as never,
-    { run_id: 'RUN_A' },
+    'HandlerTest unit_result',
+    handleHandlerTest as never,
+    { action: 'unit_result', run_id: 'RUN_A' },
     'read unit test result',
+    TEST_RESULT_GET,
   ],
   [
-    'HandlerCdsUnitTestResult',
-    handleHandlerCdsUnitTestResult as never,
-    { run_id: 'RUN_A' },
+    'HandlerTest cds_result',
+    handleHandlerTest as never,
+    { action: 'cds_result', run_id: 'RUN_A' },
     'read CDS unit test result',
+    TEST_RESULT_GET,
   ],
   [
     'HandlerGet UNIT_TEST',
     handleHandlerGet as never,
     { object_type: 'UNIT_TEST', run_id: 'RUN_A' },
     'read unit test result',
+    RESULT_GET,
   ],
   [
     'HandlerGet CDS_UNIT_TEST',
     handleHandlerGet as never,
     { object_type: 'CDS_UNIT_TEST', run_id: 'RUN_A' },
     'read CDS unit test result',
+    RESULT_GET,
   ],
   [
     'HandlerGet UNIT_TEST part source',
     handleHandlerGet as never,
     { object_type: 'UNIT_TEST', part: 'source', run_id: 'RUN_A' },
     'read unit test result',
+    RESULT_GET,
   ],
 ];
 
 describe('compact unit-test results are read once', () => {
-  for (const [_label, handler, args, step] of RESULT_CALLS) {
+  for (const [_label, handler, args, step, request] of RESULT_CALLS) {
     describe(format('%s', _label), () => {
       it('exactly one request, getResult — no status poll', async (t) => {
         const timer = t.mock.method(global, 'setTimeout');
@@ -136,7 +140,7 @@ describe('compact unit-test results are read once', () => {
           const [held, documented, refused] = await Promise.all(
             MODES.map((mode) => runWith(handler, mode, args, FINISHED_RESULT)),
           );
-          assert.deepStrictEqual(held.sent, [RESULT_GET]);
+          assert.deepStrictEqual(held.sent, [request]);
           assert.deepStrictEqual(documented.sent, held.sent);
           assert.deepStrictEqual(refused.sent, held.sent);
           for (const run of [held, documented, refused]) {
@@ -170,7 +174,7 @@ describe('compact unit-test results are read once', () => {
           args,
           UNFINISHED_RESULT,
         );
-        assert.deepStrictEqual(sent, [RESULT_GET]);
+        assert.deepStrictEqual(sent, [request]);
         assert.notEqual(answer?.isError, true);
         const answered = jsonOf(answer);
         assert.equal(answered.run_id, 'RUN_A');
@@ -187,7 +191,7 @@ describe('compact unit-test results are read once', () => {
           { ...args, detail: 'raw' },
           UNFINISHED_RESULT,
         );
-        assert.deepStrictEqual(raw.sent, [RESULT_GET]);
+        assert.deepStrictEqual(raw.sent, [request]);
         // raw is what ADT sent: the one result document, nothing around it.
         assert.equal(raw.answer?.content?.[0]?.text, UNFINISHED_RESULT);
       });
@@ -204,9 +208,15 @@ describe('compact unit-test results are read once', () => {
   });
 
   it('the description states the read of the result by its id', () => {
-    for (const tool of [RESULT_TOOL, CDS_RESULT_TOOL]) {
-      assert.ok(tool.description.includes('Reads the result of'));
-      assert.ok(tool.description.includes('by its id'));
-    }
+    assert.ok(
+      TEST_TOOL.description.includes(
+        'reads the result of an ABAP Unit test run by its id',
+      ),
+    );
+    assert.ok(
+      TEST_TOOL.description.includes(
+        'reads the result of a CDS unit test run by its id',
+      ),
+    );
   });
 });

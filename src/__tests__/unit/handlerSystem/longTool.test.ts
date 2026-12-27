@@ -23,12 +23,7 @@ import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { runToolsOf } from '../../../lib/backgroundRuns/tools';
 import { SYSTEM_ACTIONS, type SystemAction } from '../../../lib/compact';
 import * as longCall from '../../../lib/longCall';
-import {
-  BACKGROUND_NOT_FOR_RUN_WORDS,
-  isLongRead,
-  isLongTool,
-  LONG_TOOLS,
-} from '../../../lib/longTools';
+import { isLongRead, isLongTool, LONG_TOOLS } from '../../../lib/longTools';
 import * as packageSessions from '../../../lib/packageSessions';
 import { assertMatchObject } from '../../helpers/assertions';
 import {
@@ -48,12 +43,8 @@ afterEach(() => mock.restoreAll());
 
 const TOOL = 'HandlerSystem';
 
-/** The actions that start or follow an ATC run in SAP: ordinary calls, no reads. */
-const RUN_ACTIONS = ['atc_run', 'atc_status'] as const;
-type ReadAction = Exclude<SystemAction, (typeof RUN_ACTIONS)[number]>;
-const isRead = (action: SystemAction): action is ReadAction =>
-  !RUN_ACTIONS.some((run) => run === action);
-const READ_ACTIONS = SYSTEM_ACTIONS.filter(isRead);
+type ReadAction = SystemAction;
+const READ_ACTIONS = SYSTEM_ACTIONS;
 
 /** Each action's arguments: valid, enough for its first request. Placeholder names only. */
 const ARGS: Readonly<Record<ReadAction, Record<string, unknown>>> = {
@@ -62,9 +53,6 @@ const ARGS: Readonly<Record<ReadAction, Record<string, unknown>>> = {
   where_used: { object_name: 'PLACEHOLDER_CLASS', object_type: 'class' },
   package_tree: { package_name: 'PLACEHOLDER_PACKAGE' },
   transports: {},
-  atc_findings: { worklist_id: 'worklist-placeholder-1' },
-  atc_results: { created_by: '*' },
-  atc_result: { display_id: 'result-placeholder-1' },
   keyword_documentation: { query: 'placeholder' },
 };
 
@@ -117,51 +105,6 @@ describe('HandlerSystem is a long tool', () => {
         true,
       );
     });
-  }
-});
-
-describe('an ATC run and its status read are no long reads', () => {
-  const calls = [
-    { action: 'atc_run', atc_objects: [{ name: 'ZCL_A', type: 'class' }] },
-    { action: 'atc_status', run_id: 'run-placeholder-1' },
-  ];
-  for (const args of calls) {
-    it(
-      format(
-        '%s refuses background true, nothing sent; false passes',
-        args.action,
-      ),
-      async () => {
-        assert.equal(isLongRead(TOOL, args), false);
-        const stand = await longStand(TOOL, {
-          backgroundRuns: new InMemoryBackgroundRuns(),
-        });
-        try {
-          const refused = await stand.call(TOOL, { ...args, background: true });
-          assert.equal(refused.isError, true);
-          assert.ok(
-            (refused.content?.[0]?.text ?? '').includes(
-              BACKGROUND_NOT_FOR_RUN_WORDS,
-            ),
-          );
-          assert.deepStrictEqual(
-            stand.standIn.requests.filter((r) => r.url.includes('/atc/')),
-            [],
-          );
-          const passed = await stand.call(TOOL, { ...args, background: false });
-          assert.ok(
-            !(passed.content?.[0]?.text ?? '').includes(
-              BACKGROUND_NOT_FOR_RUN_WORDS,
-            ),
-          );
-          assert.ok(
-            stand.standIn.requests.some((r) => r.url.includes('/atc/')),
-          );
-        } finally {
-          await stand.close();
-        }
-      },
-    );
   }
 });
 

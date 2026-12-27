@@ -409,7 +409,7 @@ does not see it and cannot call it. No call checks a deny list.
 | `*` | every tool and action in the binary |
 | `Tool` | the tool (`DeleteClass`) |
 | `Prefix*` | every tool whose name starts with `Prefix` (`Delete*`) |
-| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerActivate, HandlerCheckRun, HandlerCreate, HandlerDelete, HandlerDeletionCheck, HandlerGet, HandlerGetPartial, HandlerVersionHistory, HandlerLock (and its `action`: `HandlerLock.lock`, `HandlerLock.unlock`), HandlerUpdate, HandlerUpdatePartial, HandlerValidate), `target_type` (HandlerProfile's `run`: `HandlerProfile.CLASS`, or the pair `HandlerProfile.run.CLASS`), `action` (HandlerAbapGit, HandlerBatch, HandlerDebug, HandlerProfile, HandlerRepository, HandlerSession, HandlerSystem, HandlerVersionHistory); and `HandlerGetData.sql`, the `sql_query` mode |
+| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerActivate, HandlerCreate, HandlerDelete, HandlerDeletionCheck, HandlerGet, HandlerGetPartial, HandlerVersionHistory, HandlerLock (and its `action`: `HandlerLock.lock`, `HandlerLock.unlock`), HandlerUpdate, HandlerUpdatePartial, HandlerValidate), `target_type` (HandlerProfile's `run`: `HandlerProfile.CLASS`, or the pair `HandlerProfile.run.CLASS`), `action` (HandlerAbapGit, HandlerBatch, HandlerDebug, HandlerProfile, HandlerRepository, HandlerSession, HandlerSystem, HandlerTest, HandlerVersionHistory), and on HandlerTest `object_type` too (`HandlerTest.syntax.CLASS` names the pair); and `HandlerGetData.sql`, the `sql_query` mode |
 | `Tool.CODE` | on HandlerActivate and HandlerGet, an ADT type code as the ADT tables write it (`HandlerActivate.CLAS/OC`, `HandlerGet.DDLS/DF`) |
 | `Tool.prefix*` | every value (and, on HandlerActivate and HandlerGet, every code) starting with `prefix` (`HandlerDebug.get_*`; `HandlerActivate.CLAS*` names `CLASS` and `CLAS/OC`) |
 
@@ -530,7 +530,7 @@ No read is, `CheckPackage` and `ValidateServiceBinding` among them, whatever pac
 checked call that names a package (`package_name`; with
 `object_type` `PACKAGE`, the `object_name` of a lock or an unlock; on a package create, the parent
 `super_package`; the `target.name` of a unit run whose `target.kind` is `package`: `RunAbapUnit`,
-compact `HandlerUnitTestRun`; the `name` of each `objects[]` entry an activation reads as a package,
+compact `HandlerTest` `action: unit_run`; the `name` of each `objects[]` entry an activation reads as a package,
 and compact `HandlerActivate`'s `object_name` with `object_type` `PACKAGE` or an `object_adt_type`
 read so; the `object_name` of each transport entry whose type starts with `DEVC`) or a request (`transport_request`,
 `transport_number`, `target_number`) in its arguments runs only when each name matches its own

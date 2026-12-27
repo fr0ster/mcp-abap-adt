@@ -1,7 +1,7 @@
 /**
  * An ABAP Unit run target (`AbapUnitRunTarget` of interfaces-adt) as a tool
  * takes it: the `target` schema property and its boundary mapping, shared by
- * `RunAbapUnit` and compact `HandlerUnitTestRun`.
+ * `RunAbapUnit` and compact `HandlerTest` unit_run.
  *
  * The endpoint answers a type it does not run with an empty result, not a
  * refusal (adt-clients' measurements), so the type is checked here, against

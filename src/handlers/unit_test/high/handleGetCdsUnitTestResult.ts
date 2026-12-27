@@ -99,7 +99,7 @@ async function answeredGetCdsUnitTestResult(
 export async function handleGetCdsUnitTestResultOnce(
   context: HandlerContext,
   args: ResultOnceArgs,
-  tool = 'HandlerCdsUnitTestResult',
+  tool = 'HandlerTest',
 ) {
   return readResultOnce(context, tool, 'read CDS unit test result', args);
 }

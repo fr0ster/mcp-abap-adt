@@ -27,13 +27,13 @@ import {
   handleHandlerProfileRuns,
 } from '../../handlers/handleHandlerProfileRuns';
 import {
+  TOOL_DEFINITION as HandlerTest,
+  handleHandlerTest,
+} from '../../handlers/handleHandlerTest';
+import {
   TOOL_DEFINITION as HandlerTransport,
   handleHandlerTransport,
 } from '../../handlers/handleHandlerTransport';
-import {
-  TOOL_DEFINITION as HandlerUnitTestRun,
-  handleHandlerUnitTestRun,
-} from '../../handlers/handleHandlerUnitTestRun';
 import {
   TOOL_DEFINITION as HandlerUpdate,
   handleHandlerUpdate,
@@ -57,7 +57,7 @@ export const pairings = [
   defineTool(HandlerProfile, handleHandlerProfileRuns),
   defineTool(HandlerUpdate, handleHandlerUpdate),
   defineTool(HandlerTransport, handleHandlerTransport),
-  defineTool(HandlerUnitTestRun, handleHandlerUnitTestRun),
+  defineTool(HandlerTest, handleHandlerTest),
 ];
 
 export const handlerActivateOnprem: Accepts<

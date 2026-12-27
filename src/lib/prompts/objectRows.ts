@@ -150,7 +150,6 @@ import {
 } from '../adtProjections.js';
 import {
   activateToken,
-  checkToken,
   createToken,
   deleteToken,
   readToken,
@@ -162,7 +161,6 @@ import {
 } from '../compact/compactObjectTypes.js';
 import type {
   COMPACT_ACTIVATE_TAKES,
-  COMPACT_CHECK_TAKES,
   COMPACT_CREATE_TAKES,
   COMPACT_DELETE_TAKES,
   COMPACT_READ_TAKES,
@@ -519,6 +517,12 @@ export interface CompactRow<M extends PromptObjectType> {
   readonly content?: { readonly [K in M]: string | undefined };
   /** The member with the arguments it takes, as the tool's description names it. */
   readonly token: (member: M) => string;
+  /**
+   * The action a call of the row names, where the tool's `action` picks the
+   * operation (HandlerTest's syntax): the row is served where the tool
+   * serves the action and its `object_type` takes the member.
+   */
+  readonly action?: string;
 }
 
 /** A compact row whose name and content keys are typed against the tool's takes `T`. */
@@ -531,6 +535,7 @@ function compactRow<T>() {
       readonly [K in M]: (CompactNameKey<T, K> & string) | undefined;
     };
     readonly token: (member: M) => string;
+    readonly action?: string;
   }): CompactRow<M> => row;
 }
 
@@ -558,6 +563,19 @@ function inVocabulary<T extends CompactObjectType>(
 /** The vocabulary, in the order of the compact type names. */
 export const PROMPT_OBJECT_TYPES: readonly PromptObjectType[] =
   COMPACT_OBJECT_TYPES.filter(inVocabulary);
+
+/** What HandlerTest's syntax check takes beside `object_type`: the name, a function module's group. */
+type CheckTakes = {
+  readonly every: readonly 'object_name'[];
+  readonly members: object;
+};
+
+/** A syntax-check member with the arguments it takes. */
+function syntaxToken(member: (typeof COMPACT_CHECK.onprem)[number]): string {
+  return member === 'FUNCTION_MODULE'
+    ? 'FUNCTION_MODULE(object_name*, parent_name as its function group)'
+    : `${member}(object_name*)`;
+}
 
 /** The compact family's rows, per operation. */
 export const COMPACT_ROWS = {
@@ -748,8 +766,9 @@ export const COMPACT_ROWS = {
     },
     token: activateToken,
   }),
-  check: compactRow<typeof COMPACT_CHECK_TAKES>()({
-    tool: 'HandlerCheckRun',
+  check: compactRow<CheckTakes>()({
+    tool: 'HandlerTest',
+    action: 'syntax',
     members: COMPACT_CHECK.onprem,
     name: {
       PACKAGE: 'object_name',
@@ -767,7 +786,7 @@ export const COMPACT_ROWS = {
       BEHAVIOR_DEFINITION: 'object_name',
       METADATA_EXTENSION: 'object_name',
     },
-    token: checkToken,
+    token: syntaxToken,
   }),
 } as const satisfies { readonly [O in ObjectOperation]: object };
 

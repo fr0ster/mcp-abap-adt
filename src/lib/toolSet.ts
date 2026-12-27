@@ -798,8 +798,8 @@ const compactLines = (transport: ServedTransport): readonly string[] => [
 const compactReadOnlyLines = (
   transport: ServedTransport,
 ): readonly string[] => [
-  'the compact reads, one per operation with the object in object_type: HandlerGet, HandlerValidate, HandlerCheckRun, ..., and HandlerSystem, the system-wide reads by action; no create, update, delete, activate, lock or unlock',
-  'the runs: HandlerUnitTestRun, HandlerProfile schedule and run',
+  'the compact reads, one per operation with the object in object_type: HandlerGet, HandlerValidate, HandlerDeletionCheck, ..., HandlerSystem, the system-wide reads by action, and HandlerTest, the checks, ATC and unit tests by action; no create, update, delete, activate, lock or unlock',
+  "the runs: HandlerTest (action 'unit_run'), HandlerProfile schedule and run",
   COMPACT_DEBUG_LINE,
   COMPACT_DEBUG_BATCH_LINE,
   ...leftoverLine(
@@ -863,9 +863,8 @@ function compactReadGroups(
   return [
     new CompactHandlersGroup(
       context,
-      // The data tool, opt-in; what runs code and changes no development
-      // object, in the same group so a tool both halves share is joined
-      // (HandlerProfile's reads, run and schedule).
+      // The data tool, opt-in; the runs beside the reads, so a tool both
+      // halves serve (HandlerTest, HandlerProfile) is joined into one.
       [
         half.readOnly,
         ...(served.dataTools ? [half.data] : []),
@@ -915,6 +914,7 @@ export function compactReadOnlyToolSetOf(half: CompactReadOnlyHalf): ToolSet {
             ),
         }),
     groups: (context, transport, served) => [
+      // The reads, and what runs code and changes no development object.
       ...compactReadGroups(half, context, transport, served),
       new CompactDebugHandlersGroup(context),
     ],
@@ -959,7 +959,11 @@ export function readOnlyToolNames(): ReadonlySet<string> {
     data: () => [],
   };
   return new Set([
-    ...COMPACT_READ_ONLY_TOOL_NAMES,
+    // A tool both halves serve (HandlerTest, its unit-test run beside its
+    // reads) is no read as a whole: its run's arguments are checked.
+    ...COMPACT_READ_ONLY_TOOL_NAMES.filter(
+      (name) => !COMPACT_MODIFY_TOOL_NAMES.includes(name),
+    ),
     // The list alone: a logoff ends a session, so it is no read.
     ...namesIn([new LeftoverSessionListHandlersGroup(context)]),
     ...(['stdio', 'http'] as const).flatMap((transport) => [
@@ -1160,7 +1164,12 @@ function servableNames(
       new ResourceHandlersGroup(context),
     ]),
     ...(compact
-      ? [...COMPACT_READ_ONLY_TOOL_NAMES, ...COMPACT_MODIFY_TOOL_NAMES]
+      ? [
+          ...new Set([
+            ...COMPACT_READ_ONLY_TOOL_NAMES,
+            ...COMPACT_MODIFY_TOOL_NAMES,
+          ]),
+        ]
       : []),
     ...GUIDE_TOOL_NAMES,
     USE_PROFILE,

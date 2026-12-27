@@ -48,6 +48,7 @@ export const LONG_TOOLS: readonly string[] = [
   'HandlerGet',
   'HandlerSystem',
   'HandlerRepository',
+  'HandlerTest',
 ];
 
 const LISTED = new Set(LONG_TOOLS);
@@ -61,8 +62,9 @@ export function isLongTool(name: string): boolean {
  * The modes of a listed tool that are not reads: `HandlerGet` of a
  * `UNIT_TEST` / `CDS_UNIT_TEST` run reads a unit-test run's result by its
  * id, and its parts `activation_status` / `activation_results` read an
- * activation run by its id; `HandlerSystem`'s `atc_run` starts an ATC run
- * and `atc_status` reads one by its id. Such a call is an ordinary one — the instance's
+ * activation run by its id; `HandlerTest`'s reads but its ATC findings and
+ * results — the syntax check, the unit-test run and its reads, `atc_run`
+ * starting an ATC run and `atc_status` reading one by its id. Such a call is an ordinary one — the instance's
  * connection, in the call — and a `background` on it is refused
  * (`BACKGROUND_NOT_FOR_RUN_WORDS`), before anything is sent. A call is in a
  * run mode when any one rule of its tool holds.
@@ -77,7 +79,6 @@ const NOT_A_READ: Readonly<
       equals: ['ACTIVATION_STATUS', 'ACTIVATION_RESULTS', 'DRAFT'],
     },
   ],
-  HandlerSystem: [{ argument: 'action', equals: ['ATC_RUN', 'ATC_STATUS'] }],
   HandlerRepository: [
     {
       argument: 'action',
@@ -87,6 +88,21 @@ const NOT_A_READ: Readonly<
   // `view` is HandlerProfile's long read; `run` is a run tool's action
   // (`isBackgroundCall`), `list` and `schedule` take no background.
   HandlerProfile: [{ argument: 'action', equals: ['LIST', 'RUN', 'SCHEDULE'] }],
+  HandlerTest: [
+    {
+      argument: 'action',
+      equals: [
+        'SYNTAX',
+        'UNIT_RUN',
+        'UNIT_STATUS',
+        'UNIT_RESULT',
+        'CDS_STATUS',
+        'CDS_RESULT',
+        'ATC_RUN',
+        'ATC_STATUS',
+      ],
+    },
+  ],
 };
 
 /** Whether a call of the listed `tool` with `args` is a read (the long path). */

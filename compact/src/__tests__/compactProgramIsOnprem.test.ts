@@ -38,9 +38,6 @@ const KIND_OF: Readonly<Record<string, typeof WRITES | typeof READS>> = {
   HandlerTransport: WRITES,
   // Its schedule writes trace parameters; both halves are checked as one.
   HandlerProfile: WRITES,
-  HandlerCdsUnitTestResult: READS,
-  HandlerCdsUnitTestStatus: READS,
-  HandlerCheckRun: READS,
   HandlerDeletionCheck: READS,
   HandlerFeed: READS,
   HandlerGet: READS,
@@ -51,18 +48,18 @@ const KIND_OF: Readonly<Record<string, typeof WRITES | typeof READS>> = {
   HandlerRepository: READS,
   HandlerSystem: READS,
   HandlerVersionHistory: READS,
-  HandlerUnitTestResult: READS,
-  HandlerUnitTestRun: READS,
-  HandlerUnitTestStatus: READS,
+  // Its checks, ATC and unit-test reads, and the unit-test run of the
+  // modify half beside them.
+  HandlerTest: READS,
   HandlerValidate: READS,
 };
 
 /** The read tools that offer a delivered program on cloud (measured table). */
 const READS_PROGRAM_ON_CLOUD = [
-  'HandlerCheckRun',
   'HandlerDeletionCheck',
   'HandlerGet',
   'HandlerGetPartial',
+  'HandlerTest',
 ] as const;
 
 describe('compact tools and PROGRAM on ABAP cloud', () => {
@@ -97,8 +94,8 @@ describe('compact tools and PROGRAM on ABAP cloud', () => {
     /\bPROGRAM\b/.test(stated.description);
 
   it('classifies every compact tool, and no other', () => {
+    // A tool both halves serve (HandlerTest) is one tool.
     assert.deepStrictEqual(
-      // A group of two halves (HandlerProfile) is one tool.
       [...new Set(entries.map((entry) => entry.toolDefinition.name))].sort(),
       Object.keys(KIND_OF).sort(),
     );

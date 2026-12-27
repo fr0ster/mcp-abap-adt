@@ -1,6 +1,6 @@
 /**
- * A unit-test run's result, read once (compact `HandlerUnitTestResult`,
- * `HandlerCdsUnitTestResult`, and `HandlerGet` of a `UNIT_TEST` /
+ * A unit-test run's result, read once (compact `HandlerTest` unit_result,
+ * cds_result, and `HandlerGet` of a `UNIT_TEST` /
  * `CDS_UNIT_TEST` run; spec §4.6).
  *
  * One request: `GET /sap/bc/adt/abapunit/results/{run_id}`, answered as SAP

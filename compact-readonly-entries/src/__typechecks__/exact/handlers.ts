@@ -7,18 +7,6 @@
 import { defineTool, type HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import type * as z from 'zod';
 import {
-  TOOL_DEFINITION as HandlerCdsUnitTestResult,
-  handleHandlerCdsUnitTestResult,
-} from '../../handlers/handleHandlerCdsUnitTestResult';
-import {
-  TOOL_DEFINITION as HandlerCdsUnitTestStatus,
-  handleHandlerCdsUnitTestStatus,
-} from '../../handlers/handleHandlerCdsUnitTestStatus';
-import {
-  TOOL_DEFINITION as HandlerCheckRun,
-  handleHandlerCheckRun,
-} from '../../handlers/handleHandlerCheckRun';
-import {
   TOOL_DEFINITION as HandlerDeletionCheck,
   handleHandlerDeletionCheck,
 } from '../../handlers/handleHandlerDeletionCheck';
@@ -51,13 +39,9 @@ import {
   handleHandlerSystem,
 } from '../../handlers/handleHandlerSystem';
 import {
-  TOOL_DEFINITION as HandlerUnitTestResult,
-  handleHandlerUnitTestResult,
-} from '../../handlers/handleHandlerUnitTestResult';
-import {
-  TOOL_DEFINITION as HandlerUnitTestStatus,
-  handleHandlerUnitTestStatus,
-} from '../../handlers/handleHandlerUnitTestStatus';
+  TOOL_DEFINITION as HandlerTest,
+  handleHandlerTest,
+} from '../../handlers/handleHandlerTest';
 import {
   TOOL_DEFINITION as HandlerValidate,
   handleHandlerValidate,
@@ -74,14 +58,12 @@ type Accepts<S extends z.ZodType, H> = [z.output<S>] extends [ArgsOf<H>]
   : false;
 
 export const pairings = [
-  defineTool(HandlerCheckRun, handleHandlerCheckRun),
+  defineTool(HandlerTest, handleHandlerTest),
   defineTool(HandlerDeletionCheck, handleHandlerDeletionCheck),
   defineTool(HandlerGetData, handleHandlerGetData),
   defineTool(HandlerValidate, handleHandlerValidate),
   defineTool(HandlerSystem, handleHandlerSystem),
   defineTool(HandlerGet, handleHandlerGet),
-  defineTool(HandlerCdsUnitTestResult, handleHandlerCdsUnitTestResult),
-  defineTool(HandlerCdsUnitTestStatus, handleHandlerCdsUnitTestStatus),
   defineTool(HandlerFeed, handleHandlerFeed),
   defineTool(HandlerProfile, handleHandlerProfileReads),
   defineTool(
@@ -92,18 +74,16 @@ export const pairings = [
     HandlerServiceBindingValidate,
     handleHandlerServiceBindingValidate,
   ),
-  defineTool(HandlerUnitTestResult, handleHandlerUnitTestResult),
-  defineTool(HandlerUnitTestStatus, handleHandlerUnitTestStatus),
 ];
 
-export const handlerCheckRunOnprem: Accepts<
-  (typeof HandlerCheckRun.variants)['onprem']['inputSchema'],
-  typeof handleHandlerCheckRun
+export const handlerTestOnprem: Accepts<
+  (typeof HandlerTest.variants)['onprem']['inputSchema'],
+  typeof handleHandlerTest
 > = true;
 
-export const handlerCheckRunCloud: Accepts<
-  (typeof HandlerCheckRun.variants)['cloud']['inputSchema'],
-  typeof handleHandlerCheckRun
+export const handlerTestCloud: Accepts<
+  (typeof HandlerTest.variants)['cloud']['inputSchema'],
+  typeof handleHandlerTest
 > = true;
 
 export const handlerDeletionCheckOnprem: Accepts<

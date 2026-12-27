@@ -605,14 +605,14 @@ const COMPACT: BatchEntryCase[] = [
       enable_all_types: false,
     },
   },
-  { tool: 'HandlerSystem', args: { action: 'atc_status', run_id: 'RUN_A' } },
+  { tool: 'HandlerTest', args: { action: 'atc_status', run_id: 'RUN_A' } },
   {
-    tool: 'HandlerSystem',
+    tool: 'HandlerTest',
     args: { action: 'atc_findings', worklist_id: 'WORKLIST_A' },
   },
-  { tool: 'HandlerSystem', args: { action: 'atc_results', created_by: '*' } },
+  { tool: 'HandlerTest', args: { action: 'atc_results', created_by: '*' } },
   {
-    tool: 'HandlerSystem',
+    tool: 'HandlerTest',
     args: { action: 'atc_result', display_id: 'RESULT_A' },
   },
   {
@@ -653,11 +653,11 @@ const COMPACT: BatchEntryCase[] = [
     body: '<?xml version="1.0" encoding="utf-8"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"/>',
   },
   { tool: 'HandlerServiceBindingListTypes', args: {} },
-  { tool: 'HandlerUnitTestStatus', args: { run_id: 'RUN_A' } },
-  { tool: 'HandlerCdsUnitTestStatus', args: { run_id: 'RUN_A' } },
-  ...['HandlerUnitTestResult', 'HandlerCdsUnitTestResult'].map((tool) => ({
-    tool,
-    args: { run_id: 'RUN_A' },
+  { tool: 'HandlerTest', args: { action: 'unit_status', run_id: 'RUN_A' } },
+  { tool: 'HandlerTest', args: { action: 'cds_status', run_id: 'RUN_A' } },
+  ...['unit_result', 'cds_result'].map((action) => ({
+    tool: 'HandlerTest',
+    args: { action, run_id: 'RUN_A' },
     body: UNIT_RESULT,
   })),
   ...['UNIT_TEST', 'CDS_UNIT_TEST'].map((object_type) => ({
@@ -984,14 +984,15 @@ const WRITES: BatchEntryCase[] = [
   // A function module's check reads its metadata first (#2): not recorded.
   ...COMPACT_TYPES.filter((type) => type !== 'FUNCTION_MODULE').map(
     (object_type) => ({
-      tool: 'HandlerCheckRun',
-      args: { object_type, object_name: nameOf(object_type) },
+      tool: 'HandlerTest',
+      args: { action: 'syntax', object_type, object_name: nameOf(object_type) },
       body: CHECKED,
     }),
   ),
   {
-    tool: 'HandlerCheckRun',
+    tool: 'HandlerTest',
     args: {
+      action: 'syntax',
       object_type: 'CLASS',
       object_name: 'CLAS_A',
       version: 'inactive',
@@ -1258,8 +1259,9 @@ const WRITES: BatchEntryCase[] = [
     },
   },
   {
-    tool: 'HandlerUnitTestRun',
+    tool: 'HandlerTest',
     args: {
+      action: 'unit_run',
       tests: [
         { container_class: 'CLAS_A', test_class: 'LTCL_A' },
         { container_class: 'CLAS_B', test_class: 'LTCL_B' },
@@ -1269,8 +1271,9 @@ const WRITES: BatchEntryCase[] = [
     body: UNIT_RESULT,
   },
   ...[undefined, 'async'].map((runner) => ({
-    tool: 'HandlerUnitTestRun',
+    tool: 'HandlerTest',
     args: {
+      action: 'unit_run',
       tests: [
         { container_class: 'CLAS_A', test_class: 'LTCL_A' },
         { container_class: 'CLAS_B', test_class: 'LTCL_B' },
@@ -1279,15 +1282,17 @@ const WRITES: BatchEntryCase[] = [
     },
   })),
   ...[undefined, 'async'].map((runner) => ({
-    tool: 'HandlerUnitTestRun',
+    tool: 'HandlerTest',
     args: {
+      action: 'unit_run',
       target: { kind: 'object', name: 'PROG_A', type: 'PROG/P' },
       ...(runner === undefined ? {} : { runner }),
     },
   })),
   {
-    tool: 'HandlerUnitTestRun',
+    tool: 'HandlerTest',
     args: {
+      action: 'unit_run',
       target: { kind: 'package', name: 'PKG_A', include_subpackages: true },
     },
   },

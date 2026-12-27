@@ -58,6 +58,10 @@ const listed = (): Listed[] =>
  * without `background`: it keeps no background runs.)
  */
 function groupDefinitions(): ToolDefinition[] {
+  const reads = new CompactReadOnlyHandlersGroup(noConnectionContext())
+    .getHandlers()
+    .map((e) => e.toolDefinition);
+  const readNames = new Set(reads.map((d) => d.name));
   return [
     new ReadOnlyHandlersGroup(noConnectionContext()),
     new HighLevelHandlersGroup(noConnectionContext()),
@@ -70,15 +74,16 @@ function groupDefinitions(): ToolDefinition[] {
   ]
     .flatMap((group) => group.getHandlers().map((e) => e.toolDefinition))
     .concat(
-      new CompactReadOnlyHandlersGroup(noConnectionContext())
-        .getHandlers()
-        .map((e) => e.toolDefinition),
+      reads,
       new CompactDataHandlersGroup(noConnectionContext())
         .getHandlers()
         .map((e) => e.toolDefinition),
+      // A tool with a half on each side (HandlerTest) is served joined, as
+      // its read half lists it: the modify half alone is never listed.
       new CompactModifyHandlersGroup(noConnectionContext())
         .getHandlers()
-        .map((e) => e.toolDefinition),
+        .map((e) => e.toolDefinition)
+        .filter((d) => !readNames.has(d.name)),
       compactDebugEntries().map((e) => e.toolDefinition),
     );
 }
@@ -159,8 +164,6 @@ describe('the approved list of long tools', () => {
       'RunFunctionModuleUnitTest',
       'RunATC',
       'GetUnitTestResult',
-      'HandlerUnitTestResult',
-      'HandlerCdsUnitTestResult',
       'RuntimeRunClass',
       'RuntimeRunProgram',
       // HandlerProfile is listed for its view; its run is NOT_A_READ.

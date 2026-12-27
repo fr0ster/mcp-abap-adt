@@ -586,8 +586,12 @@ describe('a plain registration calls each entry with the call’s context', () =
   for (const [_label, name, args] of [
     [
       'a compact tool',
-      'HandlerCheckRun',
-      { object_type: 'CLASS', object_name: 'ZCL_PLACEHOLDER' },
+      'HandlerTest',
+      {
+        action: 'syntax',
+        object_type: 'CLASS',
+        object_name: 'ZCL_PLACEHOLDER',
+      },
     ],
     ['a readonly tool', 'GetProgram', { program_name: 'ZPLACEHOLDER' }],
     ['a background-run tool', 'ListBackgroundRuns', {}],

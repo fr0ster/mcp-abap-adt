@@ -19,7 +19,6 @@ import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import {
   COMPACT_ACTIVATE,
-  COMPACT_CHECK,
   COMPACT_CREATE,
   COMPACT_DELETE,
   COMPACT_DELETION_CHECK,
@@ -37,7 +36,6 @@ import {
 } from '../../../lib/compact/compactDescriptions';
 import {
   COMPACT_ACTIVATE_TAKES,
-  COMPACT_CHECK_TAKES,
   COMPACT_CREATE_TAKES,
   COMPACT_DELETE_TAKES,
   COMPACT_DELETION_CHECK_TAKES,
@@ -67,7 +65,6 @@ const TOOLS: Readonly<
   HandlerDelete: { takes: COMPACT_DELETE_TAKES, members: COMPACT_DELETE },
   HandlerLock: { takes: COMPACT_LOCK_TAKES, members: COMPACT_LOCK },
   HandlerValidate: { takes: COMPACT_VALIDATE_TAKES, members: COMPACT_VALIDATE },
-  HandlerCheckRun: { takes: COMPACT_CHECK_TAKES, members: COMPACT_CHECK },
   HandlerDeletionCheck: {
     takes: COMPACT_DELETION_CHECK_TAKES,
     members: COMPACT_DELETION_CHECK,

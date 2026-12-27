@@ -164,7 +164,7 @@ describe('the worked examples', () => {
       ),
       [
         'Check the CLASS "SOME_CLASS".',
-        '1. Call HandlerCheckRun with object_type: "CLASS", object_name: "SOME_CLASS".',
+        '1. Call HandlerTest with action: "syntax", object_type: "CLASS", object_name: "SOME_CLASS".',
         'CLASS takes CLASS(object_name*); * marks a required argument.',
       ].join('\n'),
     );

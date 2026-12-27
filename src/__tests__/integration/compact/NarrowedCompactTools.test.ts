@@ -158,7 +158,7 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
       'HandlerDelete.DOMAIN',
       'HandlerDeletionCheck.DOMAIN',
       'HandlerValidate.DOMAIN',
-      'HandlerCheckRun.DOMAIN',
+      'HandlerTest.syntax.DOMAIN',
       'HandlerLock.INTERFACE',
       // Both actions of HandlerLock: the lock and the unlock of INTERFACE
       // (24.0.0: a HandlerUnlock.<TYPE> entry stops the start).
@@ -183,7 +183,8 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
           object_type: 'DOMAIN',
           object_name: 'ZMNC_DENIED',
         });
-        await refusedAtParse('HandlerCheckRun', {
+        await refusedAtParse('HandlerTest', {
+          action: 'syntax',
           object_type: 'DOMAIN',
           object_name: 'ZMNC_DENIED',
         });
@@ -267,8 +268,9 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
             succeeded('HandlerUnlock CLASS', unlocked);
           }
           succeeded(
-            'HandlerCheckRun CLASS',
-            await livePrepare('HandlerCheckRun', {
+            'HandlerTest syntax CLASS',
+            await livePrepare('HandlerTest', {
+              action: 'syntax',
               object_type: 'CLASS',
               object_name: written,
             }),

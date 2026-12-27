@@ -23,6 +23,7 @@ import {
   ACTIVATION_CODES,
   activationCallOf,
   argMember,
+  hintOfActions,
   isArgList,
 } from '@mcp-abap-adt/lib/compact-shared';
 import {
@@ -131,6 +132,21 @@ function membersOf(view: ProviderView, tool: string): readonly string[] {
   );
 }
 
+/**
+ * Whether `member` of a tool split by its action reads alone, by the
+ * action's facts (`hintOfActions`), where the tool as a whole is no read:
+ * `HandlerTest`'s checks and reads beside its unit-test run.
+ */
+function readsAlone(
+  tool: string,
+  split: ReturnType<typeof splitOf>,
+  member: string,
+): boolean {
+  if (split?.field !== 'action') return false;
+  const action = member.slice(tool.length + 1);
+  return hintOfActions(tool, [[action]]) === true;
+}
+
 /** A launch before its members are read. */
 export type LaunchView = Omit<Launch, 'members'>;
 
@@ -146,13 +162,15 @@ export function familyOf(
   const launches = views.map(({ view, set, transport, systemType }): Launch => {
     const served = new Set<string>();
     for (const [tool, listed] of view.modelTools) {
+      const split = splitOf(view, tool);
       for (const member of membersOf(view, tool)) {
         served.add(member);
         if (set === 'ro') underRo.add(member);
-        else if (isReadTool(listed)) reads.add(member);
+        else if (isReadTool(listed) || readsAlone(tool, split, member)) {
+          reads.add(member);
+        }
       }
       if (set === 'ro') continue;
-      const split = splitOf(view, tool);
       const known = tools.get(tool)?.values ?? [];
       tools.set(
         tool,

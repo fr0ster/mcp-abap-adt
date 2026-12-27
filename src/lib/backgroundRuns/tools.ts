@@ -125,6 +125,7 @@ const COMPACT_LONG_READS: ReadonlySet<string> = new Set([
   'HandlerGet',
   'HandlerSystem',
   'HandlerRepository',
+  'HandlerTest',
 ]);
 
 /**

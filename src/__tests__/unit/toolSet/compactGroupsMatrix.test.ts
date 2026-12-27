@@ -456,13 +456,11 @@ const SERVED_UNDER_RO: Partial<
   ),
 };
 
-/** Today's tools of the run halves, served whole under `ro` until HandlerTest replaces them. */
-const RO_RUN_TOOLS = ['HandlerUnitTestRun'] as const;
 
 /** Whether `action` (absent: the tool whole) of `tool` may be served under `ro` although it changes something. */
 function servedUnderRo(tool: string, action?: string): boolean {
   const group = compactGroupOf(tool);
-  if (group === undefined) return RO_RUN_TOOLS.some((each) => each === tool);
+  if (group === undefined) return false;
   return action !== undefined && SERVED_UNDER_RO[group]?.[action] !== undefined;
 }
 

@@ -17,9 +17,9 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
-  TOOL_DEFINITION as HandlerUnitTestRun,
-  handleHandlerUnitTestRun,
-} from '../../../compact-modify/src/handlers/handleHandlerUnitTestRun';
+  TOOL_DEFINITION as HandlerTestRun,
+  handleHandlerTest,
+} from '../../../compact-modify/src/handlers/handleHandlerTest';
 import { handleCreateFunctionGroupUnitTest } from '../../handlers/unit_test/high/handleCreateFunctionGroupUnitTest';
 import { handleCreateProgramUnitTest } from '../../handlers/unit_test/high/handleCreateProgramUnitTest';
 import { handleCreateUnitTest } from '../../handlers/unit_test/high/handleCreateUnitTest';
@@ -510,7 +510,7 @@ describe('Run* tools: scope reaches the run, with either runner', () => {
   }
 });
 
-describe('HandlerUnitTestRun: the runner the caller names, async by default', () => {
+describe('HandlerTest unit_run: the runner the caller names, async by default', () => {
   const tests = [
     { container_class: 'zcl_a', test_class: 'ltc_a' },
     { container_class: 'zcl_a', test_class: 'ltc_b' },
@@ -526,9 +526,9 @@ describe('HandlerUnitTestRun: the runner the caller names, async by default', ()
       async () => {
         const connection = recordingConnection([STARTED]);
 
-        const result: any = await handleHandlerUnitTestRun(
+        const result: any = await handleHandlerTest(
           ctx(connection) as any,
-          { tests, title: 'T', ...extra } as any,
+          { action: 'unit_run', tests, title: 'T', ...extra } as any,
         );
 
         assert.equal(result.isError, false);
@@ -544,7 +544,8 @@ describe('HandlerUnitTestRun: the runner the caller names, async by default', ()
   it('runner sync: one POST /abapunit/testruns, each container once, the finished result', async () => {
     const connection = recordingConnection([FAILING_RESULT]);
 
-    const result: any = await handleHandlerUnitTestRun(ctx(connection) as any, {
+    const result: any = await handleHandlerTest(ctx(connection) as any, {
+      action: 'unit_run',
       tests,
       runner: 'sync',
       risk_level: { dangerous: true },
@@ -571,9 +572,9 @@ describe('HandlerUnitTestRun: the runner the caller names, async by default', ()
     const connection = recordingConnection();
 
     const refused = assertRejects(
-      defineTool(HandlerUnitTestRun, handleHandlerUnitTestRun).call(
+      defineTool(HandlerTestRun, handleHandlerTest).call(
         ctx(connection) as any,
-        { tests, runner: 'later' },
+        { action: 'unit_run', tests, runner: 'later' },
       ),
       'runner',
     );

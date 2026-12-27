@@ -8,7 +8,7 @@
  * listed schema (`placeholderFor`). The call then parses with the listed
  * schema, rules included.
  *
- * Beside the parse: a long tool's step passes `background: false` exactly when
+ * Beside the parse: a long read's step passes `background: false` exactly when
  * its listed schema has `background`; a step sending transport entries carries
  * the fixture's fields under their sent names; and each binary serves the
  * counts of spec §6 per prompt and kind (no kind: the `onprem` counts).
@@ -26,7 +26,7 @@ import type {
   SapEnvironment,
 } from '../../../lib/handlers/interfaces';
 import type { JsonValue } from '../../../lib/json';
-import { LONG_TOOLS } from '../../../lib/longTools';
+import { isLongRead, LONG_TOOLS } from '../../../lib/longTools';
 import type {
   AbapPrompt,
   PromptName,
@@ -411,7 +411,8 @@ function problemsOf(
         );
       }
     }
-    if (LONG_TOOLS.includes(step.tool)) {
+    // A long tool's run mode (HandlerTest's unit_run) takes no background.
+    if (LONG_TOOLS.includes(step.tool) && isLongRead(step.tool, args)) {
       const listedBackground = Object.hasOwn(
         tool.inputSchema.shape,
         'background',

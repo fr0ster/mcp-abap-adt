@@ -69,7 +69,7 @@ export function runnerWaitOf(
   return waitOf(args);
 }
 
-/** The `scope` argument, as compact `HandlerUnitTestRun` takes it. */
+/** The `scope` argument, as compact `HandlerTest` unit_run takes it. */
 export interface UnitTestScopeArgs {
   own_tests?: boolean | undefined;
   foreign_tests?: boolean | undefined;

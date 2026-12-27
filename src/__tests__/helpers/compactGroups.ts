@@ -37,6 +37,10 @@ import {
   SESSION_CONTRACT,
 } from '../../lib/compact/session/handleHandlerSession';
 import {
+  isTestAction,
+  TEST_CONTRACTS,
+} from '../../lib/compact/test/definitions';
+import {
   handlerTransportDefinition,
   isTransportAction,
   TRANSPORT_CONTRACT,
@@ -126,6 +130,19 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
       contract: SESSION_CONTRACT,
       schemaOf: (open) =>
         handlerSessionDefinition(open.filter(isSessionAction)).inputSchema,
+    },
+  ],
+  [
+    'HandlerTest',
+    {
+      contract: TEST_CONTRACTS.both,
+      // The union's schema: every type some kind's ATC run takes.
+      schemaOf: (open) =>
+        contractSchema(TEST_CONTRACTS.both, open.filter(isTestAction)),
+      kinds: {
+        onprem: TEST_CONTRACTS.onprem,
+        cloud: TEST_CONTRACTS.cloud,
+      },
     },
   ],
   [

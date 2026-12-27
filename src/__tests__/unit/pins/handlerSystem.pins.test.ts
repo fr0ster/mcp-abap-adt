@@ -12,8 +12,8 @@
  *   enveloped): `search_object` the quick search, `where_used` the usage
  *   references of a domain (no code-line read: no in_object), `package_tree` the package's metadata and root
  *   node structure in one envelope, `transports` one GET of the listing
- *   by user, `atc_findings` the worklist,
- *   `atc_results` the result list, `atc_result` one result.
+ *   by user; and `HandlerTest`'s ATC reads beside them, `atc_findings` the
+ *   worklist, `atc_results` the result list, `atc_result` one result.
  *
  * `background` is not among the rows: the entry drops it (the server
  * decides it at the dispatch, `src/__tests__/unit/handlerSystem/longTool.test.ts`),
@@ -200,7 +200,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerTest',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -221,7 +221,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerTest',
       variant: 'onprem',
       stand: 'recording',
       args: { action: 'atc_results', created_by: '*' },
@@ -236,7 +236,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerTest',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -378,7 +378,7 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerTest',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -399,7 +399,7 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerTest',
       variant: 'cloud',
       stand: 'recording',
       args: { action: 'atc_results', created_by: '*' },
@@ -414,7 +414,7 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerTest',
       variant: 'cloud',
       stand: 'recording',
       args: {

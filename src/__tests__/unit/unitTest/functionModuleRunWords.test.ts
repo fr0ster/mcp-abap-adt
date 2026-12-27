@@ -7,7 +7,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { TOOL_DEFINITION as HandlerUnitTestRun } from '../../../../compact-modify/src/handlers/handleHandlerUnitTestRun';
 import { TOOL_DEFINITION as RunAbapUnit } from '../../../handlers/unit_test/high/handleRunAbapUnit';
 import { TOOL_DEFINITION as RunFunctionModuleUnitTest } from '../../../handlers/unit_test/high/handleRunFunctionModuleUnitTest';
 import { RUN_TARGET_FIELD } from '../../../handlers/unit_test/shared/runTarget';
@@ -29,9 +28,9 @@ describe('a function module run covers its function group', () => {
     );
   });
 
-  // HandlerUnitTestRun states its function; its run target's type says what
+  // HandlerTest's unit_run states its function; its run target's type says what
   // a FUNC run covers.
-  it('a run target of type FUNC says so (RunAbapUnit, HandlerUnitTestRun)', () => {
+  it('a run target of type FUNC says so (RunAbapUnit, HandlerTest unit_run)', () => {
     const type = RUN_TARGET_FIELD.shape.type.description ?? '';
     assert.ok(type.includes(`FUNC runs ${GROUP_WORDS}.`), type);
   });

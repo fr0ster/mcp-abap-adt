@@ -1,10 +1,9 @@
 /**
  * The compact ABAP Unit tools, pinned on each variant on
- * `recordingConnection` with real adt-clients code: HandlerUnitTestRun
+ * `recordingConnection` with real adt-clients code: HandlerTest's unit_run
  * starts a run of a class (its one start, answered with the run's location),
- * HandlerUnitTestStatus and HandlerCdsUnitTestStatus read a run's status
- * without long polling, and HandlerCdsUnitTestResult reads a finished run's
- * result. SAP's answers are the run documents the corpus captured.
+ * its unit_status and cds_status read a run's status without long polling,
+ * and its cds_result reads a finished run's result. SAP's answers are the run documents the corpus captured.
  */
 import { describe } from 'node:test';
 import { corpusBody } from '../../helpers/adtCorpus';
@@ -29,10 +28,13 @@ const RESULT = {
 describe('onprem', () => {
   pinCases([
     {
-      tool: 'HandlerUnitTestRun',
+      tool: 'HandlerTest',
       variant: 'onprem',
       stand: 'recording',
-      args: { target: { kind: 'object', name: 'ZCL_X', type: 'CLAS/OC' } },
+      args: {
+        action: 'unit_run',
+        target: { kind: 'object', name: 'ZCL_X', type: 'CLAS/OC' },
+      },
       answers: [STARTED],
       expected: [
         {
@@ -46,10 +48,11 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerUnitTestStatus',
+      tool: 'HandlerTest',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'unit_status',
         run_id: 'FA53C505DD7B1FD1ABB8599833A05D44',
         with_long_polling: false,
       },
@@ -66,10 +69,11 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerCdsUnitTestStatus',
+      tool: 'HandlerTest',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'cds_status',
         run_id: 'FA53C505DD7B1FD1ABB8599833A05D44',
         with_long_polling: false,
       },
@@ -86,10 +90,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerCdsUnitTestResult',
+      tool: 'HandlerTest',
       variant: 'onprem',
       stand: 'recording',
-      args: { run_id: 'FA53C505DD7B1FD1ABB8599833A05D44' },
+      args: {
+        action: 'cds_result',
+        run_id: 'FA53C505DD7B1FD1ABB8599833A05D44',
+      },
       answers: [RESULT],
       expected: [
         {
@@ -108,10 +115,13 @@ describe('onprem', () => {
 describe('cloud', () => {
   pinCases([
     {
-      tool: 'HandlerUnitTestRun',
+      tool: 'HandlerTest',
       variant: 'cloud',
       stand: 'recording',
-      args: { target: { kind: 'object', name: 'ZCL_X', type: 'CLAS/OC' } },
+      args: {
+        action: 'unit_run',
+        target: { kind: 'object', name: 'ZCL_X', type: 'CLAS/OC' },
+      },
       answers: [STARTED],
       expected: [
         {
@@ -125,10 +135,11 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerUnitTestStatus',
+      tool: 'HandlerTest',
       variant: 'cloud',
       stand: 'recording',
       args: {
+        action: 'unit_status',
         run_id: 'FA53C505DD7B1FD1ABB8599833A05D44',
         with_long_polling: false,
       },
@@ -145,10 +156,11 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerCdsUnitTestStatus',
+      tool: 'HandlerTest',
       variant: 'cloud',
       stand: 'recording',
       args: {
+        action: 'cds_status',
         run_id: 'FA53C505DD7B1FD1ABB8599833A05D44',
         with_long_polling: false,
       },
@@ -165,10 +177,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerCdsUnitTestResult',
+      tool: 'HandlerTest',
       variant: 'cloud',
       stand: 'recording',
-      args: { run_id: 'FA53C505DD7B1FD1ABB8599833A05D44' },
+      args: {
+        action: 'cds_result',
+        run_id: 'FA53C505DD7B1FD1ABB8599833A05D44',
+      },
       answers: [RESULT],
       expected: [
         {

@@ -65,6 +65,7 @@ export { DETAIL_SHAPE } from '../strategies/detail.js';
 export { LOCK_WENT_WITH_SESSION_WORDS } from '../strategies/withLock.js';
 export { argMember, isArgList, isArgObject } from '../toolArgValue.js';
 export { byVariant } from '../variantDefinition.js';
+export { hintOfActions } from './actionFacts.js';
 export { type ActivationCall, activationCallOf } from './activationCall.js';
 export { handlerBatchDefinition } from './batch/handleHandlerBatch.js';
 export * from './compactDescriptions.js';
@@ -90,10 +91,6 @@ export {
   compactActivateSchemaFor,
   compactActivateSchemaWithNamesFor,
   compactActivateSchemaWithoutNamesFor,
-  compactCdsUnitTestResultSchema,
-  compactCdsUnitTestStatusSchema,
-  compactCheckRunSchema,
-  compactCheckRunSchemaFor,
   compactCreateSchema,
   compactCreateSchemaFor,
   compactDeleteSchema,
@@ -113,9 +110,7 @@ export {
   compactServiceBindingValidateSchema,
   compactSystemSchemaFor,
   compactTransportSchema,
-  compactUnitTestResultSchema,
   compactUnitTestRunSchema,
-  compactUnitTestStatusSchema,
   compactUpdateSchema,
   compactUpdateSchemaFor,
   compactValidateSchema,
@@ -215,4 +210,20 @@ export {
   LEGACY_SUB_RESOURCE_WORDS,
   subResourceRefusal,
 } from './subResources.js';
+export {
+  type AtcItemArg,
+  atcRunObjects,
+  HANDLER_TEST,
+  type HandlerTestArgs,
+  handlerTestDefinitionFor,
+  handlerTestToolDefinition,
+  SOURCE_CODE_TYPES,
+  syntaxTypesOn,
+  TEST_ACTIONS,
+  TEST_CONTRACTS,
+  TEST_READS,
+  TEST_RUNS,
+  type TestAction,
+  type UnitRunArgs,
+} from './test/definitions.js';
 export type { HandlerTransportArgs } from './transportGroup.js';

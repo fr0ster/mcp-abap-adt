@@ -462,3 +462,21 @@ Task count: 27 (T0–T26).
 - Tests: the moved actions' tests rewired; a test that HandlerRead, HandlerTest list as read-only and HandlerRun does not; ro serves HandlerRun.
 - Live: one profiled run of a harmless program, then the trace listed and read through HandlerRead.
 - Commit: `feat(compact)!: HandlerRun holds every run; traces read through HandlerRead`.
+
+### T11c: HandlerScript and HandlerResource (owner 2026-12-27, "Най 15")
+- Last, after every other group works; written afresh against the final groups (the T11b WIP patch is a map of
+  call sites only).
+- HandlerResource: `read`, `write`, `list`, `discard` from ReadResource, WriteResource, ListResources,
+  DiscardResource; WriteScript removed (a script is `write` with kind script). readOnlyHint from the served
+  actions (§12.5): `read`/`list` are reads, `write`/`discard` are not.
+- HandlerScript: `run` (a list), `get`, `list`, `stop`, `find` (FindScript), `run_get`, `run_list`,
+  `run_discard`.
+- Guides only through HandlerHelp.read_guide: HandlerResource `read` serves no guide address.
+- Library scripts: `@calls <tool> [<action> [<TYPE>]]` on the final 15 names; the "read it with …" texts follow.
+- HandlerExporter lists the compact names under compact.
+- Tests: the old six names stop the start through the generic check; profileParity; the matrix; tiny's
+  narrowed set.
+- Live: run one library script read-only (a list of one), then HandlerResource list and read of what it wrote;
+  HandlerScript find by name.
+- Commits: `feat(compact)!: HandlerResource holds every MCP resource` and
+  `feat(compact)!: HandlerScript joins scripts, runs and background runs`.

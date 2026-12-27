@@ -17,6 +17,10 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, it } from 'node:test';
+import {
+  isSessionAction,
+  sessionReadOnly,
+} from '../../../lib/compact/session/handleHandlerSession';
 import type { ToolSetKind } from '../../../lib/config/binaries';
 import { repositoryRoot } from '../../helpers/repoRoot';
 import {
@@ -166,8 +170,36 @@ function readOnlyByName(name: string): boolean {
  */
 const READS_ALONE_UNDER_RO: ReadonlySet<string> = new Set(['HandlerAbapGit']);
 
+/** The values of `tool`'s `action` enum as `tools/list` publishes it; none where it has no such enum. */
+function servedActions(tool: ServedTool): string[] {
+  const schema = tool.inputSchema;
+  if (typeof schema !== 'object' || schema === null) return [];
+  const properties: unknown = Reflect.get(schema, 'properties');
+  if (typeof properties !== 'object' || properties === null) return [];
+  const action: unknown = Reflect.get(properties, 'action');
+  if (typeof action !== 'object' || action === null) return [];
+  const values: unknown = Reflect.get(action, 'enum');
+  return Array.isArray(values)
+    ? values.filter((value): value is string => typeof value === 'string')
+    : [];
+}
+
+/**
+ * Compact's `HandlerSession` is marked by the actions it serves: stdio's
+ * `leftover_logoff` ends a SAP session, which frees its locks, so a
+ * definition serving it is unmarked; the long session's is marked.
+ */
+const sessionMarked = (tool: ServedTool): boolean =>
+  sessionReadOnly(servedActions(tool).filter(isSessionAction));
+
+/** Whether `tool` logs a SAP session off: compact's `HandlerSession` serving `leftover_logoff`. */
+const logsSessionsOff = (tool: ServedTool): boolean =>
+  tool.name === 'HandlerSession' &&
+  servedActions(tool).includes('leftover_logoff');
+
 /** Whether `tool`, served in `kind`, changes nothing in the system, and so must carry `[read-only]` (beside its `[runtime]`, `[debug]` or `[session]` marker). */
 function mustBeMarkedReadOnly(tool: ServedTool, kind: ToolSetKind): boolean {
+  if (tool.name === 'HandlerSession') return sessionMarked(tool);
   return (
     readOnlyByName(tool.name) ||
     (kind.endsWith('-ro') && READS_ALONE_UNDER_RO.has(tool.name))
@@ -522,6 +554,7 @@ describe('a ro set serves the reads, and what debugs or runs code', () => {
         .filter(
           (tool) =>
             !debugsOrRuns(tool.name) &&
+            !logsSessionsOff(tool) &&
             (!mustBeMarkedReadOnly(tool, kind) ||
               !tool.description.startsWith('[read-only]')),
         )

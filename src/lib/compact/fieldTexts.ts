@@ -931,10 +931,6 @@ export const FIELD_TEXTS = {
     parent_name_lead: 'For',
     object_adt_type:
       'ADT type code of the object whose repository tree is read.',
-    package_names:
-      "Several package names, read together: at detail terse each package's rows under its '# asked' line, else one entry per package, in the order given.",
-    include_descriptions:
-      "Include each member's description. The walk's levels are then read as single requests, several at a time, rather than in ADT batch envelopes.",
     objects: 'Enhancement hosts, read instead of one object.',
     include_nested:
       'Also read nested program or function group includes. Those of function modules are left out: read each by the name of its include: L, the name of the group, U and the number of the module.',

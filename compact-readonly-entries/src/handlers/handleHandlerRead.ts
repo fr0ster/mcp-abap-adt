@@ -93,8 +93,6 @@ const SCOPED_FIELDS: readonly (keyof ReadGiven)[] = [
   'include',
   'version',
   'object_adt_type',
-  'package_names',
-  'include_descriptions',
   'objects',
   'include_nested',
   'max_includes',

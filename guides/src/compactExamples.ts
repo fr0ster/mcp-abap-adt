@@ -35,8 +35,6 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     { object_type: 'INTERFACE', object_name: 'ZIF_DEMO' },
     { object_type: 'DDL', object_name: 'ZI_DEMO' },
     { object_type: 'TABLE', object_name: 'ZDEMO_TAB' },
-    // A package has no source: its contents are read.
-    { object_type: 'PACKAGE', object_name: 'ZDEMO', part: 'contents' },
     // With no part, a type with no source reads its metadata.
     { object_type: 'PACKAGE', object_name: 'ZDEMO' },
     { object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'outline' },

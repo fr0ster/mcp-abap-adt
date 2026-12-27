@@ -40,7 +40,6 @@ import {
 } from './fieldTexts';
 import {
   COMPACT_ACTION_LOG_MEMBERS,
-  COMPACT_CONTENTS_MEMBERS,
   COMPACT_FIELDS_MEMBERS,
   COMPACT_FORM_FILE_MEMBERS,
   COMPACT_METADATA_MEMBERS,
@@ -72,14 +71,13 @@ import {
 export const HANDLER_READ = 'HandlerRead';
 
 /**
- * Every part HandlerRead reads, in the enum's order. `contents` stays until
- * HandlerSearch's package_tree answers it (controller ruling, wave 2).
+ * Every part HandlerRead reads, in the enum's order. A package's members are
+ * HandlerSearch's `package_tree` (with `flat`), not a part here.
  */
 export const READ_PARTS = [
   'source',
   'metadata',
   'urls',
-  'contents',
   'fields',
   'layout',
   'schema',
@@ -238,8 +236,6 @@ export function servesRead(
       );
     case 'urls':
       return read && among(type, COMPACT_URL_MEMBERS);
-    case 'contents':
-      return read && among(type, COMPACT_CONTENTS_MEMBERS);
     case 'fields':
       return read && among(type, COMPACT_FIELDS_MEMBERS);
     case 'layout':
@@ -307,7 +303,6 @@ const STATE_PARTS: readonly ReadPart[] = READ_TYPE_PARTS.filter(
   (part) =>
     !HISTORY_PARTS.some((history) => history === part) &&
     part !== 'enhancements' &&
-    part !== 'contents' &&
     part !== 'action_log',
 );
 
@@ -332,8 +327,6 @@ const TAKES = {
   detail: {},
   background: {},
   object_adt_type: { parts: ['object_structure'] },
-  package_names: { parts: ['contents'] },
-  include_descriptions: { parts: ['contents'] },
   objects: { parts: ['enhancements'] },
   include_nested: { parts: ['enhancements'] },
   max_includes: { parts: ['enhancements'] },
@@ -555,16 +548,6 @@ export function readFieldsFor(left: ReadLeft) {
     object_adt_type: listedValues(left.codes)
       .optional()
       .describe(`${prefix('object_adt_type')}${T.object_adt_type}`),
-    package_names: z
-      .array(z.string())
-      .optional()
-      .describe(`${prefix('package_names')}${T.package_names}`),
-    // No default here: a default would make every call name it, and it
-    // applies only to contents (the PACKAGE read's own schema defaults it).
-    include_descriptions: z
-      .boolean()
-      .optional()
-      .describe(`${prefix('include_descriptions')}${T.include_descriptions}`),
     objects: objects.schema
       .optional()
       .describe(sharedWords(objects, prefix('objects').trim())),

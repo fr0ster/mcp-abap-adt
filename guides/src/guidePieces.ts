@@ -7871,7 +7871,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Packages (DEVC): contents, the tree, abapGit repositories.',
         group: 'package',
-        head: "# Packages and abapGit\n\nObject type: `PACKAGE`. A package holds objects and subpackages: read its contents (part\n`contents`) for one level, the package tree for the whole hierarchy.\n\nA package is created with a transport request when it is transportable, and deleted last, once it\nis empty; check the deletion first.\n\nabapGit: check a repository and read its staging before a pull or a push.\n\nPitfalls: a pull overwrites the package's objects with the repository's state.\n",
+        head: "# Packages and abapGit\n\nObject type: `PACKAGE`. A package holds objects and subpackages: read its members with\n`HandlerSearch` `package_tree` (`flat` for one list), its metadata with `HandlerRead`.\n\nA package is created with a transport request when it is transportable, and deleted last, once it\nis empty; check the deletion first.\n\nabapGit: check a repository and read its staging before a pull or a push.\n\nPitfalls: a pull overwrites the package's objects with the repository's state.\n",
         extras: [],
         entries: [
           { tool: 'HandlerRead', field: 'object_type', values: ['PACKAGE'] },
@@ -11396,14 +11396,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             arguments: [
               { name: 'object_type', value: 'TABLE' },
               { name: 'object_name', value: 'ZDEMO_TAB' },
-            ],
-          },
-          {
-            text: "{ object_type: 'PACKAGE', object_name: 'ZDEMO', part: 'contents' }",
-            arguments: [
-              { name: 'object_type', value: 'PACKAGE' },
-              { name: 'object_name', value: 'ZDEMO' },
-              { name: 'part', value: 'contents' },
             ],
           },
           {

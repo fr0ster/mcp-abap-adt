@@ -5385,6 +5385,67 @@
     ],
     "semantic": "Find the ready scripts for the words of a task, best first, each with what it does and its args, before writing a script of your own."
   },
+  "HandlerResource": {
+    "keywords": [
+      "read resource",
+      "write resource",
+      "list resources",
+      "discard resource",
+      "resource URI",
+      "save text",
+      "save script",
+      "saved scripts",
+      "checkpoint",
+      "described resource",
+      "resource description",
+      "delete resource"
+    ],
+    "members": {
+      "read": [
+        "read resource",
+        "resource URI",
+        "checkpoint"
+      ],
+      "write": [
+        "write resource",
+        "save text",
+        "save script",
+        "described resource"
+      ],
+      "list": [
+        "list resources",
+        "saved scripts",
+        "resource description"
+      ],
+      "discard": [
+        "discard resource",
+        "delete resource"
+      ]
+    },
+    "semantic": {
+      "before": "The resources of this session and the server's global ones: ",
+      "items": [
+        {
+          "member": "read",
+          "text": "read saved text and its metadata by resource URI"
+        },
+        {
+          "member": "write",
+          "text": "save text such as a script, transfer payload, checkpoint or your own guide, tool profile or prompt, with an optional description, and receive its resource URI"
+        },
+        {
+          "member": "list",
+          "text": "list them with their URIs and descriptions"
+        },
+        {
+          "member": "discard",
+          "text": "discard one by its resource URI"
+        }
+      ],
+      "join": "and",
+      "after": "."
+    }
+  },
   "HandlerRead": {
     "keywords": [
       "profiler traces",

@@ -14,7 +14,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -31,7 +31,7 @@
  * }
  * @purpose Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.
  * @calls HandlerGetData
- * @calls WriteResource
+ * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @kind onprem
  * @needs datapreview/freestyle
@@ -104,7 +104,7 @@ async function stored(result) {
     ...(refused.length > 0 ? { refused } : {}),
     stored_in: `Stored in ${entries.length - refused.length + parts.length} resources of this session; read ${parts[0].uri} first.`,
     resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: ReadResource the ones you need` })),
+    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read` })),
   };
 }
 
@@ -119,7 +119,7 @@ async function indexParts(entries, head, first = 0) {
   const holds = `the index of ${SCRIPT}'s result, ${span}: each unit with what it holds and the URI of its resource, or why the store refused it`;
   const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), `${SCRIPT} / ${holds}`, 0);
   if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(`WriteResource refused the index of ${SCRIPT}'s result: ${written.refused}`);
+  if (entries.length < 2) throw new Error(`HandlerResource write refused the index of ${SCRIPT}'s result: ${written.refused}`);
   const half = Math.ceil(entries.length / 2);
   return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
 }
@@ -131,7 +131,7 @@ async function indexParts(entries, head, first = 0) {
  * error.
  */
 async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
@@ -139,7 +139,7 @@ async function writeResource(text, description, key) {
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(`WriteResource: ${words}`);
+  throw new Error(`HandlerResource write: ${words}`);
 }
 
 /** `text` on one line: its line breaks as blanks. */

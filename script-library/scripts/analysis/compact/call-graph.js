@@ -14,7 +14,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
+ *   "description": "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -30,8 +30,8 @@
  *   "required": ["overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
  * }
  * @purpose Builds the call graph of a corpus: which method, event block, FORM and function module calls which.
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @set compact
  * @group analysis
  */
@@ -62,7 +62,7 @@ async function call(tool, input, key) {
 }
 
 async function readText(uri, key) {
-  return (await call('ReadResource', { uri }, key)).text;
+  return (await call('HandlerResource', { action: 'read', uri }, key)).text;
 }
 
 /** Runs `work(item, key)` over `items` on keys 0..parallel-1; results in order. */
@@ -73,12 +73,12 @@ async function readText(uri, key) {
  * to raise). Any other refusal is an error.
  */
 async function storedAs(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = textOf(answer);
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(`WriteResource: ${words}`);
+  throw new Error(`HandlerResource write: ${words}`);
 }
 
 /** The gap of a whole graph the store refused: `held` names the resources that hold it instead. */
@@ -961,8 +961,9 @@ const outsideEntries = entries.filter((entry) => !entry.in_corpus && !entry.unre
 // What the corpus calls outside it: listed apart, so the overview stays the
 // corpus's own objects and those it could not read.
 const outsideList = await call(
-  'WriteResource',
+  'HandlerResource',
   {
+    action: 'write',
     kind: 'transfer',
     text: JSON.stringify({
       corpus: index.corpus,
@@ -975,8 +976,9 @@ const outsideList = await call(
   0,
 );
 const overview = await call(
-  'WriteResource',
+  'HandlerResource',
   {
+    action: 'write',
     kind: 'transfer',
     text: JSON.stringify({
       corpus: index.corpus,

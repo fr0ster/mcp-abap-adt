@@ -346,7 +346,11 @@ class RouteServer extends FixtureServer {
     name: string,
     args: JsonValue,
   ): Promise<[McpResult, JsonValue]> {
-    if (name === 'WriteResource' || name === 'ReadResource') {
+    if (
+      name === 'WriteResource' ||
+      name === 'ReadResource' ||
+      name === 'HandlerResource'
+    ) {
       return [await super.answer(name, args), null];
     }
     if (name === SQL_TOOL[this.set] && !this.sqlServed) {

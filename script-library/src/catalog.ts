@@ -388,7 +388,10 @@ export function scriptPieces(
     run: runLines(script),
     full: {
       model: `- In full: \`FindScript({ query: '${script.name}' })\``,
-      script: `- In full: \`ReadResource({ uri: '${uri}' })\`, its header at the top of its code`,
+      script:
+        script.set === 'compact'
+          ? `- In full: \`HandlerResource({ action: 'read', uri: '${uri}' })\`, its header at the top of its code`
+          : `- In full: \`ReadResource({ uri: '${uri}' })\`, its header at the top of its code`,
     },
   };
 }

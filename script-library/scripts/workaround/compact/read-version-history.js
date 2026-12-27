@@ -14,7 +14,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -36,7 +36,7 @@
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
- * @calls WriteResource
+ * @calls HandlerResource write
  * @rfc [SVRS_GET_VERSION_REPS_40]
  * @route sql: tool HandlerGetData; when the version directory alone
  * @route sql+rfc: tool HandlerGetData, rfc SVRS_GET_VERSION_REPS_40; when a version of a program include (REPS)
@@ -126,7 +126,7 @@ async function stored(result) {
     ...(refused.length > 0 ? { refused } : {}),
     stored_in: `Stored in ${entries.length - refused.length + parts.length} resources of this session; read ${parts[0].uri} first.`,
     resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: ReadResource the ones you need` })),
+    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read` })),
   };
 }
 
@@ -141,7 +141,7 @@ async function indexParts(entries, head, first = 0) {
   const holds = `the index of ${SCRIPT}'s result, ${span}: each unit with what it holds and the URI of its resource, or why the store refused it`;
   const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), `${SCRIPT} / ${holds}`, 0);
   if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(`WriteResource refused the index of ${SCRIPT}'s result: ${written.refused}`);
+  if (entries.length < 2) throw new Error(`HandlerResource write refused the index of ${SCRIPT}'s result: ${written.refused}`);
   const half = Math.ceil(entries.length / 2);
   return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
 }
@@ -153,7 +153,7 @@ async function indexParts(entries, head, first = 0) {
  * error.
  */
 async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
@@ -161,7 +161,7 @@ async function writeResource(text, description, key) {
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(`WriteResource: ${words}`);
+  throw new Error(`HandlerResource write: ${words}`);
 }
 
 /** `text` on one line: its line breaks as blanks. */

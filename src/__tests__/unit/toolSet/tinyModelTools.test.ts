@@ -19,13 +19,17 @@ import { StreamableHttpServer } from '../../../../server-runtime/src/http/Stream
 import { launcherResourceProviders } from '../../../../server-runtime/src/resourceProviders';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
+import { resourceHandlersGroupOf } from '../../../lib/compact/resourceTools';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
-import { ResourceHandlersGroup } from '../../../lib/resources/group';
 import {
   FIND_SCRIPT,
   GUIDE_TOOL_NAMES,
 } from '../../../lib/resources/guideTools';
-import type { ServedTransport, ToolSet } from '../../../lib/toolSet';
+import {
+  familyOf,
+  type ServedTransport,
+  type ToolSet,
+} from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { clientTransport } from '../../helpers/clientTransport';
 import { scriptRunsOf } from '../../helpers/listingScriptRuns';
@@ -44,7 +48,7 @@ const REPO = repositoryRoot(__dirname);
 function servedModel(set: ToolSet, transport: ServedTransport): string[] {
   const names = [
     ...registryOf(set, transport, { dataTools: false }).getHandlerGroups(),
-    new ResourceHandlersGroup(noConnectionContext()),
+    resourceHandlersGroupOf(familyOf(set), noConnectionContext()),
   ].flatMap((group) =>
     group.getHandlers().map((entry) => entry.toolDefinition.name),
   );

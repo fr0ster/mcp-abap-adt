@@ -149,6 +149,11 @@ import {
 } from '../lib/compact/helpTools.js';
 import { COMPACT_STATE_HANDLE_WORDS } from '../lib/compact/ownFields.js';
 import {
+  HANDLER_RESOURCE,
+  servesResourceAction,
+} from '../lib/compact/resourceGroup.js';
+import { resourceHandlersGroupOf } from '../lib/compact/resourceTools.js';
+import {
   CompactScriptHandlersGroup,
   servedScriptActions,
 } from '../lib/compact/scriptRuns/group.js';
@@ -281,7 +286,6 @@ import {
   answersThroughPort,
   LIST_RESOURCES,
   READ_RESOURCE,
-  ResourceHandlersGroup,
 } from '../lib/resources/group.js';
 import { FIND_TOOL, guideToolsGroup } from '../lib/resources/guideTools.js';
 import {
@@ -4362,7 +4366,7 @@ export abstract class BaseMcpServer extends McpServer {
     // own, or `registerAllTools`) answers as the registry decides, so its
     // native method is not served.
     const modelTools = new Map(view.modelTools);
-    for (const name of [LIST_RESOURCES, READ_RESOURCE]) {
+    for (const name of [LIST_RESOURCES, READ_RESOURCE, HANDLER_RESOURCE]) {
       const site = this.siteTools.get(name);
       if (site === undefined || !answersThroughPort(site.entry)) {
         modelTools.delete(name);
@@ -4437,15 +4441,25 @@ export abstract class BaseMcpServer extends McpServer {
    * providers alone; none without either.
    */
   private resourceGroups(): IHandlerGroup[] {
+    // Compact's are HandlerResource's actions, core's its four tools.
     if (this.scriptRunOwner?.resources !== undefined) {
       return [
-        new ResourceHandlersGroup(noConnectionContext(), this.resourceScopes),
+        resourceHandlersGroupOf(
+          this.setKind,
+          noConnectionContext(),
+          this.resourceScopes,
+        ),
       ];
     }
     if (this.resourceProviders.length > 0) {
       // No store: the providers alone, read and listed (spec §1).
       return [
-        new ResourceHandlersGroup(noConnectionContext(), [], 'providers-only'),
+        resourceHandlersGroupOf(
+          this.setKind,
+          noConnectionContext(),
+          [],
+          'providers-only',
+        ),
       ];
     }
     return [];
@@ -5089,11 +5103,12 @@ export abstract class BaseMcpServer extends McpServer {
                 key: this.callSessionKey(),
               }),
               source: () => this.scriptRunStart(signal),
-              // A stored script is read where either view keeps
-              // ReadResource (script-only spec §5.5).
+              // A stored script is read where either view keeps the
+              // resource read (script-only spec §5.5).
               ...(resources !== undefined &&
-              (this.siteTools.has(READ_RESOURCE) ||
-                this.scriptSiteTools?.has(READ_RESOURCE) === true)
+              (siteReadsResources(this.siteTools) ||
+                (this.scriptSiteTools !== undefined &&
+                  siteReadsResources(this.scriptSiteTools)))
                 ? {
                     readScript: async (uri: string) => {
                       const record = await resources.read(uri);
@@ -6318,3 +6333,10 @@ export function scriptDescription(description: string): string {
 }
 
 export { envelopedDescription };
+
+/** Whether `tools` — a call site's — serve the resource read: core's `ReadResource`, compact's `HandlerResource` `read`. */
+function siteReadsResources(tools: ReadonlyMap<string, SiteTool>): boolean {
+  return servesResourceAction(tools, 'read', (tool) =>
+    schemaFields(tool.entry.toolDefinition.inputSchema).values('action'),
+  );
+}

@@ -138,7 +138,9 @@ export function keyOf(tool: string, args: ToolArgs): CoverageKey {
             tool === 'HandlerRun' ||
             // HandlerHelp routes by action; find_tool's `task` is FindTool's
             // search facet, no key of its own.
-            tool === 'HandlerHelp'
+            tool === 'HandlerHelp' ||
+            // HandlerResource routes by action; a write's kind is a value.
+            tool === 'HandlerResource'
           ? (['action'] as const)
           : declaredDimensions(tool);
   return keyFrom(tool, dimensions, (dimension) => {
@@ -288,6 +290,9 @@ const TABLES: Readonly<
   // search facets, not keys.
   HandlerHelp: (_variant, enums) =>
     (enums.get('action') ?? []).map((action) => `HandlerHelp#${action}`),
+  // HandlerResource routes by action; kind and scope are a write's values.
+  HandlerResource: (_variant, enums) =>
+    (enums.get('action') ?? []).map((action) => `HandlerResource#${action}`),
   HandlerUpdate: (_variant, enums) => handlerUpdateKeys(enums),
   HandlerWrite: handlerWriteKeys,
   // HandlerTest routes by action; object_type is the syntax check's alone
@@ -376,6 +381,11 @@ export const SENDS_NOTHING: ReadonlySet<CoverageKey> = new Set([
   'ReadResource',
   'ListResources',
   'DiscardResource',
+  // Compact's resource actions, the same (2026-12-27).
+  'HandlerResource#read',
+  'HandlerResource#write',
+  'HandlerResource#list',
+  'HandlerResource#discard',
   // A script run read or stopped: the owner bound to the long session, no
   // SAP user resolved (26.5.1).
   'GetScriptRun',

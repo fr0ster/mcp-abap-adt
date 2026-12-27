@@ -409,12 +409,22 @@ function callable(
   );
 }
 
+/** Whether `tools` reads a resource: core's ReadResource, compact's HandlerResource read. */
+function readsResources(
+  view: ProviderView,
+  tools: ReadonlyMap<string, ViewTool>,
+): boolean {
+  if (view.setKind !== 'compact') return tools.has('ReadResource');
+  const tool = tools.get('HandlerResource');
+  return tool !== undefined && offersValue(tool, 'read');
+}
+
 /** Whether a script may run a script by URI below itself. */
 function nestedRuns(view: ProviderView): boolean {
   const run = runToolOf(view.setKind);
   return (
     view.scriptTools.has(run) &&
-    view.scriptTools.has('ReadResource') &&
+    readsResources(view, view.scriptTools) &&
     view.nestingDepth !== undefined &&
     view.nestingDepth >= 1
   );
@@ -682,11 +692,11 @@ function linkedOf(full: ProviderView): {
   readonly values: string[];
 } {
   const compact = full.setKind === 'compact';
-  const tools = new Set<string>([
-    runToolOf(full.setKind),
-    'ReadResource',
-    'ListResources',
-  ]);
+  const tools = new Set<string>(
+    compact
+      ? [runToolOf(full.setKind), 'HandlerResource']
+      : [runToolOf(full.setKind), 'ReadResource', 'ListResources'],
+  );
   const values = new Set<string>();
   const visit = (link: Link): void => {
     if ('tool' in link) {
@@ -838,6 +848,15 @@ const EXAMPLE_VALUES: Readonly<
   Record<string, readonly { readonly value: string; readonly word: string }[]>
 > = {
   HandlerRead: [{ value: 'CLASS', word: 'class' }],
+  // Compact's store (2026-12-27): its action, as a script's call, a
+  // profile's list or a prompt's words name it.
+  HandlerResource: (['read', 'write', 'list', 'discard'] as const).flatMap(
+    (value) => [
+      { value, word: `action: '${value}'` },
+      { value, word: `HandlerResource.${value}` },
+      { value, word: `HandlerResource ${value}` },
+    ],
+  ),
   // Compact's run of a script: `HandlerScript.run` in a profile's list.
   HandlerScript: [{ value: 'run', word: 'HandlerScript.run' }],
   HandlerSearch: [

@@ -165,22 +165,16 @@ export const ACTION_FACTS: ReadonlyMap<
   [
     'HandlerScript',
     group(
-      all(
-        [
-          'get',
-          'list',
-          'find',
-          'run_get',
-          'run_list',
-          'resource_read',
-          'resource_list',
-        ],
-        READ,
-      ),
-      all(
-        ['run', 'stop', 'run_discard', 'resource_write', 'resource_discard'],
-        WRITE,
-      ),
+      all(['get', 'list', 'run_get', 'run_list'], READ),
+      all(['run', 'stop', 'run_discard'], WRITE),
+    ),
+  ],
+  [
+    'HandlerResource',
+    group(
+      all(['read', 'list'], READ),
+      // Keep or drop what the server keeps for the caller.
+      all(['write', 'discard'], WRITE),
     ),
   ],
   [

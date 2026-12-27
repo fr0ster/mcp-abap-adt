@@ -84,6 +84,35 @@ function listedOne(answer: McpResult): void {
   assert.ok(Array.isArray(resources) && resources.length === 1);
 }
 
+/**
+ * HandlerResource `list` on a server with the launcher's providers: the one
+ * resource of the session written before, beside the providers' (no guide
+ * page among them).
+ */
+function listedOneOfSession(answer: McpResult): void {
+  const resources = payloadOf(answer).resources;
+  assert.ok(Array.isArray(resources), JSON.stringify(resources));
+  const own = resources.filter(
+    (each) =>
+      typeof each === 'object' &&
+      each !== null &&
+      'scope' in each &&
+      each.scope === 'session',
+  );
+  assert.equal(own.length, 1, JSON.stringify(resources));
+  assert.equal(
+    resources.some(
+      (each) =>
+        typeof each === 'object' &&
+        each !== null &&
+        'uri' in each &&
+        typeof each.uri === 'string' &&
+        each.uri.startsWith('mcp-abap://guide/'),
+    ),
+    false,
+  );
+}
+
 /** DiscardResource: the URI it discarded. */
 function discardedOne(answer: McpResult): void {
   assert.equal(typeof payloadOf(answer).discarded, 'string');
@@ -166,6 +195,64 @@ describe('onprem', () => {
       ],
       bind: { uri: { from: 1, field: 'uri' } },
       args: {},
+      expected: 'none',
+      ran: discardedOne,
+    },
+    // Compact's resource actions (2026-12-27): the same, through
+    // HandlerResource on a compact server.
+    {
+      tool: 'HandlerResource',
+      variant: 'onprem',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      args: { action: 'write', kind: 'script', text: SCRIPT },
+      expected: 'none',
+      ran: writtenScript,
+    },
+    {
+      tool: 'HandlerResource',
+      variant: 'onprem',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      before: [
+        {
+          tool: 'HandlerResource',
+          args: { action: 'write', kind: 'script', text: SCRIPT },
+        },
+      ],
+      bind: { uri: { from: 0, field: 'uri' } },
+      args: { action: 'read' },
+      expected: 'none',
+      ran: readScript,
+    },
+    {
+      tool: 'HandlerResource',
+      variant: 'onprem',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      before: [
+        {
+          tool: 'HandlerResource',
+          args: { action: 'write', kind: 'script', text: SCRIPT },
+        },
+      ],
+      args: { action: 'list' },
+      expected: 'none',
+      ran: listedOneOfSession,
+    },
+    {
+      tool: 'HandlerResource',
+      variant: 'onprem',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      before: [
+        {
+          tool: 'HandlerResource',
+          args: { action: 'write', kind: 'script', text: SCRIPT },
+        },
+      ],
+      bind: { uri: { from: 0, field: 'uri' } },
+      args: { action: 'discard' },
       expected: 'none',
       ran: discardedOne,
     },
@@ -752,6 +839,64 @@ describe('cloud', () => {
       ],
       bind: { uri: { from: 1, field: 'uri' } },
       args: {},
+      expected: 'none',
+      ran: discardedOne,
+    },
+    // Compact's resource actions (2026-12-27): the same, through
+    // HandlerResource on a compact server.
+    {
+      tool: 'HandlerResource',
+      variant: 'cloud',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      args: { action: 'write', kind: 'script', text: SCRIPT },
+      expected: 'none',
+      ran: writtenScript,
+    },
+    {
+      tool: 'HandlerResource',
+      variant: 'cloud',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      before: [
+        {
+          tool: 'HandlerResource',
+          args: { action: 'write', kind: 'script', text: SCRIPT },
+        },
+      ],
+      bind: { uri: { from: 0, field: 'uri' } },
+      args: { action: 'read' },
+      expected: 'none',
+      ran: readScript,
+    },
+    {
+      tool: 'HandlerResource',
+      variant: 'cloud',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      before: [
+        {
+          tool: 'HandlerResource',
+          args: { action: 'write', kind: 'script', text: SCRIPT },
+        },
+      ],
+      args: { action: 'list' },
+      expected: 'none',
+      ran: listedOneOfSession,
+    },
+    {
+      tool: 'HandlerResource',
+      variant: 'cloud',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      before: [
+        {
+          tool: 'HandlerResource',
+          args: { action: 'write', kind: 'script', text: SCRIPT },
+        },
+      ],
+      bind: { uri: { from: 0, field: 'uri' } },
+      args: { action: 'discard' },
       expected: 'none',
       ran: discardedOne,
     },

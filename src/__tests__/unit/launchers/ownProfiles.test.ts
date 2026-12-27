@@ -269,14 +269,43 @@ async function call(
   };
 }
 
+/** Core's resource tools, and the `HandlerResource` action each is on compact. */
+const RESOURCE_ACTION_OF: ReadonlyMap<string, string> = new Map([
+  ['WriteResource', 'write'],
+  ['WriteScript', 'write'],
+  ['ReadResource', 'read'],
+  ['ListResources', 'list'],
+  ['DiscardResource', 'discard'],
+]);
+
+/**
+ * A resource tool's call as the server serves it: core's own tool, or
+ * compact's `HandlerResource` action (2026-12-27), `WriteScript`'s
+ * `script` the `text` of a write of kind `script`.
+ */
+function routed(
+  compact: boolean,
+  name: string,
+  args: Record<string, unknown>,
+): readonly [string, Record<string, unknown>] {
+  const action = RESOURCE_ACTION_OF.get(name);
+  if (!compact || action === undefined) return [name, args];
+  if (name !== 'WriteScript') {
+    return ['HandlerResource', { action, ...args }];
+  }
+  const { script, ...rest } = args;
+  return ['HandlerResource', { action, kind: 'script', text: script, ...rest }];
+}
+
 async function session(
   transport: Transport,
   server: Started,
 ): Promise<Session> {
   const { client } = server;
+  const compact = (await toolNames(server)).includes('HandlerResource');
   if (transport === 'stdio') {
     return {
-      call: (name, args = {}) => call(client, name, args),
+      call: (name, args = {}) => call(client, ...routed(compact, name, args)),
       tools: () => toolNames(server),
     };
   }
@@ -287,7 +316,10 @@ async function session(
     .object({ state_handle: z.string() })
     .parse(JSON.parse(opened.text));
   return {
-    call: (name, args = {}) => call(client, name, { ...args, state_handle }),
+    call: (name, args = {}) => {
+      const [tool, given] = routed(compact, name, args);
+      return call(client, tool, { ...given, state_handle });
+    },
     tools: async () => {
       const own = await server.connect({ 'x-mcp-state-handle': state_handle });
       try {

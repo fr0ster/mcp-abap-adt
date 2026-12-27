@@ -5414,13 +5414,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             text: 'Save the working code the user chooses to keep. Its URI identifies the script to reuse, and saving improved code gives that copy a new URI for the next run.',
           },
         ],
-        call: "mcp.call('WriteScript', { script: '<the program>' })",
-        examples: [
-          {
-            text: "{ script: '<the program>' }",
-            arguments: [{ name: 'script', value: '<the program>' }],
-          },
-        ],
       },
       ListResources: {
         groups: ['scripts-resources'],
@@ -5431,25 +5424,11 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             text: 'Give `query` words to find a resource or a library catalog instead of listing everything.',
           },
         ],
-        call: "mcp.call('ListResources', { query: 'library' })",
-        examples: [
-          {
-            text: "{ query: 'library' }",
-            arguments: [{ name: 'query', value: 'library' }],
-          },
-        ],
       },
       ReadResource: {
         groups: ['scripts-resources'],
         actions: ['read', 'resource'],
         objects: ['script', 'resource'],
-        call: "mcp.call('ReadResource', { uri: '<uri>' })",
-        examples: [
-          {
-            text: "{ uri: '<uri>' }",
-            arguments: [{ name: 'uri', value: '<uri>' }],
-          },
-        ],
       },
       WriteResource: {
         groups: ['scripts-resources'],
@@ -5460,25 +5439,11 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             text: 'Pass a large result by its resource URI. Use `kind: "script"` for code the user chooses to keep and improve for later runs.',
           },
         ],
-        call: "mcp.call('WriteResource', { text: '<text>' })",
-        examples: [
-          {
-            text: "{ text: '<text>' }",
-            arguments: [{ name: 'text', value: '<text>' }],
-          },
-        ],
       },
       DiscardResource: {
         groups: ['scripts-resources'],
         actions: ['read', 'resource'],
         objects: ['script', 'resource'],
-        call: "mcp.call('DiscardResource', { uri: '<uri>' })",
-        examples: [
-          {
-            text: "{ uri: '<uri>' }",
-            arguments: [{ name: 'uri', value: '<uri>' }],
-          },
-        ],
       },
       GetBackgroundRun: {
         groups: ['scripts-resources'],
@@ -7984,11 +7949,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         extras: [],
         entries: [
           { tool: 'HandlerScript' },
-          { tool: 'WriteScript' },
-          { tool: 'ListResources' },
-          { tool: 'ReadResource' },
-          { tool: 'WriteResource' },
-          { tool: 'DiscardResource' },
+          { tool: 'HandlerResource' },
           { tool: 'HandlerBatch' },
           { tool: 'HandlerSession' },
           { tool: 'HandlerHelp' },
@@ -10925,18 +10886,18 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
         calls: [
-          { tool: 'WriteScript' },
+          { tool: 'HandlerResource', value: 'write' },
           { tool: 'HandlerScript', value: 'run' },
-          { tool: 'ReadResource' },
-          { tool: 'DiscardResource' },
+          { tool: 'HandlerResource', value: 'read' },
+          { tool: 'HandlerResource', value: 'discard' },
         ],
-        onlyWith: [{ tool: 'WriteScript' }],
+        onlyWith: [{ tool: 'HandlerResource', value: 'write' }],
         own: {
           kind: 'script',
           format:
             'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. It does a class of tasks, not one: what changes from one to the next comes in `args`. Independent calls run in parallel, as many as `mcp.parallelCalls`, each lane on a session key of its own (`{ session: n }`). It answers `{ summary, data }`: the summary is what the model reads first. A result above the size limit of the server comes back as its summary and session resources (`data_stored`); store a resource yourself only for what another script reads next. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
           change:
-            'A stored script is never updated in place. To change the one at `uri`, read it with `ReadResource`, write the changed text as a new copy, then discard the old one with `DiscardResource`; the new copy has a URI of its own.',
+            'A stored script is never updated in place. To change the one at `uri`, read it with `HandlerResource` `read`, write the changed text as a new copy, then discard the old one with `HandlerResource` `discard`; the new copy has a URI of its own.',
           examples: [
             {
               lines: [
@@ -10964,8 +10925,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 "      .filter(({ role }) => role === 'result')",
                 '      .map(({ object_type, object_name }) => ({ object_type, object_name }));',
                 '    const stored = await mcp.call(',
-                "      'WriteResource',",
+                "      'HandlerResource',",
                 '      {',
+                "        action: 'write',",
                 "        kind: 'transfer',",
                 "        description: 'Users of ' + one.object_name,",
                 '        text: JSON.stringify(users),',
@@ -10983,7 +10945,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               ],
               uses: [
                 { tool: 'HandlerSearch', value: 'where_used' },
-                { tool: 'WriteResource' },
+                { tool: 'HandlerResource', value: 'write' },
               ],
             },
             {
@@ -11000,7 +10962,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 'const lane = async (session) => {',
                 '  while (waiting.length > 0) {',
                 '    const one = waiting.shift();',
-                "    const answer = await mcp.call('ListResources', { query: one }, { session });",
+                "    const answer = await mcp.call('HandlerResource', { action: 'list', query: one }, { session });",
                 '    if (answer.isError) throw new Error(answer.content[0].text);',
                 '    const { resources } = JSON.parse(answer.content[0].text);',
                 '    found.push({ word: one, uris: resources.map(({ uri }) => uri) });',
@@ -11010,7 +10972,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 'await Promise.all(Array.from({ length: lanes }, (_, n) => lane(n)));',
                 'return { found };',
               ],
-              uses: [{ tool: 'ListResources' }],
+              uses: [{ tool: 'HandlerResource', value: 'list' }],
             },
           ],
         },
@@ -11035,17 +10997,17 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
         calls: [
-          { tool: 'WriteResource' },
-          { tool: 'ReadResource' },
-          { tool: 'DiscardResource' },
+          { tool: 'HandlerResource', value: 'write' },
+          { tool: 'HandlerResource', value: 'read' },
+          { tool: 'HandlerResource', value: 'discard' },
         ],
-        onlyWith: [{ tool: 'WriteResource' }],
+        onlyWith: [{ tool: 'HandlerResource', value: 'write' }],
         own: {
           kind: 'prompt',
           format:
             'A prompt is a Markdown text; to be listed it begins with a line ---, then in YAML name, and where wanted description, tools (core or compact), arguments (a list of name, description, required), profile and guides (a list of URIs), and no other key, then a line ---. The text states the goal, and what a good answer says. A guide or a profile it names is stored before it, in the same scope.',
           change:
-            'A stored prompt is never updated in place. To change the one at `uri`, read it with `ReadResource` and write the changed text as a new copy. Its name stays taken as long as the old one is stored. One whose `tools` is `core` this server cannot write: leave it as it is and tell the user. For any other, to keep the name, keep its text, discard it with `DiscardResource` and write the new one.',
+            'A stored prompt is never updated in place. To change the one at `uri`, read it with `HandlerResource` `read` and write the changed text as a new copy. Its name stays taken as long as the old one is stored. One whose `tools` is `core` this server cannot write: leave it as it is and tell the user. For any other, to keep the name, keep its text, discard it with `HandlerResource` `discard` and write the new one.',
           examples: [
             {
               lines: [
@@ -11076,9 +11038,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 '    description: What is asked about.',
                 '    required: true',
                 '---',
-                'Find the stored texts on the subject with ListResources and read each with ReadResource. Say what is known, where it stands, and what no text says.',
+                'Find the stored texts on the subject with HandlerResource list and read each with HandlerResource read. Say what is known, where it stands, and what no text says.',
               ],
-              uses: [{ tool: 'ListResources' }, { tool: 'ReadResource' }],
+              uses: [
+                { tool: 'HandlerResource', value: 'list' },
+                { tool: 'HandlerResource', value: 'read' },
+              ],
             },
           ],
         },
@@ -11103,17 +11068,17 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
         calls: [
-          { tool: 'WriteResource' },
-          { tool: 'ReadResource' },
-          { tool: 'DiscardResource' },
+          { tool: 'HandlerResource', value: 'write' },
+          { tool: 'HandlerResource', value: 'read' },
+          { tool: 'HandlerResource', value: 'discard' },
         ],
-        onlyWith: [{ tool: 'WriteResource' }],
+        onlyWith: [{ tool: 'HandlerResource', value: 'write' }],
         own: {
           kind: 'guide',
           format:
             'A guide is one SKILL.md: a line ---, then in YAML name (1 to 64 characters: a to z, 0 to 9 and single hyphens, none at either end) and description (1 to 1024 characters), a line ---, then the text. The description says what the guide covers and when to read it: by these words it is found.',
           change:
-            'A stored guide is never updated in place. To change the one at `uri`, read it with `ReadResource`, write the changed text as a new copy, then discard the old one with `DiscardResource`; the new copy has a URI of its own. Where a stored prompt names the guide, the discard is refused and says which. Read that prompt first. One whose `tools` is `core` this server cannot write again: leave it and the old guide stored, and tell the user. For any other, keep its text, discard it, as it keeps its name taken, write it again with the new URI, and discard the old guide last.',
+            'A stored guide is never updated in place. To change the one at `uri`, read it with `HandlerResource` `read`, write the changed text as a new copy, then discard the old one with `HandlerResource` `discard`; the new copy has a URI of its own. Where a stored prompt names the guide, the discard is refused and says which. Read that prompt first. One whose `tools` is `core` this server cannot write again: leave it and the old guide stored, and tell the user. For any other, keep its text, discard it, as it keeps its name taken, write it again with the new URI, and discard the old guide last.',
           examples: [
             {
               lines: [
@@ -11136,11 +11101,14 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 'name: what-is-known',
                 'description: How stored texts are used here. Read it before something is examined anew.',
                 '---',
-                '1. Find the texts on the subject with ListResources, by one word at a time.',
-                '2. Read each that fits with ReadResource, and note from when it is.',
+                '1. Find the texts on the subject with HandlerResource list, by one word at a time.',
+                '2. Read each that fits with HandlerResource read, and note from when it is.',
                 '3. Examine only what no text answers, and store what was found.',
               ],
-              uses: [{ tool: 'ListResources' }, { tool: 'ReadResource' }],
+              uses: [
+                { tool: 'HandlerResource', value: 'list' },
+                { tool: 'HandlerResource', value: 'read' },
+              ],
             },
           ],
         },
@@ -11165,17 +11133,17 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
         calls: [
-          { tool: 'WriteResource' },
-          { tool: 'ReadResource' },
-          { tool: 'DiscardResource' },
+          { tool: 'HandlerResource', value: 'write' },
+          { tool: 'HandlerResource', value: 'read' },
+          { tool: 'HandlerResource', value: 'discard' },
         ],
-        onlyWith: [{ tool: 'WriteResource' }],
+        onlyWith: [{ tool: 'HandlerResource', value: 'write' }],
         own: {
           kind: 'profile',
           format:
             'A profile is a YAML mapping of name, purpose (optional, one line), tools (core or compact) and allow-actions (a list of what it shows, each Tool or Tool.value), and no other key.',
           change:
-            'A stored profile is never updated in place. To change the one at `uri`, read it with `ReadResource` and write the changed text as a new copy. Its name stays taken as long as the old one is stored. One whose `tools` is `core` this server cannot write: leave it as it is and tell the user. For any other, to keep the name, keep its text, discard it with `DiscardResource` and write the new one. Where a stored prompt names the profile, the discard is refused and says which. Read that prompt first. One whose `tools` is `core` this server cannot write again: leave it and the old profile stored, and tell the user. For any other, keep its text, discard it, as it keeps its name taken, write it again with the name of the new one, which is another then, and discard the old profile last.',
+            'A stored profile is never updated in place. To change the one at `uri`, read it with `HandlerResource` `read` and write the changed text as a new copy. Its name stays taken as long as the old one is stored. One whose `tools` is `core` this server cannot write: leave it as it is and tell the user. For any other, to keep the name, keep its text, discard it with `HandlerResource` `discard` and write the new one. Where a stored prompt names the profile, the discard is refused and says which. Read that prompt first. One whose `tools` is `core` this server cannot write again: leave it and the old profile stored, and tell the user. For any other, keep its text, discard it, as it keeps its name taken, write it again with the name of the new one, which is another then, and discard the old profile last.',
           examples: [
             {
               lines: [
@@ -11186,14 +11154,14 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 '  - HandlerSearch.search_object',
                 '  - HandlerSearch.where_used',
                 '  - HandlerRead.CLASS',
-                '  - ReadResource',
+                '  - HandlerResource.read',
                 '  - HandlerScript.run',
               ],
               uses: [
                 { tool: 'HandlerSearch', value: 'search_object' },
                 { tool: 'HandlerSearch', value: 'where_used' },
                 { tool: 'HandlerRead', value: 'CLASS' },
-                { tool: 'ReadResource' },
+                { tool: 'HandlerResource', value: 'read' },
                 { tool: 'HandlerScript', value: 'run' },
               ],
             },
@@ -11203,10 +11171,13 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 'purpose: Find and read what is stored on this server.',
                 'tools: compact',
                 'allow-actions:',
-                '  - ListResources',
-                '  - ReadResource',
+                '  - HandlerResource.list',
+                '  - HandlerResource.read',
               ],
-              uses: [{ tool: 'ListResources' }, { tool: 'ReadResource' }],
+              uses: [
+                { tool: 'HandlerResource', value: 'list' },
+                { tool: 'HandlerResource', value: 'read' },
+              ],
             },
           ],
         },
@@ -12254,78 +12225,53 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
       },
-      WriteScript: {
-        groups: ['scripts-resources'],
-        actions: ['script'],
-        objects: ['script', 'resource'],
-        advice: [
-          {
-            text: 'Save the working code the user chooses to keep. Its URI identifies the script to reuse, and saving improved code gives that copy a new URI for the next run.',
-          },
-        ],
-        call: "mcp.call('WriteScript', { script: '<the program>' })",
-        examples: [
-          {
-            text: "{ script: '<the program>' }",
-            arguments: [{ name: 'script', value: '<the program>' }],
-          },
-        ],
-      },
-      ListResources: {
+      HandlerResource: {
         groups: ['scripts-resources'],
         actions: ['read', 'resource'],
         objects: ['script', 'resource'],
         advice: [
           {
-            text: 'Give `query` words to find a resource or a library catalog instead of listing everything.',
+            text: 'Give `list` `query` words to find a resource or a library catalog instead of listing everything. Pass a large result by its resource URI; `write` with `kind: "script"` saves the working code the user chooses to keep: its URI identifies the script to reuse, and saving improved code gives that copy a new URI for the next run.',
+            values: ['list', 'write'],
           },
         ],
-        call: "mcp.call('ListResources', { query: 'library' })",
+        call: "mcp.call('HandlerResource', { action: 'list', query: 'library' })",
         examples: [
           {
-            text: "{ query: 'library' }",
-            arguments: [{ name: 'query', value: 'library' }],
+            text: "{ action: 'list', query: 'library' }",
+            arguments: [
+              { name: 'action', value: 'list' },
+              { name: 'query', value: 'library' },
+            ],
           },
-        ],
-      },
-      ReadResource: {
-        groups: ['scripts-resources'],
-        actions: ['read', 'resource'],
-        objects: ['script', 'resource'],
-        call: "mcp.call('ReadResource', { uri: '<uri>' })",
-        examples: [
           {
-            text: "{ uri: '<uri>' }",
-            arguments: [{ name: 'uri', value: '<uri>' }],
+            text: "{ action: 'read', uri: '<uri>' }",
+            arguments: [
+              { name: 'action', value: 'read' },
+              { name: 'uri', value: '<uri>' },
+            ],
           },
-        ],
-      },
-      WriteResource: {
-        groups: ['scripts-resources'],
-        actions: ['write', 'resource'],
-        objects: ['script', 'resource'],
-        advice: [
           {
-            text: 'Pass a large result by its resource URI. Use `kind: "script"` for code the user chooses to keep and improve for later runs.',
+            text: "{ action: 'write', text: '<text>' }",
+            arguments: [
+              { name: 'action', value: 'write' },
+              { name: 'text', value: '<text>' },
+            ],
           },
-        ],
-        call: "mcp.call('WriteResource', { text: '<text>' })",
-        examples: [
           {
-            text: "{ text: '<text>' }",
-            arguments: [{ name: 'text', value: '<text>' }],
+            text: "{ action: 'write', kind: 'script', text: '<the program>' }",
+            arguments: [
+              { name: 'action', value: 'write' },
+              { name: 'kind', value: 'script' },
+              { name: 'text', value: '<the program>' },
+            ],
           },
-        ],
-      },
-      DiscardResource: {
-        groups: ['scripts-resources'],
-        actions: ['read', 'resource'],
-        objects: ['script', 'resource'],
-        call: "mcp.call('DiscardResource', { uri: '<uri>' })",
-        examples: [
           {
-            text: "{ uri: '<uri>' }",
-            arguments: [{ name: 'uri', value: '<uri>' }],
+            text: "{ action: 'discard', uri: '<uri>' }",
+            arguments: [
+              { name: 'action', value: 'discard' },
+              { name: 'uri', value: '<uri>' },
+            ],
           },
         ],
       },
@@ -13346,14 +13292,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
           { kind: 'nestedRuns' },
         ],
@@ -13400,14 +13352,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
           { kind: 'nestedRuns' },
         ],
@@ -13447,14 +13405,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
           { kind: 'nestedRuns' },
         ],
@@ -13504,10 +13468,16 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               see: [
                 {
                   kind: 'tool',
-                  name: '`ListResources`',
-                  tool: 'ListResources',
+                  name: '`HandlerResource` `list`',
+                  tool: 'HandlerResource',
+                  value: 'list',
                 },
-                { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+                {
+                  kind: 'tool',
+                  name: '`HandlerResource` `read`',
+                  tool: 'HandlerResource',
+                  value: 'read',
+                },
                 {
                   kind: 'tool',
                   name: '`HandlerScript` `run`',
@@ -13548,15 +13518,22 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               see: [
                 {
                   kind: 'tool',
-                  name: '`WriteResource`',
-                  tool: 'WriteResource',
+                  name: '`HandlerResource` `write`',
+                  tool: 'HandlerResource',
+                  value: 'write',
                 },
                 {
                   kind: 'tool',
-                  name: '`ListResources`',
-                  tool: 'ListResources',
+                  name: '`HandlerResource` `list`',
+                  tool: 'HandlerResource',
+                  value: 'list',
                 },
-                { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+                {
+                  kind: 'tool',
+                  name: '`HandlerResource` `read`',
+                  tool: 'HandlerResource',
+                  value: 'read',
+                },
               ],
               callable: true,
             },
@@ -13600,29 +13577,42 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                   tool: 'HandlerScript',
                   value: 'run',
                 },
-                { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+                {
+                  kind: 'tool',
+                  name: '`HandlerResource` `read`',
+                  tool: 'HandlerResource',
+                  value: 'read',
+                },
                 {
                   kind: 'anyOf',
                   of: [
                     {
                       kind: 'tool',
-                      name: '`WriteScript`',
-                      tool: 'WriteScript',
+                      name: '`HandlerResource` `write`',
+                      tool: 'HandlerResource',
+                      value: 'write',
                     },
                     {
                       kind: 'tool',
-                      name: '`WriteResource`',
-                      tool: 'WriteResource',
+                      name: '`HandlerResource` `write`',
+                      tool: 'HandlerResource',
+                      value: 'write',
                     },
                   ],
                 },
               ],
               see: [
-                { kind: 'tool', name: '`WriteScript`', tool: 'WriteScript' },
                 {
                   kind: 'tool',
-                  name: '`WriteResource`',
-                  tool: 'WriteResource',
+                  name: '`HandlerResource` `write`',
+                  tool: 'HandlerResource',
+                  value: 'write',
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerResource` `write`',
+                  tool: 'HandlerResource',
+                  value: 'write',
                 },
               ],
               callable: true,
@@ -13639,14 +13629,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
         ],
         arguments: [
@@ -13765,14 +13761,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
           { kind: 'system', system: 'onprem' },
         ],
@@ -13917,14 +13919,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
           { kind: 'system', system: 'onprem' },
         ],
@@ -13993,14 +14001,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
           { kind: 'system', system: 'onprem' },
         ],
@@ -14063,14 +14077,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
           { kind: 'system', system: 'onprem' },
         ],
@@ -14180,14 +14200,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
           { kind: 'system', system: 'onprem' },
         ],
@@ -14268,14 +14294,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
           { kind: 'system', system: 'onprem' },
         ],
@@ -14296,14 +14328,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
         ],
       },
@@ -14319,14 +14357,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
         ],
       },
@@ -14342,14 +14386,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
         ],
       },
@@ -14365,14 +14415,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
         ],
       },
@@ -14388,14 +14444,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
         ],
       },
@@ -14411,14 +14473,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
         ],
       },
@@ -14434,14 +14502,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
         ],
       },
@@ -14457,14 +14531,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
         ],
       },
@@ -14480,14 +14560,20 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             caller: 'model',
             of: {
               kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
+              name: '`HandlerResource` `list`',
+              tool: 'HandlerResource',
+              value: 'list',
             },
           },
           {
             kind: 'caller',
             caller: 'model',
-            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+            of: {
+              kind: 'tool',
+              name: '`HandlerResource` `read`',
+              tool: 'HandlerResource',
+              value: 'read',
+            },
           },
         ],
       },

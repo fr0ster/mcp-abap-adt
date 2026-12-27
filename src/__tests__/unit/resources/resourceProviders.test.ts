@@ -376,7 +376,8 @@ describe('a provider on a server instance', () => {
       }),
     );
     try {
-      await client.call('ListResources', {});
+      // Compact's resources are HandlerResource's (2026-12-27).
+      await client.call('HandlerResource', { action: 'list' });
       const view = provider.views.at(-1);
       assert.ok(view !== undefined);
       assert.equal(view.setKind, 'compact');

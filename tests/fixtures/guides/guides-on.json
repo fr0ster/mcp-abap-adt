@@ -1904,7 +1904,7 @@
     ]
   },
   "compact": {
-    "instructions": "Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; HandlerScript run runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).\nIndependent calls go together — tool calls in one turn, scripts in one HandlerScript run call where served, reads inside a script with `Promise.all` — up to the limits the descriptions state; a call that takes another's data waits for it.\nSee first whether a ready script does the task: FindScript, where served, finds them by the words of the task, else mcp-abap://library/<group>. Where one does it, run it and answer from its result: no guide is needed for it.\nKnow an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.\nGuides: mcp-abap://guide/index lists them by layer — tool hints by object class, workarounds for what no tool does.\nBefore you write a script of your own, read mcp-abap://guide/scripts: it names the way to work here, scripts (HandlerScript run) before direct tool calls.\nRead the hint for your MCP client. mcp-abap://guide/clients/codex, mcp-abap://guide/clients/claude-code, mcp-abap://guide/clients/antigravity.\nTo find guidance, ask HandlerHelp find_guide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by task, object or words of the task with HandlerHelp find_tool, where served, or with mcp-abap://guide/tool-search.\nRun a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.\nFindScript, where served, finds the ready scripts of the library by the words of the task, best first — what each does and its args with their types and modes, a script's name alone answering it whole —, else `ListResources` with query `library`: run one with HandlerScript run by its script_uri with those args.\nAn analysis starts with the analysis scripts, which read the code once into resources: mcp-abap://library/analysis/corpus.js from the object as its `root`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; FindScript gives their arguments. Read what their answers name instead of reading the same code again.",
+    "instructions": "Resources: HandlerResource list lists them (its query keeps those whose URI or description holds every word), HandlerResource read reads one; HandlerScript run runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).\nIndependent calls go together — tool calls in one turn, scripts in one HandlerScript run call where served, reads inside a script with `Promise.all` — up to the limits the descriptions state; a call that takes another's data waits for it.\nSee first whether a ready script does the task: FindScript, where served, finds them by the words of the task, else mcp-abap://library/<group>. Where one does it, run it and answer from its result: no guide is needed for it.\nKnow an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.\nGuides: mcp-abap://guide/index lists them by layer — tool hints by object class, workarounds for what no tool does.\nBefore you write a script of your own, read mcp-abap://guide/scripts: it names the way to work here, scripts (HandlerScript run) before direct tool calls.\nRead the hint for your MCP client. mcp-abap://guide/clients/codex, mcp-abap://guide/clients/claude-code, mcp-abap://guide/clients/antigravity.\nTo find guidance, ask HandlerHelp find_guide with words of the task, where served, and read a page with HandlerHelp read_guide: a tool hint says how one object class is built, read and changed; find a tool by task, object or words of the task with HandlerHelp find_tool, where served, or with mcp-abap://guide/tool-search.\nRun a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.\nFindScript, where served, finds the ready scripts of the library by the words of the task, best first — what each does and its args with their types and modes, a script's name alone answering it whole —, else `HandlerResource` `list` with query `library`: run one with HandlerScript run by its script_uri with those args.\nAn analysis starts with the analysis scripts, which read the code once into resources: mcp-abap://library/analysis/corpus.js from the object as its `root`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; FindScript gives their arguments. Read what their answers name instead of reading the same code again.",
     "description": "MCP server for SAP ABAP systems through ADT: it reads, searches and analyses ABAP objects and, where served, changes, tests and debugs them. Its guidance starts at mcp-abap://guide/index; its instructions say how to find what you need.",
     "tools": [
       {
@@ -1955,7 +1955,7 @@
       {
         "name": "HandlerScript",
         "description": "Runs JavaScript programs in QuickJS with access to the session's MCP tools, in parallel, until each has ended, stops one of this session's script runs by its handle, reads one of this session's script runs by its handle, with its state and result, lists this session's script runs. Ready scripts are found by FindScript, where served, from the words of the task, each with its args: look there first, before you write a program of your own. In the program, mcp.call(name, args) calls a tool and resolves to its result. The session-bound tools (long and leftover sessions, the debugger batch), the background-run tools and the script tools stay outside the program; it may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. A result above the server's size limit comes as data_stored (the uris of session resources, plus its summary when the script answered one); where storing fails it comes whole, with a warning. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0. At most 16 run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.",
-        "schema": "e7e77ee70c5d7559506b0f08b25b1d68e0f26735c5ba9bbd3190b85423741cd9"
+        "schema": "2702647dcc46a1f26a3f33b32d102b066ddfa8b544387a9f27316016e94d5319"
       },
       {
         "name": "HandlerBatch",
@@ -1968,14 +1968,9 @@
         "schema": "9d4963035b958004bfd96953e87534ad0a5c29d371616876ec0cf5fb48910e72"
       },
       {
-        "name": "ReadResource",
-        "description": "[read-only] Reads a resource's text and metadata, whole or a part of it.",
-        "schema": "efd31594ed6f7bac5903a4c57ba5cd9f8a460536170c7d5b593731f2b0ee2153"
-      },
-      {
-        "name": "ListResources",
-        "description": "[read-only] Lists the resources this caller reaches, each with its description. Very large resource descriptions can make the answer exceed one transport frame, about 9 MiB on stdio; keep descriptions short.",
-        "schema": "cfb449846535d3fae7a14b696f9695055fdba3f7604ad960235e4cdf7e3c1024"
+        "name": "HandlerResource",
+        "description": "[read-only] Reads a resource's text and metadata, whole or a part of it, lists the resources this caller reaches, each with its description. Very large resource descriptions can make the answer exceed one transport frame, about 9 MiB on stdio; keep descriptions short.",
+        "schema": "0e0f32b4b08be809cee4cc3d1db9a69e49e75f544c6f49aaaab86a1121b2ae38"
       },
       {
         "name": "HandlerHelp",
@@ -1989,122 +1984,6 @@
       }
     ],
     "resources": [
-      {
-        "uri": "mcp-abap://guide/index",
-        "description": "Guides index: the guides of this server by layer — tool hints, workarounds — and the script library."
-      },
-      {
-        "uri": "mcp-abap://guide/scripts",
-        "description": "Guide: how to work here, scripts first, one per step, data through resources."
-      },
-      {
-        "uri": "mcp-abap://guide/reading-much",
-        "description": "Guide: much code or many objects: outline, a text in known objects (source search), where-used (usages), batch or envelope, script; which way fits a large task."
-      },
-      {
-        "uri": "mcp-abap://guide/tool-search",
-        "description": "Guide: tool search, the keywords and semantic text of every tool this server allows."
-      },
-      {
-        "uri": "mcp-abap://guide/clients/codex",
-        "description": "Client hint for Codex. Command wait time, MCP tool timeout, profile switches and source reads."
-      },
-      {
-        "uri": "mcp-abap://guide/clients/claude-code",
-        "description": "Client hint for Claude Code. Structured content and keeping answers in context."
-      },
-      {
-        "uri": "mcp-abap://guide/clients/antigravity",
-        "description": "Client hint for Antigravity. Large results and bounded source reads."
-      },
-      {
-        "uri": "mcp-abap://guide/tools/class-interface",
-        "description": "Tool hint: Classes and interfaces (CLAS, INTF): read, change, test, check, activate."
-      },
-      {
-        "uri": "mcp-abap://guide/tools/program-include",
-        "description": "Tool hint: Programs and includes (PROG): read, change, check, activate, text elements."
-      },
-      {
-        "uri": "mcp-abap://guide/tools/function",
-        "description": "Tool hint: Function groups and modules (FUGR): read, change, test, check, activate."
-      },
-      {
-        "uri": "mcp-abap://guide/tools/cds",
-        "description": "Tool hint: CDS views and metadata extensions (DDLS, DDLX): read, change, test, read data."
-      },
-      {
-        "uri": "mcp-abap://guide/tools/ddic",
-        "description": "Tool hint: Dictionary (TABL, TTYP, DTEL, DOMA, type groups): read, change, activate together, read data."
-      },
-      {
-        "uri": "mcp-abap://guide/tools/texts",
-        "description": "Tool hint: SAPscript texts (forms, styles, standard texts, document long texts): read headers and lines."
-      },
-      {
-        "uri": "mcp-abap://guide/tools/rap",
-        "description": "Tool hint: RAP business objects and services (BDEF, SRVD, SRVB): create, change, activate, publish."
-      },
-      {
-        "uri": "mcp-abap://guide/tools/package",
-        "description": "Tool hint: Packages (DEVC): contents, the tree, abapGit repositories."
-      },
-      {
-        "uri": "mcp-abap://guide/tools/transport",
-        "description": "Tool hint: Transport requests and tasks: create, read, add and move objects."
-      },
-      {
-        "uri": "mcp-abap://guide/tools/search",
-        "description": "Tool hint: Find objects by name or source text, and where an object is used."
-      },
-      {
-        "uri": "mcp-abap://guide/tools/debugger",
-        "description": "Tool hint: The ABAP and AMDP debugger: breakpoints, listen, step, variables."
-      },
-      {
-        "uri": "mcp-abap://guide/tools/runtime-trace",
-        "description": "Tool hint: Run a class or report, profiler traces and short dumps."
-      },
-      {
-        "uri": "mcp-abap://guide/tools/scripts-resources",
-        "description": "Tool hint: Script runs, resources, background runs and sessions: the tools a script works with."
-      },
-      {
-        "uri": "mcp-abap://guide/workaround/helper-class",
-        "description": "Workaround: Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output."
-      },
-      {
-        "uri": "mcp-abap://guide/workaround/run-sequence",
-        "description": "Workaround: Run a sequence of function modules, reports or classes, with or without shared state between the steps."
-      },
-      {
-        "uri": "mcp-abap://guide/workaround/customizing",
-        "description": "Workaround: Customizing whose value standard logic computes (number range levels, the factory calendar, conversions): call the function module from a helper class."
-      },
-      {
-        "uri": "mcp-abap://guide/workaround/logs",
-        "description": "Workaround: Read application log messages (SLG1) and background job logs (SM37): each step names the tool, the tables or the helper class that reads it."
-      },
-      {
-        "uri": "mcp-abap://guide/workaround/texts",
-        "description": "Workaround: Read the long texts no ADT tool reads: SAPscript texts (SO10, forms and the long texts of documents), object documentation and message long texts (SE61); each step names the tool or the helper class that reads it."
-      },
-      {
-        "uri": "mcp-abap://guide/workaround/field-catalog",
-        "description": "Workaround: Read what the resolved field list of a table, a structure or a view does not state (offsets, domains, check tables, labels, fixed values) from the dictionary tables, and the offsets with DDIF_FIELDINFO_GET."
-      },
-      {
-        "uri": "mcp-abap://guide/workaround/transport-keys",
-        "description": "Workaround: Read the table keys of a transport request and its tasks (which entries of a table or customizing object it carries), which the transport tools name but do not read."
-      },
-      {
-        "uri": "mcp-abap://guide/workaround/version-history",
-        "description": "Workaround: Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class."
-      },
-      {
-        "uri": "mcp-abap://guide/workaround/class-enhancement",
-        "description": "Workaround: Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class."
-      },
       {
         "uri": "mcp-abap://library/analysis",
         "description": "Script library analysis: read-sapscript-form — what each does, its args, what a run does on this server and how to run it."

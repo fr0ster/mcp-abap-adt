@@ -91,8 +91,9 @@ export const ORDERED_TOOLS: ReadonlySet<string> = new Set([
   'DiscardResource',
   'DiscardBackgroundRun',
   'StopScript',
-  // Compact's: its hint comes from its mark alone, by its actions.
+  // Compact's: their hint comes from their mark alone, by their actions.
   'HandlerScript',
+  'HandlerResource',
   'CreateReadEnvelope',
   'ExecuteReadEnvelope',
   'DiscardReadEnvelope',

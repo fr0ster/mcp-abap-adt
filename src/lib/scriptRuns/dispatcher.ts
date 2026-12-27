@@ -79,6 +79,7 @@ import {
   type CapabilityMap,
   UNKNOWN_CAPABILITIES,
 } from '../capabilities/capabilityMap';
+import { servesResourceAction } from '../compact/resourceGroup.js';
 import { admitOnKind } from '../connectionFactory';
 import type { BreakpointConflict } from '../debugger/ids';
 import type { HandlerContext, SapEnvironment } from '../handlers/interfaces';
@@ -101,8 +102,8 @@ import {
   throwIfRequestAborted,
 } from '../requestSignal';
 import type { ResolvedSystemContext } from '../requestSystemResolution';
-import { READ_RESOURCE } from '../resources/group.js';
 import type { ResourceTools } from '../resources/port.js';
+import { schemaFields } from '../schemaFields.js';
 import {
   type HeldLockEntry,
   HeldLocks,
@@ -817,7 +818,8 @@ export interface DetachedFront {
  * exclusions, the strategy, the abort check); without it, 26.2.0's
  * dispatch. With `nested` (the owner's, for this run), the script's own
  * `RunScript` calls start its sub-runs through it; a saved
- * script is read for them where the run's tools hold `ReadResource`.
+ * script is read for them where the run's tools hold the resource read
+ * (`ReadResource`, compact's `HandlerResource` `read`).
  */
 export function detachedContext(
   snapshot: ScriptRunSnapshot,
@@ -957,7 +959,12 @@ export function detachedContext(
         // A saved script is read for a sub-run where the run's script view
         // serves reading; the read ends with the call's signal.
         const readScript =
-          resources !== undefined && snapshot.tools.has(READ_RESOURCE)
+          resources !== undefined &&
+          servesResourceAction(snapshot.tools, 'read', (tool) =>
+            schemaFields(tool.entry.toolDefinition.inputSchema).values(
+              'action',
+            ),
+          )
             ? async (uri: string): Promise<string> => {
                 const record = await raceRequestSignal(
                   resources.read(uri),

@@ -56,6 +56,13 @@ import {
   servesRead,
 } from '../compact/readGroup';
 import {
+  carryResourceOffer,
+  HANDLER_RESOURCE,
+  handlerResourceDefinition,
+  RESOURCE_ACTIONS,
+  resourceOfferOf,
+} from '../compact/resourceGroup';
+import {
   handlerRunDefinitionFor,
   RUN_ACTIONS,
   type RunAction,
@@ -230,6 +237,12 @@ interface NarrowingBase {
   pairOf?(
     args: Readonly<Record<string, unknown>>,
   ): readonly [string, string] | undefined;
+  /**
+   * Carries what the definition `original` was built over to the narrowed
+   * schema `narrowed` (HandlerResource's store offer), so a narrowing of the
+   * narrowed tool builds it over the same. Absent: nothing to carry.
+   */
+  carry?(original: z.ZodObject, narrowed: z.ZodObject): void;
   /**
    * Whether the narrowed tool with `members` left is hinted read-only, where
    * its actions alone do not say it (`hintOfActions`): `original`, the
@@ -498,6 +511,35 @@ const NARROWING_LIST: readonly Narrowing[] = [
         keptOf(SCRIPT_ACTIONS, members),
         opensWithTag(original.description, 'read-only'),
       ).readOnlyHint === true,
+  },
+  // Its actions are what the store offers at the start (a write where it
+  // keeps a kind, providers alone: read and list): a narrowing never gives
+  // one back, and keeps the store's offer.
+  {
+    tool: HANDLER_RESOURCE,
+    values: () => RESOURCE_ACTIONS,
+    servedBy: (original) =>
+      original.members === undefined
+        ? undefined
+        : keptOf(RESOURCE_ACTIONS, original.members),
+    carry: (original, narrowed) => carryResourceOffer(original, narrowed),
+    definition: (
+      _variant,
+      values,
+      _codes,
+      _actions,
+      _unnamed,
+      _pair,
+      original,
+    ) => {
+      const { name: _name, ...definition } = handlerResourceDefinition(
+        keptOf(RESOURCE_ACTIONS, values),
+        original?.inputSchema === undefined
+          ? { scopes: [], providersOnly: false }
+          : resourceOfferOf(original.inputSchema),
+      );
+      return definition;
+    },
   },
   // Its guide actions are what the providers offer at the start: a
   // narrowing never gives one back, and keeps the facets of find_tool.

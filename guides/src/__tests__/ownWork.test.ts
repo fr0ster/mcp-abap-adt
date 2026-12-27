@@ -54,6 +54,40 @@ const NAMES = [
   'tiny-write-profile',
 ];
 
+/**
+ * The store's tools in each family, as an access entry names them: core's
+ * five, compact's `HandlerResource` actions (a script is a `write` with
+ * `kind` `script`, so one entry writes all four).
+ */
+const STORE = {
+  core: {
+    script: 'WriteScript',
+    write: 'WriteResource',
+    read: 'ReadResource',
+    list: 'ListResources',
+    discard: 'DiscardResource',
+  },
+  compact: {
+    script: 'HandlerResource.write',
+    write: 'HandlerResource.write',
+    read: 'HandlerResource.read',
+    list: 'HandlerResource.list',
+    discard: 'HandlerResource.discard',
+  },
+} as const;
+
+/** Whether an example lists the store, in each family: in its words or its script's call. */
+const LISTS = {
+  core: (text: string | undefined) => text?.includes('ListResources'),
+  compact: (text: string | undefined) =>
+    text === undefined
+      ? undefined
+      : text.includes('HandlerResource list') ||
+        text.includes('`HandlerResource` `list`') ||
+        text.includes('HandlerResource.list') ||
+        text.includes("mcp.call('HandlerResource', { action: 'list'"),
+} as const;
+
 /** The profile `inUse` with a switch that takes `tiny`; `serves`: what it leaves there. */
 const switching = (
   inUse: string,
@@ -138,25 +172,29 @@ describe('the prompts of the user’s own work', () => {
   });
 
   it('each names its writing call and states the format in the words of the refusals', async () => {
-    const said = [
-      ['tiny-write-script', ['`WriteScript`', '`script`'], 'JavaScript'],
+    const saidOf = (script: readonly string[], write: string) =>
       [
-        'tiny-write-prompt',
-        ['`WriteResource`', '`kind` `prompt`'],
-        PROMPT_FORMAT_WORDS,
-      ],
-      [
-        'tiny-write-guide',
-        ['`WriteResource`', '`kind` `guide`'],
-        GUIDE_FORMAT_WORDS,
-      ],
-      [
-        'tiny-write-profile',
-        ['`WriteResource`', '`kind` `profile`'],
-        PROFILE_FORMAT_WORDS,
-      ],
-    ] as const;
+        ['tiny-write-script', script, 'JavaScript'],
+        ['tiny-write-prompt', [write, '`kind` `prompt`'], PROMPT_FORMAT_WORDS],
+        ['tiny-write-guide', [write, '`kind` `guide`'], GUIDE_FORMAT_WORDS],
+        [
+          'tiny-write-profile',
+          [write, '`kind` `profile`'],
+          PROFILE_FORMAT_WORDS,
+        ],
+      ] as const;
     for (const [family, set] of FAMILIES) {
+      const said =
+        family === 'core'
+          ? saidOf(['`WriteScript`', '`script`'], '`WriteResource`')
+          : saidOf(
+              [
+                '`HandlerResource` `write`',
+                '`kind` `script`',
+                'program in `text`',
+              ],
+              '`HandlerResource` `write`',
+            );
       const prompts = await promptsOf(set);
       for (const [name, calls, format] of said) {
         const goal = sectionOf(textOf(prompts.get(name)), 'goal') ?? '';
@@ -290,14 +328,18 @@ describe('the prompts of the user’s own work', () => {
       const calls = family === 'core' ? 'GetWhereUsed' : 'HandlerSearch';
       for (const [denied, shown] of [
         [[calls], true],
-        [[calls, 'ListResources'], false],
+        [[calls, STORE[family].list], false],
       ] as const) {
         for (const [name, prompt] of await promptsOf(set, undefined, {
           denied,
         })) {
           const text = textOf(prompt);
           const example = sectionOf(text, 'example');
-          assert.equal(example?.includes('ListResources'), shown || undefined);
+          assert.equal(
+            LISTS[family](example),
+            shown || undefined,
+            `${family} ${name}`,
+          );
           assert.equal(text.includes('One as it is written'), shown, name);
         }
       }
@@ -324,7 +366,7 @@ describe('the prompts of the user’s own work', () => {
         assert.deepEqual(
           [...prompts]
             .filter(([, prompt]) =>
-              sectionOf(textOf(prompt), 'example')?.includes('ListResources'),
+              LISTS[family](sectionOf(textOf(prompt), 'example')),
             )
             .map(([name]) => name),
           second,
@@ -337,11 +379,9 @@ describe('the prompts of the user’s own work', () => {
   it('the switch to tiny is asked for only where the profile in use lacks a tool they call', async () => {
     for (const [family, set] of FAMILIES) {
       const run = family === 'core' ? 'RunScript' : 'HandlerScript.run';
+      const store = STORE[family];
       const kept = [
-        'WriteResource',
-        'WriteScript',
-        'ReadResource',
-        'DiscardResource',
+        ...new Set([store.write, store.script, store.read, store.discard]),
         run,
       ];
       const asks = async (allow: readonly string[]): Promise<string[]> =>
@@ -360,24 +400,26 @@ describe('the prompts of the user’s own work', () => {
           },
         );
       assert.deepEqual(await asks(kept), [], family);
-      assert.deepEqual(await asks(['ReadResource']), NAMES, family);
+      assert.deepEqual(await asks([store.read]), NAMES, family);
       assert.deepEqual(
         await asks(kept.filter((tool) => tool !== run)),
         ['tiny-write-script'],
         family,
       );
+      // Core writes a script with a tool of its own; compact's one write
+      // writes the four.
       assert.deepEqual(
-        await asks(kept.filter((tool) => tool !== 'WriteScript')),
-        ['tiny-write-script'],
+        await asks(kept.filter((tool) => tool !== store.script)),
+        family === 'core' ? ['tiny-write-script'] : NAMES,
         family,
       );
       assert.deepEqual(
-        await asks(kept.filter((tool) => tool !== 'WriteResource')),
-        NAMES.slice(1),
+        await asks(kept.filter((tool) => tool !== store.write)),
+        family === 'core' ? NAMES.slice(1) : NAMES,
         family,
       );
       assert.deepEqual(
-        await asks(kept.filter((tool) => tool !== 'DiscardResource')),
+        await asks(kept.filter((tool) => tool !== store.discard)),
         NAMES,
         family,
       );
@@ -404,11 +446,14 @@ describe('the prompts of the user’s own work', () => {
   });
 
   it('one whose writing tool is not served here is not listed, whatever else it calls is', async () => {
-    for (const [, set] of FAMILIES) {
-      for (const [denied, left] of [
-        ['WriteScript', NAMES.slice(1)],
-        ['WriteResource', NAMES.slice(0, 1)],
-      ] as const) {
+    for (const [family, set] of FAMILIES) {
+      for (const [denied, left] of family === 'core'
+        ? ([
+            ['WriteScript', NAMES.slice(1)],
+            ['WriteResource', NAMES.slice(0, 1)],
+          ] as const)
+        : // Compact's one write writes the four: none is left without it.
+          ([['HandlerResource.write', []]] as const)) {
         assert.deepEqual(
           [...(await promptsOf(set, undefined, { denied: [denied] })).keys()],
           left,
@@ -554,6 +599,9 @@ describe('what the build holds of the user’s own work', () => {
       const tools = toolFamily(family);
       const made = PROFILE_PIECES[family];
       checkOwnWork(tools, SHIPPED_USE_CASES, made);
+      // Core's discard is a tool of its own; compact's is HandlerResource,
+      // which every one of the four calls more than once.
+      const discard = family === 'core' ? 'DiscardResource' : 'HandlerResource';
       for (const profile of ['tiny', 'analysis', 'support']) {
         assert.throws(
           () =>
@@ -561,21 +609,22 @@ describe('what the build holds of the user’s own work', () => {
               tools,
               SHIPPED_USE_CASES,
               made,
-              (_, name) => (tool) =>
-                name !== profile || tool !== 'DiscardResource',
+              (_, name) => (tool) => name !== profile || tool !== discard,
             ),
-          {
-            message: [
-              'write-script',
-              'write-prompt',
-              'write-guide',
-              'write-profile',
-            ]
-              .map(
+          (error: Error) => {
+            assert.deepEqual(
+              [...new Set(error.message.split('\n'))],
+              [
+                'write-script',
+                'write-prompt',
+                'write-guide',
+                'write-profile',
+              ].map(
                 (name) =>
-                  `the use case ${name} calls DiscardResource, which the profile ${profile} does not show on every launch`,
-              )
-              .join('\n'),
+                  `the use case ${name} calls ${discard}, which the profile ${profile} does not show on every launch`,
+              ),
+            );
+            return true;
           },
         );
       }

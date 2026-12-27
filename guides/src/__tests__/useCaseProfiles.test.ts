@@ -24,13 +24,14 @@ import {
   toolProfileOf,
 } from '../../../src/lib/access/toolProfile';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import { resourceHandlersGroupOf } from '../../../src/lib/compact/resourceTools';
 import {
   argumentsRefusalOf,
   type ToolDefinition,
 } from '../../../src/lib/handlers/interfaces';
 import { noConnectionContext } from '../../../src/lib/handlers/registry/expositionRegistry';
-import { ResourceHandlersGroup } from '../../../src/lib/resources/group';
 import { declareSystemKind } from '../../../src/lib/systemKind';
+import { familyOf } from '../../../src/lib/toolSet';
 import { COMPACT_CLUSTERS } from '../clusters/compact';
 import { CORE_CLUSTERS } from '../clusters/core';
 import type { FamilyClusters } from '../clusters/types';
@@ -236,7 +237,7 @@ describe('the shipped use cases', () => {
         for (const group of [
           ...registryOf(set, transport, { dataTools: true }).getHandlerGroups(),
           // The server adds them beside its set.
-          new ResourceHandlersGroup(noConnectionContext()),
+          resourceHandlersGroupOf(familyOf(set), noConnectionContext()),
         ]) {
           for (const { toolDefinition } of group.getHandlers()) {
             definitions.set(toolDefinition.name, toolDefinition);
@@ -1377,20 +1378,23 @@ describe('a legacy system', () => {
     });
 
     it(`${name}: a cluster served in part there is refused`, () => {
-      const cluster = { name: 'half', members: ['ReadResource'] };
+      // A resource read, served on every launch: core's tool, compact's action.
+      const resource =
+        name === 'core' ? 'ReadResource' : 'HandlerResource.read';
+      const cluster = { name: 'half', members: [resource] };
       const read = name === 'core' ? 'GetClass' : 'HandlerRead.CLASS';
       assert.equal(
         failureOf(() =>
           checkWhole(
             family,
             {
-              clusters: [{ ...cluster, members: ['ReadResource', read] }],
+              clusters: [{ ...cluster, members: [resource, read] }],
               alone: [],
               supportOnly: [],
               runs: [],
             },
             'analysis',
-            ['ReadResource', read],
+            [resource, read],
           ),
         ),
         `the profile analysis holds a part of the cluster half of ${name} on legacy stdio rw, legacy http rw, legacy stdio ro, legacy http ro; missing: ${read}`,

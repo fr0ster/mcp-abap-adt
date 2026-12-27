@@ -647,10 +647,10 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     {
       name: 'resources',
       members: [
-        'ListResources',
-        'ReadResource',
-        'WriteResource',
-        'DiscardResource',
+        'HandlerResource.read',
+        'HandlerResource.write',
+        'HandlerResource.list',
+        'HandlerResource.discard',
       ],
     },
     {
@@ -821,8 +821,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerAbapGit.switch_branch',
     'HandlerAbapGit.unlink',
     'HandlerAbapGit.branch_info',
-    // Scripts.
-    'WriteScript',
   ],
   supportOnly: [
     'HandlerDebug.set_variable_value',

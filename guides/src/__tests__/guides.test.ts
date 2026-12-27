@@ -253,8 +253,11 @@ describe('the scripts guide', () => {
     assert.ok(scriptGuide.includes('decides which scripts to keep'));
     assert.ok(scriptGuide.includes('improve it and run it again'));
     const tools = textOf(view, hintOf('scripts-resources'));
-    for (const name of ['WriteScript', 'WriteResource']) {
+    for (const name of ['HandlerResource']) {
       assert.ok(blockOf(tools, name).includes('the user chooses to keep'));
+    }
+    for (const name of ['WriteScript', 'WriteResource']) {
+      assert.equal(tools.includes(`### ${name}\n`), false, name);
     }
   });
 
@@ -454,7 +457,7 @@ describe('fixed words name a tool only where the caller has it', () => {
   it('a compact run example takes script_uri only where the caller may run by URI', async () => {
     const open = textOf(await compact(), hintOf('scripts-resources'));
     assert.ok(blockOf(open, 'HandlerScript').includes('script_uri'));
-    const view = await compact({ denied: ['ReadResource'] });
+    const view = await compact({ denied: ['HandlerResource.read'] });
     const text = textOf(view, hintOf('scripts-resources'));
     for (const tool of ['HandlerScript']) {
       const block = blockOf(text, tool);

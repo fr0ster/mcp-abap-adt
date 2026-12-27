@@ -1091,6 +1091,15 @@ export class FixtureServer {
       return handled(name, args, this.connection);
     }
     switch (name) {
+      // Compact's resource tool: its write and read are the core tools'.
+      case 'HandlerResource': {
+        const action = text(args, 'action');
+        if (action === 'write') return this.typed('WriteResource', args);
+        if (action === 'read') return this.typed('ReadResource', args);
+        return refused(
+          'HandlerResource: the fixture serves write and read only',
+        );
+      }
       case 'GetPackageContents':
         if (member(args, 'package_names') !== undefined) {
           return hierarchyContents(member(args, 'package_names'));
@@ -1714,6 +1723,21 @@ const OWN_SOURCES: {
 };
 
 /** Which own source a call reads: the object's name, the local include; undefined for another call. */
+/**
+ * Whether a call of `name` with `args` is the store's `action`: core's tool
+ * of it (WriteResource, ReadResource), or compact's HandlerResource with
+ * that action.
+ */
+export function isStoreCall(
+  name: string,
+  args: JsonValue,
+  action: 'write' | 'read',
+): boolean {
+  return name === 'HandlerResource'
+    ? text(args, 'action') === action
+    : name === (action === 'write' ? 'WriteResource' : 'ReadResource');
+}
+
 export function ownSourceRead(
   name: string,
   args: JsonValue,

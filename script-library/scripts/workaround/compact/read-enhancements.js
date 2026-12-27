@@ -15,7 +15,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -43,8 +43,8 @@
  * @calls HandlerSearch where_used
  * @calls HandlerRead FUNCTION_MODULE
  * @calls HandlerRead INCLUDE
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @route helper-class: temporary-class
  * @route adt: tool HandlerRead, tool HandlerSearch
@@ -128,7 +128,7 @@ async function stored(result) {
     ...(refused.length > 0 ? { refused } : {}),
     stored_in: `Stored in ${entries.length - refused.length + parts.length} resources of this session; read ${parts[0].uri} first.`,
     resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: ReadResource the ones you need` })),
+    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read` })),
   };
 }
 
@@ -143,7 +143,7 @@ async function indexParts(entries, head, first = 0) {
   const holds = `the index of ${SCRIPT}'s result, ${span}: each unit with what it holds and the URI of its resource, or why the store refused it`;
   const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), `${SCRIPT} / ${holds}`, 0);
   if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(`WriteResource refused the index of ${SCRIPT}'s result: ${written.refused}`);
+  if (entries.length < 2) throw new Error(`HandlerResource write refused the index of ${SCRIPT}'s result: ${written.refused}`);
   const half = Math.ceil(entries.length / 2);
   return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
 }
@@ -155,7 +155,7 @@ async function indexParts(entries, head, first = 0) {
  * error.
  */
 async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
@@ -163,7 +163,7 @@ async function writeResource(text, description, key) {
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(`WriteResource: ${words}`);
+  throw new Error(`HandlerResource write: ${words}`);
 }
 
 /** `text` on one line: its line breaks as blanks. */
@@ -462,7 +462,7 @@ function functionNumber(number) {
 
 /** The names a code-facts enhancement_calls table holds, added to the lists asked for. */
 async function fromFacts() {
-  const table = JSON.parse((await call('ReadResource', { uri: factsUri })).text);
+  const table = JSON.parse((await call('HandlerResource', { action: 'read', uri: factsUri })).text);
   if (table.table !== 'enhancement_calls') throw new Error(`facts must be the enhancement_calls table of a code-facts run; ${factsUri} holds ${table.table ?? 'no table'}`);
   for (const row of table.rows ?? []) {
     if (row.kind === 'get badi' || row.kind === 'call badi') addBadi(badis, row.badi, 30);

@@ -101,11 +101,12 @@ allow-actions:
   - HandlerHelp.find_guide
   - HandlerHelp.read_guide
   - HandlerHelp.find_tool
-  - ListResources
-  - ReadResource
+  - HandlerResource.list
+  - HandlerResource.read
 ```
 
-On compact the guide tools are `HandlerHelp`'s actions (`find_guide`, `read_guide`, `find_tool`), and its switch is
+On compact the guide tools are `HandlerHelp`'s actions (`find_guide`, `read_guide`, `find_tool`), the resources
+`HandlerResource`'s (`list`, `read`, `write`, `discard`), and its switch is
 `HandlerHelp`'s `use_profile`, served beside every profile but `full`.
 
 **Use it.** Ask the model to switch to it (`UseProfile` with `name: class-review`; on compact `HandlerHelp` with

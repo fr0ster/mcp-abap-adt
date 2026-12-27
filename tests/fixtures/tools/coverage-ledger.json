@@ -2171,6 +2171,34 @@
       "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
+  "HandlerResource#discard": {
+    "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/scriptRuns.live.test.ts"
+    }
+  },
+  "HandlerResource#list": {
+    "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/scriptRuns.live.test.ts"
+    }
+  },
+  "HandlerResource#read": {
+    "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/scriptRuns.live.test.ts"
+    }
+  },
+  "HandlerResource#write": {
+    "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/scriptRuns.live.test.ts"
+    }
+  },
   "HandlerRun#atc_run": {
     "unit": "src/__tests__/unit/pins/transportAtcCompact.pins.test.ts",
     "live": {

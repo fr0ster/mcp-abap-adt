@@ -2501,8 +2501,10 @@ const narrowStarts = (
                   'HandlerHelp.find_tool',
                 ]
               : ['FindGuide', 'ReadGuide', 'FindTool']),
-            'ListResources',
-            'ReadResource',
+            // Compact's resources are HandlerResource's actions (2026-12-27).
+            ...(isCompact(served)
+              ? ['HandlerResource.list', 'HandlerResource.read']
+              : ['ListResources', 'ReadResource']),
           ],
         },
       },
@@ -2510,7 +2512,15 @@ const narrowStarts = (
   ],
   [
     'use-profile-min',
-    { profiles: { 'use-profile-min': { 'allow-actions': ['ListResources'] } } },
+    {
+      profiles: {
+        'use-profile-min': {
+          'allow-actions': [
+            isCompact(served) ? 'HandlerResource.list' : 'ListResources',
+          ],
+        },
+      },
+    },
   ],
 ];
 
@@ -2707,7 +2717,8 @@ describe('the restrictions hold over an own profile in a batch too', () => {
   async function holds(call: Call): Promise<void> {
     const failed = (answer: unknown) =>
       CallToolResultSchema.parse(answer).isError === true;
-    await call('WriteResource', {
+    const written = await call('HandlerResource', {
+      action: 'write',
       kind: 'profile',
       text: ownProfile({
         name: 'reads',
@@ -2715,6 +2726,7 @@ describe('the restrictions hold over an own profile in a batch too', () => {
         allow: ['HandlerBatch', 'HandlerRead.CLASS', 'HandlerRead.PROGRAM'],
       }),
     });
+    assert.equal(failed(written), false, textOf(written));
     const { name: tool, arguments: args } = switchCall(COMPACT, {
       name: 'reads',
     });

@@ -216,7 +216,12 @@ describe('instructions at initialize', () => {
     try {
       const instructions = client.getInstructions() ?? '';
       assert.ok(instructions.includes('HandlerScript'), instructions);
-      await client.callTool({ name: 'ListResources', arguments: {} });
+      // The stated family's resource tool: compact's HandlerResource.
+      const listed = await client.callTool({
+        name: 'HandlerResource',
+        arguments: { action: 'list' },
+      });
+      assert.notEqual(listed.isError, true, JSON.stringify(listed));
     } finally {
       await client.close();
     }

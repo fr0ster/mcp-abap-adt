@@ -46,6 +46,7 @@ import {
 import {
   coreToolSets,
   defaultProfileRules,
+  familyOf,
   fullToolSet,
   type ProfileRules,
   profileRulesOf,
@@ -432,10 +433,17 @@ describe('a write of a faulty document is refused, nothing stored', () => {
       liveSessionKeys: new LiveSessionKeys({ stores: [store] }),
     });
     const client = await clientOf(server);
+    // Compact's resources are HandlerResource's (2026-12-27).
+    const compact = familyOf(toolSet) === 'compact';
     return {
       write: (args: Record<string, unknown>) =>
-        client.call('WriteResource', args),
-      discard: (uri: unknown) => client.call('DiscardResource', { uri }),
+        compact
+          ? client.call('HandlerResource', { action: 'write', ...args })
+          : client.call('WriteResource', args),
+      discard: (uri: unknown) =>
+        compact
+          ? client.call('HandlerResource', { action: 'discard', uri })
+          : client.call('DiscardResource', { uri }),
       close: async () => {
         await client.close();
         await closeInstance(server);

@@ -38,8 +38,8 @@
  *   "required": ["evidence", "overview_uri", "facts_uri", "counts", "gaps", "stored_in", "resources", "next"]
  * }
  * @purpose Extracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @calls [HandlerRead]
  * @calls [HandlerBatch]
  * @set compact
@@ -72,7 +72,7 @@ async function call(tool, input, key) {
 }
 
 async function readText(uri, key) {
-  return (await call('ReadResource', { uri }, key)).text;
+  return (await call('HandlerResource', { action: 'read', uri }, key)).text;
 }
 
 /** Runs `work(item, key)` over `items` on keys 0..parallel-1; results in order. */
@@ -2333,7 +2333,7 @@ const macrosIn = (rows) => {
 const some = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 async function store(text, description, key) {
-  return (await call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, key)).uri;
+  return (await call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, key)).uri;
 }
 
 const counts = Object.fromEntries(TABLES.map((table) => [table, rowsOf[table].length]));

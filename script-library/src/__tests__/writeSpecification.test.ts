@@ -23,6 +23,7 @@ import {
   CODE_UNITS,
   DEVELOPMENT_TRANSPORT,
   FixtureServer,
+  isStoreCall,
   PACKAGE,
 } from './fixtures/analysisCorpus';
 import { runScript } from './quickjsRun';
@@ -185,7 +186,10 @@ for (const set of SETS) {
       ]);
       assert.deepEqual(
         header.calls.map((call) => call.tool),
-        [runToolOf(set), 'WriteResource'],
+        [
+          runToolOf(set),
+          set === 'compact' ? 'HandlerResource' : 'WriteResource',
+        ],
       );
     });
 
@@ -348,7 +352,12 @@ for (const set of SETS) {
       ]) {
         const { server } = await specify(set, args);
         const called = [...new Set(server.calls.map((call) => call.name))];
-        assert.ok(called.includes('WriteResource'), JSON.stringify(called));
+        assert.ok(
+          server.calls.some((call) =>
+            isStoreCall(call.name, call.args, 'write'),
+          ),
+          JSON.stringify(called),
+        );
         assert.deepEqual(
           called.filter(creates),
           [],
@@ -458,7 +467,7 @@ for (const set of SETS) {
         [`${LIBRARY}explain-development.js`],
       );
       assert.equal(
-        server.calls.some((call) => call.name === 'WriteResource'),
+        server.calls.some((call) => isStoreCall(call.name, call.args, 'write')),
         false,
       );
     });

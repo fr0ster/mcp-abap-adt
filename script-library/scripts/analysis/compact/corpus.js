@@ -54,8 +54,8 @@
  * @calls HandlerSearch package_tree
  * @calls HandlerSearch search_object
  * @calls HandlerRead versions
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @calls [HandlerBatch]
  * @stores corpus-index
  * @set compact
@@ -170,8 +170,8 @@ const written = [];
 /** Writes `text` as a resource described `description`: its URI. */
 async function write(text, description, mimeType, key) {
   const saved = await call(
-    'WriteResource',
-    { kind: 'transfer', text, description, mime_type: mimeType },
+    'HandlerResource',
+    { action: 'write', kind: 'transfer', text, description, mime_type: mimeType },
     key,
   );
   written.push({ uri: saved.uri, description });
@@ -2411,7 +2411,7 @@ const blockFacts = (block) => ({ kind: block.kind, first_line: block.first_line,
  * A corpus index keeps no entries and no members: it is refused.
  */
 async function developmentFrom(uri) {
-  const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
+  const read = JSON.parse((await call('HandlerResource', { action: 'read', uri }, 0)).text);
   const entry = read.development;
   if (entry === undefined || entry === null) throw new Error(`${uri}: this resource names no development`);
   if (read.request_entries === undefined) {

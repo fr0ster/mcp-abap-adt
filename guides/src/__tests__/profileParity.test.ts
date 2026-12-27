@@ -19,6 +19,7 @@ import {
   SCRIPT_MODEL_CEILING,
   toolAccess,
 } from '../../../src/lib/access/toolAccess';
+import { RESOURCE_ACTIONS } from '../../../src/lib/compact/resourceGroup';
 import { SCRIPT_ACTIONS } from '../../../src/lib/compact/scriptRuns/handleHandlerScript';
 import { COMPACT_PROFILES } from '../compactProfiles';
 import { toolName } from '../profileGrants';
@@ -153,12 +154,17 @@ describe('a profile serves the same operations and types in core and compact', (
     );
     const compactGrants = [...SCRIPT_MODEL_CEILING].flatMap((name) => {
       if (!compact.tools.has(name)) return [];
-      const actions = SCRIPT_ACTIONS.filter((action) =>
-        ceiling.may('model', name, action),
-      );
-      return name === 'HandlerScript'
-        ? actions.map((action) => `${name}.${action}`)
-        : [name];
+      // A tool by action: compact's script and resource tools.
+      const byAction: Readonly<Record<string, readonly string[]>> = {
+        HandlerScript: SCRIPT_ACTIONS,
+        HandlerResource: RESOURCE_ACTIONS,
+      };
+      const of = byAction[name];
+      return of === undefined
+        ? [name]
+        : of
+            .filter((action) => ceiling.may('model', name, action))
+            .map((action) => `${name}.${action}`);
     });
     const found = differencesOf('tiny', coreTools, compactGrants);
     const known = KNOWN_DIFFERENCES.filter((row) => row.profile === 'tiny');

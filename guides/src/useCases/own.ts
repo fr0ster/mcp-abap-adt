@@ -39,12 +39,6 @@ function argumentsOf(
   ];
 }
 
-/** A change: the old one read, and discarded for the new copy. */
-const CHANGE: readonly UseCaseCall[] = [
-  { tool: 'ReadResource', args: { uri: '<uri of the stored one>' } },
-  { tool: 'DiscardResource', args: { uri: '<uri of the stored one>' } },
-];
-
 type Family = 'core' | 'compact';
 
 /** `of` for each family of tools. */
@@ -53,19 +47,61 @@ const each = <T>(of: (family: Family) => T): ByFamily<T> => ({
   compact: of('compact'),
 });
 
+/** What is done with the resources. */
+type StoreAction = 'read' | 'write' | 'list' | 'discard';
+
+const CORE_STORE: Readonly<Record<StoreAction, string>> = {
+  read: 'ReadResource',
+  write: 'WriteResource',
+  list: 'ListResources',
+  discard: 'DiscardResource',
+};
+
+/** The resource tool doing `action` in `family`'s words: core's tool, compact's `HandlerResource` action. */
+const store = (family: Family, action: StoreAction): string =>
+  family === 'core' ? CORE_STORE[action] : `HandlerResource ${action}`;
+
+/** The same, as text names a tool: in backticks. */
+const storeNamed = (family: Family, action: StoreAction): string =>
+  family === 'core'
+    ? `\`${CORE_STORE[action]}\``
+    : `\`HandlerResource\` \`${action}\``;
+
+/** The call doing `action` with `args` in `family`. */
+const storeCall = (
+  family: Family,
+  action: StoreAction,
+  args: UseCaseCall['args'],
+): UseCaseCall =>
+  family === 'core'
+    ? { tool: CORE_STORE[action], args }
+    : { tool: 'HandlerResource', args: { action, ...args } };
+
+/** A use of the resource tool doing `action` in `family`. */
+const storeUse = (family: Family, action: StoreAction) =>
+  family === 'core'
+    ? { tool: CORE_STORE[action] }
+    : { tool: 'HandlerResource', value: action };
+
+/** A change: the old one read, and discarded for the new copy. */
+const CHANGE: ByFamily<readonly UseCaseCall[]> = each((family) => [
+  storeCall(family, 'read', { uri: '<uri of the stored one>' }),
+  storeCall(family, 'discard', { uri: '<uri of the stored one>' }),
+]);
+
 const otherOf = (family: Family): Family =>
   family === 'core' ? 'compact' : 'core';
 
 /** What is left alone where the name must be free first: a discarded one could not be written again. */
 const keepName = (family: Family): string =>
-  `Its name stays taken as long as the old one is stored. One whose \`tools\` is \`${otherOf(family)}\` this server cannot write: leave it as it is and tell the user. For any other, to keep the name, keep its text, discard it with \`DiscardResource\` and write the new one.`;
+  `Its name stays taken as long as the old one is stored. One whose \`tools\` is \`${otherOf(family)}\` this server cannot write: leave it as it is and tell the user. For any other, to keep the name, keep its text, discard it with ${storeNamed(family, 'discard')} and write the new one.`;
 
 /** What becomes of the prompt that names the changed `what`; `by`: what it names it by. */
 const namedBy = (family: Family, what: string, by: string): string =>
   `Where a stored prompt names the ${what}, the discard is refused and says which. Read that prompt first. One whose \`tools\` is \`${otherOf(family)}\` this server cannot write again: leave it and the old ${what} stored, and tell the user. For any other, keep its text, discard it, as it keeps its name taken, write it again with ${by}, and discard the old ${what} last.`;
 
-const neverInPlace = (what: string): string =>
-  `A stored ${what} is never updated in place. To change the one at \`uri\`, read it with \`ReadResource\``;
+const neverInPlace = (family: Family, what: string): string =>
+  `A stored ${what} is never updated in place. To change the one at \`uri\`, read it with ${storeNamed(family, 'read')}`;
 
 /**
  * A script of `body` over the list `args.<list>`: its lanes work side by side,
@@ -118,7 +154,7 @@ const SCRIPT_OF_USERS = `/**
     found.push({ object: one.object_name, users: users.length, uri });`,
  )}`;
 
-/** The script of a server whose scripts reach no where-used: it calls the store alone, alike in both families. */
+/** The script of a server whose scripts reach no where-used: it calls the store alone (core's words; compact's: `SCRIPTS`). */
 const SCRIPT_OF_TEXTS = `/**
  * @script stored-texts
  * @description Which stored texts are about each of the words given.
@@ -155,10 +191,10 @@ const CHANGE_CALLS: ByFamily<Names> = {
   },
 };
 
-const STORE_CALLS: OwnExample['uses'] = [
-  { tool: 'ListResources' },
-  { tool: 'ReadResource' },
-];
+const STORE_CALLS: ByFamily<OwnExample['uses']> = each((family) => [
+  storeUse(family, 'list'),
+  storeUse(family, 'read'),
+]);
 
 const SCRIPTS: ByFamily<readonly OwnExample[]> = each((family) => [
   {
@@ -168,10 +204,22 @@ const SCRIPTS: ByFamily<readonly OwnExample[]> = each((family) => [
         : SCRIPT_OF_USERS.replace(
             "'GetWhereUsed',\n      { ...one,",
             "'HandlerSearch',\n      { action: 'where_used', ...one,",
+          ).replace(
+            "'WriteResource',\n      {\n        kind:",
+            "'HandlerResource',\n      {\n        action: 'write',\n        kind:",
           ),
-    uses: [...CHANGE_CALLS[family].uses.slice(0, 1), { tool: 'WriteResource' }],
+    uses: [...CHANGE_CALLS[family].uses.slice(0, 1), storeUse(family, 'write')],
   },
-  { text: SCRIPT_OF_TEXTS, uses: STORE_CALLS.slice(0, 1) },
+  {
+    text:
+      family === 'core'
+        ? SCRIPT_OF_TEXTS
+        : SCRIPT_OF_TEXTS.replace(
+            "mcp.call('ListResources', { query: one }",
+            "mcp.call('HandlerResource', { action: 'list', query: one }",
+          ),
+    uses: STORE_CALLS[family].slice(0, 1),
+  },
 ]);
 
 const PROMPTS: ByFamily<readonly OwnExample[]> = each((family) => {
@@ -201,9 +249,9 @@ arguments:
     description: What is asked about.
     required: true
 ---
-Find the stored texts on the subject with ListResources and read each with ReadResource. Say what is known, where it stands, and what no text says.
+Find the stored texts on the subject with ${store(family, 'list')} and read each with ${store(family, 'read')}. Say what is known, where it stands, and what no text says.
 `,
-      uses: STORE_CALLS,
+      uses: STORE_CALLS[family],
     },
   ];
 });
@@ -227,11 +275,11 @@ description: How a change of a class is examined here. Read it before a public m
 name: what-is-known
 description: How stored texts are used here. Read it before something is examined anew.
 ---
-1. Find the texts on the subject with ListResources, by one word at a time.
-2. Read each that fits with ReadResource, and note from when it is.
+1. Find the texts on the subject with ${store(family, 'list')}, by one word at a time.
+2. Read each that fits with ${store(family, 'read')}, and note from when it is.
 3. Examine only what no text answers, and store what was found.
 `,
-      uses: STORE_CALLS,
+      uses: STORE_CALLS[family],
     },
   ];
 });
@@ -274,31 +322,38 @@ const PROFILES: ByFamily<readonly OwnExample[]> = each((family) => [
           'HandlerSearch.search_object',
           'HandlerSearch.where_used',
           'HandlerRead.CLASS',
-          'ReadResource',
+          'HandlerResource.read',
           'HandlerScript.run',
         ],
   ),
   profileOf(
     family,
     ['stored-texts', 'Find and read what is stored on this server.'],
-    ['ListResources', 'ReadResource'],
+    family === 'core'
+      ? ['ListResources', 'ReadResource']
+      : ['HandlerResource.list', 'HandlerResource.read'],
   ),
 ]);
 
-/** The call that writes the first of `examples`, with the argument its text goes into. */
+/**
+ * The call that writes the first of `examples` in `family`, with the
+ * argument its text goes into: core's WriteScript for a script, compact's
+ * `HandlerResource` `write` for every kind.
+ */
 const writing = (
+  family: Family,
   kind: 'prompt' | 'guide' | 'profile' | 'script',
   [example]: readonly OwnExample[],
 ): UseCaseCall => {
   const text = example?.text ?? '';
-  return kind === 'script'
+  return family === 'core' && kind === 'script'
     ? { tool: 'WriteScript', args: { script: text } }
-    : { tool: 'WriteResource', args: { kind, text } };
+    : storeCall(family, 'write', { kind, text });
 };
 
 const ONLY_WRITE_RESOURCE = {
   core: ['WriteResource'],
-  compact: ['WriteResource'],
+  compact: ['HandlerResource.write'],
 } as const;
 
 export const OWN_USE_CASES: readonly UseCase[] = [
@@ -316,14 +371,14 @@ export const OWN_USE_CASES: readonly UseCase[] = [
       format:
         'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. It does a class of tasks, not one: what changes from one to the next comes in `args`. Independent calls run in parallel, as many as `mcp.parallelCalls`, each lane on a session key of its own (`{ session: n }`). It answers `{ summary, data }`: the summary is what the model reads first. A result above the size limit of the server comes back as its summary and session resources (`data_stored`); store a resource yourself only for what another script reads next. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
       change: each(
-        () =>
-          `${neverInPlace('script')}, write the changed text as a new copy, then discard the old one with \`DiscardResource\`; the new copy has a URI of its own.`,
+        (family) =>
+          `${neverInPlace(family, 'script')}, write the changed text as a new copy, then discard the old one with ${storeNamed(family, 'discard')}; the new copy has a URI of its own.`,
       ),
       examples: SCRIPTS,
     },
-    onlyWith: { core: ['WriteScript'], compact: ['WriteScript'] },
+    onlyWith: { core: ['WriteScript'], compact: ['HandlerResource.write'] },
     core: [
-      writing('script', SCRIPTS.core),
+      writing('core', 'script', SCRIPTS.core),
       {
         tool: 'RunScript',
         args: {
@@ -333,10 +388,10 @@ export const OWN_USE_CASES: readonly UseCase[] = [
           },
         },
       },
-      ...CHANGE,
+      ...CHANGE.core,
     ],
     compact: [
-      writing('script', SCRIPTS.compact),
+      writing('compact', 'script', SCRIPTS.compact),
       {
         tool: 'HandlerScript',
         args: {
@@ -351,7 +406,7 @@ export const OWN_USE_CASES: readonly UseCase[] = [
           ],
         },
       },
-      ...CHANGE,
+      ...CHANGE.compact,
     ],
   },
   {
@@ -368,13 +423,13 @@ export const OWN_USE_CASES: readonly UseCase[] = [
       format: `${PROMPT_FORMAT_WORDS} The text states the goal, and what a good answer says. A guide or a profile it names is stored before it, in the same scope.`,
       change: each(
         (family) =>
-          `${neverInPlace('prompt')} and write the changed text as a new copy. ${keepName(family)}`,
+          `${neverInPlace(family, 'prompt')} and write the changed text as a new copy. ${keepName(family)}`,
       ),
       examples: PROMPTS,
     },
     onlyWith: ONLY_WRITE_RESOURCE,
-    core: [writing('prompt', PROMPTS.core), ...CHANGE],
-    compact: [writing('prompt', PROMPTS.compact), ...CHANGE],
+    core: [writing('core', 'prompt', PROMPTS.core), ...CHANGE.core],
+    compact: [writing('compact', 'prompt', PROMPTS.compact), ...CHANGE.compact],
   },
   {
     name: 'write-guide',
@@ -390,13 +445,13 @@ export const OWN_USE_CASES: readonly UseCase[] = [
       format: `${GUIDE_FORMAT_WORDS} The description says what the guide covers and when to read it: by these words it is found.`,
       change: each(
         (family) =>
-          `${neverInPlace('guide')}, write the changed text as a new copy, then discard the old one with \`DiscardResource\`; the new copy has a URI of its own. ${namedBy(family, 'guide', 'the new URI')}`,
+          `${neverInPlace(family, 'guide')}, write the changed text as a new copy, then discard the old one with ${storeNamed(family, 'discard')}; the new copy has a URI of its own. ${namedBy(family, 'guide', 'the new URI')}`,
       ),
       examples: GUIDES,
     },
     onlyWith: ONLY_WRITE_RESOURCE,
-    core: [writing('guide', GUIDES.core), ...CHANGE],
-    compact: [writing('guide', GUIDES.compact), ...CHANGE],
+    core: [writing('core', 'guide', GUIDES.core), ...CHANGE.core],
+    compact: [writing('compact', 'guide', GUIDES.compact), ...CHANGE.compact],
   },
   {
     name: 'write-profile',
@@ -412,12 +467,15 @@ export const OWN_USE_CASES: readonly UseCase[] = [
       format: PROFILE_FORMAT_WORDS,
       change: each(
         (family) =>
-          `${neverInPlace('profile')} and write the changed text as a new copy. ${keepName(family)} ${namedBy(family, 'profile', 'the name of the new one, which is another then')}`,
+          `${neverInPlace(family, 'profile')} and write the changed text as a new copy. ${keepName(family)} ${namedBy(family, 'profile', 'the name of the new one, which is another then')}`,
       ),
       examples: PROFILES,
     },
     onlyWith: ONLY_WRITE_RESOURCE,
-    core: [writing('profile', PROFILES.core), ...CHANGE],
-    compact: [writing('profile', PROFILES.compact), ...CHANGE],
+    core: [writing('core', 'profile', PROFILES.core), ...CHANGE.core],
+    compact: [
+      writing('compact', 'profile', PROFILES.compact),
+      ...CHANGE.compact,
+    ],
   },
 ];

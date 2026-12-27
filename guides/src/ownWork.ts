@@ -6,6 +6,7 @@
  * for. The text names the tools that are there alone.
  */
 import {
+  offersValue,
   type PromptKit,
   type ProviderView,
   runToolOf,
@@ -27,7 +28,7 @@ export const isOwnWork = (useCase: UseCasePiece): useCase is OwnWork =>
 interface Place {
   /** The profile to be in; `undefined` where the server names none. */
   readonly profile: string | undefined;
-  readonly has: (tool: string) => boolean;
+  readonly has: (tool: string, value?: string) => boolean;
 }
 
 function placeOf(
@@ -35,29 +36,63 @@ function placeOf(
   { profile: tiny, calls }: OwnWork,
 ): Place {
   const { inUse, serves } = profiles;
-  const now = (tool: string): boolean => toolServed(view, { tool }, 'model');
-  const switched = (tool: string): boolean => serves(tiny, tool);
+  const now = (tool: string, value?: string): boolean =>
+    toolServed(view, value === undefined ? { tool } : { tool, value }, 'model');
+  const switched = (tool: string, value?: string): boolean =>
+    serves(tiny, tool, value);
   return inUse !== undefined &&
-    calls.some(({ tool }) => !now(tool) && switched(tool))
+    calls.some(({ tool, value }) => !now(tool, value) && switched(tool, value))
     ? { profile: tiny, has: switched }
     : { profile: inUse, has: now };
 }
 
-/** The tool that stores the document of `useCase`, with the argument it goes into. */
-function writingOf({ own: { kind } }: OwnWork) {
+/**
+ * The tool that stores the document of `useCase` on `view`, with the
+ * argument it goes into and how the text names it: core's WriteScript for a
+ * script, WriteResource else; compact's `HandlerResource` `write` for every
+ * kind.
+ */
+function writingOf(view: ProviderView, { own: { kind } }: OwnWork) {
+  if (view.setKind === 'compact') {
+    return {
+      tool: 'HandlerResource',
+      value: 'write',
+      argument: 'text',
+      named: '`HandlerResource` `write`',
+    };
+  }
   return kind === 'script'
-    ? { tool: 'WriteScript', argument: 'script' }
-    : { tool: 'WriteResource', argument: 'text' };
+    ? {
+        tool: 'WriteScript',
+        value: undefined,
+        argument: 'script',
+        named: '`WriteScript`',
+      }
+    : {
+        tool: 'WriteResource',
+        value: undefined,
+        argument: 'text',
+        named: '`WriteResource`',
+      };
 }
 
-/** A tool as this server has it, for the model or, after a switch, for it. */
-const listedTool = (view: ProviderView, tool: string) =>
-  view.modelTools.get(tool) ?? view.scriptTools.get(tool);
+/**
+ * A tool as this server has it, for the model or, after a switch, for it;
+ * with `value`, the one of the two that offers it (compact's
+ * `HandlerResource` the model is shown without `write`, a script's with it).
+ */
+const listedTool = (view: ProviderView, tool: string, value?: string) =>
+  [view.modelTools.get(tool), view.scriptTools.get(tool)].find(
+    (listed) =>
+      listed !== undefined &&
+      (value === undefined || offersValue(listed, value)),
+  );
 
 /** Whether the store takes the kind of `useCase`, as the tool's schema says. */
 function kindKept(view: ProviderView, useCase: OwnWork): boolean {
   const { own } = useCase;
-  const tool = listedTool(view, writingOf(useCase).tool);
+  const { tool: name, value } = writingOf(view, useCase);
+  const tool = listedTool(view, name, value);
   return (
     own.kind === 'script' ||
     tool === undefined ||
@@ -95,18 +130,18 @@ function writeLines(
   useCase: OwnWork,
   has: Place['has'],
 ): readonly string[] {
-  const { tool, argument } = writingOf(useCase);
+  const { tool, value, argument, named } = writingOf(view, useCase);
   const { kind } = useCase.own;
-  const schema = listedTool(view, tool)?.inputSchema;
+  const schema = listedTool(view, tool, value)?.inputSchema;
   const scope = descriptionOf(schema, 'scope');
   // Without `scope`, the argument a script goes into says where one is kept.
   const place = scope === undefined && kind === 'script' ? argument : 'scope';
   const kept = descriptionOf(schema, place);
   const run = runToolOf(view.setKind);
   return [
-    kind === 'script'
-      ? `Write it with \`${tool}\`, the program in \`${argument}\`. The answer gives its URI.`
-      : `Write it with \`${tool}\`, \`kind\` \`${kind}\` and the document in \`${argument}\`. The answer gives its URI.`,
+    kind === 'script' && argument === 'script'
+      ? `Write it with ${named}, the program in \`${argument}\`. The answer gives its URI.`
+      : `Write it with ${named}, \`kind\` \`${kind}\` and the ${kind === 'script' ? 'program' : 'document'} in \`${argument}\`. The answer gives its URI.`,
     ...(kept === undefined
       ? []
       : [`\`${place}\`: ${kept}${kept.endsWith('.') ? '' : '.'}`]),
@@ -120,12 +155,14 @@ function writeLines(
 
 /** Where the copy of a changed text goes, and what is checked before the old one goes, where the store has more than one place for it. */
 function placeLines(view: ProviderView, useCase: OwnWork): readonly string[] {
-  const { tool } = writingOf(useCase);
-  const listed = listedTool(view, tool);
+  const { tool, value, named } = writingOf(view, useCase);
+  const listed = listedTool(view, tool, value);
+  const read =
+    view.setKind === 'compact' ? '`HandlerResource` `read`' : '`ReadResource`';
   return listed !== undefined && toolFields(listed).values('scope').length > 1
     ? [
-        'Write each new copy in the `scope` of the one it replaces, which `ReadResource` answers.',
-        `Before you discard anything, check in the \`scope\` of \`${tool}\` that the store takes a text of that kind there; where it does not, discard nothing and tell the user.`,
+        `Write each new copy in the \`scope\` of the one it replaces, which ${read} answers.`,
+        `Before you discard anything, check in the \`scope\` of ${named} that the store takes a text of that kind there; where it does not, discard nothing and tell the user.`,
       ]
     : [];
 }
@@ -145,10 +182,14 @@ export function ownWork(
   const { view } = kit;
   const { own, task } = useCase;
   const { profile, has } = placeOf(kit, useCase);
-  if (!has(writingOf(useCase).tool) || !kindKept(view, useCase)) {
+  const writing = writingOf(view, useCase);
+  if (!has(writing.tool, writing.value) || !kindKept(view, useCase)) {
     return undefined;
   }
-  const changes = has('ReadResource') && has('DiscardResource');
+  const changes =
+    view.setKind === 'compact'
+      ? has('HandlerResource', 'read') && has('HandlerResource', 'discard')
+      : has('ReadResource') && has('DiscardResource');
   const example = exampleIn(kit, useCase, profile);
   return {
     goal: [

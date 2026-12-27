@@ -195,11 +195,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   ],
   'scripts-resources': [
     { tool: 'HandlerScript' },
-    { tool: 'WriteScript' },
-    { tool: 'ListResources' },
-    { tool: 'ReadResource' },
-    { tool: 'WriteResource' },
-    { tool: 'DiscardResource' },
+    { tool: 'HandlerResource' },
     { tool: 'HandlerBatch' },
     { tool: 'HandlerSession' },
     { tool: 'HandlerHelp' },

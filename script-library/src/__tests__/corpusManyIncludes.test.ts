@@ -18,7 +18,11 @@ import type {
   JsonValue,
   McpResult,
 } from '../../../script-runs/src/runner/wire';
-import { FixtureServer, type RecordedCall } from './fixtures/analysisCorpus';
+import {
+  FixtureServer,
+  isStoreCall,
+  type RecordedCall,
+} from './fixtures/analysisCorpus';
 import { largePrograms } from './fixtures/largeProgram';
 import {
   arg,
@@ -51,7 +55,7 @@ class RefusingServer extends FixtureServer {
   ): ReturnType<FixtureServer['served']> {
     const description = (args as JsonObject).description;
     if (
-      name === 'WriteResource' &&
+      isStoreCall(name, args, 'write') &&
       typeof description === 'string' &&
       description.includes(`/ declarations ${this.refused}:`)
     )
@@ -309,8 +313,8 @@ for (const set of SETS) {
       const { server } = await corpusOf(set, [
         { name: 'ZLARGE', includes: 300, forms: 2 },
       ]);
-      const writes = server.calls.filter(
-        (call) => call.name === 'WriteResource',
+      const writes = server.calls.filter((call) =>
+        isStoreCall(call.name, call.args, 'write'),
       );
       const units = writes.filter((call) =>
         String(arg(call, 'description')).includes(' / declarations '),
@@ -339,7 +343,7 @@ for (const set of SETS) {
       assert.equal(objectOf(answer).objects, 0);
       const units = server.calls.filter(
         (call) =>
-          call.name === 'WriteResource' &&
+          isStoreCall(call.name, call.args, 'write') &&
           String(arg(call, 'description')).includes(' / declarations '),
       );
       // Those begun before it, those on the other keys as it was refused.
@@ -356,7 +360,7 @@ for (const set of SETS) {
           server.calls
             .filter(
               (call) =>
-                call.name === 'WriteResource' &&
+                isStoreCall(call.name, call.args, 'write') &&
                 String(arg(call, 'description')).startsWith(
                   `PROG ${program} / declarations `,
                 ),

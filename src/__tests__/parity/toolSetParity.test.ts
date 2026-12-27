@@ -935,10 +935,11 @@ for (const transportName of [
         // without --enable-data-tools (HandlerRead, HandlerSearch,
         // HandlerTest, HandlerRun, HandlerFeed, HandlerWrite,
         // HandlerTransport, HandlerAbapGit, HandlerDebug, HandlerScript,
-        // HandlerSession, HandlerBatch; HandlerGetData is the thirteenth), the
-        // five resource tools, HandlerHelp (FindGuide, ReadGuide and FindTool
-        // as its actions, 2026-12-25) and FindScript.
-        assert.equal(compact.tools.length, 12 + 5 + 2);
+        // HandlerSession, HandlerBatch; HandlerGetData is the thirteenth),
+        // HandlerResource (the five resource tools as its actions,
+        // 2026-12-27), HandlerHelp (FindGuide, ReadGuide and FindTool as its
+        // actions, 2026-12-25) and FindScript.
+        assert.equal(compact.tools.length, 12 + 1 + 2);
         assert.ok(compact.tools.includes('HandlerHelp'));
         {
           const actual = compact.tools;
@@ -952,7 +953,7 @@ for (const transportName of [
         }
         // compact-ro: the same but HandlerTransport, which writes alone;
         // HandlerRun whole, HandlerWrite with its reads.
-        assert.equal(compactRo.tools.length, 11 + 5 + 2);
+        assert.equal(compactRo.tools.length, 11 + 1 + 2);
         assert.ok(compactRo.tools.includes('HandlerHelp'));
         assert.ok(compactRo.tools.includes('HandlerScript'));
         assert.ok(compactRo.tools.includes('HandlerRead'));
@@ -965,15 +966,30 @@ for (const transportName of [
         for (const tools of [full.tools, fullRo.tools]) {
           assert.ok(!tools.includes('HandlerBatch'));
         }
+        // Compact's resources are HandlerResource's actions (2026-12-27).
+        for (const tools of [compact.tools, compactRo.tools]) {
+          assert.ok(tools.includes('HandlerResource'));
+          for (const name of [
+            'ReadResource',
+            'WriteResource',
+            'WriteScript',
+            'ListResources',
+            'DiscardResource',
+          ]) {
+            assert.equal(tools.includes(name), false, name);
+          }
+        }
         for (const tools of [
           full.tools,
           fullRo.tools,
           compact.tools,
           compactRo.tools,
         ]) {
-          assert.ok(tools.includes('ReadResource'));
-          assert.ok(tools.includes('WriteResource'));
-          assert.ok(tools.includes('WriteScript'));
+          if (tools === full.tools || tools === fullRo.tools) {
+            assert.ok(tools.includes('ReadResource'));
+            assert.ok(tools.includes('WriteResource'));
+            assert.ok(tools.includes('WriteScript'));
+          }
           assert.deepStrictEqual(
             tools.filter((n) => n.startsWith('Batch')),
             [],

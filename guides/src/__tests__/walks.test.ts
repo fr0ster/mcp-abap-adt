@@ -689,9 +689,12 @@ describe('the example of each prompt that has own work written', () => {
         for (const tool of named) {
           assert.ok(on.view.scriptTools.has(tool), `${kind}: ${tool}`);
         }
-        const stored = await (kind === 'script'
-          ? on.client.call('WriteScript', { script: text })
-          : on.client.call('WriteResource', { kind, text }));
+        // Compact writes every kind with HandlerResource write (2026-12-27).
+        const stored = await (launch.family === 'compact'
+          ? on.client.call('HandlerResource', { action: 'write', kind, text })
+          : kind === 'script'
+            ? on.client.call('WriteScript', { script: text })
+            : on.client.call('WriteResource', { kind, text }));
         assert.equal(stored.isError, false, JSON.stringify(stored));
         if (kind !== 'script') continue;
         const { uri } = stored.payload;
@@ -707,9 +710,12 @@ describe('the example of each prompt that has own work written', () => {
         for (const each of found) {
           if (each.uri === undefined) continue;
           assert.equal(each.users, USERS.length);
-          const stored = await on.client.call('ReadResource', {
-            uri: each.uri,
-          });
+          const stored = await (launch.family === 'compact'
+            ? on.client.call('HandlerResource', {
+                action: 'read',
+                uri: each.uri,
+              })
+            : on.client.call('ReadResource', { uri: each.uri }));
           read.push(JSON.parse(z.string().parse(stored.payload.text)));
         }
         // The text it wrote is found under the URI it got.

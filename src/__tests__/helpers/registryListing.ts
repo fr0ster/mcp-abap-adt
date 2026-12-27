@@ -25,12 +25,12 @@
 import { launcherResourceProviders } from '../../../server-runtime/src/resourceProviders';
 import { isBackgroundRunTool } from '../../lib/backgroundRuns/tools';
 import { compactGuideToolsGroup } from '../../lib/compact/helpTools';
+import { resourceHandlersGroupOf } from '../../lib/compact/resourceTools';
 import { servedScriptActions } from '../../lib/compact/scriptRuns/group';
 import { HANDLER_SCRIPT } from '../../lib/compact/scriptRuns/handleHandlerScript';
 import type { ToolDefinition } from '../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../lib/handlers/registry/expositionRegistry';
 import { listedTool } from '../../lib/listedTool';
-import { ResourceHandlersGroup } from '../../lib/resources/group';
 import { guideToolsGroup } from '../../lib/resources/guideTools';
 import {
   providerViewOf,
@@ -39,6 +39,7 @@ import {
 } from '../../lib/resources/providerView';
 import { isScriptRunTool } from '../../lib/scriptRuns/tools';
 import { statedCodeRuns, statedSystemKind } from '../../lib/systemKind';
+import { familyOf } from '../../lib/toolSet';
 import { SERVED_STARTS, type SystemType } from './servedTools';
 import { profileOf } from './tinySets';
 
@@ -64,7 +65,7 @@ export function registryListing(): readonly RegistryTool[] {
       const context = noConnectionContext();
       const groups = [
         ...toolSet.groups(context, transport, { dataTools: true }),
-        new ResourceHandlersGroup(context),
+        resourceHandlersGroupOf(familyOf(toolSet), context),
       ];
       const ceiling = profileOf(toolSet)?.modelCeiling;
       const names = new Set<string>();

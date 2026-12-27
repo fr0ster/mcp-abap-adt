@@ -48,7 +48,7 @@ export const LIST_QUERY_WORDS =
  */
 export type ResourceToolsMode = 'all' | 'providers-only';
 
-function port(context: HandlerContext) {
+export function resourcePort(context: HandlerContext) {
   if (context.resources === undefined) {
     throw new ServerRefusal('resource_store_unavailable');
   }
@@ -59,7 +59,7 @@ function port(context: HandlerContext) {
  * A resource's reference as ReadResource answers it: its scope says whose
  * it is; its description as the store kept it.
  */
-function referenceOf(reference: ListedResource) {
+export function referenceOf(reference: ListedResource) {
   const { uri, kind, scope, mime_type, bytes } = reference;
   return { uri, ...descriptionOf(reference), kind, scope, mime_type, bytes };
 }
@@ -70,13 +70,13 @@ function referenceOf(reference: ListedResource) {
  * a committed write always returns its URI within one transport frame; the
  * description is read back from the listing or a read.
  */
-function acknowledgementOf(reference: ResourceReference) {
+export function acknowledgementOf(reference: ResourceReference) {
   const { uri, kind, scope, bytes } = reference;
   return { uri, kind, scope, bytes };
 }
 
 /** One entry of ListResources: the reference without its MIME type. */
-function listingEntryOf(reference: ListedResource) {
+export function listingEntryOf(reference: ListedResource) {
   const { uri, kind, scope, bytes } = reference;
   return { uri, ...descriptionOf(reference), kind, scope, bytes };
 }
@@ -88,7 +88,7 @@ const SCALAR = z.union([z.string(), z.number(), z.boolean(), z.null()]);
  * ReadResource's selection: the outline, or one part of the resource —
  * nothing of it given, the whole text, as before (`selection.ts`).
  */
-const SELECTION_FIELDS = {
+export const SELECTION_FIELDS = {
   outline: z
     .boolean()
     .optional()
@@ -144,7 +144,7 @@ const SELECTION_FIELDS = {
 };
 
 /** The words of a selection the resource cannot answer. */
-function selectionRefusalWords(why: string): string {
+export function selectionRefusalWords(why: string): string {
   return `The part asked for cannot be read: ${why}.`;
 }
 
@@ -157,7 +157,7 @@ const SCRIPT_NOTE_SCRIPT =
   " Ignored when the script has a typed header (@script): the header's interface line is the description; without a header, this is it.";
 
 /** The `description` argument of WriteResource and WriteScript: printable text on one line. */
-function descriptionField(scriptNote = '') {
+export function descriptionField(scriptNote = '') {
   return {
     description: z
       .string()
@@ -196,20 +196,22 @@ export function scriptDescription(
 }
 
 /** What each kind is, in WriteResource's schema. */
-const KIND_WORDS: Readonly<Record<ResourceKind, string>> = Object.freeze({
-  transfer: 'data handed between calls',
-  script: 'JavaScript, run by its uri as script_uri',
-  checkpoint: 'saved results',
-  guide: 'a SKILL.md document',
-  profile: 'a tool profile in YAML',
-  prompt: 'an MCP prompt in Markdown',
-});
+export const KIND_WORDS: Readonly<Record<ResourceKind, string>> = Object.freeze(
+  {
+    transfer: 'data handed between calls',
+    script: 'JavaScript, run by its uri as script_uri',
+    checkpoint: 'saved results',
+    guide: 'a SKILL.md document',
+    profile: 'a tool profile in YAML',
+    prompt: 'an MCP prompt in Markdown',
+  },
+);
 
 /** Where a text is kept, where the store names no scope. */
-const STORE_DECIDES = "Where it is kept is the server's store's.";
+export const STORE_DECIDES = "Where it is kept is the server's store's.";
 
 /** What a write answers and what becomes of a changed text: no tool updates one. */
-const NEW_COPY =
+export const NEW_COPY =
   'The answer gives its URI. A change is written as a new copy with a URI of its own.';
 
 /** WriteResource's `kind`: the kinds the store offers, `transfer` by default where it is one of them. */
@@ -324,7 +326,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         }),
       },
       async (context, { uri, ...selection }) => {
-        const record = await port(context).read(uri);
+        const record = await resourcePort(context).read(uri);
         if (!isSelection(selection)) {
           return {
             content: [
@@ -372,7 +374,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         input.kind === 'script'
           ? scriptDescription(input.text, input.description)
           : input.description;
-      const reference = await port(context).write(
+      const reference = await resourcePort(context).write(
         described === input.description
           ? input
           : { ...input, description: described },
@@ -453,7 +455,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         }),
       },
       async (context, { query }) => {
-        const resources = await port(context).list(query);
+        const resources = await resourcePort(context).list(query);
         return {
           content: [
             {
@@ -479,7 +481,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         }),
       },
       async (context, { uri }) => {
-        const discarded = await port(context).discard(uri);
+        const discarded = await resourcePort(context).discard(uri);
         return { content: [{ type: 'json', json: { discarded } }] };
       },
     );
@@ -512,6 +514,16 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
  * the one a server's native resources use.
  */
 const PORT_CALLS = new WeakSet<HandlerEntry['call']>();
+
+/**
+ * `entry`, marked as answering through its call's resource port, as the
+ * resource tools of `ResourceHandlersGroup` are: compact's `HandlerResource`
+ * (`answersThroughPort`).
+ */
+export function throughPort(entry: HandlerEntry): HandlerEntry {
+  PORT_CALLS.add(entry.call);
+  return entry;
+}
 
 /**
  * Whether `entry` is a resource tool of `ResourceHandlersGroup` — a call

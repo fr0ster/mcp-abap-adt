@@ -15,7 +15,12 @@ import type {
   JsonValue,
   McpResult,
 } from '../../../script-runs/src/runner/wire';
-import { FixtureServer, PACKAGE, TRANSPORT } from './fixtures/analysisCorpus';
+import {
+  FixtureServer,
+  isStoreCall,
+  PACKAGE,
+  TRANSPORT,
+} from './fixtures/analysisCorpus';
 import { WorldServer } from './fixtures/sourceWorld';
 import {
   codeOf,
@@ -123,7 +128,7 @@ class GraphServer extends FixtureServer {
       );
       return runAnswerOf(name, { state: 'finished', result });
     }
-    if (this.down && name === 'WriteResource' && overBound(given)) {
+    if (this.down && isStoreCall(name, args, 'write') && overBound(given)) {
       return {
         isError: true,
         content: [
@@ -139,7 +144,7 @@ class GraphServer extends FixtureServer {
     }
     if (
       this.bounded &&
-      name === 'WriteResource' &&
+      isStoreCall(name, args, 'write') &&
       String(given.description ?? '').includes(' / dependency graph overview')
     ) {
       // Its objects in the other order: the edges are put back in the graph's order by their place.
@@ -154,7 +159,7 @@ class GraphServer extends FixtureServer {
     }
     if (
       this.bounded &&
-      name === 'WriteResource' &&
+      isStoreCall(name, args, 'write') &&
       (overBound(given) || this.refusesPiece(given))
     ) {
       return {

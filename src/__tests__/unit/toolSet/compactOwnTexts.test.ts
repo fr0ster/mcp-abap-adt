@@ -69,7 +69,6 @@ before(async () => {
   );
   const modify = await import('@mcp-abap-adt/compact-modify');
   const readOnly = await import('@mcp-abap-adt/compact-readonly-entries');
-  const resources = await import('../../../lib/resources/group.js');
   const scripts = await import('../../../lib/resources/scriptTools.js');
   const { NARROWINGS } = await import('../../../lib/access/narrowing.js');
   const z = await import('zod');
@@ -148,11 +147,8 @@ before(async () => {
       return texts;
     },
     servedAlike: [
-      resources.READ_RESOURCE,
-      resources.WRITE_RESOURCE,
-      resources.LIST_RESOURCES,
-      resources.DISCARD_RESOURCE,
-      resources.WRITE_SCRIPT,
+      // The resource tools are HandlerResource's actions on compact
+      // (2026-12-27): no longer served alike.
       // FindGuide, ReadGuide and FindTool are HandlerHelp's actions on
       // compact (2026-12-25): no longer served alike.
       scripts.FIND_SCRIPT,

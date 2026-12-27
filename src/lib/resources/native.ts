@@ -1,6 +1,7 @@
 /**
  * The native MCP resources (spec §5): `resources/list` and `resources/read`
- * answer what `ListResources` and `ReadResource` answer, through the same
+ * answer what `ListResources` and `ReadResource` (compact's `HandlerResource`
+ * `list` and `read`) answer, through the same
  * port (`resourceTools`). Each is served only where its tool is in the
  * model's view — a denied `ListResources` leaves `resources/list`
  * unregistered, and the method is then not found (`-32601`). No
@@ -20,14 +21,21 @@ import {
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import { ServerRefusal } from '../auth/serverRefusal.js';
+import {
+  isGuideAddress,
+  servesResourceAction,
+} from '../compact/resourceGroup.js';
 import { runWithRequestSignal } from '../requestSignal.js';
-import { LIST_RESOURCES, READ_RESOURCE } from './group.js';
 import {
   type ListedResource,
   PROVIDER_SCOPE,
   type ResourceTools,
 } from './port.js';
-import type { ProviderView } from './providerView.js';
+import {
+  type ProviderView,
+  toolFields,
+  type ViewTool,
+} from './providerView.js';
 
 /** The transport a server's native resources are served on. */
 export type NativeResourcesTransport = 'stdio' | 'http';
@@ -72,11 +80,16 @@ export function registerNativeResources(
   view: ProviderView,
   transport: NativeResourcesTransport,
 ): void {
-  const lists = view.modelTools.has(LIST_RESOURCES);
-  const reads = view.modelTools.has(READ_RESOURCE);
+  const actions = (tool: ViewTool) => toolFields(tool).values('action');
+  const lists = servesResourceAction(view.modelTools, 'list', actions);
+  const reads = servesResourceAction(view.modelTools, 'read', actions);
   if (!lists && !reads) return;
+  // Compact's guide pages are HandlerHelp's alone, as its HandlerResource
+  // serves none of them.
+  const guides = view.setKind !== 'compact';
   const served = (resource: ListedResource): boolean =>
-    !providersOnly(transport) || resource.scope === PROVIDER_SCOPE;
+    (!providersOnly(transport) || resource.scope === PROVIDER_SCOPE) &&
+    (guides || !isGuideAddress(resource.uri));
   server.server.registerCapabilities({ resources: {} });
   if (lists) {
     server.server.setRequestHandler(
@@ -109,6 +122,9 @@ export function registerNativeResources(
         runWithRequestSignal(extra.signal, async () => {
           const uri = request.params.uri;
           try {
+            if (!guides && isGuideAddress(uri)) {
+              throw new ServerRefusal('resource_not_available');
+            }
             const record = await port().read(uri);
             if (!served(record)) {
               throw new ServerRefusal('resource_not_available');

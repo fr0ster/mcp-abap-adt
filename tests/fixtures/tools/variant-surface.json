@@ -771,24 +771,20 @@
     },
     "compact": {
       "tools": [
-        "DiscardResource",
         "HandlerAbapGit",
         "HandlerBatch",
         "HandlerDebug",
         "HandlerFeed",
         "HandlerGetData",
         "HandlerRead",
+        "HandlerResource",
         "HandlerRun",
         "HandlerScript",
         "HandlerSearch",
         "HandlerSession",
         "HandlerTest",
         "HandlerTransport",
-        "HandlerWrite",
-        "ListResources",
-        "ReadResource",
-        "WriteResource",
-        "WriteScript"
+        "HandlerWrite"
       ],
       "members": {
         "HandlerRead.object_type": [
@@ -979,23 +975,19 @@
     },
     "compact-ro": {
       "tools": [
-        "DiscardResource",
         "HandlerAbapGit",
         "HandlerBatch",
         "HandlerDebug",
         "HandlerFeed",
         "HandlerGetData",
         "HandlerRead",
+        "HandlerResource",
         "HandlerRun",
         "HandlerScript",
         "HandlerSearch",
         "HandlerSession",
         "HandlerTest",
-        "HandlerWrite",
-        "ListResources",
-        "ReadResource",
-        "WriteResource",
-        "WriteScript"
+        "HandlerWrite"
       ],
       "members": {
         "HandlerRead.object_type": [
@@ -1908,24 +1900,20 @@
     },
     "compact": {
       "tools": [
-        "DiscardResource",
         "HandlerAbapGit",
         "HandlerBatch",
         "HandlerDebug",
         "HandlerFeed",
         "HandlerGetData",
         "HandlerRead",
+        "HandlerResource",
         "HandlerRun",
         "HandlerScript",
         "HandlerSearch",
         "HandlerSession",
         "HandlerTest",
         "HandlerTransport",
-        "HandlerWrite",
-        "ListResources",
-        "ReadResource",
-        "WriteResource",
-        "WriteScript"
+        "HandlerWrite"
       ],
       "members": {
         "HandlerRead.object_type": [
@@ -2114,23 +2102,19 @@
     },
     "compact-ro": {
       "tools": [
-        "DiscardResource",
         "HandlerAbapGit",
         "HandlerBatch",
         "HandlerDebug",
         "HandlerFeed",
         "HandlerGetData",
         "HandlerRead",
+        "HandlerResource",
         "HandlerRun",
         "HandlerScript",
         "HandlerSearch",
         "HandlerSession",
         "HandlerTest",
-        "HandlerWrite",
-        "ListResources",
-        "ReadResource",
-        "WriteResource",
-        "WriteScript"
+        "HandlerWrite"
       ],
       "members": {
         "HandlerRead.object_type": [
@@ -2379,15 +2363,11 @@
     },
     "compact": {
       "tools": [
-        "DiscardResource",
         "HandlerAbapGit",
         "HandlerBatch",
+        "HandlerResource",
         "HandlerScript",
-        "HandlerSession",
-        "ListResources",
-        "ReadResource",
-        "WriteResource",
-        "WriteScript"
+        "HandlerSession"
       ],
       "members": {},
       "argumentDescriptions": {},
@@ -2396,15 +2376,11 @@
     },
     "compact-ro": {
       "tools": [
-        "DiscardResource",
         "HandlerAbapGit",
         "HandlerBatch",
+        "HandlerResource",
         "HandlerScript",
-        "HandlerSession",
-        "ListResources",
-        "ReadResource",
-        "WriteResource",
-        "WriteScript"
+        "HandlerSession"
       ],
       "members": {},
       "argumentDescriptions": {},

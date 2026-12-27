@@ -22,6 +22,7 @@ import {
   CODE_UNITS,
   DEVELOPMENT_TRANSPORT,
   FixtureServer,
+  isStoreCall,
   PACKAGE,
 } from './fixtures/analysisCorpus';
 import {
@@ -385,8 +386,16 @@ for (const set of SETS) {
         );
         assert.deepEqual(
           header.calls.map((call) => call.tool),
-          [runToolOf(set), 'ReadResource', 'WriteResource'],
+          set === 'compact'
+            ? [runToolOf(set), 'HandlerResource', 'HandlerResource']
+            : [runToolOf(set), 'ReadResource', 'WriteResource'],
         );
+        if (set === 'compact') {
+          assert.deepEqual(
+            header.calls.slice(1).map((call) => call.value),
+            ['read', 'write'],
+          );
+        }
       });
 
       it(`${name}: a failed first run stops the chain: no further run`, async () => {
@@ -410,7 +419,9 @@ for (const set of SETS) {
           [`${LIBRARY}${first}.js`],
         );
         assert.equal(
-          server.calls.some((call) => call.name === 'WriteResource'),
+          server.calls.some((call) =>
+            isStoreCall(call.name, call.args, 'write'),
+          ),
           false,
         );
       });

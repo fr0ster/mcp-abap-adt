@@ -669,6 +669,7 @@ describe('toolAccess', () => {
         'FindTool',
         'FindScript',
         'HandlerHelp',
+        'HandlerResource',
       ].sort(),
     );
   });

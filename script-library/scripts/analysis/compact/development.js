@@ -40,7 +40,7 @@
  * @calls HandlerSearch package_tree
  * @calls HandlerSearch search_object
  * @calls HandlerRead versions
- * @calls WriteResource
+ * @calls HandlerResource write
  * @calls [HandlerBatch]
  * @stores development
  * @set compact
@@ -1063,8 +1063,9 @@ const gaps = [...developmentGaps, ...modificationGaps];
 const byKind = { own: 0, enhancement: 0, modification: 0 };
 for (const member of listed) byKind[member.kind] += 1;
 const saved = await call(
-  'WriteResource',
+  'HandlerResource',
   {
+    action: 'write',
     kind: 'transfer',
     text: JSON.stringify({
       name: label,

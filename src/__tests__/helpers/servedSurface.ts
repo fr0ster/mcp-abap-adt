@@ -123,7 +123,8 @@ export async function surfaceOf(
 
 /**
  * Every body a client can read from a server of `set` serving `providers`:
- * each resource `ListResources` lists, read with `ReadResource`, and each
+ * each resource `ListResources` lists, read with `ReadResource` (compact's
+ * `HandlerResource` `list` and `read`, 2026-12-27), and each
  * prompt `prompts/get` renders with no arguments (a prompt that needs
  * arguments is read with a placeholder per declared argument). Where a body
  * is read from: the key.
@@ -154,20 +155,23 @@ export async function bodiesOf(
   const client = new Client({ name: 'bodies', version: '1.0.0' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
   const bodies: Array<readonly [string, string]> = [];
+  const store = (action: 'list' | 'read', args: Record<string, string>) =>
+    client.callTool(
+      set === 'core'
+        ? {
+            name: action === 'list' ? 'ListResources' : 'ReadResource',
+            arguments: args,
+          }
+        : { name: 'HandlerResource', arguments: { action, ...args } },
+    );
   try {
-    const listed = await client.callTool({
-      name: 'ListResources',
-      arguments: {},
-    });
+    const listed = await store('list', {});
     const first = Array.isArray(listed.content) ? listed.content[0] : undefined;
     const document: { resources?: { uri: string }[] } = JSON.parse(
       first !== undefined && first.type === 'text' ? String(first.text) : '{}',
     );
     for (const { uri } of document.resources ?? []) {
-      const read = await client.callTool({
-        name: 'ReadResource',
-        arguments: { uri },
-      });
+      const read = await store('read', { uri });
       bodies.push([`resource ${uri}`, JSON.stringify(read.content)]);
     }
     if (client.getServerCapabilities()?.prompts !== undefined) {

@@ -38,6 +38,7 @@ import type { ProviderView } from '../../../lib/resources/providerView';
 import { scriptEligible } from '../../../lib/scriptRuns/eligibility';
 import {
   compactToolSetOf,
+  familyOf,
   fullToolSet,
   setProviderView,
   type ToolSet,
@@ -117,7 +118,10 @@ async function viewOf(
     }),
   );
   try {
-    const listing = await client.call('ListResources', {});
+    // Compact lists its resources with HandlerResource list (2026-12-27).
+    const listing = await (familyOf(set) === 'compact'
+      ? client.call('HandlerResource', { action: 'list' })
+      : client.call('ListResources', {}));
     assert.equal(listing.isError, false, JSON.stringify(listing.payload));
     const view = provider.views.at(-1);
     assert.ok(view !== undefined);
@@ -516,12 +520,16 @@ describe('the provider view', () => {
   });
 
   it('reports the declared family: a compact server with its Handler tools denied is still compact', async () => {
-    const view = await viewOf(compactSet, { owner: {}, denied: ['Handler*'] });
-    assert.equal(
-      [...view.modelTools.keys()].some((name) => name.startsWith('Handler')),
-      false,
+    // Every Handler tool but HandlerResource, which the view is read through.
+    const handlers = [...registryNames(compactSet)].filter(
+      (name) => name.startsWith('Handler') && name !== 'HandlerResource',
     );
-    assert.ok(view.modelTools.has('ListResources'));
+    assert.ok(handlers.length > 0);
+    const view = await viewOf(compactSet, { owner: {}, denied: handlers });
+    assert.deepEqual(
+      [...view.modelTools.keys()].filter((name) => name.startsWith('Handler')),
+      ['HandlerResource'],
+    );
     assert.equal(view.setKind, 'compact');
   });
 

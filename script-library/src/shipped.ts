@@ -14684,7 +14684,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
+ *   "description": "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -14700,8 +14700,8 @@ return {
  *   "required": ["overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
  * }
  * @purpose Builds the call graph of a corpus: which method, event block, FORM and function module calls which.
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @set compact
  * @group analysis
  */
@@ -14732,7 +14732,7 @@ async function call(tool, input, key) {
 }
 
 async function readText(uri, key) {
-  return (await call('ReadResource', { uri }, key)).text;
+  return (await call('HandlerResource', { action: 'read', uri }, key)).text;
 }
 
 /** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
@@ -14743,12 +14743,12 @@ async function readText(uri, key) {
  * to raise). Any other refusal is an error.
  */
 async function storedAs(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = textOf(answer);
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
+  throw new Error(\`HandlerResource write: \${words}\`);
 }
 
 /** The gap of a whole graph the store refused: \`held\` names the resources that hold it instead. */
@@ -15631,8 +15631,9 @@ const outsideEntries = entries.filter((entry) => !entry.in_corpus && !entry.unre
 // What the corpus calls outside it: listed apart, so the overview stays the
 // corpus's own objects and those it could not read.
 const outsideList = await call(
-  'WriteResource',
+  'HandlerResource',
   {
+    action: 'write',
     kind: 'transfer',
     text: JSON.stringify({
       corpus: index.corpus,
@@ -15645,8 +15646,9 @@ const outsideList = await call(
   0,
 );
 const overview = await call(
-  'WriteResource',
+  'HandlerResource',
   {
+    action: 'write',
     kind: 'transfer',
     text: JSON.stringify({
       corpus: index.corpus,
@@ -15735,7 +15737,7 @@ return {
  * @calls HandlerRead INTERFACE
  * @calls HandlerRead outline CLASS
  * @calls HandlerRead outline INTERFACE
- * @calls WriteResource
+ * @calls HandlerResource write
  * @set compact
  * @group analysis
  */
@@ -15866,8 +15868,8 @@ async function callSource(tool, input, key) {
 /** Writes \`text\` as a resource described \`description\`: its URI. */
 async function write(text, description, mimeType, key) {
   const saved = await call(
-    'WriteResource',
-    { kind: 'transfer', text, description, mime_type: mimeType },
+    'HandlerResource',
+    { action: 'write', kind: 'transfer', text, description, mime_type: mimeType },
     key,
   );
   return saved.uri;
@@ -16887,8 +16889,8 @@ return {
  *   "required": ["evidence", "overview_uri", "facts_uri", "counts", "gaps", "stored_in", "resources", "next"]
  * }
  * @purpose Extracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @calls [HandlerRead]
  * @calls [HandlerBatch]
  * @set compact
@@ -16921,7 +16923,7 @@ async function call(tool, input, key) {
 }
 
 async function readText(uri, key) {
-  return (await call('ReadResource', { uri }, key)).text;
+  return (await call('HandlerResource', { action: 'read', uri }, key)).text;
 }
 
 /** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
@@ -19182,7 +19184,7 @@ const macrosIn = (rows) => {
 const some = (count, one, many = \`\${one}s\`) => \`\${count} \${count === 1 ? one : many}\`;
 
 async function store(text, description, key) {
-  return (await call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, key)).uri;
+  return (await call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, key)).uri;
 }
 
 const counts = Object.fromEntries(TABLES.map((table) => [table, rowsOf[table].length]));
@@ -19414,8 +19416,8 @@ return {
  * @calls HandlerSearch package_tree
  * @calls HandlerSearch search_object
  * @calls HandlerRead versions
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @calls [HandlerBatch]
  * @stores corpus-index
  * @set compact
@@ -19530,8 +19532,8 @@ const written = [];
 /** Writes \`text\` as a resource described \`description\`: its URI. */
 async function write(text, description, mimeType, key) {
   const saved = await call(
-    'WriteResource',
-    { kind: 'transfer', text, description, mime_type: mimeType },
+    'HandlerResource',
+    { action: 'write', kind: 'transfer', text, description, mime_type: mimeType },
     key,
   );
   written.push({ uri: saved.uri, description });
@@ -21771,7 +21773,7 @@ const blockFacts = (block) => ({ kind: block.kind, first_line: block.first_line,
  * A corpus index keeps no entries and no members: it is refused.
  */
 async function developmentFrom(uri) {
-  const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
+  const read = JSON.parse((await call('HandlerResource', { action: 'read', uri }, 0)).text);
   const entry = read.development;
   if (entry === undefined || entry === null) throw new Error(\`\${uri}: this resource names no development\`);
   if (read.request_entries === undefined) {
@@ -22771,7 +22773,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is JSON { corpus, index_uri, development?, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (\`<corpus> / dependency graph of <TYPE> <OBJECT>\`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is JSON { corpus, index_uri, development?, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (\`<corpus> / dependency graph of <TYPE> <OBJECT>\`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -22786,8 +22788,8 @@ return {
  *   "required": ["overview_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
  * }
  * @purpose Builds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @set compact
  * @group analysis
  */
@@ -22818,7 +22820,7 @@ async function call(tool, input, key) {
 }
 
 async function readText(uri, key) {
-  return (await call('ReadResource', { uri }, key)).text;
+  return (await call('HandlerResource', { action: 'read', uri }, key)).text;
 }
 
 /** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
@@ -22829,12 +22831,12 @@ async function readText(uri, key) {
  * to raise). Any other refusal is an error.
  */
 async function storedAs(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = textOf(answer);
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
+  throw new Error(\`HandlerResource write: \${words}\`);
 }
 
 /** The gap of a whole graph the store refused: \`held\` names the resources that hold it instead. */
@@ -23642,8 +23644,9 @@ const sliceUris = await inLanes(sliceList, async (slice, key) => {
 });
 const sliceAt = new Map(sliceList.map((slice, at) => [slice.object, { uri: sliceUris[at], uses: slice.uses.length, used_by: slice.used_by.length }]));
 const overview = await call(
-  'WriteResource',
+  'HandlerResource',
   {
+    action: 'write',
     kind: 'transfer',
     text: JSON.stringify({
       corpus: index.corpus,
@@ -23741,7 +23744,7 @@ return {
  * @calls HandlerSearch package_tree
  * @calls HandlerSearch search_object
  * @calls HandlerRead versions
- * @calls WriteResource
+ * @calls HandlerResource write
  * @calls [HandlerBatch]
  * @stores development
  * @set compact
@@ -24764,8 +24767,9 @@ const gaps = [...developmentGaps, ...modificationGaps];
 const byKind = { own: 0, enhancement: 0, modification: 0 };
 for (const member of listed) byKind[member.kind] += 1;
 const saved = await call(
-  'WriteResource',
+  'HandlerResource',
   {
+    action: 'write',
     kind: 'transfer',
     text: JSON.stringify({
       name: label,
@@ -24939,8 +24943,8 @@ return {
  * }
  * @purpose Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.
  * @calls HandlerScript run
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @runs analysis/corpus
  * @runs analysis/impact
  * @stores corpus-index
@@ -25037,8 +25041,8 @@ function countsOf(result) {
 
 /** The JSON of a resource of this session. */
 async function stored(uri) {
-  const read = await mcp.call('ReadResource', { uri }, { session: 0 });
-  if (read.isError) throw new Error(\`ReadResource: \${textOf(read)}\`);
+  const read = await mcp.call('HandlerResource', { action: 'read', uri }, { session: 0 });
+  if (read.isError) throw new Error(\`HandlerResource read: \${textOf(read)}\`);
   return JSON.parse(JSON.parse(textOf(read)).text);
 }
 
@@ -25253,13 +25257,14 @@ async function factsOf({ corpus, impact }) {
  * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
  */
 async function answer({ label, first, index, uris, facts }) {
-  const written = await mcp.call('WriteResource', {
+  const written = await mcp.call('HandlerResource', {
+    action: 'write',
     kind: 'transfer',
     text: JSON.stringify({ use_case: 'examine-change', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
     description: label,
     mime_type: 'application/json',
   });
-  if (written.isError) throw new Error(\`WriteResource: \${textOf(written)}\`);
+  if (written.isError) throw new Error(\`HandlerResource write: \${textOf(written)}\`);
   const record = JSON.parse(textOf(written)).uri;
   const resources = [];
   const reads = [];
@@ -25386,7 +25391,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "excerpts_uri": {"type": "string"},
  *     "excerpts": {"type": "integer"},
@@ -25398,8 +25403,8 @@ return await answer({
  *   "required": ["excerpts_uri", "excerpts", "lines", "stored_in", "resources", "next"]
  * }
  * @purpose Takes excerpts of a corpus's stored code by unit, include, range or text, each with its include and number there.
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @set compact
  * @group analysis
  */
@@ -25429,7 +25434,7 @@ async function call(tool, input, key) {
 }
 
 async function readText(uri, key) {
-  return (await call('ReadResource', { uri }, key)).text;
+  return (await call('HandlerResource', { action: 'read', uri }, key)).text;
 }
 
 /** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
@@ -25693,8 +25698,9 @@ const asLines = () =>
     .join('\\n');
 
 const saved = await call(
-  'WriteResource',
+  'HandlerResource',
   {
+    action: 'write',
     kind: 'transfer',
     text: format === 'lines' ? asLines() : JSON.stringify({ corpus: index.corpus, index_uri: args.index, excerpts }),
     description: \`\${index.corpus} / excerpts\`,
@@ -25849,8 +25855,8 @@ return {
  * }
  * @purpose Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.
  * @calls HandlerScript run
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @runs analysis/development
  * @runs analysis/corpus
  * @runs analysis/call-graph
@@ -25966,8 +25972,8 @@ function countsOf(result) {
 
 /** The JSON of a resource of this session. */
 async function stored(uri) {
-  const read = await mcp.call('ReadResource', { uri }, { session: 0 });
-  if (read.isError) throw new Error(\`ReadResource: \${textOf(read)}\`);
+  const read = await mcp.call('HandlerResource', { action: 'read', uri }, { session: 0 });
+  if (read.isError) throw new Error(\`HandlerResource read: \${textOf(read)}\`);
   return JSON.parse(JSON.parse(textOf(read)).text);
 }
 
@@ -26248,13 +26254,14 @@ function groupedNames(found, rootKey) {
  * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
  */
 async function answer({ label, first, index, uris, facts }) {
-  const written = await mcp.call('WriteResource', {
+  const written = await mcp.call('HandlerResource', {
+    action: 'write',
     kind: 'transfer',
     text: JSON.stringify({ use_case: 'explain-development', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
     description: label,
     mime_type: 'application/json',
   });
-  if (written.isError) throw new Error(\`WriteResource: \${textOf(written)}\`);
+  if (written.isError) throw new Error(\`HandlerResource write: \${textOf(written)}\`);
   const record = JSON.parse(textOf(written)).uri;
   const resources = [];
   const reads = [];
@@ -26440,7 +26447,7 @@ return await answer({
  *   "required": ["evidence", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
  * }
  * @purpose Finds every user of an object, each use with its place in the code, and inside a development who uses the users.
- * @calls ReadResource
+ * @calls HandlerResource read
  * @calls HandlerSearch where_used
  * @calls [HandlerBatch]
  * @calls HandlerSearch search_object
@@ -26448,7 +26455,7 @@ return await answer({
  * @calls HandlerRead PACKAGE
  * @calls [HandlerRead]
  * @calls HandlerRead TRANSPORT
- * @calls WriteResource
+ * @calls HandlerResource write
  * @set compact
  * @group analysis
  */
@@ -26479,12 +26486,12 @@ function textOf(answer) {
  * to raise). Any other refusal is an error.
  */
 async function storedAs(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = textOf(answer);
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
+  throw new Error(\`HandlerResource write: \${words}\`);
 }
 
 /** The gap of a whole graph the store refused: \`held\` names the resources that hold it instead. */
@@ -27005,7 +27012,7 @@ async function transportsOf(root) {
  * keeps them; its gaps are this one's too.
  */
 async function developmentFrom(uri) {
-  const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
+  const read = JSON.parse((await call('HandlerResource', { action: 'read', uri }, 0)).text);
   const entry = read.development;
   if (entry === undefined || entry === null) throw new Error(\`\${uri}: this resource names no development\`);
   for (const each of read.request_entries ?? []) requestEntries.push(each);
@@ -27100,7 +27107,7 @@ const roots = [];
 const unsearched = [];
 let indexDevelopment;
 if (args.index !== undefined) {
-  const index = JSON.parse((await call('ReadResource', { uri: args.index }, 0)).text);
+  const index = JSON.parse((await call('HandlerResource', { action: 'read', uri: args.index }, 0)).text);
   label = index.corpus;
   indexDevelopment = index.development;
   // What the corpus lacks may be a target, or a user, that is not here.
@@ -27113,7 +27120,7 @@ if (args.index !== undefined) {
   const read = index.objects.filter((object) => object.depth === 0 || object.in_development === true);
   const groups = read.filter((object) => object.object_type === 'FUGR/F');
   const groupData = await inLanes(groups, async (object, key) =>
-    JSON.parse((await call('ReadResource', { uri: object.uri }, key)).text),
+    JSON.parse((await call('HandlerResource', { action: 'read', uri: object.uri }, key)).text),
   );
   for (const object of read) {
     if (object.object_type === 'FUGR/F') continue;
@@ -29080,7 +29087,7 @@ return { summary, data };
  * }
  * @purpose Collects in one run the facts a specification of an object, packages or a transport is written from.
  * @calls HandlerScript run
- * @calls WriteResource
+ * @calls HandlerResource write
  * @runs analysis/explain-development
  * @runs analysis/code-facts
  * @stores corpus-index
@@ -29200,13 +29207,14 @@ if (explained.index_uri === undefined) {
   });
 }
 
-const written = await mcp.call('WriteResource', {
+const written = await mcp.call('HandlerResource', {
+  action: 'write',
   kind: 'transfer',
   text: JSON.stringify({ use_case: 'write-specification', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
   description: label,
   mime_type: 'application/json',
 });
-if (written.isError) throw new Error(\`WriteResource: \${textOf(written)}\`);
+if (written.isError) throw new Error(\`HandlerResource write: \${textOf(written)}\`);
 const record = JSON.parse(textOf(written)).uri;
 
 /** The resource to read first: the tables' overview, else what explain-development names first. */
@@ -39434,7 +39442,7 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -39455,7 +39463,7 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
- * @calls WriteResource
+ * @calls HandlerResource write
  * @rfc [BAPI_APPLICATIONLOG_GETDETAIL]
  * @route sql+rfc: tool HandlerGetData, rfc BAPI_APPLICATIONLOG_GETDETAIL
  * @route sql+helper-class: tool HandlerGetData, temporary-class
@@ -39532,7 +39540,7 @@ async function stored(result) {
     ...(refused.length > 0 ? { refused } : {}),
     stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
   };
 }
 
@@ -39547,7 +39555,7 @@ async function indexParts(entries, head, first = 0) {
   const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
   const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
   if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
   const half = Math.ceil(entries.length / 2);
   return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
 }
@@ -39559,7 +39567,7 @@ async function indexParts(entries, head, first = 0) {
  * error.
  */
 async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
@@ -39567,7 +39575,7 @@ async function writeResource(text, description, key) {
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
+  throw new Error(\`HandlerResource write: \${words}\`);
 }
 
 /** \`text\` on one line: its line breaks as blanks. */
@@ -40086,7 +40094,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -40101,7 +40109,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * }
  * @purpose Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.
  * @calls HandlerGetData
- * @calls WriteResource
+ * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @kind onprem
  * @needs datapreview/freestyle
@@ -40178,7 +40186,7 @@ async function stored(result) {
     ...(refused.length > 0 ? { refused } : {}),
     stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
   };
 }
 
@@ -40193,7 +40201,7 @@ async function indexParts(entries, head, first = 0) {
   const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
   const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
   if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
   const half = Math.ceil(entries.length / 2);
   return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
 }
@@ -40205,7 +40213,7 @@ async function indexParts(entries, head, first = 0) {
  * error.
  */
 async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
@@ -40213,7 +40221,7 @@ async function writeResource(text, description, key) {
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
+  throw new Error(\`HandlerResource write: \${words}\`);
 }
 
 /** \`text\` on one line: its line breaks as blanks. */
@@ -40449,7 +40457,7 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], route?, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; route is rfc where RPY_PROGRAM_READ read the includes, helper-class where the helper class did; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], route?, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; route is rfc where RPY_PROGRAM_READ read the includes, helper-class where the helper class did; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -40475,7 +40483,7 @@ return stored({
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @calls HandlerSearch where_used
- * @calls WriteResource
+ * @calls HandlerResource write
  * @rfc [RPY_PROGRAM_READ]
  * @route rfc: rfc RPY_PROGRAM_READ
  * @route helper-class: temporary-class
@@ -40554,7 +40562,7 @@ async function stored(result) {
     ...(refused.length > 0 ? { refused } : {}),
     stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
   };
 }
 
@@ -40569,7 +40577,7 @@ async function indexParts(entries, head, first = 0) {
   const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
   const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
   if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
   const half = Math.ceil(entries.length / 2);
   return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
 }
@@ -40581,7 +40589,7 @@ async function indexParts(entries, head, first = 0) {
  * error.
  */
 async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
@@ -40589,7 +40597,7 @@ async function writeResource(text, description, key) {
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
+  throw new Error(\`HandlerResource write: \${words}\`);
 }
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, and is not empty or longer than 30. */
@@ -41071,7 +41079,7 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -41091,7 +41099,7 @@ return stored({
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
- * @calls WriteResource
+ * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @route helper-class: temporary-class
  * @kind onprem
@@ -41163,7 +41171,7 @@ async function stored(result) {
     ...(refused.length > 0 ? { refused } : {}),
     stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
   };
 }
 
@@ -41178,7 +41186,7 @@ async function indexParts(entries, head, first = 0) {
   const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
   const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
   if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
   const half = Math.ceil(entries.length / 2);
   return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
 }
@@ -41190,7 +41198,7 @@ async function indexParts(entries, head, first = 0) {
  * error.
  */
 async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
@@ -41198,7 +41206,7 @@ async function writeResource(text, description, key) {
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
+  throw new Error(\`HandlerResource write: \${words}\`);
 }
 
 /** \`text\` on one line: its line breaks as blanks. */
@@ -41621,7 +41629,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -41649,8 +41657,8 @@ return stored({ documents, route: 'helper-class', ...helper });
  * @calls HandlerSearch where_used
  * @calls HandlerRead FUNCTION_MODULE
  * @calls HandlerRead INCLUDE
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @route helper-class: temporary-class
  * @route adt: tool HandlerRead, tool HandlerSearch
@@ -41734,7 +41742,7 @@ async function stored(result) {
     ...(refused.length > 0 ? { refused } : {}),
     stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
   };
 }
 
@@ -41749,7 +41757,7 @@ async function indexParts(entries, head, first = 0) {
   const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
   const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
   if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
   const half = Math.ceil(entries.length / 2);
   return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
 }
@@ -41761,7 +41769,7 @@ async function indexParts(entries, head, first = 0) {
  * error.
  */
 async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
@@ -41769,7 +41777,7 @@ async function writeResource(text, description, key) {
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
+  throw new Error(\`HandlerResource write: \${words}\`);
 }
 
 /** \`text\` on one line: its line breaks as blanks. */
@@ -42068,7 +42076,7 @@ function functionNumber(number) {
 
 /** The names a code-facts enhancement_calls table holds, added to the lists asked for. */
 async function fromFacts() {
-  const table = JSON.parse((await call('ReadResource', { uri: factsUri })).text);
+  const table = JSON.parse((await call('HandlerResource', { action: 'read', uri: factsUri })).text);
   if (table.table !== 'enhancement_calls') throw new Error(\`facts must be the enhancement_calls table of a code-facts run; \${factsUri} holds \${table.table ?? 'no table'}\`);
   for (const row of table.rows ?? []) {
     if (row.kind === 'get badi' || row.kind === 'call badi') addBadi(badis, row.badi, 30);
@@ -43438,7 +43446,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -43455,7 +43463,7 @@ return {
  * }
  * @purpose Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.
  * @calls HandlerGetData
- * @calls WriteResource
+ * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @kind onprem
  * @needs datapreview/freestyle
@@ -43528,7 +43536,7 @@ async function stored(result) {
     ...(refused.length > 0 ? { refused } : {}),
     stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
   };
 }
 
@@ -43543,7 +43551,7 @@ async function indexParts(entries, head, first = 0) {
   const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
   const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
   if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
   const half = Math.ceil(entries.length / 2);
   return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
 }
@@ -43555,7 +43563,7 @@ async function indexParts(entries, head, first = 0) {
  * error.
  */
 async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
@@ -43563,7 +43571,7 @@ async function writeResource(text, description, key) {
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
+  throw new Error(\`HandlerResource write: \${words}\`);
 }
 
 /** \`text\` on one line: its line breaks as blanks. */
@@ -45011,7 +45019,7 @@ return { summary, data };
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -45031,7 +45039,7 @@ return { summary, data };
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
- * @calls WriteResource
+ * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @route helper-class: temporary-class
  * @kind onprem
@@ -45103,7 +45111,7 @@ async function stored(result) {
     ...(refused.length > 0 ? { refused } : {}),
     stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
   };
 }
 
@@ -45118,7 +45126,7 @@ async function indexParts(entries, head, first = 0) {
   const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
   const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
   if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
   const half = Math.ceil(entries.length / 2);
   return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
 }
@@ -45130,7 +45138,7 @@ async function indexParts(entries, head, first = 0) {
  * error.
  */
 async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
@@ -45138,7 +45146,7 @@ async function writeResource(text, description, key) {
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
+  throw new Error(\`HandlerResource write: \${words}\`);
 }
 
 /** \`text\` on one line: its line breaks as blanks. */
@@ -45501,7 +45509,7 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -45523,7 +45531,7 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
- * @calls WriteResource
+ * @calls HandlerResource write
  * @rfc [SVRS_GET_VERSION_REPS_40]
  * @route sql: tool HandlerGetData; when the version directory alone
  * @route sql+rfc: tool HandlerGetData, rfc SVRS_GET_VERSION_REPS_40; when a version of a program include (REPS)
@@ -45613,7 +45621,7 @@ async function stored(result) {
     ...(refused.length > 0 ? { refused } : {}),
     stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
   };
 }
 
@@ -45628,7 +45636,7 @@ async function indexParts(entries, head, first = 0) {
   const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
   const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
   if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
   const half = Math.ceil(entries.length / 2);
   return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
 }
@@ -45640,7 +45648,7 @@ async function indexParts(entries, head, first = 0) {
  * error.
  */
 async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
@@ -45648,7 +45656,7 @@ async function writeResource(text, description, key) {
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
+  throw new Error(\`HandlerResource write: \${words}\`);
 }
 
 /** \`text\` on one line: its line breaks as blanks. */
@@ -47312,19 +47320,20 @@ that read on, each a resource to read (\`read\`) or a script to run (\`run\`) wi
 (\`args\`), and what it is for. The corpus also writes an overview — each object it read by its role,
 with the URI of its own resource —: read the overview, then the one object's resource you need, or
 find lines with \`excerpt\`; never read the code again from SAP. Read a
-resource with \`ReadResource\` when you need its content, or find one with \`ListResources\` and a
-\`query\` (a resource of one object is described \`<TYPE> <OBJECT> / <level> <PART>: <what>\`, one of
+resource with \`ReadResource\` (compact: \`HandlerResource\` \`read\`) when you need its content, or find
+one with \`ListResources\` (compact: \`HandlerResource\` \`list\`) and a \`query\` (a resource of one object is described \`<TYPE> <OBJECT> / <level> <PART>: <what>\`, one of
 a whole analysed set \`<name of the set> / <what>\`).
 
 Each script's args are in its block below; \`FindScript\` with its name gives each arg in words, how
 it works and what its answer holds.
 
 **Running the scripts from a script of your own.** \`mcp.call\` answers a tool's result, \`{ content:
-[{ type: 'text', text }], isError? }\`: the data is the JSON in \`text\`. \`ReadResource\` answers the
-resource with its metadata, \`{ uri, description, kind, mime_type, bytes, text }\`: a JSON resource's
+[{ type: 'text', text }], isError? }\`: the data is the JSON in \`text\`. \`ReadResource\` (compact: \`HandlerResource\`
+\`read\`) answers the resource with its metadata, \`{ uri, description, kind, mime_type, bytes, text }\`: a JSON resource's
 content is the JSON in that \`text\` again. A run tool answers the run, \`{ handle, state, result,
 … }\`: a script's answer is its \`result\`. Three helpers cover it (compact: \`HandlerScript\` \`run\` for
-\`RunScript\`, which answers \`{ runs: [ … ] }\`, one script as a list of one):
+\`RunScript\`, which answers \`{ runs: [ … ] }\`, one script as a list of one, and \`HandlerResource\` with
+\`action: 'read'\` for \`ReadResource\`):
 
 \`\`\`js
 const data = (answer) => {
@@ -47522,7 +47531,7 @@ run's cleanup); where it names what the server would have to give, a run stops a
 says so. ABAP Cloud lacks a local package, so these scripts are listed on premise alone.
 
 Each stores its result unit by unit, each unit a resource of this session, and answers an index of
-the units: read it with \`ReadResource\`, then the units you need. \`incomplete\` is there only where an
+the units: read it with \`ReadResource\` (compact: \`HandlerResource\` \`read\`), then the units you need. \`incomplete\` is there only where an
 SQL read served fewer rows than SAP counts: the result is then a part of what there is. Where a
 helper class stays after a failed delete, its name is in \`class_name\` with \`deleted: false\`.
 

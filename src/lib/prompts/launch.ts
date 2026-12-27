@@ -73,6 +73,10 @@ export function scriptRunParagraph(client: PromptClient): string {
 export const READ_PARAGRAPH =
   "Read: whoever needs what the run stored reads it instead of reading the code again. The run's answer — stored_in, resources and next — names the resources it wrote; list them with ListResources and read each one needed with ReadResource, the index or overview first, then the resources it points to.";
 
+/** {@link READ_PARAGRAPH} in compact's names: `HandlerResource` `list` and `read`. */
+export const COMPACT_READ_PARAGRAPH =
+  "Read: whoever needs what the run stored reads it instead of reading the code again. The run's answer — stored_in, resources and next — names the resources it wrote; list them with HandlerResource list and read each one needed with HandlerResource read, the index or overview first, then the resources it points to.";
+
 /**
  * Where the subagent of codex and antigravity calls from, so the run and
  * the resources it stores are in the main agent's session: on stdio the

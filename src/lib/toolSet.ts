@@ -98,6 +98,7 @@ import {
 } from './compact/group';
 import { HANDLER_HELP, isHelpAction } from './compact/helpGroup';
 import { COMPACT_STATE_HANDLE_WORDS } from './compact/ownFields';
+import { resourceHandlersGroupOf } from './compact/resourceTools';
 import {
   CompactScriptHandlersGroup,
   servedScriptActions,
@@ -161,7 +162,6 @@ import {
 } from './handlers/registry/expositionRegistry';
 import { listedTool, statedEnvironment } from './listedTool';
 import { OPERATION_PROMPT_NAMES } from './prompts/prompts';
-import { ResourceHandlersGroup } from './resources/group';
 import { FIND_SCRIPT, GUIDE_TOOL_NAMES } from './resources/guideTools';
 import type { IResourceStore } from './resources/index';
 import {
@@ -313,7 +313,7 @@ export interface ToolSets {
 }
 
 /** The family `set` is of. */
-const familyOf = (set: ToolSet): BinaryFamily =>
+export const familyOf = (set: ToolSet): BinaryFamily =>
   set.kind === 'compact' || set.kind === 'compact-ro' ? 'compact' : 'core';
 
 /** The set `set` is: what it may change on the system. */
@@ -1047,7 +1047,7 @@ export function restrictedStart(
   const groups = [
     ...toolSet.groups(noConnectionContext(), transport, served),
     ...(resourceTools
-      ? [new ResourceHandlersGroup(noConnectionContext())]
+      ? [resourceHandlersGroupOf(familyOf(toolSet), noConnectionContext())]
       : []),
   ];
   const tree =
@@ -1195,7 +1195,7 @@ function servableNames(
           set.groups(context, transport, { dataTools: true }),
         ),
       ),
-      new ResourceHandlersGroup(context),
+      resourceHandlersGroupOf(familyOf(tools.rw), context),
     ]),
     ...(compact
       ? [
@@ -1251,7 +1251,7 @@ export function servableTools(
         set.groups(context, transport, { dataTools: true }),
       ),
     ),
-    new ResourceHandlersGroup(context),
+    resourceHandlersGroupOf(familyOf(tools.rw), context),
   ];
   const listed = new Map<string, ServableTool>();
   for (const group of groups) {
@@ -1538,7 +1538,7 @@ export function keptAgainstLists(
     ...[
       ...toolSet.groups(noConnectionContext(), transport, served),
       ...(beside.resourceTools
-        ? [new ResourceHandlersGroup(noConnectionContext())]
+        ? [resourceHandlersGroupOf(familyOf(toolSet), noConnectionContext())]
         : []),
     ].flatMap((group) =>
       group.getHandlers().map((entry) => entry.toolDefinition.name),
@@ -1613,7 +1613,7 @@ export function setProviderView(
   const groups = [
     ...toolSet.groups(noConnectionContext(), transport, served),
     ...(host.resourceTools
-      ? [new ResourceHandlersGroup(noConnectionContext())]
+      ? [resourceHandlersGroupOf(familyOf(toolSet), noConnectionContext())]
       : []),
   ];
   const asViewTool = (entry: HandlerEntry): ViewTool =>
@@ -1687,7 +1687,7 @@ export function profileTools(
   const groups = [
     ...toolSet.groups(noConnectionContext(), transport, served),
     ...(beside.resourceTools
-      ? [new ResourceHandlersGroup(noConnectionContext())]
+      ? [resourceHandlersGroupOf(familyOf(toolSet), noConnectionContext())]
       : []),
   ];
   const environment = statedEnvironment(beside.systemType);
@@ -1947,7 +1947,12 @@ export function profileSwitchOf(
           // The server adds them itself, through the same decision.
           ...target.profile.filterImplicit(
             beside.resourceTools
-              ? [new ResourceHandlersGroup(noConnectionContext())]
+              ? [
+                  resourceHandlersGroupOf(
+                    familyOf(toolSet),
+                    noConnectionContext(),
+                  ),
+                ]
               : [],
           ),
         ]

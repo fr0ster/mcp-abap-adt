@@ -8,7 +8,7 @@ run's cleanup); where it names what the server would have to give, a run stops a
 says so. ABAP Cloud lacks a local package, so these scripts are listed on premise alone.
 
 Each stores its result unit by unit, each unit a resource of this session, and answers an index of
-the units: read it with `ReadResource`, then the units you need. `incomplete` is there only where an
+the units: read it with `ReadResource` (compact: `HandlerResource` `read`), then the units you need. `incomplete` is there only where an
 SQL read served fewer rows than SAP counts: the result is then a part of what there is. Where a
 helper class stays after a failed delete, its name is in `class_name` with `deleted: false`.
 

@@ -20,7 +20,11 @@ import {
   tinyToolSet,
 } from '../../../src/__tests__/helpers/tinySets';
 import { ProviderServer } from '../../../src/__tests__/unit/resources/providerStand';
-import { fakeRunner } from '../../../src/__tests__/unit/scriptRuns/runHarness';
+import {
+  type FakeChild,
+  fakeRunner,
+  until,
+} from '../../../src/__tests__/unit/scriptRuns/runHarness';
 import {
   parseAllowedEntry,
   parseDeniedEntry,
@@ -37,6 +41,8 @@ afterEach(() => {
 
 interface Connected {
   readonly client: Client;
+  /** The fake runs the server's script runs start. */
+  readonly runs: ReturnType<typeof fakeRunner>;
   close(): Promise<void>;
 }
 
@@ -46,6 +52,8 @@ async function connect(
     readonly denied?: readonly string[];
     readonly allowed?: readonly string[];
     readonly providers?: boolean;
+    /** Whether it keeps batches, as the hosts' instances do. */
+    readonly batches?: true;
   } = {},
 ): Promise<Connected> {
   const library = scriptLibraryProvider();
@@ -62,14 +70,16 @@ async function connect(
           ),
         },
   );
+  const runs = fakeRunner([]);
   const owner = new ScriptRunOwner({
     store: new InMemoryScriptRuns(),
-    runner: fakeRunner([]),
+    runner: runs,
     resources: new MemoryResourceStore(),
   });
   const server = new ProviderServer({
     registry,
     owner,
+    ...(served.batches === true ? { batches: true } : {}),
     ...(served.providers === false
       ? {}
       : { providers: [guidesProvider({ library }), library] }),
@@ -79,10 +89,35 @@ async function connect(
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
   return {
     client,
+    runs,
     close: async () => {
       await client.close();
       await server.close();
     },
+  };
+}
+
+/** The answer the server sent the fake script run `child` to its call `id`. */
+async function scriptAnswer(
+  child: FakeChild,
+  id: number,
+): Promise<{ readonly isError: boolean; readonly text: string }> {
+  let found: unknown;
+  await until(() => {
+    for (const message of child.sent) {
+      if (message.type === 'answer' && message.id === id) {
+        found = message.result;
+        return true;
+      }
+    }
+    return false;
+  });
+  const content = member(found, 'content');
+  const first: unknown = Array.isArray(content) ? content[0] : undefined;
+  const text = member(first, 'text');
+  return {
+    isError: member(found, 'isError') === true,
+    text: typeof text === 'string' ? text : JSON.stringify(found),
   };
 }
 
@@ -388,6 +423,102 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         ),
         JSON.stringify(noUri.content),
       );
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('compact: a read_guide deny closes every guide path; HandlerResource never serves a guide page', async () => {
+    const guide = 'mcp-abap://guide/index';
+    const notAvailable = 'no resource is available to you at this URI';
+    // Without the deny, read_guide reads the page; HandlerResource does not.
+    const open = await connect(compactSet);
+    try {
+      const page = await call(open.client, 'ReadGuide', { uri: guide });
+      assert.equal(page.isError, false, page.text);
+      const read = await call(open.client, 'HandlerResource', {
+        action: 'read',
+        uri: guide,
+      });
+      assert.equal(read.isError, true, read.text);
+      assert.ok(read.text.includes(notAvailable), read.text);
+    } finally {
+      await open.close();
+    }
+    const served = await connect(compactSet, {
+      denied: ['HandlerHelp.read_guide'],
+      batches: true,
+    });
+    try {
+      const tools = await toolsOf(served.client);
+      assert.equal(
+        enumOf(tools.get('HandlerHelp'), 'action').includes('read_guide'),
+        false,
+      );
+      // The model's tool: no read, no listing of a guide page.
+      const read = await call(served.client, 'HandlerResource', {
+        action: 'read',
+        uri: guide,
+      });
+      assert.equal(read.isError, true, read.text);
+      assert.ok(read.text.includes(notAvailable), read.text);
+      const listed = await call(served.client, 'HandlerResource', {
+        action: 'list',
+      });
+      assert.equal(listed.isError, false, listed.text);
+      const uris = listOf(listed.json, 'resources').map((each) =>
+        stringOf(each, 'uri'),
+      );
+      assert.ok(uris.length > 0, listed.text);
+      assert.deepEqual(
+        uris.filter((uri) => uri.startsWith('mcp-abap://guide/')),
+        [],
+      );
+      // The native methods: no guide page listed or read either.
+      const natives = await served.client.listResources();
+      assert.deepEqual(
+        natives.resources
+          .map(({ uri }) => uri)
+          .filter((uri) => uri.startsWith('mcp-abap://guide/')),
+        [],
+      );
+      await assert.rejects(served.client.readResource({ uri: guide }));
+      // A script: neither its resource read nor HandlerHelp reaches it.
+      const before = served.runs.children.length;
+      const started = served.client.callTool({
+        name: 'HandlerScript',
+        arguments: {
+          action: 'run',
+          wait: false,
+          runs: [{ script: 'return 1' }],
+        },
+      });
+      await until(() => served.runs.children.length === before + 1);
+      const child = served.runs.children[before];
+      assert.ok(child !== undefined);
+      child.ready();
+      await started;
+      child.call(1, 'HandlerResource', { action: 'read', uri: guide });
+      const fromScript = await scriptAnswer(child, 1);
+      assert.equal(fromScript.isError, true, fromScript.text);
+      assert.ok(fromScript.text.includes(notAvailable), fromScript.text);
+      child.call(2, 'HandlerHelp', { action: 'read_guide', uri: guide });
+      const helped = await scriptAnswer(child, 2);
+      assert.equal(helped.isError, true, helped.text);
+      child.done(1);
+      // A batch records neither: the call is refused, nothing read.
+      const begun = await call(served.client, 'HandlerBatch', {
+        action: 'begin',
+      });
+      assert.equal(begun.isError, false, begun.text);
+      for (const [name, args] of [
+        ['HandlerResource', { action: 'read', uri: guide }],
+        ['HandlerHelp', { action: 'read_guide', uri: guide }],
+      ] as const) {
+        const recorded = await call(served.client, name, args);
+        assert.equal(recorded.isError, true, `${name}: ${recorded.text}`);
+        assert.equal(recorded.text.includes('# Guides'), false, recorded.text);
+      }
     } finally {
       await served.close();
     }

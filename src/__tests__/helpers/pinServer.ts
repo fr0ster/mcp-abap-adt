@@ -416,8 +416,15 @@ export function pinServer(
       setup === 'compact-launcher-providers'
         ? { resourceProviders: launcherResourceProviders({}) }
         : {}),
+      // The compact stdio binary: its instance is its own long session, so
+      // a resource write needs no open (HandlerSession opens on Streamable
+      // HTTP alone).
       ...(setup === 'compact-launcher-providers'
-        ? { toolSets: [compactToolSet], toolSetKind: 'compact' as const }
+        ? {
+            toolSets: [compactToolSet],
+            toolSetKind: 'compact' as const,
+            longSession: 'instance' as const,
+          }
         : {}),
     },
   );

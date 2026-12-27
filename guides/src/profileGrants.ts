@@ -28,19 +28,35 @@ const GUIDE_TOOLS: Readonly<Record<'core' | 'compact', readonly string[]>> = {
     'FindScript',
   ],
 };
-const RESOURCE_READS: readonly string[] = ['ListResources', 'ReadResource'];
-const HOUSE_TOOLS: readonly string[] = [
-  ...RESOURCE_READS,
-  'SessionOpen',
-  'SessionClose',
-  // The long session alone: the stdio HandlerSession serves the leftover
-  // sessions, which no profile holds (spec R6).
-  'HandlerSession.open',
-  'HandlerSession.close',
-  'WriteResource',
-  'WriteScript',
-  'DiscardResource',
-];
+/** The reads of resources a profile may hold alone. */
+const RESOURCE_READS: Readonly<Record<'core' | 'compact', readonly string[]>> =
+  {
+    core: ['ListResources', 'ReadResource'],
+    compact: [
+      'HandlerResource',
+      'HandlerResource.read',
+      'HandlerResource.list',
+    ],
+  };
+const HOUSE_TOOLS: Readonly<Record<'core' | 'compact', readonly string[]>> = {
+  core: [
+    'ListResources',
+    'ReadResource',
+    'SessionOpen',
+    'SessionClose',
+    'WriteResource',
+    'WriteScript',
+    'DiscardResource',
+  ],
+  compact: [
+    // Every action of HandlerResource: the resources are the server's.
+    'HandlerResource',
+    // The long session alone: the stdio HandlerSession serves the leftover
+    // sessions, which no profile holds (spec R6).
+    'HandlerSession.open',
+    'HandlerSession.close',
+  ],
+};
 
 const SCRIPT_TOOLS: Readonly<Record<'core' | 'compact', readonly string[]>> = {
   core: ['RunScript', 'GetScriptRun', 'StopScript'],
@@ -69,7 +85,7 @@ const BACKGROUND_RESULT_TOOLS = {
 export function heldBeside(family: 'core' | 'compact'): readonly string[] {
   return [
     ...GUIDE_TOOLS[family],
-    ...HOUSE_TOOLS,
+    ...HOUSE_TOOLS[family],
     ...SCRIPT_TOOLS[family],
     ...BACKGROUND_RESULT_TOOLS[family],
   ];
@@ -159,7 +175,8 @@ export function profileGrants(
   if (
     sapTools.every(
       (grant) =>
-        RESOURCE_READS.includes(grant) || GUIDE_TOOLS[family].includes(grant),
+        RESOURCE_READS[family].includes(grant) ||
+        GUIDE_TOOLS[family].includes(grant),
     ) &&
     runTools.length === 0
   ) {
@@ -167,7 +184,7 @@ export function profileGrants(
   }
   const allow = new Set([
     ...GUIDE_TOOLS[family],
-    ...HOUSE_TOOLS.filter((grant) => servesGrant(view, grant)),
+    ...HOUSE_TOOLS[family].filter((grant) => servesGrant(view, grant)),
     ...runTools,
     ...sapTools,
   ]);

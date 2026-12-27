@@ -52,7 +52,7 @@
  *   "required": ["evidence", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
  * }
  * @purpose Finds every user of an object, each use with its place in the code, and inside a development who uses the users.
- * @calls ReadResource
+ * @calls HandlerResource read
  * @calls HandlerSearch where_used
  * @calls [HandlerBatch]
  * @calls HandlerSearch search_object
@@ -60,7 +60,7 @@
  * @calls HandlerRead PACKAGE
  * @calls [HandlerRead]
  * @calls HandlerRead TRANSPORT
- * @calls WriteResource
+ * @calls HandlerResource write
  * @set compact
  * @group analysis
  */
@@ -91,12 +91,12 @@ function textOf(answer) {
  * to raise). Any other refusal is an error.
  */
 async function storedAs(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = textOf(answer);
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(`WriteResource: ${words}`);
+  throw new Error(`HandlerResource write: ${words}`);
 }
 
 /** The gap of a whole graph the store refused: `held` names the resources that hold it instead. */
@@ -617,7 +617,7 @@ async function transportsOf(root) {
  * keeps them; its gaps are this one's too.
  */
 async function developmentFrom(uri) {
-  const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
+  const read = JSON.parse((await call('HandlerResource', { action: 'read', uri }, 0)).text);
   const entry = read.development;
   if (entry === undefined || entry === null) throw new Error(`${uri}: this resource names no development`);
   for (const each of read.request_entries ?? []) requestEntries.push(each);
@@ -712,7 +712,7 @@ const roots = [];
 const unsearched = [];
 let indexDevelopment;
 if (args.index !== undefined) {
-  const index = JSON.parse((await call('ReadResource', { uri: args.index }, 0)).text);
+  const index = JSON.parse((await call('HandlerResource', { action: 'read', uri: args.index }, 0)).text);
   label = index.corpus;
   indexDevelopment = index.development;
   // What the corpus lacks may be a target, or a user, that is not here.
@@ -725,7 +725,7 @@ if (args.index !== undefined) {
   const read = index.objects.filter((object) => object.depth === 0 || object.in_development === true);
   const groups = read.filter((object) => object.object_type === 'FUGR/F');
   const groupData = await inLanes(groups, async (object, key) =>
-    JSON.parse((await call('ReadResource', { uri: object.uri }, key)).text),
+    JSON.parse((await call('HandlerResource', { action: 'read', uri: object.uri }, key)).text),
   );
   for (const object of read) {
     if (object.object_type === 'FUGR/F') continue;

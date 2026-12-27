@@ -23,7 +23,9 @@ function openingLine(
   scope: InstructionScope,
 ): string {
   const resources =
-    'Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one';
+    setKind === 'compact'
+      ? 'Resources: HandlerResource list lists them (its query keeps those whose URI or description holds every word), HandlerResource read reads one'
+      : 'Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one';
   // No run tool served: no word of a run (owner, 2026-12-16).
   return scope.scriptRuns
     ? `${resources}; ${runWordsOf(setKind)} runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).`

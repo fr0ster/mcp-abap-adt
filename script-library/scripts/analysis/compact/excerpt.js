@@ -14,7 +14,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "excerpts_uri": {"type": "string"},
  *     "excerpts": {"type": "integer"},
@@ -26,8 +26,8 @@
  *   "required": ["excerpts_uri", "excerpts", "lines", "stored_in", "resources", "next"]
  * }
  * @purpose Takes excerpts of a corpus's stored code by unit, include, range or text, each with its include and number there.
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @set compact
  * @group analysis
  */
@@ -57,7 +57,7 @@ async function call(tool, input, key) {
 }
 
 async function readText(uri, key) {
-  return (await call('ReadResource', { uri }, key)).text;
+  return (await call('HandlerResource', { action: 'read', uri }, key)).text;
 }
 
 /** Runs `work(item, key)` over `items` on keys 0..parallel-1; results in order. */
@@ -321,8 +321,9 @@ const asLines = () =>
     .join('\n');
 
 const saved = await call(
-  'WriteResource',
+  'HandlerResource',
   {
+    action: 'write',
     kind: 'transfer',
     text: format === 'lines' ? asLines() : JSON.stringify({ corpus: index.corpus, index_uri: args.index, excerpts }),
     description: `${index.corpus} / excerpts`,

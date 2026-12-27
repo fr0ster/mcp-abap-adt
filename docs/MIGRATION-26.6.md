@@ -640,6 +640,27 @@ binary (`mcp-abap-adt-compact`) serves the leftover sessions, `mcp-abap-adt-comp
 An access entry with an old name stops the start: it names nothing among the compact tools; write the new entry from
 the table. `HandlerSession` alone covers every action of the transport.
 
+## Compact resources under HandlerResource
+
+The compact binaries serve the resource tools as actions of one tool, `HandlerResource`. A resource is the MCP
+server's own entity, not a part of the scripts: a script, a stored answer, a checkpoint, your own guide, profile or
+prompt. Core is unchanged.
+
+| Old call | `HandlerResource` with | Access entry |
+| --- | --- | --- |
+| `ReadResource` with `uri` (and `outline`, `path`, `where`, `from`, `to`) | `action: "read"`, the same fields | `HandlerResource.read` |
+| `WriteResource` with `text`, `kind`, `mime_type`, `description`, `uri`, `scope` | `action: "write"`, the same fields (`kind` is `transfer` where not given) | `HandlerResource.write` |
+| `WriteScript` with `script`, `description`, `uri` | `action: "write"`, `kind: "script"`, `text` (the program), `description`, `uri` | `HandlerResource.write` |
+| `ListResources` with `query`, `uri`, `limit`, `offset` | `action: "list"`, the same fields | `HandlerResource.list` |
+| `DiscardResource` with `uri` | `action: "discard"`, `uri` | `HandlerResource.discard` |
+
+A script of your own calls `mcp.call('HandlerResource', { action: 'read', uri })` where it called
+`mcp.call('ReadResource', { uri })`; the answers are unchanged. The provider's guide pages are read with `HandlerHelp`
+`read_guide` alone: `HandlerResource` neither lists nor reads an address under `mcp-abap://guide/`, so a deny of
+`HandlerHelp.read_guide` leaves no way to a guide page. `HandlerResource` is tagged `[read-only]`, since it changes no
+SAP object; it is hinted read-only where only `read` and `list` are served. An access entry or profile with an old
+name stops the start: it names nothing among the compact tools; write the new entry from the table.
+
 ## Compact guide tools and the profile switch under HandlerHelp
 
 The compact binaries serve `FindTool`, `FindGuide`, `ReadGuide` and `UseProfile` as actions of one tool,

@@ -128,7 +128,7 @@
  * }
  * @purpose Collects in one run the facts a specification of an object, packages or a transport is written from.
  * @calls HandlerScript run
- * @calls WriteResource
+ * @calls HandlerResource write
  * @runs analysis/explain-development
  * @runs analysis/code-facts
  * @stores corpus-index
@@ -248,13 +248,14 @@ if (explained.index_uri === undefined) {
   });
 }
 
-const written = await mcp.call('WriteResource', {
+const written = await mcp.call('HandlerResource', {
+  action: 'write',
   kind: 'transfer',
   text: JSON.stringify({ use_case: 'write-specification', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
   description: label,
   mime_type: 'application/json',
 });
-if (written.isError) throw new Error(`WriteResource: ${textOf(written)}`);
+if (written.isError) throw new Error(`HandlerResource write: ${textOf(written)}`);
 const record = JSON.parse(textOf(written)).uri;
 
 /** The resource to read first: the tables' overview, else what explain-development names first. */

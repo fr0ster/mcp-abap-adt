@@ -192,7 +192,7 @@ export function scriptLibraryProvider(
       !scope.scriptRuns
         ? []
         : [
-            `FindScript, where served, finds the ready scripts of the library by the words of the task, best first — what each does and its args with their types and modes, a script's name alone answering it whole —, else \`ListResources\` with query \`library\`: run one with ${runWordsOf(setKind)} by its script_uri with those args.`,
+            `FindScript, where served, finds the ready scripts of the library by the words of the task, best first — what each does and its args with their types and modes, a script's name alone answering it whole —, else ${setKind === 'compact' ? '`HandlerResource` `list`' : '`ListResources`'} with query \`library\`: run one with ${runWordsOf(setKind)} by its script_uri with those args.`,
             // The analysis chain, where the library holds its scripts for the set.
             ...(ANALYSIS_CHAIN.every((name) =>
               scripts.some(

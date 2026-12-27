@@ -13,13 +13,13 @@ import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
 import { registryOf } from '@mcp-abap-adt/lib/tool-set';
 import * as z from 'zod';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import { CompactResourceHandlersGroup } from '../../../src/lib/compact/resourceTools';
 import {
   argumentsRefusalOf,
   schemaOn,
   type ToolDefinition,
 } from '../../../src/lib/handlers/interfaces';
 import { noConnectionContext } from '../../../src/lib/handlers/registry/expositionRegistry';
-import { ResourceHandlersGroup } from '../../../src/lib/resources/group';
 import { COMPACT_EXAMPLES, COMPACT_UNIT_EXAMPLES } from '../compactExamples';
 import { GUIDE_PREFIX, guidesProvider } from '../index';
 import { DISPATCH_FIELDS } from '../render';
@@ -33,7 +33,7 @@ afterEach(() => {
 /**
  * Every compact tool's definitions, as the sets register them on each
  * transport (a tool's actions may be its transport's: HandlerSession), and
- * the resource tools.
+ * compact's resource tool.
  */
 function definitions(): Map<string, ToolDefinition[]> {
   const byName = new Map<string, ToolDefinition[]>();
@@ -48,7 +48,7 @@ function definitions(): Map<string, ToolDefinition[]> {
       for (const entry of group.getHandlers()) add(entry.toolDefinition);
     }
   }
-  for (const entry of new ResourceHandlersGroup(
+  for (const entry of new CompactResourceHandlersGroup(
     noConnectionContext(),
   ).getHandlers()) {
     add(entry.toolDefinition);

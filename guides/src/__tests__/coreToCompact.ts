@@ -640,7 +640,7 @@ export const CORE_TO_COMPACT: Readonly<
   DescribeByList: ['HandlerSearch.describe'],
   DiscardBackgroundRun: ['HandlerScript.run_discard'],
   DiscardReadEnvelope: [],
-  DiscardResource: ['DiscardResource'],
+  DiscardResource: ['HandlerResource.discard'],
   ExecuteReadEnvelope: ['HandlerBatch.end', 'HandlerBatch.answers'],
   GetATCFindings: ['HandlerTest.atc_findings'],
   GetATCResult: ['HandlerTest.atc_result'],
@@ -867,7 +867,7 @@ export const CORE_TO_COMPACT: Readonly<
   ListProgramEvents: ['HandlerRead.PROGRAM'],
   ListProgramForms: ['HandlerRead.PROGRAM'],
   ListReadEnvelopes: [],
-  ListResources: ['ListResources'],
+  ListResources: ['HandlerResource.list'],
   ListServiceBindingTypes: ['HandlerWrite.binding_types'],
   ListTransports: ['HandlerSearch.transports'],
   LogoffLeftoverSession: ['HandlerSession.leftover_logoff'],
@@ -877,7 +877,7 @@ export const CORE_TO_COMPACT: Readonly<
   MoveTransportObjects: ['HandlerTransport.move_objects'],
   PullAbapGitRepo: ['HandlerAbapGit.pull'],
   PushAbapGitRepo: ['HandlerAbapGit.push'],
-  ReadResource: ['ReadResource'],
+  ReadResource: ['HandlerResource.read'],
   ReadTransportActionLog: ['HandlerRead.TRANSPORT'],
   ReadTransportObjects: ['HandlerRead.TRANSPORT'],
   RemoveTransportObject: ['HandlerTransport.remove_object'],
@@ -1144,8 +1144,8 @@ export const CORE_TO_COMPACT: Readonly<
     'HandlerWrite.update.CLASS',
   ],
   ValidateServiceBinding: ['HandlerWrite.validate.SERVICE_BINDING'],
-  WriteResource: ['WriteResource'],
-  WriteScript: ['WriteScript'],
+  WriteResource: ['HandlerResource.write'],
+  WriteScript: ['HandlerResource.write'],
 };
 
 /** A difference between the core and the compact profile of one name. */

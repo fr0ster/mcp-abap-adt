@@ -100,8 +100,9 @@ export const SCRIPT_MODEL_CEILING: ReadonlySet<string> = new Set([
   'ReadGuide',
   'FindTool',
   'FindScript',
-  // Compact's guide tools and its switch (spec §7).
+  // Compact's guide tools and its switch (spec §7), and its resources.
   'HandlerHelp',
+  'HandlerResource',
 ]);
 
 /**

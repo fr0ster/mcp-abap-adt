@@ -404,7 +404,7 @@ const HELD_BESIDE: ReadonlySet<CompactGroup> = new Set(
 type RoReason =
   | 'runs code (spec R4)'
   | 'changes only the server state'
-  | "writes the server's own script resource, no SAP object changes"
+  | "writes the server's own resource, no SAP object changes"
   | 'changes only the debugger state';
 
 /** Each of `actions`, for `why`. */
@@ -426,13 +426,14 @@ const SERVED_UNDER_RO: Partial<
     ['run', 'schedule', 'unit_run', 'atc_run'],
     'runs code (spec R4)',
   ),
-  HandlerScript: {
-    ...each(
-      ['run', 'stop', 'run_discard', 'resource_discard'],
-      'changes only the server state',
-    ),
-    resource_write:
-      "writes the server's own script resource, no SAP object changes",
+  HandlerScript: each(
+    ['run', 'stop', 'run_discard'],
+    'changes only the server state',
+  ),
+  // The resources are the server's (2026-12-27): no SAP object changes.
+  HandlerResource: {
+    write: "writes the server's own resource, no SAP object changes",
+    discard: 'changes only the server state',
   },
   HandlerHelp: { use_profile: 'changes only the server state' },
   HandlerSession: each(

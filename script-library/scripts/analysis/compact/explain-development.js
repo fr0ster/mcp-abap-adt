@@ -123,8 +123,8 @@
  * }
  * @purpose Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.
  * @calls HandlerScript run
- * @calls ReadResource
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerResource write
  * @runs analysis/development
  * @runs analysis/corpus
  * @runs analysis/call-graph
@@ -240,8 +240,8 @@ function countsOf(result) {
 
 /** The JSON of a resource of this session. */
 async function stored(uri) {
-  const read = await mcp.call('ReadResource', { uri }, { session: 0 });
-  if (read.isError) throw new Error(`ReadResource: ${textOf(read)}`);
+  const read = await mcp.call('HandlerResource', { action: 'read', uri }, { session: 0 });
+  if (read.isError) throw new Error(`HandlerResource read: ${textOf(read)}`);
   return JSON.parse(JSON.parse(textOf(read)).text);
 }
 
@@ -522,13 +522,14 @@ function groupedNames(found, rootKey) {
  * failed run to make again, then excerpt on `index` where a corpus was read. `first`: the resource to read first.
  */
 async function answer({ label, first, index, uris, facts }) {
-  const written = await mcp.call('WriteResource', {
+  const written = await mcp.call('HandlerResource', {
+    action: 'write',
     kind: 'transfer',
     text: JSON.stringify({ use_case: 'explain-development', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
     description: label,
     mime_type: 'application/json',
   });
-  if (written.isError) throw new Error(`WriteResource: ${textOf(written)}`);
+  if (written.isError) throw new Error(`HandlerResource write: ${textOf(written)}`);
   const record = JSON.parse(textOf(written)).uri;
   const resources = [];
   const reads = [];

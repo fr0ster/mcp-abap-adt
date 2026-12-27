@@ -30,8 +30,12 @@ Each answer is one JSON document in a text content entry.
 
 ### Resources for scripts
 
-The standalone binaries serve five resource tools under the same names in the full and compact
-sets. Call them from an MCP client or through `mcp.call` in a script.
+The full set serves five resource tools; the compact set serves them as the actions of one tool,
+`HandlerResource` (since 26.6.0): `read`, `write` (`WriteScript` is `write` with `kind: "script"`), `list`
+and `discard`, with the same fields and answers, and `kind` `transfer` where a write names none. Call them
+from an MCP client or through `mcp.call` in a script (compact: `mcp.call('HandlerResource', { action:
+'read', uri })`). On compact a guide page of the server (`mcp-abap://guide/…`) is read with `HandlerHelp`
+`read_guide` alone: `HandlerResource` neither lists nor reads one. The table names the full set's tools.
 
 | Tool | Arguments | Answer |
 |---|---|---|

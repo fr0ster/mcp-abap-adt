@@ -1038,9 +1038,12 @@ describe('the descriptions (spec §8)', () => {
         inputSchema.toJSONSchema(),
         'script_uri',
       );
+      // Compact's resources are HandlerResource's (2026-12-27).
       assert.ok(
         scriptUri?.includes(
-          'The uri WriteScript gave, or of another resource of kind script (WriteResource with kind script gives one, ListResources lists them)',
+          name === 'HandlerScript'
+            ? 'The uri of a resource of kind script (HandlerResource write with kind script answers one)'
+            : 'The uri WriteScript gave, or of another resource of kind script (WriteResource with kind script gives one, ListResources lists them)',
         ),
         `${name}: script_uri says where its uri comes from`,
       );

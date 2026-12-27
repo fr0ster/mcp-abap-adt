@@ -185,11 +185,13 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     { action: 'list' },
     { action: 'run_list' },
   ],
-  WriteScript: [{ script: '<the program>' }],
-  ListResources: [{ query: 'library' }],
-  ReadResource: [{ uri: '<uri>' }],
-  WriteResource: [{ text: '<text>' }],
-  DiscardResource: [{ uri: '<uri>' }],
+  HandlerResource: [
+    { action: 'list', query: 'library' },
+    { action: 'read', uri: '<uri>' },
+    { action: 'write', text: '<text>' },
+    { action: 'write', kind: 'script', text: '<the program>' },
+    { action: 'discard', uri: '<uri>' },
+  ],
   HandlerBatch: [{ action: 'begin' }],
   HandlerSession: [
     { action: 'leftover_list' },

@@ -2719,12 +2719,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'next',
           ],
           description:
-            "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
+            "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
+            "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
           properties: {
             graph_uri: { type: 'string' },
             overview_uri: { type: 'string' },
@@ -2753,13 +2753,16 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             name: 'purpose',
             text: 'Builds the call graph of a corpus: which method, event block, FORM and function module calls which.',
           },
-          { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource read' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'analysis' },
         ],
       },
-      calls: [{ tool: 'ReadResource' }, { tool: 'WriteResource' }],
+      calls: [
+        { tool: 'HandlerResource', value: 'read' },
+        { tool: 'HandlerResource', value: 'write' },
+      ],
       callsWhenServed: [],
       runs: [],
       stores: [],
@@ -2778,7 +2781,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/call-graph.js',
       signature:
         'call-graph(index: string, development?: string) → { graph_uri: string, overview_uri: string, not_stored, nodes: integer, edges: integer, unresolved: integer, gaps: integer, stored_in: string, resources, next } — Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.',
-      bytes: 47390,
+      bytes: 47506,
       block:
         '## call-graph\n\nBuilds the call graph of a corpus: which method, event block, FORM and function module calls which.\n\nAnswers: which unit calls which — method, event block, FORM, function module. Use it to follow a\nflow through the code, or to find what reaches a unit.\n\n- Args: index: string, development?: string',
       run: {
@@ -2790,7 +2793,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'call-graph' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/call-graph.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/call-graph.js' })`, its header at the top of its code",
       },
     },
   },
@@ -2878,7 +2881,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'HandlerRead INTERFACE' },
           { name: 'calls', text: 'HandlerRead outline CLASS' },
           { name: 'calls', text: 'HandlerRead outline INTERFACE' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'analysis' },
         ],
@@ -2888,7 +2891,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { tool: 'HandlerRead', value: 'INTERFACE' },
         { tool: 'HandlerRead', value: 'outline', type: 'CLASS' },
         { tool: 'HandlerRead', value: 'outline', type: 'INTERFACE' },
-        { tool: 'WriteResource' },
+        { tool: 'HandlerResource', value: 'write' },
       ],
       callsWhenServed: [],
       runs: [],
@@ -2908,7 +2911,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/classes.js',
       signature:
         'classes(classes: string[], name?: string) → { stored_in: string, resources, next, unread } — Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.',
-      bytes: 51197,
+      bytes: 51224,
       block:
         '## classes\n\nReads a few classes by name into session resources, each structured: overview, definition, methods and local classes.\n\nAnswers: what a few classes are — each one, structured, in resources of this session, so a class is\nanalysed from what was stored, one read from SAP. Use it to understand or compare classes by name (a\nhandful that work together, say); for a whole package, a development or everything one object\nreaches, use `corpus`.\n\n- Args: classes: string[], name?: string',
       run: {
@@ -2920,7 +2923,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'classes' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/classes.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/classes.js' })`, its header at the top of its code",
       },
     },
   },
@@ -3032,15 +3035,18 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             name: 'purpose',
             text: "Extracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.",
           },
-          { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource read' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'calls', text: '[HandlerRead]' },
           { name: 'calls', text: '[HandlerBatch]' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'analysis' },
         ],
       },
-      calls: [{ tool: 'ReadResource' }, { tool: 'WriteResource' }],
+      calls: [
+        { tool: 'HandlerResource', value: 'read' },
+        { tool: 'HandlerResource', value: 'write' },
+      ],
       callsWhenServed: ['HandlerRead', 'HandlerBatch'],
       runs: [],
       stores: [],
@@ -3059,7 +3065,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/code-facts.js',
       signature:
         "code-facts(index: string) → { evidence: string, overview_uri: string, facts_uri: string, gaps_uri: string, counts, gaps: integer, stored_in: string, resources, next } — Extracts the facts a specification is written from out of a corpus's code — the inputs (selection screen fields with their texts, parameters of function modules and public methods, files read), the database tables with their access, the fields named of them with description, data element, type and key, the messages with their texts, the authorization checks, the external calls (RFC, SUBMIT, transactions, update task), every call of a function module, the calls into enhancements (BAdIs, customer functions), the outputs (lists, ALV, files, forms, mail, IDocs), the events in their order with what each calls, the conditions and the screens — and builds one finished table of each: object, unit, include, line number and the statement as written. The script itself collects all the data: it reads every unit of the corpus from this session's resources and takes each statement apart, and reads from SAP the text elements, the message classes and the fields of the tables the rows need, each once; the index of the corpus is all it needs, and the tables are ready to write from; stores them in session resources, one per table, returns their URIs.",
-      bytes: 135359,
+      bytes: 135413,
       block:
         "## code-facts\n\nExtracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.\n\nAnswers: what a specification is written from — the inputs, the database tables and their fields, the\nmessages, the authorization checks, the calls outside, the outputs, the events, the conditions and\nthe screens of the code — as finished tables, each row with its include, its line and the statement.\nUse it in place of reading the code for these facts: the code it reads from the corpus's resources.\n\n- Args: index: string",
       run: {
@@ -3071,7 +3077,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'code-facts' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/code-facts.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/code-facts.js' })`, its header at the top of its code",
       },
     },
   },
@@ -3370,8 +3376,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'HandlerSearch package_tree' },
           { name: 'calls', text: 'HandlerSearch search_object' },
           { name: 'calls', text: 'HandlerRead versions' },
-          { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource read' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'calls', text: '[HandlerBatch]' },
           { name: 'stores', text: 'corpus-index' },
           { name: 'set', text: 'compact' },
@@ -3391,8 +3397,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { tool: 'HandlerSearch', value: 'package_tree' },
         { tool: 'HandlerSearch', value: 'search_object' },
         { tool: 'HandlerRead', value: 'versions' },
-        { tool: 'ReadResource' },
-        { tool: 'WriteResource' },
+        { tool: 'HandlerResource', value: 'read' },
+        { tool: 'HandlerResource', value: 'write' },
       ],
       callsWhenServed: ['HandlerBatch'],
       runs: [],
@@ -3412,7 +3418,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/corpus.js',
       signature:
         'corpus(package?, objects?: {…}[], transport?, root?: {…}, development?, packages?: string[], transports?: string[], namespace?, depth?: integer, subpackages?: boolean, name?; give package, or objects, or transport, or root, or development) → { index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, unread: integer, stored_in: string, resources, next } — Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.',
-      bytes: 159997,
+      bytes: 160051,
       block:
         '## corpus\n\nReads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.\n\nAnswers: what code does this package, this set of objects, this development (a transport\nrequest), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from\nSAP once and kept in resources.\n\n- Args: package?: string (with package), objects?: { type: string, name: string }[] (with objects), transport?: string (with transport), root?: { type: string, name: string } (with root), development?: string (with development), packages?: string[] (with root and a scope), transports?: string[] (with root and a scope), namespace?: string (with root and a scope), depth?: integer (with root), subpackages?: boolean (with package), name?: string; give package, or objects, or transport, or root, or development\n- Stores: `corpus-index`',
       run: {
@@ -3424,7 +3430,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'corpus' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/corpus.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/corpus.js' })`, its header at the top of its code",
       },
     },
   },
@@ -3506,12 +3512,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'next',
           ],
           description:
-            "The URIs of the graph and of its overview, and counts. The overview is JSON { corpus, index_uri, development?, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
+            "The URIs of the graph and of its overview, and counts. The overview is JSON { corpus, index_uri, development?, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The URIs of the graph and of its overview, and counts. The overview is JSON { corpus, index_uri, development?, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
+            "The URIs of the graph and of its overview, and counts. The overview is JSON { corpus, index_uri, development?, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
           properties: {
             graph_uri: { type: 'string' },
             overview_uri: { type: 'string' },
@@ -3538,13 +3544,16 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             name: 'purpose',
             text: 'Builds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.',
           },
-          { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource read' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'analysis' },
         ],
       },
-      calls: [{ tool: 'ReadResource' }, { tool: 'WriteResource' }],
+      calls: [
+        { tool: 'HandlerResource', value: 'read' },
+        { tool: 'HandlerResource', value: 'write' },
+      ],
       callsWhenServed: [],
       runs: [],
       stores: [],
@@ -3563,7 +3572,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/dependency-graph.js',
       signature:
         'dependency-graph(index: string, development?: string) → { graph_uri: string, overview_uri: string, not_stored, nodes: integer, edges: integer, gaps: integer, stored_in: string, resources, next } — Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.',
-      bytes: 43327,
+      bytes: 43420,
       block:
         "## dependency-graph\n\nBuilds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.\n\nAnswers: which object uses which, among the corpus's objects and towards the objects they name.\nUse it for impact and order: what a change of an object may touch, what to read or transport\ntogether.\n\n- Args: index: string, development?: string",
       run: {
@@ -3575,7 +3584,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'dependency-graph' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/dependency-graph.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/dependency-graph.js' })`, its header at the top of its code",
       },
     },
   },
@@ -3750,7 +3759,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'HandlerSearch package_tree' },
           { name: 'calls', text: 'HandlerSearch search_object' },
           { name: 'calls', text: 'HandlerRead versions' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'calls', text: '[HandlerBatch]' },
           { name: 'stores', text: 'development' },
           { name: 'set', text: 'compact' },
@@ -3766,7 +3775,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { tool: 'HandlerSearch', value: 'package_tree' },
         { tool: 'HandlerSearch', value: 'search_object' },
         { tool: 'HandlerRead', value: 'versions' },
-        { tool: 'WriteResource' },
+        { tool: 'HandlerResource', value: 'write' },
       ],
       callsWhenServed: ['HandlerBatch'],
       runs: [],
@@ -3786,7 +3795,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/development.js',
       signature:
         'development(root?: {…}, packages?: string[], transports?: string[], namespace?, name?; give root, or packages) → { development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, stored_in: string, resources, next } — Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.',
-      bytes: 51321,
+      bytes: 51352,
       block:
         '## development\n\nComputes a development from a root or packages: its packages, namespace, transports and members, modifications included.\n\nAnswers: what one development is — its packages, namespace and transport requests, and its\nmembers — written to one resource, `<name> / development`. Use it first when the analysis is of a\ndevelopment: `corpus` and `impact` take its URI as `development`.\n\n- Args: root?: { type: string, name: string } (with root), packages?: string[] (with packages (or beside root)), transports?: string[], namespace?: string, name?: string; give root, or packages\n- Stores: `development`',
       run: {
@@ -3798,7 +3807,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'development' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/development.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/development.js' })`, its header at the top of its code",
       },
     },
   },
@@ -3993,8 +4002,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             text: 'Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.',
           },
           { name: 'calls', text: 'HandlerScript run' },
-          { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource read' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'runs', text: 'analysis/corpus' },
           { name: 'runs', text: 'analysis/impact' },
           { name: 'stores', text: 'corpus-index' },
@@ -4004,8 +4013,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       },
       calls: [
         { tool: 'HandlerScript', value: 'run' },
-        { tool: 'ReadResource' },
-        { tool: 'WriteResource' },
+        { tool: 'HandlerResource', value: 'read' },
+        { tool: 'HandlerResource', value: 'write' },
       ],
       callsWhenServed: [],
       runs: ['analysis/corpus', 'analysis/impact'],
@@ -4025,7 +4034,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/examine-change.js',
       signature:
         'examine-change(root?: { type, name }, depth?: integer, targets?: { type, name }[]; give root, or targets) → { facts, index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, graph_parts, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Assesses a change from a root and its corpus, or lists direct users for given targets: answers who uses it, inside the development and outside, and what is not known; stores the uses and the record of its runs in session resources.',
-      bytes: 25083,
+      bytes: 25157,
       block:
         '## examine-change\n\nAssesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.\n\nGive `root` and optionally `depth` to run `corpus` on an object, then run `impact` on\nits index. Read first what the answer names first — the overview of the uses, or the uses of the one\nobject —, then the graph where a script needs it whole, and use `excerpt` on the index for evidence.\n\n- Args: root?: { type: string, name: string } (with root), depth?: integer, targets?: { type: string, name: string }[] (with targets); give root, or targets\n- Stores: `corpus-index`',
       run: {
@@ -4037,7 +4046,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'examine-change' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/examine-change.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/examine-change.js' })`, its header at the top of its code",
       },
     },
   },
@@ -4146,12 +4155,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'next',
           ],
           description:
-            'The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.',
+            'The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.',
         },
         outputSource: {
           type: 'object',
           description:
-            'The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.',
+            'The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.',
           properties: {
             excerpts_uri: { type: 'string' },
             excerpts: { type: 'integer' },
@@ -4174,13 +4183,16 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             name: 'purpose',
             text: "Takes excerpts of a corpus's stored code by unit, include, range or text, each with its include and number there.",
           },
-          { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource read' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'analysis' },
         ],
       },
-      calls: [{ tool: 'ReadResource' }, { tool: 'WriteResource' }],
+      calls: [
+        { tool: 'HandlerResource', value: 'read' },
+        { tool: 'HandlerResource', value: 'write' },
+      ],
       callsWhenServed: [],
       runs: [],
       stores: [],
@@ -4199,7 +4211,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/excerpt.js',
       signature:
         'excerpt(index: string, take: { unit?, include?, from?, to?, pattern? }[], format?: "json"|"lines") → { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next } — Excerpts a corpus\'s stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.',
-      bytes: 15382,
+      bytes: 15448,
       block:
         '## excerpt\n\nTakes excerpts of a corpus\'s stored code by unit, include, range or text, each with its include and number there.\n\nAnswers: the evidence — the lines of code that show a point, each with its include and its line\nthere. Use it to quote code already read: it reads the corpus\'s resources alone, and SAP stays\nunread.\n\n- Args: index: string, take: { unit?: string, include?: string, from?: integer, to?: integer, pattern?: string }[], format?: "json"|"lines"',
       run: {
@@ -4211,7 +4223,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'excerpt' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/excerpt.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/excerpt.js' })`, its header at the top of its code",
       },
     },
   },
@@ -4445,8 +4457,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             text: 'Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.',
           },
           { name: 'calls', text: 'HandlerScript run' },
-          { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource read' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'runs', text: 'analysis/development' },
           { name: 'runs', text: 'analysis/corpus' },
           { name: 'runs', text: 'analysis/call-graph' },
@@ -4459,8 +4471,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       },
       calls: [
         { tool: 'HandlerScript', value: 'run' },
-        { tool: 'ReadResource' },
-        { tool: 'WriteResource' },
+        { tool: 'HandlerResource', value: 'read' },
+        { tool: 'HandlerResource', value: 'write' },
       ],
       callsWhenServed: [],
       runs: [
@@ -4485,7 +4497,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/explain-development.js',
       signature:
         'explain-development(root?: {…}, depth?: integer, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { facts, index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, dependency_overview_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string } — Explains an object or documents packages or a transport in one run. Answers what it is, what it consists of, what it uses and what is not known; stores the corpus, both graphs and the record of its runs in session resources.',
-      bytes: 31699,
+      bytes: 31773,
       block:
         '## explain-development\n\nExplains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.\n\nGive one scope. For a report, class or function module, give its `root` to read the\nobject and what it reaches; `depth` (with `root` only) bounds the hops as `corpus` takes it, and\nabsent the walk reads the full closure inside the development. For package documentation, give `packages` and optionally\n`transports` to include modifications recorded in those requests. The script runs\n`development` and passes its inventory to `corpus`. To document one transport, give\n`transport` and the script passes it directly to `corpus`.\n\n- Args: root?: { type: string, name: string } (with root), depth?: integer (with root only), packages?: string[], transports?: string[], transport?: string; give root, or packages, or transport\n- Stores: `corpus-index`, `development`',
       run: {
@@ -4497,7 +4509,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'explain-development' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/explain-development.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/explain-development.js' })`, its header at the top of its code",
       },
     },
   },
@@ -4752,7 +4764,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             name: 'purpose',
             text: 'Finds every user of an object, each use with its place in the code, and inside a development who uses the users.',
           },
-          { name: 'calls', text: 'ReadResource' },
+          { name: 'calls', text: 'HandlerResource read' },
           { name: 'calls', text: 'HandlerSearch where_used' },
           { name: 'calls', text: '[HandlerBatch]' },
           { name: 'calls', text: 'HandlerSearch search_object' },
@@ -4760,19 +4772,19 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'HandlerRead PACKAGE' },
           { name: 'calls', text: '[HandlerRead]' },
           { name: 'calls', text: 'HandlerRead TRANSPORT' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'analysis' },
         ],
       },
       calls: [
-        { tool: 'ReadResource' },
+        { tool: 'HandlerResource', value: 'read' },
         { tool: 'HandlerSearch', value: 'where_used' },
         { tool: 'HandlerSearch', value: 'search_object' },
         { tool: 'HandlerRead', value: 'versions' },
         { tool: 'HandlerRead', value: 'PACKAGE' },
         { tool: 'HandlerRead', value: 'TRANSPORT' },
-        { tool: 'WriteResource' },
+        { tool: 'HandlerResource', value: 'write' },
       ],
       callsWhenServed: ['HandlerBatch', 'HandlerRead'],
       runs: [],
@@ -4792,7 +4804,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/impact.js',
       signature:
         "impact(index?, targets?: {…}[], development?, packages?: string[], transports?: string[], namespace?, depth?: integer; give index, or targets) → { evidence: string, cautions, uses_uri: string, overview_uri: string, gaps_uri: string, graph_uri: string, graph_parts, not_stored, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, stored_in: string, resources, next } — Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph, the impact of a change); stores the result in session resources, returns their URIs. The users of one object with the line of each use are also the where-used list's alone: at detail full, then the users' object identifiers, two calls and no run; the script is for many objects, a corpus, a development's closure, or uses whose statements are wanted whole.",
-      bytes: 103611,
+      bytes: 103711,
       block:
         '## impact\n\nFinds every user of an object, each use with its place in the code, and inside a development who uses the users.\n\nAnswers: who uses an object, each use with its line number and its line of code — and, for a\ndevelopment, what uses its objects, what uses those, and so on: the reverse dependency graph. Use it\nto list every user of a class, a function module, an include, a table, …, and before a change, to\nsee what it may touch. The script collects all of it itself — SAP\'s where-used list, the sources of\nthe users, the lines — and builds the finished table, the last read of SAP for it. The judgement of\nthe impact stays with the reader.\n\n- Args: index?: string (with index), targets?: { type: string, name: string, container?: "program"|"function_group" }[] (with targets), development?: string, packages?: string[] (with a scope), transports?: string[] (with a scope), namespace?: string (with a scope), depth?: integer; give index, or targets',
       run: {
@@ -4804,7 +4816,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'impact' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/impact.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/impact.js' })`, its header at the top of its code",
       },
     },
   },
@@ -4922,7 +4934,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'read-sapscript-form' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/read-sapscript-form.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/read-sapscript-form.js' })`, its header at the top of its code",
       },
     },
   },
@@ -5167,7 +5179,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             text: 'Collects in one run the facts a specification of an object, packages or a transport is written from.',
           },
           { name: 'calls', text: 'HandlerScript run' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'runs', text: 'analysis/explain-development' },
           { name: 'runs', text: 'analysis/code-facts' },
           { name: 'stores', text: 'corpus-index' },
@@ -5178,7 +5190,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       },
       calls: [
         { tool: 'HandlerScript', value: 'run' },
-        { tool: 'WriteResource' },
+        { tool: 'HandlerResource', value: 'write' },
       ],
       callsWhenServed: [],
       runs: ['analysis/explain-development', 'analysis/code-facts'],
@@ -5198,7 +5210,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/write-specification.js',
       signature:
         'write-specification(root?: {…}, depth?: integer, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { facts, tables, index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, dependency_overview_uri: string, development_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Collects in one run the facts a specification of an object, packages or a transport is written from: answers what it is, what it consists of and uses, the tables of its code facts and what is not known; stores the corpus, both graphs, the tables and the record of its runs in session resources.',
-      bytes: 12697,
+      bytes: 12734,
       block:
         '## write-specification\n\nCollects in one run the facts a specification of an object, packages or a transport is written from.\n\nUse it to write a specification of an existing development. Give one scope, as `explain-development`\ntakes it: `root` for a report, class, function group or function module, `packages` (with\n`transports` optionally) for a development, or `transport` for the objects of one request. The script\nruns `explain-development`, then `code-facts` on the corpus index it answered, and answers both.\n\n- Args: root?: { type: string, name: string } (with root), depth?: integer (with root only), packages?: string[], transports?: string[] (with packages), transport?: string; give root, or packages, or transport\n- Stores: `corpus-index`, `development`',
       run: {
@@ -5210,7 +5222,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'write-specification' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/write-specification.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/write-specification.js' })`, its header at the top of its code",
       },
     },
   },
@@ -8413,7 +8425,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'background-jobs' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/background-jobs.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/background-jobs.js' })`, its header at the top of its code",
       },
     },
   },
@@ -8552,12 +8564,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -8582,7 +8594,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerWrite]' },
           { name: 'calls', text: '[HandlerRun]' },
           { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'rfc', text: '[BAPI_APPLICATIONLOG_GETDETAIL]' },
           {
             name: 'route',
@@ -8599,7 +8611,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [{ tool: 'HandlerResource', value: 'write' }],
       callsWhenServed: ['HandlerWrite', 'HandlerRun', 'HandlerGetData'],
       runs: [],
       stores: [],
@@ -8642,7 +8654,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-application-logs.js',
       signature:
         'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.',
-      bytes: 33756,
+      bytes: 33825,
       block:
         '## read-application-logs\n\nReads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.\n\nAnswers: application logs (SLG1) with their messages, which SAP stores compressed.\n\n- Args: lognumbers?: string[], object?: string, subobject?: string, external_id?: string, from?: string, to?: string, user?: string, language?: string; give lognumbers, or object',
       run: {
@@ -8654,7 +8666,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'read-application-logs' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-application-logs.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-application-logs.js' })`, its header at the top of its code",
       },
     },
   },
@@ -8744,12 +8756,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -8768,7 +8780,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             text: "Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.",
           },
           { name: 'calls', text: 'HandlerGetData' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'kind', text: 'onprem' },
           { name: 'needs', text: 'datapreview/freestyle' },
@@ -8777,7 +8789,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'HandlerGetData' }, { tool: 'WriteResource' }],
+      calls: [
+        { tool: 'HandlerGetData' },
+        { tool: 'HandlerResource', value: 'write' },
+      ],
       callsWhenServed: [],
       runs: [],
       stores: [],
@@ -8799,7 +8814,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-callers.js',
       signature:
         "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (GetWhereUsed MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
-      bytes: 19838,
+      bytes: 19907,
       block:
         "## read-callers\n\nReads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.\n\nAnswers: who calls function modules and where messages are sent — each calling include and the\nprograms that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a\ncustomer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,\nbeside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent\nas the index records it.\n\n- Args: modules?: string[] (with modules), messages?: { class: string, number: integer|string }[] (with messages); give modules, or messages",
       run: {
@@ -8811,7 +8826,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'read-callers' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-callers.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-callers.js' })`, its header at the top of its code",
       },
     },
   },
@@ -8898,12 +8913,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'enhancements',
           ],
           description:
-            "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], route?, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; route is rfc where RPY_PROGRAM_READ read the includes, helper-class where the helper class did; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], route?, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; route is rfc where RPY_PROGRAM_READ read the includes, helper-class where the helper class did; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], route?, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; route is rfc where RPY_PROGRAM_READ read the includes, helper-class where the helper class did; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], route?, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; route is rfc where RPY_PROGRAM_READ read the includes, helper-class where the helper class did; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -8940,7 +8955,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerRun]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'HandlerSearch where_used' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'rfc', text: '[RPY_PROGRAM_READ]' },
           { name: 'route', text: 'rfc: rfc RPY_PROGRAM_READ' },
           { name: 'route', text: 'helper-class: temporary-class' },
@@ -8952,7 +8967,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       },
       calls: [
         { tool: 'HandlerSearch', value: 'where_used' },
-        { tool: 'WriteResource' },
+        { tool: 'HandlerResource', value: 'write' },
       ],
       callsWhenServed: ['HandlerWrite', 'HandlerRun', 'HandlerGetData'],
       runs: [],
@@ -8982,7 +8997,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
       signature:
         'read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: "sql"|"where-used"|"class", enhancements, absent, note: string, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
-      bytes: 31618,
+      bytes: 31687,
       block:
         '## read-class-enhancement\n\nReads the code of class enhancements, every include of each, by enhancement or by the class they enhance.\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods). Use it when an analysis needs that\ncode; `development` and `corpus` list such an enhancement as the gap `enhancement_unread`.\n\n- Args: enhancement?: string (with enhancement), class?: string (with class); give enhancement, or class',
       run: {
@@ -8994,7 +9009,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'read-class-enhancement' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-class-enhancement.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-class-enhancement.js' })`, its header at the top of its code",
       },
     },
   },
@@ -9122,12 +9137,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -9151,7 +9166,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerWrite]' },
           { name: 'calls', text: '[HandlerRun]' },
           { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
@@ -9160,7 +9175,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [{ tool: 'HandlerResource', value: 'write' }],
       callsWhenServed: ['HandlerWrite', 'HandlerRun', 'HandlerGetData'],
       runs: [],
       stores: [],
@@ -9186,7 +9201,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-documentation.js',
       signature:
         'read-documentation(documents?: {…}[], messages?: {…}[], language; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 31022,
+      bytes: 31091,
       block:
         "## read-documentation\n\nReads object documentation and message long texts (SE61), the newest active version of each.\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — each document's newest\nactive version, in SAP's ITF.\n\n- Args: documents?: { id: string, object: string, language?: string, type?: \"E\"|\"T\" }[], messages?: { class: string, number: integer|string, language?: string }[], language: string; give documents, or messages",
       run: {
@@ -9198,7 +9213,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'read-documentation' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-documentation.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-documentation.js' })`, its header at the top of its code",
       },
     },
   },
@@ -9321,12 +9336,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'route',
           ],
           description:
-            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -9365,8 +9380,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'HandlerSearch where_used' },
           { name: 'calls', text: 'HandlerRead FUNCTION_MODULE' },
           { name: 'calls', text: 'HandlerRead INCLUDE' },
-          { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource read' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'route', text: 'adt: tool HandlerRead, tool HandlerSearch' },
@@ -9386,8 +9401,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { tool: 'HandlerSearch', value: 'where_used' },
         { tool: 'HandlerRead', value: 'FUNCTION_MODULE' },
         { tool: 'HandlerRead', value: 'INCLUDE' },
-        { tool: 'ReadResource' },
-        { tool: 'WriteResource' },
+        { tool: 'HandlerResource', value: 'read' },
+        { tool: 'HandlerResource', value: 'write' },
       ],
       callsWhenServed: ['HandlerWrite', 'HandlerRun', 'HandlerGetData'],
       runs: [],
@@ -9437,7 +9452,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-enhancements.js',
       signature:
         'read-enhancements(badis?: (string|object)[], classic?: (string|object)[], functions?: string[], facts?; give badis, or classic, or functions, or facts) → { stored_in: string, resources, next, counts, stored: integer, refused, route: "sql"|"helper-class"|"adt", absent, gaps, incomplete, class_name: string, deleted: boolean, delete_failed: string } — Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
-      bytes: 51206,
+      bytes: 51302,
       block:
         '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
       run: {
@@ -9449,7 +9464,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'read-enhancements' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-enhancements.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-enhancements.js' })`, its header at the top of its code",
       },
     },
   },
@@ -9606,7 +9621,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'read-field-catalog' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-field-catalog.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-field-catalog.js' })`, its header at the top of its code",
       },
     },
   },
@@ -9712,12 +9727,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'without_request',
           ],
           description:
-            "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -9746,7 +9761,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             text: "Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.",
           },
           { name: 'calls', text: 'HandlerGetData' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'kind', text: 'onprem' },
           { name: 'needs', text: 'datapreview/freestyle' },
@@ -9755,7 +9770,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'HandlerGetData' }, { tool: 'WriteResource' }],
+      calls: [
+        { tool: 'HandlerGetData' },
+        { tool: 'HandlerResource', value: 'write' },
+      ],
       callsWhenServed: [],
       runs: [],
       stores: [],
@@ -9777,7 +9795,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-modifications.js',
       signature:
         "read-modifications(objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, note_corrections: integer, without_request: integer, incomplete } — Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.",
-      bytes: 21288,
+      bytes: 21357,
       block:
         "## read-modifications\n\nReads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.\n\nAnswers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by\nwhom and by which request. The analysis scripts find a modification by the marks in its source and by\nthe requests of a development; this log also holds a change made outside the Modification\nAssistant, which leaves the source unmarked, a change outside the code (a screen, a table, a\nmessage), and one whose request is unknown.\n\n- Args: objects?: string[] (with objects), packages?: string[] (with packages), requests?: string[] (with requests); give objects, or packages, or requests",
       run: {
@@ -9789,7 +9807,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'read-modifications' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-modifications.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-modifications.js' })`, its header at the top of its code",
       },
     },
   },
@@ -9977,7 +9995,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'read-sapscript-texts' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-sapscript-texts.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-sapscript-texts.js' })`, its header at the top of its code",
       },
     },
   },
@@ -10036,12 +10054,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -10065,7 +10083,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerWrite]' },
           { name: 'calls', text: '[HandlerRun]' },
           { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
@@ -10074,7 +10092,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [{ tool: 'HandlerResource', value: 'write' }],
       callsWhenServed: ['HandlerWrite', 'HandlerRun', 'HandlerGetData'],
       runs: [],
       stores: [],
@@ -10100,7 +10118,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-transport-keys.js',
       signature:
         'read-transport-keys(requests: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.',
-      bytes: 24776,
+      bytes: 24845,
       block:
         '## read-transport-keys\n\nReads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.\n\nAnswers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a\ncustomizing object a request carries; the transport tools name such an entry, and this script gives\nits keys. A request is read with its tasks.\n\n- Args: requests: string[]',
       run: {
@@ -10112,7 +10130,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'read-transport-keys' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-transport-keys.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-transport-keys.js' })`, its header at the top of its code",
       },
     },
   },
@@ -10208,12 +10226,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'route',
           ],
           description:
-            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -10248,7 +10266,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerWrite]' },
           { name: 'calls', text: '[HandlerRun]' },
           { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'WriteResource' },
+          { name: 'calls', text: 'HandlerResource write' },
           { name: 'rfc', text: '[SVRS_GET_VERSION_REPS_40]' },
           {
             name: 'route',
@@ -10265,7 +10283,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [{ tool: 'HandlerResource', value: 'write' }],
       callsWhenServed: ['HandlerWrite', 'HandlerRun', 'HandlerGetData'],
       runs: [],
       stores: [],
@@ -10303,7 +10321,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-version-history.js',
       signature:
         "read-version-history(name: string, type: string, version?: integer|string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, route: string, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
-      bytes: 53445,
+      bytes: 53514,
       block:
         "## read-version-history\n\nReads the version history of objects the version tools leave out, and one version's code or definition when asked.\n\nAnswers: the version history the version tools leave out — a package, a view, a table, a message\nclass, an enhancement implementation, a data element or a domain — as the version directory lists\nit, and one version's code (a program include, an enhancement implementation) or definition (a data\nelement, a domain). Use it when the version tools refuse the object type or list versions whose\ncontent SAP refuses.\n\n- Args: name: string, type: string, version?: integer|string",
       run: {
@@ -10315,7 +10333,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'read-version-history' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-version-history.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-version-history.js' })`, its header at the top of its code",
       },
     },
   },
@@ -10550,7 +10568,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       full: {
         model: "- In full: `FindScript({ query: 'screens' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/screens.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/screens.js' })`, its header at the top of its code",
       },
     },
   },
@@ -10559,7 +10577,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
 export const SHIPPED_USE_PIECES: Readonly<Record<string, UsePieces>> = {
   analysis: {
     intro:
-      "Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,\nwrites what it finds to resources of this session, and answers only what to read next: its counts,\n`resources` — each resource it wrote with one line saying what it holds — and `next` — the steps\nthat read on, each a resource to read (`read`) or a script to run (`run`) with its arguments ready\n(`args`), and what it is for. The corpus also writes an overview — each object it read by its role,\nwith the URI of its own resource —: read the overview, then the one object's resource you need, or\nfind lines with `excerpt`; never read the code again from SAP. Read a\nresource with `ReadResource` when you need its content, or find one with `ListResources` and a\n`query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of\na whole analysed set `<name of the set> / <what>`).\n\nEach script's args are in its block below; `FindScript` with its name gives each arg in words, how\nit works and what its answer holds.\n\n**Running the scripts from a script of your own.** `mcp.call` answers a tool's result, `{ content:\n[{ type: 'text', text }], isError? }`: the data is the JSON in `text`. `ReadResource` answers the\nresource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's\ncontent is the JSON in that `text` again. A run tool answers the run, `{ handle, state, result,\n… }`: a script's answer is its `result`. Three helpers cover it (compact: `HandlerScript` `run` for\n`RunScript`, which answers `{ runs: [ … ] }`, one script as a list of one):\n\n```js\nconst data = (answer) => {\n  if (answer.isError) throw new Error(answer.content[0].text);\n  return JSON.parse(answer.content[0].text);\n};\nconst read = async (uri) => {\n  const resource = data(await mcp.call('ReadResource', { uri }));\n  return resource.mime_type === 'application/json' ? JSON.parse(resource.text) : resource.text;\n};\nconst run = async (script_uri, args) => {\n  const ran = data(await mcp.call('RunScript', { script_uri, args }));\n  if (ran.state !== 'finished') throw new Error(JSON.stringify(ran));\n  return ran.result;\n};\n// const answer = await run('<script_uri>', { … });   // a library script's answer\n// const overview = await read(answer.overview_uri);   // a resource it names\n```\n\nEvery script spreads its independent calls over the run's session keys, `0` to\n`mcp.parallelCalls` − 1 — the server's bound of calls in flight per run — and takes no argument for\nit. An error of a tool ends the run with that error.",
+      "Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,\nwrites what it finds to resources of this session, and answers only what to read next: its counts,\n`resources` — each resource it wrote with one line saying what it holds — and `next` — the steps\nthat read on, each a resource to read (`read`) or a script to run (`run`) with its arguments ready\n(`args`), and what it is for. The corpus also writes an overview — each object it read by its role,\nwith the URI of its own resource —: read the overview, then the one object's resource you need, or\nfind lines with `excerpt`; never read the code again from SAP. Read a\nresource with `ReadResource` (compact: `HandlerResource` `read`) when you need its content, or find\none with `ListResources` (compact: `HandlerResource` `list`) and a `query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of\na whole analysed set `<name of the set> / <what>`).\n\nEach script's args are in its block below; `FindScript` with its name gives each arg in words, how\nit works and what its answer holds.\n\n**Running the scripts from a script of your own.** `mcp.call` answers a tool's result, `{ content:\n[{ type: 'text', text }], isError? }`: the data is the JSON in `text`. `ReadResource` (compact: `HandlerResource`\n`read`) answers the resource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's\ncontent is the JSON in that `text` again. A run tool answers the run, `{ handle, state, result,\n… }`: a script's answer is its `result`. Three helpers cover it (compact: `HandlerScript` `run` for\n`RunScript`, which answers `{ runs: [ … ] }`, one script as a list of one, and `HandlerResource` with\n`action: 'read'` for `ReadResource`):\n\n```js\nconst data = (answer) => {\n  if (answer.isError) throw new Error(answer.content[0].text);\n  return JSON.parse(answer.content[0].text);\n};\nconst read = async (uri) => {\n  const resource = data(await mcp.call('ReadResource', { uri }));\n  return resource.mime_type === 'application/json' ? JSON.parse(resource.text) : resource.text;\n};\nconst run = async (script_uri, args) => {\n  const ran = data(await mcp.call('RunScript', { script_uri, args }));\n  if (ran.state !== 'finished') throw new Error(JSON.stringify(ran));\n  return ran.result;\n};\n// const answer = await run('<script_uri>', { … });   // a library script's answer\n// const overview = await read(answer.overview_uri);   // a resource it names\n```\n\nEvery script spreads its independent calls over the run's session keys, `0` to\n`mcp.parallelCalls` − 1 — the server's bound of calls in flight per run — and takes no argument for\nit. An error of a tool ends the run with that error.",
     compositions: [
       {
         scripts: ['write-specification', 'explain-development', 'code-facts'],
@@ -10617,7 +10635,7 @@ export const SHIPPED_USE_PIECES: Readonly<Record<string, UsePieces>> = {
   },
   workaround: {
     intro:
-      "Scripts that read what ADT leaves unserved. Each declares its ways in order of preference — the SQL\nread where the server serves it to scripts, a function module over the run's RFC destination where\nthe operator's allow list holds it, and a temporary helper class where the server allows temporary\nobjects (`--allow-temporary-objects`) — and takes the first this server gives. The **Here** line under\neach script says, for this server, which way it takes and whether a run only reads or creates a\ntemporary class (in the server's package, under its prefix, deleted at the end of the run and by the\nrun's cleanup); where it names what the server would have to give, a run stops at the start and\nsays so. ABAP Cloud lacks a local package, so these scripts are listed on premise alone.\n\nEach stores its result unit by unit, each unit a resource of this session, and answers an index of\nthe units: read it with `ReadResource`, then the units you need. `incomplete` is there only where an\nSQL read served fewer rows than SAP counts: the result is then a part of what there is. Where a\nhelper class stays after a failed delete, its name is in `class_name` with `deleted: false`.",
+      "Scripts that read what ADT leaves unserved. Each declares its ways in order of preference — the SQL\nread where the server serves it to scripts, a function module over the run's RFC destination where\nthe operator's allow list holds it, and a temporary helper class where the server allows temporary\nobjects (`--allow-temporary-objects`) — and takes the first this server gives. The **Here** line under\neach script says, for this server, which way it takes and whether a run only reads or creates a\ntemporary class (in the server's package, under its prefix, deleted at the end of the run and by the\nrun's cleanup); where it names what the server would have to give, a run stops at the start and\nsays so. ABAP Cloud lacks a local package, so these scripts are listed on premise alone.\n\nEach stores its result unit by unit, each unit a resource of this session, and answers an index of\nthe units: read it with `ReadResource` (compact: `HandlerResource` `read`), then the units you need. `incomplete` is there only where an\nSQL read served fewer rows than SAP counts: the result is then a part of what there is. Where a\nhelper class stays after a failed delete, its name is in `class_name` with `deleted: false`.",
     compositions: [],
   },
 };

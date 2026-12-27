@@ -12,17 +12,23 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { providerViewOf } from '@mcp-abap-adt/lib/embeddable';
+import * as z from 'zod';
 import type {
   JsonObject,
   JsonValue,
   McpResult,
 } from '../../../script-runs/src/runner/wire';
+import { SESSION_RESOURCE_SCOPE } from '../../../server-runtime/src/resourceStore';
 import {
   CLASS_IMPLEMENTATIONS,
   fixture,
   PROGRAM,
   world,
 } from '../../../src/__tests__/helpers/sourcePartsWorld';
+import {
+  handlerResourceDefinition,
+  RESOURCE_ACTIONS,
+} from '../../../src/lib/compact/resourceGroup';
 import { parseHeader, scriptLibraryProvider, shippedLibrary } from '../index';
 import {
   CODE_UNITS,
@@ -30,6 +36,7 @@ import {
   DYNAMIC_LINE,
   FixtureServer,
   type FixtureUnit,
+  isStoreCall,
   MODIFIED_TEXT,
   NOTE_TRANSPORT,
   PACKAGE,
@@ -519,9 +526,13 @@ describe('the analysis catalog', () => {
         setKind: full.setKind,
         registered: {
           model: [...full.modelTools.values()],
-          script: [...full.scriptTools.values()].filter(
-            (tool) => tool.name !== 'ReadResource',
-          ),
+          // Compact's read is HandlerResource's action (2026-12-27): its
+          // write stays, the read goes.
+          script: [...full.scriptTools.values()]
+            .filter((tool) => tool.name !== 'ReadResource')
+            .map((tool) =>
+              tool.name === 'HandlerResource' ? RESOURCE_WITHOUT_READ : tool,
+            ),
         },
         may: full.may,
         ceiling: full.ceiling,
@@ -546,6 +557,20 @@ describe('the analysis catalog', () => {
     }
   });
 });
+
+/**
+ * Compact's `HandlerResource` with every action but `read`, as a server
+ * that narrows it out builds it.
+ */
+const WITHOUT_READ = handlerResourceDefinition(
+  RESOURCE_ACTIONS.filter((action) => action !== 'read'),
+  { scopes: [SESSION_RESOURCE_SCOPE], providersOnly: false },
+);
+/** It as a view lists it: its JSON schema. */
+const RESOURCE_WITHOUT_READ = {
+  ...WITHOUT_READ,
+  inputSchema: z.toJSONSchema(WITHOUT_READ.inputSchema),
+};
 
 /** The candidates a corpus listed, as `kind: statement`. */
 function candidatesOf(server: FixtureServer, answer: JsonObject): string[] {
@@ -1144,7 +1169,7 @@ for (const set of SETS) {
       // What was read or searched: the writes carry the code, its variables among it.
       const asked = JSON.stringify(
         server.calls
-          .filter((call) => call.name !== 'WriteResource')
+          .filter((call) => !isStoreCall(call.name, call.args, 'write'))
           .map((call) => call.args),
       );
       assert.equal(asked.toUpperCase().includes('LV_DYNAMIC'), false);
@@ -1304,7 +1329,12 @@ for (const set of SETS) {
         `${R_TOP}:2   SUBMIT (lv_report).`,
       ]);
       // Corpus resources alone: nothing read from SAP again.
-      assert.deepEqual(tools, ['ReadResource', 'WriteResource']);
+      assert.deepEqual(
+        tools,
+        set === 'compact'
+          ? ['HandlerResource']
+          : ['ReadResource', 'WriteResource'],
+      );
       assert.deepEqual(Object.keys(answer).sort(), [
         'excerpts',
         'excerpts_uri',

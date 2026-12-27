@@ -27,7 +27,7 @@
  * @calls HandlerRead INTERFACE
  * @calls HandlerRead outline CLASS
  * @calls HandlerRead outline INTERFACE
- * @calls WriteResource
+ * @calls HandlerResource write
  * @set compact
  * @group analysis
  */
@@ -158,8 +158,8 @@ async function callSource(tool, input, key) {
 /** Writes `text` as a resource described `description`: its URI. */
 async function write(text, description, mimeType, key) {
   const saved = await call(
-    'WriteResource',
-    { kind: 'transfer', text, description, mime_type: mimeType },
+    'HandlerResource',
+    { action: 'write', kind: 'transfer', text, description, mime_type: mimeType },
     key,
   );
   return saved.uri;

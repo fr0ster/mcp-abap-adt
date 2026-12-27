@@ -23,6 +23,7 @@ import { tinyToolSet } from '../../../src/__tests__/helpers/tinySets';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { renderInstruction } from '../../../src/lib/prompts/instruction';
 import {
+  COMPACT_READ_PARAGRAPH,
   EXPLAIN_PARAGRAPH,
   launchParagraph,
   PROMPT_CLIENTS,
@@ -449,7 +450,7 @@ describe('the prompt catalog', () => {
         assert.deepEqual(instruction.notes, [
           launchParagraph(client, false),
           'When the run returns a corpus index, take the lines that prove each claim with the excerpt script. The result’s next steps supply the index. — `mcp-abap://library/analysis/excerpt.js`',
-          READ_PARAGRAPH,
+          set === compactSet ? COMPACT_READ_PARAGRAPH : READ_PARAGRAPH,
           EXPLAIN_PARAGRAPH,
         ]);
       }
@@ -638,7 +639,14 @@ describe('the prompt catalog', () => {
               return false;
             })
             .filter(
-              (tool) => ![run, 'ListResources', 'ReadResource'].includes(tool),
+              (tool) =>
+                ![
+                  run,
+                  'ListResources',
+                  'ReadResource',
+                  // Compact's list and read (2026-12-27).
+                  'HandlerResource',
+                ].includes(tool),
             ),
           [],
           prompt.name,
@@ -877,7 +885,7 @@ describe('the scripts prompt of the model’s own scripts (support/script-genera
         const instruction = prompt.instruction({ client: each, task: 'X' });
         assert.deepEqual(instruction.notes, [
           scriptRunParagraph(each),
-          READ_PARAGRAPH,
+          set === compactSet ? COMPACT_READ_PARAGRAPH : READ_PARAGRAPH,
           EXPLAIN_PARAGRAPH,
         ]);
         const text = renderInstruction(instruction);
@@ -892,8 +900,14 @@ describe('the scripts prompt of the model’s own scripts (support/script-genera
         }
         assert.ok(text.includes(`\`${run}\``), text);
         assert.ok(text.includes(`\`${get}\``), text);
-        assert.ok(text.includes('`WriteResource`'), text);
-        assert.ok(text.includes('`WriteScript`'), text);
+        if (set === compactSet) {
+          assert.ok(text.includes('`HandlerResource` `write`'), text);
+          assert.equal(text.includes('WriteResource'), false, text);
+          assert.equal(text.includes('WriteScript'), false, text);
+        } else {
+          assert.ok(text.includes('`WriteResource`'), text);
+          assert.ok(text.includes('`WriteScript`'), text);
+        }
       }
       // The run paragraph: stages for every client, none follows a task.
       for (const each of ['claude', 'codex', 'antigravity', 'other'] as const) {

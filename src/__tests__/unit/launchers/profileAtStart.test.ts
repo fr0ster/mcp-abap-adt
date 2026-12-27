@@ -446,10 +446,17 @@ describe('an own profile is judged by the launch when it is written', () => {
           for (const [text, refusal] of cases(family, entry, foreign)) {
             judged(
               wordsOf(
-                await client.callTool({
-                  name: 'WriteResource',
-                  arguments: { kind: 'profile', text },
-                }),
+                await client.callTool(
+                  family === 'core'
+                    ? {
+                        name: 'WriteResource',
+                        arguments: { kind: 'profile', text },
+                      }
+                    : {
+                        name: 'HandlerResource',
+                        arguments: { action: 'write', kind: 'profile', text },
+                      },
+                ),
               ),
               refusal,
             );
@@ -1589,8 +1596,9 @@ for (const [label, start] of [
         const names = own.tools.map((tool) => tool.name);
         for (const name of [
           runTool,
-          ...(served === CORE ? ['FindTool', 'ReadGuide'] : ['HandlerHelp']),
-          'ReadResource',
+          ...(served === CORE
+            ? ['FindTool', 'ReadGuide', 'ReadResource']
+            : ['HandlerHelp', 'HandlerResource']),
         ]) {
           assert.ok(names.includes(name), `${heading}: ${name}`);
         }

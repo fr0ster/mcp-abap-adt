@@ -8,6 +8,7 @@
  */
 import * as z from 'zod';
 import type { Caller } from '../access/toolAccess.js';
+import { servesResourceAction } from '../compact/resourceGroup.js';
 import { opensWithTag } from '../description/toolDescription.js';
 import type { SearchMeta } from '../listedTool.js';
 import {
@@ -22,7 +23,6 @@ import {
 } from '../scriptRuns/temporaryObjects.js';
 import type { AbapSystemKind } from '../systemKind.js';
 import { TOOL_SEARCH_META_KEY } from '../toolSearch/index.js';
-import { READ_RESOURCE } from './group.js';
 
 export type { ToolFields } from '../schemaFields.js';
 
@@ -362,24 +362,27 @@ export function runScriptCallText(
  * Whether `caller` can run a script by its URI (`script_uri`) on this
  * server: the host's own conditions.
  *
- * - The model: the run tool is in its tools, and `ReadResource` is in its
- *   or the script view (a stored script is read where either view keeps
- *   it).
- * - A script: the run tool and `ReadResource` are in the script view, and
+ * - The model: the run tool is in its tools, and the resource read
+ *   (`ReadResource`, compact's `HandlerResource` `read`) is in its or the
+ *   script view (a stored script is read where either view keeps it).
+ * - A script: the run tool and the resource read are in the script view, and
  *   a script may start scripts below itself (`nestingDepth` ≥ 1).
  */
 export function uriRunnable(view: ProviderView, caller: Caller): boolean {
   const run = runToolOf(view.setKind);
+  const reads = (tools: ReadonlyMap<string, ViewTool>) =>
+    servesResourceAction(tools, 'read', (tool) =>
+      toolFields(tool).values('action'),
+    );
   if (caller === 'model') {
     return (
       view.modelTools.has(run) &&
-      (view.modelTools.has(READ_RESOURCE) ||
-        view.scriptTools.has(READ_RESOURCE))
+      (reads(view.modelTools) || reads(view.scriptTools))
     );
   }
   return (
     view.scriptTools.has(run) &&
-    view.scriptTools.has(READ_RESOURCE) &&
+    reads(view.scriptTools) &&
     view.nestingDepth !== undefined &&
     view.nestingDepth >= 1
   );

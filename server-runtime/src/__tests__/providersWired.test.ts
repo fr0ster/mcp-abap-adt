@@ -5,7 +5,8 @@
  * launchers of core, compact and tiny (stdio) and tiny-http (Streamable
  * HTTP):
  *
- * - `ListResources` lists `mcp-abap://guide/index` and, with the library,
+ * - `ListResources` (compact `HandlerResource` `list`, which lists no guide
+ *   page: `HandlerHelp` `read_guide` reads them) lists `mcp-abap://guide/index` and, with the library,
  *   `mcp-abap://library/analysis`; initialize carries `instructions`.
  * - With the library, `mcp-abap://library/analysis/corpus.js` is read by
  *   `ReadResource`, run by its URI with the set's run tool (`RunScript`,
@@ -296,9 +297,35 @@ const BINARIES: readonly Binary[] = [
   },
 ];
 
-/** The URIs `ListResources` lists. */
-async function listed(served: Served): Promise<string[]> {
-  const answer = await served.call('ListResources', {});
+/** Whether `run` is compact's: its resources are HandlerResource's actions. */
+const compactRun = (run: string): boolean => run === 'HandlerScript';
+
+/** A resource read: core's `ReadResource`, compact's `HandlerResource` `read`. */
+function readResource(
+  served: Served,
+  run: string,
+  uri: string,
+): Promise<Answer> {
+  return compactRun(run)
+    ? served.call('HandlerResource', { action: 'read', uri })
+    : served.call('ReadResource', { uri });
+}
+
+/**
+ * A guide page's read: core's `ReadResource`; compact's `HandlerHelp`
+ * `read_guide`, the one way to a guide page there (2026-12-27).
+ */
+function readGuide(served: Served, run: string, uri: string): Promise<Answer> {
+  return compactRun(run)
+    ? served.call('HandlerHelp', { action: 'read_guide', uri })
+    : served.call('ReadResource', { uri });
+}
+
+/** The URIs the resource listing lists: `ListResources`, compact's `HandlerResource` `list`. */
+async function listed(served: Served, run: string): Promise<string[]> {
+  const answer = compactRun(run)
+    ? await served.call('HandlerResource', { action: 'list' })
+    : await served.call('ListResources', {});
   assert.equal(answer.isError, false, answer.text);
   const document: { resources?: { uri: string }[] } = JSON.parse(answer.text);
   return (document.resources ?? []).map((entry) => entry.uri);
@@ -370,16 +397,21 @@ for (const binary of BINARIES) {
           served.instructions.includes(GUIDE_INDEX),
           served.instructions,
         );
-        const uris = await listed(served);
-        assert.ok(uris.includes(GUIDE_INDEX), uris.join(' '));
+        const uris = await listed(served, binary.run);
+        // Compact lists no guide page: HandlerHelp reads them alone.
+        assert.equal(
+          uris.includes(GUIDE_INDEX),
+          !compactRun(binary.run),
+          uris.join(' '),
+        );
         assert.ok(uris.includes(CATALOG), uris.join(' '));
 
-        const read = await served.call('ReadResource', { uri: CORPUS });
+        const read = await readResource(served, binary.run, CORPUS);
         assert.equal(read.isError, false, read.text);
         assert.ok(read.text.includes('@script corpus'), read.text);
 
         // The guides name the library the launcher registers beside them.
-        const page = await served.call('ReadResource', { uri: HELPER_CLASS });
+        const page = await readGuide(served, binary.run, HELPER_CLASS);
         assert.equal(page.isError, false, page.text);
         assert.ok(
           page.text.includes('mcp-abap://library/workaround/'),
@@ -417,15 +449,19 @@ for (const binary of BINARIES) {
           served.instructions.includes(GUIDE_INDEX),
           served.instructions,
         );
-        const uris = await listed(served);
-        assert.ok(uris.includes(GUIDE_INDEX), uris.join(' '));
+        const uris = await listed(served, binary.run);
+        assert.equal(
+          uris.includes(GUIDE_INDEX),
+          !compactRun(binary.run),
+          uris.join(' '),
+        );
         assert.equal(
           uris.some((uri) => uri.startsWith('mcp-abap://library')),
           false,
           uris.join(' '),
         );
 
-        const page = await served.call('ReadResource', { uri: HELPER_CLASS });
+        const page = await readGuide(served, binary.run, HELPER_CLASS);
         assert.equal(page.isError, false, page.text);
         assert.equal(
           page.text.includes('mcp-abap://library'),
@@ -433,7 +469,7 @@ for (const binary of BINARIES) {
           page.text,
         );
 
-        const read = await served.call('ReadResource', { uri: CORPUS });
+        const read = await readResource(served, binary.run, CORPUS);
         assert.equal(read.isError, true, read.text);
         assert.ok(read.text.includes('resource_not_available'), read.text);
 

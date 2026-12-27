@@ -40,6 +40,8 @@ export interface Classified {
 const NEUTRAL = new Set([
   'WriteResource',
   'ReadResource',
+  // Compact's store (2026-12-27).
+  'HandlerResource',
   'CreateReadEnvelope',
   'ExecuteReadEnvelope',
   'HandlerBatch',

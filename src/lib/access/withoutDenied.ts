@@ -6,6 +6,7 @@
  * runs; a compact tool every value of which is denied is left out. Nothing
  * denied, nothing changes: the same groups and entries.
  */
+
 import type { ProjectionVariant } from '../adtProjections.js';
 import { hintOfActions } from '../compact/actionFacts.js';
 import { systemKindOf } from '../connectionFactory.js';
@@ -21,6 +22,7 @@ import {
   type VariantToolDefinition,
 } from '../handlers/interfaces.js';
 import { listedTool } from '../listedTool.js';
+import { answersThroughPort, throughPort } from '../resources/group';
 import { accessBaseOf, isScriptRunTool } from '../scriptRuns/tools.js';
 import type { WritableRow } from '../sourceParts/writableIncludes.js';
 import { isCompactOutputSchema } from '../structuredAnswers/compact';
@@ -479,6 +481,12 @@ function narrowed(
   );
   const available = availableOn(entry.toolDefinition, emptyOn);
   const own = variants.onprem;
+  for (const variant of VARIANTS) {
+    narrowing.carry?.(
+      entry.toolDefinition.inputSchema,
+      variants[variant].inputSchema,
+    );
+  }
   // A group is hinted by the actions it still serves (M6); a narrowing
   // that states its own rule (compact's HandlerScript) by that alone.
   const { readOnlyHint: originalHint, ...unhinted } = entry.toolDefinition;
@@ -525,7 +533,7 @@ function narrowed(
     );
   };
   const original = entry.call;
-  return {
+  const result: HandlerEntry = {
     ...entry,
     toolDefinition,
     // The narrowed schema is the one check of the call's arguments: a
@@ -561,6 +569,9 @@ function narrowed(
       return original(context, parsed.data);
     },
   };
+  // It answers through the port its original does (HandlerResource): the
+  // native resources follow it.
+  return answersThroughPort(entry) ? throughPort(result) : result;
 }
 
 /**

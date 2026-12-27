@@ -196,6 +196,7 @@ const STEP = {
     activate: 'ActivateClass',
     run: 'RuntimeRunClass',
     delete: 'DeleteClass',
+    store: 'WriteResource',
   },
   compact: {
     sql: 'HandlerGetData',
@@ -204,16 +205,18 @@ const STEP = {
     activate: 'HandlerWrite.activate',
     run: 'HandlerRun',
     delete: 'HandlerWrite.delete',
+    store: 'HandlerResource.write',
   },
 } as const;
 
 /**
- * A call by its step: compact's HandlerWrite by its action
- * (`HandlerWrite.create`), any other tool by its name.
+ * A call by its step: compact's HandlerWrite and HandlerResource by their
+ * action (`HandlerWrite.create`, `HandlerResource.write`), any other tool
+ * by its name.
  */
 function stepName(name: string, args: JsonValue): string {
-  return name === 'HandlerWrite'
-    ? `HandlerWrite.${field(args, 'action') ?? ''}`
+  return name === 'HandlerWrite' || name === 'HandlerResource'
+    ? `${name}.${field(args, 'action') ?? ''}`
     : name;
 }
 
@@ -287,6 +290,10 @@ class ClassRunServer extends FixtureServer {
     // The resource tools: where a script stores its result.
     if (name === 'WriteResource' || name === 'ReadResource') {
       return super.answer(name, args);
+    }
+    // Compact's store, its step named by its action.
+    if (toolOf(name) === 'HandlerResource') {
+      return super.answer('HandlerResource', args);
     }
     return refused(`${name}: not a tool of the fake`);
   }
@@ -391,10 +398,10 @@ for (const set of SETS) {
         step.run,
         step.delete,
         // The result is stored once the class is gone: each include, then the index.
-        'WriteResource',
-        'WriteResource',
-        'WriteResource',
-        'WriteResource',
+        step.store,
+        step.store,
+        step.store,
+        step.store,
       ]);
       const deleted = server.calls.find(
         (call) => callName(call) === step.delete,
@@ -646,7 +653,7 @@ for (const set of SETS) {
       // The result is stored once the class is gone: its units, then the index.
       assert.deepEqual(
         order.slice(5),
-        Array.from({ length: 5 }, () => 'WriteResource'),
+        Array.from({ length: 5 }, () => step.store),
       );
     });
 
@@ -1061,9 +1068,9 @@ for (const set of SETS) {
           step.run,
           step.delete,
           // The versions, the definition, then the index.
-          'WriteResource',
-          'WriteResource',
-          'WriteResource',
+          step.store,
+          step.store,
+          step.store,
         ],
       );
     });
@@ -1429,7 +1436,7 @@ class BoundedStoreServer extends WorkaroundServer {
   }
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
-    if (name === 'WriteResource') {
+    if (name === STEP[this.set].store) {
       if (this.unavailable) {
         return refused(
           JSON.stringify({
@@ -1461,7 +1468,7 @@ function listOf(answer: Record<string, unknown>, key: string): unknown[] {
 /** The class steps the server saw, locks left out. */
 function classSteps(server: WorkaroundServer): string[] {
   const steps: readonly string[] = Object.entries(STEP[server.setName])
-    .filter(([step]) => step !== 'sql')
+    .filter(([step]) => step !== 'sql' && step !== 'store')
     .map(([, tool]) => tool);
   return server.calls.map(callName).filter((name) => steps.includes(name));
 }
@@ -9084,7 +9091,11 @@ class EnhancementServer extends WorkaroundServer {
       const known = this.answerOf(kind, asked);
       return known === undefined ? refused('not found') : ok(known);
     }
-    if (name === 'ReadResource' && field(args, 'uri') === FACTS_URI) {
+    // Core's read, or compact's HandlerResource read by its step (2026-12-27).
+    if (
+      (name === 'ReadResource' || name === 'HandlerResource.read') &&
+      field(args, 'uri') === FACTS_URI
+    ) {
       return ok({ text: JSON.stringify(this.facts) });
     }
     return super.answer(name, args);

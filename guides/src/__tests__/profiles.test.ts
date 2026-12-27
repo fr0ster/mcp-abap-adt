@@ -221,12 +221,21 @@ describe('the shipped tool profiles', () => {
       it('every profile grants the guide and resource reads', async () => {
         const view = await viewOf(set);
         for (const [name, profile] of shippedProfiles(view)) {
-          for (const tool of [
-            view.setKind === 'compact' ? 'HandlerHelp.read_guide' : 'ReadGuide',
-            'ListResources',
-            'ReadResource',
-          ]) {
-            assert.ok(profile.allow.includes(tool), `${name}: ${tool}`);
+          for (const tool of view.setKind === 'compact'
+            ? [
+                'HandlerHelp.read_guide',
+                'HandlerResource.list',
+                'HandlerResource.read',
+              ]
+            : ['ReadGuide', 'ListResources', 'ReadResource']) {
+            // Compact grants HandlerResource whole (2026-12-27): each of its
+            // actions with it.
+            const [whole] = tool.split('.');
+            assert.ok(
+              profile.allow.includes(tool) ||
+                (whole === 'HandlerResource' && profile.allow.includes(whole)),
+              `${name}: ${tool}`,
+            );
           }
         }
       });

@@ -1,9 +1,11 @@
 /**
- * The 14 domain tools compact is regrouped into (spec G1, D1), and where
+ * The 15 domain tools compact is regrouped into (spec G1, D1; the owner's
+ * resource split of 2026-12-27, "Най 15"), and where
  * each of today's compact tools goes (spec §7): the names the matrix check
  * (`compactGroupsMatrix.test.ts`) holds every compact start to, in one place.
  */
 import type * as z from 'zod';
+import { SESSION_RESOURCE_SCOPE } from '../../../server-runtime/src/resourceStore';
 import {
   ABAPGIT_CONTRACTS,
   isAbapGitAction,
@@ -27,6 +29,12 @@ import {
   handlerHelpDefinition,
   isHelpAction,
 } from '../../lib/compact/helpGroup';
+import {
+  handlerResourceDefinition,
+  isResourceAction,
+  type ResourceOffer,
+  resourceContractOf,
+} from '../../lib/compact/resourceGroup';
 import { isRunAction, RUN_CONTRACTS } from '../../lib/compact/runGroup';
 import {
   handlerScriptDefinition,
@@ -58,7 +66,13 @@ import {
   WRITE_CONTRACT,
 } from '../../lib/compact/write/definitions';
 
-/** The 14 compact tools, in the order of the spec's D1. */
+/** What the launchers' store offers with no directory configured: its session scope. */
+const LAUNCHER_RESOURCES: ResourceOffer = {
+  scopes: [SESSION_RESOURCE_SCOPE],
+  providersOnly: false,
+};
+
+/** The 15 compact tools, in the order of the spec's D1, HandlerResource after HandlerScript. */
 export const COMPACT_GROUPS = [
   'HandlerRead',
   'HandlerWrite',
@@ -71,6 +85,7 @@ export const COMPACT_GROUPS = [
   'HandlerTransport',
   'HandlerAbapGit',
   'HandlerScript',
+  'HandlerResource',
   'HandlerSession',
   'HandlerHelp',
   'HandlerBatch',
@@ -105,6 +120,18 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
       contract: SCRIPT_CONTRACT,
       schemaOf: (open) =>
         handlerScriptDefinition(open.filter(isScriptAction)).inputSchema,
+    },
+  ],
+  [
+    'HandlerResource',
+    {
+      // Over the launchers' store with no directory: its session scope.
+      contract: resourceContractOf(LAUNCHER_RESOURCES),
+      schemaOf: (open) =>
+        handlerResourceDefinition(
+          open.filter(isResourceAction),
+          LAUNCHER_RESOURCES,
+        ).inputSchema,
     },
   ],
   [
@@ -231,7 +258,8 @@ export const GROUP_TASK: Readonly<Record<CompactGroup, string>> = {
   HandlerAbapGit: 'T15',
   HandlerTransport: 'T22',
   HandlerHelp: 'T12',
-  HandlerScript: 'T11b',
+  HandlerScript: 'T11c',
+  HandlerResource: 'T11c',
   HandlerBatch: 'no group task (T12a owns its text; T24 enforces)',
 };
 
@@ -298,14 +326,14 @@ export const REGROUPED_INTO: Readonly<
   HandlerScriptGet: 'HandlerScript',
   HandlerScriptStop: 'HandlerScript',
   FindScript: 'HandlerScript',
-  WriteScript: 'HandlerScript',
+  WriteScript: 'HandlerResource',
   HandlerBackgroundRunGet: 'HandlerScript',
   HandlerBackgroundRunList: 'HandlerScript',
   HandlerBackgroundRunDiscard: 'HandlerScript',
-  ReadResource: 'HandlerScript',
-  WriteResource: 'HandlerScript',
-  ListResources: 'HandlerScript',
-  DiscardResource: 'HandlerScript',
+  ReadResource: 'HandlerResource',
+  WriteResource: 'HandlerResource',
+  ListResources: 'HandlerResource',
+  DiscardResource: 'HandlerResource',
   FindTool: 'HandlerHelp',
   FindGuide: 'HandlerHelp',
   ReadGuide: 'HandlerHelp',

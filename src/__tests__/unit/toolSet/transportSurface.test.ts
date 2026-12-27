@@ -99,7 +99,9 @@ describe('the schemas each binary registers', () => {
     const { http, stdio } = unfiltered();
     for (const surface of [http, stdio]) {
       assert.equal(Object.keys(surface).length, 4);
-      for (const count of counts(surface)) assert.ok(count > 15);
+      // Compact's resource tools are one, HandlerResource (2026-12-27):
+      // its smallest binary, ro, lists 14.
+      for (const count of counts(surface)) assert.ok(count > 12, `${count}`);
     }
     for (const declared of DECLARED) {
       const read = surfaces.get(declared);

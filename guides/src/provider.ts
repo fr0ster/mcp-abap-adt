@@ -417,6 +417,7 @@ function findingLines(
 ): string[] {
   const shown = (name: string) => guides.some((each) => each.name === name);
   const pages = guides.some((each) => each.layer !== 'start');
+  // Compact's guide pages are HandlerHelp's alone: HandlerResource lists none.
   const list = view.modelTools.has('ListResources');
   // The guide tools, where the model has them, before the listing:
   // compact's are HandlerHelp's actions (spec §7).
@@ -476,6 +477,12 @@ function findingLines(
       ];
 }
 
+/** Whether compact's HandlerHelp reads the guide pages. */
+function readsGuides(view: ProviderView): boolean {
+  const help = view.modelTools.get('HandlerHelp');
+  return help !== undefined && offersValue(help, 'read_guide');
+}
+
 /** The index of `guides` and the library's catalogs, each layer under its heading. */
 function indexText(
   view: ProviderView,
@@ -496,7 +503,9 @@ function indexText(
       : []),
     ...(view.modelTools.has('ReadResource')
       ? ['Read each with ReadResource.']
-      : []),
+      : readsGuides(view)
+        ? ['Read each with HandlerHelp read_guide.']
+        : []),
   ];
   const lines: string[] = [
     '# Guides',
@@ -994,7 +1003,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
           : []),
         `Read the hint for your MCP client. ${CLIENT_PIECES.map(({ name }) => `${GUIDE_PREFIX}${name}`).join(', ')}.`,
         setKind === 'compact'
-          ? `To find guidance, ask HandlerHelp find_guide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by task, object or words of the task with HandlerHelp find_tool, where served, or with ${GUIDE_PREFIX}tool-search.`
+          ? `To find guidance, ask HandlerHelp find_guide with words of the task, where served, and read a page with HandlerHelp read_guide: a tool hint says how one object class is built, read and changed; find a tool by task, object or words of the task with HandlerHelp find_tool, where served, or with ${GUIDE_PREFIX}tool-search.`
           : `To find guidance, ask FindGuide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by action, object or words of the task with FindTool, where served, or with ${GUIDE_PREFIX}tool-search.`,
         ...(scripts
           ? [

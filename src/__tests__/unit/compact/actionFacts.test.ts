@@ -48,6 +48,7 @@ describe('the facts of each action', () => {
       'HandlerDebug',
       'HandlerFeed',
       'HandlerHelp',
+      'HandlerResource',
       'HandlerRun',
       'HandlerScript',
       'HandlerSearch',
@@ -99,14 +100,15 @@ describe('the facts of each action', () => {
   it('HandlerScript: reads and the changes of server state; none ordered', () => {
     const { reads, ordered, writes } = kinds('HandlerScript');
     assert.deepEqual(ordered, []);
-    assert.deepEqual(writes.sort(), [
-      'resource_discard',
-      'resource_write',
-      'run',
-      'run_discard',
-      'stop',
-    ]);
-    assert.ok(reads.includes('get') && reads.includes('resource_read'));
+    assert.deepEqual(writes.sort(), ['run', 'run_discard', 'stop']);
+    assert.deepEqual(reads.sort(), ['get', 'list', 'run_get', 'run_list']);
+  });
+
+  it('HandlerResource: read and list are reads, write and discard change the store; none ordered', () => {
+    const { reads, ordered, writes } = kinds('HandlerResource');
+    assert.deepEqual(ordered, []);
+    assert.deepEqual(reads.sort(), ['list', 'read']);
+    assert.deepEqual(writes.sort(), ['discard', 'write']);
   });
 
   it('HandlerSession, HandlerHelp, HandlerBatch and HandlerDebug: nothing but the lists and guides is a read', () => {

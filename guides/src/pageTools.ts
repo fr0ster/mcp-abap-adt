@@ -269,7 +269,8 @@ export const GET_BACKGROUND_RUN = tool(
 );
 export const GET_SCRIPT_RUN = tool('GetScriptRun', 'HandlerScript', 'get');
 export const STOP_SCRIPT = tool('StopScript', 'HandlerScript', 'stop');
-export const WRITE_RESOURCE = tool('WriteResource', 'WriteResource');
-export const WRITE_SCRIPT = tool('WriteScript', 'WriteScript');
-export const LIST_RESOURCES = tool('ListResources', 'ListResources');
-export const READ_RESOURCE = tool('ReadResource', 'ReadResource');
+/** The resources: on compact, `HandlerResource`'s actions; a script is written with `write` (kind script). */
+export const WRITE_RESOURCE = tool('WriteResource', 'HandlerResource', 'write');
+export const WRITE_SCRIPT = tool('WriteScript', 'HandlerResource', 'write');
+export const LIST_RESOURCES = tool('ListResources', 'HandlerResource', 'list');
+export const READ_RESOURCE = tool('ReadResource', 'HandlerResource', 'read');

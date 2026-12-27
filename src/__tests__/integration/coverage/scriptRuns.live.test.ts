@@ -97,6 +97,7 @@ import {
   livePrepare,
   liveSuite,
   recordCreated,
+  throughServer,
   useLiveRunner,
 } from '../helpers/live';
 import { assertEquals } from '../helpers/liveAssert';
@@ -1246,6 +1247,53 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       notAvailable(
         await livePrepare('HandlerScript', { action: 'get', handle }),
       );
+    });
+  });
+});
+
+liveSuite(['onprem', 'cloud'], 'Compact resources', () => {
+  // The store alone: nothing is sent to SAP, nothing created there.
+  throughServer({ toolSets: [compactToolSet], toolSetKind: 'compact' });
+
+  it('HandlerResource writes, reads, lists and discards a script, and reads no guide page', async () => {
+    const source = 'return 42;';
+    const written = await liveCall('HandlerResource', {
+      action: 'write',
+      kind: 'script',
+      text: source,
+    });
+    const writtenPayload = payloadOf(
+      succeeded('HandlerResource write', written),
+    );
+    const uri = member(writtenPayload, 'uri');
+    assert.equal(typeof uri, 'string');
+    assert.equal(member(writtenPayload, 'kind'), 'script');
+    const read = await liveCall('HandlerResource', { action: 'read', uri });
+    assert.equal(
+      member(payloadOf(succeeded('HandlerResource read', read)), 'text'),
+      source,
+    );
+    const list = await liveCall('HandlerResource', { action: 'list' });
+    const listed = member(
+      payloadOf(succeeded('HandlerResource list', list)),
+      'resources',
+    );
+    assert.ok(
+      Array.isArray(listed) &&
+        listed.some((resource) => member(resource, 'uri') === uri),
+    );
+    // A guide page is HandlerHelp read_guide's alone (2026-12-27).
+    const guide = await livePrepare('HandlerResource', {
+      action: 'read',
+      uri: 'mcp-abap://guide/index',
+    });
+    assert.equal(guide.isError, true, guide.text);
+    const discarded = await liveCall('HandlerResource', {
+      action: 'discard',
+      uri,
+    });
+    assertEquals(payloadOf(succeeded('HandlerResource discard', discarded)), {
+      discarded: uri,
     });
   });
 });

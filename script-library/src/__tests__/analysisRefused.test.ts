@@ -19,6 +19,7 @@ import type {
 import {
   DEVELOPMENT_TRANSPORT,
   FixtureServer,
+  isStoreCall,
   NOTE_TRANSPORT,
   PACKAGE,
 } from './fixtures/analysisCorpus';
@@ -209,7 +210,7 @@ for (const set of SETS) {
       assert.deepEqual(
         server.reads.filter(
           (call) =>
-            call.name !== 'ReadResource' &&
+            !isStoreCall(call.name, call.args, 'read') &&
             arg(call, 'action') !== 'search_object' &&
             call.name !== 'DescribeByList',
         ),

@@ -390,7 +390,7 @@ script-only say: **no list reaches a ceiling tool**, by name or by pattern, and 
 Allow, deny and script-only then decide what scripts may call. `SCRIPT_MODEL_CEILING`
 is the five script-run tools (`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`,
 `HandlerScript`) plus
-`ListResources`, `ReadResource`, `WriteResource`, `WriteScript` and `DiscardResource`;
+`ListResources`, `ReadResource`, `WriteResource`, `WriteScript` and `DiscardResource` (compact: `HandlerResource`);
 `SCRIPT_MODEL_CEILING_HTTP` adds `SessionOpen` and `SessionClose` (compact `HandlerSession`). The profile `tiny`,
 the default of `--profile`, is served under them: `tinyProfileOptions(transport)` of `@mcp-abap-adt/lib/tool-set`
 answers the options that carry the ceiling.
@@ -778,7 +778,8 @@ The same action lists apply to `WriteResource`, `WriteScript` (26.5.8), `ReadRes
 `DiscardResource` on servers with a [script resource store](SCRIPT_RUNS.md#resources-for-scripts)
 (the last two new in 26.5.1, so a list written before names them only through a prefix:
 `List*`, `Discard*`; a deny list reaches `WriteScript` by its name or a prefix such as `Write*`,
-an allow list — exact names only — by its name). All five are `read-only` in the policy: they change no SAP object and open
+an allow list — exact names only — by its name; compact serves the five as `HandlerResource`, its entries
+`HandlerResource.read`, `.write`, `.list` and `.discard`). All five are `read-only` in the policy: they change no SAP object and open
 no SAP connection. The lists apply alike to an MCP call, to `mcp.call` inside a script and to a
 call stating `background: true`: the three reach the same verdict, except for script-only
 actions, which a script reaches and the model does not. A `RunScript` **the model calls** takes
@@ -931,11 +932,7 @@ profiles:
       - HandlerHelp.find_guide
       - HandlerHelp.read_guide
       - HandlerHelp.find_tool
-      - ListResources
-      - ReadResource
-      - WriteResource
-      - WriteScript
-      - DiscardResource
+      - HandlerResource
 ```
 
 For Streamable HTTP add the long session too: `SessionOpen` and `SessionClose`, on compact `HandlerSession`. The stdio

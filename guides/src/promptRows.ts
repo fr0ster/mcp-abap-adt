@@ -74,11 +74,23 @@ export const CODE_RUNS: Link = { codeRuns: true };
 export const READS_STORED: readonly Link[] = [
   {
     caller: 'model',
-    link: { tool: { core: 'ListResources', compact: 'ListResources' } },
+    link: {
+      tool: {
+        core: 'ListResources',
+        compact: 'HandlerResource',
+        compactValue: 'list',
+      },
+    },
   },
   {
     caller: 'model',
-    link: { tool: { core: 'ReadResource', compact: 'ReadResource' } },
+    link: {
+      tool: {
+        core: 'ReadResource',
+        compact: 'HandlerResource',
+        compactValue: 'read',
+      },
+    },
   },
 ];
 /** The excerpt step a composing analysis script leaves to the model (decision 7). */

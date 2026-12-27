@@ -35,6 +35,7 @@ import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { renderInstruction } from '../../../lib/prompts/instruction';
 import { promptKitOf } from '../../../lib/prompts/kit';
 import {
+  COMPACT_READ_PARAGRAPH,
   EXPLAIN_PARAGRAPH,
   LAUNCH_PARAGRAPHS,
   launchParagraph,
@@ -354,7 +355,12 @@ describe('the per-script analysis prompts', () => {
             text,
           );
           assert.ok(!text.includes('Partial reads'), text);
-          assert.ok(text.includes(READ_PARAGRAPH));
+          // Compact reads through HandlerResource (2026-12-27).
+          assert.ok(
+            text.includes(
+              family === 'compact' ? COMPACT_READ_PARAGRAPH : READ_PARAGRAPH,
+            ),
+          );
           assert.ok(text.includes(EXPLAIN_PARAGRAPH));
           assert.deepEqual(
             toolsNamed(text, known).filter((name) => !own.has(name)),

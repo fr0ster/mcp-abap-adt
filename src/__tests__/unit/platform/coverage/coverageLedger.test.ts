@@ -152,7 +152,9 @@ describe('the coverage ledger guard', () => {
     // fourteen fewer.
     // HandlerHelp, compact's guide tools and switch (2026-12-25; core keeps
     // FindGuide, ReadGuide and FindTool): one more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 349);
+    // HandlerResource, compact's resource tools (2026-12-27; core keeps its
+    // five): one more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 350);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

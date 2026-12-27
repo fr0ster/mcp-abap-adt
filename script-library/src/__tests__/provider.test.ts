@@ -105,10 +105,12 @@ describe('the script library: what a view serves', () => {
     const empty = scriptLibraryProvider({ scripts: [], useTexts: {} });
     for (const setKind of ['core', 'compact'] as const) {
       const run = setKind === 'compact' ? 'HandlerScript run' : 'RunScript';
+      const list =
+        setKind === 'compact' ? '`HandlerResource` `list`' : '`ListResources`';
       assert.deepEqual(
         empty.instructionLines?.(setKind, { scriptRuns: true }),
         [
-          `FindScript, where served, finds the ready scripts of the library by the words of the task, best first — what each does and its args with their types and modes, a script's name alone answering it whole —, else \`ListResources\` with query \`library\`: run one with ${run} by its script_uri with those args.`,
+          `FindScript, where served, finds the ready scripts of the library by the words of the task, best first — what each does and its args with their types and modes, a script's name alone answering it whole —, else ${list} with query \`library\`: run one with ${run} by its script_uri with those args.`,
         ],
       );
       // The shipped library holds the analysis chain: its line names it.
@@ -616,9 +618,11 @@ describe('the script library: the system kind, a dispatch value and the scripts 
         );
         const { client } = await clientFor({ ...served, systemType, library });
         try {
-          const read = await client.call('ReadResource', {
-            uri: uriOf('workaround', workarounds[0] ?? ''),
-          });
+          const uri = uriOf('workaround', workarounds[0] ?? '');
+          const read =
+            set === 'compact'
+              ? await client.call('HandlerResource', { action: 'read', uri })
+              : await client.call('ReadResource', { uri });
           assert.equal(read.payload.error, 'resource_not_available');
         } finally {
           await client.close();

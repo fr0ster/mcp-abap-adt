@@ -14,6 +14,7 @@ import {
 import type { ProviderView } from '../resources/providerView.js';
 import { jsonLiteral } from './instruction.js';
 import {
+  COMPACT_READ_PARAGRAPH,
   clientArgument,
   clientOf,
   EXPLAIN_PARAGRAPH,
@@ -42,7 +43,8 @@ export function promptKitOf(
     clientArgument,
     launchParagraph: (client) => launchParagraph(client, stateHandle),
     scriptRun: scriptRunParagraph,
-    readParagraph: READ_PARAGRAPH,
+    readParagraph:
+      view.setKind === 'compact' ? COMPACT_READ_PARAGRAPH : READ_PARAGRAPH,
     explainParagraph: EXPLAIN_PARAGRAPH,
     refuse: (words) => {
       throw promptRefusal(words);

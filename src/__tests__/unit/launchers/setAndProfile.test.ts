@@ -134,11 +134,22 @@ const COMPACT_HELP_FORMER = [
   'UseProfile',
 ];
 
+/** Compact's resource tools, HandlerResource's actions since 2026-12-27. */
+const COMPACT_RESOURCE_FORMER = [
+  'ReadResource',
+  'WriteResource',
+  'ListResources',
+  'DiscardResource',
+  'WriteScript',
+];
+
 /** A former tool of `kind` by its name now. */
 const nameNow = (kind: string, name: string): string =>
   kind.startsWith('compact') && COMPACT_HELP_FORMER.includes(name)
     ? 'HandlerHelp'
-    : (RENAMED.get(name) ?? name);
+    : kind.startsWith('compact') && COMPACT_RESOURCE_FORMER.includes(name)
+      ? 'HandlerResource'
+      : (RENAMED.get(name) ?? name);
 
 const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerGet', 'HandlerRead'],
@@ -451,6 +462,15 @@ function instructionsNow(kind: string, text: string): string {
           ? now
               .replaceAll('HandlerScriptRuns', 'HandlerScript run')
               .replaceAll('HandlerScriptRun', 'HandlerScript run')
+              // Compact's resources are HandlerResource's (2026-12-27).
+              .replace(
+                'Resources: ListResources lists them',
+                'Resources: HandlerResource list lists them',
+              )
+              .replace(
+                ', ReadResource reads one',
+                ', HandlerResource read reads one',
+              )
           : now,
       ];
     }
@@ -463,6 +483,16 @@ function instructionsNow(kind: string, text: string): string {
             .replace(
               'by action, object or words of the task with FindTool',
               'by task, object or words of the task with HandlerHelp find_tool',
+            )
+            // A guide page is HandlerHelp read_guide's alone, and the
+            // library's listing HandlerResource's (2026-12-27).
+            .replace(
+              'where served, else ListResources with query:',
+              'where served, and read a page with HandlerHelp read_guide:',
+            )
+            .replace(
+              'else `ListResources` with query `library`',
+              'else `HandlerResource` `list` with query `library`',
             ),
         )
       : [...changed[1]];
@@ -848,15 +878,11 @@ describe('each pair against the binary it replaces', () => {
           assert.deepEqual(
             tiny.tools,
             [
-              'DiscardResource',
               'FindScript',
               'HandlerHelp',
+              'HandlerResource',
               'HandlerScript',
               ...(transport === 'http' ? ['HandlerSession'] : []),
-              'ListResources',
-              'ReadResource',
-              'WriteResource',
-              'WriteScript',
             ].sort(),
           );
         }
@@ -1376,6 +1402,16 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
         : ['HandlerHelp.find_guide', 'HandlerHelp.find_tool', 'HandlerHelp'];
     const switchArgs = (args: Record<string, unknown>) =>
       family === 'core' ? args : { action: 'use_profile', ...args };
+    // Compact's resources are HandlerResource's actions (2026-12-27): its
+    // one write is named by its action, core's writes by a prefix.
+    const [writeResource, readResource, writes] =
+      family === 'core'
+        ? ['WriteResource', 'ReadResource', 'Write*']
+        : [
+            'HandlerResource.write',
+            'HandlerResource.read',
+            'HandlerResource.write',
+          ];
     /** Lists; the fixed tools they name and would close, or every one. */
     const LISTS: ReadonlyArray<
       readonly [readonly string[], readonly string[] | 'every one']
@@ -1386,16 +1422,18 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       [['--deny-actions=*'], 'every one'],
       [['--deny-actions=*', `--allow-actions=${read}`], 'every one'],
       [
-        [`--deny-actions=${run},WriteResource,${findGuide}`],
-        joined([findGuide, run, runs, 'WriteResource']),
+        [`--deny-actions=${run},${writeResource},${findGuide}`],
+        joined([findGuide, run, runs, writeResource]),
       ],
       [
-        [`--deny-actions=${run}*,Write*`],
-        joined([run, runs, 'WriteResource', 'WriteScript']),
+        [`--deny-actions=${run}*,${writes}`],
+        family === 'core'
+          ? joined([run, runs, 'WriteResource', 'WriteScript'])
+          : joined([run, runs, writeResource]),
       ],
       [
-        [`--script-only-actions=ReadResource,${findTool},${read}`],
-        [findTool, 'ReadResource'],
+        [`--script-only-actions=${readResource},${findTool},${read}`],
+        [findTool, readResource],
       ],
       [[`--deny-actions=${read}`], []],
     ];

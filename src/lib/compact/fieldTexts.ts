@@ -21,7 +21,7 @@ const SCRIPT = {
   script:
     "The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.",
   script_uri:
-    "The uri WriteScript gave, or of another resource of kind script (WriteResource with kind script gives one, ListResources lists them), or another script URI the server's store reads. Supply either script or script_uri.",
+    "The uri of a resource of kind script (HandlerResource write with kind script answers one), or another script URI the server's store reads. Supply either script or script_uri.",
   args: 'A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.',
 };
 
@@ -1372,6 +1372,44 @@ export const FIELD_TEXTS = {
       find_guide: "find_guide answers a page's uri.",
     },
     name: 'The tool profile to switch to.',
+  },
+
+  HandlerResource: {
+    pairs: {
+      read: "reads a resource's text and metadata, whole or a part of it",
+      write: 'writes text to a resource for later retrieval by its URI',
+      list: 'lists the resources this caller reaches, each with its description',
+      discard: 'discards a resource this caller reaches',
+    },
+    action: 'What to do',
+    action_words: {
+      read: 'read: one resource by its uri, whole or a part',
+      write: 'write: a new resource of text; the answer gives its uri',
+      list: "list: the resources this caller reaches (query: every word must occur in a resource's URI or description; case does not matter)",
+      discard: 'discard: one resource by its uri',
+    },
+    uri: "The resource's URI, or another URI the server's store reads.",
+    uri_facts: {
+      write: 'write answers it.',
+      list: 'list answers it.',
+    },
+    text: 'The text to store. A change is written as a new copy with a URI of its own.',
+    mime_type: 'The MIME type of the text.',
+    description:
+      "A short summary of what the resource holds, such as an object or a part of it, in one line; shown in the listing. For a kind script whose text has a typed header (@script) it is ignored: the header's interface line is the description.",
+    kind_default: 'transfer where not given.',
+    scope: 'Where the resource is kept; absent, the server chooses.',
+    outline:
+      'true: the outline of the resource (its parts and their sizes) instead of its text; given alone.',
+    path: "Of a JSON resource, the member to answer: keys, and a list item's place from 0, in order.",
+    where:
+      'Of the list at path (or the root), keeps the items whose field matches.',
+    where_field: "The items' field to compare.",
+    where_equals: 'Keeps the items whose field equals one of these.',
+    where_contains:
+      'Keeps the items whose field is text holding this, case ignored.',
+    from: 'The first item (of a list, after where) or line (of a text) to answer, from 1.',
+    to: 'The last item or line to answer, included.',
   },
 
   HandlerTest: {

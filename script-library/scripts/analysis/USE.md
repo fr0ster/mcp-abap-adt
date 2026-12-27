@@ -5,19 +5,20 @@ that read on, each a resource to read (`read`) or a script to run (`run`) with i
 (`args`), and what it is for. The corpus also writes an overview — each object it read by its role,
 with the URI of its own resource —: read the overview, then the one object's resource you need, or
 find lines with `excerpt`; never read the code again from SAP. Read a
-resource with `ReadResource` when you need its content, or find one with `ListResources` and a
-`query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of
+resource with `ReadResource` (compact: `HandlerResource` `read`) when you need its content, or find
+one with `ListResources` (compact: `HandlerResource` `list`) and a `query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of
 a whole analysed set `<name of the set> / <what>`).
 
 Each script's args are in its block below; `FindScript` with its name gives each arg in words, how
 it works and what its answer holds.
 
 **Running the scripts from a script of your own.** `mcp.call` answers a tool's result, `{ content:
-[{ type: 'text', text }], isError? }`: the data is the JSON in `text`. `ReadResource` answers the
-resource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's
+[{ type: 'text', text }], isError? }`: the data is the JSON in `text`. `ReadResource` (compact: `HandlerResource`
+`read`) answers the resource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's
 content is the JSON in that `text` again. A run tool answers the run, `{ handle, state, result,
 … }`: a script's answer is its `result`. Three helpers cover it (compact: `HandlerScript` `run` for
-`RunScript`, which answers `{ runs: [ … ] }`, one script as a list of one):
+`RunScript`, which answers `{ runs: [ … ] }`, one script as a list of one, and `HandlerResource` with
+`action: 'read'` for `ReadResource`):
 
 ```js
 const data = (answer) => {

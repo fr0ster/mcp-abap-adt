@@ -1556,7 +1556,9 @@ describe('code-facts.js: what is missing, and the answer', () => {
       const { answer, overview, server } = await factsOf(set, REPORT);
       assert.deepEqual(
         [...new Set(server.calls.map((call) => call.name))].sort(),
-        ['ReadResource', 'WriteResource'],
+        set === 'compact'
+          ? ['HandlerResource']
+          : ['ReadResource', 'WriteResource'],
       );
       const listed = (answer.resources as readonly Row[]).map(
         (each) => each.uri,

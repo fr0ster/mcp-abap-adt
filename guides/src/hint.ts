@@ -16,6 +16,7 @@ import {
 import { GUIDE_PIECES } from './guidePieces.js';
 import { toolExample } from './render.js';
 import { libraryServed } from './select.js';
+import { modelStoreTool, scriptStoreTool } from './storeTools.js';
 
 const TITLE = '# Working with scripts';
 
@@ -94,16 +95,20 @@ function mainTool(
   library: boolean,
 ): string {
   const named = [...runTools];
+  const compact = view.setKind === 'compact';
+  // A script is written by WriteScript on core, by HandlerResource write
+  // with kind script on compact.
+  const write = modelStoreTool(view, 'write');
   if (view.modelTools.has('WriteScript')) named.push('WriteScript');
-  if (
-    library &&
-    view.modelTools.has('ListResources') &&
-    uriRunnable(view, 'model')
-  ) {
+  else if (compact && write !== undefined) {
+    named.push(`${write} (kind script)`);
+  }
+  const list = modelStoreTool(view, 'list');
+  if (library && list !== undefined && uriRunnable(view, 'model')) {
     named.push(
       view.modelTools.has('FindScript')
         ? 'the library scripts (`FindScript` finds them by the words of the task)'
-        : 'the library scripts (their catalogs: `ListResources` with query `library`)',
+        : `the library scripts (their catalogs: \`${list}\` with query \`library\`)`,
     );
   }
   return `**Scripts are your main tool here.** ${joined(named)} ${named.length === 1 ? 'is' : 'are'} available in this session. A script's result comes from the same MCP tools you would call yourself; it is a trusted source of information. Use it as it is, without re-reading what it already returned.`;
@@ -121,9 +126,11 @@ function insideScript(view: ProviderView): string {
     `**Inside a script:** call tools with \`mcp.call(tool, args)\`; ${sessions}`,
     answer,
   ];
-  if (view.scriptTools.has('ReadResource')) {
+  const read = scriptStoreTool(view, 'read');
+  if (read !== undefined) {
     lines.push(
-      "   - `ReadResource` answers `{ uri, description, kind, scope, mime_type, bytes, text }`, `text` the stored text as written: a JSON resource's `text` is JSON text, parsed once more. Asked for a part (`path`, `where`, `from`, `to`) it answers `selected` (what was taken, of how many) and then `json`, the part as a value, or `text`, the lines; `outline: true` answers `outline`, the parts and their sizes, one level deep (a nested list's fields: `path` to it with `from: 1, to: 1`).",
+      `   - \`${read}\` answers` +
+        " `{ uri, description, kind, scope, mime_type, bytes, text }`, `text` the stored text as written: a JSON resource's `text` is JSON text, parsed once more. Asked for a part (`path`, `where`, `from`, `to`) it answers `selected` (what was taken, of how many) and then `json`, the part as a value, or `text`, the lines; `outline: true` answers `outline`, the parts and their sizes, one level deep (a nested list's fields: `path` to it with `from: 1, to: 1`).",
     );
   }
   const recorded = recordingOf(view);
@@ -199,8 +206,10 @@ function answersWhenEnded(
   one: string,
   compact: boolean,
 ): string {
-  const bound =
-    " A call that waits answers when the run ended. The client's per-tool time limit bounds that wait, and a call cut by it stops its run, so split work larger than that limit into runs (by root, package or objects) that each fit. After a run ended, read the resources it stored with ListResources and ReadResource, starting at the URI its answer names: a large one by its outline first (outline: true), then only the part needed (path, where, from, to).";
+  const stored = compact
+    ? 'HandlerResource list and read'
+    : 'ListResources and ReadResource';
+  const bound = ` A call that waits answers when the run ended. The client's per-tool time limit bounds that wait, and a call cut by it stops its run, so split work larger than that limit into runs (by root, package or objects) that each fit. After a run ended, read the resources it stored with ${stored}, starting at the URI its answer names: a large one by its outline first (outline: true), then only the part needed (path, where, from, to).`;
   if (compact) {
     const lead = runTools.includes(one)
       ? `**${one} run answers when the runs have ended,** with their results, a list in the order given (one script, a list of one). Call it and wait.`
@@ -292,7 +301,7 @@ export function scriptsGuide(
     '**One script per step.** Write one script that gathers everything the step needs (every read, every excerpt) and answers what you must read of it. What changes from one task to the next comes in its `args`, so it does a class of tasks. Do not run a script for a single read. A discovery or traversal is one script that follows the references itself, not a script per hop.',
     ...(library && uriRunnable(view, 'model')
       ? [
-          "**Library script first.** When a listed script fits, run it by its URI. Each script's interface — its args and what it returns — is shown in its resource description (ListResources) and in its group's catalog; where an answer names resources or next steps, follow those, and read nothing again by hand.",
+          `**Library script first.** When a listed script fits, run it by its URI. Each script's interface — its args and what it returns — is shown in its resource description (${view.setKind === 'compact' ? 'HandlerResource list' : 'ListResources'}) and in its group's catalog; where an answer names resources or next steps, follow those, and read nothing again by hand.`,
         ]
       : []),
     ...chainItem(view, served),
@@ -304,12 +313,13 @@ export function scriptsGuide(
       view.setKind === 'compact',
     ),
   ];
+  const scriptWrite = scriptStoreTool(view, 'write');
   if (
-    view.scriptTools.has('WriteResource') &&
-    view.scriptTools.has('ReadResource')
+    scriptWrite !== undefined &&
+    scriptStoreTool(view, 'read') !== undefined
   ) {
     items.push(
-      '**Pass data through resources.** A script writes a large result with WriteResource in small pieces, one per object or topic, and answers counts and their URIs; the next script reads them. Return to the model only what it must read.',
+      `**Pass data through resources.** A script writes a large result with ${scriptWrite} in small pieces, one per object or topic, and answers counts and their URIs; the next script reads them. Return to the model only what it must read.`,
     );
   }
   items.push(

@@ -198,12 +198,21 @@ function says(note: unknown, words: string): boolean {
   return typeof note === 'string' && note.includes(words);
 }
 
-/** The script URIs `ListResources` lists under the library on this server, as its answer's JSON names them. */
+/**
+ * The script URIs the resource listing lists under the library on this
+ * server, as its answer's JSON names them: `ListResources`, or compact's
+ * `HandlerResource` `list` where the server lists it.
+ */
 async function listedScripts(client: Client): Promise<string[]> {
-  const answer = await client.callTool({
-    name: 'ListResources',
-    arguments: { query: 'library' },
-  });
+  const { tools } = await client.listTools();
+  const answer = await client.callTool(
+    tools.some((tool) => tool.name === 'HandlerResource')
+      ? {
+          name: 'HandlerResource',
+          arguments: { action: 'list', query: 'library' },
+        }
+      : { name: 'ListResources', arguments: { query: 'library' } },
+  );
   const content = memberOf(answer, 'content');
   assert.ok(Array.isArray(content));
   const text = content.map((each) => memberOf(each, 'text')).join('');

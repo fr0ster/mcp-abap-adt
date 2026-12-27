@@ -25,6 +25,11 @@ import {
   handlerHelpDefinition,
 } from '../../../lib/compact/helpGroup';
 import {
+  handlerResourceDefinition,
+  NO_RESOURCE_OFFER,
+  RESOURCE_ACTIONS,
+} from '../../../lib/compact/resourceGroup';
+import {
   handlerScriptDefinition,
   SCRIPT_ACTIONS,
 } from '../../../lib/compact/scriptRuns/handleHandlerScript';
@@ -72,6 +77,9 @@ const REGISTERED: ReadonlyMap<string, ToolDefinition> = new Map(
     // HandlerHelp: registered by the server beside the sets (its facets
     // read from what the start listed; none here).
     handlerHelpDefinition(HELP_ACTIONS, undefined),
+    // HandlerResource: registered by the server beside the sets, here over
+    // no store's scopes (every kind kept).
+    handlerResourceDefinition(RESOURCE_ACTIONS, NO_RESOURCE_OFFER),
   ].map((definition) => [definition.name, definition]),
 );
 
@@ -92,7 +100,8 @@ function dispatchOf(tool: string, value: string): string {
     tool === 'HandlerTransport' ||
     tool === 'HandlerFeed' ||
     tool === 'HandlerHelp' ||
-    tool === 'HandlerScript'
+    tool === 'HandlerScript' ||
+    tool === 'HandlerResource'
   ) {
     return 'action';
   }
@@ -164,6 +173,12 @@ const PROSE: ReadonlyArray<readonly [string, string]> = [
   // A profiler trace view's words (HandlerRead).
   ['list', 'a hit list item'],
   ['list', 'the trace list'],
+  // HandlerResource's: the read-only tag every resource action keeps, and a
+  // JSON part's path (read).
+  ['read', '[read-only]'],
+  ['list', "a list item's place"],
+  ['list', 'Of the list at path'],
+  ['list', 'of a list, after where'],
 ];
 
 /** Whether `text` names `value` as a token of its own, prose left aside. */

@@ -91,7 +91,7 @@ describe('HandlerGet with object_type TRANSPORT', () => {
     assert.notEqual(compactReadRouterMap.TRANSPORT.get, undefined);
     assert.notEqual(CompactGet.inputSchema.shape.transport_number, undefined);
     assert.ok(
-      memberTokens('HandlerGet', 'onprem').includes(
+      memberTokens('HandlerRead', 'onprem').includes(
         'TRANSPORT(transport_number*)',
       ),
     );

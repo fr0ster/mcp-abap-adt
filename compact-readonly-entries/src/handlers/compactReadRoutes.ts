@@ -533,6 +533,11 @@ export const compactReadRouterMap: ReadonlyRouterMap = frozenRouterMap({
   RUNTIME_DUMP: {},
   // Locked and unlocked alone (HandlerLock), for HandlerUpdatePartial.
   FUNCTION_INCLUDE: {},
+  // HandlerRead's own: a transaction code's properties (GetTransaction) and
+  // two kinds read through their history parts alone; no source route.
+  TRANSACTION: {},
+  TRANSFORMATION: {},
+  ACCESS_CONTROL: {},
   TABLE_SETTINGS: { get: compactSourceEntries.TABLE_SETTINGS.call },
   PROGRAM_TEXT_ELEMENTS: {
     get: compactSourceEntries.PROGRAM_TEXT_ELEMENTS.call,

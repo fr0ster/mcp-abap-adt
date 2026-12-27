@@ -9,7 +9,7 @@
  *   exporter's reads). The run tools of our own sets have neither: a script
  *   there can run code, `ro` included.
  * - A list: exactly the tools it matches, as a deny list names tools
- *   (`GetClass`, `Run*`, `*`); a value pattern (`HandlerGet.CLASS`) is
+ *   (`GetClass`, `Run*`, `*`); a value pattern (`HandlerRead.CLASS`) is
  *   refused. The empty list — `none` on the CLI and in the environment,
  *   `[]` in YAML and as the lib option — switches the hint off everywhere.
  *

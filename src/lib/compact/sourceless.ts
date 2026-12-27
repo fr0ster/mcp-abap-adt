@@ -2,7 +2,7 @@
  * The compact read types with a metadata document and no source: their read
  * answers that document, so `part: 'source'` has nothing to answer.
  *
- * One list, read by `HandlerGet`'s part routes (which refuse `source` for these)
+ * One list, read by `HandlerRead`'s part routes (which refuse `source` for these)
  * and by the prompts (which ask these for `part: 'metadata'`).
  */
 import type { CompactObjectType } from './compactObjectTypes.js';
@@ -16,6 +16,8 @@ export const SOURCELESS: ReadonlySet<CompactObjectType> =
     'ENHANCEMENT_SPOT',
     'MESSAGE_CLASS',
     'MESSAGE_CLASS_MESSAGE',
+    // A transaction code's properties (HandlerRead, from HandlerRepository).
+    'TRANSACTION',
   ]);
 
 /** Whether the type is read as its metadata document, having no source. */
@@ -24,7 +26,7 @@ export function isSourceless(type: CompactObjectType): boolean {
 }
 
 /**
- * The part `HandlerGet` reads when the call names none: the type's own
+ * The part `HandlerRead` reads when the call names none: the type's own
  * document — its source, or, for a type read as its metadata document, that
  * document (`metadata`), the read its source route would make. Without a
  * type, `source`: the router then refuses the read for the missing type.

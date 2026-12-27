@@ -11,7 +11,7 @@
  */
 import {
   runToolOf as libRunToolOf,
-  offersValue,
+  offersValueOrPart,
   type ProviderSetKind,
   type ProviderView,
   runCallText,
@@ -230,9 +230,9 @@ function visibleUnder(
       // alone (another action may offer the type).
       return (
         tool !== undefined &&
-        (call.value === undefined || offersValue(tool, call.value)) &&
+        (call.value === undefined || offersValueOrPart(tool, call.value)) &&
         (call.type === undefined ||
-          (offersValue(tool, call.type) &&
+          (offersValueOrPart(tool, call.type) &&
             view.may('script', call.tool, `${call.type}.${call.value}`)))
       );
     }) &&

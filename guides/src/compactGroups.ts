@@ -3,7 +3,7 @@
  * core, each listing the `Handler*` tools with that group's values. One
  * compact tool serves every object type through its `object_type`, so an
  * entry may restrict one dispatch field of its tool to the group's values
- * (`HandlerGet` in `program-include` lists `PROGRAM`, `INCLUDE`, …); its
+ * (`HandlerRead` in `program-include` lists `PROGRAM`, `INCLUDE`, …); its
  * other fields are listed whole. A hint shows only the values the tool's
  * registered schema still offers, and an entry with none left counts as
  * absent. Every tool of every compact set, and every value of a field an
@@ -23,8 +23,7 @@ export type GroupTool =
 
 /** The tools whose `object_type` picks the object, in the order of the work. */
 const OBJECT_TOOLS = [
-  'HandlerGetPartial',
-  'HandlerGet',
+  'HandlerRead',
   'HandlerValidate',
   'HandlerCreate',
   'HandlerLock',
@@ -36,9 +35,9 @@ const OBJECT_TOOLS = [
   'HandlerDelete',
 ] as const;
 
-/** The object tools without the partial read and update, which serve source code only. */
+/** The object tools without the partial update, which serves source code only. */
 const WHOLE_TOOLS = OBJECT_TOOLS.filter(
-  (tool) => tool !== 'HandlerGetPartial' && tool !== 'HandlerUpdatePartial',
+  (tool) => tool !== 'HandlerUpdatePartial',
 );
 
 /** Each of `tools`, restricted to `types`. */
@@ -67,7 +66,7 @@ const UNIT_TESTS: readonly GroupTool[] = [
 /** The enhancement objects read by their own name; a host's bindings are its type's part `enhancements`. */
 const ENHANCEMENTS = objectTools(
   ['ENHANCEMENT_IMPLEMENTATION', 'ENHANCEMENT_SPOT'],
-  ['HandlerGet'],
+  ['HandlerRead'],
 );
 
 const ATC = system([
@@ -98,8 +97,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   ],
   'program-include': [
     ...objectTools(['PROGRAM', 'INCLUDE', 'PROGRAM_TEXT_ELEMENTS']),
-    ...objectTools(['PROGRAM_VARIANT'], ['HandlerGet']),
-    repository(['transaction']),
+    ...objectTools(['PROGRAM_VARIANT', 'TRANSACTION'], ['HandlerRead']),
     ...ENHANCEMENTS,
     ...UNIT_TESTS,
     ATC,
@@ -142,13 +140,13 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   texts: [
     ...objectTools(
       ['FORM', 'STYLE', 'STANDARD_TEXT', 'LONG_TEXT'],
-      ['HandlerGet'],
+      ['HandlerRead'],
     ),
     // An Adobe form: read and written whole, a part at a time.
     ...objectTools(
       ['ADOBE_FORM'],
       [
-        'HandlerGet',
+        'HandlerRead',
         'HandlerValidate',
         'HandlerCreate',
         'HandlerLock',
@@ -179,16 +177,13 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   ],
   transport: [
     system(['transports']),
-    ...objectTools(['TRANSPORT'], ['HandlerGet']),
+    ...objectTools(['TRANSPORT'], ['HandlerRead']),
     { tool: 'HandlerTransport' },
   ],
   search: [
     repository(['inactive_objects', 'adt_types', 'describe']),
-    {
-      tool: 'HandlerVersionHistory',
-      field: 'action',
-      values: ['list', 'source', 'diff'],
-    },
+    // Read through their versions alone.
+    ...objectTools(['TRANSFORMATION', 'ACCESS_CONTROL'], ['HandlerRead']),
     system([
       'search_object',
       'search_source',
@@ -203,7 +198,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     { tool: 'HandlerProfileList' },
     { tool: 'HandlerProfileView' },
     { tool: 'HandlerFeed' },
-    ...objectTools(['APPLICATION_LOG'], ['HandlerGet']),
+    ...objectTools(['APPLICATION_LOG'], ['HandlerRead']),
   ],
   'scripts-resources': [
     { tool: 'HandlerScript' },

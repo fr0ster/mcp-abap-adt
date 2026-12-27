@@ -129,6 +129,40 @@ export function compactGetOutputSchema(
   codes: readonly string[],
   unnamed: boolean,
 ) {
+  return compactSchema(
+    getArms(members, mainPrograms, draftTypes, codes, unnamed, true),
+  );
+}
+
+/**
+ * HandlerRead's answer (T16): the reads of `members`, the outline and
+ * elements of `partialCodes`, the history parts where `history`, and the
+ * repository tree of an object by one of `codes`.
+ */
+export function compactReadOutputSchema(
+  members: readonly CompactObjectType[],
+  mainPrograms: readonly CompactObjectType[],
+  draftTypes: readonly CompactObjectType[],
+  codes: readonly string[],
+  partialCodes: readonly AdtTypeCode[],
+  history: boolean,
+) {
+  return compactSchema([
+    ...getArms(members, mainPrograms, draftTypes, codes, false, false),
+    ...partialArms(partialCodes),
+    ...(history ? [UNSTRUCTURED] : []),
+  ]);
+}
+
+/** The arms of a read of `members` (`nodes`: the node_structure part's beside the object tree's). */
+function getArms(
+  members: readonly CompactObjectType[],
+  mainPrograms: readonly CompactObjectType[],
+  draftTypes: readonly CompactObjectType[],
+  codes: readonly string[],
+  unnamed: boolean,
+  nodes: boolean,
+): Arm[] {
   const arms: Arm[] = [];
   for (const member of members) {
     if (member === 'TABLE' || member === 'CLASS') {
@@ -186,7 +220,8 @@ export function compactGetOutputSchema(
       UNSTRUCTURED,
     );
   }
-  if (codes.length > 0) {
+  if (codes.length > 0 && !nodes) arms.push(UNSTRUCTURED);
+  if (codes.length > 0 && nodes) {
     const [listing, raw, error, terse, medium] =
       NodeStructureSchema.shape.answer.options;
     const data = listing.shape.data;
@@ -207,10 +242,15 @@ export function compactGetOutputSchema(
   }
   // virtual_folders, activation_status, activation_results
   if (unnamed) arms.push(UNSTRUCTURED);
-  return compactSchema(arms);
+  return arms;
 }
 
 export function compactPartialOutputSchema(codes: readonly AdtTypeCode[]) {
+  return compactSchema(partialArms(codes));
+}
+
+/** The arms of an outline or elements read of an object of one of `codes`. */
+function partialArms(codes: readonly AdtTypeCode[]): z.ZodObject[] {
   const arms: z.ZodObject[] = [];
   const [targets, targetError, terse] =
     GetSourcePartSchema.shape.answer.options;
@@ -259,7 +299,7 @@ export function compactPartialOutputSchema(codes: readonly AdtTypeCode[]) {
       );
     }
   }
-  return compactSchema(arms);
+  return arms;
 }
 /**
  * Tag the underlying answer at dispatch. A route with no structured form
@@ -300,7 +340,7 @@ export function compactDispatches(
   tool: string,
   schema: z.ZodObject,
 ): ToolArgs[] | undefined {
-  if (tool !== 'HandlerGet' && tool !== 'HandlerSystem') return undefined;
+  if (tool !== 'HandlerRead' && tool !== 'HandlerSystem') return undefined;
   const typed: z.ZodObject<Record<string, z.ZodType>> = schema;
   const answer = typed.shape.answer;
   if (!(answer instanceof z.ZodUnion)) return undefined;

@@ -132,7 +132,7 @@ function servedEntries(
 
 /**
  * The words saying that an absent argument reads as one of `values`:
- * `HandlerGet`'s absent `part` reads as `metadata` for a type with no source
+ * `HandlerRead`'s absent `part` reads as `metadata` for a type with no source
  * (`defaultReadPart`) and as `source` for every other type. Of those types
  * the words name the ones the entry records.
  */
@@ -144,7 +144,7 @@ function absentWords(
 ): string {
   const named = (value: string): boolean =>
     values.some((v) => v.toUpperCase() === value.toUpperCase());
-  if (tool === 'HandlerGet' && name === 'part' && named('metadata')) {
+  if (tool === 'HandlerRead' && name === 'part' && named('metadata')) {
     const recorded = when?.find(
       ({ argument }) => argument === 'object_type',
     )?.equals;

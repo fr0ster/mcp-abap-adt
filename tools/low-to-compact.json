@@ -176,10 +176,10 @@
       },
       "compact": [
         {
-          "tool": "HandlerGet",
+          "tool": "HandlerRead",
           "args": {
             "object_type": "PACKAGE",
-            "package_name": "PKG_A",
+            "object_name": "PKG_A",
             "part": "metadata"
           }
         },
@@ -212,7 +212,7 @@
           }
         }
       ],
-      "note": "Two compact calls, one request each: HandlerGet part metadata reads the document; HandlerUpdate writes the changed document, whole, under the lock_handle."
+      "note": "Two compact calls, one request each: HandlerRead part metadata reads the document; HandlerUpdate writes the changed document, whole, under the lock_handle."
     },
     {
       "tool": "DeletePackageLow",
@@ -433,7 +433,7 @@
       "group": "LowLevelHandlersGroup",
       "accepted": {
         "kind": "version-stated",
-        "reason": "Since 23.0.0 every read names its version: the compact HandlerGet part metadata reads /sap/bc/adt/ddic/domains/dom_a?version=active (its default); the low tool's read sent no version, which ADT answers from the working area.",
+        "reason": "Since 23.0.0 every read names its version: the compact HandlerRead part metadata reads /sap/bc/adt/ddic/domains/dom_a?version=active (its default); the low tool's read sent no version, which ADT answers from the working area.",
         "since": "23.0.0"
       },
       "handler": "src/handlers/domain/low/handleUpdateDomain.ts",
@@ -446,10 +446,10 @@
       },
       "compact": [
         {
-          "tool": "HandlerGet",
+          "tool": "HandlerRead",
           "args": {
             "object_type": "DOMAIN",
-            "domain_name": "DOM_A",
+            "object_name": "DOM_A",
             "part": "metadata"
           }
         },
@@ -463,7 +463,7 @@
           }
         }
       ],
-      "note": "Two compact calls, one request each: HandlerGet part metadata reads the document; HandlerUpdate writes the changed document, whole, under the lock_handle.",
+      "note": "Two compact calls, one request each: HandlerRead part metadata reads the document; HandlerUpdate writes the changed document, whole, under the lock_handle.",
       "low_requests": [
         {
           "method": "GET",
@@ -698,7 +698,7 @@
       "group": "LowLevelHandlersGroup",
       "accepted": {
         "kind": "version-stated",
-        "reason": "Since 23.0.0 every read names its version: the compact HandlerGet part metadata reads /sap/bc/adt/ddic/dataelements/dtel_a?version=active (its default); the low tool's read sent no version, which ADT answers from the working area.",
+        "reason": "Since 23.0.0 every read names its version: the compact HandlerRead part metadata reads /sap/bc/adt/ddic/dataelements/dtel_a?version=active (its default); the low tool's read sent no version, which ADT answers from the working area.",
         "since": "23.0.0"
       },
       "handler": "src/handlers/data_element/low/handleUpdateDataElement.ts",
@@ -711,10 +711,10 @@
       },
       "compact": [
         {
-          "tool": "HandlerGet",
+          "tool": "HandlerRead",
           "args": {
             "object_type": "DATA_ELEMENT",
-            "data_element_name": "DTEL_A",
+            "object_name": "DTEL_A",
             "part": "metadata"
           }
         },
@@ -728,7 +728,7 @@
           }
         }
       ],
-      "note": "Two compact calls, one request each: HandlerGet part metadata reads the document; HandlerUpdate writes the changed document, whole, under the lock_handle.",
+      "note": "Two compact calls, one request each: HandlerRead part metadata reads the document; HandlerUpdate writes the changed document, whole, under the lock_handle.",
       "low_requests": [
         {
           "method": "GET",
@@ -2326,7 +2326,7 @@
           }
         }
       ],
-      "note": "On the 400 \"Interface SAPL… has not been created\" the low tool read the group back; HandlerCreate answers the 400 as it came — read the group with HandlerGet part metadata to see whether it landed.",
+      "note": "On the 400 \"Interface SAPL… has not been created\" the low tool read the group back; HandlerCreate answers the 400 as it came — read the group with HandlerRead part metadata to see whether it landed.",
       "low_requests": [
         {
           "method": "POST",
@@ -3631,7 +3631,7 @@
       "tool": "GetNodeStructureLow",
       "group": "SystemHandlersGroup",
       "handler": "src/handlers/system/low/handleGetNodeStructure.ts",
-      "note": "A package's (DEVC/K) blank body: the low tool read the package's metadata to tell an empty package from an absent one; HandlerGet answers the empty listing with blank stating both readings, one request — read the package with HandlerGet part metadata to know which holds.",
+      "note": "A package's (DEVC/K) blank body: the low tool read the package's metadata to tell an empty package from an absent one; HandlerRead answers the empty listing with blank stating both readings, one request — read the package with HandlerRead part metadata to know which holds.",
       "low_call": {
         "parent_type": "CLAS/OC",
         "parent_name": "CLAS_A",
@@ -3679,7 +3679,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerGet",
+          "tool": "HandlerRead",
           "args": {
             "part": "object_structure",
             "object_adt_type": "CLAS/OC",

@@ -23,7 +23,10 @@ import {
   ACTIVATION_CODES,
   activationCallOf,
   argMember,
+  HANDLER_READ,
   isArgList,
+  readDefaultPart,
+  readPartsOn,
 } from '@mcp-abap-adt/lib/compact-shared';
 import {
   isReadTool,
@@ -96,10 +99,7 @@ export interface ToolFamily {
 }
 
 /** The compact tools split by the object type, although they have an action. */
-const BY_OBJECT_TYPE: readonly string[] = [
-  'HandlerLock',
-  'HandlerVersionHistory',
-];
+const BY_OBJECT_TYPE: readonly string[] = ['HandlerLock'];
 
 /** The arguments a compact tool is split by, the first it offers values of. */
 const SPLIT_FIELDS = ['action', 'operation', 'object_type'] as const;
@@ -122,12 +122,31 @@ function splitOf(
   return undefined;
 }
 
-/** A tool of `view` as grants name it: whole, or one name per value it is split by and per code it is granted by beside them. */
+/**
+ * The pairs of `tool` a grant may name in `view`, `<tool>.<type>.<part>`:
+ * HandlerRead's parts of each type its schema offers, where the system
+ * serves the pair; none for any other tool.
+ */
+function pairsOf(view: ProviderView, tool: string): readonly string[] {
+  const listed = view.modelTools.get(tool);
+  if (tool !== HANDLER_READ || listed === undefined) return [];
+  const fields = toolFields(listed);
+  const parts = fields.values('part');
+  const variant = view.systemKind === 'cloud' ? 'cloud' : 'onprem';
+  return fields.values('object_type').flatMap((type) =>
+    readPartsOn(variant, type)
+      .filter((part) => parts.includes(part))
+      .map((part) => `${tool}.${type}.${part}`),
+  );
+}
+
+/** A tool of `view` as grants name it: whole, or one name per value it is split by and per code it is granted by beside them, and its pairs. */
 function membersOf(view: ProviderView, tool: string): readonly string[] {
   return (
     splitOf(view, tool)
       ?.values.concat(grantedCodes(tool))
-      .map((value) => `${tool}.${value}`) ?? [tool]
+      .map((value) => `${tool}.${value}`)
+      .concat(pairsOf(view, tool)) ?? [tool]
   );
 }
 
@@ -307,7 +326,13 @@ export function checkClusters(
   }
   for (const member of clusters.alone) place(member, 'the tools alone');
   for (const member of family.members) {
-    if (!places.has(member)) {
+    // A pair is placed with its type: `HandlerRead.CLASS.outline` where
+    // `HandlerRead.CLASS` is.
+    const placed =
+      member.split('.').length === 3
+        ? member.slice(0, member.lastIndexOf('.'))
+        : member;
+    if (!places.has(placed)) {
       faults.push(
         `${member} of ${family.name} is in no cluster and not among the tools alone`,
       );
@@ -333,7 +358,7 @@ function activationOf({ args }: UseCaseCall) {
  * its run id, a list is activated by the ADT codes of its objects. A profile
  * that holds a value of the tool serves the call.
  */
-const SERVED_UNNAMED: readonly string[] = ['HandlerGet', ACTIVATE];
+const SERVED_UNNAMED: readonly string[] = ['HandlerRead', ACTIVATE];
 
 /**
  * What `call` is granted as, the bare tool where it names no value and the
@@ -364,6 +389,18 @@ export function grantOf(
     );
   }
   return `${call.tool}.${value}`;
+}
+
+/**
+ * What `call`, granted as `grant`, asks of a profile: a HandlerRead call
+ * its pair, the part it names or the one it reads by default, of its type;
+ * any other call its grant.
+ */
+function askedOf(call: UseCaseCall, grant: string): string {
+  if (call.tool !== HANDLER_READ || grant === call.tool) return grant;
+  const part = call.args.part;
+  const type = grant.slice(call.tool.length + 1);
+  return `${grant}.${typeof part === 'string' ? part : readDefaultPart(type)}`;
 }
 
 /** The ADT codes `call` names its objects by, alone or in a list. */
@@ -425,7 +462,15 @@ function unnamedFaults(
 function holds(members: ReadonlySet<string>, grant: string): boolean {
   return (
     members.has(grant) ||
-    [...members].some((member) => toolName(member) === grant)
+    [...members].some(
+      (member) =>
+        toolName(member) === grant ||
+        // A one-value grant is held by any pair of its value.
+        member.startsWith(`${grant}.`),
+    ) ||
+    // A pair `<tool>.<type>.<part>` is held by its one-value grant too.
+    (grant.split('.').length === 3 &&
+      members.has(grant.slice(0, grant.lastIndexOf('.'))))
   );
 }
 
@@ -445,7 +490,7 @@ export function checkCalls(
   const faults: string[] = [];
   for (const useCase of useCases) {
     for (const call of useCase[family.name]) {
-      const member = grantOf(family, useCase, call);
+      const member = askedOf(call, grantOf(family, useCase, call));
       const profile =
         declared === undefined || call.inScript === true
           ? undefined

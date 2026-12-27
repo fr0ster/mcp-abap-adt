@@ -205,7 +205,7 @@ export async function handleGetInclude(
 /**
  * Both parts as `GetProgram` answers them: the source too, as
  * `{ success, include_name, version, part: 'source', source }` (compact
- * `HandlerGet`), `version` present when the call gave one.
+ * `HandlerRead`), `version` present when the call gave one.
  */
 export async function handleGetIncludePart(
   context: HandlerContext,

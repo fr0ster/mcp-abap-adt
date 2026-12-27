@@ -162,7 +162,7 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
         needs: [
           {
             core: 'GetAdobeForm',
-            compact: 'HandlerGet',
+            compact: 'HandlerRead',
             compactValue: 'ADOBE_FORM',
           },
         ],
@@ -172,7 +172,7 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
         needs: [
           {
             core: 'GetAdobeForm',
-            compact: 'HandlerGet',
+            compact: 'HandlerRead',
             compactValue: 'ADOBE_FORM',
           },
           {

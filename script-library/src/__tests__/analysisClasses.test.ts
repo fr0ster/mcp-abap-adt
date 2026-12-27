@@ -149,16 +149,34 @@ for (const set of SETS) {
       );
       // Each value the header names per tool is one the run sends, and no other.
       for (const tool of new Set(header.calls.map((call) => call.tool))) {
+        // A header line names a value, or a part with its type
+        // (`@calls HandlerRead outline CLASS`): a call of that part on that
+        // type sends both its type and the pair.
         const named: string[] = header.calls
           .filter((call) => call.tool === tool)
-          .flatMap((call) => (call.value === undefined ? [] : [call.value]));
+          .flatMap((call) =>
+            call.value === undefined
+              ? []
+              : [
+                  call.type === undefined
+                    ? call.value
+                    : `${call.value} ${call.type}`,
+                ],
+          );
         if (named.length === 0) continue;
         const sent = new Set(
           server.calls
             .filter((call) => call.name === tool)
-            .map((call) => {
+            .flatMap((call) => {
               const args = objectOf(call.args);
-              return stringOf(args.object_type ?? args.action);
+              const value = stringOf(args.object_type ?? args.action);
+              const pair =
+                args.part === undefined
+                  ? undefined
+                  : `${stringOf(args.part)} ${value}`;
+              return pair !== undefined && named.includes(pair)
+                ? [value, pair]
+                : [value];
             }),
         );
         assert.deepEqual([...sent].sort(), [...named].sort(), tool);

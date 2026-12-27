@@ -28,6 +28,7 @@ import type {
   McpResult,
 } from '../../../../script-runs/src/runner/wire';
 import { FixtureServer } from './analysisCorpus';
+import { legacyRead } from './legacyRead';
 
 /** The texts of each class's includes, line by line. */
 export const ORDER_MAIN = [
@@ -552,6 +553,9 @@ export class ClassesServer extends FixtureServer {
   }
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    // A compact HandlerRead call is answered as the read it replaced.
+    const legacy = legacyRead(name, args);
+    if (legacy.name !== name) return this.answer(legacy.name, legacy.args);
     const objectType = member(args, 'object_type');
     if (name === 'GetObjectOutline' || name === 'HandlerGetPartial') {
       const objectName = member(args, 'object_name') ?? '';
@@ -616,6 +620,11 @@ export class ServedClass extends FixtureServer {
   }
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    // A compact HandlerRead call is answered as the read it replaced; its
+    // outline by the served HandlerRead itself.
+    const legacy = legacyRead(name, args);
+    if (legacy.name === 'HandlerGetPartial') return super.answer(name, args);
+    if (legacy.name !== name) return this.answer(legacy.name, legacy.args);
     const kind =
       name === 'HandlerGet'
         ? COMPACT_INCLUDES[member(args, 'object_type') ?? '']

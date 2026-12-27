@@ -313,13 +313,15 @@ export {
  * `ProviderView` — the tools the model and a script may call, the
  * access decision and the stated system kind. `matchesQuery` is
  * `ListResources`' `query`; `uriRunnable` the host's conditions of a run by
- * `script_uri`; `offersValue` whether a tool's schema offers a dispatch value;
+ * `script_uri`; `offersValue` whether a tool's schema offers a dispatch value,
+ * `offersValueOrPart` a dispatch value or a part;
  * `isReadTool` whether a tool is a read (its description's `[read-only]`).
  */
 export {
   DISPATCH_FIELDS,
   isReadTool,
   offersValue,
+  offersValueOrPart,
   type ProviderSetKind,
   type ProviderView,
   type ProviderViewInput,

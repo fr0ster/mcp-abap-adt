@@ -1,6 +1,6 @@
 [
   {
-    "tool": "HandlerGet",
+    "tool": "HandlerRead",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
     "sends": "one request: GET the type's source (as the full set's Get<Type>, part source)",
@@ -19,10 +19,6 @@
           "SERVICE_DEFINITION",
           "SERVICE_BINDING",
           "CLASS",
-          "LOCAL_TEST_CLASS",
-          "LOCAL_TYPES",
-          "LOCAL_DEFINITIONS",
-          "LOCAL_MACROS",
           "PROGRAM",
           "INCLUDE",
           "TYPE_GROUP",
@@ -38,7 +34,7 @@
     ]
   },
   {
-    "tool": "HandlerGet",
+    "tool": "HandlerRead",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
     "sends": "one request: GET the type's metadata document (as the full set's Get<Type>, part metadata); FUNCTION_MODULE at the group its arguments name",
@@ -76,16 +72,16 @@
         ]
       },
       {
-        "argument": "function_group_name",
+        "argument": "parent_name",
         "present": true,
         "filled": true,
         "forTypes": ["FUNCTION_MODULE"],
-        "orIn": ["function_module_name", "object_name"]
+        "orIn": ["object_name"]
       }
     ]
   },
   {
-    "tool": "HandlerGet",
+    "tool": "HandlerRead",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
     "sends": "one request: GET the action log of a transport request or task (as the full set's ReadTransportActionLog)",
@@ -101,7 +97,7 @@
     ]
   },
   {
-    "tool": "HandlerGet",
+    "tool": "HandlerRead",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
     "sends": "GET /sap/bc/adt/repository/objectstructure?objecttype=…&objectname=…",
@@ -113,87 +109,7 @@
     ]
   },
   {
-    "tool": "HandlerGet",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
-    "sends": "POST /sap/bc/adt/repository/nodestructure for the one node asked",
-    "when": [
-      {
-        "argument": "part",
-        "equals": ["node_structure"]
-      },
-      {
-        "argument": "object_adt_type",
-        "present": true
-      }
-    ]
-  },
-  {
-    "tool": "HandlerGet",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
-    "sends": "POST /sap/bc/adt/repository/informationsystem/virtualfolders/contents",
-    "when": [
-      {
-        "argument": "part",
-        "equals": ["virtual_folders"]
-      }
-    ]
-  },
-  {
-    "tool": "HandlerGet",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
-    "sends": "GET /sap/bc/adt/activation/runs/{run_id}; with with_long_polling true, GET /sap/bc/adt/activation/runs/{run_id}?withLongPolling=true, which SAP holds until the run ends",
-    "when": [
-      {
-        "argument": "part",
-        "equals": ["activation_status"]
-      },
-      {
-        "argument": "run_id",
-        "present": true
-      }
-    ]
-  },
-  {
-    "tool": "HandlerGet",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
-    "sends": "GET /sap/bc/adt/activation/results/{run_id}",
-    "when": [
-      {
-        "argument": "part",
-        "equals": ["activation_results"]
-      },
-      {
-        "argument": "run_id",
-        "present": true
-      }
-    ]
-  },
-  {
-    "tool": "HandlerGet",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
-    "sends": "GET /sap/bc/adt/abapunit/results/{run_id}: the run's result, part source",
-    "when": [
-      {
-        "argument": "part",
-        "equals": ["source"]
-      },
-      {
-        "argument": "object_type",
-        "equals": ["UNIT_TEST", "CDS_UNIT_TEST"]
-      },
-      {
-        "argument": "run_id",
-        "present": true
-      }
-    ]
-  },
-  {
-    "tool": "HandlerGet",
+    "tool": "HandlerRead",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
     "sends": "as the full set's draft read: for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together",
@@ -203,16 +119,16 @@
         "equals": ["draft"]
       },
       {
-        "argument": "function_group_name",
+        "argument": "parent_name",
         "present": true,
         "filled": true,
         "forTypes": ["FUNCTION_MODULE"],
-        "orIn": ["function_module_name", "object_name"]
+        "orIn": ["object_name"]
       }
     ]
   },
   {
-    "tool": "HandlerGet",
+    "tool": "HandlerRead",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
     "sends": "one request: GET the object's element info (as the full set's GetDdicFields)",
@@ -903,34 +819,34 @@
     ]
   },
   {
-    "tool": "HandlerVersionHistory",
+    "tool": "HandlerRead",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerVersionHistory.ts#handleHandlerVersionHistory",
     "sends": "one request: GET the object's version feed; function modules and enhancements can need dependent requests",
     "when": [
       {
-        "argument": "action",
-        "equals": ["list"]
+        "argument": "part",
+        "equals": ["versions"]
       },
       {
         "argument": "object_type",
-        "notEquals": ["function_module", "enhancement"]
+        "notEquals": ["FUNCTION_MODULE", "ENHANCEMENT_IMPLEMENTATION"]
       }
     ]
   },
   {
-    "tool": "HandlerVersionHistory",
+    "tool": "HandlerRead",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerVersionHistory.ts#handleHandlerVersionHistory",
     "sends": "one request for source or two independent requests for diff: GET each content URI given",
     "when": [
       {
-        "argument": "action",
-        "equals": ["source", "diff"]
+        "argument": "part",
+        "equals": ["version_source", "version_diff"]
       },
       {
         "argument": "object_type",
-        "notEquals": ["domain", "data_element", "table_type"]
+        "notEquals": ["DOMAIN", "DATA_ELEMENT", "TABLE_TYPE"]
       }
     ]
   },

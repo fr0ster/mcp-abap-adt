@@ -78,12 +78,11 @@ export const CORE_VERSION_TOOLS: VersionTools = {
   source: 'GetObjectVersionSource (object_type include, content_uri)',
 };
 
-/** The compact family: `HandlerVersionHistory`. */
+/** The compact family: `HandlerRead` history parts. */
 export const COMPACT_VERSION_TOOLS: VersionTools = {
   list: (includeName) =>
-    `HandlerVersionHistory (action list, object_type include, object_name ${includeName})`,
-  source:
-    'HandlerVersionHistory (action source, object_type include, content_uri)',
+    `HandlerRead (object_type INCLUDE, object_name ${includeName}, part versions)`,
+  source: 'HandlerRead (object_type INCLUDE, part version_source, content_uri)',
 };
 
 /**

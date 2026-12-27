@@ -132,17 +132,17 @@ function insideScript(view: ProviderView): string {
       `   - Many small reads can also go in one request: ${recorded}. Recorded on one session key, they leave the others free.`,
     );
   }
-  const get = view.scriptTools.get('HandlerGet');
+  const get = view.scriptTools.get('HandlerRead');
   const example =
     view.setKind === 'compact' && get !== undefined
       ? toolExample(
-          GUIDE_PIECES.compact.tools.HandlerGet?.examples ?? [],
+          GUIDE_PIECES.compact.tools.HandlerRead?.examples ?? [],
           get,
           uriRunnable(view, 'script'),
         )
       : undefined;
   if (example !== undefined) {
-    lines.push(`   For example: \`mcp.call('HandlerGet', ${example})\`.`);
+    lines.push(`   For example: \`mcp.call('HandlerRead', ${example})\`.`);
   }
   const run = runToolsOf(view).one;
   if (

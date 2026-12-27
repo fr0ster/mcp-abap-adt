@@ -43,7 +43,7 @@ const TOOLS: readonly ToolTokens[] = [
   },
   {
     tool: 'HandlerGet',
-    description: (v) => memberTokens('HandlerGet', v),
+    description: (v) => memberTokens('HandlerRead', v),
     tokens: (v) => COMPACT_READ[v].map(readToken),
   },
   {

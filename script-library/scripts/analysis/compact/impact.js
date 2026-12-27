@@ -56,10 +56,10 @@
  * @calls HandlerSystem where_used
  * @calls [HandlerBatch]
  * @calls HandlerSystem search_object
- * @calls HandlerVersionHistory list
- * @calls HandlerGet PACKAGE
- * @calls [HandlerGet]
- * @calls HandlerGet TRANSPORT
+ * @calls HandlerRead versions
+ * @calls HandlerRead PACKAGE
+ * @calls [HandlerRead]
+ * @calls HandlerRead TRANSPORT
  * @calls WriteResource
  * @set compact
  * @group analysis
@@ -381,8 +381,8 @@ async function packageOf(name, key) {
   let facts;
   try {
     const read = await call(
-    'HandlerGet',
-      { object_type: 'PACKAGE', package_name: name, part: 'metadata', detail: 'medium' },
+    'HandlerRead',
+      { object_type: 'PACKAGE', object_name: name, part: 'metadata', detail: 'medium' },
       key,
     );
     const metadata = read.metadata ?? read;
@@ -483,11 +483,11 @@ async function transportsObjects(numbers) {
   const answers = (
     await readMany(
       numbers.map((number) => ({
-        tool: 'HandlerGet',
-        input: { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
+        tool: 'HandlerRead',
+        input: { object_type: 'TRANSPORT', object_name: number, detail: 'medium' },
       })),
     )
-  ).map((answer) => settled('HandlerGet', answer));
+  ).map((answer) => settled('HandlerRead', answer));
   const transports = answers.map(({ read, failed }, at) => {
     const number = numbers[at];
     if (read === undefined) {
@@ -590,13 +590,13 @@ const developmentEntry = (development) => ({
   requested: [...development.requested].sort(),
 });
 
-/** The requests in the root's version history (HandlerVersionHistory list): none for a type without one. */
+/** The requests in the root's version history (HandlerRead part versions): none for a type without one. */
 async function transportsOf(root) {
-  const kinds = { 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
+  const kinds = { 'CLAS/OC': 'CLASS', 'INTF/OI': 'INTERFACE', 'PROG/P': 'PROGRAM' };
   const kind = kinds[root.type];
   if (kind === undefined) return [];
   try {
-    const read = await call('HandlerVersionHistory', { action: 'list', object_type: kind, object_name: root.name, detail: 'medium' }, 0);
+    const read = await call('HandlerRead', { object_type: kind, object_name: root.name, part: 'versions', detail: 'medium' }, 0);
     return [
       ...new Set(
         (read.versions ?? [])
@@ -1012,7 +1012,7 @@ function readOf(address) {
     source: `${object_type} ${JSON.stringify(input)}`,
     include: name,
     address: main,
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     input: { object_type, part: 'source', ...input },
     together: true,
     cds: false,
@@ -1021,38 +1021,38 @@ function readOf(address) {
   switch (`${area} ${kind}`) {
     case 'OO CLASSES': {
       if (part !== 'INCLUDES' || inner === 'MAIN') {
-        return read('CLASS', { class_name: name }, { address: `${address.split('/').slice(0, 7).join('/')}/source/main` });
+        return read('CLASS', { object_name: name }, { address: `${address.split('/').slice(0, 7).join('/')}/source/main` });
       }
       const type = {
-        DEFINITIONS: 'LOCAL_DEFINITIONS',
-        IMPLEMENTATIONS: 'LOCAL_TYPES',
-        MACROS: 'LOCAL_MACROS',
-        TESTCLASSES: 'LOCAL_TEST_CLASS',
+        DEFINITIONS: 'definitions',
+        IMPLEMENTATIONS: 'implementations',
+        MACROS: 'macros',
+        TESTCLASSES: 'testclasses',
       }[inner];
-      return type === undefined ? undefined : read(type, { class_name: name }, { include: `${name} (${inner.toLowerCase()})`, address });
+      return type === undefined ? undefined : read('CLASS', { object_name: name, include: type }, { include: `${name} (${inner.toLowerCase()})`, address });
     }
     case 'OO INTERFACES':
-      return read('INTERFACE', { interface_name: name });
+      return read('INTERFACE', { object_name: name });
     case 'PROGRAMS PROGRAMS':
-      return read('PROGRAM', { program_name: name });
+      return read('PROGRAM', { object_name: name });
     case 'PROGRAMS INCLUDES':
-      return read('INCLUDE', { include_name: name });
+      return read('INCLUDE', { object_name: name });
     case 'FUNCTIONS GROUPS':
-      if (part === 'INCLUDES') return read('INCLUDE', { include_name: inner }, { include: inner });
+      if (part === 'INCLUDES') return read('INCLUDE', { object_name: inner }, { include: inner });
       if (part === 'FMODULES') {
-        return read('FUNCTION_MODULE', { function_group_name: name, function_module_name: inner }, { include: inner, together: false });
+        return read('FUNCTION_MODULE', { object_name: inner, parent_name: name }, { include: inner, together: false });
       }
-      return read('FUNCTION_GROUP', { function_group_name: name }, { include: mainProgramOf(name) });
+      return read('FUNCTION_GROUP', { object_name: name }, { include: mainProgramOf(name) });
     case 'BO BEHAVIORDEFINITIONS':
-      return read('BEHAVIOR_DEFINITION', { behavior_definition_name: name }, { cds: true });
+      return read('BEHAVIOR_DEFINITION', { object_name: name }, { cds: true });
     case 'DDIC TYPEGROUPS':
-      return read('TYPE_GROUP', { type_group_name: name });
+      return read('TYPE_GROUP', { object_name: name });
     case 'DDIC DDL':
-      return read('DDL', { ddl_name: part }, { include: part, cds: true });
+      return read('DDL', { object_name: part }, { include: part, cds: true });
     case 'DDIC DDLX':
-      return read('METADATA_EXTENSION', { metadata_extension_name: part }, { include: part, cds: true });
+      return read('METADATA_EXTENSION', { object_name: part }, { include: part, cds: true });
     case 'DDIC SRVD':
-      return read('SERVICE_DEFINITION', { service_definition_name: part }, { include: part, cds: true });
+      return read('SERVICE_DEFINITION', { object_name: part }, { include: part, cds: true });
     default:
       return undefined;
   }

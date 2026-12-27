@@ -40,7 +40,7 @@
  * @purpose Extracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.
  * @calls ReadResource
  * @calls WriteResource
- * @calls [HandlerGet]
+ * @calls [HandlerRead]
  * @calls [HandlerBatch]
  * @set compact
  * @group analysis
@@ -260,20 +260,20 @@ function settled(tool, answer) {
   }
 }
 
-/** The object type and the name's argument of an object's text elements, by its kind. */
+/** The object type of an object's text elements, by its kind. */
 const TEXT_ELEMENTS = {
-  program: ['PROGRAM_TEXT_ELEMENTS', 'program_name'],
-  function_group: ['FUNCTION_GROUP_TEXT_ELEMENTS', 'function_group_name'],
-  class: ['CLASS_TEXT_ELEMENTS', 'class_name'],
+  program: 'PROGRAM_TEXT_ELEMENTS',
+  function_group: 'FUNCTION_GROUP_TEXT_ELEMENTS',
+  class: 'CLASS_TEXT_ELEMENTS',
 };
 /** The reads of SAP's texts and dictionary; `together`: one a batch takes. */
 const READS = {
   texts: (kind, name, parts) => {
-    const [object_type, argument] = TEXT_ELEMENTS[kind];
-    return { tool: 'HandlerGet', input: { object_type, [argument]: name, part: 'source', parts }, together: kind === 'class' };
+    const object_type = TEXT_ELEMENTS[kind];
+    return { tool: 'HandlerRead', input: { object_type, object_name: name, part: 'source', parts }, together: kind === 'class' };
   },
-  messages: (name) => ({ tool: 'HandlerGet', input: { object_type: 'MESSAGE_CLASS', message_class_name: name, part: 'metadata' }, together: true }),
-  fields: (name) => ({ tool: 'HandlerGet', input: { object_type: 'TABLE', table_name: name, part: 'fields' }, together: true }),
+  messages: (name) => ({ tool: 'HandlerRead', input: { object_type: 'MESSAGE_CLASS', object_name: name, part: 'metadata' }, together: true }),
+  fields: (name) => ({ tool: 'HandlerRead', input: { object_type: 'TABLE', object_name: name, part: 'fields' }, together: true }),
 };
 
 // ---- ABAP statements, read by plain code -------------------------------

@@ -4,7 +4,7 @@
  * ones with a fixed `action` (`HandlerSystem` among them), and
  * `HandlerGetData` (`sql`).
  * Each states its values per variant, its ADT codes where a code argument
- * takes them (HandlerActivate, HandlerGet), and its definition for the
+ * takes them (HandlerActivate, HandlerRead), and its definition for the
  * values and codes left — built by the same builders the tool's own
  * definition is, so with nothing removed it is the tool's definition — and
  * the members left, the names its search texts group their words under
@@ -21,12 +21,10 @@ import {
   COMPACT_DELETION_CHECK,
   COMPACT_LOCK,
   COMPACT_PROFILE,
-  COMPACT_READ,
   COMPACT_UPDATE,
   COMPACT_VALIDATE,
   type ProjectionVariant,
   TABLE_CODES,
-  VERSIONED_KINDS,
 } from '../adtProjections';
 import { acceptedOf } from '../adtTypeCode';
 import {
@@ -44,20 +42,17 @@ import {
   compactCreateDescription,
   compactDeleteDescription,
   compactDeletionCheckDescription,
-  compactGetDescription,
   compactLockDescription,
   compactProfileRunDescription,
   compactUpdateDescription,
   compactValidateDescription,
 } from '../compact/compactDescriptions';
 import {
-  COMPACT_MAIN_PROGRAMS,
   compactActivateSchemaFor,
   compactCheckRunSchemaFor,
   compactCreateSchemaFor,
   compactDeleteSchemaFor,
   compactDeletionCheckSchemaFor,
-  compactGetSchemaFor,
   compactLockSchemaOf,
   compactProfileRunSchemaFor,
   compactUpdateSchemaFor,
@@ -75,11 +70,15 @@ import {
 import { DEBUG_ACTIONS } from '../compact/debug/actions';
 import { handlerDebugDefinition } from '../compact/debug/handleHandlerDebug';
 import {
+  handlerReadDefinitionFor,
+  READ_TYPE_PARTS,
+  READ_TYPES,
+  readPartsOn,
+  servesRead,
+} from '../compact/readGroup';
+import {
   repositoryActionsOn,
   repositoryDefinitionFor,
-  VERSION_HISTORY_ACTIONS,
-  versionHistoryDefinitionFor,
-  versionHistoryKindOn,
 } from '../compact/repositoryReads';
 import {
   handlerScriptDefinition,
@@ -90,18 +89,11 @@ import {
   SESSION_ACTIONS,
 } from '../compact/session/handleHandlerSession';
 import {
-  COMPACT_PARTIAL_TYPES,
   COMPACT_UPDATE_PARTIAL,
-  handlerGetPartialDefinitionFor,
   handlerUpdatePartialDefinitionFor,
 } from '../compact/sourceParts';
 import { opensWithTag } from '../description/toolDescription';
-import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import type { VariantToolDefinition } from '../handlers/interfaces';
-import {
-  compactGetOutputSchema,
-  outputSchemaField,
-} from '../structuredAnswers/compact';
 
 /**
  * A tool's second axis beside its values (T11a M1, spec §12.4): its
@@ -151,7 +143,7 @@ interface NarrowingBase {
   /** The ADT codes its code arguments take on `variant`, where it has any. */
   codes?(variant: ProjectionVariant): readonly string[];
   /**
-   * Whether the tool reads a part that names no object (HandlerGet's
+   * Whether the tool reads a part that names no object (HandlerRead's
    * activation run): a profile that holds a value of the tool serves it.
    */
   readonly unnamed?: true;
@@ -231,19 +223,6 @@ const NARROWING_LIST: readonly Narrowing[] = [
     definition: repositoryDefinitionFor,
   },
   {
-    tool: 'HandlerVersionHistory',
-    values: (variant) => VERSIONED_KINDS[variant],
-    actions: VERSION_HISTORY_ACTIONS,
-    servesPair: versionHistoryKindOn,
-    definition: (variant, values, _codes, actions, _allowUnnamed, allowsPair) =>
-      versionHistoryDefinitionFor(
-        variant,
-        values,
-        actions ?? VERSION_HISTORY_ACTIONS,
-        allowsPair,
-      ),
-  },
-  {
     tool: 'HandlerActivate',
     values: (variant) => COMPACT_ACTIVATE[variant],
     codes: (variant) => ACTIVATION_CODES[variant],
@@ -308,44 +287,29 @@ const NARROWING_LIST: readonly Narrowing[] = [
       };
     },
   },
+  // HandlerRead (T16): its types and, as the second axis, the parts each
+  // answers (`HandlerRead.TYPE.part`); object_structure names its object by
+  // ADT code, a code argument of its own.
   {
-    tool: 'HandlerGet',
-    unnamed: true,
-    values: (variant) => COMPACT_READ[variant],
+    tool: 'HandlerRead',
+    values: (variant) => READ_TYPES[variant],
     codes: (variant) => TABLE_CODES[variant],
-    definition(variant, values, codes, _actions, allowUnnamed) {
-      const members = keptOf(COMPACT_READ[variant], values);
-      return {
-        description: compactGetDescription(variant, members, {
-          coded: codes?.length !== 0,
-          unnamed: allowUnnamed !== false,
-        }),
-        ...outputSchemaField(
-          compactGetOutputSchema(
-            members,
-            keptOf(COMPACT_MAIN_PROGRAMS[variant], values),
-            keptOf(HANDLER_GET_DRAFT_TYPES[variant], values),
-            codes ?? TABLE_CODES[variant],
-            allowUnnamed !== false,
-          ),
-        ),
-        inputSchema: compactGetSchemaFor(
-          members,
-          keptOf(COMPACT_MAIN_PROGRAMS[variant], values),
-          codes,
-          COMPACT_READ[variant],
-          keptOf(HANDLER_GET_DRAFT_TYPES[variant], values),
-          allowUnnamed,
-        ),
-        members,
-      };
+    actions: READ_TYPE_PARTS,
+    servesPair: servesRead,
+    parts: readPartsOn,
+    definition(variant, values, codes, actions, _allowUnnamed, allowsPair) {
+      return handlerReadDefinitionFor({
+        variant,
+        types: keptOf(READ_TYPES[variant], values),
+        parts: [
+          ...keptOf(READ_TYPE_PARTS, actions ?? READ_TYPE_PARTS),
+          'object_structure',
+        ],
+        codes: codes ?? TABLE_CODES[variant],
+        allows: allowsPair ?? (() => true),
+      });
     },
   },
-  fixed(
-    'HandlerGetPartial',
-    COMPACT_PARTIAL_TYPES,
-    handlerGetPartialDefinitionFor,
-  ),
   {
     tool: 'HandlerLock',
     values: (variant) => COMPACT_LOCK[variant],

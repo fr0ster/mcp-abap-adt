@@ -4,7 +4,7 @@
  * `lineUriOf` turns into the source's ADT URI.
  */
 import { type BreakpointLabel, lineUriOf } from '../../debugger/objectUri';
-import type { ContractObjectType } from '../objectContract';
+import type { CompactObjectType } from '../compactObjectTypes';
 
 /** The compact types that hold a line, each with the debugger's label. */
 const LINE_LABELS = {
@@ -12,7 +12,7 @@ const LINE_LABELS = {
   PROGRAM: 'PROG',
   INCLUDE: 'INCL',
   FUNCTION_MODULE: 'FUNC',
-} as const satisfies Partial<Record<ContractObjectType, BreakpointLabel>>;
+} as const satisfies Partial<Record<CompactObjectType, BreakpointLabel>>;
 
 /** A compact type that holds a line. */
 export type LineObjectType = keyof typeof LINE_LABELS;

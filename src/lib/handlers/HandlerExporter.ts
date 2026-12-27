@@ -435,7 +435,7 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * `readOnlyHint: true` — tool names, `Prefix*`, `*`; `[]` none. Absent:
    * the tools tagged `[read-only]`, without those whose calls stand in an
    * order, and the run tools of the read-only script view (RunScripts
-   * design, "readOnlyHint"). A value pattern (`HandlerGet.CLASS`) makes the
+   * design, "readOnlyHint"). A value pattern (`HandlerRead.CLASS`) makes the
    * constructor throw. `createRegistry().registerAllTools(server)` applies
    * it too; a server hosting `createRegistry()` applies its own list when
    * it states one, otherwise its default — never the exporter's (it takes

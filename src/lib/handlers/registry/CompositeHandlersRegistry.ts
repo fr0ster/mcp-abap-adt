@@ -308,7 +308,7 @@ export class CompositeHandlersRegistry<
    *
    * The entry given is registered as it is, its call included — unless
    * the registry's access decision narrowed that tool (a value, an action,
-   * a row or a code taken out, as `HandlerGet.CLASS` under a deny or
+   * a row or a code taken out, as `HandlerRead.CLASS` under a deny or
    * script-only list) and the entry given is not the registry's own
    * narrowed one: then the registration is refused
    * (`REGISTER_TOOL_RESTRICTED_WORDS`) and nothing is registered, since the

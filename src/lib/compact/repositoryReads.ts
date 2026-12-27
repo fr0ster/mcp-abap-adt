@@ -31,11 +31,6 @@ const REPOSITORY_TARGETS = {
     purpose:
       FIELD_TEXTS.HandlerRepositoryActions.targets.inactive_objects.purpose,
   },
-  transaction: {
-    definition: D.GetTransaction,
-    purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.transaction.purpose,
-    requires: FIELD_TEXTS.HandlerRepositoryActions.targets.transaction.requires,
-  },
   adt_types: {
     definition: D.GetAdtTypes,
     purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.adt_types.purpose,
@@ -86,7 +81,6 @@ export type VersionAction = keyof typeof VERSION_TARGETS;
 
 const REPOSITORY_ACTIONS = [
   'inactive_objects',
-  'transaction',
   'adt_types',
   'describe',
   'object_list',

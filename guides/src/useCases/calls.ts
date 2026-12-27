@@ -297,11 +297,14 @@ export const compactVersions = (
   VERSIONED_KINDS.onprem
     .filter((kind) => !but.includes(kind))
     .map((kind) => ({
-      tool: 'HandlerVersionHistory',
+      tool: 'HandlerRead',
       args: {
-        action: 'list',
-        object_type: kind,
+        object_type:
+          kind === 'enhancement'
+            ? 'ENHANCEMENT_IMPLEMENTATION'
+            : kind.toUpperCase(),
         object_name: VERSIONED[kind],
+        part: 'versions',
       },
       ...(VERSIONED_ON_CLOUD.has(kind) ? {} : { system: 'onprem' }),
     }));

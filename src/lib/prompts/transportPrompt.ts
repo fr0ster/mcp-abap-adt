@@ -144,9 +144,9 @@ function fullEntryRead(source: PromptSource): EntryRead | undefined {
   };
 }
 
-/** `HandlerGet` with `TRANSPORT`, when its members offer it. */
+/** `HandlerRead` with `TRANSPORT`, when its members offer it. */
 function compactEntryRead(source: PromptSource): EntryRead | undefined {
-  const tool = source.tools.get('HandlerGet');
+  const tool = source.tools.get('HandlerRead');
   if (!offers(source, tool, 'TRANSPORT')) return undefined;
   return {
     step: (number, note) =>
@@ -154,7 +154,7 @@ function compactEntryRead(source: PromptSource): EntryRead | undefined {
         tool,
         [
           ['object_type', userValue('TRANSPORT')],
-          ['transport_number', userValue(number)],
+          ['object_name', userValue(number)],
         ],
         {
           lead: "Read the task's entries",
@@ -294,6 +294,10 @@ function moveRow(
 const numberArgument = (given: Given): StepArguments => [
   ['transport_number', userValue(given.number)],
 ];
+/** HandlerRead names the request or task by `object_name` (SC2). */
+const readNumberArgument = (given: Given): StepArguments => [
+  ['object_name', userValue(given.number)],
+];
 const descriptionArgument = (given: Given): StepArguments => [
   ['description', userValue(given.description)],
 ];
@@ -393,7 +397,7 @@ export const TRANSPORT_ACTIONS = {
         numberArgument,
       ),
       memberCall(
-        'HandlerGet',
+        'HandlerRead',
         'TRANSPORT',
         [
           ['object_type', userValue('TRANSPORT')],
@@ -401,7 +405,7 @@ export const TRANSPORT_ACTIONS = {
         ],
         (given) =>
           `Get the transport request or task ${jsonLiteral(given.number)}.`,
-        numberArgument,
+        readNumberArgument,
         true,
       ),
     ],
@@ -417,12 +421,12 @@ export const TRANSPORT_ACTIONS = {
         numberArgument,
       ),
       memberCall(
-        'HandlerGet',
+        'HandlerRead',
         'TRANSPORT',
         [['object_type', userValue('TRANSPORT')]],
         (given) =>
           `List the entries of the request or task ${jsonLiteral(given.number)}.`,
-        numberArgument,
+        readNumberArgument,
         true,
       ),
     ],
@@ -438,7 +442,7 @@ export const TRANSPORT_ACTIONS = {
         numberArgument,
       ),
       memberCall(
-        'HandlerGet',
+        'HandlerRead',
         'TRANSPORT',
         [
           ['object_type', userValue('TRANSPORT')],
@@ -446,7 +450,7 @@ export const TRANSPORT_ACTIONS = {
         ],
         (given) =>
           `Read the action log of the request or task ${jsonLiteral(given.number)}.`,
-        numberArgument,
+        readNumberArgument,
         true,
       ),
     ],

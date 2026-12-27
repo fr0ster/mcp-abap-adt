@@ -1,10 +1,8 @@
 {
  "tools": [
-  "HandlerGet",
-  "HandlerGetPartial",
+  "HandlerRead",
   "HandlerSystem",
   "HandlerRepository",
-  "HandlerVersionHistory",
   "HandlerCheckRun",
   "HandlerUnitTestStatus",
   "HandlerUnitTestResult",
@@ -27,14 +25,9 @@
   "UseProfile"
  ],
  "digests": {
-  "HandlerGet": {
-   "description": "60cc8817c4142b1b36dd55e5353e9cf3a264d726de1e2c820401000cedb050e6",
-   "inputSchema": "883a1e5d75ab56ab38fb2439178bbc5c248b8e5426b4e2a2406c2d2c3bce2f68",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "HandlerGetPartial": {
-   "description": "678afc086fde57fb49afd7b9a1d3090b0900af20e8ce5f65321dd1c4f0d355a3",
-   "inputSchema": "ee4f205e1487505b735134c5139b5e189694c4e17b70fe44df4bb113e3b82aed",
+  "HandlerRead": {
+   "description": "7f7f2724a70f9cfc1eb711f9a3795dea05e8721e1dce79c2f1488e95b329b738",
+   "inputSchema": "cc4d4004c656803f4b41d4662a26ecf19402b034a7ebd17c553ff89c022d920b",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerSystem": {
@@ -45,11 +38,6 @@
   "HandlerRepository": {
    "description": "b8a8bde4abdd9d911a52453e23dd717744072f78d5b087923947cfd9a1e9f339",
    "inputSchema": "9fc58e17ab9262a82159b80ec19ee449fe9048f726fef0de070aaa02bbc3dba3",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "HandlerVersionHistory": {
-   "description": "a0a96b55d61402b46122d4790f265f1d0bb608f2d5a851f5fcf4c9d81cccc862",
-   "inputSchema": "5679c525434092fbcc33b7f34745728d2935bea141894d317af726efa9408020",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerCheckRun": {

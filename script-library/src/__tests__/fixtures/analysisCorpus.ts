@@ -38,6 +38,7 @@ import {
   envelopeNotRecordableWords,
 } from '../../../../src/lib/auth/serverRefusal';
 import { type BatchSet, eligible } from '../../../../src/lib/batch/eligibility';
+import { legacyRead } from './legacyRead';
 import { bareText } from './storedCode';
 
 /** A piece of an expanded part: lines of an include, or an INCLUDE not read. */
@@ -1010,6 +1011,18 @@ export class FixtureServer {
    * text rendered from it.
    */
   async answer(name: string, args: JsonValue): Promise<McpResult> {
+    // A compact HandlerRead call is answered as the read it replaced; over a
+    // connection, the served HandlerRead answers what the served entries do.
+    const legacy = legacyRead(name, args);
+    if (legacy.name !== name) {
+      if (
+        this.connection !== undefined &&
+        (HANDLED.has(legacy.name) || readsSource(legacy.name, legacy.args))
+      ) {
+        return handled(name, args, this.connection);
+      }
+      return this.answer(legacy.name, legacy.args);
+    }
     const result = await this.typed(name, args);
     if (result.isError === true || !followsDetail(name, args)) return result;
     const detail = text(args, 'detail');

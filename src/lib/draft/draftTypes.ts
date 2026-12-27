@@ -110,7 +110,7 @@ export function draftRuleOf(type: DraftObjectType): DraftRule {
   return ETAG_RULE;
 }
 
-/** A member of `HandlerGet`'s `object_type`. */
+/** A member of `HandlerRead`'s `object_type`. */
 type ReadMember = (typeof COMPACT_READ.onprem)[number];
 
 function isReadMember(
@@ -130,7 +130,7 @@ function readMembersOf(
 }
 
 /**
- * The draft types `HandlerGet` reads with `part: 'draft'`: those of
+ * The draft types `HandlerRead` reads with `part: 'draft'`: those of
  * `DRAFT_TYPES[variant]` its `object_type` lists.
  */
 export const HANDLER_GET_DRAFT_TYPES: {

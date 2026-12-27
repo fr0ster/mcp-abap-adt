@@ -3669,7 +3669,7 @@
     ],
     "semantic": "Find the ABAP short dumps (runtime errors, crashes) of a program, a user or a time range, also system messages and SAP Gateway errors; open one dump or Gateway error and see its details."
   },
-  "HandlerGet": {
+  "HandlerRead": {
     "keywords": [
       "program variant",
       "selection variant",
@@ -3735,7 +3735,18 @@
       "MSAG",
       "T100",
       "message text",
-      "message number"
+      "message number",
+      "partial source",
+      "outline",
+      "read method",
+      "source part",
+      "element address",
+      "method body",
+      "source structure",
+      "version history",
+      "historical source",
+      "version comparison",
+      "transaction code properties"
     ],
     "semantic": {
       "before": "Read ABAP repository objects and their documents: ",
@@ -3794,12 +3805,19 @@
       ],
       "INCLUDE": ["include", "include enhancement bindings"],
       "INTERFACE": ["interface"],
-      "FUNCTION_GROUP": ["function group", "function group enhancement bindings"],
+      "FUNCTION_GROUP": [
+        "function group",
+        "function group enhancement bindings"
+      ],
       "FUNCTION_MODULE": ["function module", "BAPI"],
       "BEHAVIOR_DEFINITION": ["behavior definition"],
       "METADATA_EXTENSION": ["metadata extension"],
       "TRANSPORT": ["transport"],
-      "ENHANCEMENT_IMPLEMENTATION": ["enhancement source", "ENHO", "source-code plug-in"],
+      "ENHANCEMENT_IMPLEMENTATION": [
+        "enhancement source",
+        "ENHO",
+        "source-code plug-in"
+      ],
       "ENHANCEMENT_SPOT": ["enhancement spot", "ENHS", "BAdI definition"],
       "MESSAGE_CLASS": ["message class", "MSAG", "T100"],
       "MESSAGE_CLASS_MESSAGE": ["message text", "message number"],
@@ -3808,7 +3826,8 @@
       "STANDARD_TEXT": ["standard text", "SO10", "READ_TEXT"],
       "LONG_TEXT": ["long text", "document text", "STXH", "STXL"],
       "APPLICATION_LOG": ["application log", "SLG1", "BALHDR", "log messages"],
-      "PROGRAM_VARIANT": ["program variant", "selection variant", "VARI"]
+      "PROGRAM_VARIANT": ["program variant", "selection variant", "VARI"],
+      "TRANSACTION": ["transaction code properties"]
     }
   },
   "HandlerGetData": {
@@ -3836,18 +3855,6 @@
       "join": "or",
       "after": "."
     }
-  },
-  "HandlerGetPartial": {
-    "keywords": [
-      "partial source",
-      "outline",
-      "read method",
-      "source part",
-      "element address",
-      "method body",
-      "source structure"
-    ],
-    "semantic": "Browse the structure of ABAP source and read selected code elements by address or reference."
   },
   "HandlerLock": {
     "keywords": [
@@ -5279,7 +5286,6 @@
   "HandlerRepository": {
     "keywords": [
       "list inactive objects",
-      "transaction code properties",
       "ADT type codes",
       "describe repository objects",
       "composite object contents",
@@ -5290,9 +5296,6 @@
     "members": {
       "inactive_objects": [
         "list inactive objects"
-      ],
-      "transaction": [
-        "transaction code properties"
       ],
       "adt_types": [
         "ADT type codes"
@@ -5318,10 +5321,6 @@
           "text": "list inactive repository objects"
         },
         {
-          "member": "transaction",
-          "text": "read transaction code properties"
-        },
-        {
           "member": "adt_types",
           "text": "discover ADT repository types"
         },
@@ -5340,44 +5339,6 @@
         {
           "member": "type_info",
           "text": "look up a name across DDIC object types"
-        }
-      ],
-      "join": "and",
-      "serial": true,
-      "after": "."
-    }
-  },
-  "HandlerVersionHistory": {
-    "keywords": [
-      "version history",
-      "historical source",
-      "version comparison"
-    ],
-    "members": {
-      "list": [
-        "version history"
-      ],
-      "source": [
-        "historical source"
-      ],
-      "diff": [
-        "version comparison"
-      ]
-    },
-    "semantic": {
-      "before": "Use an action to ",
-      "items": [
-        {
-          "member": "list",
-          "text": "list an object's historical versions"
-        },
-        {
-          "member": "source",
-          "text": "read a historical version's source or metadata"
-        },
-        {
-          "member": "diff",
-          "text": "diff two historical versions"
         }
       ],
       "join": "and",

@@ -32,13 +32,13 @@
  *   "required": ["development_uri", "members", "boundary", "markers", "dropped_requests", "gaps", "stored_in", "resources", "next"]
  * }
  * @purpose Computes a development from a root or packages: its packages, namespace, transports and members, modifications included.
- * @calls HandlerGet PACKAGE
- * @calls HandlerGet PROGRAM
- * @calls HandlerGet INCLUDE
- * @calls HandlerGet TRANSPORT
- * @calls HandlerGet ENHANCEMENT_IMPLEMENTATION
+ * @calls HandlerRead PACKAGE
+ * @calls HandlerRead PROGRAM
+ * @calls HandlerRead INCLUDE
+ * @calls HandlerRead TRANSPORT
+ * @calls HandlerRead ENHANCEMENT_IMPLEMENTATION
  * @calls HandlerSystem search_object
- * @calls HandlerVersionHistory list
+ * @calls HandlerRead versions
  * @calls WriteResource
  * @calls [HandlerBatch]
  * @stores development
@@ -307,8 +307,8 @@ async function packageOf(name, key) {
   let facts;
   try {
     const read = await call(
-    'HandlerGet',
-      { object_type: 'PACKAGE', package_name: name, part: 'metadata', detail: 'medium' },
+    'HandlerRead',
+      { object_type: 'PACKAGE', object_name: name, part: 'metadata', detail: 'medium' },
       key,
     );
     const metadata = read.metadata ?? read;
@@ -410,11 +410,11 @@ async function transportsObjects(numbers) {
   const answers = (
     await readMany(
       numbers.map((number) => ({
-        tool: 'HandlerGet',
-        input: { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
+        tool: 'HandlerRead',
+        input: { object_type: 'TRANSPORT', object_name: number, detail: 'medium' },
       })),
     )
-  ).map((answer) => settled('HandlerGet', answer));
+  ).map((answer) => settled('HandlerRead', answer));
   const transports = answers.map(({ read, failed }, at) => {
     const number = numbers[at];
     if (read === undefined) {
@@ -517,13 +517,13 @@ const developmentEntry = (development) => ({
   requested: [...development.requested].sort(),
 });
 
-/** The requests in the root's version history (HandlerVersionHistory list): none for a type without one. */
+/** The requests in the root's version history (HandlerRead part versions): none for a type without one. */
 async function transportsOf(root) {
-  const kinds = { 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
+  const kinds = { 'CLAS/OC': 'CLASS', 'INTF/OI': 'INTERFACE', 'PROG/P': 'PROGRAM' };
   const kind = kinds[root.type];
   if (kind === undefined) return [];
   try {
-    const read = await call('HandlerVersionHistory', { action: 'list', object_type: kind, object_name: root.name, detail: 'medium' }, 0);
+    const read = await call('HandlerRead', { object_type: kind, object_name: root.name, part: 'versions', detail: 'medium' }, 0);
     return [
       ...new Set(
         (read.versions ?? [])
@@ -567,11 +567,11 @@ async function requestsRead(numbers) {
   const answers = (
     await readMany(
       numbers.map((number) => ({
-        tool: 'HandlerGet',
-        input: { object_type: 'TRANSPORT', transport_number: number, part: 'metadata', detail: 'terse' },
+        tool: 'HandlerRead',
+        input: { object_type: 'TRANSPORT', object_name: number, part: 'metadata', detail: 'terse' },
       })),
     )
-  ).map((answer) => settled('HandlerGet', answer));
+  ).map((answer) => settled('HandlerRead', answer));
   const found = new Map();
   const unread = new Map();
   answers.forEach(({ read, failed }, at) => {
@@ -671,8 +671,8 @@ async function enhancementFacts(names, types) {
     settled(
       'HandlerGet',
       await mcp.call(
-        'HandlerGet',
-        { object_type: 'ENHANCEMENT_IMPLEMENTATION', enhancement_name: name, part: 'metadata' },
+        'HandlerRead',
+        { object_type: 'ENHANCEMENT_IMPLEMENTATION', object_name: name, part: 'metadata' },
         { session: key },
       ),
     ),
@@ -822,11 +822,11 @@ async function modifiedSources() {
   }
   const reads = wanted.map((object) =>
     ({
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       input:
         object.type === 'PROG/I'
-          ? { object_type: 'INCLUDE', include_name: object.name }
-          : { object_type: 'PROGRAM', program_name: object.name },
+          ? { object_type: 'INCLUDE', object_name: object.name }
+          : { object_type: 'PROGRAM', object_name: object.name },
     }),
   );
   const answers = await readMany(reads);
@@ -962,7 +962,7 @@ function addMember(type, name, pkg, request) {
 // The package hierarchy's objects, in one read of its packages' contents.
 if (development.packages.size > 0) {
   const contents = await call(
-        'HandlerGet',
+        'HandlerRead',
         { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'full' },
     0,
   );

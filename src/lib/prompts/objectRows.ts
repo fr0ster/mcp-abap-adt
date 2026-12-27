@@ -193,7 +193,12 @@ export type ONE_FAMILY_TYPES =
   // Application logs: one core tool (GetApplicationLog).
   | 'APPLICATION_LOG'
   // Program variants: one core tool (GetProgramVariant).
-  | 'PROGRAM_VARIANT';
+  | 'PROGRAM_VARIANT'
+  // Compact HandlerRead's alone (no prompt names them): a transaction
+  // code, and two kinds read through their history parts only.
+  | 'TRANSACTION'
+  | 'TRANSFORMATION'
+  | 'ACCESS_CONTROL';
 
 /** A type of the prompts' vocabulary. */
 export type PromptObjectType = Exclude<CompactObjectType, ONE_FAMILY_TYPES>;
@@ -551,7 +556,10 @@ function inVocabulary<T extends CompactObjectType>(
     type !== 'STANDARD_TEXT' &&
     type !== 'LONG_TEXT' &&
     type !== 'APPLICATION_LOG' &&
-    type !== 'PROGRAM_VARIANT'
+    type !== 'PROGRAM_VARIANT' &&
+    type !== 'TRANSACTION' &&
+    type !== 'TRANSFORMATION' &&
+    type !== 'ACCESS_CONTROL'
   );
 }
 
@@ -589,41 +597,42 @@ export const COMPACT_ROWS = {
     token: createToken,
   }),
   get: compactRow<typeof COMPACT_READ_TAKES>()({
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     members: COMPACT_READ.onprem.filter(
       (member) =>
         member !== 'UNIT_TEST' &&
         member !== 'CDS_UNIT_TEST' &&
         member !== 'TRANSPORT' &&
+        member !== 'LOCAL_TEST_CLASS' &&
+        member !== 'LOCAL_TYPES' &&
+        member !== 'LOCAL_DEFINITIONS' &&
+        member !== 'LOCAL_MACROS' &&
         inVocabulary(member),
     ),
+    // HandlerRead names every object by object_name (SC2).
     name: {
-      PACKAGE: 'package_name',
-      DOMAIN: 'domain_name',
-      DATA_ELEMENT: 'data_element_name',
-      TABLE: 'table_name',
-      STRUCTURE: 'structure_name',
-      TABLE_TYPE: 'table_type_name',
-      DDL: 'ddl_name',
-      SERVICE_DEFINITION: 'service_definition_name',
-      SERVICE_BINDING: 'service_binding_name',
-      CLASS: 'class_name',
-      LOCAL_TEST_CLASS: 'class_name',
-      LOCAL_TYPES: 'class_name',
-      LOCAL_DEFINITIONS: 'class_name',
-      LOCAL_MACROS: 'class_name',
-      PROGRAM: 'program_name',
-      INCLUDE: 'include_name',
-      TYPE_GROUP: 'type_group_name',
-      ADOBE_FORM: 'adobe_form_name',
-      INTERFACE: 'interface_name',
-      FUNCTION_GROUP: 'function_group_name',
-      FUNCTION_MODULE: 'function_module_name',
-      BEHAVIOR_DEFINITION: 'behavior_definition_name',
-      BEHAVIOR_IMPLEMENTATION: 'behavior_implementation_name',
-      METADATA_EXTENSION: 'metadata_extension_name',
-      ENHANCEMENT_IMPLEMENTATION: 'enhancement_name',
-      ENHANCEMENT_SPOT: 'enhancement_spot',
+      PACKAGE: 'object_name',
+      DOMAIN: 'object_name',
+      DATA_ELEMENT: 'object_name',
+      TABLE: 'object_name',
+      STRUCTURE: 'object_name',
+      TABLE_TYPE: 'object_name',
+      DDL: 'object_name',
+      SERVICE_DEFINITION: 'object_name',
+      SERVICE_BINDING: 'object_name',
+      CLASS: 'object_name',
+      PROGRAM: 'object_name',
+      INCLUDE: 'object_name',
+      TYPE_GROUP: 'object_name',
+      ADOBE_FORM: 'object_name',
+      INTERFACE: 'object_name',
+      FUNCTION_GROUP: 'object_name',
+      FUNCTION_MODULE: 'object_name',
+      BEHAVIOR_DEFINITION: 'object_name',
+      BEHAVIOR_IMPLEMENTATION: 'object_name',
+      METADATA_EXTENSION: 'object_name',
+      ENHANCEMENT_IMPLEMENTATION: 'object_name',
+      ENHANCEMENT_SPOT: 'object_name',
     },
     token: readToken,
   }),

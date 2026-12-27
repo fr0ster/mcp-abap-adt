@@ -23,14 +23,10 @@
  *   "required": ["stored_in", "resources", "next"]
  * }
  * @purpose Reads a few classes by name into session resources, each structured: overview, definition, methods and local classes.
- * @calls HandlerGet CLASS
- * @calls HandlerGet INTERFACE
- * @calls HandlerGet LOCAL_DEFINITIONS
- * @calls HandlerGet LOCAL_TYPES
- * @calls HandlerGet LOCAL_MACROS
- * @calls HandlerGet LOCAL_TEST_CLASS
- * @calls HandlerGetPartial CLASS
- * @calls HandlerGetPartial INTERFACE
+ * @calls HandlerRead CLASS
+ * @calls HandlerRead INTERFACE
+ * @calls HandlerRead outline CLASS
+ * @calls HandlerRead outline INTERFACE
  * @calls WriteResource
  * @set compact
  * @group analysis
@@ -53,7 +49,7 @@ const setName =
 
 /** The class's metadata document (ADT XML): description, package, flags. */
 const readMetadata = async (name, key) =>
-  String((await call('HandlerGet', { object_type: 'CLASS', class_name: name, part: 'metadata' }, key)).metadata ?? '');
+  String((await call('HandlerRead', { object_type: 'CLASS', object_name: name, part: 'metadata' }, key)).metadata ?? '');
 
 /**
  * The elements of a class or an interface, from its outline's index view:
@@ -66,8 +62,8 @@ const readMetadata = async (name, key) =>
  */
 async function readElements(type, name, key) {
   const index = await callJson(
-    'HandlerGetPartial',
-    { object_type: type === 'CLAS' ? 'CLASS' : 'INTERFACE', object_name: name, view: 'index' },
+    'HandlerRead',
+    { object_type: type === 'CLAS' ? 'CLASS' : 'INTERFACE', object_name: name, part: 'outline', outline_view: 'index' },
     key,
   );
   const elements = index.elements.map((element) => ({
@@ -102,15 +98,15 @@ async function readElements(type, name, key) {
 
 /** The source of one include of a class: `main` or a local include. */
 const INCLUDE_READS = {
-  main: (name, key) => callSource('HandlerGet', { object_type: 'CLASS', class_name: name }, key),
-  definitions: (name, key) => callSource('HandlerGet', { object_type: 'LOCAL_DEFINITIONS', class_name: name }, key),
-  implementations: (name, key) => callSource('HandlerGet', { object_type: 'LOCAL_TYPES', class_name: name }, key),
-  macros: (name, key) => callSource('HandlerGet', { object_type: 'LOCAL_MACROS', class_name: name }, key),
-  testclasses: (name, key) => callSource('HandlerGet', { object_type: 'LOCAL_TEST_CLASS', class_name: name }, key),
+  main: (name, key) => callSource('HandlerRead', { object_type: 'CLASS', object_name: name }, key),
+  definitions: (name, key) => callSource('HandlerRead', { object_type: 'CLASS', object_name: name, include: 'definitions' }, key),
+  implementations: (name, key) => callSource('HandlerRead', { object_type: 'CLASS', object_name: name, include: 'implementations' }, key),
+  macros: (name, key) => callSource('HandlerRead', { object_type: 'CLASS', object_name: name, include: 'macros' }, key),
+  testclasses: (name, key) => callSource('HandlerRead', { object_type: 'CLASS', object_name: name, include: 'testclasses' }, key),
 };
 
 /** An interface's source. */
-const readInterface = (name, key) => callSource('HandlerGet', { object_type: 'INTERFACE', interface_name: name }, key);
+const readInterface = (name, key) => callSource('HandlerRead', { object_type: 'INTERFACE', object_name: name }, key);
 
 // ---- calls and resources -------------------------------------------------
 

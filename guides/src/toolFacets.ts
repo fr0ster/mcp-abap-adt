@@ -140,8 +140,7 @@ function bare(name: string): string {
 export function actionsOf(name: string): string[] {
   if (GUIDE_TOOLS.has(name)) return ['guide'];
   if (name === 'HandlerSystem') return [];
-  if (name === 'HandlerRepository' || name === 'HandlerVersionHistory')
-    return ['read'];
+  if (name === 'HandlerRepository') return ['read'];
   const tool = bare(name);
   if (tool.includes('UnitTest') || tool === 'RunAbapUnit') {
     for (const [verb, action] of [

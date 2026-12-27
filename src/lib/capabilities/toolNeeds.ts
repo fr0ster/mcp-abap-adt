@@ -115,6 +115,10 @@ const OBJECT_TYPE_NEEDS: { readonly [T in CompactObjectType]: Needs } = {
   APPLICATION_LOG: FREESTYLE,
   // Read from VARID/VARIT/VARI through the data preview, as GetProgramVariant does.
   PROGRAM_VARIANT: FREESTYLE,
+  // HandlerRead's transaction code and its two history-only kinds.
+  TRANSACTION: NOTHING,
+  TRANSFORMATION: NOTHING,
+  ACCESS_CONTROL: NOTHING,
 };
 
 /**
@@ -177,6 +181,22 @@ function rowOf(table: ReadonlyMap<string, Needs>, type: unknown): Needs {
 /** A compact read or write of one object type: its collection where the map reads one. */
 function compactObject(args: ToolArgs): Needs {
   return rowOf(BY_OBJECT_TYPE, args.object_type);
+}
+
+/**
+ * `HandlerRead`: a read of the object's own collection, as the compact read
+ * needed; its outline, elements and history parts none, as the tools they
+ * came from (the outline, elements and history reads of the former compact tools).
+ */
+function handlerRead(args: ToolArgs): Needs {
+  const part = args.part;
+  return part === 'outline' ||
+    part === 'elements' ||
+    part === 'versions' ||
+    part === 'version_source' ||
+    part === 'version_diff'
+    ? NOTHING
+    : compactObject(args);
 }
 
 /** `HandlerDelete`: its route's needs. */
@@ -465,14 +485,13 @@ export const SERVED_TOOLS = [
   'HandlerDelete',
   'HandlerDeletionCheck',
   'HandlerFeed',
-  'HandlerGet',
   'HandlerGetData',
-  'HandlerGetPartial',
   'HandlerLock',
   'HandlerProfileList',
   'HandlerProfileRun',
   'HandlerProfileSchedule',
   'HandlerProfileView',
+  'HandlerRead',
   'HandlerRepository',
   'HandlerScript',
   'HandlerServiceBindingListTypes',
@@ -486,7 +505,6 @@ export const SERVED_TOOLS = [
   'HandlerUpdate',
   'HandlerUpdatePartial',
   'HandlerValidate',
-  'HandlerVersionHistory',
   'LinkAbapGitRepo',
   'ListAbapGitRepos',
   'ListATCResults',
@@ -840,14 +858,13 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   HandlerDelete: handlerDelete,
   HandlerDeletionCheck: DELETION_CHECK,
   HandlerFeed: NOTHING,
-  HandlerGet: compactObject,
   HandlerGetData: handlerGetData,
-  HandlerGetPartial: NOTHING,
   HandlerLock: NOTHING,
   HandlerProfileList: PROFILER,
   HandlerProfileRun: handlerProfileRun,
   HandlerProfileSchedule: PROFILER,
   HandlerProfileView: PROFILER,
+  HandlerRead: handlerRead,
   HandlerRepository: NOTHING,
   HandlerScript: NOTHING,
   HandlerServiceBindingListTypes: NOTHING,
@@ -861,7 +878,6 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   HandlerUpdate: compactObject,
   HandlerUpdatePartial: NOTHING,
   HandlerValidate: NOTHING,
-  HandlerVersionHistory: NOTHING,
   LinkAbapGitRepo: ABAPGIT,
   ListAbapGitRepos: ABAPGIT,
   ListATCResults: NOTHING,

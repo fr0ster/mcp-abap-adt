@@ -15,14 +15,12 @@ import {
   handleGetInactiveObjects,
   handleGetObjectsList,
   handleGetStructuresList,
-  handleGetTransaction,
   handleGetTypeInfo,
 } from '@mcp-abap-adt/lib/handlers/read';
 import type * as z from 'zod';
 
 const TARGETS = {
   inactive_objects: defineTool(D.GetInactiveObjects, handleGetInactiveObjects),
-  transaction: defineTool(D.GetTransaction, handleGetTransaction),
   adt_types: defineTool(D.GetAdtTypes, handleGetAdtTypes),
   describe: defineTool(D.DescribeByList, handleDescribeByList),
   object_list: defineTool(D.GetObjectsList, handleGetObjectsList),

@@ -15731,14 +15731,10 @@ return {
  *   "required": ["stored_in", "resources", "next"]
  * }
  * @purpose Reads a few classes by name into session resources, each structured: overview, definition, methods and local classes.
- * @calls HandlerGet CLASS
- * @calls HandlerGet INTERFACE
- * @calls HandlerGet LOCAL_DEFINITIONS
- * @calls HandlerGet LOCAL_TYPES
- * @calls HandlerGet LOCAL_MACROS
- * @calls HandlerGet LOCAL_TEST_CLASS
- * @calls HandlerGetPartial CLASS
- * @calls HandlerGetPartial INTERFACE
+ * @calls HandlerRead CLASS
+ * @calls HandlerRead INTERFACE
+ * @calls HandlerRead outline CLASS
+ * @calls HandlerRead outline INTERFACE
  * @calls WriteResource
  * @set compact
  * @group analysis
@@ -15761,7 +15757,7 @@ const setName =
 
 /** The class's metadata document (ADT XML): description, package, flags. */
 const readMetadata = async (name, key) =>
-  String((await call('HandlerGet', { object_type: 'CLASS', class_name: name, part: 'metadata' }, key)).metadata ?? '');
+  String((await call('HandlerRead', { object_type: 'CLASS', object_name: name, part: 'metadata' }, key)).metadata ?? '');
 
 /**
  * The elements of a class or an interface, from its outline's index view:
@@ -15774,8 +15770,8 @@ const readMetadata = async (name, key) =>
  */
 async function readElements(type, name, key) {
   const index = await callJson(
-    'HandlerGetPartial',
-    { object_type: type === 'CLAS' ? 'CLASS' : 'INTERFACE', object_name: name, view: 'index' },
+    'HandlerRead',
+    { object_type: type === 'CLAS' ? 'CLASS' : 'INTERFACE', object_name: name, part: 'outline', outline_view: 'index' },
     key,
   );
   const elements = index.elements.map((element) => ({
@@ -15810,15 +15806,15 @@ async function readElements(type, name, key) {
 
 /** The source of one include of a class: \`main\` or a local include. */
 const INCLUDE_READS = {
-  main: (name, key) => callSource('HandlerGet', { object_type: 'CLASS', class_name: name }, key),
-  definitions: (name, key) => callSource('HandlerGet', { object_type: 'LOCAL_DEFINITIONS', class_name: name }, key),
-  implementations: (name, key) => callSource('HandlerGet', { object_type: 'LOCAL_TYPES', class_name: name }, key),
-  macros: (name, key) => callSource('HandlerGet', { object_type: 'LOCAL_MACROS', class_name: name }, key),
-  testclasses: (name, key) => callSource('HandlerGet', { object_type: 'LOCAL_TEST_CLASS', class_name: name }, key),
+  main: (name, key) => callSource('HandlerRead', { object_type: 'CLASS', object_name: name }, key),
+  definitions: (name, key) => callSource('HandlerRead', { object_type: 'CLASS', object_name: name, include: 'definitions' }, key),
+  implementations: (name, key) => callSource('HandlerRead', { object_type: 'CLASS', object_name: name, include: 'implementations' }, key),
+  macros: (name, key) => callSource('HandlerRead', { object_type: 'CLASS', object_name: name, include: 'macros' }, key),
+  testclasses: (name, key) => callSource('HandlerRead', { object_type: 'CLASS', object_name: name, include: 'testclasses' }, key),
 };
 
 /** An interface's source. */
-const readInterface = (name, key) => callSource('HandlerGet', { object_type: 'INTERFACE', interface_name: name }, key);
+const readInterface = (name, key) => callSource('HandlerRead', { object_type: 'INTERFACE', object_name: name }, key);
 
 // ---- calls and resources -------------------------------------------------
 
@@ -16893,7 +16889,7 @@ return {
  * @purpose Extracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.
  * @calls ReadResource
  * @calls WriteResource
- * @calls [HandlerGet]
+ * @calls [HandlerRead]
  * @calls [HandlerBatch]
  * @set compact
  * @group analysis
@@ -17113,20 +17109,20 @@ function settled(tool, answer) {
   }
 }
 
-/** The object type and the name's argument of an object's text elements, by its kind. */
+/** The object type of an object's text elements, by its kind. */
 const TEXT_ELEMENTS = {
-  program: ['PROGRAM_TEXT_ELEMENTS', 'program_name'],
-  function_group: ['FUNCTION_GROUP_TEXT_ELEMENTS', 'function_group_name'],
-  class: ['CLASS_TEXT_ELEMENTS', 'class_name'],
+  program: 'PROGRAM_TEXT_ELEMENTS',
+  function_group: 'FUNCTION_GROUP_TEXT_ELEMENTS',
+  class: 'CLASS_TEXT_ELEMENTS',
 };
 /** The reads of SAP's texts and dictionary; \`together\`: one a batch takes. */
 const READS = {
   texts: (kind, name, parts) => {
-    const [object_type, argument] = TEXT_ELEMENTS[kind];
-    return { tool: 'HandlerGet', input: { object_type, [argument]: name, part: 'source', parts }, together: kind === 'class' };
+    const object_type = TEXT_ELEMENTS[kind];
+    return { tool: 'HandlerRead', input: { object_type, object_name: name, part: 'source', parts }, together: kind === 'class' };
   },
-  messages: (name) => ({ tool: 'HandlerGet', input: { object_type: 'MESSAGE_CLASS', message_class_name: name, part: 'metadata' }, together: true }),
-  fields: (name) => ({ tool: 'HandlerGet', input: { object_type: 'TABLE', table_name: name, part: 'fields' }, together: true }),
+  messages: (name) => ({ tool: 'HandlerRead', input: { object_type: 'MESSAGE_CLASS', object_name: name, part: 'metadata' }, together: true }),
+  fields: (name) => ({ tool: 'HandlerRead', input: { object_type: 'TABLE', object_name: name, part: 'fields' }, together: true }),
 };
 
 // ---- ABAP statements, read by plain code -------------------------------
@@ -19370,7 +19366,7 @@ return {
  * candidates.
  * @input {
  *   "type": "object",
- *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM, dialog module and function module, the code outside them (declarations, a class definition, a selection screen, macros) as one unit per source, the source code plug-ins hooked into it each as a unit of its own, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects. With root the walk stays inside the development to the full closure and goes exactly one step outside it: an object outside is read as its outline alone (its elements and the signatures its outline gives — what an edge to it needs), marked a boundary, and what it uses stays unfollowed. The root's logical database belongs to the root: read whole with it, its own calls followed one step, while it stays outside the development (in_development false). An object is inside the development when its package is in the package hierarchy, or when it is in one of the development's transport requests and in its namespace (an object a request merely locks stays out). Each object is read once; one that fails to read is a gap and the walk goes on. A call whose target sits in a variable stays a dynamic-call candidate, unfollowed. An INCLUDE is read with its main program. The names of one hop are resolved together (core: one DescribeByList; compact: one search per name, sent together in batches). What a development changes in standard SAP (with root, or development alone) is part of it, the standard object stays outside: in_development is false for the object, true for the modification; with transport, package or objects the scope is the objects alone, modifications unsought. A modification: each standard include or program of the development's requests is read once, and each block the Modification Assistant marked with a request that counts — in the system, and the development's, as development checks it (a development URI's blocks and checks are reused, a source read again only where development failed to read it) — is a development unit, <TYPE> <OBJECT> / modification <line>: <KIND> <request>; the rest of the object stays one step outside. In a source the corpus reads whole its lines stay in the units that hold them. A function module's own include (L<group>Unn) is read as the module: a block marked there stays in the unit of the one module of that group whose code has its lines at its line numbers; where several or zero have them, the block is a unit of its own. A source marked only by another development's requests is listed outside as foreign-modification, its code unread; a mark of a request absent from the system is dropped. A standard object with zero counted blocks — an unmarked change, a note's correction, a function module or method (their marks stay unread) — is counted in dropped_requests, one entry per request, outside the gaps. An enhancement implementation of the development's requests or package hierarchy: a source code plugin (HOOK_IMPL) is read through the objects it hooks — those read whole and those one step outside —, else by its name (GetEnhancementImpl; on compact HandlerGet ENHANCEMENT_IMPLEMENTATION), each a development unit ENHO <NAME> / enhancement <NAME>: full code, linked to the object it hooks where known (one that hooks several places is listed once for each, equal code kept once with the first, each different code a part of its own, enhancement <NAME> (2)); one the hooked object's read leaves without a source is read by its name, and one every read leaves unanswered is listed unread, a gap. A BAdI implementation (BADI_IMPL) is listed, linked to its enhancement spot, with implementation, its implementing classes, each read whole as an object of the development (its metadata names them; where SAP refused it, a gap). SAP's package list files every kind as a class enhancement, so the search names the kind of each; a class enhancement, or a kind ADT reads by other means, is listed unread, the gap enhancement_unread. In every mode the source code plug-ins hooked into the code read whole are read, whoever owns them, listed by main source (or class) for all objects in one call; those hooked into its includes stay unread — SAP parses the whole program for the list of each include —: one gap include_enhancements_unread of the object, includes how many it has; one of the development's own is read by its name all the same. Each is a unit of its own (level enhancement), apart from its host's code, with enhancement, its name; in_development, true, false, or null where the reads leave it open; and hooks, the places it stands in: { object, include, line, option, mode, replacing } — a place SAP left untold has null in the last four, one told without its position null in line; both are the gap enhancement_places_unread. A host whose list SAP refused is the gap enhancements_unread. Each object's outline and all its units of code are read in one call — an include, the outline and the place of a unit are asked once, an object's includes together —: every method implementation (a local class's too), event block, FORM, dialog module and function module, whole. Readable elements of other kinds (a class's definition and sections, a macro) stay outside the units: not_units counts them by kind. An event block that holds an INCLUDE is read across it, piece by piece. The code outside those units is kept too, so every line of a source read is in one unit: the sources of an object are its own (a program's main source, a function group's main program, a class, an interface), every include a program or a function group names — whoever owns it, a logical database's and a standard one among them —, and the four local includes of a class; what the methods, events, FORMs, modules and functions leave of a source is one unit of level declarations, its segments the lines in that source (the REPORT statement, global declarations, a selection screen, macros, code before the first event, a class definition with its sections, an interface's whole text); the include …TOP comes first, the others after the units. An include several programs share is read once; a function module's include (L<group>Unn) is the module's own unit, read once (module_includes). A program's logical database comes from its metadata. Where a read fails — one of its units too — or the outline names a part SAP refused, that is a gap of the object and the rest is kept, its outline and declarations above all; an object whose outline fails is a gap, and the other objects are read. What one request can carry goes to SAP together (a read envelope; on compact a batch), divided evenly over the run's parallel calls: the modified sources and, with more objects than parallel calls, their sources and metadata; on compact also the requests and the searches. With fewer objects each is read on a parallel call of its own, its sources in one request; an object of many sources — at least twice as many as the run has parallel calls — is read after the others, its sources divided over as many parallel calls as get that many reads each, the sources of all such objects together, and it writes the code of its units over the parallel calls too. A request SAP refuses whole is read one by one; a read SAP refused by itself is asked once. The enhancements of all the hooked objects are one call; on compact their places are one read for each host that has some.",
+ *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM, dialog module and function module, the code outside them (declarations, a class definition, a selection screen, macros) as one unit per source, the source code plug-ins hooked into it each as a unit of its own, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects. With root the walk stays inside the development to the full closure and goes exactly one step outside it: an object outside is read as its outline alone (its elements and the signatures its outline gives — what an edge to it needs), marked a boundary, and what it uses stays unfollowed. The root's logical database belongs to the root: read whole with it, its own calls followed one step, while it stays outside the development (in_development false). An object is inside the development when its package is in the package hierarchy, or when it is in one of the development's transport requests and in its namespace (an object a request merely locks stays out). Each object is read once; one that fails to read is a gap and the walk goes on. A call whose target sits in a variable stays a dynamic-call candidate, unfollowed. An INCLUDE is read with its main program. The names of one hop are resolved together (core: one DescribeByList; compact: one search per name, sent together in batches). What a development changes in standard SAP (with root, or development alone) is part of it, the standard object stays outside: in_development is false for the object, true for the modification; with transport, package or objects the scope is the objects alone, modifications unsought. A modification: each standard include or program of the development's requests is read once, and each block the Modification Assistant marked with a request that counts — in the system, and the development's, as development checks it (a development URI's blocks and checks are reused, a source read again only where development failed to read it) — is a development unit, <TYPE> <OBJECT> / modification <line>: <KIND> <request>; the rest of the object stays one step outside. In a source the corpus reads whole its lines stay in the units that hold them. A function module's own include (L<group>Unn) is read as the module: a block marked there stays in the unit of the one module of that group whose code has its lines at its line numbers; where several or zero have them, the block is a unit of its own. A source marked only by another development's requests is listed outside as foreign-modification, its code unread; a mark of a request absent from the system is dropped. A standard object with zero counted blocks — an unmarked change, a note's correction, a function module or method (their marks stay unread) — is counted in dropped_requests, one entry per request, outside the gaps. An enhancement implementation of the development's requests or package hierarchy: a source code plugin (HOOK_IMPL) is read through the objects it hooks — those read whole and those one step outside —, else by its name (GetEnhancementImpl; on compact HandlerRead ENHANCEMENT_IMPLEMENTATION), each a development unit ENHO <NAME> / enhancement <NAME>: full code, linked to the object it hooks where known (one that hooks several places is listed once for each, equal code kept once with the first, each different code a part of its own, enhancement <NAME> (2)); one the hooked object's read leaves without a source is read by its name, and one every read leaves unanswered is listed unread, a gap. A BAdI implementation (BADI_IMPL) is listed, linked to its enhancement spot, with implementation, its implementing classes, each read whole as an object of the development (its metadata names them; where SAP refused it, a gap). SAP's package list files every kind as a class enhancement, so the search names the kind of each; a class enhancement, or a kind ADT reads by other means, is listed unread, the gap enhancement_unread. In every mode the source code plug-ins hooked into the code read whole are read, whoever owns them, listed by main source (or class) for all objects in one call; those hooked into its includes stay unread — SAP parses the whole program for the list of each include —: one gap include_enhancements_unread of the object, includes how many it has; one of the development's own is read by its name all the same. Each is a unit of its own (level enhancement), apart from its host's code, with enhancement, its name; in_development, true, false, or null where the reads leave it open; and hooks, the places it stands in: { object, include, line, option, mode, replacing } — a place SAP left untold has null in the last four, one told without its position null in line; both are the gap enhancement_places_unread. A host whose list SAP refused is the gap enhancements_unread. Each object's outline and all its units of code are read in one call — an include, the outline and the place of a unit are asked once, an object's includes together —: every method implementation (a local class's too), event block, FORM, dialog module and function module, whole. Readable elements of other kinds (a class's definition and sections, a macro) stay outside the units: not_units counts them by kind. An event block that holds an INCLUDE is read across it, piece by piece. The code outside those units is kept too, so every line of a source read is in one unit: the sources of an object are its own (a program's main source, a function group's main program, a class, an interface), every include a program or a function group names — whoever owns it, a logical database's and a standard one among them —, and the four local includes of a class; what the methods, events, FORMs, modules and functions leave of a source is one unit of level declarations, its segments the lines in that source (the REPORT statement, global declarations, a selection screen, macros, code before the first event, a class definition with its sections, an interface's whole text); the include …TOP comes first, the others after the units. An include several programs share is read once; a function module's include (L<group>Unn) is the module's own unit, read once (module_includes). A program's logical database comes from its metadata. Where a read fails — one of its units too — or the outline names a part SAP refused, that is a gap of the object and the rest is kept, its outline and declarations above all; an object whose outline fails is a gap, and the other objects are read. What one request can carry goes to SAP together (a read envelope; on compact a batch), divided evenly over the run's parallel calls: the modified sources and, with more objects than parallel calls, their sources and metadata; on compact also the requests and the searches. With fewer objects each is read on a parallel call of its own, its sources in one request; an object of many sources — at least twice as many as the run has parallel calls — is read after the others, its sources divided over as many parallel calls as get that many reads each, the sources of all such objects together, and it writes the code of its units over the parallel calls too. A request SAP refuses whole is read one by one; a read SAP refused by itself is asked once. The enhancements of all the hooked objects are one call; on compact their places are one read for each host that has some.",
  *   "properties": {
  *     "package": {"type": "string", "description": "With package: the package whose objects are read (the mode: give package, objects, transport, root or development)."},
  *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F); one given twice is one."},
@@ -19406,21 +19402,17 @@ return {
  *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "unread", "stored_in", "resources", "next"]
  * }
  * @purpose Reads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.
- * @calls HandlerGet PACKAGE
- * @calls HandlerGet PROGRAM
- * @calls HandlerGet INCLUDE
- * @calls HandlerGet INTERFACE
- * @calls HandlerGet LOCAL_DEFINITIONS
- * @calls HandlerGet LOCAL_TYPES
- * @calls HandlerGet LOCAL_MACROS
- * @calls HandlerGet LOCAL_TEST_CLASS
- * @calls HandlerGet TRANSPORT
- * @calls HandlerGet CLASS
- * @calls HandlerGet FUNCTION_GROUP
- * @calls HandlerGet ENHANCEMENT_IMPLEMENTATION
- * @calls HandlerGetPartial
+ * @calls HandlerRead PACKAGE
+ * @calls HandlerRead PROGRAM
+ * @calls HandlerRead INCLUDE
+ * @calls HandlerRead INTERFACE
+ * @calls HandlerRead CLASS
+ * @calls HandlerRead TRANSPORT
+ * @calls HandlerRead FUNCTION_GROUP
+ * @calls HandlerRead ENHANCEMENT_IMPLEMENTATION
+ * @calls HandlerRead outline
  * @calls HandlerSystem search_object
- * @calls HandlerVersionHistory list
+ * @calls HandlerRead versions
  * @calls ReadResource
  * @calls WriteResource
  * @calls [HandlerBatch]
@@ -19463,7 +19455,7 @@ function topOfGroup(group) {
   const cut = group.lastIndexOf('/') + 1;
   return \`\${group.slice(0, cut)}L\${group.slice(cut)}TOP\`;
 }
-/** Each type read, as HandlerGetPartial's object_type names it. */
+/** Each type read, as HandlerRead's object_type names it. */
 const PARTIAL_TYPES = {
   'CLAS/OC': 'CLASS',
   'INTF/OI': 'INTERFACE',
@@ -20139,8 +20131,8 @@ if (args.root !== undefined) {
   const transport = String(args.transport).toUpperCase();
   corpus = args.name ?? \`TRANSPORT \${transport}\`;
   const read = await call(
-    'HandlerGet',
-    { object_type: 'TRANSPORT', transport_number: transport, detail: 'medium' },
+    'HandlerRead',
+    { object_type: 'TRANSPORT', object_name: transport, detail: 'medium' },
     0,
   );
   scopeGaps.push(...incompleteOf(read, transport));
@@ -20177,11 +20169,11 @@ if (args.root !== undefined) {
   const pkg = String(args.package).toUpperCase();
   corpus = args.name ?? \`DEVC \${pkg}\`;
   const contents = await call(
-    'HandlerGet',
+    'HandlerRead',
     {
       object_type: 'PACKAGE',
+      object_name: pkg,
       part: 'contents',
-      package_name: pkg,
       include_subpackages: args.subpackages === true,
       detail: 'full',
     },
@@ -20413,26 +20405,27 @@ function outlineGaps(object, outline) {
  */
 const outlineOf = (object, key, units = false) =>
   call(
-    'HandlerGetPartial',
+    'HandlerRead',
     {
       object_type: PARTIAL_TYPES[object.type],
       object_name: object.name,
-      view: 'parts',
+      part: 'outline',
+      outline_view: 'parts',
       ...(units ? { source_of: unitTypesOf(object) } : {}),
     },
     key,
   );
 
 /** The reads of the include \`name\`, of the main source of the program \`name\`, and of its metadata. */
-const includeRead = (name) => ({ tool: 'HandlerGet', input: { object_type: 'INCLUDE', include_name: name } });
-const mainRead = (name) => ({ tool: 'HandlerGet', input: { object_type: 'PROGRAM', program_name: name } });
-const metadataRead = (name) => ({ tool: 'HandlerGet', input: { object_type: 'PROGRAM', program_name: name, part: 'metadata' } });
+const includeRead = (name) => ({ tool: 'HandlerRead', input: { object_type: 'INCLUDE', object_name: name } });
+const mainRead = (name) => ({ tool: 'HandlerRead', input: { object_type: 'PROGRAM', object_name: name } });
+const metadataRead = (name) => ({ tool: 'HandlerRead', input: { object_type: 'PROGRAM', object_name: name, part: 'metadata' } });
 /** The read of an object's own source, by its type. */
 const SOURCE_READS = {
   'PROG/P': mainRead,
-  'FUGR/F': (name) => ({ tool: 'HandlerGet', input: { object_type: 'FUNCTION_GROUP', function_group_name: name } }),
-  'CLAS/OC': (name) => ({ tool: 'HandlerGet', input: { object_type: 'CLASS', class_name: name } }),
-  'INTF/OI': (name) => ({ tool: 'HandlerGet', input: { object_type: 'INTERFACE', interface_name: name } }),
+  'FUGR/F': (name) => ({ tool: 'HandlerRead', input: { object_type: 'FUNCTION_GROUP', object_name: name } }),
+  'CLAS/OC': (name) => ({ tool: 'HandlerRead', input: { object_type: 'CLASS', object_name: name } }),
+  'INTF/OI': (name) => ({ tool: 'HandlerRead', input: { object_type: 'INTERFACE', object_name: name } }),
 };
 /** The address of an object's own source, by its type, where its outline names nothing there. */
 const SOURCE_ADDRESSES = { 'PROG/P': 'programs/programs', 'FUGR/F': 'functions/groups', 'CLAS/OC': 'oo/classes', 'INTF/OI': 'oo/interfaces' };
@@ -20441,10 +20434,10 @@ const addressAt = (path, name) => \`/sap/bc/adt/\${path}/\${encodeURIComponent(n
 
 /** The read of each local include of a class, by its kind. */
 const LOCAL_READS = {
-  definitions: (name) => ({ tool: 'HandlerGet', input: { object_type: 'LOCAL_DEFINITIONS', class_name: name } }),
-  implementations: (name) => ({ tool: 'HandlerGet', input: { object_type: 'LOCAL_TYPES', class_name: name } }),
-  macros: (name) => ({ tool: 'HandlerGet', input: { object_type: 'LOCAL_MACROS', class_name: name } }),
-  testclasses: (name) => ({ tool: 'HandlerGet', input: { object_type: 'LOCAL_TEST_CLASS', class_name: name } }),
+  definitions: (name) => ({ tool: 'HandlerRead', input: { object_type: 'CLASS', object_name: name, include: 'definitions' } }),
+  implementations: (name) => ({ tool: 'HandlerRead', input: { object_type: 'CLASS', object_name: name, include: 'implementations' } }),
+  macros: (name) => ({ tool: 'HandlerRead', input: { object_type: 'CLASS', object_name: name, include: 'macros' } }),
+  testclasses: (name) => ({ tool: 'HandlerRead', input: { object_type: 'CLASS', object_name: name, include: 'testclasses' } }),
 };
 
 /**
@@ -21208,8 +21201,8 @@ async function packageOf(name, key) {
   let facts;
   try {
     const read = await call(
-    'HandlerGet',
-      { object_type: 'PACKAGE', package_name: name, part: 'metadata', detail: 'medium' },
+    'HandlerRead',
+      { object_type: 'PACKAGE', object_name: name, part: 'metadata', detail: 'medium' },
       key,
     );
     const metadata = read.metadata ?? read;
@@ -21301,11 +21294,11 @@ async function transportsObjects(numbers) {
   const answers = (
     await readMany(
       numbers.map((number) => ({
-        tool: 'HandlerGet',
-        input: { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
+        tool: 'HandlerRead',
+        input: { object_type: 'TRANSPORT', object_name: number, detail: 'medium' },
       })),
     )
-  ).map((answer) => settled('HandlerGet', answer));
+  ).map((answer) => settled('HandlerRead', answer));
   const transports = answers.map(({ read, failed }, at) => {
     const number = numbers[at];
     if (read === undefined) {
@@ -21408,13 +21401,13 @@ const developmentEntry = (development) => ({
   requested: [...development.requested].sort(),
 });
 
-/** The requests in the root's version history (HandlerVersionHistory list): none for a type without one. */
+/** The requests in the root's version history (HandlerRead part versions): none for a type without one. */
 async function transportsOf(root) {
-  const kinds = { 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
+  const kinds = { 'CLAS/OC': 'CLASS', 'INTF/OI': 'INTERFACE', 'PROG/P': 'PROGRAM' };
   const kind = kinds[root.type];
   if (kind === undefined) return [];
   try {
-    const read = await call('HandlerVersionHistory', { action: 'list', object_type: kind, object_name: root.name, detail: 'medium' }, 0);
+    const read = await call('HandlerRead', { object_type: kind, object_name: root.name, part: 'versions', detail: 'medium' }, 0);
     return [
       ...new Set(
         (read.versions ?? [])
@@ -21458,11 +21451,11 @@ async function requestsRead(numbers) {
   const answers = (
     await readMany(
       numbers.map((number) => ({
-        tool: 'HandlerGet',
-        input: { object_type: 'TRANSPORT', transport_number: number, part: 'metadata', detail: 'terse' },
+        tool: 'HandlerRead',
+        input: { object_type: 'TRANSPORT', object_name: number, part: 'metadata', detail: 'terse' },
       })),
     )
-  ).map((answer) => settled('HandlerGet', answer));
+  ).map((answer) => settled('HandlerRead', answer));
   const found = new Map();
   const unread = new Map();
   answers.forEach(({ read, failed }, at) => {
@@ -21563,8 +21556,8 @@ async function enhancementFacts(names, types) {
     settled(
       'HandlerGet',
       await mcp.call(
-        'HandlerGet',
-        { object_type: 'ENHANCEMENT_IMPLEMENTATION', enhancement_name: name, part: 'metadata' },
+        'HandlerRead',
+        { object_type: 'ENHANCEMENT_IMPLEMENTATION', object_name: name, part: 'metadata' },
         { session: key },
       ),
     ),
@@ -22074,7 +22067,7 @@ async function developmentEnhancements() {
       const before = modificationGaps.length;
       try {
         const contents = await call(
-        'HandlerGet',
+        'HandlerRead',
         { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'full' },
           0,
         );
@@ -22180,7 +22173,7 @@ async function listEnhancements(readNames, known, { types, packages, facts: give
   return [...entries, ...read.filter((each) => each.gap === undefined)];
 }
 
-/** The type of each host of source code plug-ins, as HandlerGet part enhancements takes it. */
+/** The type of each host of source code plug-ins, as HandlerRead part enhancements takes it. */
 const HOST_TYPES = { 'PROG/P': 'PROGRAM', 'CLAS/OC': 'CLASS', 'FUGR/F': 'FUNCTION_GROUP' };
 
 /**
@@ -22239,7 +22232,7 @@ const pluginsKept = new Map();
 
 /**
  * The source code plug-ins of \`hosts\` (\`hostsOf\`), listed in one call
- * (HandlerGet part enhancements): every one of a host read whole, for it is part of what
+ * (HandlerRead part enhancements): every one of a host read whole, for it is part of what
  * runs there, whoever owns it; of an object one step outside, those the
  * development holds (its requests', or its package hierarchy's — their
  * packages in one batch). Each is a unit of its own, its source the list's
@@ -22251,13 +22244,13 @@ async function readEnhancements(hosts, held, known = []) {
   if (hosts.length === 0) return [];
   // One entry per host, in the order asked, one SAP refused with its error.
   const answer = await mcp.call(
-    'HandlerGet',
+    'HandlerRead',
     { part: 'enhancements', objects: hosts.map(({ type, name }) => ({ object_type: HOST_TYPES[type], object_name: name })), detail: 'medium' },
     { session: 0 },
   );
   const entries = answer.isError ? undefined : JSON.parse(textOf(answer));
   const listed = hosts.map((host, at) => {
-    const entry = entries?.[at] ?? { error: \`HandlerGet: \${answer.isError ? textOf(answer) : 'no answer'}\` };
+    const entry = entries?.[at] ?? { error: \`HandlerRead: \${answer.isError ? textOf(answer) : 'no answer'}\` };
     return { host, enhancements: entry.enhancements ?? [], error: entry.error };
   });
   for (const { host, error } of listed) {
@@ -22366,9 +22359,9 @@ async function enhancementAlso(name, changes, first, key) {
   return { ...first, changes, object: { ...first.object, uri, description, units: 0 }, units: [], candidates: [] };
 }
 
-/** A source code plugin's code, read by its name alone (HandlerGet ENHANCEMENT_IMPLEMENTATION). */
+/** A source code plugin's code, read by its name alone (HandlerRead ENHANCEMENT_IMPLEMENTATION). */
 async function readHook(name, key) {
-  const read = await call('HandlerGet', { object_type: 'ENHANCEMENT_IMPLEMENTATION', enhancement_name: name }, key);
+  const read = await call('HandlerRead', { object_type: 'ENHANCEMENT_IMPLEMENTATION', object_name: name }, key);
   return typeof read.source_code === 'string' ? read.source_code : undefined;
 }
 
@@ -23739,13 +23732,13 @@ return {
  *   "required": ["development_uri", "members", "boundary", "markers", "dropped_requests", "gaps", "stored_in", "resources", "next"]
  * }
  * @purpose Computes a development from a root or packages: its packages, namespace, transports and members, modifications included.
- * @calls HandlerGet PACKAGE
- * @calls HandlerGet PROGRAM
- * @calls HandlerGet INCLUDE
- * @calls HandlerGet TRANSPORT
- * @calls HandlerGet ENHANCEMENT_IMPLEMENTATION
+ * @calls HandlerRead PACKAGE
+ * @calls HandlerRead PROGRAM
+ * @calls HandlerRead INCLUDE
+ * @calls HandlerRead TRANSPORT
+ * @calls HandlerRead ENHANCEMENT_IMPLEMENTATION
  * @calls HandlerSystem search_object
- * @calls HandlerVersionHistory list
+ * @calls HandlerRead versions
  * @calls WriteResource
  * @calls [HandlerBatch]
  * @stores development
@@ -24014,8 +24007,8 @@ async function packageOf(name, key) {
   let facts;
   try {
     const read = await call(
-    'HandlerGet',
-      { object_type: 'PACKAGE', package_name: name, part: 'metadata', detail: 'medium' },
+    'HandlerRead',
+      { object_type: 'PACKAGE', object_name: name, part: 'metadata', detail: 'medium' },
       key,
     );
     const metadata = read.metadata ?? read;
@@ -24117,11 +24110,11 @@ async function transportsObjects(numbers) {
   const answers = (
     await readMany(
       numbers.map((number) => ({
-        tool: 'HandlerGet',
-        input: { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
+        tool: 'HandlerRead',
+        input: { object_type: 'TRANSPORT', object_name: number, detail: 'medium' },
       })),
     )
-  ).map((answer) => settled('HandlerGet', answer));
+  ).map((answer) => settled('HandlerRead', answer));
   const transports = answers.map(({ read, failed }, at) => {
     const number = numbers[at];
     if (read === undefined) {
@@ -24224,13 +24217,13 @@ const developmentEntry = (development) => ({
   requested: [...development.requested].sort(),
 });
 
-/** The requests in the root's version history (HandlerVersionHistory list): none for a type without one. */
+/** The requests in the root's version history (HandlerRead part versions): none for a type without one. */
 async function transportsOf(root) {
-  const kinds = { 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
+  const kinds = { 'CLAS/OC': 'CLASS', 'INTF/OI': 'INTERFACE', 'PROG/P': 'PROGRAM' };
   const kind = kinds[root.type];
   if (kind === undefined) return [];
   try {
-    const read = await call('HandlerVersionHistory', { action: 'list', object_type: kind, object_name: root.name, detail: 'medium' }, 0);
+    const read = await call('HandlerRead', { object_type: kind, object_name: root.name, part: 'versions', detail: 'medium' }, 0);
     return [
       ...new Set(
         (read.versions ?? [])
@@ -24274,11 +24267,11 @@ async function requestsRead(numbers) {
   const answers = (
     await readMany(
       numbers.map((number) => ({
-        tool: 'HandlerGet',
-        input: { object_type: 'TRANSPORT', transport_number: number, part: 'metadata', detail: 'terse' },
+        tool: 'HandlerRead',
+        input: { object_type: 'TRANSPORT', object_name: number, part: 'metadata', detail: 'terse' },
       })),
     )
-  ).map((answer) => settled('HandlerGet', answer));
+  ).map((answer) => settled('HandlerRead', answer));
   const found = new Map();
   const unread = new Map();
   answers.forEach(({ read, failed }, at) => {
@@ -24378,8 +24371,8 @@ async function enhancementFacts(names, types) {
     settled(
       'HandlerGet',
       await mcp.call(
-        'HandlerGet',
-        { object_type: 'ENHANCEMENT_IMPLEMENTATION', enhancement_name: name, part: 'metadata' },
+        'HandlerRead',
+        { object_type: 'ENHANCEMENT_IMPLEMENTATION', object_name: name, part: 'metadata' },
         { session: key },
       ),
     ),
@@ -24529,11 +24522,11 @@ async function modifiedSources() {
   }
   const reads = wanted.map((object) =>
     ({
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       input:
         object.type === 'PROG/I'
-          ? { object_type: 'INCLUDE', include_name: object.name }
-          : { object_type: 'PROGRAM', program_name: object.name },
+          ? { object_type: 'INCLUDE', object_name: object.name }
+          : { object_type: 'PROGRAM', object_name: object.name },
     }),
   );
   const answers = await readMany(reads);
@@ -24669,7 +24662,7 @@ function addMember(type, name, pkg, request) {
 // The package hierarchy's objects, in one read of its packages' contents.
 if (development.packages.size > 0) {
   const contents = await call(
-        'HandlerGet',
+        'HandlerRead',
         { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'full' },
     0,
   );
@@ -26449,10 +26442,10 @@ return await answer({
  * @calls HandlerSystem where_used
  * @calls [HandlerBatch]
  * @calls HandlerSystem search_object
- * @calls HandlerVersionHistory list
- * @calls HandlerGet PACKAGE
- * @calls [HandlerGet]
- * @calls HandlerGet TRANSPORT
+ * @calls HandlerRead versions
+ * @calls HandlerRead PACKAGE
+ * @calls [HandlerRead]
+ * @calls HandlerRead TRANSPORT
  * @calls WriteResource
  * @set compact
  * @group analysis
@@ -26774,8 +26767,8 @@ async function packageOf(name, key) {
   let facts;
   try {
     const read = await call(
-    'HandlerGet',
-      { object_type: 'PACKAGE', package_name: name, part: 'metadata', detail: 'medium' },
+    'HandlerRead',
+      { object_type: 'PACKAGE', object_name: name, part: 'metadata', detail: 'medium' },
       key,
     );
     const metadata = read.metadata ?? read;
@@ -26876,11 +26869,11 @@ async function transportsObjects(numbers) {
   const answers = (
     await readMany(
       numbers.map((number) => ({
-        tool: 'HandlerGet',
-        input: { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
+        tool: 'HandlerRead',
+        input: { object_type: 'TRANSPORT', object_name: number, detail: 'medium' },
       })),
     )
-  ).map((answer) => settled('HandlerGet', answer));
+  ).map((answer) => settled('HandlerRead', answer));
   const transports = answers.map(({ read, failed }, at) => {
     const number = numbers[at];
     if (read === undefined) {
@@ -26983,13 +26976,13 @@ const developmentEntry = (development) => ({
   requested: [...development.requested].sort(),
 });
 
-/** The requests in the root's version history (HandlerVersionHistory list): none for a type without one. */
+/** The requests in the root's version history (HandlerRead part versions): none for a type without one. */
 async function transportsOf(root) {
-  const kinds = { 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
+  const kinds = { 'CLAS/OC': 'CLASS', 'INTF/OI': 'INTERFACE', 'PROG/P': 'PROGRAM' };
   const kind = kinds[root.type];
   if (kind === undefined) return [];
   try {
-    const read = await call('HandlerVersionHistory', { action: 'list', object_type: kind, object_name: root.name, detail: 'medium' }, 0);
+    const read = await call('HandlerRead', { object_type: kind, object_name: root.name, part: 'versions', detail: 'medium' }, 0);
     return [
       ...new Set(
         (read.versions ?? [])
@@ -27405,7 +27398,7 @@ function readOf(address) {
     source: \`\${object_type} \${JSON.stringify(input)}\`,
     include: name,
     address: main,
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     input: { object_type, part: 'source', ...input },
     together: true,
     cds: false,
@@ -27414,38 +27407,38 @@ function readOf(address) {
   switch (\`\${area} \${kind}\`) {
     case 'OO CLASSES': {
       if (part !== 'INCLUDES' || inner === 'MAIN') {
-        return read('CLASS', { class_name: name }, { address: \`\${address.split('/').slice(0, 7).join('/')}/source/main\` });
+        return read('CLASS', { object_name: name }, { address: \`\${address.split('/').slice(0, 7).join('/')}/source/main\` });
       }
       const type = {
-        DEFINITIONS: 'LOCAL_DEFINITIONS',
-        IMPLEMENTATIONS: 'LOCAL_TYPES',
-        MACROS: 'LOCAL_MACROS',
-        TESTCLASSES: 'LOCAL_TEST_CLASS',
+        DEFINITIONS: 'definitions',
+        IMPLEMENTATIONS: 'implementations',
+        MACROS: 'macros',
+        TESTCLASSES: 'testclasses',
       }[inner];
-      return type === undefined ? undefined : read(type, { class_name: name }, { include: \`\${name} (\${inner.toLowerCase()})\`, address });
+      return type === undefined ? undefined : read('CLASS', { object_name: name, include: type }, { include: \`\${name} (\${inner.toLowerCase()})\`, address });
     }
     case 'OO INTERFACES':
-      return read('INTERFACE', { interface_name: name });
+      return read('INTERFACE', { object_name: name });
     case 'PROGRAMS PROGRAMS':
-      return read('PROGRAM', { program_name: name });
+      return read('PROGRAM', { object_name: name });
     case 'PROGRAMS INCLUDES':
-      return read('INCLUDE', { include_name: name });
+      return read('INCLUDE', { object_name: name });
     case 'FUNCTIONS GROUPS':
-      if (part === 'INCLUDES') return read('INCLUDE', { include_name: inner }, { include: inner });
+      if (part === 'INCLUDES') return read('INCLUDE', { object_name: inner }, { include: inner });
       if (part === 'FMODULES') {
-        return read('FUNCTION_MODULE', { function_group_name: name, function_module_name: inner }, { include: inner, together: false });
+        return read('FUNCTION_MODULE', { object_name: inner, parent_name: name }, { include: inner, together: false });
       }
-      return read('FUNCTION_GROUP', { function_group_name: name }, { include: mainProgramOf(name) });
+      return read('FUNCTION_GROUP', { object_name: name }, { include: mainProgramOf(name) });
     case 'BO BEHAVIORDEFINITIONS':
-      return read('BEHAVIOR_DEFINITION', { behavior_definition_name: name }, { cds: true });
+      return read('BEHAVIOR_DEFINITION', { object_name: name }, { cds: true });
     case 'DDIC TYPEGROUPS':
-      return read('TYPE_GROUP', { type_group_name: name });
+      return read('TYPE_GROUP', { object_name: name });
     case 'DDIC DDL':
-      return read('DDL', { ddl_name: part }, { include: part, cds: true });
+      return read('DDL', { object_name: part }, { include: part, cds: true });
     case 'DDIC DDLX':
-      return read('METADATA_EXTENSION', { metadata_extension_name: part }, { include: part, cds: true });
+      return read('METADATA_EXTENSION', { object_name: part }, { include: part, cds: true });
     case 'DDIC SRVD':
-      return read('SERVICE_DEFINITION', { service_definition_name: part }, { include: part, cds: true });
+      return read('SERVICE_DEFINITION', { object_name: part }, { include: part, cds: true });
     default:
       return undefined;
   }
@@ -28403,7 +28396,7 @@ return {
  * Does not look for where the form is used.
  * @input {
  *   "type": "object",
- *   "description": "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with HandlerGet, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
+ *   "description": "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with HandlerRead, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
  *   "properties": {
  *     "form": {"type": "string", "description": "The form's name."},
  *     "language": {"type": "string", "description": "A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition."}
@@ -28420,10 +28413,10 @@ return {
  *   "required": ["summary", "data"]
  * }
  * @purpose Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.
- * @calls HandlerGet FORM
- * @calls HandlerGet STYLE
- * @calls HandlerGet STANDARD_TEXT
- * @calls HandlerGet LONG_TEXT
+ * @calls HandlerRead FORM
+ * @calls HandlerRead STYLE
+ * @calls HandlerRead STANDARD_TEXT
+ * @calls HandlerRead LONG_TEXT
  * @calls [HandlerGetData]
  * @needs datapreview/freestyle
  * @tables TADIR
@@ -28437,12 +28430,12 @@ return {
 /** The tools this script calls, by what it does with them: the one place core and compact differ. */
 const TOOLS = {
   /** The form's definition and texts, every language. */
-  form: (name) => ['HandlerGet', { object_type: 'FORM', text_name: name }],
+  form: (name) => ['HandlerRead', { object_type: 'FORM', object_name: name }],
   /** A text an INCLUDE names, every language. */
   text: (object, name, id) => {
-    if (object === 'TEXT') return ['HandlerGet', { object_type: 'STANDARD_TEXT', text_name: name, text_id: id }];
-    if (object === 'FORM' || object === 'STYLE') return ['HandlerGet', { object_type: object, text_name: name, text_id: id }];
-    return ['HandlerGet', { object_type: 'LONG_TEXT', text_object: object, text_name: name, text_id: id }];
+    if (object === 'TEXT') return ['HandlerRead', { object_type: 'STANDARD_TEXT', object_name: name, text_id: id }];
+    if (object === 'FORM' || object === 'STYLE') return ['HandlerRead', { object_type: object, object_name: name, text_id: id }];
+    return ['HandlerRead', { object_type: 'LONG_TEXT', object_name: name, text_object: object, text_id: id }];
   },
   sql: (statement) => ['HandlerGetData', { sql_query: statement, max_rows: 10, detail: 'medium' }],
 };
@@ -41648,17 +41641,17 @@ return stored({ documents, route: 'helper-class', ...helper });
  * @calls [HandlerProfileRun]
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
- * @calls HandlerGet ENHANCEMENT_IMPLEMENTATION
+ * @calls HandlerRead ENHANCEMENT_IMPLEMENTATION
  * @calls HandlerSystem search_object
- * @calls HandlerGet ENHANCEMENT_SPOT
+ * @calls HandlerRead ENHANCEMENT_SPOT
  * @calls HandlerSystem where_used
- * @calls HandlerGet FUNCTION_MODULE
- * @calls HandlerGet INCLUDE
+ * @calls HandlerRead FUNCTION_MODULE
+ * @calls HandlerRead INCLUDE
  * @calls ReadResource
  * @calls WriteResource
  * @route sql: tool HandlerGetData
  * @route helper-class: temporary-class
- * @route adt: tool HandlerGet, tool HandlerSystem
+ * @route adt: tool HandlerRead, tool HandlerSystem
  * @kind onprem
  * @tables BADI_IMPL, BADI_MAIN, BADI_SPOT, CROSS, D010INC, ENHHEADER, ENHOBJ, MODACT, MODATTR, MODSAP, SXC_ATTR, SXC_CLASS, SXC_EXIT, SXS_ATTR, SXS_INTER
  * @set compact
@@ -41994,12 +41987,12 @@ function deletion(failure) {
 
 /** Each ADT read the script makes: the tool and its input. */
 const TOOL = {
-  metadata: (name) => ['HandlerGet', { object_type: 'ENHANCEMENT_IMPLEMENTATION', enhancement_name: name, part: 'metadata' }],
+  metadata: (name) => ['HandlerRead', { object_type: 'ENHANCEMENT_IMPLEMENTATION', object_name: name, part: 'metadata' }],
   definition: (name) => ['HandlerSystem', { action: 'search_object', object_name: name, object_type: 'ENHS/XB', detail: 'full' }],
-  spot: (name) => ['HandlerGet', { object_type: 'ENHANCEMENT_SPOT', enhancement_spot: name }],
+  spot: (name) => ['HandlerRead', { object_type: 'ENHANCEMENT_SPOT', object_name: name }],
   whereUsed: (type, name) => ['HandlerSystem', { action: 'where_used', objects: [{ object_type: type, object_name: name }], detail: 'full' }],
-  functionModule: (name) => ['HandlerGet', { object_type: 'FUNCTION_MODULE', function_module_name: name }],
-  include: (name) => ['HandlerGet', { object_type: 'INCLUDE', include_name: name }],
+  functionModule: (name) => ['HandlerRead', { object_type: 'FUNCTION_MODULE', object_name: name }],
+  include: (name) => ['HandlerRead', { object_type: 'INCLUDE', object_name: name }],
 };
 
 /** Runs \`work(item, key)\` over \`items\` on the keys 0..parallel-1; the results in the items' order. */
@@ -42578,7 +42571,7 @@ return stored({
  * not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of HandlerGet (part fields). Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by HandlerGet (part fields), read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
+ *   "description": "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of HandlerRead (part fields). Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by HandlerRead (part fields), read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The tables, structures or database views."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."}
@@ -42595,7 +42588,7 @@ return stored({
  *   "required": ["summary", "data"]
  * }
  * @purpose Reads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.
- * @calls HandlerGet
+ * @calls HandlerRead
  * @calls [HandlerGetData]
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
@@ -42604,9 +42597,9 @@ return stored({
  * @calls [HandlerProfileRun]
  * @calls [HandlerDelete]
  * @rfc [DDIF_FIELDINFO_GET]
- * @route sql: tool HandlerGet, tool HandlerGetData; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values
- * @route rfc: tool HandlerGet, rfc DDIF_FIELDINFO_GET; when the offsets, and what the SQL read leaves open
- * @route temporary-class: tool HandlerGet, temporary-class; when the offsets, and what the routes before it leave open
+ * @route sql: tool HandlerRead, tool HandlerGetData; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values
+ * @route rfc: tool HandlerRead, rfc DDIF_FIELDINFO_GET; when the offsets, and what the SQL read leaves open
+ * @route temporary-class: tool HandlerRead, temporary-class; when the offsets, and what the routes before it leave open
  * @tables DD03L, DD03T, DD04L, DD04T, DD07L, DD07T
  * @kind onprem
  * @set compact
@@ -42617,7 +42610,7 @@ return stored({
 
 /** The tools this script calls, by what it does with them: the one place core and compact differ. */
 const TOOLS = {
-  fields: (name) => ['HandlerGet', { object_type: 'TABLE', table_name: name, part: 'fields' }],
+  fields: (name) => ['HandlerRead', { object_type: 'TABLE', object_name: name, part: 'fields' }],
   sql: (statement, rows) => ['HandlerGetData', { sql_query: statement, max_rows: rows, detail: 'medium' }],
   create: (className, pkg, description) => ['HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, final: true }],
   /** Writes the class's source under a lock it takes and releases (HandlerUpdate takes a lock handle). */

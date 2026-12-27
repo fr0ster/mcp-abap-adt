@@ -132,10 +132,10 @@
     "sends": "as RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace"
   },
   {
-    "tool": "HandlerGet",
+    "tool": "HandlerRead",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
-    "sends": "one GET per mode; part 'contents' of a package (or package_names) runs the nodestructure walk in ADT batch envelopes (with include_descriptions as single requests, several at a time), as GetPackageContents; background applies to its reads only — UNIT_TEST / CDS_UNIT_TEST and the parts activation_status / activation_results read a run in SAP, run as an ordinary call on the instance's connection, and refuse a background"
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
+    "sends": "one GET per mode; part 'contents' of a package (or package_names) runs the nodestructure walk in ADT batch envelopes (with include_descriptions as single requests, several at a time), as GetPackageContents; parts outline and elements as GetClassDefinition and its kin, versions / version_source / version_diff as GetObjectVersions / GetObjectVersionSource / GetObjectVersionDiff; every part is a read and takes background"
   },
   {
     "tool": "HandlerSystem",

@@ -45,7 +45,7 @@ export const LONG_TOOLS: readonly string[] = [
   'HandlerFeed',
   'HandlerGetData',
   'HandlerProfileView',
-  'HandlerGet',
+  'HandlerRead',
   'HandlerSystem',
   'HandlerRepository',
 ];
@@ -58,10 +58,8 @@ export function isLongTool(name: string): boolean {
 }
 
 /**
- * The modes of a listed tool that are not reads: `HandlerGet` of a
- * `UNIT_TEST` / `CDS_UNIT_TEST` run reads a unit-test run's result by its
- * id, and its parts `activation_status` / `activation_results` read an
- * activation run by its id; `HandlerSystem`'s `atc_run` starts an ATC run
+ * The modes of a listed tool that are not reads: `HandlerRead`'s part
+ * `draft` reads whose unactivated change an object holds; `HandlerSystem`'s `atc_run` starts an ATC run
  * and `atc_status` reads one by its id. Such a call is an ordinary one — the instance's
  * connection, in the call — and a `background` on it is refused
  * (`BACKGROUND_NOT_FOR_RUN_WORDS`), before anything is sent. A call is in a
@@ -70,18 +68,12 @@ export function isLongTool(name: string): boolean {
 const NOT_A_READ: Readonly<
   Record<string, ReadonlyArray<{ argument: string; equals: readonly string[] }>>
 > = {
-  HandlerGet: [
-    { argument: 'object_type', equals: ['UNIT_TEST', 'CDS_UNIT_TEST'] },
-    {
-      argument: 'part',
-      equals: ['ACTIVATION_STATUS', 'ACTIVATION_RESULTS', 'DRAFT'],
-    },
-  ],
+  HandlerRead: [{ argument: 'part', equals: ['DRAFT'] }],
   HandlerSystem: [{ argument: 'action', equals: ['ATC_RUN', 'ATC_STATUS'] }],
   HandlerRepository: [
     {
       argument: 'action',
-      equals: ['INACTIVE_OBJECTS', 'TRANSACTION', 'ADT_TYPES', 'TYPE_INFO'],
+      equals: ['INACTIVE_OBJECTS', 'ADT_TYPES', 'TYPE_INFO'],
     },
   ],
 };

@@ -175,7 +175,7 @@ const RETIRED: Readonly<Record<string, string>> = {
 const RETIRED_IN: Partial<
   Record<CompactGroup, Readonly<Record<string, string>>>
 > = {
-  HandlerGet: {
+  HandlerRead: {
     name: 'unit_name (SC13)',
     view: 'outline_view (SC13)',
     parent: 'element_parent (SC3)',
@@ -229,7 +229,7 @@ const SCOPED_RENAMES: Partial<
       },
     },
   },
-  HandlerGet: {
+  HandlerRead: {
     include: {
       from: ['HandlerGetPartial'],
       retired: true,

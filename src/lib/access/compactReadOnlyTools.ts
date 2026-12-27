@@ -8,11 +8,9 @@ import { ACTION_FACTS } from '../compact/actionFacts';
  * fails the test until it is listed here (the owner's decision).
  */
 export const COMPACT_READ_ONLY_TOOL_NAMES: readonly string[] = [
-  'HandlerGet',
-  'HandlerGetPartial',
+  'HandlerRead',
   'HandlerSystem',
   'HandlerRepository',
-  'HandlerVersionHistory',
   'HandlerValidate',
   'HandlerCheckRun',
   'HandlerDeletionCheck',

@@ -488,7 +488,7 @@ describe('HandlerLock, lock and unlock: the sub-resources', () => {
 
 describe('the compact descriptions of the sub-resources', () => {
   it("HandlerGet's member table names each sub-resource it reads, with its arguments", () => {
-    const words = memberTokens('HandlerGet', 'onprem');
+    const words = memberTokens('HandlerRead', 'onprem');
     for (const member of [
       'TABLE_SETTINGS',
       'PROGRAM_TEXT_ELEMENTS',

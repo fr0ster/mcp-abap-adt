@@ -516,11 +516,11 @@ describe('the words written for the catalog keep the served-word rules', () => {
       ' * @description Reads a class. Stores nothing.',
       ' * @input {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}',
       ' * @purpose Reads a class.',
-      ' * @calls HandlerGet',
+      ' * @calls HandlerRead',
       ' * @set compact',
       ' * @group gp',
       ' */',
-      "await mcp.call('HandlerGet', {});",
+      "await mcp.call('HandlerRead', {});",
     ].join('\n');
     const header = parseHeader(code);
     assert.ok(!('problems' in header), JSON.stringify(header));
@@ -550,7 +550,7 @@ describe('an action and its type are checked as a pair', () => {
       (script) => script.set === 'compact' && visible(script, view, scripts),
     );
     assert.ok(base, 'a compact script listed here');
-    // HandlerVersionHistory offers `source` and `table_type`, but not the
+    // HandlerRead offers `version_source` and `TABLE_TYPE`, but not the
     // pair: a table type has no source versions.
     const calling = (type: string) => ({
       ...base,
@@ -558,12 +558,12 @@ describe('an action and its type are checked as a pair', () => {
         ...base.header,
         calls: [
           ...base.header.calls,
-          { tool: 'HandlerVersionHistory', value: 'source', type },
+          { tool: 'HandlerRead', value: 'version_source', type },
         ],
       },
     });
-    assert.equal(visible(calling('class'), view, scripts), true);
-    assert.equal(visible(calling('table_type'), view, scripts), false);
+    assert.equal(visible(calling('CLASS'), view, scripts), true);
+    assert.equal(visible(calling('TABLE_TYPE'), view, scripts), false);
   });
 
   it('on an unrestricted server, lists a three-token @calls of a tool with no actions axis where it offers each value (T11a M1)', async () => {

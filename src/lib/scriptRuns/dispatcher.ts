@@ -281,7 +281,7 @@ export function dispatchScriptCall(
   if (excluded !== undefined) return Promise.resolve(excluded);
   // A listed long tool runs in the call: the run's site answers
   // `longReadInBackground` false, so a long read runs in the call with its
-  // arguments as they came, and a run mode (HandlerGet's UNIT_TEST,
+  // arguments as they came, and a run mode (HandlerRead's UNIT_TEST,
   // CDS_UNIT_TEST, activation_status, activation_results, draft) is served
   // as the model's same call is — a `background` stated here would refuse
   // it. Nothing is added to the arguments: the schema is the one the

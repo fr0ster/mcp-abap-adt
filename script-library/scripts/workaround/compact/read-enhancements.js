@@ -41,17 +41,17 @@
  * @calls [HandlerProfileRun]
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
- * @calls HandlerGet ENHANCEMENT_IMPLEMENTATION
+ * @calls HandlerRead ENHANCEMENT_IMPLEMENTATION
  * @calls HandlerSystem search_object
- * @calls HandlerGet ENHANCEMENT_SPOT
+ * @calls HandlerRead ENHANCEMENT_SPOT
  * @calls HandlerSystem where_used
- * @calls HandlerGet FUNCTION_MODULE
- * @calls HandlerGet INCLUDE
+ * @calls HandlerRead FUNCTION_MODULE
+ * @calls HandlerRead INCLUDE
  * @calls ReadResource
  * @calls WriteResource
  * @route sql: tool HandlerGetData
  * @route helper-class: temporary-class
- * @route adt: tool HandlerGet, tool HandlerSystem
+ * @route adt: tool HandlerRead, tool HandlerSystem
  * @kind onprem
  * @tables BADI_IMPL, BADI_MAIN, BADI_SPOT, CROSS, D010INC, ENHHEADER, ENHOBJ, MODACT, MODATTR, MODSAP, SXC_ATTR, SXC_CLASS, SXC_EXIT, SXS_ATTR, SXS_INTER
  * @set compact
@@ -387,12 +387,12 @@ function deletion(failure) {
 
 /** Each ADT read the script makes: the tool and its input. */
 const TOOL = {
-  metadata: (name) => ['HandlerGet', { object_type: 'ENHANCEMENT_IMPLEMENTATION', enhancement_name: name, part: 'metadata' }],
+  metadata: (name) => ['HandlerRead', { object_type: 'ENHANCEMENT_IMPLEMENTATION', object_name: name, part: 'metadata' }],
   definition: (name) => ['HandlerSystem', { action: 'search_object', object_name: name, object_type: 'ENHS/XB', detail: 'full' }],
-  spot: (name) => ['HandlerGet', { object_type: 'ENHANCEMENT_SPOT', enhancement_spot: name }],
+  spot: (name) => ['HandlerRead', { object_type: 'ENHANCEMENT_SPOT', object_name: name }],
   whereUsed: (type, name) => ['HandlerSystem', { action: 'where_used', objects: [{ object_type: type, object_name: name }], detail: 'full' }],
-  functionModule: (name) => ['HandlerGet', { object_type: 'FUNCTION_MODULE', function_module_name: name }],
-  include: (name) => ['HandlerGet', { object_type: 'INCLUDE', include_name: name }],
+  functionModule: (name) => ['HandlerRead', { object_type: 'FUNCTION_MODULE', object_name: name }],
+  include: (name) => ['HandlerRead', { object_type: 'INCLUDE', object_name: name }],
 };
 
 /** Runs `work(item, key)` over `items` on the keys 0..parallel-1; the results in the items' order. */

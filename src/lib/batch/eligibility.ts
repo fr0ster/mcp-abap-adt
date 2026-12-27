@@ -207,12 +207,12 @@ export function batchEntries(): BatchEntry[] {
 
 /**
  * What an absent argument reads as, per tool — the handler's own default:
- * `HandlerGet` reads `part ?? 'source'` (`metadata` for a type with no
+ * `HandlerRead` reads `part ?? 'source'` (`metadata` for a type with no
  * source, `absentReadsAs` with the call's arguments), `HandlerLock` `action ?? 'lock'`, `RuntimeListFeeds`
  * `feed_type ?? 'descriptors'`, the unit-test start tools `runner ?? 'async'`.
  */
 const ABSENT_READS_AS: Readonly<Record<string, Record<string, string>>> = {
-  HandlerGet: { part: 'source' },
+  HandlerRead: { part: 'source' },
   GetFunctionModule: { part: 'source' },
   HandlerLock: { action: 'lock' },
   HandlerUnitTestRun: { runner: 'async' },
@@ -225,7 +225,7 @@ const ABSENT_READS_AS: Readonly<Record<string, Record<string, string>>> = {
 
 /**
  * What `tool`'s absent `argument` reads as, or `undefined` when nothing is
- * assumed. With the call's `args`, `HandlerGet`'s `part` is its type's
+ * assumed. With the call's `args`, `HandlerRead`'s `part` is its type's
  * (`defaultReadPart`): `metadata` for a type with no source.
  */
 export function absentReadsAs(
@@ -233,7 +233,7 @@ export function absentReadsAs(
   argument: string,
   args?: ToolArgs,
 ): string | undefined {
-  if (tool === 'HandlerGet' && argument === 'part' && args !== undefined) {
+  if (tool === 'HandlerRead' && argument === 'part' && args !== undefined) {
     const type = args.object_type;
     return typeof type === 'string' && isSourcelessName(type)
       ? 'metadata'

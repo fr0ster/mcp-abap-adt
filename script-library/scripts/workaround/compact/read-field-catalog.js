@@ -5,7 +5,7 @@
  * not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of HandlerGet (part fields). Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by HandlerGet (part fields), read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
+ *   "description": "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of HandlerRead (part fields). Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by HandlerRead (part fields), read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The tables, structures or database views."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."}
@@ -22,7 +22,7 @@
  *   "required": ["summary", "data"]
  * }
  * @purpose Reads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.
- * @calls HandlerGet
+ * @calls HandlerRead
  * @calls [HandlerGetData]
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
@@ -31,9 +31,9 @@
  * @calls [HandlerProfileRun]
  * @calls [HandlerDelete]
  * @rfc [DDIF_FIELDINFO_GET]
- * @route sql: tool HandlerGet, tool HandlerGetData; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values
- * @route rfc: tool HandlerGet, rfc DDIF_FIELDINFO_GET; when the offsets, and what the SQL read leaves open
- * @route temporary-class: tool HandlerGet, temporary-class; when the offsets, and what the routes before it leave open
+ * @route sql: tool HandlerRead, tool HandlerGetData; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values
+ * @route rfc: tool HandlerRead, rfc DDIF_FIELDINFO_GET; when the offsets, and what the SQL read leaves open
+ * @route temporary-class: tool HandlerRead, temporary-class; when the offsets, and what the routes before it leave open
  * @tables DD03L, DD03T, DD04L, DD04T, DD07L, DD07T
  * @kind onprem
  * @set compact
@@ -44,7 +44,7 @@
 
 /** The tools this script calls, by what it does with them: the one place core and compact differ. */
 const TOOLS = {
-  fields: (name) => ['HandlerGet', { object_type: 'TABLE', table_name: name, part: 'fields' }],
+  fields: (name) => ['HandlerRead', { object_type: 'TABLE', object_name: name, part: 'fields' }],
   sql: (statement, rows) => ['HandlerGetData', { sql_query: statement, max_rows: rows, detail: 'medium' }],
   create: (className, pkg, description) => ['HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, final: true }],
   /** Writes the class's source under a lock it takes and releases (HandlerUpdate takes a lock handle). */

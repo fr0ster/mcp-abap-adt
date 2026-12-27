@@ -273,7 +273,7 @@ function examplesOf(
   // Every argument must be one the registered schema has: a schema that
   // lost a route's arguments (the SQL read alone) takes none of its examples.
   // And a value of a field with an enum must be one it lists (a narrowed
-  // `HandlerGetPartial` lists no `read` of a type it no longer serves).
+  // `HandlerRead` lists no `read` of a type it no longer serves).
   const fits = (example: ExamplePiece) =>
     example.arguments.every(({ name, value }) => {
       if (!fields.has(name)) return false;

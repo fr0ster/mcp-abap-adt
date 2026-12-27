@@ -42,7 +42,12 @@ export type CompactObjectType =
   | 'STANDARD_TEXT'
   | 'LONG_TEXT'
   | 'APPLICATION_LOG'
-  | 'PROGRAM_VARIANT';
+  | 'PROGRAM_VARIANT'
+  // HandlerRead's (spec SC15, C4): a transaction code, and two kinds read
+  // through their history parts only.
+  | 'TRANSACTION'
+  | 'TRANSFORMATION'
+  | 'ACCESS_CONTROL';
 
 export const COMPACT_OBJECT_TYPES: CompactObjectType[] = [
   'PACKAGE',
@@ -89,6 +94,9 @@ export const COMPACT_OBJECT_TYPES: CompactObjectType[] = [
   'LONG_TEXT',
   'APPLICATION_LOG',
   'PROGRAM_VARIANT',
+  'TRANSACTION',
+  'TRANSFORMATION',
+  'ACCESS_CONTROL',
 ];
 
 /** The class and its numbered messages are edited by the server's own workflow. */

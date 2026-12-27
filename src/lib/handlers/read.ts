@@ -38,7 +38,7 @@ export {
   handleValidateObject,
   validateObject,
 } from '../../handlers/common/low/handleValidateObject.js';
-// An activation run read by its id, for `HandlerGet` parts
+// An activation run read by its id, for `HandlerRead` parts
 // `activation_status` and `activation_results`.
 export {
   handleGetActivationResults,

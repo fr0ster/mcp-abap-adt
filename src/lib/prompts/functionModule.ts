@@ -105,7 +105,11 @@ export function nameArguments(
     return [[key, { from: 'user', value: named.name }]];
   }
   // HandlerRead (SC2, SC3): the module by object_name, its group by parent_name.
+  // HandlerWrite finds a module's group by the repository search when no
+  // parent_name is given, so its steps wait for none (2026-12-27).
   if (key === 'object_name' && hasProperty(tool, 'parent_name')) {
+    if (named.group === undefined && tool.definition.name === 'HandlerWrite')
+      return [[key, { from: 'user', value: named.name }]];
     return [
       [key, { from: 'user', value: named.name }],
       ['parent_name', groupValue(named.group)],

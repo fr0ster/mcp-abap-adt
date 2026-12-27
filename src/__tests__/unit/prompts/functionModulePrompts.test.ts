@@ -207,10 +207,13 @@ describe('the form per tool', () => {
     });
   }
 
+  // HandlerSearch's where_used (SC2): the module by object_name, its group
+  // by parent_name (26.6.0).
   for (const prompt of ['where_used']) {
-    it(`compact ${prompt}: object_name GROUP|MODULE`, () => {
+    it(`compact ${prompt}: object_name the module, parent_name its group`, () => {
       const sent = userArguments(firstStep(compactOnprem, prompt));
-      assert.equal(sent.object_name, 'ZFG|ZFM');
+      assert.equal(sent.object_name, 'ZFM');
+      assert.equal(sent.parent_name, 'ZFG');
       assert.equal(sent.function_group_name, undefined);
     });
   }

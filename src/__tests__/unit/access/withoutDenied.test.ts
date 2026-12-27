@@ -189,14 +189,68 @@ describe('withoutDenied', () => {
   }
 
   it('a HandlerRead denial of a type closes the type', async () => {
-    for (const deny of ['HandlerRead.CLASS', 'HandlerRead.CLAS/OC']) {
-      const entry = entryOf(compact(deny), 'HandlerRead');
-      const types = enumOf(entry.toolDefinition, 'object_type');
-      assert.ok(types.includes('PROGRAM'));
-      assert.equal(types.includes('CLASS'), false);
-      await refuses(entry, { object_type: 'CLASS', object_name: 'ZC' });
-    }
+    const entry = entryOf(compact('HandlerRead.CLASS'), 'HandlerRead');
+    const types = enumOf(entry.toolDefinition, 'object_type');
+    assert.ok(types.includes('PROGRAM'));
+    assert.equal(types.includes('CLASS'), false);
+    await refuses(entry, { object_type: 'CLASS', object_name: 'ZC' });
   });
+
+  // A code names the class's partial reads (as HandlerGet.CLAS/OC closed
+  // HandlerGetPartial's CLASS), not its whole read: the source stays.
+  it('a HandlerRead denial of a code closes the outline and elements of its type', async () => {
+    const entry = entryOf(compact('HandlerRead.CLAS/OC'), 'HandlerRead');
+    assert.ok(enumOf(entry.toolDefinition, 'object_type').includes('CLASS'));
+    for (const part of ['outline', 'elements']) {
+      await refuses(entry, { object_type: 'CLASS', object_name: 'ZC', part });
+    }
+    assert.equal(
+      takes(entry, { object_type: 'CLASS', object_name: 'ZC' }),
+      true,
+    );
+    assert.equal(
+      takes(entry, {
+        object_type: 'PROGRAM',
+        object_name: 'ZP',
+        part: 'outline',
+      }),
+      true,
+    );
+  });
+
+  // A behaviour pool's implementations and a CDS view's test classes are
+  // written as CLASS with include: their update denial closes the class's
+  // include and part updates, the main source left open.
+  for (const deny of [
+    'HandlerWrite.update.BEHAVIOR_IMPLEMENTATION',
+    'HandlerWrite.update.CDS_UNIT_TEST',
+    'HandlerWrite.BEHAVIOR_IMPLEMENTATION',
+  ]) {
+    it(`${deny} closes the include and part updates of a class`, async () => {
+      const entry = entryOf(compact(deny), 'HandlerWrite');
+      const update = {
+        action: 'update',
+        object_type: 'CLASS',
+        object_name: 'ZC',
+        source_code: 'CLASS zc DEFINITION. ENDCLASS.',
+        lock_handle: 'H',
+      };
+      await refuses(entry, { ...update, include: 'implementations' });
+      await refuses(entry, {
+        action: 'update',
+        object_type: 'CLASS',
+        object_name: 'ZC',
+        part: 'edits',
+        source_hash: 'h',
+        edits: [{ relative_to: 'include', diff: '@@ -1,1 +1,1 @@\n-a\n+b\n' }],
+        lock_handle: 'H',
+      });
+      assert.equal(takes(entry, update), true);
+      // Another type's denial leaves them open.
+      const ddl = entryOf(compact('HandlerWrite.update.DDL'), 'HandlerWrite');
+      assert.equal(takes(ddl, { ...update, include: 'implementations' }), true);
+    });
+  }
 
   it('a HandlerWrite update denial closes the part edits of the same type', async () => {
     assert.equal(

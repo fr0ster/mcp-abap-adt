@@ -51,6 +51,7 @@ import {
   familyNames,
   type InstructionProfile,
   keptAgainstLists,
+  launchOffers,
   nothingServedWords,
   type ProfileRules,
   profileRulesOf,
@@ -388,6 +389,7 @@ export function launcherStart(
       nothingServedWords(
         options.profile?.allowed ?? [],
         profileTools(set, transport, served, beside, {}),
+        launchOffers(set, transport, served, beside, 'HandlerWrite', 'lock'),
       ),
     );
   }

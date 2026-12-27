@@ -51,6 +51,7 @@ import {
   handlerReadDefinitionFor,
   READ_TYPE_PARTS,
   READ_TYPES,
+  readDefaultPart,
   readPartsOn,
   servesRead,
 } from '../compact/readGroup';
@@ -66,6 +67,7 @@ import {
   handlerSessionDefinition,
   SESSION_ACTIONS,
 } from '../compact/session/handleHandlerSession';
+import { COMPACT_SOURCE_PART_CODES } from '../compact/sourceParts';
 import {
   handlerTestDefinitionFor,
   TEST_ACTIONS,
@@ -82,7 +84,6 @@ import {
   writeTypesOn,
 } from '../compact/write/definitions';
 import { opensWithTag } from '../description/toolDescription';
-import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import type { VariantToolDefinition } from '../handlers/interfaces';
 
 /**
@@ -181,6 +182,37 @@ interface NarrowingBase {
     actions: readonly string[] | undefined,
   ): boolean;
   /**
+   * Whether a deny entry naming another value closes the pair of `first`
+   * and `second` (HandlerRead: the ADT code of a type that has source
+   * parts closes its `outline` and `elements`, as a code once closed the
+   * partial reads of its type); `denied` tells whether the deny list names
+   * a value.
+   */
+  closesPair?(
+    first: string,
+    second: string,
+    denied: (value: string) => boolean,
+  ): boolean;
+  /**
+   * The words refusing a call that a deny entry naming other values closes
+   * (HandlerWrite: a behaviour pool and a CDS test class are written as
+   * `CLASS` with `include`, so denying their update closes the class's
+   * include and part updates); `undefined` where it stays open. `denied`
+   * tells whether the deny list names the values together.
+   */
+  closedCall?(
+    args: Readonly<Record<string, unknown>>,
+    denied: (...values: string[]) => boolean,
+  ): string | undefined;
+  /**
+   * The pair a call names, where the narrowed definition does not refuse a
+   * closed pair itself (HandlerRead: its type and its part, the default
+   * part where none is given); `undefined` where it names none.
+   */
+  pairOf?(
+    args: Readonly<Record<string, unknown>>,
+  ): readonly [string, string] | undefined;
+  /**
    * Whether the narrowed tool with `members` left is hinted read-only, where
    * its actions alone do not say it (`hintOfActions`): `original`, the
    * definition it narrows. Absent: by its actions.
@@ -190,6 +222,13 @@ interface NarrowingBase {
     members: readonly string[],
   ): boolean;
 }
+
+/**
+ * The types written as a class's include (a behaviour pool's local
+ * implementations, a CDS view's test classes): denying their update closes
+ * the include and part updates of every class (coarse, safe).
+ */
+const CLASS_INCLUDE_WRITERS = ['BEHAVIOR_IMPLEMENTATION', 'CDS_UNIT_TEST'];
 
 /** Of `full`, those `kept` names, typed as `full` is. */
 function keptOf<T extends string>(
@@ -270,6 +309,20 @@ const NARROWING_LIST: readonly Narrowing[] = [
     actions: READ_TYPE_PARTS,
     servesPair: servesRead,
     parts: readPartsOn,
+    closesPair: (type, part, denied) => {
+      if (part !== 'outline' && part !== 'elements') return false;
+      return [...COMPACT_SOURCE_PART_CODES].some(
+        ([name, code]) => name === type && denied(code),
+      );
+    },
+    pairOf: (args) => {
+      const type = args.object_type;
+      const part = args.part;
+      if (typeof type !== 'string' || part === 'object_structure') {
+        return undefined;
+      }
+      return [type, typeof part === 'string' ? part : readDefaultPart(type)];
+    },
     definition(variant, values, codes, actions, _allowUnnamed, allowsPair) {
       return handlerReadDefinitionFor({
         variant,
@@ -298,6 +351,18 @@ const NARROWING_LIST: readonly Narrowing[] = [
       writeTypesOf(action, variant).some((each) => each === type),
     codes: (variant) => ACTIVATION_CODES[variant],
     codeAction: 'activate',
+    closedCall: (args, denied) => {
+      if (args.action !== 'update' || args.object_type !== 'CLASS') {
+        return undefined;
+      }
+      if (args.include === undefined && args.part !== 'edits') return undefined;
+      const closer = CLASS_INCLUDE_WRITERS.find((type) =>
+        denied(type, 'update'),
+      );
+      return closer === undefined
+        ? undefined
+        : `update of a CLASS include or part is closed here: ${closer}'s update is denied, and it is written as a CLASS include`;
+    },
     servesActionOf: (original, actions) =>
       !opensWithTag(original.description, 'read-only') ||
       keptWriteActions(actions ?? WRITE_ACTIONS).some(isWriteRead),

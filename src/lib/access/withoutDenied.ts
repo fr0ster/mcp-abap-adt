@@ -8,7 +8,6 @@
  */
 import type { ProjectionVariant } from '../adtProjections.js';
 import { hintOfActions } from '../compact/actionFacts.js';
-import { COMPACT_SOURCE_PART_CODES } from '../compact/sourceParts';
 import { systemKindOf } from '../connectionFactory.js';
 import { withRulesOf } from '../handlers/argumentRules.js';
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
@@ -71,48 +70,6 @@ function withUnlockAction(denied: DeniedActions): DeniedActions {
       }),
     );
   return unlocks.length === 0 ? denied : [...denied, ...unlocks];
-}
-
-/**
- * The denials of the whole-source tool `from` carried onto its partial-source
- * route `to`: a `from` entry denies all of `to`; a `from.<value>` entry the
- * source-part types it names, by compact name or ADT code.
- */
-function partialDenials(
-  denied: DeniedActions,
-  from: string,
-  to: string,
-  /** Further values of `from` that close a type of `to`, by compact name. */
-  closing: ReadonlyMap<string, string> = new Map(),
-): DeniedActions {
-  const inherited: DeniedEntry[] = [];
-  for (const entry of denied) {
-    if (entry.tool !== from || entry.toolIsPrefix) continue;
-    // A pair (a part of a type) names no source-part type of its own: it
-    // closes nothing on the partial route.
-    if (entry.second !== undefined) continue;
-    if (entry.value === undefined) {
-      inherited.push({ ...entry, tool: to });
-      continue;
-    }
-    const value = entry.value;
-    const closed = new Set<string>();
-    for (const [name, code] of COMPACT_SOURCE_PART_CODES) {
-      if (
-        namesText(value, entry.valueIsPrefix, name) ||
-        namesText(value, entry.valueIsPrefix, code)
-      ) {
-        closed.add(name);
-      }
-    }
-    for (const [name, type] of closing) {
-      if (namesText(value, entry.valueIsPrefix, name)) closed.add(type);
-    }
-    for (const name of closed) {
-      inherited.push({ ...entry, tool: to, value: name, valueIsPrefix: false });
-    }
-  }
-  return inherited;
 }
 
 /** Whether a `Tool` / `Prefix*` entry names the tool `name`. */
@@ -250,6 +207,14 @@ function allows(selection: Selection, ...values: string[]): boolean {
   );
 }
 
+/** Whether a deny entry of `selection`, or of one it lies within, names `values` together. */
+function deniedIn(selection: Selection, values: readonly string[]): boolean {
+  return (
+    selects(selection.denied, values) ||
+    (selection.within !== undefined && deniedIn(selection.within, values))
+  );
+}
+
 function leftOn(
   narrowing: Narrowing,
   variant: ProjectionVariant,
@@ -257,9 +222,12 @@ function leftOn(
 ): LeftOn {
   const all = narrowing.values(variant);
   const allActions = narrowing.actions;
+  const closesPair = narrowing.closesPair;
   const allowsPair = (type: string, action: string) =>
     (narrowing.servesPair?.(variant, type, action) ?? true) &&
     allows(selection, type, action) &&
+    (closesPair === undefined ||
+      !closesPair(type, action, (value) => deniedIn(selection, [value]))) &&
     (narrowing.tool !== 'HandlerWrite' ||
       action !== 'lock' ||
       allows(selection, type, 'unlock'));
@@ -522,6 +490,24 @@ function narrowed(
     ...(available !== undefined ? { available_in: available } : {}),
     ...(entry.toolDefinition.variants !== undefined ? { variants } : {}),
   };
+  // A pair the narrowed definition does not refuse itself (HandlerRead's
+  // type and part), and a call a deny of other values closes (HandlerWrite's
+  // class include updates), are refused at the call, nothing sent.
+  const closedWords = (
+    args: Readonly<Record<string, unknown>>,
+    variant: ProjectionVariant,
+  ): string | undefined => {
+    const allowsPair = (variant === 'onprem' ? onprem : cloud).allowsPair;
+    const pair = narrowing.pairOf?.(args);
+    if (pair !== undefined && allowsPair !== undefined) {
+      if (!allowsPair(pair[0], pair[1])) {
+        return `part ${pair[1]} of object_type ${pair[0]} is not served here`;
+      }
+    }
+    return narrowing.closedCall?.(args, (...values) =>
+      deniedIn(selection, values),
+    );
+  };
   const original = entry.call;
   return {
     ...entry,
@@ -541,6 +527,20 @@ function narrowed(
         throw new Error(
           invalidArgumentsWords(entry.toolDefinition.name, parsed.error.issues),
         );
+      }
+      if (
+        narrowing.pairOf !== undefined ||
+        narrowing.closedCall !== undefined
+      ) {
+        const words = closedWords(
+          parsed.data,
+          systemKindOf(context.connection) === 'cloud' ? 'cloud' : 'onprem',
+        );
+        if (words !== undefined) {
+          throw new Error(
+            `Input validation error: Invalid arguments for tool ${entry.toolDefinition.name}: ${words}`,
+          );
+        }
       }
       return original(context, parsed.data);
     },

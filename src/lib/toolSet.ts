@@ -1676,6 +1676,40 @@ export function profileTools(
 }
 
 /**
+ * Whether a launch serving `toolSet` on `transport` offers `value` of the
+ * tool `tool` under no profile (HandlerWrite's `lock`: the read-only half
+ * serves the tool without it).
+ */
+export function launchOffers(
+  toolSet: ToolSet,
+  transport: ServedTransport,
+  served: ServedTools,
+  beside: ServedBeside,
+  tool: string,
+  value: string,
+  restrictions: AccessRestrictions = { deniedActions: [], lists: {} },
+): boolean {
+  const access = toolAccess(restrictions.deniedActions, restrictions, {});
+  const systemKind = statedSystemKind(beside.systemType);
+  return access
+    .forModel(toolSet.groups(noConnectionContext(), transport, served))
+    .flatMap((group) => group.getHandlers())
+    .some(
+      ({ toolDefinition }) =>
+        toolDefinition.name === tool &&
+        offersValue(
+          viewToolOf(
+            toolDefinition.name,
+            toolDefinition.description,
+            schemaOn(toolDefinition, systemKind),
+            {},
+          ),
+          value,
+        ),
+    );
+}
+
+/**
  * How a start or a switch serves the profile `tiny` on `transport`: the model
  * is shown the script runs, the resource and guide tools and, on Streamable
  * HTTP, the long session.
@@ -1694,11 +1728,14 @@ export function tinyProfileOptions(
 export function nothingServedWords(
   entries: ToolProfile['allowed'],
   servedNames: ReadonlySet<string>,
+  servesLock: boolean,
 ): string {
   // A lock is listed only where its unlock is allowed too, so one named
-  // alone serves nothing although its tool is here.
+  // alone serves nothing although its tool, and the lock, are here.
   const locksAlone = (entry: ToolProfile['allowed'][number]) =>
-    entry.text === 'HandlerWrite.lock' && servedNames.has(entry.tool);
+    entry.text === 'HandlerWrite.lock' &&
+    servedNames.has(entry.tool) &&
+    servesLock;
   const others = entries.filter(
     (entry) => entry.text !== USE_PROFILE && !locksAlone(entry),
   );
@@ -1923,7 +1960,19 @@ export function profileSwitchOf(
       const options = storedProfileOptions(found);
       if (toolsOf(options).size === 0) {
         const { allowed = [] } = options.profile ?? {};
-        const reason = nothingServedWords(allowed, toolsOf({}));
+        const reason = nothingServedWords(
+          allowed,
+          toolsOf({}),
+          launchOffers(
+            toolSet,
+            transport,
+            served,
+            beside,
+            'HandlerWrite',
+            'lock',
+            restrictions,
+          ),
+        );
         return { refusal: `Tool profile "${name}": ${reason}` };
       }
       return targetOf(name, options, found.profile.purpose);

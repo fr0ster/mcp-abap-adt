@@ -34,12 +34,14 @@ import {
   requiredForWords,
   type SharedField,
   type SharedFieldName,
+  withFacts,
 } from './sharedFields';
 
-/** A field of the group's own: its type and its words. */
+/** A field of the group's own: its type, its words, and its words for one action, said where that action is open. */
 export interface OwnField {
   readonly schema: z.ZodType;
   readonly text: string;
+  readonly facts?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -132,7 +134,8 @@ function declarationsOf<
     ...Object.entries(own).map(([name, field]) => ({
       name,
       schema: field.schema,
-      text: () => field.text,
+      text: (open: readonly string[]) =>
+        withFacts(field.text, field.facts, open),
     })),
     ...Object.values(shared).map((field) => ({
       name: field.name,

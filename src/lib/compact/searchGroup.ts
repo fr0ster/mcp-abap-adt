@@ -124,16 +124,21 @@ const isLong = (action: SearchAction): boolean =>
 const TEXTS = FIELD_TEXTS.HandlerSearch;
 const SHARED = FIELD_TEXTS.common.contract;
 
-/** A string field of the group's own. */
-const own = (text: string, schema: z.ZodType = z.string()) => ({
+/** A string field of the group's own, with its words for one action where it has any. */
+const own = (
+  text: string,
+  schema: z.ZodType = z.string(),
+  facts?: Readonly<Record<string, string>>,
+) => ({
   schema,
   text,
+  ...(facts === undefined ? {} : { facts }),
 });
 
 /** The group's own fields, each with its type and words. */
 const SEARCH_OWN = {
   // The system's vocabulary: a code set wider than the compact types (SC1, the shared table).
-  object_type: own(TEXTS.object_type),
+  object_type: own(TEXTS.object_type, z.string(), TEXTS.facts.object_type),
   query2: own(TEXTS.query2),
   exclude: own(TEXTS.exclude, z.array(z.string())),
   packages: own(TEXTS.packages, z.array(z.string().min(1)).min(1)),
@@ -151,7 +156,11 @@ const SEARCH_OWN = {
       )
       .min(1),
   ),
-  include_subpackages: own(TEXTS.include_subpackages, z.boolean()),
+  include_subpackages: own(
+    TEXTS.include_subpackages,
+    z.boolean(),
+    TEXTS.facts.include_subpackages,
+  ),
   object_filter: own(TEXTS.object_filter),
   object_types: own(TEXTS.object_types, z.array(z.enum(SCAN_OBJECT_TYPES))),
   search_object_types: own(
@@ -231,6 +240,7 @@ const SEARCH_OBJECTS = sharedObjects(
     },
   },
   TEXTS.objects,
+  TEXTS.facts.objects,
 );
 
 /** The shared fields but `background`. */

@@ -233,6 +233,19 @@ export function sharedEnum<K extends SharedEnumName>(
 }
 
 /**
+ * `object_type` with `values`, its words the table's then `facts` of the
+ * actions open: what a member's call does that its verb does not say.
+ */
+export function sharedObjectType(
+  values: readonly SharedValue<'object_type'>[],
+  facts: (open: readonly string[]) => readonly string[],
+): SharedField<'object_type'> {
+  return declared('object_type', z.enum(values), (open) =>
+    [ENUM_TEXTS.object_type, ...facts(open)].join(' '),
+  );
+}
+
+/**
  * `detail` (SC6) with `levels`, a subset of its enum where the group takes
  * fewer, and `words`: the table's text naming only those levels (the
  * `levelWords` of `levels`, as every tool's detail text does).
@@ -308,12 +321,29 @@ export interface ObjectItem<
   };
 }
 
+/** `text`, then each open action's own words of `facts`, in the order the actions are open. */
+export function withFacts(
+  text: string,
+  facts: Readonly<Record<string, string>> | undefined,
+  open: readonly string[],
+): string {
+  const own = open.flatMap((action) => {
+    const fact = facts?.[action];
+    return fact === undefined ? [] : [fact];
+  });
+  return [text, ...own].join(' ');
+}
+
 /** `objects` (SC9), its items the group's single-form fields, and its words. */
 export function sharedObjects<
   const Tool extends string,
   S extends SharedFieldName,
   O extends string,
->(item: ObjectItem<Tool, S, O>, text: string): SharedField<'objects'> {
+>(
+  item: ObjectItem<Tool, S, O>,
+  text: string,
+  facts?: Readonly<Record<string, string>>,
+): SharedField<'objects'> {
   const shape: Record<string, z.ZodType> = {};
   const own: Readonly<Record<string, ItemField>> = item.own;
   for (const [name, field] of Object.entries(own)) {
@@ -328,7 +358,9 @@ export function sharedObjects<
       ? described.optional()
       : described;
   }
-  return declared('objects', z.array(z.object(shape)).min(1), () => text);
+  return declared('objects', z.array(z.object(shape)).min(1), (open) =>
+    withFacts(text, facts, open),
+  );
 }
 
 /** The values a shared enum field takes in full: what a narrowed one may be a subset of. */

@@ -375,7 +375,7 @@ export const FIELD_TEXTS = {
       browse: 'browses the repository by facets for a name pattern',
     },
     object_type:
-      "The object's type, in the system's vocabulary: a name of the system's object types list or an ADT type code, either case, or a name standing for a code, written in lower case: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a name or a code first, so VIEW is the dictionary views; it is a name only when it is neither. where_used takes an ADT type code of the where-used scope (either case), or a name standing for one; a main type, the part of a code before its slash, stands for its code when exactly one code of the scope has it. search_object: a logical database's program (SAPDB<ldb>) is filed as LDBA, not PROG: search it with LDBA or untyped.",
+      "The object's type, in the system's vocabulary: a name of the system's object types list or an ADT type code, either case, or a name standing for a code, written in lower case: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a name or a code first, so VIEW is the dictionary views; it is a name only when it is neither.",
     item_object_type: "The object's type, as object_type takes it.",
     source_objects:
       'The objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its modules and includes; a class with its local includes; any other with its source. Each hit names its include or part. Not with include_subpackages, object_filter or object_types.',
@@ -387,8 +387,7 @@ export const FIELD_TEXTS = {
       'Substrings; a line containing any of them is dropped. Absent, no line is dropped.',
     packages:
       'Packages to scan (give this or source_objects), each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.',
-    include_subpackages:
-      'Recurse into subpackages (default true; with package_tree flat, default false).',
+    include_subpackages: 'Recurse into subpackages (default true).',
     object_filter:
       'Glob applied to object names within each package (e.g. "Z*").',
     object_types:
@@ -404,7 +403,27 @@ export const FIELD_TEXTS = {
     answer:
       'What each hit is answered as: lines (the default at detail terse), snippets (the default at medium and full) or objects.',
     objects:
-      'Several objects, read together (give this or object_type and object_name). where_used: the type filters apply to every object; parent_type and parent_name as for one object. describe and object_list: each item names one object by object_type and object_name; describe may leave its type out.',
+      'Several objects, read together (give this or object_type and object_name).',
+    // A field's words for one action, said only where that action is served.
+    facts: {
+      object_type: {
+        search_object:
+          "search_object: a logical database's program (SAPDB<ldb>) is filed as LDBA, not PROG: search it with LDBA or untyped.",
+        where_used:
+          'where_used takes an ADT type code of the where-used scope (either case), or a name standing for one; a main type, the part of a code before its slash, stands for its code when exactly one code of the scope has it.',
+      },
+      include_subpackages: {
+        package_tree: 'package_tree with flat: default false.',
+      },
+      objects: {
+        where_used:
+          'where_used: the type filters apply to every object; parent_type and parent_name as for one object.',
+        describe:
+          'describe: each item names one object by object_type and object_name, or by its name alone.',
+        object_list:
+          'object_list: each item names one object by object_type and object_name.',
+      },
+    },
     enable_all_types:
       'True selects every object type of the where-used scope (default false, the SAP default scope).',
     enable_only_types:

@@ -44,11 +44,12 @@ import { FACTS, hintOfActions } from '../actionFacts';
 import type { CompactObjectType } from '../compactObjectTypes';
 import { WRITE_TOOL_FIELDS } from '../compactSchemas';
 import { contractSchema, groupContract } from '../contract';
-import { FIELD_TEXTS } from '../fieldTexts';
+import { FIELD_TEXTS, OBJECT_TYPE_TEXTS } from '../fieldTexts';
 import {
   type SharedValue,
   sharedEnum,
   sharedObjects,
+  sharedObjectType,
   sharedString,
 } from '../sharedFields';
 
@@ -191,7 +192,7 @@ export function writeActionsOf(scope: WriteScope): readonly WriteAction[] {
 }
 
 const TEXTS = FIELD_TEXTS.HandlerWrite;
-const { create: C, update: U, validate: V } = WRITE_TOOL_FIELDS;
+const { create: C, update: U } = WRITE_TOOL_FIELDS;
 
 /** The `part` values of an update: today's parts, and `edits` (the partial update, spec §7). */
 export const WRITE_PARTS = ['source', 'metadata', 'layout', 'edits'] as const;
@@ -200,12 +201,46 @@ export const WRITE_PARTS = ['source', 'metadata', 'layout', 'edits'] as const;
 const EDIT_VERSIONS: readonly SharedValue<'version'>[] = ['active', 'inactive'];
 
 /**
+ * The `OBJECT_TYPE_TEXTS` of each action whose member's call does something
+ * its verb does not say (carried from the tools HandlerWrite replaced).
+ */
+const ACTION_TYPE_TEXTS: Partial<
+  Record<WriteAction, keyof typeof OBJECT_TYPE_TEXTS>
+> = {
+  update: 'HandlerUpdate',
+  delete: 'HandlerDelete',
+  delete_check: 'HandlerDeletionCheck',
+  validate: 'HandlerValidate',
+};
+
+/** The facts of the types each open action takes, each once, in the actions' order. */
+function typeFactsOf(
+  open: readonly string[],
+  takenBy: (action: WriteAction) => readonly string[],
+): string[] {
+  const facts: string[] = [];
+  for (const action of WRITE_ACTIONS) {
+    if (!open.includes(action)) continue;
+    const key = ACTION_TYPE_TEXTS[action];
+    if (key === undefined) continue;
+    const texts: Readonly<Record<string, string>> =
+      OBJECT_TYPE_TEXTS[key].facts;
+    for (const type of takenBy(action)) {
+      const fact = texts[type];
+      if (fact !== undefined && !facts.includes(fact)) facts.push(fact);
+    }
+  }
+  return facts;
+}
+
+/**
  * `HandlerWrite`'s contract (spec §12) with `types` its `object_type` enum
  * and `codes` the ADT codes activate takes by code (`undefined`: any code).
  */
 export function writeContract(
   types: readonly CompactObjectType[],
   codes?: readonly string[],
+  takenBy: (action: WriteAction) => readonly string[] = () => types,
 ) {
   const code =
     codes === undefined
@@ -357,9 +392,9 @@ export function writeContract(
       },
     },
     shared: {
-      object_type: sharedEnum(
-        'object_type',
+      object_type: sharedObjectType(
         types.length > 0 ? types : ['CLASS'],
+        (open) => typeFactsOf(open, takenBy),
       ),
       object_name: sharedString('object_name'),
       parent_name: sharedString('parent_name'),
@@ -567,7 +602,7 @@ export function handlerWriteDefinitionFor(
     writeTypesOf(action, variant).filter((type) => allowsPair(type, action));
   const reads = hintOfActions(HANDLER_WRITE, [actions]) === true;
   const inputSchema = contractSchema(
-    writeContract(types, codes),
+    writeContract(types, codes, takenBy),
     actions,
   ).superRefine((args, ctx) => {
     const action = actions.find((each) => each === args.action);

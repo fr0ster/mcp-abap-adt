@@ -931,21 +931,13 @@ for (const transportName of [
             },
           );
         }
-        // compact: 20 entries (HandlerWrite holds every object write and its
-        // reads, 2026-12-27: nine fewer), the debugger tool (HandlerDebug, its batch among its actions),
-        // HandlerBatch, and HandlerSession (on stdio the leftover-session
-        // list and logoff, on http the long session; no set serves a resume);
-        // without --enable-data-tools, not HandlerGetData: 19 of the 20;
-        // HandlerAbapGit, always listed; HandlerScript
-        // (the script runs and the background runs) and the five resource tools
-        // (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
-        // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
-        // and HandlerDumpView (26.6.0): one fewer. HandlerSearch in place of
-        // HandlerSystem and HandlerRepository (compact regroup): one fewer.
-        // HandlerRead in place of HandlerGet, HandlerGetPartial and
-        // HandlerVersionHistory (26.6.0): two fewer. HandlerWrite in place of
-        // the object writes and their reads (26.6.0).
-        assert.equal(compact.tools.length, 18 + 1 + 1 + 1 + 6 + 4 + 1 - 2);
+        // compact (compact regroup, 2026-12-27): the twelve domain tools
+        // without --enable-data-tools (HandlerRead, HandlerSearch,
+        // HandlerTest, HandlerProfile, HandlerFeed, HandlerWrite,
+        // HandlerTransport, HandlerAbapGit, HandlerDebug, HandlerScript,
+        // HandlerSession, HandlerBatch; HandlerGetData is the thirteenth), the
+        // five resource tools and FindGuide, ReadGuide, FindTool, FindScript.
+        assert.equal(compact.tools.length, 12 + 5 + 4);
         {
           const actual = compact.tools;
           for (const expected of [
@@ -956,25 +948,9 @@ for (const transportName of [
             assert.ok(actual.some((e) => isDeepStrictEqual(e, expected)));
           }
         }
-        // compact-ro: the 16 that change nothing (HandlerWrite's reads in
-        // one tool, 2026-12-27: three fewer), the three run tools, the
-        // debugger tool HandlerDebug (2026-12-19; one tool 2026-12-25),
-        // HandlerBatch, and HandlerSession (on stdio the leftover-session list
-        // and logoff, on http the long session); without --enable-data-tools, not
-        // HandlerGetData: 15 of the 16; HandlerAbapGit (its reads), always listed;
-        // HandlerScript (the script runs and the background runs of the long
-        // reads) and the five resource
-        // tools (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
-        // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
-        // and HandlerDumpView (26.6.0): one fewer. HandlerSearch in place of
-        // HandlerSystem and HandlerRepository (compact regroup): one fewer.
-        // HandlerRead in place of HandlerGet, HandlerGetPartial and
-        // HandlerVersionHistory (26.6.0): two fewer. HandlerWrite in place of
-        // the object writes and their reads (26.6.0).
-        assert.equal(
-          compactRo.tools.length,
-          14 + 3 + 1 + 1 + 1 + 6 + 4 + 1 - 2,
-        );
+        // compact-ro: the same but HandlerTransport, which writes alone;
+        // HandlerTest, HandlerProfile and HandlerWrite with their reads.
+        assert.equal(compactRo.tools.length, 11 + 5 + 4);
         assert.ok(compactRo.tools.includes('HandlerScript'));
         assert.ok(compactRo.tools.includes('HandlerRead'));
         assert.ok(compactRo.tools.includes('HandlerWrite'));

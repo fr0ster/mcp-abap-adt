@@ -26,6 +26,10 @@ const OWN_NAME: Readonly<Record<string, string>> = {
   TRANSPORT: 'transport_number',
   ENHANCEMENT_IMPLEMENTATION: 'enhancement_name',
   ENHANCEMENT_SPOT: 'enhancement_spot',
+  PROGRAM_TEXT_ELEMENTS: 'program_name',
+  FUNCTION_GROUP_TEXT_ELEMENTS: 'function_group_name',
+  CLASS_TEXT_ELEMENTS: 'class_name',
+  MESSAGE_CLASS: 'message_class_name',
 };
 
 /** A class include as the retired LOCAL_* type that read it. */

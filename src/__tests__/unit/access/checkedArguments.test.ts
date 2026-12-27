@@ -602,7 +602,9 @@ describe('readOnlyToolNames', () => {
         'RunProgramUnitTest',
         'RunUnitTest',
         'HandlerTest',
-        // HandlerProfile's list and view are reads: it is a read tool too.
+        // HandlerProfile's list and view are in the ro set, its run and
+        // schedule beside them: it runs code.
+        'HandlerProfile',
         // HandlerWrite's reads are in the ro set, its writes beside them: it writes.
         'HandlerWrite',
         'LogoffLeftoverSession',

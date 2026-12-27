@@ -34,6 +34,10 @@ import {
   SESSION_ACTIONS,
 } from '../../../lib/compact/session/handleHandlerSession';
 import {
+  handlerTestToolDefinition,
+  TEST_ACTIONS,
+} from '../../../lib/compact/test/definitions';
+import {
   HANDLER_WRITE,
   handlerWriteToolDefinition,
 } from '../../../lib/compact/write/definitions';
@@ -67,6 +71,7 @@ const REGISTERED: ReadonlyMap<string, ToolDefinition> = new Map(
     handlerScriptDefinition(SCRIPT_ACTIONS),
     // Both halves joined: every action.
     { name: HANDLER_PROFILE, ...handlerProfileDefinition(PROFILE_ACTIONS) },
+    handlerTestToolDefinition(TEST_ACTIONS),
   ].map((definition) => [definition.name, definition]),
 );
 

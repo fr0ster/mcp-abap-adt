@@ -27,9 +27,9 @@ import { toolProfileOf } from '../../../lib/access/toolProfile';
 import {
   COMPACT_ACTIVATE,
   COMPACT_ACTIVATE_ROUTES,
-  COMPACT_READ,
   type ProjectionVariant,
 } from '../../../lib/adtProjections';
+import { READ_TYPES } from '../../../lib/compact/readGroup';
 import { CompactScriptHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
 import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
@@ -419,7 +419,7 @@ describe('the parts a narrowed HandlerRead lists', () => {
       ],
       [{ deny: ['HandlerRead.TABLE'] }, [...OBJECTS, ...ADDRESSED], []],
       [
-        { deny: COMPACT_READ.onprem.map((value) => `HandlerRead.${value}`) },
+        { deny: READ_TYPES.onprem.map((value) => `HandlerRead.${value}`) },
         ADDRESSED,
         OBJECTS,
       ],
@@ -471,7 +471,8 @@ describe('Compact enhancement host access', () => {
     );
     const connection = recordingConnection();
     declareSystemKind(connection, 'onprem');
-    for (const option of [{ detailed: true }, { program: 'ZMAIN' }]) {
+    // `program` is no HandlerRead argument: an enhancement's main program is `parent_name`.
+    for (const option of [{ detailed: true }, { include_nested: true }]) {
       await assert.rejects(
         () =>
           entry.call(

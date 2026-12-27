@@ -29,12 +29,9 @@ const LOCK = 'LOCK_HANDLE_PLACEHOLDER';
 
 describe('eligible', () => {
   it('a listed tool with no when is eligible', () => {
-    assert.deepStrictEqual(
-      eligible('HandlerServiceBindingValidate', {}, 'rfc', 'compact'),
-      {
-        ok: true,
-      },
-    );
+    assert.deepStrictEqual(eligible('HandlerProfile', {}, 'rfc', 'compact'), {
+      ok: true,
+    });
   });
 
   it("a full-set tool is not listed: batch mode is the compact sets'", () => {

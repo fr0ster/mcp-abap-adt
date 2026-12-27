@@ -117,7 +117,7 @@ describe('compact covers what the low set did', () => {
     assert.equal(answered.sent, 0);
   });
 
-  for (const part of ['object_structure', 'node_structure']) {
+  for (const part of ['object_structure']) {
     it(
       format('HandlerRead part=%s needs object_adt_type and object_name', part),
       async () => {
@@ -134,7 +134,7 @@ describe('compact covers what the low set did', () => {
     );
   }
 
-  for (const part of ['source', 'metadata', 'urls', 'contents']) {
+  for (const part of ['source', 'metadata', 'urls']) {
     it(
       format(
         'HandlerRead part=%s without object_type is refused: object_type is required',

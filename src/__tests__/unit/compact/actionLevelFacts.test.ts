@@ -21,10 +21,13 @@ import {
 
 describe('facts by tool and action', () => {
   it('read and modify: no action answers by name, an action by its fact', () => {
-    // HandlerProfile and HandlerWrite have a half in each list: their
-    // actions decide.
+    // HandlerProfile, HandlerTest and HandlerWrite have a half in each
+    // list: their actions decide.
     for (const name of COMPACT_READ_ONLY_TOOL_NAMES.filter(
-      (each) => each !== 'HandlerProfile' && each !== 'HandlerWrite',
+      (each) =>
+        each !== 'HandlerProfile' &&
+        each !== 'HandlerTest' &&
+        each !== 'HandlerWrite',
     )) {
       assert.equal(isCompactRead(name), true);
       assert.equal(isCompactModify(name), false);

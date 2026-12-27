@@ -78,18 +78,14 @@ const tool = (name: string, property: string, handler: Handler) =>
 const group = {
   getName: () => 'unread-numbers',
   getHandlers: () => [
-    tool(
-      'HandlerServiceBindingValidate',
-      'program_name',
-      async (context, _args) => {
-        await context.connection.makeAdtRequest({
-          url: '/sap/bc/adt/programs/programs/prog_a/source/main',
-          method: 'GET',
-          timeout: 0,
-        });
-        return { isError: false, content: [{ type: 'text', text: 'a' }] };
-      },
-    ),
+    tool('HandlerProfile', 'program_name', async (context, _args) => {
+      await context.connection.makeAdtRequest({
+        url: '/sap/bc/adt/programs/programs/prog_a/source/main',
+        method: 'GET',
+        timeout: 0,
+      });
+      return { isError: false, content: [{ type: 'text', text: 'a' }] };
+    }),
     tool(
       'HandlerServiceBindingListTypes',
       'interface_name',
@@ -139,7 +135,7 @@ const ledger = new HandlerLedger();
     client.callTool({ name, arguments: args });
 
   await call('HandlerBatch', { action: 'begin' });
-  await call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
+  await call('HandlerProfile', { program_name: 'PROG_A' });
   await call('HandlerServiceBindingListTypes', { interface_name: 'IF_A' });
   const recorded: RecordedCall[] = [...(owner.opened()?.recorded ?? [])];
   const summary = textOf(await call('HandlerBatch', { action: 'end' }));

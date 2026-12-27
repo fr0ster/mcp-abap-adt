@@ -289,58 +289,61 @@ const FULL: BatchEntryCase[] = [
  * a function module by `GROUP|MODULE` and by `function_group_name`.
  */
 const SOURCE_READS: Array<[string, Record<string, unknown>]> = [
-  ['TRANSPORT', { transport_number: TRANSPORT }],
-  ['TABLE', { table_name: 'TAB_A' }],
-  ['STRUCTURE', { structure_name: 'STRU_A' }],
-  ['DDL', { ddl_name: 'DDL_A' }],
-  ['SERVICE_DEFINITION', { service_definition_name: 'SRVD_A' }],
-  ['SERVICE_BINDING', { service_binding_name: 'SRVB_A' }],
-  ['CLASS', { class_name: 'CLAS_A' }],
-  ['LOCAL_TEST_CLASS', { class_name: 'CLAS_A' }],
-  ['LOCAL_TYPES', { class_name: 'CLAS_A' }],
-  ['LOCAL_DEFINITIONS', { class_name: 'CLAS_A' }],
-  ['LOCAL_MACROS', { class_name: 'CLAS_A' }],
-  ['PROGRAM', { program_name: 'PROG_A' }],
-  ['INCLUDE', { include_name: 'INCL_A' }],
-  ['TYPE_GROUP', { type_group_name: 'TG_A' }],
-  ['ADOBE_FORM', { adobe_form_name: 'AF_A' }],
-  ['INTERFACE', { interface_name: 'INTF_A' }],
-  ['FUNCTION_GROUP', { function_group_name: 'FUGR_A' }],
-  ['BEHAVIOR_DEFINITION', { behavior_definition_name: 'BDEF_A' }],
-  ['BEHAVIOR_IMPLEMENTATION', { behavior_implementation_name: 'BIMP_A' }],
-  ['METADATA_EXTENSION', { metadata_extension_name: 'DDLX_A' }],
-  ['CLASS_TEXT_ELEMENTS', { class_name: 'CLAS_A' }],
+  ['TRANSPORT', { object_name: TRANSPORT }],
+  ['TABLE', { object_name: 'TAB_A' }],
+  ['STRUCTURE', { object_name: 'STRU_A' }],
+  ['DDL', { object_name: 'DDL_A' }],
+  ['SERVICE_DEFINITION', { object_name: 'SRVD_A' }],
+  ['SERVICE_BINDING', { object_name: 'SRVB_A' }],
+  ['CLASS', { object_name: 'CLAS_A' }],
+  // A class's local include: the class with its `include`.
+  ...['testclasses', 'implementations', 'definitions', 'macros'].map(
+    (include): [string, Record<string, unknown>] => [
+      'CLASS',
+      { object_name: 'CLAS_A', include },
+    ],
+  ),
+  ['PROGRAM', { object_name: 'PROG_A' }],
+  ['INCLUDE', { object_name: 'INCL_A' }],
+  ['TYPE_GROUP', { object_name: 'TG_A' }],
+  ['ADOBE_FORM', { object_name: 'AF_A' }],
+  ['INTERFACE', { object_name: 'INTF_A' }],
+  ['FUNCTION_GROUP', { object_name: 'FUGR_A' }],
+  ['BEHAVIOR_DEFINITION', { object_name: 'BDEF_A' }],
+  ['BEHAVIOR_IMPLEMENTATION', { object_name: 'BIMP_A' }],
+  ['METADATA_EXTENSION', { object_name: 'DDLX_A' }],
+  ['CLASS_TEXT_ELEMENTS', { object_name: 'CLAS_A' }],
 ];
 
 /** `HandlerRead` with part `metadata`: the one metadata GET. */
 const METADATA_READS: Array<[string, Record<string, unknown>]> = [
-  ['PACKAGE', { package_name: 'PKG_A' }],
-  ['DOMAIN', { domain_name: 'DOM_A' }],
-  ['DATA_ELEMENT', { data_element_name: 'DTEL_A' }],
-  ['FUNCTION_GROUP', { function_group_name: 'FUGR_A' }],
-  ['TABLE_TYPE', { table_type_name: 'TTYP_A' }],
-  ['TABLE', { table_name: 'TAB_A' }],
-  ['STRUCTURE', { structure_name: 'STRU_A' }],
-  ['DDL', { ddl_name: 'DDL_A' }],
-  ['SERVICE_DEFINITION', { service_definition_name: 'SRVD_A' }],
-  ['SERVICE_BINDING', { service_binding_name: 'SRVB_A' }],
-  ['CLASS', { class_name: 'CLAS_A' }],
-  ['PROGRAM', { program_name: 'PROG_A' }],
-  ['INCLUDE', { include_name: 'INCL_A' }],
-  ['TYPE_GROUP', { type_group_name: 'TG_A' }],
-  ['ADOBE_FORM', { adobe_form_name: 'AF_A' }],
-  ['INTERFACE', { interface_name: 'INTF_A' }],
-  ['FUNCTION_MODULE', CORPUS_MODULE],
+  ['PACKAGE', { object_name: 'PKG_A' }],
+  ['DOMAIN', { object_name: 'DOM_A' }],
+  ['DATA_ELEMENT', { object_name: 'DTEL_A' }],
+  ['FUNCTION_GROUP', { object_name: 'FUGR_A' }],
+  ['TABLE_TYPE', { object_name: 'TTYP_A' }],
+  ['TABLE', { object_name: 'TAB_A' }],
+  ['STRUCTURE', { object_name: 'STRU_A' }],
+  ['DDL', { object_name: 'DDL_A' }],
+  ['SERVICE_DEFINITION', { object_name: 'SRVD_A' }],
+  ['SERVICE_BINDING', { object_name: 'SRVB_A' }],
+  ['CLASS', { object_name: 'CLAS_A' }],
+  ['PROGRAM', { object_name: 'PROG_A' }],
+  ['INCLUDE', { object_name: 'INCL_A' }],
+  ['TYPE_GROUP', { object_name: 'TG_A' }],
+  ['ADOBE_FORM', { object_name: 'AF_A' }],
+  ['INTERFACE', { object_name: 'INTF_A' }],
   [
     'FUNCTION_MODULE',
     {
-      function_module_name: `${CORPUS_MODULE.function_group_name}|${CORPUS_MODULE.function_module_name}`,
+      object_name: CORPUS_MODULE.function_module_name,
+      parent_name: CORPUS_MODULE.function_group_name,
     },
   ],
-  ['BEHAVIOR_DEFINITION', { behavior_definition_name: 'BDEF_A' }],
-  ['BEHAVIOR_IMPLEMENTATION', { behavior_implementation_name: 'BIMP_A' }],
-  ['METADATA_EXTENSION', { metadata_extension_name: 'DDLX_A' }],
-  ['MESSAGE_CLASS', { message_class_name: 'MSAG_A' }],
+  ['BEHAVIOR_DEFINITION', { object_name: 'BDEF_A' }],
+  ['BEHAVIOR_IMPLEMENTATION', { object_name: 'BIMP_A' }],
+  ['METADATA_EXTENSION', { object_name: 'DDLX_A' }],
+  ['MESSAGE_CLASS', { object_name: 'MSAG_A' }],
 ];
 
 /** The object types HandlerWrite's `lock` / `unlock` take but `PACKAGE`. */
@@ -481,46 +484,6 @@ const COMPACT: BatchEntryCase[] = [
   {
     tool: 'HandlerRead',
     args: {
-      part: 'node_structure',
-      object_adt_type: 'CLAS/OC',
-      object_name: 'CLAS_A',
-    },
-  },
-  {
-    tool: 'HandlerRead',
-    args: {
-      part: 'node_structure',
-      object_adt_type: 'PROG/P',
-      object_name: 'PROG_A',
-    },
-    body: NODE_LEVEL,
-  },
-  // A package's blank body: the empty listing, both readings stated.
-  {
-    tool: 'HandlerRead',
-    args: {
-      part: 'node_structure',
-      object_adt_type: 'DEVC/K',
-      object_name: 'PKG_A',
-    },
-    body: '',
-  },
-  {
-    tool: 'HandlerRead',
-    args: {
-      part: 'node_structure',
-      object_adt_type: 'DEVC/K',
-      object_name: 'PKG_A',
-    },
-    body: NODE_LEVEL,
-  },
-  {
-    tool: 'HandlerRead',
-    args: { part: 'virtual_folders', object_search_pattern: 'Z*' },
-  },
-  {
-    tool: 'HandlerRead',
-    args: {
       object_type: 'TRANSPORT',
       part: 'metadata',
       object_name: TRANSPORT,
@@ -535,18 +498,14 @@ const COMPACT: BatchEntryCase[] = [
       object_name: TRANSPORT,
     },
   },
-  ...['activation_status', 'activation_results'].map((part) => ({
-    tool: 'HandlerRead',
-    args: { part, run_id: 'RUN_A' },
-  })),
   // HandlerWrite reads the same runs by its actions.
   ...['activation_status', 'activation_results'].map((action) => ({
     tool: 'HandlerWrite',
     args: { action, run_id: 'RUN_A' },
   })),
   ...[
-    { object_type: 'TABLE', table_name: 'TAB_A' },
-    { object_type: 'STRUCTURE', structure_name: 'TAB_A' },
+    { object_type: 'TABLE', object_name: 'TAB_A' },
+    { object_type: 'STRUCTURE', object_name: 'TAB_A' },
   ].map((named) => ({
     tool: 'HandlerRead',
     args: { ...named, part: 'fields' },
@@ -657,11 +616,6 @@ const COMPACT: BatchEntryCase[] = [
   ...['unit_result', 'cds_result'].map((action) => ({
     tool: 'HandlerTest',
     args: { action, run_id: 'RUN_A' },
-    body: UNIT_RESULT,
-  })),
-  ...['UNIT_TEST', 'CDS_UNIT_TEST'].map((object_type) => ({
-    tool: 'HandlerRead',
-    args: { object_type, run_id: 'RUN_A' },
     body: UNIT_RESULT,
   })),
   ...LOCKED_TYPES.map(([object_type, object_name]) => ({

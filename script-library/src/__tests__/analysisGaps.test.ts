@@ -371,7 +371,10 @@ for (const set of SETS) {
         arg({ name, args }, 'part') !== 'metadata'
           ? base(name, {
               ...objectOf(args),
-              transport_number: DEVELOPMENT_TRANSPORT,
+              // HandlerRead names the request object_name.
+              ...(name === 'HandlerRead'
+                ? { object_name: DEVELOPMENT_TRANSPORT }
+                : { transport_number: DEVELOPMENT_TRANSPORT }),
             })
           : base(name, args);
       const { resource } = await developmentOn(set, server, {

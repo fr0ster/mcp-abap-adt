@@ -762,8 +762,8 @@ describe('BatchEnd', () => {
       getHandlers: () => [
         {
           toolDefinition: {
-            name: 'HandlerServiceBindingValidate',
-            description: 'HandlerServiceBindingValidate',
+            name: 'HandlerProfile',
+            description: 'HandlerProfile',
             inputSchema: z.object({ program_name: z.string().optional() }),
           },
           // Two parameters: the server hands `(context, args)` by the arity.
@@ -786,7 +786,7 @@ describe('BatchEnd', () => {
     });
     s.begin();
     assert.deepStrictEqual(
-      await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' }),
+      await s.call('HandlerProfile', { program_name: 'PROG_A' }),
       {
         content: [],
       },
@@ -842,7 +842,7 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerServiceBindingValidate', async (context) => {
+        own('HandlerProfile', async (context) => {
           await context.connection.makeAdtRequest(READ);
           after = true;
           return built('built when read');
@@ -851,7 +851,7 @@ describe('BatchEnd splits, the read answers', () => {
     });
     s.begin();
     assert.deepStrictEqual(
-      await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' }),
+      await s.call('HandlerProfile', { program_name: 'PROG_A' }),
       {
         content: [],
       },
@@ -888,12 +888,12 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerFeed', waitsForTheOther('first')),
+        own('HandlerGetData', waitsForTheOther('first')),
         own('HandlerWrite', waitsForTheOther('second')),
       ],
     });
     s.begin();
-    await s.call('HandlerFeed', { program_name: 'PROG_A' });
+    await s.call('HandlerGetData', { program_name: 'PROG_A' });
     await s.call('HandlerWrite', {
       action: 'binding_types',
       class_name: 'CLAS_B',
@@ -913,7 +913,7 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerServiceBindingValidate', async (context) => {
+        own('HandlerProfile', async (context) => {
           await context.connection.makeAdtRequest(READ);
           runs += 1;
           return built(`run ${runs}`);
@@ -921,7 +921,7 @@ describe('BatchEnd splits, the read answers', () => {
       ],
     });
     s.begin();
-    await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
+    await s.call('HandlerProfile', { program_name: 'PROG_A' });
     await s.end();
     const twice = await s.answers([1, 1]);
     const again = await s.answers([1]);
@@ -938,7 +938,7 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerServiceBindingValidate', async (context) => {
+        own('HandlerProfile', async (context) => {
           await context.connection.makeAdtRequest(READ);
           await context.connection.makeAdtRequest({
             ...READ,
@@ -949,7 +949,7 @@ describe('BatchEnd splits, the read answers', () => {
       ],
     });
     s.begin();
-    await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
+    await s.call('HandlerProfile', { program_name: 'PROG_A' });
     assert.deepStrictEqual((await s.end()).summary, {
       recorded: 1,
       sent: 1,
@@ -979,7 +979,7 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerServiceBindingValidate', async (context) => {
+        own('HandlerProfile', async (context) => {
           try {
             await context.connection.makeAdtRequest(READ);
             return built('read');
@@ -990,7 +990,7 @@ describe('BatchEnd splits, the read answers', () => {
       ],
     });
     s.begin();
-    await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
+    await s.call('HandlerProfile', { program_name: 'PROG_A' });
     await s.end();
     for (let turn = 0; turn < 20; turn += 1) {
       await new Promise((r) => setImmediate(r));
@@ -1026,12 +1026,12 @@ describe("BatchEnd's error, no map", () => {
       part: sap,
       envelope,
       groups: [
-        own('HandlerFeed', noting('a')),
+        own('HandlerGetData', noting('a')),
         own('HandlerWrite', noting('b')),
       ],
     });
     s.begin();
-    await s.call('HandlerFeed', { program_name: 'PROG_A' });
+    await s.call('HandlerGetData', { program_name: 'PROG_A' });
     await s.call('HandlerWrite', {
       action: 'binding_types',
       class_name: 'CLAS_B',
@@ -1177,14 +1177,14 @@ describe('BatchEnd: more parts than requests', () => {
       envelope: async (parts) =>
         envelopeResponse([...parts, ...parts].map(sap)),
       groups: [
-        own('HandlerServiceBindingValidate', async (context) => {
+        own('HandlerProfile', async (context) => {
           await context.connection.makeAdtRequest(READ);
           return built('a');
         }),
       ],
     });
     s.begin();
-    await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
+    await s.call('HandlerProfile', { program_name: 'PROG_A' });
     const { answer, summary } = await s.end();
     assert.equal(answer.isError, true);
     assert.deepStrictEqual(summary, {
@@ -1211,7 +1211,7 @@ describe('a resumed handler reaching the connection after its part', () => {
           tools: [],
           part: sap,
           groups: [
-            own('HandlerServiceBindingValidate', async (context) => {
+            own('HandlerProfile', async (context) => {
               await context.connection.makeAdtRequest(READ);
               await context.connection[member]();
               return built('never');
@@ -1219,7 +1219,7 @@ describe('a resumed handler reaching the connection after its part', () => {
           ],
         });
         s.begin();
-        await s.call('HandlerServiceBindingValidate', {
+        await s.call('HandlerProfile', {
           program_name: 'PROG_A',
         });
         await s.end();

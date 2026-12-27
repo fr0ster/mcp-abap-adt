@@ -39,7 +39,12 @@ describe('Compact Router Coverage', () => {
         const operations = Object.keys(
           routesFor(objectType as (typeof COMPACT_OBJECT_TYPES)[number]),
         ).sort();
-        assert.deepStrictEqual(operations, [...expectedOps].sort());
+        // A transaction is read by HandlerRead's own route (GetTransaction),
+        // in no router map.
+        assert.deepStrictEqual(
+          operations,
+          objectType === 'TRANSACTION' ? [] : [...expectedOps].sort(),
+        );
       },
     );
   }

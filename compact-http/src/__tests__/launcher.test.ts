@@ -64,7 +64,9 @@ describe('mcp-abap-adt-compact-http', () => {
       .flatMap((group) => group.getHandlers());
     // HandlerTest in place of HandlerCheckRun and the five unit-test tools;
     // HandlerWrite in place of the object writes and their reads.
-    assert.equal(tools.length, 13);
+    // Read, Search, Test, Profile, Feed, Write, Transport, AbapGit, Debug,
+    // Script, Session, Batch.
+    assert.equal(tools.length, 12);
     assert.ok(
       tools.some((entry) => entry.toolDefinition.name === 'HandlerRead'),
     );

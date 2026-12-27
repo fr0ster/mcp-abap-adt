@@ -84,12 +84,12 @@ function launches(
   },
 ): TakeUpLaunches {
   return {
-    first: async () => standIn('first', log, { HandlerLock: options.lock }),
+    first: async () => standIn('first', log, { HandlerWrite: options.lock }),
     second: async () => {
       log.push('second.launch');
       if (options.secondFails === true) throw new Error('the launch failed');
       return standIn('second', log, {
-        HandlerGet: options.takeUp ?? text({ source: '...' }),
+        HandlerRead: options.takeUp ?? text({ source: '...' }),
       });
     },
     separate: async () => {
@@ -117,7 +117,7 @@ const CLEANUP = [
   'cleaner.close',
 ];
 
-const LOCKED_AND_KILLED = ['first.HandlerLock', 'first.kill', 'first.close'];
+const LOCKED_AND_KILLED = ['first.HandlerWrite', 'first.kill', 'first.close'];
 
 describe('the take-up flow', () => {
   it('held while taken up, free after its logoff: the separate session locks and unlocks, nothing left to clean', async () => {
@@ -135,7 +135,7 @@ describe('the take-up flow', () => {
     assert.deepEqual(log, [
       ...LOCKED_AND_KILLED,
       'second.launch',
-      'second.HandlerGet',
+      'second.HandlerRead',
       'separate.open',
       'separate.lock',
       'second.stop',
@@ -194,7 +194,7 @@ describe('the take-up flow', () => {
     assert.deepEqual(log, [
       ...LOCKED_AND_KILLED,
       'second.launch',
-      'second.HandlerGet',
+      'second.HandlerRead',
       'second.stop',
       'second.close',
       ...CLEANUP,
@@ -216,7 +216,7 @@ describe('the take-up flow', () => {
     assert.deepEqual(log, [
       ...LOCKED_AND_KILLED,
       'second.launch',
-      'second.HandlerGet',
+      'second.HandlerRead',
       'separate.open',
       'separate.lock',
       'separate.unlock',
@@ -249,7 +249,7 @@ describe('the take-up flow', () => {
     assert.deepEqual(log, [
       ...LOCKED_AND_KILLED,
       'second.launch',
-      'second.HandlerGet',
+      'second.HandlerRead',
       'separate.open',
       'separate.lock',
       'second.stop',

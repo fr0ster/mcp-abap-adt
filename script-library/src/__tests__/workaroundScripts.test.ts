@@ -1341,8 +1341,7 @@ class WorkaroundServer extends ClassRunServer {
       });
     }
     if (name === FIELDS_TOOL[this.set]) {
-      const object =
-        field(args, this.set === 'core' ? 'object_name' : 'table_name') ?? '';
+      const object = field(args, 'object_name') ?? '';
       const list = this.lists[object];
       return list === undefined ? refused('not found') : ok(list);
     }
@@ -9056,7 +9055,8 @@ function askedName(kind: string, args: JsonValue): string {
   if (kind === 'search') {
     return field(args, 'query') ?? field(args, key ?? '') ?? '';
   }
-  return field(args, key ?? '') ?? '';
+  // HandlerRead names every object `object_name`.
+  return field(args, key ?? '') ?? field(args, 'object_name') ?? '';
 }
 
 /** A server with the tables by `rowsOf` (undefined: no SQL read), the helper class's `output`, the ADT facts and a code-facts table. */

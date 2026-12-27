@@ -296,12 +296,12 @@ describe('recording in batch mode', () => {
     const s = await stand([
       groupOf([
         tool('HandlerWrite', oneGet('/first', delayed)),
-        tool('HandlerFeed', oneGet('/second')),
+        tool('HandlerGetData', oneGet('/second')),
       ]),
     ]);
     const answers = await Promise.all([
       s.call('HandlerWrite', { action: 'binding_types', name: 'Z' }),
-      s.call('HandlerFeed', { name: 'Z' }),
+      s.call('HandlerGetData', { name: 'Z' }),
     ]);
     assert.deepStrictEqual(answers, [{ content: [] }, { content: [] }]);
     assert.deepStrictEqual(s.recorded, ['/first', '/second']);
@@ -355,12 +355,12 @@ describe('recording in batch mode', () => {
     const s = await stand([
       groupOf([
         tool('HandlerWrite', twoParts),
-        tool('HandlerFeed', oneGet('/b')),
+        tool('HandlerGetData', oneGet('/b')),
       ]),
     ]);
     await Promise.all([
       s.call('HandlerWrite', { action: 'binding_types', name: 'Z' }),
-      s.call('HandlerFeed', { name: 'Z' }),
+      s.call('HandlerGetData', { name: 'Z' }),
     ]);
     assert.deepStrictEqual(s.recorded, ['/a-1', '/a-2', '/b']);
     assert.deepStrictEqual(recordedCalls(s), [1, 2]);
@@ -373,7 +373,7 @@ describe('recording in batch mode', () => {
     const s = await stand([
       groupOf([
         tool(
-          'HandlerServiceBindingValidate',
+          'HandlerProfile',
           async (context, args) => {
             received = args;
             return oneGet('/class')(context, args);
@@ -385,13 +385,13 @@ describe('recording in batch mode', () => {
         ),
       ]),
     ]);
-    await s.call('HandlerServiceBindingValidate', {
+    await s.call('HandlerProfile', {
       class_name: 'ZCL_PLACEHOLDER',
       unknown: 1,
     });
     assert.equal(asked.mock.callCount(), 1);
     const [name, args, kind] = asked.mock.calls[0]?.arguments ?? [];
-    assert.equal(name, 'HandlerServiceBindingValidate');
+    assert.equal(name, 'HandlerProfile');
     assert.deepStrictEqual(args, {
       class_name: 'ZCL_PLACEHOLDER',
       version: 'active',
@@ -452,14 +452,14 @@ describe('recording in batch mode', () => {
   it('a handler that refuses its arguments before sending answers at once and takes no number', async () => {
     const s = await stand([
       groupOf([
-        tool('HandlerServiceBindingValidate', async () => ({
+        tool('HandlerProfile', async () => ({
           isError: true,
           content: [{ type: 'text', text: 'class_name is required' }],
         })),
         tool('HandlerWrite', oneGet('/program')),
       ]),
     ]);
-    const answer = await s.call('HandlerServiceBindingValidate', { name: '' });
+    const answer = await s.call('HandlerProfile', { name: '' });
     assert.deepStrictEqual(answer, {
       isError: true,
       content: [{ type: 'text', text: 'class_name is required' }],

@@ -10,7 +10,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { offersValue } from '@mcp-abap-adt/lib/embeddable';
+import { offersValueOrPart } from '@mcp-abap-adt/lib/embeddable';
 import { parseHeader } from '../index';
 import { SHIPPED_SCRIPTS } from '../shipped';
 import { compactSet, viewOf } from './stand';
@@ -103,17 +103,18 @@ describe('the shipped scripts’ headers', () => {
           tool !== undefined,
           `${script.group}/${script.set}/${script.name}.js calls ${call.tool}`,
         );
-        // A value it names is one the tool's schema offers.
+        // A value it names is one the tool's schema offers, as a dispatch
+        // value or a part (`@calls HandlerRead outline CLASS`).
         if (call.value !== undefined) {
           assert.ok(
-            offersValue(tool, call.value),
+            offersValueOrPart(tool, call.value),
             `${script.group}/${script.set}/${script.name}.js calls ${call.tool} ${call.value}`,
           );
         }
         // The type it names beside an action, likewise.
         if (call.type !== undefined) {
           assert.ok(
-            offersValue(tool, call.type),
+            offersValueOrPart(tool, call.type),
             `${script.group}/${script.set}/${script.name}.js calls ${call.tool} ${call.value} ${call.type}`,
           );
         }

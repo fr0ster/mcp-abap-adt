@@ -19,7 +19,7 @@ import type {
 import {
   TOOL_DEFINITION as HandlerTestRun,
   handleHandlerTest,
-} from '../../../compact-modify/src/handlers/handleHandlerTest';
+} from '../../../compact-modify/src/handlers/handleHandlerTestRuns';
 import { handleCreateFunctionGroupUnitTest } from '../../handlers/unit_test/high/handleCreateFunctionGroupUnitTest';
 import { handleCreateProgramUnitTest } from '../../handlers/unit_test/high/handleCreateProgramUnitTest';
 import { handleCreateUnitTest } from '../../handlers/unit_test/high/handleCreateUnitTest';

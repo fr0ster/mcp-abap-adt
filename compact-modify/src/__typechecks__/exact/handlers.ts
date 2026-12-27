@@ -29,7 +29,7 @@ import {
 import {
   TOOL_DEFINITION as HandlerTest,
   handleHandlerTest,
-} from '../../handlers/handleHandlerTest';
+} from '../../handlers/handleHandlerTestRuns';
 import {
   TOOL_DEFINITION as HandlerTransport,
   handleHandlerTransport,

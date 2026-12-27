@@ -17,6 +17,7 @@ import type {
   McpResult,
 } from '../../../script-runs/src/runner/wire';
 import { DEVELOPMENT_TRANSPORT } from './fixtures/analysisCorpus';
+import { legacyRead } from './fixtures/legacyRead';
 import { type WorldObject, WorldServer } from './fixtures/sourceWorld';
 import {
   codeOf,
@@ -94,7 +95,12 @@ class ChangesServer extends WorldServer {
   }
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
-    const call = objectOf(args);
+    // A HandlerRead call's members as sent, and those it does not carry as
+    // the read it replaced names them (`view`, `transport_number`).
+    const call = {
+      ...objectOf(legacyRead(name, args).args),
+      ...objectOf(args),
+    };
     if (isRunTool(name)) {
       const item = runItemOf(name, args);
       const script = String(item.script_uri).slice(
@@ -150,9 +156,13 @@ class ChangesServer extends WorldServer {
       this.searched.push(targets);
       return json({
         queries: targets.map((target) => {
+          // Core names a module GROUP|MODULE, compact its group in parent_name.
+          const named =
+            target.parent_name === undefined
+              ? String(target.object_name)
+              : `${String(target.parent_name)}|${String(target.object_name)}`;
           const items = [
-            ...(this.users[`${target.object_type} ${target.object_name}`] ??
-              []),
+            ...(this.users[`${String(target.object_type)} ${named}`] ?? []),
           ].map((item) => ({ ...item, role: 'result' }));
           return {
             items,
@@ -514,7 +524,13 @@ for (const set of SETS) {
         ): Promise<McpResult> {
           const answer = await super.answer(name, args);
           // The include as SAP has it now: its marked line is another than the module's.
-          return memberOf(args, 'include_name') === 'LRSTD_FGU01'
+          // Core names the include include_name, compact HandlerRead
+          // object_name of an INCLUDE.
+          const include =
+            memberOf(args, 'object_type') === 'INCLUDE'
+              ? memberOf(args, 'object_name')
+              : memberOf(args, 'include_name');
+          return include === 'LRSTD_FGU01'
             ? json({
                 success: true,
                 source: [
@@ -1075,10 +1091,15 @@ for (const set of SETS) {
         },
       ]);
       await run(set, 'impact', server, { index });
+      // Core names a module GROUP|MODULE, compact its group in parent_name.
       assert.deepEqual(
         server.searched
           .flat()
-          .map((each) => each.object_name)
+          .map((each) =>
+            each.parent_name === undefined
+              ? each.object_name
+              : `${String(each.parent_name)}|${String(each.object_name)}`,
+          )
           .sort(),
         ['ZFG|Z_READ', 'ZFG|Z_REFUSED'],
       );
@@ -1113,10 +1134,16 @@ for (const set of SETS) {
       assert.deepEqual(
         server.searched
           .flat()
+          // Compact names the container by its holder type (parent_type).
           .map((each) => [
             each.object_type,
             each.object_name,
-            each.container ?? null,
+            each.container ??
+              (each.parent_type === 'PROG'
+                ? 'program'
+                : each.parent_type === 'FUGR'
+                  ? 'function_group'
+                  : null),
           ])
           .sort(),
         [
@@ -1154,8 +1181,11 @@ for (const set of SETS) {
         targets: [{ type: 'PROG', name: 'ZONE' }],
         depth: 1,
       });
+      // Core names the class class_name, compact HandlerRead object_name.
       const reads = server.calls.filter(
-        (call) => objectOf(call.args).class_name === 'ZCL_U',
+        (call) =>
+          (objectOf(call.args).class_name ??
+            objectOf(call.args).object_name) === 'ZCL_U',
       );
       assert.equal(reads.length, 4);
       // Recorded: into an envelope, or while its key has a batch open.

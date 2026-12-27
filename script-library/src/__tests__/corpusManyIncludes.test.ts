@@ -140,6 +140,10 @@ const includeOf = (call: RecordedCall): string | undefined => {
 
 /** The program a call reads: its outline, its source or its metadata. */
 const programOf = (call: RecordedCall): string | undefined => {
+  // HandlerRead names an include object_name too: that one is includeOf's.
+  if (call.name === 'HandlerRead' && arg(call, 'object_type') === 'INCLUDE') {
+    return undefined;
+  }
   const name =
     call.name === 'GetObjectOutline' || call.name === 'HandlerRead'
       ? arg(call, 'object_name')
@@ -234,7 +238,8 @@ for (const set of SETS) {
       const outlines = server.calls
         .filter(
           (call) =>
-            call.name === 'GetObjectOutline' || call.name === 'HandlerRead',
+            call.name === 'GetObjectOutline' ||
+            (call.name === 'HandlerRead' && arg(call, 'part') === 'outline'),
         )
         .map(programOf);
       assert.deepEqual(

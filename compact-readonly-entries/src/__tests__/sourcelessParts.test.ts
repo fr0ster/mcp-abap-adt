@@ -29,14 +29,18 @@ describe('SOURCELESS', () => {
         'ENHANCEMENT_SPOT',
         'MESSAGE_CLASS',
         'MESSAGE_CLASS_MESSAGE',
+        'TRANSACTION',
       ],
     );
   });
 });
 
 for (const variant of ['onprem', 'cloud'] as const) {
-  describe(`SOURCELESS against HandlerGet's parts (${variant})`, () => {
+  describe(`SOURCELESS against HandlerRead's parts (${variant})`, () => {
     for (const type of SOURCELESS) {
+      // A transaction's properties are HandlerRead's own read
+      // (GetTransaction), not a part route.
+      if (type === 'TRANSACTION') continue;
       it(`${type} offers metadata and no source`, () => {
         assert.equal(hasSourcePart(type), false);
         assert.equal(isSourceless(type), true);

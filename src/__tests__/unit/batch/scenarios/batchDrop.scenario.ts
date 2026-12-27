@@ -66,18 +66,14 @@ const tool = (name: string, property: string, handler: Handler) =>
 const group = {
   getName: () => 'batch-drop',
   getHandlers: () => [
-    tool(
-      'HandlerServiceBindingValidate',
-      'program_name',
-      async (context, _args) => {
-        await context.connection.makeAdtRequest({
-          url: '/sap/bc/adt/programs/programs/prog_a/source/main',
-          method: 'GET',
-          timeout: 0,
-        });
-        return { isError: false, content: [{ type: 'text', text: 'a' }] };
-      },
-    ),
+    tool('HandlerProfile', 'program_name', async (context, _args) => {
+      await context.connection.makeAdtRequest({
+        url: '/sap/bc/adt/programs/programs/prog_a/source/main',
+        method: 'GET',
+        timeout: 0,
+      });
+      return { isError: false, content: [{ type: 'text', text: 'a' }] };
+    }),
     tool(
       'HandlerServiceBindingListTypes',
       'interface_name',
@@ -128,7 +124,7 @@ const ledger = new HandlerLedger();
 
   const answers = [
     await client.callTool({
-      name: 'HandlerServiceBindingValidate',
+      name: 'HandlerProfile',
       arguments: { program_name: 'PROG_A' },
     }),
     await client.callTool({

@@ -77,8 +77,9 @@ const searched = (name: string) => (call: Call) =>
     listOf(arg(call, 'objects')).some(
       (each) => objectOf(each).name === name,
     )) ||
+  // HandlerSearch's search_object names its mask `query`.
   (arg(call, 'action') === 'search_object' &&
-    arg(call, 'object_name') === name);
+    (arg(call, 'query') ?? arg(call, 'object_name')) === name);
 
 const enhancementsRead = (call: Call): boolean =>
   call.name === 'GetEnhancements' || isPart('enhancements')(call);
@@ -431,8 +432,12 @@ for (const set of SETS) {
         ...DEVELOPMENT,
       });
       assert.equal(
+        // The calls as sent: the fixture answers a HandlerRead call as the
+        // HandlerGet it replaced, which it records too.
         server.reads.filter(
-          (call) => arg(call, 'enhancement_name') === 'ZENH_LDB',
+          (call) =>
+            call.name !== 'HandlerGet' &&
+            arg(call, 'enhancement_name') === 'ZENH_LDB',
         ).length,
         1,
       );

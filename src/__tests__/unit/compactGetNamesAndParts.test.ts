@@ -118,7 +118,7 @@ describe('HandlerRead: object_name, and the part a call names none of', () => {
     assert.equal(refused.isError, true);
     assert.ok(
       refused.text.includes(
-        'part=source is not available for object_type=PACKAGE. It offers: metadata, contents.',
+        'part=source is not available for object_type=PACKAGE. It offers: metadata.',
       ),
       refused.text,
     );

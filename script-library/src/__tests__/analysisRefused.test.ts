@@ -71,7 +71,8 @@ const searchFor =
   (name: string) =>
   (call: Call): boolean =>
     arg(call, 'action') === 'search_object' &&
-    arg(call, 'object_name') === name;
+    // HandlerSearch's search_object names its mask `query`.
+    (arg(call, 'query') ?? arg(call, 'object_name')) === name;
 
 async function run(
   set: SetName,

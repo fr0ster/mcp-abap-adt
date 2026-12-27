@@ -15,6 +15,7 @@ import {
   DEVELOPMENT_TRANSPORT,
   FixtureServer,
 } from './fixtures/analysisCorpus';
+import { legacyRead } from './fixtures/legacyRead';
 import { canonical, canonicalResources, runScript } from './quickjsRun';
 
 export const SETS = ['core', 'compact'] as const;
@@ -55,9 +56,13 @@ export interface Call {
   readonly args: JsonValue;
 }
 
-/** A member of a call's args. */
+/**
+ * A member of a call's args; a member a HandlerRead call does not carry, as
+ * the read it replaced names it (`include_name` for its `object_name`).
+ */
 export const arg = (call: Call, key: string): JsonValue | undefined =>
-  objectOf(call.args)[key];
+  objectOf(call.args)[key] ??
+  objectOf(legacyRead(call.name, call.args).args)[key];
 
 /** Whether `call` reads the outline of `name`. */
 export const outlineOf =
@@ -113,7 +118,9 @@ export const modifiedRead = (call: Call): boolean =>
 /** Whether `call` lists the development's packages' contents. */
 export const contentsRead = (call: Call): boolean =>
   (call.name === 'GetPackageContents' ||
-    (call.name === 'HandlerRead' && arg(call, 'part') === 'contents')) &&
+    (call.name === 'HandlerSearch' &&
+      arg(call, 'action') === 'package_tree' &&
+      arg(call, 'flat') === true)) &&
   arg(call, 'package_names') !== undefined;
 
 /** A fixture server whose answers to the calls `slow` picks come `turns` turns later. */

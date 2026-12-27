@@ -41,7 +41,7 @@
       }
     },
     {
-      "name": "HandlerGet",
+      "name": "HandlerRead",
       "variant": "onprem",
       "binary": "mcp-abap-adt-compact",
       "schema": {
@@ -84,7 +84,7 @@
         "value": {}
       }
     ],
-    "HandlerGet": [
+    "HandlerRead": [
       {
         "listedBy": [
           "onprem mcp-abap-adt-compact"
@@ -107,13 +107,13 @@
         "onprem": "src/__tests__/integration/thing.test.ts"
       }
     },
-    "HandlerGet#CLASS#source": {
+    "HandlerRead#CLASS#source": {
       "unit": "src/__tests__/unit/thing.test.ts",
       "live": {
         "onprem": "src/__tests__/integration/thing.test.ts"
       }
     },
-    "HandlerGet#-#object_structure": {
+    "HandlerRead#-#object_structure": {
       "unit": "src/__tests__/unit/thing.test.ts",
       "live": {
         "onprem": "src/__tests__/integration/thing.test.ts"

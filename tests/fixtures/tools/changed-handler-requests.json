@@ -1581,7 +1581,7 @@
   },
   "onprem HandlerRead PACKAGE part=source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=source is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=source is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=metadata": {
     "requests": [
@@ -1597,73 +1597,59 @@
   },
   "onprem HandlerRead PACKAGE part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
-  },
-  "onprem HandlerRead PACKAGE part=contents": {
-    "requests": [
-      {
-        "method": "POST",
-        "url": "/sap/bc/adt/communication/batch",
-        "data": "--batch_<boundary>\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nPOST /sap/bc/adt/repository/nodestructure?parent_type=DEVC%2FK&parent_name=OBJ_A&parent_tech_name=OBJ_A&withShortDescriptions=false HTTP/1.1\r\nAccept: application/vnd.sap.as+xml;dataname=com.sap.adt.RepositoryObjectTreeContent, application/vnd.sap.adt.repository.nodestructure.v1+xml, application/xml\r\nContent-Type: application/vnd.sap.as+xml; charset=UTF-8; dataname=null\r\nContent-Length: 181\r\n\r\n<?xml version=\"1.0\" encoding=\"UTF-8\"?><asx:abap xmlns:asx=\"http://www.sap.com/abapxml\" version=\"1.0\"><asx:values><DATA><TV_NODEKEY>000000</TV_NODEKEY></DATA></asx:values></asx:abap>\r\n\r\n--batch_<boundary>--\r\n",
-        "headers": {
-          "Content-Type": "multipart/mixed; boundary=batch_<boundary>",
-          "Accept": "multipart/mixed"
-        }
-      }
-    ],
-    "ended": "error answer: {\"message\":\"Invalid ADT batch response: missing multipart boundary\",\"origin\":\"connection\",\"step\":\"read package node structure\",\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/communication/batch\"}}"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=fields": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=layout": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=layout is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=layout is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=schema": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=schema is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=schema is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=size": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=size is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=size is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=enhancements": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=enhancements is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=enhancements is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=action_log": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=action_log is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=action_log is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=main_programs is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=main_programs is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=draft": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=draft is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=draft is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=outline": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=outline is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=outline is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=elements": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=elements is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=elements is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=versions": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=versions is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=versions is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=version_source is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=version_source is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead PACKAGE part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=version_diff is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=version_diff is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead DOMAIN part=source": {
     "requests": [],
@@ -1684,10 +1670,6 @@
   "onprem HandlerRead DOMAIN part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=DOMAIN. It offers: metadata, draft, versions, version_source, version_diff. at part"
-  },
-  "onprem HandlerRead DOMAIN part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=DOMAIN. It offers: metadata, draft, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead DOMAIN part=fields": {
     "requests": [],
@@ -1790,10 +1772,6 @@
   "onprem HandlerRead DATA_ELEMENT part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=DATA_ELEMENT. It offers: metadata, draft, versions, version_source, version_diff. at part"
-  },
-  "onprem HandlerRead DATA_ELEMENT part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=DATA_ELEMENT. It offers: metadata, draft, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead DATA_ELEMENT part=fields": {
     "requests": [],
@@ -1904,10 +1882,6 @@
   "onprem HandlerRead TABLE part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TABLE. It offers: source, metadata, fields, size, draft, versions, version_source, version_diff. at part"
-  },
-  "onprem HandlerRead TABLE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TABLE. It offers: source, metadata, fields, size, draft, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead TABLE part=fields": {
     "requests": [
@@ -2035,10 +2009,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=STRUCTURE. It offers: source, metadata, fields, size, draft, versions, version_source, version_diff. at part"
   },
-  "onprem HandlerRead STRUCTURE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=STRUCTURE. It offers: source, metadata, fields, size, draft, versions, version_source, version_diff. at part"
-  },
   "onprem HandlerRead STRUCTURE part=fields": {
     "requests": [
       {
@@ -2157,10 +2127,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TABLE_TYPE. It offers: metadata, draft, versions. at part"
   },
-  "onprem HandlerRead TABLE_TYPE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TABLE_TYPE. It offers: metadata, draft, versions. at part"
-  },
   "onprem HandlerRead TABLE_TYPE part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=TABLE_TYPE. It offers: metadata, draft, versions. at part"
@@ -2270,10 +2236,6 @@
   "onprem HandlerRead DDL part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=DDL. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
-  },
-  "onprem HandlerRead DDL part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=DDL. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead DDL part=fields": {
     "requests": [],
@@ -2392,10 +2354,6 @@
   "onprem HandlerRead SERVICE_DEFINITION part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=SERVICE_DEFINITION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
-  },
-  "onprem HandlerRead SERVICE_DEFINITION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=SERVICE_DEFINITION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead SERVICE_DEFINITION part=fields": {
     "requests": [],
@@ -2542,10 +2500,6 @@
     ],
     "ended": "answered"
   },
-  "onprem HandlerRead SERVICE_BINDING part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls, versions, version_source, version_diff. at part"
-  },
   "onprem HandlerRead SERVICE_BINDING part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls, versions, version_source, version_diff. at part"
@@ -2633,10 +2587,6 @@
   "onprem HandlerRead CLASS part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=CLASS. It offers: source, metadata, size, enhancements, draft, outline, elements, versions, version_source, version_diff. at part"
-  },
-  "onprem HandlerRead CLASS part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=CLASS. It offers: source, metadata, size, enhancements, draft, outline, elements, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CLASS part=fields": {
     "requests": [],
@@ -2835,10 +2785,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=PROGRAM. It offers: source, metadata, size, enhancements, draft, outline, elements, versions, version_source, version_diff. at part"
   },
-  "onprem HandlerRead PROGRAM part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=PROGRAM. It offers: source, metadata, size, enhancements, draft, outline, elements, versions, version_source, version_diff. at part"
-  },
   "onprem HandlerRead PROGRAM part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=PROGRAM. It offers: source, metadata, size, enhancements, draft, outline, elements, versions, version_source, version_diff. at part"
@@ -2972,10 +2918,6 @@
   "onprem HandlerRead INCLUDE part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=INCLUDE. It offers: source, metadata, size, enhancements, main_programs, draft, outline, elements, versions, version_source, version_diff. at part"
-  },
-  "onprem HandlerRead INCLUDE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=INCLUDE. It offers: source, metadata, size, enhancements, main_programs, draft, outline, elements, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead INCLUDE part=fields": {
     "requests": [],
@@ -3119,10 +3061,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TYPE_GROUP. It offers: source, metadata, versions, version_source, version_diff. at part"
   },
-  "onprem HandlerRead TYPE_GROUP part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TYPE_GROUP. It offers: source, metadata, versions, version_source, version_diff. at part"
-  },
   "onprem HandlerRead TYPE_GROUP part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=TYPE_GROUP. It offers: source, metadata, versions, version_source, version_diff. at part"
@@ -3210,10 +3148,6 @@
   "onprem HandlerRead ADOBE_FORM part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=ADOBE_FORM. It offers: source, metadata, layout, schema. at part"
-  },
-  "onprem HandlerRead ADOBE_FORM part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=ADOBE_FORM. It offers: source, metadata, layout, schema. at part"
   },
   "onprem HandlerRead ADOBE_FORM part=fields": {
     "requests": [],
@@ -3328,10 +3262,6 @@
   "onprem HandlerRead INTERFACE part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=INTERFACE. It offers: source, metadata, size, draft, outline, elements, versions, version_source, version_diff. at part"
-  },
-  "onprem HandlerRead INTERFACE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=INTERFACE. It offers: source, metadata, size, draft, outline, elements, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead INTERFACE part=fields": {
     "requests": [],
@@ -3458,10 +3388,6 @@
   "onprem HandlerRead FUNCTION_GROUP part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=FUNCTION_GROUP. It offers: source, metadata, size, enhancements, draft, outline, elements, versions, version_source, version_diff. at part"
-  },
-  "onprem HandlerRead FUNCTION_GROUP part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=FUNCTION_GROUP. It offers: source, metadata, size, enhancements, draft, outline, elements, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead FUNCTION_GROUP part=fields": {
     "requests": [],
@@ -3604,10 +3530,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=FUNCTION_MODULE. It offers: source, metadata, size, draft, elements, versions, version_source, version_diff. at part"
   },
-  "onprem HandlerRead FUNCTION_MODULE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=FUNCTION_MODULE. It offers: source, metadata, size, draft, elements, versions, version_source, version_diff. at part"
-  },
   "onprem HandlerRead FUNCTION_MODULE part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=FUNCTION_MODULE. It offers: source, metadata, size, draft, elements, versions, version_source, version_diff. at part"
@@ -3740,10 +3662,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
   },
-  "onprem HandlerRead BEHAVIOR_DEFINITION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
-  },
   "onprem HandlerRead BEHAVIOR_DEFINITION part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
@@ -3861,10 +3779,6 @@
   "onprem HandlerRead BEHAVIOR_IMPLEMENTATION part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, metadata, size, draft. at part"
-  },
-  "onprem HandlerRead BEHAVIOR_IMPLEMENTATION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, metadata, size, draft. at part"
   },
   "onprem HandlerRead BEHAVIOR_IMPLEMENTATION part=fields": {
     "requests": [],
@@ -4039,10 +3953,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=METADATA_EXTENSION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
   },
-  "onprem HandlerRead METADATA_EXTENSION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=METADATA_EXTENSION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
-  },
   "onprem HandlerRead METADATA_EXTENSION part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=METADATA_EXTENSION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
@@ -4161,10 +4071,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TRANSPORT. It offers: source, metadata, action_log. at part"
   },
-  "onprem HandlerRead TRANSPORT part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TRANSPORT. It offers: source, metadata, action_log. at part"
-  },
   "onprem HandlerRead TRANSPORT part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=TRANSPORT. It offers: source, metadata, action_log. at part"
@@ -4244,10 +4150,6 @@
   "onprem HandlerRead TABLE_SETTINGS part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
-  },
-  "onprem HandlerRead TABLE_SETTINGS part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
   },
   "onprem HandlerRead TABLE_SETTINGS part=fields": {
     "requests": [],
@@ -4335,10 +4237,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
   },
-  "onprem HandlerRead PROGRAM_TEXT_ELEMENTS part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
-  },
   "onprem HandlerRead PROGRAM_TEXT_ELEMENTS part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
@@ -4425,10 +4323,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
   },
-  "onprem HandlerRead FUNCTION_GROUP_TEXT_ELEMENTS part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
-  },
   "onprem HandlerRead FUNCTION_GROUP_TEXT_ELEMENTS part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
@@ -4500,10 +4394,6 @@
   "onprem HandlerRead CLASS_TEXT_ELEMENTS part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
-  },
-  "onprem HandlerRead CLASS_TEXT_ELEMENTS part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
   },
   "onprem HandlerRead CLASS_TEXT_ELEMENTS part=fields": {
     "requests": [],
@@ -4585,10 +4475,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata, versions, version_source, version_diff. at part"
   },
-  "onprem HandlerRead ENHANCEMENT_IMPLEMENTATION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata, versions, version_source, version_diff. at part"
-  },
   "onprem HandlerRead ENHANCEMENT_IMPLEMENTATION part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata, versions, version_source, version_diff. at part"
@@ -4669,10 +4555,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
   },
-  "onprem HandlerRead ENHANCEMENT_SPOT part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
-  },
   "onprem HandlerRead ENHANCEMENT_SPOT part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
@@ -4745,10 +4627,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
   },
-  "onprem HandlerRead MESSAGE_CLASS part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
-  },
   "onprem HandlerRead MESSAGE_CLASS part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
@@ -4820,10 +4698,6 @@
   "onprem HandlerRead MESSAGE_CLASS_MESSAGE part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
-  },
-  "onprem HandlerRead MESSAGE_CLASS_MESSAGE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
   },
   "onprem HandlerRead MESSAGE_CLASS_MESSAGE part=fields": {
     "requests": [],
@@ -4899,10 +4773,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=FORM. It offers: source. at part"
   },
-  "onprem HandlerRead FORM part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=FORM. It offers: source. at part"
-  },
   "onprem HandlerRead FORM part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=FORM. It offers: source. at part"
@@ -4976,10 +4846,6 @@
   "onprem HandlerRead STYLE part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=STYLE. It offers: source. at part"
-  },
-  "onprem HandlerRead STYLE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=STYLE. It offers: source. at part"
   },
   "onprem HandlerRead STYLE part=fields": {
     "requests": [],
@@ -5055,10 +4921,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=STANDARD_TEXT. It offers: source. at part"
   },
-  "onprem HandlerRead STANDARD_TEXT part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=STANDARD_TEXT. It offers: source. at part"
-  },
   "onprem HandlerRead STANDARD_TEXT part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=STANDARD_TEXT. It offers: source. at part"
@@ -5132,10 +4994,6 @@
   "onprem HandlerRead LONG_TEXT part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=LONG_TEXT. It offers: source. at part"
-  },
-  "onprem HandlerRead LONG_TEXT part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=LONG_TEXT. It offers: source. at part"
   },
   "onprem HandlerRead LONG_TEXT part=fields": {
     "requests": [],
@@ -5211,10 +5069,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=APPLICATION_LOG. It offers: source. at part"
   },
-  "onprem HandlerRead APPLICATION_LOG part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=APPLICATION_LOG. It offers: source. at part"
-  },
   "onprem HandlerRead APPLICATION_LOG part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=APPLICATION_LOG. It offers: source. at part"
@@ -5289,10 +5143,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
   },
-  "onprem HandlerRead PROGRAM_VARIANT part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
-  },
   "onprem HandlerRead PROGRAM_VARIANT part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
@@ -5365,10 +5215,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TRANSACTION. It offers: metadata. at part"
   },
-  "onprem HandlerRead TRANSACTION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TRANSACTION. It offers: metadata. at part"
-  },
   "onprem HandlerRead TRANSACTION part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=TRANSACTION. It offers: metadata. at part"
@@ -5432,10 +5278,6 @@
   "onprem HandlerRead TRANSFORMATION part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TRANSFORMATION. It offers: versions, version_source, version_diff. at part"
-  },
-  "onprem HandlerRead TRANSFORMATION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TRANSFORMATION. It offers: versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead TRANSFORMATION part=fields": {
     "requests": [],
@@ -5509,10 +5351,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=ACCESS_CONTROL. It offers: versions, version_source, version_diff. at part"
   },
-  "onprem HandlerRead ACCESS_CONTROL part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=ACCESS_CONTROL. It offers: versions, version_source, version_diff. at part"
-  },
   "onprem HandlerRead ACCESS_CONTROL part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=ACCESS_CONTROL. It offers: versions, version_source, version_diff. at part"
@@ -5585,10 +5423,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "onprem HandlerRead source part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "onprem HandlerRead source part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -5650,10 +5484,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "onprem HandlerRead metadata part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead metadata part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -5721,10 +5551,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "onprem HandlerRead urls part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "onprem HandlerRead urls part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -5777,74 +5603,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "onprem HandlerRead contents part=source": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=metadata": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=fields": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=layout": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=schema": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=size": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=enhancements": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=action_log": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=main_programs": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=draft": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=elements": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=versions": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=version_source": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead contents part=version_diff": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "onprem HandlerRead fields part=source": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -5854,10 +5612,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "onprem HandlerRead fields part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead fields part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -5925,10 +5679,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "onprem HandlerRead layout part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "onprem HandlerRead layout part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -5990,10 +5740,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "onprem HandlerRead schema part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead schema part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -6061,10 +5807,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "onprem HandlerRead size part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "onprem HandlerRead size part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -6126,10 +5868,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "onprem HandlerRead enhancements part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead enhancements part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -6197,10 +5935,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "onprem HandlerRead action_log part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "onprem HandlerRead action_log part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -6262,10 +5996,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "onprem HandlerRead main_programs part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead main_programs part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -6333,10 +6063,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "onprem HandlerRead draft part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "onprem HandlerRead draft part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -6398,10 +6124,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "onprem HandlerRead outline part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead outline part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -6469,10 +6191,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "onprem HandlerRead elements part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "onprem HandlerRead elements part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -6534,10 +6252,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "onprem HandlerRead versions part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead versions part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -6605,10 +6319,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "onprem HandlerRead version_source part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "onprem HandlerRead version_source part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -6673,10 +6383,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "onprem HandlerRead version_diff part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "onprem HandlerRead version_diff part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -6738,10 +6444,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "onprem HandlerRead object_structure part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "onprem HandlerRead object_structure part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"ADOBE_FORM\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -9306,7 +9008,7 @@
   },
   "cloud HandlerRead PACKAGE part=source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=source is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=source is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead PACKAGE part=metadata": {
     "requests": [
@@ -9322,65 +9024,51 @@
   },
   "cloud HandlerRead PACKAGE part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
-  },
-  "cloud HandlerRead PACKAGE part=contents": {
-    "requests": [
-      {
-        "method": "POST",
-        "url": "/sap/bc/adt/communication/batch",
-        "data": "--batch_<boundary>\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nPOST /sap/bc/adt/repository/nodestructure?parent_type=DEVC%2FK&parent_name=OBJ_A&parent_tech_name=OBJ_A&withShortDescriptions=false HTTP/1.1\r\nAccept: application/vnd.sap.as+xml;dataname=com.sap.adt.RepositoryObjectTreeContent, application/vnd.sap.adt.repository.nodestructure.v1+xml, application/xml\r\nContent-Type: application/vnd.sap.as+xml; charset=UTF-8; dataname=null\r\nContent-Length: 181\r\n\r\n<?xml version=\"1.0\" encoding=\"UTF-8\"?><asx:abap xmlns:asx=\"http://www.sap.com/abapxml\" version=\"1.0\"><asx:values><DATA><TV_NODEKEY>000000</TV_NODEKEY></DATA></asx:values></asx:abap>\r\n\r\n--batch_<boundary>--\r\n",
-        "headers": {
-          "Content-Type": "multipart/mixed; boundary=batch_<boundary>",
-          "Accept": "multipart/mixed"
-        }
-      }
-    ],
-    "ended": "error answer: {\"message\":\"Invalid ADT batch response: missing multipart boundary\",\"origin\":\"connection\",\"step\":\"read package node structure\",\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/communication/batch\"}}"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead PACKAGE part=fields": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead PACKAGE part=size": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=size is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=size is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead PACKAGE part=enhancements": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=enhancements is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=enhancements is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead PACKAGE part=action_log": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=action_log is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=action_log is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead PACKAGE part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=main_programs is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=main_programs is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead PACKAGE part=draft": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=draft is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=draft is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead PACKAGE part=outline": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=outline is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=outline is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead PACKAGE part=elements": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=elements is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=elements is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead PACKAGE part=versions": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=versions is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=versions is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead PACKAGE part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=version_source is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=version_source is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead PACKAGE part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=version_diff is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=version_diff is not available for object_type=PACKAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead DOMAIN part=source": {
     "requests": [],
@@ -9401,10 +9089,6 @@
   "cloud HandlerRead DOMAIN part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
-  },
-  "cloud HandlerRead DOMAIN part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
   },
   "cloud HandlerRead DOMAIN part=fields": {
     "requests": [],
@@ -9491,10 +9175,6 @@
   "cloud HandlerRead DATA_ELEMENT part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
-  },
-  "cloud HandlerRead DATA_ELEMENT part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
   },
   "cloud HandlerRead DATA_ELEMENT part=fields": {
     "requests": [],
@@ -9589,10 +9269,6 @@
   "cloud HandlerRead TABLE part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TABLE. It offers: source, metadata, fields, size, draft, versions, version_source, version_diff. at part"
-  },
-  "cloud HandlerRead TABLE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TABLE. It offers: source, metadata, fields, size, draft, versions, version_source, version_diff. at part"
   },
   "cloud HandlerRead TABLE part=fields": {
     "requests": [
@@ -9712,10 +9388,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=STRUCTURE. It offers: source, metadata, fields, size, draft, versions, version_source, version_diff. at part"
   },
-  "cloud HandlerRead STRUCTURE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=STRUCTURE. It offers: source, metadata, fields, size, draft, versions, version_source, version_diff. at part"
-  },
   "cloud HandlerRead STRUCTURE part=fields": {
     "requests": [
       {
@@ -9826,10 +9498,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TABLE_TYPE. It offers: metadata, draft, versions. at part"
   },
-  "cloud HandlerRead TABLE_TYPE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TABLE_TYPE. It offers: metadata, draft, versions. at part"
-  },
   "cloud HandlerRead TABLE_TYPE part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=TABLE_TYPE. It offers: metadata, draft, versions. at part"
@@ -9931,10 +9599,6 @@
   "cloud HandlerRead DDL part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=DDL. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
-  },
-  "cloud HandlerRead DDL part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=DDL. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
   },
   "cloud HandlerRead DDL part=fields": {
     "requests": [],
@@ -10045,10 +9709,6 @@
   "cloud HandlerRead SERVICE_DEFINITION part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=SERVICE_DEFINITION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
-  },
-  "cloud HandlerRead SERVICE_DEFINITION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=SERVICE_DEFINITION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
   },
   "cloud HandlerRead SERVICE_DEFINITION part=fields": {
     "requests": [],
@@ -10187,10 +9847,6 @@
     ],
     "ended": "answered"
   },
-  "cloud HandlerRead SERVICE_BINDING part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
-  },
   "cloud HandlerRead SERVICE_BINDING part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
@@ -10262,10 +9918,6 @@
   "cloud HandlerRead CLASS part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=CLASS. It offers: source, metadata, size, enhancements, draft, outline, elements, versions, version_source, version_diff. at part"
-  },
-  "cloud HandlerRead CLASS part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=CLASS. It offers: source, metadata, size, enhancements, draft, outline, elements, versions, version_source, version_diff. at part"
   },
   "cloud HandlerRead CLASS part=fields": {
     "requests": [],
@@ -10456,10 +10108,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=PROGRAM. It offers: source, metadata, size, enhancements, outline, elements, versions, version_source, version_diff. at part"
   },
-  "cloud HandlerRead PROGRAM part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=PROGRAM. It offers: source, metadata, size, enhancements, outline, elements, versions, version_source, version_diff. at part"
-  },
   "cloud HandlerRead PROGRAM part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=PROGRAM. It offers: source, metadata, size, enhancements, outline, elements, versions, version_source, version_diff. at part"
@@ -10563,10 +10211,6 @@
   "cloud HandlerRead INCLUDE part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=INCLUDE. It offers: source, metadata, size, enhancements, main_programs, outline, elements. at part"
-  },
-  "cloud HandlerRead INCLUDE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=INCLUDE. It offers: source, metadata, size, enhancements, main_programs, outline, elements. at part"
   },
   "cloud HandlerRead INCLUDE part=fields": {
     "requests": [],
@@ -10672,10 +10316,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TYPE_GROUP. It offers: source, metadata, versions, version_source, version_diff. at part"
   },
-  "cloud HandlerRead TYPE_GROUP part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TYPE_GROUP. It offers: source, metadata, versions, version_source, version_diff. at part"
-  },
   "cloud HandlerRead TYPE_GROUP part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=TYPE_GROUP. It offers: source, metadata, versions, version_source, version_diff. at part"
@@ -10755,10 +10395,6 @@
   "cloud HandlerRead INTERFACE part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=INTERFACE. It offers: source, metadata, size, draft, outline, elements, versions, version_source, version_diff. at part"
-  },
-  "cloud HandlerRead INTERFACE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=INTERFACE. It offers: source, metadata, size, draft, outline, elements, versions, version_source, version_diff. at part"
   },
   "cloud HandlerRead INTERFACE part=fields": {
     "requests": [],
@@ -10877,10 +10513,6 @@
   "cloud HandlerRead FUNCTION_GROUP part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=FUNCTION_GROUP. It offers: source, metadata, size, enhancements, draft, outline, elements. at part"
-  },
-  "cloud HandlerRead FUNCTION_GROUP part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=FUNCTION_GROUP. It offers: source, metadata, size, enhancements, draft, outline, elements. at part"
   },
   "cloud HandlerRead FUNCTION_GROUP part=fields": {
     "requests": [],
@@ -11007,10 +10639,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=FUNCTION_MODULE. It offers: source, metadata, size, draft, elements, versions, version_source, version_diff. at part"
   },
-  "cloud HandlerRead FUNCTION_MODULE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=FUNCTION_MODULE. It offers: source, metadata, size, draft, elements, versions, version_source, version_diff. at part"
-  },
   "cloud HandlerRead FUNCTION_MODULE part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=FUNCTION_MODULE. It offers: source, metadata, size, draft, elements, versions, version_source, version_diff. at part"
@@ -11135,10 +10763,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
   },
-  "cloud HandlerRead BEHAVIOR_DEFINITION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
-  },
   "cloud HandlerRead BEHAVIOR_DEFINITION part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
@@ -11248,10 +10872,6 @@
   "cloud HandlerRead BEHAVIOR_IMPLEMENTATION part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, metadata, size, draft. at part"
-  },
-  "cloud HandlerRead BEHAVIOR_IMPLEMENTATION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, metadata, size, draft. at part"
   },
   "cloud HandlerRead BEHAVIOR_IMPLEMENTATION part=fields": {
     "requests": [],
@@ -11418,10 +11038,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=METADATA_EXTENSION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
   },
-  "cloud HandlerRead METADATA_EXTENSION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=METADATA_EXTENSION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
-  },
   "cloud HandlerRead METADATA_EXTENSION part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=METADATA_EXTENSION. It offers: source, metadata, size, draft, versions, version_source, version_diff. at part"
@@ -11532,10 +11148,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TRANSPORT. It offers: source, metadata, action_log. at part"
   },
-  "cloud HandlerRead TRANSPORT part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TRANSPORT. It offers: source, metadata, action_log. at part"
-  },
   "cloud HandlerRead TRANSPORT part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=TRANSPORT. It offers: source, metadata, action_log. at part"
@@ -11607,10 +11219,6 @@
   "cloud HandlerRead TABLE_SETTINGS part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
-  },
-  "cloud HandlerRead TABLE_SETTINGS part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
   },
   "cloud HandlerRead TABLE_SETTINGS part=fields": {
     "requests": [],
@@ -11690,10 +11298,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
   },
-  "cloud HandlerRead PROGRAM_TEXT_ELEMENTS part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
-  },
   "cloud HandlerRead PROGRAM_TEXT_ELEMENTS part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
@@ -11772,10 +11376,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
   },
-  "cloud HandlerRead FUNCTION_GROUP_TEXT_ELEMENTS part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
-  },
   "cloud HandlerRead FUNCTION_GROUP_TEXT_ELEMENTS part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
@@ -11839,10 +11439,6 @@
   "cloud HandlerRead CLASS_TEXT_ELEMENTS part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
-  },
-  "cloud HandlerRead CLASS_TEXT_ELEMENTS part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
   },
   "cloud HandlerRead CLASS_TEXT_ELEMENTS part=fields": {
     "requests": [],
@@ -11916,10 +11512,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata, versions, version_source, version_diff. at part"
   },
-  "cloud HandlerRead ENHANCEMENT_IMPLEMENTATION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata, versions, version_source, version_diff. at part"
-  },
   "cloud HandlerRead ENHANCEMENT_IMPLEMENTATION part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata, versions, version_source, version_diff. at part"
@@ -11992,10 +11584,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
   },
-  "cloud HandlerRead ENHANCEMENT_SPOT part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
-  },
   "cloud HandlerRead ENHANCEMENT_SPOT part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
@@ -12060,10 +11648,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
   },
-  "cloud HandlerRead MESSAGE_CLASS part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
-  },
   "cloud HandlerRead MESSAGE_CLASS part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
@@ -12127,10 +11711,6 @@
   "cloud HandlerRead MESSAGE_CLASS_MESSAGE part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
-  },
-  "cloud HandlerRead MESSAGE_CLASS_MESSAGE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
   },
   "cloud HandlerRead MESSAGE_CLASS_MESSAGE part=fields": {
     "requests": [],
@@ -12198,10 +11778,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=FORM. It offers: source. at part"
   },
-  "cloud HandlerRead FORM part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=FORM. It offers: source. at part"
-  },
   "cloud HandlerRead FORM part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=FORM. It offers: source. at part"
@@ -12267,10 +11843,6 @@
   "cloud HandlerRead STYLE part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=STYLE. It offers: source. at part"
-  },
-  "cloud HandlerRead STYLE part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=STYLE. It offers: source. at part"
   },
   "cloud HandlerRead STYLE part=fields": {
     "requests": [],
@@ -12338,10 +11910,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=STANDARD_TEXT. It offers: source. at part"
   },
-  "cloud HandlerRead STANDARD_TEXT part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=STANDARD_TEXT. It offers: source. at part"
-  },
   "cloud HandlerRead STANDARD_TEXT part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=STANDARD_TEXT. It offers: source. at part"
@@ -12407,10 +11975,6 @@
   "cloud HandlerRead LONG_TEXT part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=LONG_TEXT. It offers: source. at part"
-  },
-  "cloud HandlerRead LONG_TEXT part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=LONG_TEXT. It offers: source. at part"
   },
   "cloud HandlerRead LONG_TEXT part=fields": {
     "requests": [],
@@ -12478,10 +12042,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=APPLICATION_LOG. It offers: source. at part"
   },
-  "cloud HandlerRead APPLICATION_LOG part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=APPLICATION_LOG. It offers: source. at part"
-  },
   "cloud HandlerRead APPLICATION_LOG part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=APPLICATION_LOG. It offers: source. at part"
@@ -12548,10 +12108,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
   },
-  "cloud HandlerRead PROGRAM_VARIANT part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
-  },
   "cloud HandlerRead PROGRAM_VARIANT part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=PROGRAM_VARIANT. It offers: source. at part"
@@ -12616,10 +12172,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TRANSACTION. It offers: metadata. at part"
   },
-  "cloud HandlerRead TRANSACTION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TRANSACTION. It offers: metadata. at part"
-  },
   "cloud HandlerRead TRANSACTION part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=TRANSACTION. It offers: metadata. at part"
@@ -12675,10 +12227,6 @@
   "cloud HandlerRead TRANSFORMATION part=urls": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TRANSFORMATION. It offers: versions, version_source, version_diff. at part"
-  },
-  "cloud HandlerRead TRANSFORMATION part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=TRANSFORMATION. It offers: versions, version_source, version_diff. at part"
   },
   "cloud HandlerRead TRANSFORMATION part=fields": {
     "requests": [],
@@ -12744,10 +12292,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=ACCESS_CONTROL. It offers: versions, version_source, version_diff. at part"
   },
-  "cloud HandlerRead ACCESS_CONTROL part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=contents is not available for object_type=ACCESS_CONTROL. It offers: versions, version_source, version_diff. at part"
-  },
   "cloud HandlerRead ACCESS_CONTROL part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=ACCESS_CONTROL. It offers: versions, version_source, version_diff. at part"
@@ -12812,10 +12356,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "cloud HandlerRead source part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "cloud HandlerRead source part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -12869,10 +12409,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "cloud HandlerRead metadata part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead metadata part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -12932,10 +12468,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "cloud HandlerRead urls part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "cloud HandlerRead urls part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -12980,66 +12512,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "cloud HandlerRead contents part=source": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=metadata": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=fields": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=size": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=enhancements": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=action_log": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=main_programs": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=draft": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=elements": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=versions": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=version_source": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead contents part=version_diff": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "cloud HandlerRead fields part=source": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -13049,10 +12521,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "cloud HandlerRead fields part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead fields part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -13112,10 +12580,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "cloud HandlerRead size part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "cloud HandlerRead size part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -13169,10 +12633,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "cloud HandlerRead enhancements part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead enhancements part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -13232,10 +12692,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "cloud HandlerRead action_log part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "cloud HandlerRead action_log part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -13289,10 +12745,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "cloud HandlerRead main_programs part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead main_programs part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -13352,10 +12804,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "cloud HandlerRead draft part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "cloud HandlerRead draft part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -13409,10 +12857,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "cloud HandlerRead outline part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead outline part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -13472,10 +12916,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "cloud HandlerRead elements part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "cloud HandlerRead elements part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -13529,10 +12969,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "cloud HandlerRead versions part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead versions part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
@@ -13592,10 +13028,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "cloud HandlerRead version_source part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "cloud HandlerRead version_source part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -13652,10 +13084,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
-  "cloud HandlerRead version_diff part=contents": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
   "cloud HandlerRead version_diff part=fields": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
@@ -13709,10 +13137,6 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },
   "cloud HandlerRead object_structure part=urls": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
-  },
-  "cloud HandlerRead object_structure part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of \"PACKAGE\"|\"DOMAIN\"|\"DATA_ELEMENT\"|\"TABLE\"|\"STRUCTURE\"|\"TABLE_TYPE\"|\"DDL\"|\"SERVICE_DEFINITION\"|\"SERVICE_BINDING\"|\"CLASS\"|\"PROGRAM\"|\"INCLUDE\"|\"TYPE_GROUP\"|\"INTERFACE\"|\"FUNCTION_GROUP\"|\"FUNCTION_MODULE\"|\"BEHAVIOR_DEFINITION\"|\"BEHAVIOR_IMPLEMENTATION\"|\"METADATA_EXTENSION\"|\"TRANSPORT\"|\"TABLE_SETTINGS\"|\"PROGRAM_TEXT_ELEMENTS\"|\"FUNCTION_GROUP_TEXT_ELEMENTS\"|\"CLASS_TEXT_ELEMENTS\"|\"ENHANCEMENT_IMPLEMENTATION\"|\"ENHANCEMENT_SPOT\"|\"MESSAGE_CLASS\"|\"MESSAGE_CLASS_MESSAGE\"|\"FORM\"|\"STYLE\"|\"STANDARD_TEXT\"|\"LONG_TEXT\"|\"APPLICATION_LOG\"|\"PROGRAM_VARIANT\"|\"TRANSACTION\"|\"TRANSFORMATION\"|\"ACCESS_CONTROL\" at object_type"
   },

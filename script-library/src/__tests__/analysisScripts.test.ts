@@ -366,13 +366,13 @@ for (const set of SETS) {
         [...new Set(modes.flat())].filter(byItself).sort(),
         calls.filter(byItself),
       );
-      // The object list reads no package's contents.
-      assert.equal(
-        JSON.stringify(
-          byObjects.calls.map((call) => [call.name, call.args]),
-        ).includes('contents'),
-        false,
+      // The object list reads no package's contents (compact lists them by
+      // HandlerSearch package_tree).
+      const sent = JSON.stringify(
+        byObjects.calls.map((call) => [call.name, call.args]),
       );
+      assert.equal(sent.includes('contents'), false);
+      assert.equal(sent.includes('package_tree'), false);
     });
   });
 
@@ -759,8 +759,10 @@ function outlinesRead(server: FixtureServer): string[] {
   return server.calls
     .filter(
       (call) =>
-        (call.name === 'GetObjectOutline' || call.name === 'HandlerRead') &&
-        JSON.stringify(call.args).includes('"view":"parts"'),
+        (call.name === 'GetObjectOutline' &&
+          JSON.stringify(call.args).includes('"view":"parts"')) ||
+        (call.name === 'HandlerRead' &&
+          JSON.stringify(call.args).includes('"outline_view":"parts"')),
     )
     .map((call) => {
       const args = objectOf(call.args);
@@ -2125,14 +2127,18 @@ for (const set of SETS) {
       ]);
       // A type ADT has no read for is not asked.
       assert.deepEqual(changes('ZENH_PKG'), [null, null]);
+      // Core names an enhancement enhancement_name, compact HandlerRead
+      // object_name of an ENHANCEMENT_IMPLEMENTATION.
       const asked = () =>
         server.calls
           .map((call) => objectOf(call.args))
           .filter(
             (each) =>
-              each.enhancement_name !== undefined && each.part === 'metadata',
+              (each.enhancement_name !== undefined ||
+                each.object_type === 'ENHANCEMENT_IMPLEMENTATION') &&
+              each.part === 'metadata',
           )
-          .map((each) => String(each.enhancement_name))
+          .map((each) => String(each.enhancement_name ?? each.object_name))
           .sort();
       assert.deepEqual(asked(), ['ZENH_BADI', 'ZENH_HOOK', 'ZENH_LDB']);
       // The corpus of this development takes them from it.

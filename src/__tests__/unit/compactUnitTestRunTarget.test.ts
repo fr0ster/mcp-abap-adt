@@ -12,7 +12,7 @@ import { format } from 'node:util';
 import {
   TOOL_DEFINITION as HandlerTestRun,
   handleHandlerTest,
-} from '../../../compact-modify/src/handlers/handleHandlerTest';
+} from '../../../compact-modify/src/handlers/handleHandlerTestRuns';
 import { TOOL_DEFINITION as RUN_ABAP_UNIT } from '../../handlers/unit_test/high/handleRunAbapUnit';
 import {
   RUN_TARGET_FIELD,

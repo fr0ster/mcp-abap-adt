@@ -882,7 +882,7 @@
   {
     "tool": "HandlerTest",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "handler": "compact-modify/src/handlers/handleHandlerTestRuns.ts#handleHandlerTest",
     "sends": "unit_run: POST /sap/bc/adt/abapunit/testruns: runs every test class of each container named and answers the finished result",
     "when": [
       {
@@ -898,7 +898,7 @@
   {
     "tool": "HandlerTest",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "handler": "compact-modify/src/handlers/handleHandlerTestRuns.ts#handleHandlerTest",
     "sends": "unit_run: POST /sap/bc/adt/abapunit/runs: starts the run and answers its id; the result is read with unit_status / unit_result",
     "when": [
       {

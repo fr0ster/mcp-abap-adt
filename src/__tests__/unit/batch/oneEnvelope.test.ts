@@ -333,7 +333,7 @@ for (const set of SETS) {
 type Step = 'lock' | 'read' | 'stateful';
 
 /**
- * `HandlerServiceBindingValidate` served by a member of the test's own: it records its parts
+ * `HandlerProfile` served by a member of the test's own: it records its parts
  * in `steps` order, synchronously, before awaiting any answer — a `lock`
  * asks for stateful and records a LOCK, a `read` records a GET, and
  * `stateful` asks for stateful and records a LOCK without ever restoring.
@@ -344,8 +344,8 @@ function memberOf(steps: Step[]): IHandlerGroup {
     getHandlers: () => [
       {
         toolDefinition: {
-          name: 'HandlerServiceBindingValidate',
-          description: 'HandlerServiceBindingValidate',
+          name: 'HandlerProfile',
+          description: 'HandlerProfile',
           inputSchema: z.object({ program_name: z.string().optional() }),
         },
         call: async (context: HandlerContext, _args: unknown) => {
@@ -399,8 +399,8 @@ describe('a call with a part of another kind', () => {
       },
     );
     refusedOtherKind(
-      await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' }),
-      'HandlerServiceBindingValidate',
+      await s.call('HandlerProfile', { program_name: 'PROG_A' }),
+      'HandlerProfile',
       'LOCK',
       'stateless',
     );
@@ -437,11 +437,11 @@ describe('a call with a part of another kind', () => {
       groups: [memberOf(['read', 'lock', 'read'])],
     });
     s.begin();
-    const answer = await s.call('HandlerServiceBindingValidate', {
+    const answer = await s.call('HandlerProfile', {
       program_name: 'PROG_A',
     });
     const words =
-      'HandlerServiceBindingValidate is a LOCK request; this batch holds stateless requests — record it in the next batch. An earlier part of this call was recorded, under number 1, and will be sent at the batch end; its answer under that number is this refusal';
+      'HandlerProfile is a LOCK request; this batch holds stateless requests — record it in the next batch. An earlier part of this call was recorded, under number 1, and will be sent at the batch end; its answer under that number is this refusal';
     assert.equal(answer.isError, true);
     assert.deepStrictEqual(payloadOf(answer), {
       error: 'batch_other_kind',
@@ -489,8 +489,8 @@ describe('a call with a part of another kind', () => {
       },
     );
     refusedOtherKind(
-      await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' }),
-      'HandlerServiceBindingValidate',
+      await s.call('HandlerProfile', { program_name: 'PROG_A' }),
+      'HandlerProfile',
       'LOCK',
       'stateless',
     );

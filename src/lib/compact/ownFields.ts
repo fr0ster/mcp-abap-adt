@@ -13,12 +13,6 @@ export const LONG_BACKGROUND_FIELD = z
   .optional()
   .describe(FIELD_TEXTS.common.long_background);
 
-/** A run's `background`. */
-export const RUN_BACKGROUND_FIELD = z
-  .boolean()
-  .optional()
-  .describe(FIELD_TEXTS.common.run_background);
-
 /** A read's `version`, `active` when not given. */
 export const VERSION_FIELD = z
   .enum(READ_VERSIONS)

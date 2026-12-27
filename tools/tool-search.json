@@ -3520,10 +3520,14 @@
         "slowest",
         "performance analysis"
       ],
-      "run": [
-        "run class",
+      "CLASS": [
+        "run class"
+      ],
+      "PROGRAM": [
         "run program",
-        "execute report",
+        "execute report"
+      ],
+      "run": [
         "console output",
         "profile run",
         "background run",
@@ -3544,7 +3548,7 @@
         },
         {
           "member": "run",
-          "text": "run an ABAP class or program and see its output, optionally under the profiler or in the background"
+          "text": "run ABAP code and see its output, optionally under the profiler or in the background"
         },
         {
           "member": "schedule",

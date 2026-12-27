@@ -16,10 +16,6 @@
 const LONG_BACKGROUND =
   'Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.';
 
-/** The background words of compact's runs. */
-const RUN_BACKGROUND =
-  'When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with HandlerScript run_get, and remove the background run with run_discard. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.';
-
 /** What a script run takes, alone or as one of several. */
 const SCRIPT = {
   script:
@@ -40,7 +36,6 @@ const PROFILE_NAME_FILTER =
 export const FIELD_TEXTS = {
   common: {
     long_background: LONG_BACKGROUND,
-    run_background: RUN_BACKGROUND,
     version:
       '"active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.',
     start_line:
@@ -947,7 +942,6 @@ export const FIELD_TEXTS = {
     part: 'The part of the object to read; each type answers the parts it has, and a part outside them is answered with the list of its parts. Absent: the object itself, its source, or its metadata for a type with no source.',
     object_name:
       'For a message, its number; for an application log, the log number; for a transport, the request or task number; for a SAPscript text, the text name or a pattern with *; for a program variant, the variant or a pattern with *.',
-    parent_name_lead: 'For',
     object_adt_type:
       'ADT type code of the object whose repository tree is read.',
     objects: 'Enhancement hosts, read instead of one object.',

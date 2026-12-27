@@ -37,6 +37,8 @@ interface Loaded {
   readonly narrowedTexts: () => string[];
   /** The texts a moved group's contract (`MOVED_CONTRACTS`) renders, over its open-action subsets: every `common.contract` word it uses. */
   readonly contractRendered: readonly string[];
+  /** The texts of the definitions HandlerRead routes through (`READ_ROUTES`). */
+  readonly readRouteTexts: readonly string[];
 }
 
 const TRANSPORTS: readonly Transport[] = ['stdio', 'http'];
@@ -85,8 +87,27 @@ before(async () => {
       textsIn(z.toJSONSchema(moved.schemaOf(open)), contractRendered);
     }
   }
+  // HandlerRead's routes: tools no more, their definitions still built for
+  // HandlerRead to route through (`handleHandlerRead`), each with its words
+  // (26.6.0), as HandlerWrite's (`WRITE_ROUTES`).
+  const readRouteTexts: string[] = [];
+  for (const route of READ_ROUTES) {
+    const { TOOL_DEFINITION: definition } = await import(
+      `../../../../compact-readonly-entries/src/handlers/handle${route}.js`
+    );
+    for (const each of [
+      definition,
+      definition.variants?.onprem,
+      definition.variants?.cloud,
+    ]) {
+      if (each === undefined) continue;
+      readRouteTexts.push(each.description);
+      textsIn(z.toJSONSchema(each.inputSchema), readRouteTexts);
+    }
+  }
   loaded = {
     contractRendered,
+    readRouteTexts,
     core: sets.coreToolSets,
     compact: sets.compactToolSetsOf({
       readOnly: readOnly.compactReadOnlyEntries,
@@ -217,10 +238,28 @@ const WRITE_ROUTES = [
   'HandlerValidate',
 ];
 
+/** HandlerRead's routes: tools no more, whose definitions HandlerRead routes through. */
+const READ_ROUTES = [
+  'HandlerGet',
+  'HandlerGetPartial',
+  'HandlerVersionHistory',
+] as const;
+
 /** The routes' message fields, declared once for the create and update routes. */
 const ROUTE_FIELDS = [
   'FIELD_TEXTS.common.msgtext',
   'FIELD_TEXTS.common.self_explanatory',
+  // The lock and deletion-check routes' object_name (lifecycleObjectSchema).
+  'FIELD_TEXTS.common.object_name',
+  // HandlerRead's routes' words built only where a deny list narrows the
+  // route's own definition (no part named, no folder part, no type with a
+  // source, no class among the version kinds, no element read): HandlerRead
+  // is narrowed by its own contract, so no compact start shows them (26.6.0).
+  'FIELD_TEXTS.HandlerGet.part_allowed',
+  'FIELD_TEXTS.HandlerGet.part_folder',
+  'FIELD_TEXTS.HandlerGet.part_absent_source',
+  'FIELD_TEXTS.HandlerGetPartial.name_bare',
+  'FIELD_TEXTS.HandlerVersionHistoryActions.kind_includes',
 ];
 
 /** Whether the mark at `where` is a word of a route alone (`WRITE_ROUTES`). */
@@ -306,7 +345,8 @@ describe('a compact text edited in its table moves compact, never core', () => {
           }
         }
       }
-    shown.push(...loaded.narrowedTexts());
+    // Pushed one by one: the narrowed texts outgrow a spread's arguments.
+    for (const text of loaded.narrowedTexts()) shown.push(text);
     // The shared contract's words (spec §12, T12a) are shown once the groups
     // that take them move (T13–T22): a word no moved contract renders for
     // any of its open-action subsets is left out; every word one renders is
@@ -318,6 +358,7 @@ describe('a compact text edited in its table moves compact, never core', () => {
       ([where, token]) =>
         !notYetUsed(where, token) &&
         !routeOwn(where) &&
+        !loaded.readRouteTexts.some((text) => text.includes(token)) &&
         !shown.some((text) => text.includes(token)),
     );
     assert.deepStrictEqual(

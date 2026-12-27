@@ -366,7 +366,9 @@ export function handlerProfileDefinitionFor(
       ...(actions.includes('view') ? { notes: [longRunning] } : {}),
     }),
     inputSchema: profileSchemaFor(kind, actions, targets),
-    members: actions,
+    // The run's targets beside the actions: the search texts name a target
+    // only where the kind runs it (the cloud runs a class only).
+    members: actions.includes('run') ? [...actions, ...targets] : actions,
   };
 }
 

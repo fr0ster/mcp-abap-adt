@@ -195,7 +195,7 @@ describe('a compact tool’s search texts name only the members its variant offe
     it(`${kind} on cloud: no search word names a member the tool offers on premise only`, async () => {
       const tools = await listed(set, 'cloud');
       const naming: string[] = [];
-      let checked = 0;
+      const checked: string[] = [];
       for (const tool of tools) {
         const members = membersOf(tool.name);
         const search = searchOf(tool);
@@ -203,7 +203,7 @@ describe('a compact tool’s search texts name only the members its variant offe
         const gone = members.onprem.filter(
           (member) => !members.cloud.includes(member),
         );
-        if (gone.length > 0) checked += 1;
+        if (gone.length > 0) checked.push(tool.name);
         for (const member of gone) {
           for (const word of MEMBER_WORDS[member] ?? []) {
             if (search.keywords.some((keyword) => namesWord(keyword, word))) {
@@ -215,7 +215,13 @@ describe('a compact tool’s search texts name only the members its variant offe
           }
         }
       }
-      assert.ok(checked >= (kind === 'compact' ? 4 : 1), `checked ${checked}`);
+      // The tools offering a member on premise only (2026-12-27): the check
+      // reads each of them, so it is not vacuous.
+      assert.deepStrictEqual(checked.sort(), [
+        'HandlerProfile',
+        'HandlerRead',
+        'HandlerWrite',
+      ]);
       assert.deepStrictEqual(naming, []);
     });
 

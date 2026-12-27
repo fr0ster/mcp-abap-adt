@@ -2,7 +2,7 @@
 export const ddicText = `Object types: \`DOMAIN\`, \`DATA_ELEMENT\`, \`STRUCTURE\`, \`TABLE\` and its technical settings
 \`TABLE_SETTINGS\`, \`TABLE_TYPE\`, \`TYPE_GROUP\`.
 
-To read the fields of a table or structure, \`HandlerGet\` with part \`fields\` answers all of them in one
+To read the fields of a table or structure, \`HandlerRead\` with part \`fields\` answers all of them in one
 call: the fields of every include and append structure resolved. Its source shows an include as one
 line and no append structure.
 

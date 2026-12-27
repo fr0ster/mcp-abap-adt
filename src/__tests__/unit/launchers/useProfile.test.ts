@@ -657,11 +657,11 @@ describe('UseProfile on stdio (core)', () => {
 
   it('compact: the narrowed values follow the switch, schema and validation', async () => {
     const server = await stdioStart(COMPACT, ['--profile=reads'], {
-      profiles: { reads: { 'allow-actions': ['HandlerGet'] } },
+      profiles: { reads: { 'allow-actions': ['HandlerRead'] } },
     });
     const handlerGet = async () => {
       const tool = (await server.client.listTools()).tools.find(
-        (each) => each.name === 'HandlerGet',
+        (each) => each.name === 'HandlerRead',
       );
       assert.ok(tool !== undefined);
       return objectTypes(tool.inputSchema);
@@ -675,7 +675,7 @@ describe('UseProfile on stdio (core)', () => {
       assert.ok(big.includes('CLASS'), big.join());
       assert.ok(!big.includes('BEHAVIOR_IMPLEMENTATION'), big.join());
       const refused = await server.client.callTool({
-        name: 'HandlerGet',
+        name: 'HandlerRead',
         arguments: {
           object_type: 'BEHAVIOR_IMPLEMENTATION',
           object_name: 'ZBP_DEMO',
@@ -2643,7 +2643,7 @@ describe('UseProfile from a narrow start profile (Streamable HTTP)', () => {
 });
 
 describe('the restrictions hold over an own profile in a batch too', () => {
-  const DENIED = ['--deny-actions=HandlerGet.CLASS'];
+  const DENIED = ['--deny-actions=HandlerRead.CLASS'];
   type Call = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 
   async function holds(call: Call): Promise<void> {
@@ -2654,7 +2654,7 @@ describe('the restrictions hold over an own profile in a batch too', () => {
       text: ownProfile({
         name: 'reads',
         tools: 'compact',
-        allow: ['HandlerBatch', 'HandlerGet.CLASS', 'HandlerGet.PROGRAM'],
+        allow: ['HandlerBatch', 'HandlerRead.CLASS', 'HandlerRead.PROGRAM'],
       }),
     });
     const switched = await call(USE_PROFILE, { name: 'reads' });
@@ -2662,7 +2662,7 @@ describe('the restrictions hold over an own profile in a batch too', () => {
     const begun = await call('HandlerBatch', { action: 'begin' });
     assert.equal(failed(begun), false, textOf(begun));
     const get = (object_type: string) =>
-      call('HandlerGet', { object_type, object_name: 'ZANY' });
+      call('HandlerRead', { object_type, object_name: 'ZANY' });
     const recorded = await get('PROGRAM');
     assert.equal(failed(recorded), false, JSON.stringify(recorded));
     const denied = await get('CLASS');

@@ -171,7 +171,7 @@ describe('structured answer frame', () => {
     const variant = { description: definition.description, inputSchema };
     const stated = {
       ...definition,
-      name: 'HandlerGet',
+      name: 'HandlerRead',
       inputSchema,
       variants: { onprem: variant, cloud: { ...variant, outputSchema: cloud } },
     };
@@ -185,11 +185,11 @@ describe('structured answer frame', () => {
     }
     const groups = withoutDenied(
       [new NarrowGroup(noConnectionContext())],
-      [parseDeniedEntry('HandlerGet.CLASS', 'test')],
+      [parseDeniedEntry('HandlerRead.CLASS', 'test')],
     );
     const narrowed = groups
       .flatMap((group) => group.getHandlers())
-      .find((each) => each.toolDefinition.name === 'HandlerGet');
+      .find((each) => each.toolDefinition.name === 'HandlerRead');
     assert.ok(narrowed);
     const inCall = longToolInTheCall(narrowed.toolDefinition);
     assert.equal(inCall.outputSchema, schema);
@@ -434,7 +434,11 @@ describe('deferred results over MCP', () => {
         class DeferredGroup extends BaseHandlerGroup {
           protected groupName = 'Deferred';
           getHandlers() {
-            return [read('GetClass'), read('HandlerGet'), read('SearchObject')];
+            return [
+              read('GetClass'),
+              read('HandlerRead'),
+              read('SearchObject'),
+            ];
           }
         }
         const store = new InMemoryBackgroundRuns();
@@ -453,7 +457,7 @@ describe('deferred results over MCP', () => {
         });
         try {
           const listed = (await s.list()).tools;
-          for (const name of ['GetClass', 'HandlerGet', 'SearchObject']) {
+          for (const name of ['GetClass', 'HandlerRead', 'SearchObject']) {
             assert.equal(
               listed.find((tool) => tool.name === name)?.outputSchema !==
                 undefined,
@@ -506,7 +510,7 @@ describe('deferred results over MCP', () => {
           );
 
           s.begin();
-          const batch = await s.call('HandlerGet', {
+          const batch = await s.call('HandlerRead', {
             value,
             object_type: 'CLASS',
             part: 'source',

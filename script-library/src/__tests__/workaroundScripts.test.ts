@@ -1259,7 +1259,7 @@ for (const set of SETS) {
 
 /** The SQL read and the field-list read of each set. */
 const SQL_TOOL = { core: 'GetSqlQuery', compact: 'HandlerGetData' } as const;
-const FIELDS_TOOL = { core: 'GetDdicFields', compact: 'HandlerGet' } as const;
+const FIELDS_TOOL = { core: 'GetDdicFields', compact: 'HandlerRead' } as const;
 
 /** A number field of a call's args. */
 function count(args: JsonValue, name: string): number | undefined {
@@ -8996,7 +8996,7 @@ function adtRead(
       field(args, 'action') ?? ''
     ];
   }
-  if (name !== 'HandlerGet') return undefined;
+  if (name !== 'HandlerRead') return undefined;
   return {
     ENHANCEMENT_IMPLEMENTATION: 'metadata',
     ENHANCEMENT_SPOT: 'spot',
@@ -9347,7 +9347,7 @@ for (const set of SETS) {
           {
             target: 'ZENH_GONE',
             code: 'implementation_unread',
-            message: `its BAdI implementations, which BADI_IMPL does not hold (inactive ones), are not known: ${set === 'core' ? 'GetEnhancementImpl' : 'HandlerGet'}: not found`,
+            message: `its BAdI implementations, which BADI_IMPL does not hold (inactive ones), are not known: ${set === 'core' ? 'GetEnhancementImpl' : 'HandlerRead'}: not found`,
           },
         ],
       });
@@ -9401,7 +9401,7 @@ for (const set of SETS) {
           {
             target: 'ZENH_GONE',
             code: 'implementation_unread',
-            message: `its BAdI implementations, which BADI_IMPL does not hold (inactive ones), are not known: ${set === 'core' ? 'GetEnhancementImpl' : 'HandlerGet'}: not found`,
+            message: `its BAdI implementations, which BADI_IMPL does not hold (inactive ones), are not known: ${set === 'core' ? 'GetEnhancementImpl' : 'HandlerRead'}: not found`,
           },
         ],
         deleted: true,

@@ -274,12 +274,12 @@ describe('recording in batch mode', () => {
   it("the instance's connection receives no makeAdtRequest while recording", async () => {
     const s = await stand([
       groupOf([tool('HandlerServiceBindingListTypes', oneGet('/program'))]),
-      shipped('HandlerGet'),
+      shipped('HandlerRead'),
     ]);
     await s.call('HandlerServiceBindingListTypes', { name: 'Z' });
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'CLASS',
-      class_name: 'ZCL_PLACEHOLDER',
+      object_name: 'ZCL_PLACEHOLDER',
     });
     assert.equal(s.instance.connection.makeAdtRequest.mock.callCount(), 0);
     assert.equal(s.recorded.length, 2);
@@ -304,15 +304,15 @@ describe('recording in batch mode', () => {
     await s.close();
   });
 
-  it('a call sending independent parts (HandlerGet part draft) takes one number for all', async () => {
+  it('a call sending independent parts (HandlerRead part draft) takes one number for all', async () => {
     const s = await stand([
-      shipped('HandlerGet'),
+      shipped('HandlerRead'),
       groupOf([tool('HandlerServiceBindingListTypes', oneGet('/program'))]),
     ]);
     assert.deepStrictEqual(
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'PROGRAM',
-        program_name: 'PROG_A',
+        object_name: 'PROG_A',
         part: 'draft',
       }),
       { content: [] },

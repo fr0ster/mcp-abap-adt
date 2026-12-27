@@ -1,6 +1,6 @@
 /**
  * An include's main programs, live, on both systems: `GetMainPrograms` and
- * compact `HandlerGet` `INCLUDE` `part: 'main_programs'` read the main
+ * compact `HandlerRead` `INCLUDE` `part: 'main_programs'` read the main
  * programs of a delivered include the configuration names
  * (`include_main_programs`, case `delivered_include`), read only — nothing
  * is created. Both tables list `mainPrograms` on `PROG/I` (interfaces-adt
@@ -33,7 +33,7 @@ function mainProgramsOf(text: string): string[][] {
 }
 
 liveSuite(['onprem', 'cloud'], "An include's main programs", () => {
-  it('GetMainPrograms and HandlerGet part main_programs answer the same main programs', async () => {
+  it('GetMainPrograms and HandlerRead part main_programs answer the same main programs', async () => {
     const name = member(
       getTestCase('include_main_programs', 'delivered_include')?.params,
       'include_name',
@@ -52,13 +52,13 @@ liveSuite(['onprem', 'cloud'], "An include's main programs", () => {
       assert.ok(program, listed.text);
     }
 
-    const compact = await liveCall('HandlerGet', {
+    const compact = await liveCall('HandlerRead', {
       object_type: 'INCLUDE',
       part: 'main_programs',
-      include_name: name,
+      object_name: name,
     });
     assertEquals(
-      mainProgramsOf(succeeded('HandlerGet main_programs', compact).text),
+      mainProgramsOf(succeeded('HandlerRead main_programs', compact).text),
       programs,
     );
   });

@@ -159,6 +159,33 @@ export {
   type ProfileAction,
 } from './profileGroup.js';
 export {
+  asReadType,
+  fullReadLeft,
+  HANDLER_READ,
+  HISTORY_PARTS,
+  handlerReadDefinitionFor,
+  handlerReadDescription,
+  handlerReadDescriptionParts,
+  handlerReadSchemaFor,
+  isReadPart,
+  READ_FIELD_TAKES,
+  READ_PARTS,
+  READ_TYPE_PARTS,
+  READ_TYPES,
+  type ReadLeft,
+  type ReadPart,
+  type ReadType,
+  readDefaultPart,
+  readFieldsFor,
+  readPartsOf,
+  readPartsOn,
+  readTypesOf,
+  servesRead,
+  type Takes as ReadFieldTakes,
+  versionKindOf,
+} from './readGroup.js';
+
+export {
   CLASS_INCLUDE_MEMBERS,
   type COMPACT_ACTION_LOG_MEMBERS,
   type COMPACT_CONTENTS_MEMBERS,

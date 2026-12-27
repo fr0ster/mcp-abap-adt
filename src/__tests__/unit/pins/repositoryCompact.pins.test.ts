@@ -1,5 +1,5 @@
 /**
- * `HandlerSearch`'s repository reads and `HandlerVersionHistory`, each action pinned on
+ * `HandlerSearch`'s repository reads and `HandlerRead`, each action pinned on
  * each variant on `recordingConnection` with real adt-clients code: each
  * call sends what its core tool sends (`repositoryReads.test.ts` compares the
  * two). SAP's answers are the documents the corpus captured, or a minimal one
@@ -26,6 +26,10 @@ const NODES = captured('read-object-tree-structure--01-nodestructure');
 const STRUCTURE = {
   status: 200,
   data: 'define structure zmcp_shr_stru {\n  fld : abap.char(1);\n}',
+};
+const TRANSACTION = {
+  status: 200,
+  data: '<?xml version="1.0" encoding="utf-8"?><opr:objectProperties xmlns:opr="http://www.sap.com/adt/objectproperties"><opr:object text="Object Navigator" name="SE80" package="SEU" type="TRAN/T" expandable="true"/><opr:property facet="PACKAGE" name="SEU" displayName="Package" text="Development Environment"/><opr:property facet="TYPE" name="TRAN/T" displayName="Type"/></opr:objectProperties>',
 };
 /** The batch endpoint SAP does not have. */
 const NO_BATCH = { status: 404, data: '' };
@@ -96,6 +100,25 @@ describe('onprem', () => {
           headers: {
             Accept:
               'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      // A transaction is read by HandlerRead (26.6.0), its properties as before.
+      tool: 'HandlerRead',
+      variant: 'onprem',
+      stand: 'recording',
+      args: { object_type: 'TRANSACTION', object_name: 'SE80' },
+      answers: [TRANSACTION],
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/repository/informationsystem/objectproperties/values?uri=%2Fsap%2Fbc%2Fadt%2Fvit%2Fwb%2Fobject_type%2Ftrant%2Fobject_name%2FSE80',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.repository.objproperties.result.v1+xml',
           },
           body: undefined,
         },
@@ -285,10 +308,10 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerVersionHistory',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
-      args: { action: 'list', object_type: 'class', object_name: 'ZPIN' },
+      args: { part: 'versions', object_type: 'CLASS', object_name: 'ZPIN' },
       answers: [FEED],
       expected: [
         {
@@ -300,12 +323,12 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerVersionHistory',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
-        action: 'source',
-        object_type: 'class',
+        part: 'version_source',
+        object_type: 'CLASS',
         content_uri: `${CLASS_FEED}/20260101000000/00001/content`,
       },
       answers: [OLD],
@@ -319,12 +342,12 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerVersionHistory',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
-        action: 'diff',
-        object_type: 'class',
+        part: 'version_diff',
+        object_type: 'CLASS',
         content_uri_from: `${CLASS_FEED}/20260101000000/00001/content`,
         content_uri_to: `${CLASS_FEED}/20260102000000/00002/content`,
       },
@@ -525,6 +548,25 @@ describe('cloud', () => {
       ],
     },
     {
+      // A transaction is read by HandlerRead (26.6.0), its properties as before.
+      tool: 'HandlerRead',
+      variant: 'cloud',
+      stand: 'recording',
+      args: { object_type: 'TRANSACTION', object_name: 'SE80' },
+      answers: [TRANSACTION],
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/repository/informationsystem/objectproperties/values?uri=%2Fsap%2Fbc%2Fadt%2Fvit%2Fwb%2Fobject_type%2Ftrant%2Fobject_name%2FSE80',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.repository.objproperties.result.v1+xml',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
       tool: 'HandlerSearch',
       variant: 'cloud',
       stand: 'recording',
@@ -708,10 +750,10 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerVersionHistory',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
-      args: { action: 'list', object_type: 'class', object_name: 'ZPIN' },
+      args: { part: 'versions', object_type: 'CLASS', object_name: 'ZPIN' },
       answers: [FEED],
       expected: [
         {
@@ -723,12 +765,12 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerVersionHistory',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
-        action: 'source',
-        object_type: 'class',
+        part: 'version_source',
+        object_type: 'CLASS',
         content_uri: `${CLASS_FEED}/20260101000000/00001/content`,
       },
       answers: [OLD],
@@ -742,12 +784,12 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerVersionHistory',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
-        action: 'diff',
-        object_type: 'class',
+        part: 'version_diff',
+        object_type: 'CLASS',
         content_uri_from: `${CLASS_FEED}/20260101000000/00001/content`,
         content_uri_to: `${CLASS_FEED}/20260102000000/00002/content`,
       },

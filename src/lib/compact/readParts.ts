@@ -48,7 +48,7 @@ export const COMPACT_SIZE_MEMBERS = [
   'STRUCTURE',
 ] as const satisfies readonly CompactObjectType[];
 
-/** The includes of a class HandlerGet reads by `include`, each with the member that reads it. */
+/** The includes of a class HandlerRead reads by `include`, each with the member that reads it. */
 export const CLASS_INCLUDE_MEMBERS = {
   definitions: 'LOCAL_DEFINITIONS',
   implementations: 'LOCAL_TYPES',
@@ -110,7 +110,7 @@ export const COMPACT_ACTION_LOG_MEMBERS = [
   'TRANSPORT',
 ] as const satisfies readonly CompactObjectType[];
 
-/** Objects whose enhancement bindings HandlerGet can read. */
+/** Objects whose enhancement bindings HandlerRead can read. */
 export const COMPACT_ENHANCEMENT_HOSTS = [
   'PROGRAM',
   'INCLUDE',

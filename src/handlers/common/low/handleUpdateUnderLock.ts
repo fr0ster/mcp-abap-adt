@@ -18,7 +18,7 @@ import type { AdtReading } from '../../../lib/strategies/reading';
  * PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP and TABLE_TYPE write their
  * metadata document, and INCLUDE does with `part: 'metadata'`: `source_code`
  * is that whole document and is sent as given — a replace, so the caller
- * reads it (`HandlerGet` part `metadata`), changes it and passes all of it
+ * reads it (`HandlerRead` part `metadata`), changes it and passes all of it
  * back. `part` is taken by INCLUDE and ADOBE_FORM alone (`UPDATE_PARTS`);
  * any other type given one is refused before anything is sent. An
  * ADOBE_FORM names the part it writes (`updateAdobeFormPart`).
@@ -838,7 +838,7 @@ async function updateAdobeFormPart(
       return content === undefined
         ? return_error(
             new Error(
-              'source_code is required: the whole metadata document, as HandlerGet part metadata read it',
+              'source_code is required: the whole metadata document, as HandlerRead part metadata read it',
             ),
           )
         : write({ ...target, part: 'metadata', content });

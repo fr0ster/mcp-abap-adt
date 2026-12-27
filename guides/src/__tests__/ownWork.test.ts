@@ -316,9 +316,9 @@ describe('the prompts of the user’s own work', () => {
           ] as const)
         : ([
             ['HandlerSearch.where_used', NAMES],
-            ['HandlerGet.CLASS', others],
+            ['HandlerRead.CLASS', others],
             ['HandlerSearch.search_object', ['tiny-write-profile']],
-            ['HandlerGet.TABLE', []],
+            ['HandlerRead.TABLE', []],
           ] as const)) {
         const prompts = await promptsOf(set, undefined, { denied: [denied] });
         assert.deepEqual(
@@ -587,7 +587,7 @@ describe('what the build holds of the user’s own work', () => {
                 task: 'Do it.',
                 arguments: [],
                 core: [{ tool: 'GetClass', args: {} }],
-                compact: [{ tool: 'HandlerGet', args: {} }],
+                compact: [{ tool: 'HandlerRead', args: {} }],
               },
             ],
             made,

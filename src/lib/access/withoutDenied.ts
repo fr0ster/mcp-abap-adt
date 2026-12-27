@@ -133,11 +133,6 @@ const LOCAL_INCLUDES_CLOSE_CLASS: ReadonlyMap<string, string> = new Map([
   ['CDS_UNIT_TEST', 'CLASS'],
 ]);
 
-/** Keep existing Compact read denials on the new partial-source route. */
-function partialReadDenials(denied: DeniedActions): DeniedActions {
-  return partialDenials(denied, 'HandlerGet', 'HandlerGetPartial');
-}
-
 /** A Compact write denial closes the partial write of the same types too. */
 function partialUpdateDenials(denied: DeniedActions): DeniedActions {
   return partialDenials(
@@ -307,8 +302,7 @@ function leftOn(
   );
   const unnamed = opensUnnamed(narrowing, variant, selection);
   const keepsUnnamed =
-    fallbackOf(selection) &&
-    (narrowing.tool === 'HandlerGet' || narrowing.tool === 'HandlerGetData');
+    fallbackOf(selection) && narrowing.tool === 'HandlerGetData';
   return {
     values,
     codes: unnamed && codes?.length === allCodes?.length ? undefined : codes,
@@ -448,7 +442,7 @@ function narrowed(
     return entry;
   }
   // The narrowed listing keeps the tool's own rules on that variant (its
-  // routes' checks, `HandlerGet`'s), where its builder states none.
+  // routes' checks, `HandlerRead`'s), where its builder states none.
   const stated = (variant: ProjectionVariant, left: LeftOn) => {
     const narrowed = narrowing.definition(
       variant,
@@ -462,7 +456,7 @@ function narrowed(
     let inputSchema = withRulesOf(
       schemaOn(entry.toolDefinition, variant),
       narrowed.inputSchema,
-      entry.toolDefinition.name === 'HandlerGet',
+      entry.toolDefinition.name === 'HandlerRead',
     );
     const allowsPair = left.allowsPair;
     if (
@@ -618,7 +612,6 @@ export function prepared(
     rules,
     denied: [
       ...withUnlockAction(rules.denied),
-      ...partialReadDenials(rules.denied),
       ...partialUpdateDenials(rules.denied),
     ],
     // The full set's Update<Type> denials close UpdateSourcePart's rows.

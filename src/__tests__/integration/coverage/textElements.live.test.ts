@@ -380,14 +380,14 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
         object_name: N.program,
       }),
     );
-    const read = await liveCall('HandlerGet', {
+    const read = await liveCall('HandlerRead', {
       object_type: 'PROGRAM_TEXT_ELEMENTS',
       part: 'source',
-      program_name: N.program,
+      object_name: N.program,
       version: 'active',
     });
     const texts = payloadOf(
-      succeeded('HandlerGet PROGRAM_TEXT_ELEMENTS', read),
+      succeeded('HandlerRead PROGRAM_TEXT_ELEMENTS', read),
     );
     assert.deepEqual(symbolKeys(texts), ['003']);
   });
@@ -433,15 +433,15 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
         object_name: N.group,
       }),
     );
-    const read = await liveCall('HandlerGet', {
+    const read = await liveCall('HandlerRead', {
       object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
       part: 'source',
-      function_group_name: N.group,
+      object_name: N.group,
       version: 'active',
     });
     assert.deepEqual(
       symbolKeys(
-        payloadOf(succeeded('HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS', read)),
+        payloadOf(succeeded('HandlerRead FUNCTION_GROUP_TEXT_ELEMENTS', read)),
       ),
       ['003'],
     );
@@ -488,14 +488,14 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
         object_name: N.class,
       }),
     );
-    const read = await liveCall('HandlerGet', {
+    const read = await liveCall('HandlerRead', {
       object_type: 'CLASS_TEXT_ELEMENTS',
       part: 'source',
-      class_name: N.class,
+      object_name: N.class,
       version: 'active',
     });
     assert.deepEqual(
-      symbolKeys(payloadOf(succeeded('HandlerGet CLASS_TEXT_ELEMENTS', read))),
+      symbolKeys(payloadOf(succeeded('HandlerRead CLASS_TEXT_ELEMENTS', read))),
       ['003'],
     );
   });
@@ -522,15 +522,15 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
     });
     const texts = payloadOf(succeeded('GetTextElements delivered', read));
     assert.equal(member(texts, 'object_name'), name.toUpperCase());
-    const compact = await liveCall('HandlerGet', {
+    const compact = await liveCall('HandlerRead', {
       object_type: 'PROGRAM_TEXT_ELEMENTS',
       part: 'source',
-      program_name: name,
+      object_name: name,
       version: 'active',
     });
     assert.deepEqual(
       payloadOf(
-        succeeded('HandlerGet PROGRAM_TEXT_ELEMENTS delivered', compact),
+        succeeded('HandlerRead PROGRAM_TEXT_ELEMENTS delivered', compact),
       ),
       texts,
     );

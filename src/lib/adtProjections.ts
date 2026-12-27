@@ -1178,7 +1178,7 @@ export const COMPACT_CREATE = projected<
   ),
 });
 
-/** What `HandlerGet` reads, each with its API. */
+/** What `HandlerRead` reads, each with its API. */
 export const COMPACT_READ_ROUTES = {
   PACKAGE: { api: 'package', operation: 'readMetadata' },
   DOMAIN: { api: 'domain', operation: 'readMetadata' },
@@ -1256,7 +1256,7 @@ const READ_ONPREM = [
 ] as const;
 
 /**
- * HandlerGet's reads no ADT object API serves: SAPscript texts, read from
+ * HandlerRead's reads no ADT object API serves: SAPscript texts, read from
  * `STXH` / `STXL` through the data preview as `GetLongText` reads them
  * (its need is the free-style read, `toolNeeds.ts`).
  */
@@ -1267,7 +1267,7 @@ export const LONG_TEXT_READS =
 export type LongTextRead = (typeof LONG_TEXT_READS)[number];
 
 /**
- * HandlerGet's other reads no ADT API serves: application logs, read from
+ * HandlerRead's other reads no ADT API serves: application logs, read from
  * `BALHDR` / `BALDAT` / `T100` as `GetApplicationLog` reads them, and
  * program variants, from `VARID` / `VARIT` / `VARI` as `GetProgramVariant`
  * reads them.
@@ -1280,7 +1280,7 @@ export const TABLE_READS = [
 /** One of {@link TABLE_READS}. */
 export type TableRead = (typeof TABLE_READS)[number];
 
-/** HandlerGet's `object_type`: a program and an include are read on both variants. */
+/** HandlerRead's `object_type`: a program and an include are read on both variants. */
 export const COMPACT_READ = projected<
   ServedName<'onprem', typeof COMPACT_READ_ROUTES> | LongTextRead | TableRead,
   ServedName<'cloud', typeof COMPACT_READ_ROUTES> | LongTextRead | TableRead

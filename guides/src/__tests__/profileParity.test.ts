@@ -66,19 +66,29 @@ function differencesOf(
   profile: ProfileDifference['profile'],
   coreTools: readonly string[],
   compactGrants: readonly string[],
+  routesOf: (tool: CoreTool) => readonly CompactRoute[] = (tool) =>
+    CORE_TO_COMPACT[tool],
 ): ProfileDifference[] {
   const granted = new Set(compactGrants);
   // A bare tool is served by any value of it the profile holds.
   const tools = new Set(compactGrants.map(toolName));
+  // A value is served by any part of it the profile holds
+  // (`HandlerRead.INCLUDE` by `HandlerRead.INCLUDE.source`).
+  const grantValue = (grant: string): string =>
+    grant.split('.').length === 3
+      ? grant.slice(0, grant.lastIndexOf('.'))
+      : grant;
+  const values = new Set(compactGrants.map(grantValue));
   const served = (member: string): boolean =>
     granted.has(member) ||
+    values.has(member) ||
     (compact.tools.get(member)?.field !== undefined && tools.has(member));
   const missing = new Set<string>();
   const reached = new Set<string>();
   for (const name of coreTools) {
     const tool = coreTool(name);
     assert.ok(tool !== undefined, `${profile} grants ${name}, no core tool`);
-    const routes = CORE_TO_COMPACT[tool];
+    const routes = routesOf(tool);
     if (routes.length === 0) missing.add(tool);
     for (const route of routes) {
       const members = membersOf(route);
@@ -91,7 +101,9 @@ function differencesOf(
       (member): ProfileDifference => ({ profile, member, servedBy: 'core' }),
     ),
     ...compactGrants
-      .filter((member) => !reached.has(member))
+      .filter(
+        (member) => !reached.has(member) && !reached.has(grantValue(member)),
+      )
       .map(
         (member): ProfileDifference => ({
           profile,
@@ -196,12 +208,21 @@ describe('a profile serves the same operations and types in core and compact', (
         typeof route === 'string' ? [] : [{ tool: each, route }],
       ),
     );
-    const [first] = routes;
-    assert.ok(first !== undefined, 'a row has alternative routes');
+    // No row has alternatives since HandlerRead took the unit test read
+    // (T16): the rule is held on a row of its own.
+    const first = routes[0] ?? {
+      tool: 'GetUnitTestResult' as const,
+      route: { anyOf: ['HandlerUnitTestResult', 'HandlerTest'] },
+    };
+    const routesOf = (tool: CoreTool): readonly CompactRoute[] =>
+      tool === first.tool ? [first.route] : CORE_TO_COMPACT[tool];
     for (const member of first.route.anyOf) {
-      assert.deepEqual(differencesOf('analysis', [first.tool], [member]), []);
+      assert.deepEqual(
+        differencesOf('analysis', [first.tool], [member], routesOf),
+        [],
+      );
     }
-    assert.deepEqual(differencesOf('analysis', [first.tool], []), [
+    assert.deepEqual(differencesOf('analysis', [first.tool], [], routesOf), [
       { profile: 'analysis', member: nameOf(first.route), servedBy: 'core' },
     ]);
   });

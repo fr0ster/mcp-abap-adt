@@ -435,86 +435,90 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
     }
     const named = (value: string | undefined): string => value ?? '';
     const c = { class_name: named(cls) };
-    const answer22 = await liveCall('HandlerGet', {
+    const answer22 = await liveCall('HandlerRead', {
       object_type: 'CLASS',
       part: 'size',
-      class_name: c.class_name,
+      object_name: c.class_name,
     });
-    const answer23 = await liveCall('HandlerGet', {
-      object_type: 'LOCAL_TYPES',
+    const answer23 = await liveCall('HandlerRead', {
+      object_type: 'CLASS',
+      include: 'implementations',
       part: 'size',
-      class_name: c.class_name,
+      object_name: c.class_name,
     });
-    const answer24 = await liveCall('HandlerGet', {
-      object_type: 'LOCAL_DEFINITIONS',
+    const answer24 = await liveCall('HandlerRead', {
+      object_type: 'CLASS',
+      include: 'definitions',
       part: 'size',
-      class_name: c.class_name,
+      object_name: c.class_name,
     });
-    const answer25 = await liveCall('HandlerGet', {
-      object_type: 'LOCAL_MACROS',
+    const answer25 = await liveCall('HandlerRead', {
+      object_type: 'CLASS',
+      include: 'macros',
       part: 'size',
-      class_name: c.class_name,
+      object_name: c.class_name,
     });
-    const answer26 = await liveCall('HandlerGet', {
-      object_type: 'LOCAL_TEST_CLASS',
+    const answer26 = await liveCall('HandlerRead', {
+      object_type: 'CLASS',
+      include: 'testclasses',
       part: 'size',
-      class_name: c.class_name,
+      object_name: c.class_name,
     });
-    const answer27 = await liveCall('HandlerGet', {
+    const answer27 = await liveCall('HandlerRead', {
       object_type: 'INTERFACE',
       part: 'size',
-      interface_name: named(intf),
+      object_name: named(intf),
     });
-    const answer28 = await liveCall('HandlerGet', {
+    const answer28 = await liveCall('HandlerRead', {
       object_type: 'PROGRAM',
       part: 'size',
-      program_name: named(prog),
+      object_name: named(prog),
     });
-    const answer29 = await liveCall('HandlerGet', {
+    const answer29 = await liveCall('HandlerRead', {
       object_type: 'INCLUDE',
       part: 'size',
-      include_name: named(incl),
+      object_name: named(incl),
     });
-    const answer30 = await liveCall('HandlerGet', {
+    const answer30 = await liveCall('HandlerRead', {
       object_type: 'FUNCTION_MODULE',
       part: 'size',
-      function_group_name: named(group),
-      function_module_name: named(module),
+      parent_name: named(group),
+      object_name: named(module),
     });
-    const answer31 = await liveCall('HandlerGet', {
+    const answer31 = await liveCall('HandlerRead', {
       object_type: 'DDL',
       part: 'size',
-      ddl_name: named(ddl),
+      object_name: named(ddl),
     });
-    const answer32 = await liveCall('HandlerGet', {
+    const answer32 = await liveCall('HandlerRead', {
       object_type: 'BEHAVIOR_DEFINITION',
       part: 'size',
-      behavior_definition_name: named(bdef),
+      object_name: named(bdef),
     });
-    const answer33 = await liveCall('HandlerGet', {
+    const answer33 = await liveCall('HandlerRead', {
       object_type: 'BEHAVIOR_IMPLEMENTATION',
       part: 'size',
-      behavior_implementation_name: named(bimpl),
+      object_name: named(bimpl),
     });
-    const answer34 = await liveCall('HandlerGet', {
+    const answer34 = await liveCall('HandlerRead', {
       object_type: 'SERVICE_DEFINITION',
       part: 'size',
-      service_definition_name: named(srvd),
+      object_name: named(srvd),
     });
-    const answer35 = await liveCall('HandlerGet', {
+    const answer35 = await liveCall('HandlerRead', {
       object_type: 'METADATA_EXTENSION',
       part: 'size',
-      metadata_extension_name: named(ddlx),
+      object_name: named(ddlx),
     });
-    const answer36 = await liveCall('HandlerGet', {
+    const answer36 = await liveCall('HandlerRead', {
       object_type: 'TABLE',
       part: 'size',
-      table_name: named(table),
+      object_name: named(table),
     });
-    const answer37 = await liveCall('HandlerGet', {
+    const answer37 = await liveCall('HandlerRead', {
       object_type: 'STRUCTURE',
       part: 'size',
-      structure_name: named(structure),
+      object_name: named(structure),
     });
     const sized = [
       [answer22, { tool: 'GetClass', args: c }],
@@ -574,11 +578,11 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       ],
     ] as const;
     for (const [answer, whole] of sized) {
-      await checkSize(`HandlerGet size ${whole.tool}`, answer, whole);
+      await checkSize(`HandlerRead size ${whole.tool}`, answer, whole);
     }
   });
 
-  it('a function group: its main program, its size and its metadata document, through GetFunctionGroup and HandlerGet', async () => {
+  it('a function group: its main program, its size and its metadata document, through GetFunctionGroup and HandlerRead', async () => {
     const group = configured('function_group_name');
     if (group === undefined) {
       throw new Error('source_parts_read: no function_group_name');
@@ -607,28 +611,28 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       payloadOf('GetFunctionGroup metadata', metadata).part,
       'metadata',
     );
-    const compactSource = await liveCall('HandlerGet', {
+    const compactSource = await liveCall('HandlerRead', {
       object_type: 'FUNCTION_GROUP',
       object_name: group,
       part: 'source',
     });
     assert.equal(sourceOf(compactSource), text);
-    const compactSize = await liveCall('HandlerGet', {
+    const compactSize = await liveCall('HandlerRead', {
       object_type: 'FUNCTION_GROUP',
       object_name: group,
       part: 'size',
     });
-    await checkSize('HandlerGet FUNCTION_GROUP size', compactSize, {
+    await checkSize('HandlerRead FUNCTION_GROUP size', compactSize, {
       tool: 'GetFunctionGroup',
       args: { function_group_name: group, part: 'source' },
     });
-    const compactMetadata = await liveCall('HandlerGet', {
+    const compactMetadata = await liveCall('HandlerRead', {
       object_type: 'FUNCTION_GROUP',
       object_name: group,
       part: 'metadata',
     });
     assert.equal(
-      payloadOf('HandlerGet FUNCTION_GROUP metadata', compactMetadata).part,
+      payloadOf('HandlerRead FUNCTION_GROUP metadata', compactMetadata).part,
       'metadata',
     );
   });
@@ -656,35 +660,32 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       targets,
     });
     await checkParts(`GetSourcePart ${name}`, answer40, targets.length);
-    const compact40 = await liveCall('HandlerGetPartial', {
+    const compact40 = await liveCall('HandlerRead', {
       object_type: 'CLASS',
       object_name: name,
       targets,
+      part: 'elements',
     });
     assert.deepStrictEqual(
-      payloadOf('HandlerGetPartial CLASS', compact40),
+      payloadOf('HandlerRead CLASS', compact40),
       payloadOf('GetSourcePart CLASS', answer40),
     );
 
-    // HandlerGetPartial without targets: kinds by default, parts on request,
+    // HandlerRead without targets: kinds by default, parts on request,
     // each the full tool's answer.
-    const compactKinds = await liveCall('HandlerGetPartial', {
+    const compactKinds = await liveCall('HandlerRead', {
       object_type: 'CLASS',
       object_name: name,
+      part: 'outline',
     });
-    assert.deepStrictEqual(
-      payloadOf('HandlerGetPartial kinds', compactKinds),
-      kinds,
-    );
-    const compactParts = await liveCall('HandlerGetPartial', {
+    assert.deepStrictEqual(payloadOf('HandlerRead kinds', compactKinds), kinds);
+    const compactParts = await liveCall('HandlerRead', {
       object_type: 'CLASS',
       object_name: name,
-      view: 'parts',
+      outline_view: 'parts',
+      part: 'outline',
     });
-    assert.deepStrictEqual(
-      payloadOf('HandlerGetPartial parts', compactParts),
-      view,
-    );
+    assert.deepStrictEqual(payloadOf('HandlerRead parts', compactParts), view);
 
     // The index in two pages — five elements, then the rest from next_offset:
     // every element of the parts view, once and in order, its total the
@@ -699,25 +700,27 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       };
     };
     const total = list(view.elements).length;
-    const firstAnswer = await liveCall('HandlerGetPartial', {
+    const firstAnswer = await liveCall('HandlerRead', {
       object_type: 'CLASS',
       object_name: name,
       limit: 5,
+      part: 'outline',
     });
-    const first = payloadOf('HandlerGetPartial index, first page', firstAnswer);
+    const first = payloadOf('HandlerRead index, first page', firstAnswer);
     assert.equal(first.view, 'index');
     assert.equal(first.total, total);
     assert.equal(first.offset, 0);
     const restAt =
       typeof first.next_offset === 'number' ? first.next_offset : total;
     assert.equal(restAt, Math.min(5, total));
-    const restAnswer = await liveCall('HandlerGetPartial', {
+    const restAnswer = await liveCall('HandlerRead', {
       object_type: 'CLASS',
       object_name: name,
       limit: Math.max(1, total),
       offset: restAt,
+      part: 'outline',
     });
-    const rest = payloadOf('HandlerGetPartial index, the rest', restAnswer);
+    const rest = payloadOf('HandlerRead index, the rest', restAnswer);
     assert.equal(rest.total, total);
     assert.equal(rest.next_offset, undefined);
     const paged = [...list(first.elements), ...list(rest.elements)];
@@ -733,12 +736,13 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       (element) => typeof member(element, 'ref') === 'string',
     );
     assert.ok(named !== undefined, 'the index names an element by ref');
-    const byRef = await liveCall('HandlerGetPartial', {
+    const byRef = await liveCall('HandlerRead', {
       object_type: 'CLASS',
       object_name: name,
       targets: [{ ref: member(named, 'ref') }],
+      part: 'elements',
     });
-    await checkParts(`HandlerGetPartial ${name} by ref`, byRef, 1);
+    await checkParts(`HandlerRead ${name} by ref`, byRef, 1);
     const addressed = paged.find(
       (element) =>
         member(element, 'readable') !== false &&
@@ -746,7 +750,7 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
         member(element, 'informational') === undefined,
     );
     assert.ok(addressed !== undefined, 'the index names an element by address');
-    const byAddress = await liveCall('HandlerGetPartial', {
+    const byAddress = await liveCall('HandlerRead', {
       object_type: 'CLASS',
       object_name: name,
       targets: [
@@ -757,8 +761,9 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
           },
         },
       ],
+      part: 'elements',
     });
-    await checkParts(`HandlerGetPartial ${name} by address`, byAddress, 1);
+    await checkParts(`HandlerRead ${name} by address`, byAddress, 1);
   });
 
   it('an interface: every part equal to its lines', async () => {
@@ -779,13 +784,14 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       targets,
     });
     await checkParts(`GetSourcePart ${name}`, answer42, targets.length);
-    const compact42 = await liveCall('HandlerGetPartial', {
+    const compact42 = await liveCall('HandlerRead', {
       object_type: 'INTERFACE',
       object_name: name,
       targets,
+      part: 'elements',
     });
     assert.deepStrictEqual(
-      payloadOf('HandlerGetPartial INTERFACE', compact42),
+      payloadOf('HandlerRead INTERFACE', compact42),
       payloadOf('GetSourcePart INTERFACE', answer42),
     );
   });
@@ -830,13 +836,14 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       targets,
     });
     await checkParts(`GetSourcePart ${name}`, answer44, targets.length);
-    const compact44 = await liveCall('HandlerGetPartial', {
+    const compact44 = await liveCall('HandlerRead', {
       object_type: 'PROGRAM',
       object_name: name,
       targets,
+      part: 'elements',
     });
     assert.deepStrictEqual(
-      payloadOf('HandlerGetPartial PROGRAM', compact44),
+      payloadOf('HandlerRead PROGRAM', compact44),
       payloadOf('GetSourcePart PROGRAM', answer44),
     );
   });
@@ -950,13 +957,14 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       targets,
     });
     await checkParts(`GetSourcePart ${includeName}`, answer51, targets.length);
-    const compact51 = await liveCall('HandlerGetPartial', {
+    const compact51 = await liveCall('HandlerRead', {
       object_type: 'INCLUDE',
       object_name: includeName,
       targets,
+      part: 'elements',
     });
     assert.deepStrictEqual(
-      payloadOf('HandlerGetPartial INCLUDE', compact51),
+      payloadOf('HandlerRead INCLUDE', compact51),
       payloadOf('GetSourcePart INCLUDE', answer51),
     );
   });
@@ -982,13 +990,14 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       targets,
     });
     await checkParts(`GetSourcePart ${group}`, answer53, targets.length);
-    const compact53 = await liveCall('HandlerGetPartial', {
+    const compact53 = await liveCall('HandlerRead', {
       object_type: 'FUNCTION_GROUP',
       object_name: group,
       targets,
+      part: 'elements',
     });
     assert.deepStrictEqual(
-      payloadOf('HandlerGetPartial FUNCTION_GROUP', compact53),
+      payloadOf('HandlerRead FUNCTION_GROUP', compact53),
       payloadOf('GetSourcePart FUNCTION_GROUP', answer53),
     );
     const answer54 = await liveCall('GetSourcePart', {
@@ -998,14 +1007,15 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       targets: [{ address: { type: 'FUGR/FF', name: module } }],
     });
     await checkParts(`GetSourcePart ${module}`, answer54, 1);
-    const compact54 = await liveCall('HandlerGetPartial', {
+    const compact54 = await liveCall('HandlerRead', {
       object_type: 'FUNCTION_MODULE',
       object_name: module,
-      function_group_name: group,
+      parent_name: group,
       targets: [{ address: { type: 'FUGR/FF', name: module } }],
+      part: 'elements',
     });
     assert.deepStrictEqual(
-      payloadOf('HandlerGetPartial FUNCTION_MODULE', compact54),
+      payloadOf('HandlerRead FUNCTION_MODULE', compact54),
       payloadOf('GetSourcePart FUNCTION_MODULE', answer54),
     );
   });

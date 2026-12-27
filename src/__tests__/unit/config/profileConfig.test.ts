@@ -60,7 +60,7 @@ describe('YAML profiles', () => {
     const profiles = readCustomProfiles({
       profiles: {
         reads: {
-          'allow-actions': ['GetProgram', 'HandlerGet.PROGRAM'],
+          'allow-actions': ['GetProgram', 'HandlerRead.PROGRAM'],
         },
       },
     });
@@ -68,7 +68,7 @@ describe('YAML profiles', () => {
     assert.ok(reads !== undefined);
     assert.deepEqual(
       reads.allowed.map((entry) => entry.text),
-      ['GetProgram', 'HandlerGet.PROGRAM'],
+      ['GetProgram', 'HandlerRead.PROGRAM'],
     );
   });
 

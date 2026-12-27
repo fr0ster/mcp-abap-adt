@@ -6,7 +6,7 @@
  * 1. a first process (`--deferred-logon`) locks the class (`HandlerLock`)
  *    and is killed: its session and its lock are left behind;
  * 2. a second (`--deferred-logon --restore-session`) takes the session up
- *    at its first call (`HandlerGet` of the class);
+ *    at its first call (`HandlerRead` of the class);
  * 3. while the second holds it, a separate session of the same user — its
  *    own connection, inside the test — is refused the class: the lock
  *    survived the take-up (SAP's answer is the result);
@@ -152,7 +152,7 @@ export async function takeUpCase(
       throw new Error(`the lock answered no lock handle: ${lockAnswer}`);
 
     second = await launches.second();
-    const takenUp = await second.call('HandlerGet', {
+    const takenUp = await second.call('HandlerRead', {
       object_type: 'CLASS',
       object_name: lockClass,
       part: 'source',

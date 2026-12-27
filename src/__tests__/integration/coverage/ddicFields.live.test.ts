@@ -1,15 +1,15 @@
 /**
  * The resolved field list of a table and of a structure, live, on both
- * systems, read only (GetDdicFields, compact HandlerGet part `fields`):
+ * systems, read only (GetDdicFields, compact HandlerRead part `fields`):
  *
  * - a configured table with an append structure (`ddic_fields`, case
  *   `table_with_append`: `table_name`, `expected_append`) answers its
  *   fields, one row each, the append listed as an append and its fields
  *   among the table's with the append as their include — what the DDL
  *   source of GetTable does not hold;
- * - compact HandlerGet part `fields` of that table answers what GetDdicFields
+ * - compact HandlerRead part `fields` of that table answers what GetDdicFields
  *   answers;
- * - compact HandlerGet part `fields` of a configured structure with an
+ * - compact HandlerRead part `fields` of a configured structure with an
  *   include and an append (`structure_name`, `expected_include`,
  *   `expected_append`) answers both, each with its fields;
  * - a name that is no object is refused as not found.
@@ -83,26 +83,26 @@ liveSuite(
       assert.equal(answer.text.includes('\n'), false);
     });
 
-    it('compact HandlerGet part fields answers the same field list of the table', async () => {
+    it('compact HandlerRead part fields answers the same field list of the table', async () => {
       const table = configured('table_name');
       if (table === '') {
         skipRunningTest('ddic_fields table_with_append names no table_name');
         return;
       }
       const core = await liveCall('GetDdicFields', { object_name: table });
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'TABLE',
         part: 'fields',
-        table_name: table,
+        object_name: table,
       });
-      const answer = succeeded('HandlerGet TABLE fields', read);
+      const answer = succeeded('HandlerRead TABLE fields', read);
       assert.deepEqual(
         payloadOf(answer),
         payloadOf(succeeded('GetDdicFields table', core)),
       );
     });
 
-    it('compact HandlerGet part fields answers a structure with its include and append', async () => {
+    it('compact HandlerRead part fields answers a structure with its include and append', async () => {
       const structure = configured('structure_name');
       const include = configured('expected_include');
       const append = configured('expected_structure_append');
@@ -112,12 +112,12 @@ liveSuite(
         );
         return;
       }
-      const read = await liveCall('HandlerGet', {
+      const read = await liveCall('HandlerRead', {
         object_type: 'STRUCTURE',
         part: 'fields',
-        structure_name: structure,
+        object_name: structure,
       });
-      const answer = succeeded('HandlerGet STRUCTURE fields', read);
+      const answer = succeeded('HandlerRead STRUCTURE fields', read);
       assert.equal(member(payloadOf(answer), 'object_type'), 'TABL/DS');
       assertResolved(answer, include, 'include');
       assertResolved(answer, append, 'append');

@@ -7,7 +7,7 @@
  * minimal plugin source; the cloud's `403` to a plugin read, answered with
  * no search after it, is `enhancementReadTools.test.ts`'s.
  *
- * Compact HandlerGet's two named reads are pinned the same way, the same
+ * Compact HandlerRead's two named reads are pinned the same way, the same
  * requests; its bindings of each host on `recordingConnection`.
  */
 import { after, before, describe } from 'node:test';
@@ -36,7 +36,7 @@ const PLUGIN_SOURCE = {
 };
 
 /**
- * SAP's answers to compact HandlerGet's binding reads (the `recording`
+ * SAP's answers to compact HandlerRead's binding reads (the `recording`
  * stand): a host with one source code plugin, and an include of a function
  * group.
  */
@@ -146,7 +146,7 @@ const MATCHED = {
 };
 
 /**
- * The requests of a compact read: HandlerGet's call runs in a session of its
+ * The requests of a compact read: HandlerRead's call runs in a session of its
  * own, so that session's logon and logoff come beside the server's.
  */
 function ownSession(matched: readonly MatchedRequest[]): MatchedRequest[] {
@@ -272,7 +272,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'server',
       settle: 'own-session',
@@ -605,13 +605,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'PROGRAM',
         part: 'enhancements',
-        program_name: 'ZMCP_PIN_REPORT',
+        object_name: 'ZMCP_PIN_REPORT',
       },
       answers: [BINDINGS],
       expected: [
@@ -624,13 +624,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'INCLUDE',
         part: 'enhancements',
-        include_name: 'LZMCP_PINTOP',
+        object_name: 'LZMCP_PINTOP',
       },
       answers: [INCLUDE_METADATA, BINDINGS],
       expected: [
@@ -651,13 +651,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'CLASS',
         part: 'enhancements',
-        class_name: 'ZCL_MCP_PIN',
+        object_name: 'ZCL_MCP_PIN',
       },
       answers: [BINDINGS],
       expected: [
@@ -670,13 +670,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'FUNCTION_GROUP',
         part: 'enhancements',
-        function_group_name: 'ZMCP_PIN',
+        object_name: 'ZMCP_PIN',
       },
       answers: [BINDINGS],
       expected: [
@@ -689,7 +689,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'server',
       settle: 'own-session',
@@ -697,7 +697,7 @@ describe('onprem', () => {
       args: {
         object_type: 'ENHANCEMENT_IMPLEMENTATION',
         part: 'source',
-        enhancement_name: 'ZMCP_PIN_PLUGIN',
+        object_name: 'ZMCP_PIN_PLUGIN',
       },
       expected: [
         {
@@ -819,7 +819,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'server',
       settle: 'own-session',
@@ -827,7 +827,7 @@ describe('onprem', () => {
       args: {
         object_type: 'ENHANCEMENT_SPOT',
         part: 'metadata',
-        enhancement_spot: 'ZMCP_PIN_SPOT',
+        object_name: 'ZMCP_PIN_SPOT',
       },
       expected: [
         {
@@ -1075,7 +1075,7 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'server',
       settle: 'own-session',
@@ -1506,13 +1506,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'PROGRAM',
         part: 'enhancements',
-        program_name: 'ZMCP_PIN_REPORT',
+        object_name: 'ZMCP_PIN_REPORT',
       },
       answers: [BINDINGS],
       expected: [
@@ -1525,13 +1525,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'INCLUDE',
         part: 'enhancements',
-        include_name: 'LZMCP_PINTOP',
+        object_name: 'LZMCP_PINTOP',
       },
       answers: [INCLUDE_METADATA, BINDINGS],
       expected: [
@@ -1552,13 +1552,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'CLASS',
         part: 'enhancements',
-        class_name: 'ZCL_MCP_PIN',
+        object_name: 'ZCL_MCP_PIN',
       },
       answers: [BINDINGS],
       expected: [
@@ -1571,13 +1571,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'FUNCTION_GROUP',
         part: 'enhancements',
-        function_group_name: 'ZMCP_PIN',
+        object_name: 'ZMCP_PIN',
       },
       answers: [BINDINGS],
       expected: [
@@ -1590,7 +1590,7 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'server',
       settle: 'own-session',
@@ -1598,7 +1598,7 @@ describe('cloud', () => {
       args: {
         object_type: 'ENHANCEMENT_IMPLEMENTATION',
         part: 'source',
-        enhancement_name: 'ZMCP_PIN_PLUGIN',
+        object_name: 'ZMCP_PIN_PLUGIN',
       },
       expected: [
         {
@@ -1767,7 +1767,7 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'server',
       settle: 'own-session',
@@ -1775,7 +1775,7 @@ describe('cloud', () => {
       args: {
         object_type: 'ENHANCEMENT_SPOT',
         part: 'metadata',
-        enhancement_spot: 'ZMCP_PIN_SPOT',
+        object_name: 'ZMCP_PIN_SPOT',
       },
       expected: [
         {

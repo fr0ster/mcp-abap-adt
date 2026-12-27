@@ -5,7 +5,7 @@
  */
 import type { Link, ToolNames } from './pages.js';
 
-/** A tool link; on compact with a value and, where given, a part (`HandlerGet` `PACKAGE` `contents`). */
+/** A tool link; on compact with a value and, where given, a part (`HandlerRead` `PACKAGE` `contents`). */
 function tool(
   core: string | undefined,
   compact: string | undefined,
@@ -41,16 +41,17 @@ export const RUN_PROGRAM = run('RuntimeRunProgram', 'PROGRAM');
 export const RUN_ANY: Link = { anyOf: [RUN_CLASS, RUN_PROGRAM] };
 export const VERSIONS = tool(
   'GetObjectVersions',
-  'HandlerVersionHistory',
-  'list',
+  'HandlerRead',
+  undefined,
+  'versions',
 );
 export const CREATE_CLASS = tool('CreateClass', 'HandlerCreate', 'CLASS');
 export const UPDATE_CLASS = tool('UpdateClass', 'HandlerUpdate', 'CLASS');
 export const LOCK_CLASS = tool(undefined, 'HandlerLock', 'CLASS');
 export const ACTIVATE_CLASS = tool('ActivateClass', 'HandlerActivate', 'CLASS');
 export const DELETE_CLASS = tool('DeleteClass', 'HandlerDelete', 'CLASS');
-/** A table's field list: on compact, `HandlerGet` on a table (part fields). */
-export const TABLE_FIELDS = tool('GetDdicFields', 'HandlerGet', 'TABLE');
+/** A table's field list: on compact, `HandlerRead` on a table (part fields). */
+export const TABLE_FIELDS = tool('GetDdicFields', 'HandlerRead', 'TABLE');
 export const WHERE_USED = tool('GetWhereUsed', 'HandlerSearch', 'where_used');
 /** The lines of usages already listed: where-used with its `object_identifiers`. */
 export const USAGE_LINES = {
@@ -70,52 +71,59 @@ export const SEARCH_OBJECT = tool(
 export const DUMPS = tool('RuntimeListFeeds', 'HandlerFeed', 'list');
 /**
  * SAPscript texts read from their tables and decoded: no data tool (owner,
- * 2026-12-24). Compact reads them with `HandlerGet`, `object_type` `FORM`,
+ * 2026-12-24). Compact reads them with `HandlerRead`, `object_type` `FORM`,
  * `STYLE`, `STANDARD_TEXT` or `LONG_TEXT`: served where one of them is, so
  * the READ_TEXT fallback stays where all four are denied or left out.
  */
 export const LONG_TEXT: Link = {
   anyOf: (['FORM', 'STYLE', 'STANDARD_TEXT', 'LONG_TEXT'] as const).map(
-    (type) => tool('GetLongText', 'HandlerGet', type),
+    (type) => tool('GetLongText', 'HandlerRead', type),
   ),
 };
 /**
  * Application logs read from their tables and decoded: no data tool, as
- * the long texts. Compact reads them with `HandlerGet`, `object_type`
+ * the long texts. Compact reads them with `HandlerRead`, `object_type`
  * `APPLICATION_LOG`.
  */
 export const APPLICATION_LOG = tool(
   'GetApplicationLog',
-  'HandlerGet',
+  'HandlerRead',
   'APPLICATION_LOG',
 );
 /**
  * A program's variants read from their tables and decoded: no data tool, as
- * the application logs. Compact reads them with `HandlerGet`, `object_type`
+ * the application logs. Compact reads them with `HandlerRead`, `object_type`
  * `PROGRAM_VARIANT`.
  */
 export const PROGRAM_VARIANT = tool(
   'GetProgramVariant',
-  'HandlerGet',
+  'HandlerRead',
   'PROGRAM_VARIANT',
 );
 export const UNIT_TEST = tool('RunUnitTest', 'HandlerTest', 'unit_run');
 /** The chosen parts of a program's source. */
 export const PROGRAM_PART = tool(
   'GetSourcePart',
-  'HandlerGetPartial',
+  'HandlerRead',
   'PROGRAM',
+  'elements',
 );
 /** The chosen parts of an include's source. */
 export const INCLUDE_PART = tool(
   'GetSourcePart',
-  'HandlerGetPartial',
+  'HandlerRead',
   'INCLUDE',
+  'elements',
 );
 /** The outline of any object a source is read of. */
-export const OUTLINE = tool('GetObjectOutline', 'HandlerGetPartial');
+export const OUTLINE = tool(
+  'GetObjectOutline',
+  'HandlerRead',
+  undefined,
+  'outline',
+);
 /** A class's whole source. */
-export const READ_CLASS = tool('GetClass', 'HandlerGet', 'CLASS');
+export const READ_CLASS = tool('GetClass', 'HandlerRead', 'CLASS');
 /** What records reads and sends them in one request; on compact their answers are a read of their own. */
 export const READ_ENVELOPE: readonly Link[] = [
   tool('CreateReadEnvelope', 'HandlerBatch', 'begin'),
@@ -129,12 +137,18 @@ export const READ_ENVELOPE: readonly Link[] = [
   },
 ];
 /** The chosen methods or parts of a class's source. */
-export const CLASS_PART = tool('GetSourcePart', 'HandlerGetPartial', 'CLASS');
+export const CLASS_PART = tool(
+  'GetSourcePart',
+  'HandlerRead',
+  'CLASS',
+  'elements',
+);
 /** A range of a function module's source. */
 export const FUNCTION_MODULE_PART = tool(
   'GetSourcePart',
-  'HandlerGetPartial',
+  'HandlerRead',
   'FUNCTION_MODULE',
+  'elements',
 );
 /** The chosen parts of any source a step reads in parts: a class's, a program's, an include's, a function module's. */
 export const SOURCE_PARTS: readonly Link[] = [
@@ -144,9 +158,9 @@ export const SOURCE_PARTS: readonly Link[] = [
   FUNCTION_MODULE_PART,
 ];
 /**
- * A granular read: on core its own tool, on compact `HandlerGetPartial` on
- * `type` with `list` or `read` set to `value`, named as
- * `` `HandlerGetPartial` `PROGRAM` list `EVENTS` ``.
+ * A granular read: on core its own tool, on compact `HandlerRead` part
+ * `elements` on `type` with `list` or `read` set to `value`, named as
+ * `` `HandlerRead` `PROGRAM` list `EVENTS` ``.
  */
 function unit(
   core: string,
@@ -157,7 +171,7 @@ function unit(
   return {
     tool: {
       core,
-      compact: 'HandlerGetPartial',
+      compact: 'HandlerRead',
       compactValue: type,
       compactPart: value,
       compactField: field,
@@ -200,20 +214,21 @@ export const FUNCTION_MODULE_BODY = unit(
 /** An enhancement spot: its BAdI definitions with their interfaces. */
 export const ENHANCEMENT_SPOT = tool(
   'GetEnhancementSpot',
-  'HandlerGet',
+  'HandlerRead',
   'ENHANCEMENT_SPOT',
 );
-/** The objects of a package, one level: on compact, `HandlerGet` `PACKAGE` with part `contents`. */
+/** The objects of a package, one level: on compact, `HandlerRead` `PACKAGE` with part `contents`. */
 export const PACKAGE_CONTENTS = tool(
   'GetPackageContents',
-  'HandlerGet',
+  'HandlerRead',
   'PACKAGE',
   'contents',
 );
 export const VERSION_SOURCE = tool(
   'GetObjectVersionSource',
-  'HandlerVersionHistory',
-  'source',
+  'HandlerRead',
+  undefined,
+  'version_source',
 );
 /** A table's rows. */
 export const TABLE_READ: ToolNames = {

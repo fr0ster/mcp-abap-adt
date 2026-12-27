@@ -144,7 +144,7 @@ describe('a tool hint on compact', () => {
   it('lists an object-type tool with the group’s object types only', async () => {
     const block = blockOf(
       textOf(await compact(), hintOf('program-include')),
-      'HandlerGet',
+      'HandlerRead',
     );
     assert.ok(block.includes('`PROGRAM`'), block);
     assert.ok(block.includes('`INCLUDE`'), block);
@@ -164,10 +164,10 @@ describe('a tool hint on compact', () => {
   it('shows a tool only with the values its registered schema still offers', async () => {
     const block = blockOf(
       textOf(
-        await compact({ denied: ['HandlerGet.CLASS'] }),
+        await compact({ denied: ['HandlerRead.CLASS'] }),
         hintOf('class-interface'),
       ),
-      'HandlerGet',
+      'HandlerRead',
     );
     assert.equal(block.includes('`CLASS`'), false);
     assert.ok(block.includes('`INTERFACE`'));
@@ -191,7 +191,8 @@ describe('a tool hint on compact', () => {
         'HandlerSearch.inactive_objects',
         'HandlerSearch.adt_types',
         'HandlerSearch.describe',
-        'HandlerVersionHistory',
+        'HandlerRead.TRANSFORMATION',
+        'HandlerRead.ACCESS_CONTROL',
       ],
     });
     assert.ok(view.modelTools.has('HandlerSearch'));
@@ -211,10 +212,10 @@ describe('a tool hint on compact', () => {
   });
 
   it('lists a value only a script may use under scripts, not under the model', async () => {
-    const view = await compact({ scriptOnly: ['HandlerGet.CLASS'] });
+    const view = await compact({ scriptOnly: ['HandlerRead.CLASS'] });
     const block = blockOf(
       textOf(view, hintOf('class-interface')),
-      'HandlerGet',
+      'HandlerRead',
     );
     const model = lineOf(block, '- object_type:');
     const script = lineOf(block, '- From a script only:');
@@ -227,11 +228,11 @@ describe('a tool hint on compact', () => {
   it('gives an example of a tool’s arguments within the group', async () => {
     const block = blockOf(
       textOf(await compact(), hintOf('program-include')),
-      'HandlerGetPartial',
+      'HandlerRead',
     );
     assert.equal(
       lineOf(block, '- Example:'),
-      "- Example: `HandlerGetPartial({ object_type: 'PROGRAM', object_name: 'ZDEMO' })`",
+      "- Example: `HandlerRead({ object_type: 'PROGRAM', object_name: 'ZDEMO' })`",
     );
   });
 });
@@ -263,10 +264,10 @@ describe('the scripts guide', () => {
     assert.equal(text.includes('WriteScript'), false);
   });
 
-  it('names the compact run tools and a HandlerGet example on compact', async () => {
+  it('names the compact run tools and a HandlerRead example on compact', async () => {
     const text = textOf(await compact(), 'scripts');
     assert.ok(text.includes('HandlerScript'));
-    assert.ok(text.includes("mcp.call('HandlerGet', { object_type: '"), text);
+    assert.ok(text.includes("mcp.call('HandlerRead', { object_type: '"), text);
     assert.equal(text.includes('RunScript'), false);
   });
 

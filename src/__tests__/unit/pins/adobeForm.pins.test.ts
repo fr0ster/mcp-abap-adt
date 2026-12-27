@@ -139,17 +139,17 @@ pinCases([
 ]);
 
 /**
- * Compact `HandlerGet` `ADOBE_FORM` (on premise): each part through
+ * Compact `HandlerRead` `ADOBE_FORM` (on premise): each part through
  * GetAdobeForm's read, the same requests as the core tool's.
  */
 pinCases([
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'ADOBE_FORM',
-      adobe_form_name: 'ZPIN',
+      object_name: 'ZPIN',
       part: 'source',
     },
     answers: [SOURCE],
@@ -167,12 +167,12 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'ADOBE_FORM',
-      adobe_form_name: 'ZPIN',
+      object_name: 'ZPIN',
       part: 'metadata',
       version: 'inactive',
     },
@@ -191,12 +191,12 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'ADOBE_FORM',
-      adobe_form_name: 'ZPIN',
+      object_name: 'ZPIN',
       part: 'layout',
     },
     answers: [SOURCE, actionAnswer(XDP)],
@@ -225,12 +225,12 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'ADOBE_FORM',
-      adobe_form_name: 'ZPIN',
+      object_name: 'ZPIN',
       part: 'schema',
     },
     answers: [SOURCE, actionAnswer(XSD)],

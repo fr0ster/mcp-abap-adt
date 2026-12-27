@@ -267,7 +267,7 @@ describe('the checked package and request arguments', () => {
     for (const tool of [
       'GetPackage',
       'GetTransport',
-      'HandlerGet',
+      'HandlerRead',
       'HandlerValidate',
     ]) {
       assert.equal(full.has(tool) || compact.has(tool), false, tool);

@@ -101,10 +101,10 @@ function languageSuite(system: 'onprem' | 'cloud', language: string): void {
         }),
       );
       const metadata = succeeded(
-        `HandlerGet metadata ${name}`,
-        await livePrepare('HandlerGet', {
+        `HandlerRead metadata ${name}`,
+        await livePrepare('HandlerRead', {
           object_type: 'CLASS',
-          class_name: name,
+          object_name: name,
           part: 'metadata',
         }),
       );

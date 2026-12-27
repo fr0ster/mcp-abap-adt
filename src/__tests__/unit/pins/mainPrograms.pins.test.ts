@@ -1,6 +1,6 @@
 /**
  * An include's main programs, pinned by literal: `GetMainPrograms` and
- * compact `HandlerGet` `INCLUDE` `part: 'main_programs'`, on each variant —
+ * compact `HandlerRead` `INCLUDE` `part: 'main_programs'`, on each variant —
  * the cloud table lists `mainPrograms` on `PROG/I` (interfaces-adt 34.2.0).
  * Each is one `GET …/programs/includes/{name}/mainprograms` with Accept
  * `application/vnd.sap.adt.programs.includes.mainprograms+xml`. SAP's
@@ -53,13 +53,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'onprem',
     stand: 'recording',
     args: {
       object_type: 'INCLUDE',
       part: 'main_programs',
-      include_name: 'INCL_A',
+      object_name: 'INCL_A',
     },
     answers: ANSWERS,
     expected: [
@@ -74,13 +74,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     variant: 'cloud',
     stand: 'recording',
     args: {
       object_type: 'INCLUDE',
       part: 'main_programs',
-      include_name: 'INCL_A',
+      object_name: 'INCL_A',
     },
     answers: ANSWERS,
     expected: [

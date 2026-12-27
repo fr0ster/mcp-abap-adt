@@ -183,8 +183,8 @@ describe('the provider view', () => {
     assert.ok(words(view.scriptTools).includes('{ session: n }'));
     // Any other tool reads the same to both.
     assert.equal(
-      view.scriptTools.get('HandlerGet')?.description,
-      view.modelTools.get('HandlerGet')?.description,
+      view.scriptTools.get('HandlerRead')?.description,
+      view.modelTools.get('HandlerRead')?.description,
     );
   });
 
@@ -214,9 +214,9 @@ describe('the provider view', () => {
       return taken;
     };
     // Compact says nothing of recording in a read: HandlerBatch states the
-    // rule once, so no view's HandlerGet describes it, whatever is callable.
+    // rule once, so no view's HandlerRead describes it, whatever is callable.
     const compact = (tools: ProviderView['modelTools']): boolean =>
-      tools.get('HandlerGet')?.description?.includes('ecordable') === true;
+      tools.get('HandlerRead')?.description?.includes('ecordable') === true;
     for (const [set, offers, needed, describes] of [
       [fullToolSet, core, pair, true],
       [compactSet, compact, actions, false],
@@ -259,12 +259,12 @@ describe('the provider view', () => {
   it('answers per value on compact: a type denied, another allowed', async () => {
     const view = await viewOf(compactSet, {
       owner: {},
-      denied: ['HandlerGet.CLASS'],
+      denied: ['HandlerRead.CLASS'],
     });
     assert.equal(view.setKind, 'compact');
-    assert.ok(view.modelTools.has('HandlerGet'));
-    assert.equal(view.may('model', 'HandlerGet', 'CLASS'), false);
-    assert.equal(view.may('model', 'HandlerGet', 'PROGRAM'), true);
+    assert.ok(view.modelTools.has('HandlerRead'));
+    assert.equal(view.may('model', 'HandlerRead', 'CLASS'), false);
+    assert.equal(view.may('model', 'HandlerRead', 'PROGRAM'), true);
   });
 
   it('on tiny: the ceiling holds, and scripts reach the core set', async () => {

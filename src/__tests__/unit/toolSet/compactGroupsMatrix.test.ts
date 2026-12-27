@@ -9,7 +9,7 @@
  *
  * 1. every tool is one of the 14 (`COMPACT_GROUPS`); a finding of a tool
  *    split over several groups is the group of each action it serves;
- * 2. a group is served if and only if one of its actions (for `HandlerGet`,
+ * 2. a group is served if and only if one of its actions (for `HandlerRead`,
  *    one of its types) is open: a declared profile serves a group exactly
  *    where it grants a value of it the launch offers, or holds a tool of it
  *    beside its SAP tools (`heldBeside`) that the launch serves; no group is
@@ -17,7 +17,7 @@
  *    facts (`ACTION_FACTS`), but those a launch does not have
  *    (`LAUNCH_ONLY`); and every grant of a declared profile is offered by
  *    some `full rw` launch; and, reported until its group moves (T16),
- *    `HandlerGet` on `full rw` serves the types, parts and history parts
+ *    `HandlerRead` on `full rw` serves the types, parts and history parts
  *    the contract expects (`expectedGetTypes`, `GET_KEPT_PARTS`,
  *    `GET_NEW_PARTS`, `historyTypes`);
  * 3. under `ro`, no write is in any enum, the run halves and what changes
@@ -25,7 +25,7 @@
  *    neither `HandlerObject` nor `HandlerTransport` is served (D4); every
  *    action a group of the 14 serves is one its facts know (fail closed);
  * 4. `readOnlyHint` is set exactly where every action left is a read and
- *    none is ordered (M6); `HandlerGet` and `HandlerGetData`, all reads,
+ *    none is ordered (M6); `HandlerRead` and `HandlerGetData`, all reads,
  *    carry it. It recomputes with the facts production uses
  *    (`hintOfActions`), so it guards the wiring — that a registration takes
  *    its hint from the actions it serves — not the facts themselves;
@@ -35,7 +35,7 @@
  * 7. the size (name, description and input schema, in bytes) is at most
  *    the recorded ceiling (R5: the measured value), for the starts with the
  *    data tools;
- *    7a. no field of a closed part is served (D4) — once T16 lands;
+ *    7a. no field of a closed part is served (D4);
  * 8. core's `tools/list` of the same start is its record (D10);
  * and, of R6, a stdio start's `HandlerSession` offers neither `open` nor
  * `close`.
@@ -82,10 +82,8 @@ import { NARROWINGS } from '../../../lib/access/narrowing';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { COMPACT_READ, VERSIONED_KINDS } from '../../../lib/adtProjections';
 import { ACTION_FACTS, hintOfActions } from '../../../lib/compact/actionFacts';
-import {
-  type ContractObjectType,
-  NEW_GET_TYPES,
-} from '../../../lib/compact/objectContract';
+import type { CompactObjectType } from '../../../lib/compact/compactObjectTypes';
+import { READ_FIELD_TAKES } from '../../../lib/compact/readGroup';
 import {
   compactToolSetsOf,
   coreToolSets,
@@ -212,9 +210,9 @@ function enumOf(tool: Frozen, field: string): readonly string[] | undefined {
     : undefined;
 }
 
-/** The field a group dispatches on: the type for HandlerGet, none for HandlerGetData, else the action. */
+/** The field a group dispatches on: the type for HandlerRead, none for HandlerGetData, else the action. */
 const dispatchOf = (group: CompactGroup): string | undefined =>
-  group === 'HandlerGet'
+  group === 'HandlerRead'
     ? 'object_type'
     : group === 'HandlerGetData'
       ? undefined
@@ -293,11 +291,11 @@ function actionsOn(group: CompactGroup, start: Start): readonly string[] {
 }
 
 /**
- * HandlerGet's types on `full rw` after T16 (spec SC15, T10 N2): today's
- * family on the launch's kind minus the §8 removals, plus the new types of
- * the shared table (`NEW_GET_TYPES`).
+ * HandlerRead's types on `full rw` after T16 (spec SC15, T10 N2): today's
+ * family on the launch's kind minus the §8 removals, plus the types it
+ * gains.
  */
-const GET_REMOVED_TYPES: readonly ContractObjectType[] = [
+const GET_REMOVED_TYPES: readonly CompactObjectType[] = [
   'UNIT_TEST',
   'CDS_UNIT_TEST',
   'LOCAL_TEST_CLASS',
@@ -306,14 +304,21 @@ const GET_REMOVED_TYPES: readonly ContractObjectType[] = [
   'LOCAL_MACROS',
 ];
 
+/** The types HandlerRead gains: TRANSACTION from HandlerRepository, two kinds read through their history alone. */
+const GET_NEW_TYPES: readonly CompactObjectType[] = [
+  'TRANSACTION',
+  'TRANSFORMATION',
+  'ACCESS_CONTROL',
+];
+
 const expectedGetTypes = (kind: Kind): readonly string[] => [
   ...COMPACT_READ[kind].filter(
     (type) => !GET_REMOVED_TYPES.some((removed) => removed === type),
   ),
-  ...NEW_GET_TYPES,
+  ...GET_NEW_TYPES,
 ];
 
-/** HandlerGet's parts that stay (§8 drops contents, node_structure, virtual_folders and the activation parts). */
+/** HandlerRead's parts that stay (§8 drops contents, node_structure, virtual_folders and the activation parts). */
 const GET_KEPT_PARTS: Readonly<Record<Kind, readonly string[]>> = {
   onprem: [
     'source',
@@ -343,7 +348,7 @@ const GET_KEPT_PARTS: Readonly<Record<Kind, readonly string[]>> = {
   ],
 };
 
-/** The parts HandlerGet gains from HandlerGetPartial and HandlerVersionHistory. */
+/** The parts HandlerRead gains from HandlerGetPartial and HandlerVersionHistory. */
 const GET_NEW_PARTS = [
   'outline',
   'elements',
@@ -352,9 +357,16 @@ const GET_NEW_PARTS = [
   'version_diff',
 ] as const;
 
+/**
+ * The parts HandlerRead keeps until the wave merges (controller ruling
+ * 2026-12-27): PACKAGE `contents` goes after T17 moves its callers off it.
+ */
+const GET_PARTS_UNTIL_MERGE = ['contents'] as const;
+
 const expectedGetParts = (kind: Kind): readonly string[] => [
   ...GET_KEPT_PARTS[kind],
   ...GET_NEW_PARTS,
+  ...GET_PARTS_UNTIL_MERGE,
 ];
 
 /**
@@ -685,7 +697,7 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
               report(group, `does not serve ${group}`);
               continue;
             }
-            if (group === 'HandlerGet') {
+            if (group === 'HandlerRead') {
               const types = enumOf(tool, 'object_type') ?? [];
               const parts = enumOf(tool, 'part') ?? [];
               const differ = (
@@ -710,7 +722,7 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
               };
               differ('types', types, expectedGetTypes(start.kind));
               differ('parts', parts, expectedGetParts(start.kind));
-              const partsOf = NARROWINGS.get('HandlerGet')?.parts;
+              const partsOf = NARROWINGS.get('HandlerRead')?.parts;
               const unread = historyTypes(start.kind).filter(
                 (type) =>
                   !(partsOf?.(start.kind, type) ?? []).includes('versions'),
@@ -912,9 +924,31 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
       });
     }
 
-    it.todo(
-      `${where}: 7a. no field of a closed part is served (D4) — once T16 lands`,
-    );
+    it(`${where}: 7a. no field of a closed part is served (D4)`, () => {
+      const read = listingOf(start).find(({ name }) => name === 'HandlerRead');
+      if (read === undefined) return;
+      const types = enumOf(read, 'object_type') ?? [];
+      const parts = enumOf(read, 'part') ?? [];
+      const properties = memberOf(read.inputSchema, 'properties');
+      const fields =
+        typeof properties === 'object' && properties !== null
+          ? Object.keys(properties)
+          : [];
+      const closed = fields.filter((field) => {
+        const takes = Object.entries(READ_FIELD_TAKES).find(
+          ([name]) => name === field,
+        )?.[1];
+        if (takes === undefined) return false;
+        const partOpen =
+          takes.parts === undefined ||
+          takes.parts.some((part) => parts.includes(part));
+        const typeOpen =
+          takes.types === undefined ||
+          takes.types.some((type) => types.includes(type));
+        return !(partOpen && typeOpen);
+      });
+      assert.deepEqual(closed, []);
+    });
 
     it(`${where}: 8. core's tools/list is its record`, async () => {
       resetProcessLatchForTests();

@@ -60,6 +60,13 @@ type Variant = (typeof VARIANTS)[number];
 
 const LOCK_HANDLE = 'LOCK_HANDLE_PLACEHOLDER';
 
+/** The holder HandlerRead's `parent_name` names, by the nested type. */
+const READ_PARENT: Readonly<Record<string, string>> = {
+  FUNCTION_MODULE: 'FUGR_A',
+  MESSAGE_CLASS_MESSAGE: 'MSAG_A',
+  PROGRAM_VARIANT: 'PROG_A',
+};
+
 /** The value each argument takes in every case that declares it. */
 const VALUES: Readonly<Record<string, unknown>> = {
   object_name: 'OBJ_A',
@@ -133,7 +140,7 @@ const PROJECTED: ReadonlyArray<readonly [string, string]> = [
   ['HandlerCreate', 'object_type'],
   ['HandlerDelete', 'object_type'],
   ['HandlerDeletionCheck', 'object_type'],
-  ['HandlerGet', 'object_type'],
+  ['HandlerRead', 'object_type'],
   ['HandlerLock', 'object_type'],
   ['HandlerUpdate', 'object_type'],
   ['HandlerValidate', 'object_type'],
@@ -254,6 +261,8 @@ function argsFor(
     ...(member === 'FUNCTION_MODULE' || member === 'FUNCTION_INCLUDE'
       ? ['function_group_name']
       : []),
+    // HandlerRead names a nested object's holder in parent_name.
+    ...(tool === 'HandlerRead' && member in READ_PARENT ? ['parent_name'] : []),
     ...(tool === 'HandlerProfile'
       ? [member === 'CLASS' ? 'class_name' : 'program_name']
       : []),
@@ -261,7 +270,15 @@ function argsFor(
   const args: Record<string, unknown> = {};
   for (const key of wanted) {
     if (!(key in declared)) continue;
-    if (key === 'object_name' && member === 'FUNCTION_MODULE') {
+    if (key === 'parent_name') {
+      args[key] = READ_PARENT[member];
+    } else if (
+      key === 'object_name' &&
+      member === 'FUNCTION_MODULE' &&
+      tool === 'HandlerRead'
+    ) {
+      args[key] = 'FM_A';
+    } else if (key === 'object_name' && member === 'FUNCTION_MODULE') {
       args[key] = 'FUGR_A|FM_A';
     } else if (key in VALUES) {
       args[key] = VALUES[key];
@@ -283,7 +300,7 @@ function variantProperties(definition: ToolDefinition, variant: Variant) {
 }
 
 /**
- * A part of `HandlerGet`, as its schema lists them on `variant`: a part
+ * A part of `HandlerRead`, as its schema lists them on `variant`: a part
  * one kind of system alone serves (an Adobe form's layout and schema, on
  * premise) is not listed on the other.
  */
@@ -336,17 +353,10 @@ function casesOf(
         });
         continue;
       }
-      if (tool === 'HandlerGet') {
+      if (tool === 'HandlerRead') {
         for (const part of partsOf(definition, variant)) {
-          if (
-            part === 'object_structure' ||
-            part === 'node_structure' ||
-            part === 'virtual_folders' ||
-            part === 'activation_status' ||
-            part === 'activation_results'
-          ) {
-            continue;
-          }
+          // The one typeless part is pinned below, with its own address.
+          if (part === 'object_structure') continue;
           cases.push({
             key: `${variant} ${tool} ${member} part=${part}`,
             tool,
@@ -364,48 +374,22 @@ function casesOf(
       });
     }
   }
-  const get = entryOf('HandlerGet').toolDefinition;
+  const get = entryOf('HandlerRead').toolDefinition;
   const getBare = (given: Record<string, unknown>) => {
     const args: Record<string, unknown> = { ...given };
     return args;
   };
-  cases.push(
-    {
-      key: `${variant} HandlerGet part=object_structure CLAS/OC`,
-      tool: 'HandlerGet',
-      args: getBare({
-        part: 'object_structure',
-        object_adt_type: 'CLAS/OC',
-        object_name: 'CLAS_A',
-      }),
-    },
-    {
-      key: `${variant} HandlerGet part=node_structure DEVC/K`,
-      tool: 'HandlerGet',
-      args: getBare({
-        part: 'node_structure',
-        object_adt_type: 'DEVC/K',
-        object_name: 'PKG_A',
-      }),
-    },
-    {
-      key: `${variant} HandlerGet part=virtual_folders`,
-      tool: 'HandlerGet',
-      args: getBare({ part: 'virtual_folders', object_search_pattern: 'Z*' }),
-    },
-    {
-      key: `${variant} HandlerGet part=activation_status`,
-      tool: 'HandlerGet',
-      args: getBare({ part: 'activation_status', run_id: 'RUN_A' }),
-    },
-    {
-      key: `${variant} HandlerGet part=activation_results`,
-      tool: 'HandlerGet',
-      args: getBare({ part: 'activation_results', run_id: 'RUN_A' }),
-    },
-  );
+  cases.push({
+    key: `${variant} HandlerRead part=object_structure CLAS/OC`,
+    tool: 'HandlerRead',
+    args: getBare({
+      part: 'object_structure',
+      object_adt_type: 'CLAS/OC',
+      object_name: 'CLAS_A',
+    }),
+  });
   if (partsOf(get, variant).length === 0)
-    throw new Error('HandlerGet lists no part');
+    throw new Error('HandlerRead lists no part');
   const activate = (given: Record<string, unknown>) => given;
   cases.push(
     {

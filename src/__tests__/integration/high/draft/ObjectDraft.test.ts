@@ -1,5 +1,5 @@
 /**
- * `GetObjectDraft` and `HandlerGet` `part: 'draft'`, live (plan Task 14):
+ * `GetObjectDraft` and `HandlerRead` `part: 'draft'`, live (plan Task 14):
  * for every type the draft tool reads on the configured variant (`DRAFT_TYPES`;
  * one case per type, each call written out, as the coverage ledger reads
  * them), an object of the run's own, created and activated, then:
@@ -574,7 +574,7 @@ const RECIPES: Partial<Record<DraftObjectType, Recipe>> = {
   },
 };
 
-/** HandlerGet's name argument per type. */
+/** HandlerRead's name argument per type. */
 const NAME_ARGUMENT: Readonly<Record<DraftObjectType, string>> = {
   PROGRAM: 'program_name',
   INCLUDE: 'include_name',
@@ -765,7 +765,7 @@ async function secondUser(): Promise<
 
 liveSuite(
   ['onprem'],
-  'GetObjectDraft and HandlerGet part draft: program and include',
+  'GetObjectDraft and HandlerRead part draft: program and include',
   () => {
     let second:
       | { connection: IAbapConnection; close: () => Promise<void> }
@@ -801,7 +801,7 @@ liveSuite(
       );
       const part = await viaConnection(
         second.connection,
-        'HandlerGet',
+        'HandlerRead',
         args.part,
       );
       assertPair(type, 'other', tool, part);
@@ -815,10 +815,10 @@ liveSuite(
         object_type: 'PROGRAM',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'PROGRAM',
         part: 'draft',
-        program_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -833,10 +833,10 @@ liveSuite(
         object_type: 'PROGRAM',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'PROGRAM',
         part: 'draft',
-        program_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -859,10 +859,10 @@ liveSuite(
         object_type: 'INCLUDE',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'INCLUDE',
         part: 'draft',
-        include_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -877,10 +877,10 @@ liveSuite(
         object_type: 'INCLUDE',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'INCLUDE',
         part: 'draft',
-        include_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -930,10 +930,10 @@ liveSuite(
         object_type: 'CLASS',
         object_name: name,
       });
-      const part = await liveCall('HandlerGet', {
+      const part = await liveCall('HandlerRead', {
         object_type: 'CLASS',
         part: 'draft',
-        class_name: name,
+        object_name: name,
       });
       const to = Date.now();
       const viaTool = readingOfAnswer(tool, from, to);
@@ -947,7 +947,7 @@ liveSuite(
 
 liveSuite(
   ['onprem', 'cloud'],
-  'GetObjectDraft and HandlerGet part draft',
+  'GetObjectDraft and HandlerRead part draft',
   () => {
     let second:
       | { connection: IAbapConnection; close: () => Promise<void> }
@@ -1010,7 +1010,7 @@ liveSuite(
       );
       const part = await viaConnection(
         second.connection,
-        'HandlerGet',
+        'HandlerRead',
         args.part,
       );
       assertPair(type, 'other', tool, part);
@@ -1024,10 +1024,10 @@ liveSuite(
         object_type: 'INTERFACE',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'INTERFACE',
         part: 'draft',
-        interface_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -1042,10 +1042,10 @@ liveSuite(
         object_type: 'INTERFACE',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'INTERFACE',
         part: 'draft',
-        interface_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -1068,10 +1068,10 @@ liveSuite(
         object_type: 'CLASS',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'CLASS',
         part: 'draft',
-        class_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -1086,10 +1086,10 @@ liveSuite(
         object_type: 'CLASS',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'CLASS',
         part: 'draft',
-        class_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -1112,10 +1112,10 @@ liveSuite(
         object_type: 'BEHAVIOR_IMPLEMENTATION',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'BEHAVIOR_IMPLEMENTATION',
         part: 'draft',
-        behavior_implementation_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -1130,10 +1130,10 @@ liveSuite(
         object_type: 'BEHAVIOR_IMPLEMENTATION',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'BEHAVIOR_IMPLEMENTATION',
         part: 'draft',
-        behavior_implementation_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -1157,11 +1157,11 @@ liveSuite(
         object_name: recipe.name,
         function_group_name: recipe.functionGroup ?? '',
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'FUNCTION_MODULE',
         part: 'draft',
-        function_module_name: recipe.name,
-        function_group_name: recipe.functionGroup ?? '',
+        object_name: recipe.name,
+        parent_name: recipe.functionGroup ?? '',
       });
       const noneTo = Date.now();
       assertPair(
@@ -1177,11 +1177,11 @@ liveSuite(
         object_name: recipe.name,
         function_group_name: recipe.functionGroup ?? '',
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'FUNCTION_MODULE',
         part: 'draft',
-        function_module_name: recipe.name,
-        function_group_name: recipe.functionGroup ?? '',
+        object_name: recipe.name,
+        parent_name: recipe.functionGroup ?? '',
       });
       const ownTo = Date.now();
       assertPair(
@@ -1204,10 +1204,10 @@ liveSuite(
         object_type: 'FUNCTION_GROUP',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'FUNCTION_GROUP',
         part: 'draft',
-        function_group_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -1222,10 +1222,10 @@ liveSuite(
         object_type: 'FUNCTION_GROUP',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'FUNCTION_GROUP',
         part: 'draft',
-        function_group_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -1248,10 +1248,10 @@ liveSuite(
         object_type: 'DDL',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'DDL',
         part: 'draft',
-        ddl_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -1266,10 +1266,10 @@ liveSuite(
         object_type: 'DDL',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'DDL',
         part: 'draft',
-        ddl_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -1292,10 +1292,10 @@ liveSuite(
         object_type: 'BEHAVIOR_DEFINITION',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'BEHAVIOR_DEFINITION',
         part: 'draft',
-        behavior_definition_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -1310,10 +1310,10 @@ liveSuite(
         object_type: 'BEHAVIOR_DEFINITION',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'BEHAVIOR_DEFINITION',
         part: 'draft',
-        behavior_definition_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -1336,10 +1336,10 @@ liveSuite(
         object_type: 'METADATA_EXTENSION',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'METADATA_EXTENSION',
         part: 'draft',
-        metadata_extension_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -1354,10 +1354,10 @@ liveSuite(
         object_type: 'METADATA_EXTENSION',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'METADATA_EXTENSION',
         part: 'draft',
-        metadata_extension_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -1380,10 +1380,10 @@ liveSuite(
         object_type: 'SERVICE_DEFINITION',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'SERVICE_DEFINITION',
         part: 'draft',
-        service_definition_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -1398,10 +1398,10 @@ liveSuite(
         object_type: 'SERVICE_DEFINITION',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'SERVICE_DEFINITION',
         part: 'draft',
-        service_definition_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -1424,10 +1424,10 @@ liveSuite(
         object_type: 'TABLE',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'TABLE',
         part: 'draft',
-        table_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -1442,10 +1442,10 @@ liveSuite(
         object_type: 'TABLE',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'TABLE',
         part: 'draft',
-        table_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -1468,10 +1468,10 @@ liveSuite(
         object_type: 'STRUCTURE',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'STRUCTURE',
         part: 'draft',
-        structure_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -1486,10 +1486,10 @@ liveSuite(
         object_type: 'STRUCTURE',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'STRUCTURE',
         part: 'draft',
-        structure_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -1512,10 +1512,10 @@ liveSuite(
         object_type: 'DOMAIN',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'DOMAIN',
         part: 'draft',
-        domain_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -1530,10 +1530,10 @@ liveSuite(
         object_type: 'DOMAIN',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'DOMAIN',
         part: 'draft',
-        domain_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -1556,10 +1556,10 @@ liveSuite(
         object_type: 'DATA_ELEMENT',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'DATA_ELEMENT',
         part: 'draft',
-        data_element_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -1574,10 +1574,10 @@ liveSuite(
         object_type: 'DATA_ELEMENT',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'DATA_ELEMENT',
         part: 'draft',
-        data_element_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(
@@ -1600,10 +1600,10 @@ liveSuite(
         object_type: 'TABLE_TYPE',
         object_name: recipe.name,
       });
-      const nonePart = await liveCall('HandlerGet', {
+      const nonePart = await liveCall('HandlerRead', {
         object_type: 'TABLE_TYPE',
         part: 'draft',
-        table_type_name: recipe.name,
+        object_name: recipe.name,
       });
       const noneTo = Date.now();
       assertPair(
@@ -1618,10 +1618,10 @@ liveSuite(
         object_type: 'TABLE_TYPE',
         object_name: recipe.name,
       });
-      const ownPart = await liveCall('HandlerGet', {
+      const ownPart = await liveCall('HandlerRead', {
         object_type: 'TABLE_TYPE',
         part: 'draft',
-        table_type_name: recipe.name,
+        object_name: recipe.name,
       });
       const ownTo = Date.now();
       assertPair(

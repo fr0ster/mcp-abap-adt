@@ -1,8 +1,8 @@
 /** The handwritten text of a compact tool hint: what is particular to its group. */
-export const textsText = `SAPscript texts are rows of STXH, their lines compressed in STXL. \`HandlerGet\` reads them by
+export const textsText = `SAPscript texts are rows of STXH, their lines compressed in STXL. \`HandlerRead\` reads them by
 object type: \`FORM\` a form (SE71; text_id DEF its definition, TXT its texts), \`STYLE\` a style (SE72),
 \`STANDARD_TEXT\` a standard text (SO10, text object TEXT; text_id ST, or every ID when not given), and
-\`LONG_TEXT\` the long text of any other text object, given as text_object. Each takes text_name (a
+\`LONG_TEXT\` the long text of any other text object, given as text_object. Each takes object_name (a
 pattern with *), text_id and text_language, and answers each text's header and lines; a text it cannot
 decode is named first, with its key and the reason.
 
@@ -12,10 +12,10 @@ Pitfalls: a text with no rows is named unread; an empty answer means nothing mat
 `;
 
 /**
- * An Adobe form's read, where `HandlerGet` serves `ADOBE_FORM`. On premise
+ * An Adobe form's read, where `HandlerRead` serves `ADOBE_FORM`. On premise
  * only; every SAP answer quoted here was measured there (2026-12-24/25).
  */
-export const adobeFormReadText = `Adobe forms (\`ADOBE_FORM\`, SFPF/5F, on premise): \`HandlerGet\` reads one \`part\` per call — \`source\`
+export const adobeFormReadText = `Adobe forms (\`ADOBE_FORM\`, SFPF/5F, on premise): \`HandlerRead\` reads one \`part\` per call — \`source\`
 (the form's JSON; \`generalInformation.dataprovider\` names its data provider), \`metadata\` (the ADT
 object document), \`layout\` (the XDP) or \`schema\` (the XSD of the data provider: an unqualified
 \`schema\` whose \`Form\` element holds the provider's leading entity) — of the \`version\` \`active\`
@@ -43,7 +43,7 @@ program names it by, and the call follows a few lines below.`;
  */
 export const adobeFormWriteText = `\`HandlerCreate\` \`ADOBE_FORM\` sends the create alone: the form is inactive, with no data provider
 and no layout. \`HandlerUpdate\` writes one \`part\` under the lock, and SAP keeps a form's writes
-only in one order, in one lock window: \`HandlerLock\`; the metadata as \`HandlerGet\` \`part\`
+only in one order, in one lock window: \`HandlerLock\`; the metadata as \`HandlerRead\` \`part\`
 \`metadata\` read it, written back (\`part\` \`metadata\`, \`source_code\`), only when the form has
 no inactive version (that write opens one); the layout (\`part\` \`layout\`, \`layout\`); the data provider (\`part\`
 \`source\`, \`data_provider\`); \`HandlerLock\` \`action\` \`unlock\`; \`HandlerActivate\`. Each part is

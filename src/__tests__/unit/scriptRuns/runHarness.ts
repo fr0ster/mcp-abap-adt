@@ -566,11 +566,11 @@ export function testEntries(stand: {
         return text(`found ${args.query}`);
       },
     ),
-    // The compact HandlerGet, a listed long tool with run modes (a unit-test
+    // The compact HandlerRead, a listed long tool with run modes (a unit-test
     // run, an activation run) read in the call, `background` listed beside.
     defineTool(
       {
-        name: 'HandlerGet',
+        name: 'HandlerRead',
         description: 'a listed long tool with run modes',
         inputSchema: z.object({
           object_type: z.string(),

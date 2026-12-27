@@ -18,8 +18,8 @@ export type SystemKind = 'onprem' | 'cloud';
 export interface UseCaseCall {
   /**
    * The tool called. On compact the profile grants it with the value it
-   * dispatches on, read from `args`: `HandlerGet` with `object_type`
-   * `CLASS` is `HandlerGet.CLASS`.
+   * dispatches on, read from `args`: `HandlerRead` with `object_type`
+   * `CLASS` is `HandlerRead.CLASS`.
    */
   readonly tool: string;
   readonly args: JsonObject;

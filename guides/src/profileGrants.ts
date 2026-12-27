@@ -6,6 +6,7 @@
 import type { AdtCodes } from '@mcp-abap-adt/lib/compact-shared';
 import {
   offersValue,
+  offersValueOrPart,
   type ProviderView,
   toolFields,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -87,7 +88,8 @@ const GRANTED_CODES: ReadonlyMap<string, readonly string[]> = new Map([
  */
 const REFUSED_ON_CLOUD: ReadonlySet<string> = new Set([
   'GetEnhancementImpl',
-  'HandlerGet.ENHANCEMENT_IMPLEMENTATION',
+  'HandlerRead.ENHANCEMENT_IMPLEMENTATION.metadata',
+  'HandlerRead.ENHANCEMENT_IMPLEMENTATION.source',
 ]);
 
 /** The codes a grant of `tool` may name beside its values. */
@@ -102,6 +104,15 @@ export function servesGrant(view: ProviderView, grant: string): boolean {
   if (tool === undefined) return false;
   if (grant === name) return true;
   const value = grant.slice(name.length + 1);
+  // A pair `<tool>.<value>.<part>`: where the tool offers the value and
+  // its schema lists the part (or the second value).
+  const dot = value.indexOf('.');
+  if (dot !== -1) {
+    return (
+      offersValue(tool, value.slice(0, dot)) &&
+      offersValueOrPart(tool, value.slice(dot + 1))
+    );
+  }
   return offersValue(tool, value) || grantedCodes(name).includes(value);
 }
 
@@ -113,7 +124,7 @@ export function grantsIn(view: ProviderView, grant: string): boolean {
   );
 }
 
-/** The tool of a grant: `HandlerGet` of `HandlerGet.CLASS`. */
+/** The tool of a grant: `HandlerRead` of `HandlerRead.CLASS`. */
 export function toolName(grant: string): string {
   const dot = grant.indexOf('.');
   return dot === -1 ? grant : grant.slice(0, dot);

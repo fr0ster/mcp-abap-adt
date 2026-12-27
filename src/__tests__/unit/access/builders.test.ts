@@ -325,8 +325,8 @@ describe('the narrowed cases the plan names', () => {
     );
   });
 
-  it('HandlerGet without CLAS/OC: object_adt_type lacks it, part keeps every value', () => {
-    const get = narrowing('HandlerGet');
+  it('HandlerRead without CLAS/OC: object_adt_type lacks it, part keeps every value', () => {
+    const get = narrowing('HandlerRead');
     const codes = get.codes?.('onprem') ?? [];
     const definition = get.definition(
       'onprem',

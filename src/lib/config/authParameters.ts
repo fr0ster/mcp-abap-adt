@@ -1241,7 +1241,7 @@ export const READ_BUFFER_ROW: Parameter = {
   kind: 'flag',
   default: true,
   section: 'OPTIONS',
-  help: 'Keeps in memory, per server instance, the sources and class outlines a partial read (GetSourcePart, GetObjectOutline, compact HandlerGetPartial) fetched, with the ETag SAP answered. A later partial read of the same object asks SAP whether each kept text changed (If-None-Match) and downloads only what did: a kept text is used only when SAP answers 304 Not Modified on that read. true or false; on by default (an empty value counts as not given). false: every partial read reads whole. The size of the memory is --read-buffer-mb.',
+  help: 'Keeps in memory, per server instance, the sources and class outlines a partial read (GetSourcePart, GetObjectOutline, compact HandlerRead outline and elements) fetched, with the ETag SAP answered. A later partial read of the same object asks SAP whether each kept text changed (If-None-Match) and downloads only what did: a kept text is used only when SAP answers 304 Not Modified on that read. true or false; on by default (an empty value counts as not given). false: every partial read reads whole. The size of the memory is --read-buffer-mb.',
 };
 
 export const READ_BUFFER_MB_CLI = '--read-buffer-mb';

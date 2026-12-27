@@ -44,7 +44,7 @@ const sap = (inner: InnerRequest): PartAnswer => ({
   body: `source of ${inner.url}`,
 });
 
-const TOOLS = ['HandlerGet'];
+const TOOLS = ['HandlerRead'];
 
 const turns = async (n = 20) => {
   for (let i = 0; i < n; i += 1) await new Promise((r) => setImmediate(r));
@@ -67,16 +67,19 @@ describe('the instance close with a batch open', () => {
     const s = await batchStand({ tools: TOOLS, part: sap, ledger });
     s.begin();
     assert.deepStrictEqual(
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'PROGRAM',
-        program_name: 'PROG_A',
+        object_name: 'PROG_A',
       }),
       {
         content: [],
       },
     );
     assert.deepStrictEqual(
-      await s.call('HandlerGet', { object_type: 'CLASS', class_name: 'CL_A' }),
+      await s.call('HandlerRead', {
+        object_type: 'CLASS',
+        object_name: 'CL_A',
+      }),
       {
         content: [],
       },
@@ -114,9 +117,9 @@ describe('the idle bound with a batch open (Review Focus 4)', () => {
     const s = await batchStand({ tools: TOOLS, part: sap, ledger });
     // A batch executed: its answer 1 is kept.
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_A',
+      object_name: 'PROG_A',
     });
     assert.deepStrictEqual((await s.end()).summary, {
       recorded: 1,
@@ -128,11 +131,11 @@ describe('the idle bound with a batch open (Review Focus 4)', () => {
 
     // The next batch open, two calls recorded, then no call for the bound.
     s.begin();
-    await s.call('HandlerGet', {
+    await s.call('HandlerRead', {
       object_type: 'PROGRAM',
-      program_name: 'PROG_B',
+      object_name: 'PROG_B',
     });
-    await s.call('HandlerGet', { object_type: 'CLASS', class_name: 'CL_B' });
+    await s.call('HandlerRead', { object_type: 'CLASS', object_name: 'CL_B' });
     const recorded = [...(s.owner.opened()?.recorded ?? [])];
     assert.deepStrictEqual(
       recorded.map((call) => call.number),

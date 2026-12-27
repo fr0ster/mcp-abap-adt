@@ -38,21 +38,17 @@ import {
   handleHandlerFeed,
 } from './handlers/handleHandlerFeed';
 import {
-  TOOL_DEFINITION as HandlerGet_Tool,
-  handleHandlerGet,
-} from './handlers/handleHandlerGet';
-import {
   TOOL_DEFINITION as HandlerGetData_Tool,
   handleHandlerGetData,
 } from './handlers/handleHandlerGetData';
 import {
-  TOOL_DEFINITION as HandlerGetPartial_Tool,
-  handleHandlerGetPartial,
-} from './handlers/handleHandlerGetPartial';
-import {
   TOOL_DEFINITION as HandlerProfile_Tool,
   handleHandlerProfileReads,
 } from './handlers/handleHandlerProfileReads';
+import {
+  TOOL_DEFINITION as HandlerRead_Tool,
+  handleHandlerRead,
+} from './handlers/handleHandlerRead';
 import {
   TOOL_DEFINITION as HandlerSearch_Tool,
   handleHandlerSearch,
@@ -73,10 +69,6 @@ import {
   TOOL_DEFINITION as HandlerValidate_Tool,
   handleHandlerValidate,
 } from './handlers/handleHandlerValidate';
-import {
-  TOOL_DEFINITION as HandlerVersionHistory_Tool,
-  handleHandlerVersionHistory,
-} from './handlers/handleHandlerVersionHistory';
 
 /**
  * The entries: each takes the call's context at the call, from whichever
@@ -84,10 +76,8 @@ import {
  */
 export function compactReadOnlyEntries(): HandlerEntry[] {
   return [
-    defineTool(HandlerGet_Tool, handleHandlerGet),
-    defineTool(HandlerGetPartial_Tool, handleHandlerGetPartial),
+    defineTool(HandlerRead_Tool, handleHandlerRead),
     defineTool(HandlerSearch_Tool, handleHandlerSearch),
-    defineTool(HandlerVersionHistory_Tool, handleHandlerVersionHistory),
     defineTool(HandlerValidate_Tool, handleHandlerValidate),
     defineTool(HandlerDeletionCheck_Tool, handleHandlerDeletionCheck),
     defineTool(HandlerTest_Tool, handleHandlerTest),

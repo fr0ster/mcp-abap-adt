@@ -1,5 +1,5 @@
 /**
- * `GetTransport` and compact `HandlerGet` `TRANSPORT` part `metadata`,
+ * `GetTransport` and compact `HandlerRead` `TRANSPORT` part `metadata`,
  * pinned on each variant on `recordingConnection` with real adt-clients
  * code: one `GET /sap/bc/adt/cts/transportrequests/{number}` with the
  * organizer's `Accept`, for a task's number and for a request's alike — SAP's
@@ -64,13 +64,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'TRANSPORT',
         part: 'metadata',
-        transport_number: 'SIDK900012',
+        object_name: 'SIDK900012',
       },
       answers: answered(TASK_WITH_OBJECTS),
       expected: [
@@ -85,13 +85,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'TRANSPORT',
         part: 'metadata',
-        transport_number: 'SIDK900011',
+        object_name: 'SIDK900011',
       },
       answers: answered(REQUEST),
       expected: [
@@ -145,13 +145,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'TRANSPORT',
         part: 'metadata',
-        transport_number: 'SIDK900012',
+        object_name: 'SIDK900012',
       },
       answers: answered(TASK_WITH_OBJECTS),
       expected: [
@@ -166,13 +166,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'TRANSPORT',
         part: 'metadata',
-        transport_number: 'SIDK900011',
+        object_name: 'SIDK900011',
       },
       answers: answered(REQUEST),
       expected: [

@@ -45,7 +45,7 @@ export const LONG_TOOLS: readonly string[] = [
   'HandlerFeed',
   'HandlerGetData',
   'HandlerProfile',
-  'HandlerGet',
+  'HandlerRead',
   'HandlerSearch',
   'HandlerTest',
 ];
@@ -58,14 +58,12 @@ export function isLongTool(name: string): boolean {
 }
 
 /**
- * The modes of a listed tool that are not reads: `HandlerGet` of a
- * `UNIT_TEST` / `CDS_UNIT_TEST` run reads a unit-test run's result by its
- * id, and its parts `activation_status` / `activation_results` read an
- * activation run by its id; `HandlerTest`'s reads but its ATC findings and
- * results — the syntax check, the unit-test run and its reads, `atc_run`
- * starting an ATC run and `atc_status` reading one by its id;
- * `HandlerSearch`'s `inactive_objects`, `adt_types` and `type_info` are
- * single requests. Such a call is an ordinary one — the instance's
+ * The modes of a listed tool that are not reads: `HandlerRead`'s part
+ * `draft` reads whose unactivated change an object holds; `HandlerTest`'s
+ * reads but its ATC findings and results — the syntax check, the unit-test
+ * run and its reads, `atc_run` starting an ATC run and `atc_status` reading
+ * one by its id; `HandlerSearch`'s `inactive_objects`, `adt_types` and
+ * `type_info` are single requests. Such a call is an ordinary one — the instance's
  * connection, in the call — and a `background` on it is refused
  * (`BACKGROUND_NOT_FOR_RUN_WORDS`), before anything is sent. A call is in a
  * run mode when any one rule of its tool holds.
@@ -73,13 +71,7 @@ export function isLongTool(name: string): boolean {
 const NOT_A_READ: Readonly<
   Record<string, ReadonlyArray<{ argument: string; equals: readonly string[] }>>
 > = {
-  HandlerGet: [
-    { argument: 'object_type', equals: ['UNIT_TEST', 'CDS_UNIT_TEST'] },
-    {
-      argument: 'part',
-      equals: ['ACTIVATION_STATUS', 'ACTIVATION_RESULTS', 'DRAFT'],
-    },
-  ],
+  HandlerRead: [{ argument: 'part', equals: ['DRAFT'] }],
   HandlerSearch: [
     {
       argument: 'action',

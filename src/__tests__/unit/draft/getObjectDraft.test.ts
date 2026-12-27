@@ -1,5 +1,5 @@
 /**
- * GetObjectDraft and HandlerGet `part: 'draft'` (plan Task 11): the requests
+ * GetObjectDraft and HandlerRead `part: 'draft'` (plan Task 11): the requests
  * the reads send, the answer per part, the two tools answering alike, a
  * failed main read answered as the type's reads answer it, an include that
  * does not exist left out, and the part read in the call.
@@ -69,26 +69,6 @@ function json(value: unknown): unknown {
   return JSON.parse(answer.content.map((item) => item.text).join(''));
 }
 
-/** The name argument of each type on HandlerGet. */
-const NAME_ARGUMENT: Record<string, string> = {
-  PROGRAM: 'program_name',
-  INCLUDE: 'include_name',
-  INTERFACE: 'interface_name',
-  CLASS: 'class_name',
-  BEHAVIOR_IMPLEMENTATION: 'behavior_implementation_name',
-  FUNCTION_MODULE: 'function_module_name',
-  FUNCTION_GROUP: 'function_group_name',
-  DDL: 'ddl_name',
-  BEHAVIOR_DEFINITION: 'behavior_definition_name',
-  METADATA_EXTENSION: 'metadata_extension_name',
-  SERVICE_DEFINITION: 'service_definition_name',
-  TABLE: 'table_name',
-  STRUCTURE: 'structure_name',
-  DOMAIN: 'domain_name',
-  DATA_ELEMENT: 'data_element_name',
-  TABLE_TYPE: 'table_type_name',
-};
-
 beforeEach(() => {
   mock.timers.enable({
     apis: ['Date'],
@@ -104,9 +84,9 @@ for (const variant of ['onprem', 'cloud'] as const) {
   describe(`the draft reads, ${variant}`, () => {
     const entries = servedEntries(variant);
     const draftTool = entries.get('GetObjectDraft');
-    const handlerGet = entries.get('HandlerGet');
+    const handlerGet = entries.get('HandlerRead');
 
-    it('HandlerGet reads the draft of exactly the draft types its object_type lists', () => {
+    it('HandlerRead reads the draft of exactly the draft types its object_type lists', () => {
       const members: readonly string[] = COMPACT_READ[variant];
       assert.deepEqual(
         HANDLER_GET_DRAFT_TYPES[variant],
@@ -127,16 +107,14 @@ for (const variant of ['onprem', 'cloud'] as const) {
           ),
         );
         const viaGet = draftConnection(variant);
-        const nameArgument = NAME_ARGUMENT[type];
-        assert.ok(nameArgument !== undefined);
         const viaPart = json(
           await handlerGet.call(
             { connection: viaGet.connection },
             {
               object_type: type,
               part: 'draft',
-              [nameArgument]: 'zobj',
-              ...group,
+              object_name: 'zobj',
+              ...(type === 'FUNCTION_MODULE' ? { parent_name: 'ZFG' } : {}),
             },
           ),
         );
@@ -205,7 +183,7 @@ for (const variant of ['onprem', 'cloud'] as const) {
         [draftTool, { object_type: 'CLASS', object_name: 'ZCL_NONE' }],
         [
           handlerGet,
-          { object_type: 'CLASS', part: 'draft', class_name: 'ZCL_NONE' },
+          { object_type: 'CLASS', part: 'draft', object_name: 'ZCL_NONE' },
         ],
       ] as const) {
         const { connection } = draftConnection(variant, () => 404);
@@ -288,7 +266,7 @@ for (const variant of ['onprem', 'cloud'] as const) {
 describe('the draft part runs in the call', () => {
   it('is not a long read: a background with it is refused, the read is the call', () => {
     assert.equal(
-      isLongRead('HandlerGet', {
+      isLongRead('HandlerRead', {
         object_type: 'CLASS',
         object_name: 'ZC',
         part: 'draft',

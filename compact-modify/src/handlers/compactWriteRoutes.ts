@@ -129,6 +129,10 @@ export const compactWriteRouterMap: CompactRouterMap = {
   LONG_TEXT: {},
   APPLICATION_LOG: {},
   PROGRAM_VARIANT: {},
+  // Read alone (HandlerRead): no write.
+  TRANSACTION: {},
+  TRANSFORMATION: {},
+  ACCESS_CONTROL: {},
   PACKAGE: {
     create,
     update,

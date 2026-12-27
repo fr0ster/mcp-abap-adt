@@ -25,6 +25,9 @@
  * `HandlerRepository`, whose calls are `HandlerSearch`'s actions (the
  * transaction read goes to its group); the fixture holds `HandlerSearch` in
  * their place.
+ * Three more by decision (26.6.0, the owner): `HandlerGet`, `HandlerGetPartial`
+ * and `HandlerVersionHistory`, whose calls are `HandlerRead`'s, a part each;
+ * the fixture holds `HandlerRead` in their place.
  */
 
 import assert from 'node:assert/strict';
@@ -124,8 +127,10 @@ describe('the compact tool surface', () => {
     // tools, one entry in each half (23).
     // Compact regroup: HandlerSearch in place of HandlerSystem and
     // HandlerRepository (22).
-    assert.equal(frozen.length, 22);
-    assert.equal(current.length, 22);
+    // 26.6.0: HandlerRead in place of HandlerGet, HandlerGetPartial and
+    // HandlerVersionHistory (20).
+    assert.equal(frozen.length, 20);
+    assert.equal(current.length, 20);
   });
 
   it('has the same tools', () => {

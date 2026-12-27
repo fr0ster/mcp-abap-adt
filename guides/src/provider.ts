@@ -582,13 +582,11 @@ function compactRoutes(
 ): Route[] {
   if (view.setKind !== 'compact') return [];
   const fields =
-    name === 'HandlerSearch' || name === 'HandlerVersionHistory'
+    name === 'HandlerSearch'
       ? ['action']
-      : name === 'HandlerGet'
-        ? ['part']
-        : name === 'HandlerGetPartial'
-          ? ['read', 'list']
-          : [];
+      : name === 'HandlerRead'
+        ? ['part', 'read', 'list']
+        : [];
   const { hints } = piecesOf(view);
   const routes: Route[] = [];
   const add = (tool: ViewTool | undefined, scriptOnly: boolean) => {
@@ -597,7 +595,7 @@ function compactRoutes(
     for (const field of fields) {
       for (const value of offered.values(field)) {
         const types =
-          name === 'HandlerGetPartial'
+          name === 'HandlerRead' && field !== 'part'
             ? partialTypes(field, value).filter((type) =>
                 offered.values('object_type').includes(type),
               )

@@ -3,7 +3,7 @@
  * log tools, pinned on each variant on `recordingConnection` with
  * real adt-clients code: `HandlerTransport` `create_task` (the task
  * created, then typed),  its `add_object` and `remove_object` (one
- * request each), `HandlerGet` `TRANSPORT` part `action_log`, and
+ * request each), `HandlerRead` `TRANSPORT` part `action_log`, and
  * `HandlerTest` `atc_run` (the system's variant, a worklist, the run) and
  * `atc_status`. The ATC run's answers are SAP's recorded ones.
  */
@@ -115,13 +115,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         object_type: 'TRANSPORT',
         part: 'action_log',
-        transport_number: 'PINK900002',
+        object_name: 'PINK900002',
       },
       answers: [LOG],
       expected: [
@@ -269,13 +269,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         object_type: 'TRANSPORT',
         part: 'action_log',
-        transport_number: 'PINK900002',
+        object_name: 'PINK900002',
       },
       answers: [LOG],
       expected: [

@@ -4,7 +4,7 @@
  * object holds it (`parent_name`), which include field addresses a part of
  * its source (`include` / `program_include`), the qualifiers that stay
  * beside the name, and the ADT code it is addressed as where a code field
- * takes one. HandlerGet (T16) and HandlerObject (T21) import it; no group
+ * takes one. HandlerRead (T16) and HandlerWrite (T21) import it; no group
  * re-decides a row.
  *
  * The listed exceptions of the shared fields (Feed's filters, AbapGit's
@@ -15,33 +15,7 @@
  * `sharedObjects` type it).
  */
 import { COMPACT_ACTIVATE_ROUTES } from '../adtProjections';
-import {
-  COMPACT_OBJECT_TYPES,
-  type CompactObjectType,
-} from './compactObjectTypes';
-
-/**
- * The types HandlerGet gains in the regroup (spec SC15, C4): the
- * transaction (from HandlerRepository `transaction`), the transformation and
- * the access control (each serving only the history parts).
- */
-export const NEW_GET_TYPES = [
-  'TRANSACTION',
-  'TRANSFORMATION',
-  'ACCESS_CONTROL',
-] as const;
-
-/** One of {@link NEW_GET_TYPES}. */
-export type NewGetType = (typeof NEW_GET_TYPES)[number];
-
-/** The compact vocabulary of `object_type` (SC1): today's types and the new Get types. */
-export type ContractObjectType = CompactObjectType | NewGetType;
-
-/** Every {@link ContractObjectType}, today's first. */
-export const CONTRACT_OBJECT_TYPES: readonly ContractObjectType[] = [
-  ...COMPACT_OBJECT_TYPES,
-  ...NEW_GET_TYPES,
-];
+import type { CompactObjectType } from './compactObjectTypes';
 
 /** Which include field a type's source part takes (SC4). */
 export type IncludeField =
@@ -56,7 +30,7 @@ export interface ObjectRow {
   readonly object: string;
   /** The holder `parent_name` names, where the type has one (SC3). */
   readonly parent?: {
-    readonly type: ContractObjectType;
+    readonly type: CompactObjectType;
     /** Whether a call must name it; else it is resolved as today. */
     readonly required: boolean;
   };
@@ -80,7 +54,7 @@ const FUNCTION_GROUP_HOLDS = {
 
 /** The table: one row per type, the compiler holding every type to a row. */
 export const OBJECT_CONTRACT: {
-  readonly [T in ContractObjectType]: ObjectRow;
+  readonly [T in CompactObjectType]: ObjectRow;
 } = {
   PACKAGE: { object: 'the package', adtCode: COMPACT_ACTIVATE_ROUTES.PACKAGE },
   DOMAIN: { object: 'the domain', adtCode: COMPACT_ACTIVATE_ROUTES.DOMAIN },

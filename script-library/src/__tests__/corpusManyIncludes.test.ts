@@ -88,8 +88,7 @@ class CarryingNothing extends FixtureServer {
     session: number,
   ): Promise<McpResult> {
     const answer = await super.served(name, args, session);
-    if (name !== 'GetObjectOutline' && name !== 'HandlerGetPartial')
-      return answer;
+    if (name !== 'GetObjectOutline' && name !== 'HandlerRead') return answer;
     const content = answer.content.map((entry) => {
       const text = objectIn(entry)?.text;
       if (typeof text !== 'string' || !text.startsWith('{')) return entry;
@@ -142,7 +141,7 @@ const includeOf = (call: RecordedCall): string | undefined => {
 /** The program a call reads: its outline, its source or its metadata. */
 const programOf = (call: RecordedCall): string | undefined => {
   const name =
-    call.name === 'GetObjectOutline' || call.name === 'HandlerGetPartial'
+    call.name === 'GetObjectOutline' || call.name === 'HandlerRead'
       ? arg(call, 'object_name')
       : arg(call, 'program_name');
   return typeof name === 'string' ? name : undefined;
@@ -235,8 +234,7 @@ for (const set of SETS) {
       const outlines = server.calls
         .filter(
           (call) =>
-            call.name === 'GetObjectOutline' ||
-            call.name === 'HandlerGetPartial',
+            call.name === 'GetObjectOutline' || call.name === 'HandlerRead',
         )
         .map(programOf);
       assert.deepEqual(

@@ -17,7 +17,6 @@ import {
   COMPACT_DELETION_CHECK,
   COMPACT_LOCK,
   COMPACT_PROFILE,
-  COMPACT_READ,
   COMPACT_UPDATE,
   COMPACT_VALIDATE,
   SINGLE_ACTIVATION,
@@ -28,6 +27,7 @@ import {
   WHERE_USED_CODES,
   WHERE_USED_NAMES,
 } from '../../lib/adtProjections';
+import { READ_TYPES } from '../../lib/compact/readGroup';
 
 export interface ProjectedArgument {
   readonly tool: string;
@@ -53,7 +53,7 @@ const each = (
 
 export const PROJECTED_ARGUMENTS: readonly ProjectedArgument[] = [
   each('HandlerCreate', 'object_type', true, COMPACT_CREATE),
-  each('HandlerGet', 'object_type', true, COMPACT_READ),
+  each('HandlerRead', 'object_type', true, READ_TYPES),
   each('HandlerUpdate', 'object_type', true, COMPACT_UPDATE),
   each('HandlerDelete', 'object_type', true, COMPACT_DELETE),
   each('HandlerActivate', 'object_type', true, COMPACT_ACTIVATE),
@@ -78,7 +78,6 @@ export const PROJECTED_ARGUMENTS: readonly ProjectedArgument[] = [
   ),
   each('ActivateObjects', 'preaudit', false, SINGLE_ACTIVATION),
   each('GetObjectVersions', 'object_type', true, VERSIONED_KINDS),
-  each('HandlerVersionHistory', 'object_type', true, VERSIONED_KINDS),
   each(
     'GetObjectVersionSource',
     'object_type',

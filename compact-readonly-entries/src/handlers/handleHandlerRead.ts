@@ -1,0 +1,651 @@
+/**
+ * HandlerRead (spec §7, §12; T16): the compact read group. Its call names
+ * the object by `object_type` + `object_name`, the holder by `parent_name`
+ * (SC2–SC4), and the part asked: the object, a part of it, its outline or
+ * chosen elements, its history.
+ *
+ * The reads are today's, unchanged: each call is turned into the arguments
+ * of the read it was (the whole-object read, the partial read, the version
+ * read, GetTransaction), checked by that read's own schema, and answered by
+ * its handler. Nothing is sent before the call is checked.
+ */
+import {
+  asReadType,
+  byVariant,
+  fullReadLeft,
+  HISTORY_PARTS,
+  handlerReadDefinitionFor,
+  handlerReadDescriptionParts,
+  handlerReadSchemaFor,
+  READ_PARTS,
+  type ReadPart,
+  readDefaultPart,
+  readFieldsFor,
+  readPartsOn,
+  routedListing,
+  servesRead,
+  TABLE_CODES,
+  toolDescription,
+  versionKindOf,
+} from '@mcp-abap-adt/lib/compact-shared';
+import {
+  compactAnswer,
+  defineTool,
+  type HandlerContext,
+  outputSchemaField,
+  ruledOnAllGiven,
+  type ToolArgs,
+  type ToolListing,
+  variantOf,
+  withInCallSchema,
+} from '@mcp-abap-adt/lib/handlers';
+import {
+  handleGetTransaction,
+  READ_DEFINITIONS,
+} from '@mcp-abap-adt/lib/handlers/read';
+import { return_error } from '@mcp-abap-adt/lib/utils';
+import * as z from 'zod';
+import {
+  TOOL_DEFINITION as GET_DEFINITION,
+  handleHandlerGet,
+} from './handleHandlerGet';
+import {
+  handleHandlerGetPartial,
+  TOOL_DEFINITION as PARTIAL_DEFINITION,
+} from './handleHandlerGetPartial';
+import {
+  handleHandlerVersionHistory,
+  TOOL_DEFINITION as VERSION_DEFINITION,
+} from './handleHandlerVersionHistory';
+
+/** A variant HandlerRead is stated on. */
+type Variant = 'onprem' | 'cloud';
+
+/** HandlerRead's fields on `variant`: every one, typed. */
+function fieldsOn(variant: Variant) {
+  return z.object(readFieldsFor(fullReadLeft(variant, TABLE_CODES[variant])));
+}
+
+/** The call's arguments, as HandlerRead's schema parses them. */
+type ReadGiven = z.output<ReturnType<typeof fieldsOn>>;
+
+/** GetTransaction's entry: a TRANSACTION's properties. */
+const TRANSACTION_READ = defineTool(
+  READ_DEFINITIONS.GetTransaction,
+  handleGetTransaction,
+);
+
+/** What a call reads, past the boundary: the read it was, with that read's arguments. */
+type Plan =
+  | { readonly kind: 'get'; readonly args: ToolArgs }
+  | { readonly kind: 'partial'; readonly args: ToolArgs }
+  | { readonly kind: 'versions'; readonly args: ToolArgs }
+  | { readonly kind: 'transaction'; readonly args: ToolArgs }
+  | {
+      readonly kind: 'refused';
+      readonly path: string;
+      readonly message: string;
+    };
+
+/** The fields HandlerRead declares beside those every call may state. */
+const SCOPED_FIELDS: readonly (keyof ReadGiven)[] = [
+  'parent_name',
+  'include',
+  'version',
+  'object_adt_type',
+  'package_names',
+  'include_descriptions',
+  'objects',
+  'include_nested',
+  'max_includes',
+  'detailed',
+  'parts',
+  'text_object',
+  'text_id',
+  'text_language',
+  'log_object',
+  'log_subobject',
+  'log_external_id',
+  'log_program',
+  'log_transaction',
+  'log_user',
+  'log_date_from',
+  'log_date_to',
+  'log_language',
+  'log_messages',
+  'variant_language',
+  'variant_values',
+  'response_format',
+  'start_line',
+  'end_line',
+  'outline_view',
+  'element_types',
+  'element_name',
+  'element_parent',
+  'source_of',
+  'limit',
+  'offset',
+  'targets',
+  'read',
+  'unit_name',
+  'occurrence',
+  'program_include',
+  'local_class',
+  'list',
+  'content_uri',
+  'content_uri_from',
+  'content_uri_to',
+];
+
+/** The one-pair view of what a call names: whether `field` is a field of its type and part. */
+function takes(variant: Variant, type: string | undefined, part: ReadPart) {
+  // A read named by `objects` names its hosts in the items alone.
+  if (type === undefined && part === 'enhancements') {
+    const hosts: readonly string[] = [
+      'objects',
+      'include_nested',
+      'max_includes',
+      'detailed',
+    ];
+    return (field: string): boolean => hosts.includes(field);
+  }
+  const named = type === undefined ? undefined : asReadType(type);
+  const shape = handlerReadSchemaFor({
+    variant,
+    types: named === undefined ? [] : [named],
+    parts: [part],
+    codes: part === 'object_structure' ? TABLE_CODES[variant] : [],
+    allows: () => true,
+  }).shape;
+  return (field: string): boolean => Object.hasOwn(shape, field);
+}
+
+/** The words of a holder given where the type takes none. */
+const PARENT_WORDS =
+  'parent_name names the holder of a FUNCTION_MODULE (its function group), a MESSAGE_CLASS_MESSAGE (its message class), a PROGRAM_VARIANT (its program) and, with part enhancements, an INCLUDE (its main program)';
+
+/** The legacy read of a call that names an object by its type's own words. */
+function getArgs(given: ReadGiven, type: string, part: ReadPart): Plan {
+  const {
+    object_name: name,
+    parent_name: parent,
+    object_type: _type,
+    part: _part,
+    ...rest
+  } = given;
+  const base: ToolArgs = {
+    ...rest,
+    // A read by address (object_structure) or by `objects` names no type.
+    ...(type === '' ? {} : { object_type: type }),
+    ...(given.part === undefined ? {} : { part: given.part }),
+  };
+  switch (type) {
+    case 'FUNCTION_MODULE':
+      return {
+        kind: 'get',
+        args: {
+          ...base,
+          function_module_name: name,
+          ...(parent === undefined ? {} : { function_group_name: parent }),
+        },
+      };
+    case 'INCLUDE':
+      if (parent !== undefined && part !== 'enhancements') {
+        return refused('parent_name', PARENT_WORDS);
+      }
+      return {
+        kind: 'get',
+        args: {
+          ...base,
+          object_name: name,
+          ...(parent === undefined ? {} : { program: parent }),
+        },
+      };
+    case 'MESSAGE_CLASS_MESSAGE':
+      return {
+        kind: 'get',
+        args: { ...base, message_class_name: parent, msgno: name },
+      };
+    case 'PROGRAM_VARIANT':
+      return {
+        kind: 'get',
+        args: {
+          ...base,
+          program_name: parent,
+          ...(name === undefined ? {} : { variant_name: name }),
+        },
+      };
+    case 'TRANSPORT':
+      return { kind: 'get', args: { ...base, transport_number: name } };
+    case 'FORM':
+    case 'STYLE':
+    case 'STANDARD_TEXT':
+    case 'LONG_TEXT':
+      return { kind: 'get', args: { ...base, text_name: name } };
+    case 'APPLICATION_LOG':
+      return {
+        kind: 'get',
+        args: { ...base, ...(name === undefined ? {} : { log_number: name }) },
+      };
+    case 'ENHANCEMENT_IMPLEMENTATION':
+      return {
+        kind: 'get',
+        args: { ...base, object_name: name, enhancement_name: name },
+      };
+    case 'ENHANCEMENT_SPOT':
+      return {
+        kind: 'get',
+        args: { ...base, object_name: name, enhancement_spot: name },
+      };
+    default:
+      return { kind: 'get', args: { ...base, object_name: name } };
+  }
+}
+
+/** A refusal, at `path`. */
+function refused(path: string, message: string): Plan {
+  return { kind: 'refused', path, message };
+}
+
+/** The partial read of a call's outline or elements part. */
+function partialArgs(given: ReadGiven, type: string, part: ReadPart): Plan {
+  if (
+    given.detail !== undefined &&
+    given.detail !== 'terse' &&
+    given.detail !== 'full'
+  ) {
+    return refused('detail', `part ${part} takes detail terse or full`);
+  }
+  if (part === 'elements') {
+    if (
+      given.targets === undefined &&
+      given.read === undefined &&
+      given.list === undefined
+    ) {
+      return refused(
+        'part',
+        'part elements needs targets, read or list; part outline browses the outline',
+      );
+    }
+  }
+  return {
+    kind: 'partial',
+    args: {
+      object_type: type,
+      object_name: given.object_name,
+      ...(given.parent_name === undefined
+        ? {}
+        : { function_group_name: given.parent_name }),
+      version: given.version,
+      detail: given.detail,
+      start_line: given.start_line,
+      end_line: given.end_line,
+      targets: given.targets,
+      read: given.read,
+      name: given.unit_name,
+      occurrence: given.occurrence,
+      include: given.program_include,
+      local_class: given.local_class,
+      list: given.list,
+      view: given.outline_view,
+      element_types: given.element_types,
+      element_name: given.element_name,
+      parent: given.element_parent,
+      source_of: given.source_of,
+      limit: given.limit,
+      offset: given.offset,
+    },
+  };
+}
+
+/** The version read of a call's history part. */
+function versionArgs(given: ReadGiven, type: string, part: ReadPart): Plan {
+  const action =
+    part === 'versions'
+      ? 'list'
+      : part === 'version_source'
+        ? 'source'
+        : 'diff';
+  return {
+    kind: 'versions',
+    args: {
+      action,
+      object_type: versionKindOf(type),
+      ...(action === 'list'
+        ? {
+            object_name: given.object_name,
+            ...(given.parent_name === undefined
+              ? {}
+              : { function_group_name: given.parent_name }),
+          }
+        : {}),
+      ...(action === 'source' ? { content_uri: given.content_uri } : {}),
+      ...(action === 'diff'
+        ? {
+            content_uri_from: given.content_uri_from,
+            content_uri_to: given.content_uri_to,
+          }
+        : {}),
+      ...(given.detail === undefined ? {} : { detail: given.detail }),
+    },
+  };
+}
+
+/** The read a call of HandlerRead on `variant` is, or its refusal: plain code, nothing sent. */
+function planOf(variant: Variant, given: ReadGiven): Plan {
+  // The shared enum's values are the read types: strings.
+  const named =
+    given.object_type === undefined ? undefined : String(given.object_type);
+  const type = named === undefined ? undefined : asReadType(named);
+  if (
+    named !== undefined &&
+    (type === undefined || !servesAnything(variant, named))
+  ) {
+    return refused('object_type', `Unsupported read for object_type: ${named}`);
+  }
+  const part: ReadPart =
+    given.part ?? (type === undefined ? 'source' : readDefaultPart(type));
+  if (
+    type !== undefined &&
+    part !== 'object_structure' &&
+    !servesRead(variant, type, part)
+  ) {
+    const offered = readPartsOn(variant, type);
+    return refused(
+      'part',
+      `part=${part} is not available for object_type=${type}. It offers: ${offered.length === 0 ? 'nothing' : offered.join(', ')}.`,
+    );
+  }
+  // One name: the function module alone, every part (its group is parent_name).
+  if (type === 'FUNCTION_MODULE' && given.object_name?.includes('|') === true) {
+    return refused(
+      'object_name',
+      'object_name names the function module alone; its function group goes in parent_name',
+    );
+  }
+  const scoped = takes(variant, type, part);
+  for (const field of SCOPED_FIELDS) {
+    if (given[field] === undefined) continue;
+    if (!scoped(field)) {
+      return refused(
+        field,
+        field === 'parent_name'
+          ? PARENT_WORDS
+          : `${field} does not apply to part ${part}${type === undefined ? '' : ` of a ${type}`}`,
+      );
+    }
+  }
+  if (part === 'object_structure' || type === undefined) {
+    return getArgs(given, type ?? '', part);
+  }
+  if (part === 'outline' || part === 'elements') {
+    return partialArgs(given, type, part);
+  }
+  if (HISTORY_PARTS.some((history) => history === part)) {
+    return versionArgs(given, type, part);
+  }
+  if (type === 'TRANSACTION') {
+    return {
+      kind: 'transaction',
+      args: {
+        transaction_name: given.object_name,
+        ...(given.detail === undefined ? {} : { detail: given.detail }),
+      },
+    };
+  }
+  return getArgs(given, type, part);
+}
+
+/** Whether `type` answers any part on `variant`. */
+function servesAnything(variant: Variant, type: string): boolean {
+  return readPartsOn(variant, type).length > 0;
+}
+
+/** The legacy names a read's own refusal may name, each as HandlerRead names it. */
+const RENAMED: ReadonlyMap<string, string> = new Map([
+  ['function_module_name', 'object_name'],
+  ['function_group_name', 'parent_name'],
+  ['message_class_name', 'parent_name'],
+  ['msgno', 'object_name'],
+  ['program', 'parent_name'],
+  ['variant_name', 'object_name'],
+  ['transport_number', 'object_name'],
+  ['text_name', 'object_name'],
+  ['log_number', 'object_name'],
+  ['enhancement_name', 'object_name'],
+  ['enhancement_spot', 'object_name'],
+  ['name', 'unit_name'],
+  ['view', 'outline_view'],
+  ['parent', 'element_parent'],
+  ['include_name', 'object_name'],
+  ['action', 'part'],
+]);
+
+/** A read's refusal, in HandlerRead's names. */
+interface Issue {
+  readonly path: PropertyKey[];
+  readonly message: string;
+}
+
+/** A refusal's path, in HandlerRead's names. */
+function pathOf(path: readonly PropertyKey[], plan: Plan): PropertyKey[] {
+  const [first, ...rest] = path;
+  if (typeof first !== 'string') return [...path];
+  if (plan.kind === 'partial' && first === 'include') {
+    return ['program_include', ...rest];
+  }
+  if (plan.kind === 'get' && first === 'program_name') {
+    return [
+      plan.args.object_type === 'PROGRAM_VARIANT'
+        ? 'parent_name'
+        : 'object_name',
+      ...rest,
+    ];
+  }
+  if (
+    plan.kind === 'get' &&
+    first.endsWith('_name') &&
+    first !== 'object_name' &&
+    first !== 'parent_name' &&
+    !RENAMED.has(first)
+  ) {
+    return ['object_name', ...rest];
+  }
+  return [RENAMED.get(first) ?? first, ...rest];
+}
+
+/** A read's own words, with the legacy argument names it gives in HandlerRead's. */
+function renamedWords(message: string): string {
+  let words = message;
+  for (const [legacy, now] of [
+    ['function_module_name', 'object_name'],
+    ['function_group_name', 'parent_name'],
+    ['message_class_name', 'parent_name'],
+  ] as const) {
+    words = words.split(legacy).join(now);
+  }
+  return words;
+}
+
+/** `error`'s issues, in HandlerRead's names. */
+function issuesOf(error: z.ZodError, plan: Plan): Issue[] {
+  return error.issues.map((issue) => ({
+    path: pathOf(issue.path, plan),
+    message: renamedWords(issue.message),
+  }));
+}
+
+/** The read `plan` is, its arguments parsed by that read's own schema: typed, or its refusals. */
+function parsedOf(plan: Exclude<Plan, { kind: 'refused' }>, variant: Variant) {
+  switch (plan.kind) {
+    case 'get': {
+      const parsed = GET_DEFINITION.variants[variant].inputSchema.safeParse(
+        plan.args,
+      );
+      return parsed.success
+        ? ({ kind: 'get', data: parsed.data } as const)
+        : ({ kind: 'refused', issues: issuesOf(parsed.error, plan) } as const);
+    }
+    case 'partial': {
+      const parsed = PARTIAL_DEFINITION.inputSchema.safeParse(plan.args);
+      return parsed.success
+        ? ({ kind: 'partial', data: parsed.data } as const)
+        : ({ kind: 'refused', issues: issuesOf(parsed.error, plan) } as const);
+    }
+    case 'versions': {
+      const parsed = VERSION_DEFINITION.inputSchema.safeParse(plan.args);
+      const own = VERSION_DEFINITION.variants[variant].inputSchema.safeParse(
+        plan.args,
+      );
+      if (!own.success) {
+        return { kind: 'refused', issues: issuesOf(own.error, plan) } as const;
+      }
+      return parsed.success
+        ? ({ kind: 'versions', data: parsed.data } as const)
+        : ({ kind: 'refused', issues: issuesOf(parsed.error, plan) } as const);
+    }
+    case 'transaction': {
+      const parsed = TRANSACTION_READ.toolDefinition.inputSchema.safeParse(
+        plan.args,
+      );
+      return parsed.success
+        ? ({ kind: 'transaction', data: parsed.data } as const)
+        : ({ kind: 'refused', issues: issuesOf(parsed.error, plan) } as const);
+    }
+  }
+}
+
+/** The arguments a call wrapper adds to HandlerRead's schema and routes itself. */
+const ROUTED_HANDLES: ReadonlySet<string> = new Set([
+  'state_handle',
+  'envelope_handle',
+]);
+
+/** HandlerRead's rules on `variant`: the plan, then the read's own schema. */
+function readRules(variant: Variant) {
+  const declared = new Set(Object.keys(fieldsOn(variant).shape));
+  return (given: ReadGiven, ctx: z.RefinementCtx): void => {
+    // The schema keeps what it does not declare (`ruledOnAllGiven`): an
+    // argument HandlerRead has not is refused, never read by the engine
+    // behind it (a per-type name such as package_name is gone, T16).
+    // The handles the call's wrappers add to every schema (the long
+    // session's, the read envelope's) are theirs to route, not a read's.
+    const unknown = Object.keys(given).filter(
+      (key) => !declared.has(key) && !ROUTED_HANDLES.has(key),
+    );
+    if (unknown.length > 0) {
+      for (const key of unknown) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Argument ${key} does not apply to HandlerRead: name the object by object_name.`,
+          path: [key],
+        });
+      }
+      return;
+    }
+    const plan = planOf(variant, given);
+    if (plan.kind === 'refused') {
+      ctx.addIssue({
+        code: 'custom',
+        message: plan.message,
+        path: [plan.path],
+      });
+      return;
+    }
+    const parsed = parsedOf(plan, variant);
+    if (parsed.kind !== 'refused') return;
+    for (const issue of parsed.issues) {
+      ctx.addIssue({
+        code: 'custom',
+        message: issue.message,
+        path: issue.path,
+      });
+    }
+  };
+}
+
+/** HandlerRead's schema on `variant`, its in-the-call twin beside it. */
+function schemaOn(variant: Variant) {
+  const fields = fieldsOn(variant);
+  const rules = readRules(variant);
+  return withInCallSchema(
+    ruledOnAllGiven(fields, rules),
+    ruledOnAllGiven(fields.omit({ background: true }), rules),
+  );
+}
+
+export const TOOL_DEFINITION = {
+  name: 'HandlerRead',
+  available_in: ['onprem', 'cloud'] as const,
+  ...byVariant((variant) => {
+    const left = fullReadLeft(variant, TABLE_CODES[variant]);
+    const definition = handlerReadDefinitionFor(left);
+    return {
+      description: toolDescription(handlerReadDescriptionParts(left)),
+      inputSchema: schemaOn(variant),
+      ...outputSchemaField(definition.outputSchema),
+      members: definition.members,
+    };
+  }),
+  // No variant stated: the fields alone, the rules unread.
+  inputSchema: fieldsOn('onprem'),
+  listing: readListing(),
+} as const;
+
+/**
+ * HandlerRead's listing: the listing of each part it routes to a tool whose
+ * terse answer is one, under that part (and, where the route reads it, the
+ * object type) — the source, metadata and other object parts as the legacy
+ * read routes them, and `versions` as GetObjectVersions writes it.
+ */
+function readListing(): ToolListing {
+  const parts: readonly string[] = READ_PARTS;
+  const routed = GET_DEFINITION.listing.modes.filter((mode) => {
+    const [first] = mode.when;
+    return (
+      first !== undefined &&
+      'equals' in first &&
+      first.argument === 'part' &&
+      parts.includes(String(first.equals))
+    );
+  });
+  const versions = routedListing(
+    'part',
+    { versions: READ_DEFINITIONS.GetObjectVersions.listing },
+    'source',
+  );
+  return { modes: [...versions.modes, ...routed] };
+}
+
+export async function handleHandlerRead(
+  context: HandlerContext,
+  given: ReadGiven,
+) {
+  const variant: Variant =
+    variantOf(context.connection) === 'cloud' ? 'cloud' : 'onprem';
+  const plan = planOf(variant, given);
+  if (plan.kind === 'refused') return return_error(new Error(plan.message));
+  const parsed = parsedOf(plan, variant);
+  switch (parsed.kind) {
+    case 'refused':
+      return return_error(
+        new Error(parsed.issues.map((issue) => issue.message).join('; ')),
+      );
+    case 'get':
+      return handleHandlerGet(context, parsed.data);
+    case 'partial':
+      return handleHandlerGetPartial(context, parsed.data);
+    case 'versions':
+      return compactAnswer(
+        await handleHandlerVersionHistory(context, parsed.data),
+        'versions',
+        false,
+      );
+    case 'transaction':
+      return compactAnswer(
+        await TRANSACTION_READ.call(context, parsed.data),
+        'TRANSACTION.metadata',
+        false,
+      );
+  }
+}

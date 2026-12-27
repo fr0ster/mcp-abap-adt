@@ -1,5 +1,5 @@
 /**
- * The compact type `ADOBE_FORM` (on premise only): HandlerGet reads through
+ * The compact type `ADOBE_FORM` (on premise only): HandlerRead reads through
  * GetAdobeForm, each part and version as the core tool reads them;
  * HandlerCreate sends the create request alone; HandlerUpdate writes one
  * part under the caller's lock (metadata, layout or the data provider),
@@ -27,7 +27,7 @@ import {
   handleHandlerUpdate,
 } from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
 import {
-  TOOL_DEFINITION as HandlerGet,
+  TOOL_DEFINITION as HandlerRead,
   handleHandlerGet,
 } from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import { COMPACT_ACTIVATE } from '../../../lib/adtProjections';
@@ -158,7 +158,7 @@ function sent(connection: RecordingConnection): string[] {
 const text = (result: { content?: ReadonlyArray<{ text?: string }> }) =>
   result.content?.[0]?.text ?? '';
 
-describe('HandlerGet ADOBE_FORM: GetAdobeForm’s reads', () => {
+describe('HandlerRead ADOBE_FORM: GetAdobeForm’s reads', () => {
   const cases = [
     [undefined, undefined, [`GET ${FORM}/source/main active`]],
     ['source', 'inactive', [`GET ${FORM}/source/main inactive`]],
@@ -201,7 +201,7 @@ describe('HandlerGet ADOBE_FORM: GetAdobeForm’s reads', () => {
   });
 
   it('the schema lists the layout and schema parts for ADOBE_FORM only', () => {
-    const schema = schemaOn(HandlerGet, 'onprem');
+    const schema = schemaOn(HandlerRead, 'onprem');
     assert.equal(
       schema.safeParse({
         object_type: 'ADOBE_FORM',
@@ -391,8 +391,8 @@ describe('ADOBE_FORM on each variant', () => {
   ) => ({ onprem: onprem.safeParse, cloud: cloud.safeParse });
   const tools = [
     [
-      'HandlerGet',
-      onBoth(schemaOn(HandlerGet, 'onprem'), schemaOn(HandlerGet, 'cloud')),
+      'HandlerRead',
+      onBoth(schemaOn(HandlerRead, 'onprem'), schemaOn(HandlerRead, 'cloud')),
       { adobe_form_name: 'ZF1' },
     ],
     [

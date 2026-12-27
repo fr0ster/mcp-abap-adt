@@ -46,7 +46,7 @@
  * - **long reads** run as any other call: on the call's session's
  *   connection, in that session's turn — a run has no main flow for a
  *   connection of their own (`runLongCall`) to free —, as do the run modes
- *   (HandlerGet's `UNIT_TEST`, `ACTIVATION_STATUS`, …).
+ *   (HandlerRead's `UNIT_TEST`, `ACTIVATION_STATUS`, …).
  *
  * Identity stays 26.2.0's (spec §6.2): the first connection's SAP user is
  * compared with the caller's (`sameUser`); nothing else is checked.

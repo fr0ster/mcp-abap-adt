@@ -659,6 +659,36 @@ A field one action needs is refused as `<field> is required for <action>`, a fie
 take no `background`. An access entry naming `HandlerSystem` or `HandlerRepository` stops the start: it names nothing
 among the compact tools; write the new entry from the table.
 
+## Compact reads under HandlerRead
+
+`HandlerGet`, `HandlerGetPartial` and `HandlerVersionHistory` are one compact tool, `HandlerRead`: `object_type`
+names the type, `object_name` the object, `part` what is read of it. A model reads the tool list on every connection,
+so it needs nothing; an old name matters where a person wrote it down: in an access list or a tool profile, and in a
+script of your own that calls the tool.
+
+| Old call | `HandlerRead` with | Access entry |
+| --- | --- | --- |
+| `HandlerGet` with `object_type` and the type's own name (`class_name`, `program_name`, `package_name`, `function_module_name` and `function_group_name`, `message_class_name` and `msgno`, `variant_name` and `program_name`, `transport_number`, `log_number`, `text_name`, `enhancement_name`, …) | the same `object_type` and `part`; the name in `object_name`, the holder (a function module's group, a message's class, a variant's program, with part `enhancements` an include's main program) in `parent_name` | `HandlerRead.<TYPE>` or `HandlerRead.<TYPE>.<part>` |
+| `HandlerGet` `LOCAL_DEFINITIONS`, `LOCAL_TYPES`, `LOCAL_MACROS`, `LOCAL_TEST_CLASS` | `object_type: "CLASS"`, `include: "definitions"` / `"implementations"` / `"macros"` / `"testclasses"` (part `source`) | `HandlerRead.CLASS` |
+| `HandlerGet` `UNIT_TEST`, `CDS_UNIT_TEST` (a run's result) | `HandlerTest` `action: "unit_result"` / `"cds_result"` with `run_id` | `HandlerTest.unit_result` / `HandlerTest.cds_result` |
+| `HandlerGet` part `activation_status` / `activation_results` | not served by `HandlerRead` (the activation tool reads a run) | — |
+| `HandlerGet` part `virtual_folders` | `HandlerSearch` `action: "browse"` | `HandlerSearch.browse` |
+| `HandlerGet` part `node_structure` | not served | — |
+| `HandlerGetPartial` (outline, granular reads) | `part: "outline"` (`outline_view`, `element_types`, …) or `part: "elements"` (`targets`, `read`, `list`; `name` is `unit_name`, `include` is `program_include`, `view` is `outline_view`, `parent` is `element_parent`) | `HandlerRead.<TYPE>.outline`, `HandlerRead.<TYPE>.elements` |
+| `HandlerVersionHistory` with `action: "list"` / `"source"` / `"diff"` and a kind (`class`, `enhancement`, …) | `part: "versions"` / `"version_source"` / `"version_diff"`, `object_type` the type (`CLASS`, `ENHANCEMENT_IMPLEMENTATION`, …) | `HandlerRead.<TYPE>.versions` (and the two others) |
+| `HandlerRepository` with `action: "transaction"` and `transaction_name` | `object_type: "TRANSACTION"`, `object_name` | `HandlerRead.TRANSACTION` |
+
+`TRANSFORMATION` and `ACCESS_CONTROL` are read through their versions alone; with no part named they list them. An
+argument `HandlerRead` does not declare (an old per-type name) is refused by name, and nothing is sent; a field a part
+does not take is refused as `<field> does not apply to part <part> of a <TYPE>`. A function module's `object_name`
+names the module alone: `GROUP|MODULE` is refused, the group goes in `parent_name`. `HandlerRead.<TYPE>.<part>` grants
+one part of a type, `HandlerRead.<TYPE>` every part of it; a narrowed `HandlerRead` lists only the fields of the parts
+left. The library header names a part with the tool: `@calls HandlerRead outline CLASS`.
+
+An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
+file) stops the start: it names nothing among the core or the compact tools; write the new entry from the table. Core
+is unchanged.
+
 ## The includes of a program (removed tools)
 
 `GetIncludesList` and the `include_tree` action of compact `HandlerRepository` are gone. A program's includes are the
@@ -667,7 +697,7 @@ elements of type `PROG/I` in its outline; read each one on its own.
 | Old call | Now | Access entry |
 | --- | --- | --- |
 | `GetIncludesList` | `GetObjectOutline` with `element_types: ["PROG/I"]`, then `GetInclude` or `GetSourcePart` per include | `GetObjectOutline`, `GetInclude`, `GetSourcePart` |
-| `HandlerRepository` with `action: "include_tree"` | `HandlerGetPartial` with `element_types: ["PROG/I"]`, then `HandlerGet` `INCLUDE` per include | `HandlerGetPartial`, `HandlerGet.INCLUDE` |
+| `HandlerRepository` with `action: "include_tree"` | `HandlerRead` `PROGRAM` with `part: "outline"` and `element_types: ["PROG/I"]`, then `HandlerRead` `INCLUDE` per include | `HandlerRead.PROGRAM.outline`, `HandlerRead.INCLUDE` |
 
 An access entry naming either (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
 file) stops the start: it names nothing among the core or the compact tools, and the message says so.

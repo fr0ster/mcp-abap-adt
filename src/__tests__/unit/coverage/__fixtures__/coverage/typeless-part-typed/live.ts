@@ -21,9 +21,9 @@ liveSuite(['onprem'], 'thing delete', () => {
     await expectAbsent({ tool: 'GetThing', args: { thing_name: name } });
   });
   it('reads a class source', async () => {
-    await liveCall('HandlerGet', { object_type: 'CLASS', part: 'source', class_name: 'ZCL' });
+    await liveCall('HandlerRead', { object_type: 'CLASS', part: 'source', object_name: 'ZCL' });
   });
   it('reads an object structure', async () => {
-    await liveCall('HandlerGet', { part: 'object_structure', object_adt_type: 'CLAS/OC', object_name: 'ZCL' });
+    await liveCall('HandlerRead', { part: 'object_structure', object_adt_type: 'CLAS/OC', object_name: 'ZCL' });
   });
 });

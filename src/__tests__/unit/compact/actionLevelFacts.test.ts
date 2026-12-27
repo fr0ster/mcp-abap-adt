@@ -44,7 +44,7 @@ describe('facts by tool and action', () => {
     assert.equal(isCompactModify('HandlerAbapGit', 'repos'), false);
     assert.equal(isCompactRead('HandlerTest', 'unit_run'), false);
     // An action no table holds: the name decides.
-    assert.equal(isCompactRead('HandlerGet', 'anything'), true);
+    assert.equal(isCompactRead('HandlerRead', 'anything'), true);
   });
 
   it('script runs: HandlerScript by action', () => {

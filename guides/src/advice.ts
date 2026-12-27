@@ -50,7 +50,7 @@ export interface Advice {
   readonly scripts?: readonly string[];
   /**
    * Values of other fields than the dispatch fields the line names
-   * (`HandlerGetPartial`'s `read` and `list`): shown only where the
+   * (`HandlerRead`'s `read` and `list`): shown only where the
    * schema's enum of each field lists each of its values.
    */
   readonly fieldValues?: readonly {
@@ -66,9 +66,18 @@ const WHOLE_UPDATE: Advice = {
   names: ['UpdateSourcePart'],
 };
 
+/** The whole read, with no word of the outline and elements parts. */
+const WHOLE_ALONE: Advice = {
+  text: 'Answers an object’s whole source, or its document where it has no source, as large as it; `start_line` and `end_line` answer those lines of a source alone, part `size` its size alone.',
+};
+
+/** The parts `outline` and `elements`, named where the schema lists both. */
+const OUTLINE_PARTS = { field: 'part', values: ['outline', 'elements'] };
+
 const WHOLE_BESIDE_PARTIAL: Advice = {
-  text: 'Answers an object’s whole source, or its document where it has no source, as large as it; `start_line` and `end_line` answer those lines of a source alone, part `size` its size alone; `HandlerGetPartial` answers a source’s structure or chosen parts.',
-  names: ['HandlerGetPartial'],
+  text: `${WHOLE_ALONE.text.slice(0, -1)}; parts \`outline\` and \`elements\` answer a source’s structure or chosen parts.`,
+  fieldValues: [OUTLINE_PARTS],
+  otherwise: WHOLE_ALONE,
 };
 
 const PART_ENHANCEMENTS = [{ field: 'part', values: ['enhancements'] }];
@@ -85,10 +94,10 @@ const CLASS_BINDINGS: Advice = {
   otherwise: BINDINGS_ALONE,
 };
 
-/** The partial read: its views and its part reads, on every group that lists it. */
+/** The outline and elements parts: the outline's views and the element reads, on every group that lists them. */
 const PARTIAL: Advice = {
-  text: `Answers an object’s structure or chosen parts, several in one call: view \`kinds\` the counts of its elements by type and include, small whatever the object’s size; view \`index\` the elements’ names and addresses, growing with their number; view \`parts\` the elements with their interfaces and short refs — for a large program, even narrowed by element type, a large share of its source; a part read each part as large as its own source, by its address — its type and name, a form \`${ELEMENT_TYPES.programForm}\` — with no structure read first. A function module takes no view: its source or a range of it.`,
-  property: 'view',
+  text: `Parts \`outline\` and \`elements\` answer an object’s structure or chosen parts, several in one call: \`outline_view\` \`kinds\` the counts of its elements by type and include, small whatever the object’s size; \`outline_view\` \`index\` the elements’ names and addresses, growing with their number; \`outline_view\` \`parts\` the elements with their interfaces and short refs — for a large program, even narrowed by element type, a large share of its source; part \`elements\` reads each element as large as its own source, by its address — its type and name, a form \`${ELEMENT_TYPES.programForm}\` — with no structure read first. A function module has no outline: its source or a range of it.`,
+  property: 'outline_view',
 };
 
 const ASYNC_TEST_RUN: Advice = {
@@ -276,55 +285,52 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   },
 
   // Compact.
-  // The whole read beside the partial one: only where the partial read
-  // serves the group's objects (sources), never on cds, ddic or rap.
-  'class-interface:HandlerGet': {
-    text: `${WHOLE_BESIDE_PARTIAL.text} ${CLASS_BINDINGS.text}`,
-    names: ['HandlerGetPartial'],
-    fieldValues: PART_ENHANCEMENTS,
-    scripts: ['workaround/read-class-enhancement'],
-    otherwise: {
-      text: `${WHOLE_BESIDE_PARTIAL.text} ${BINDINGS_ALONE.text}`,
-      names: ['HandlerGetPartial'],
-      fieldValues: PART_ENHANCEMENTS,
-      otherwise: { ...WHOLE_BESIDE_PARTIAL, otherwise: CLASS_BINDINGS },
-    },
-  },
-  'program-include:HandlerGet': {
-    text: `${WHOLE_BESIDE_PARTIAL.text} A \`PROGRAM\` read answers the program’s own source; each of its includes is read as \`INCLUDE\` by the include’s name.`,
-    names: ['HandlerGetPartial'],
-    values: ['PROGRAM', 'INCLUDE'],
-  },
-  'function:HandlerGet': WHOLE_BESIDE_PARTIAL,
-  HandlerGetPartial: PARTIAL,
-  'class-interface:HandlerGetPartial': {
-    text: `${PARTIAL.text} \`list\` \`METHODS\` answers the methods by class — the class’s own, then each local and test class with its includes — by name with the lines of their definition and implementation, no source: a line per method; an interface’s method the class implements (\`IF~M\`) has its implementation line alone, and \`METHOD_DEFINITION\` reads its declaration from the interface. \`read\` answers one unit alone, as large as it: \`CLASS_DEFINITION\` the definition part; with \`name\`, \`METHOD_DEFINITION\` a method’s declaration, \`METHOD_BODY\` its implementation, a range of it in the include’s lines the list gives; a local or test class’s method with \`local_class\`.`,
-    property: 'view',
+  // The whole read beside its outline and elements parts: only where those
+  // serve the group's objects (sources), never on cds, ddic or rap.
+  'class-interface:HandlerRead': {
+    text: `${WHOLE_BESIDE_PARTIAL.text} ${CLASS_BINDINGS.text} ${PARTIAL.text} \`list\` \`METHODS\` answers the methods by class — the class’s own, then each local and test class with its includes — by name with the lines of their definition and implementation, no source: a line per method; an interface’s method the class implements (\`IF~M\`) has its implementation line alone, and \`METHOD_DEFINITION\` reads its declaration from the interface. \`read\` answers one unit alone, as large as it: \`CLASS_DEFINITION\` the definition part; with \`unit_name\`, \`METHOD_DEFINITION\` a method’s declaration, \`METHOD_BODY\` its implementation, a range of it in the include’s lines the list gives; a local or test class’s method with \`local_class\`.`,
+    property: 'outline_view',
     fieldValues: [
+      OUTLINE_PARTS,
+      ...PART_ENHANCEMENTS,
       { field: 'list', values: ['METHODS'] },
       {
         field: 'read',
         values: ['CLASS_DEFINITION', 'METHOD_DEFINITION', 'METHOD_BODY'],
       },
     ],
+    scripts: ['workaround/read-class-enhancement'],
+    otherwise: {
+      text: `${WHOLE_BESIDE_PARTIAL.text} ${BINDINGS_ALONE.text}`,
+      fieldValues: [OUTLINE_PARTS, ...PART_ENHANCEMENTS],
+      otherwise: { ...WHOLE_ALONE, otherwise: CLASS_BINDINGS },
+    },
   },
-  'program-include:HandlerGetPartial': {
-    text: `${PARTIAL.text} \`list\` \`EVENTS\` or \`FORMS\` answers a program’s event blocks or forms by name with their include and first and last line, no source: small. \`read\` answers one unit alone, as large as it: \`MAIN_PROGRAM\` the main source, its includes read on their own; with \`name\`, \`EVENT_BODY\` an event block — with \`include\` for a name the list shows in several includes, \`occurrence\` for one repeated in an include —, \`FORM_BODY\` a form; a range of it in the include’s lines the list gives. A program’s includes are its outline’s elements of type \`PROG/I\` (\`element_types\`); each is then read alone.`,
-    property: 'view',
+  'program-include:HandlerRead': {
+    text: `${WHOLE_BESIDE_PARTIAL.text} A \`PROGRAM\` read answers the program’s own source; each of its includes is read as \`INCLUDE\` by the include’s name. ${PARTIAL.text} \`list\` \`EVENTS\` or \`FORMS\` answers a program’s event blocks or forms by name with their include and first and last line, no source: small. \`read\` answers one unit alone, as large as it: \`MAIN_PROGRAM\` the main source, its includes read on their own; with \`unit_name\`, \`EVENT_BODY\` an event block — with \`program_include\` for a name the list shows in several includes, \`occurrence\` for one repeated in an include —, \`FORM_BODY\` a form; a range of it in the include’s lines the list gives. A program’s includes are its outline’s elements of type \`PROG/I\` (\`element_types\`); each is then read alone.`,
+    values: ['PROGRAM', 'INCLUDE'],
+    property: 'outline_view',
     fieldValues: [
+      OUTLINE_PARTS,
       { field: 'list', values: ['EVENTS', 'FORMS'] },
       { field: 'read', values: ['MAIN_PROGRAM', 'EVENT_BODY', 'FORM_BODY'] },
     ],
+    otherwise: {
+      text: `${WHOLE_ALONE.text} A \`PROGRAM\` read answers the program’s own source; each of its includes is read as \`INCLUDE\` by the include’s name.`,
+      values: ['PROGRAM', 'INCLUDE'],
+    },
   },
-  'function:HandlerGetPartial': {
-    text: `${PARTIAL.text} \`read\` \`FUNCTION_MODULE_SIGNATURE\` answers a module’s FUNCTION statement with its parameters alone, no body: small; \`FUNCTION_MODULE_BODY\` its source, its signature included, as large as it, a range of it in the include’s lines; on a \`FUNCTION_GROUP\` the module is named by \`name\`.`,
-    property: 'view',
+  'function:HandlerRead': {
+    text: `${WHOLE_BESIDE_PARTIAL.text} ${PARTIAL.text} \`read\` \`FUNCTION_MODULE_SIGNATURE\` answers a module’s FUNCTION statement with its parameters alone, no body: small; \`FUNCTION_MODULE_BODY\` its source, its signature included, as large as it, a range of it in the include’s lines; on a \`FUNCTION_GROUP\` the module is named by \`unit_name\`.`,
+    property: 'outline_view',
     fieldValues: [
+      OUTLINE_PARTS,
       {
         field: 'read',
         values: ['FUNCTION_MODULE_SIGNATURE', 'FUNCTION_MODULE_BODY'],
       },
     ],
+    otherwise: WHOLE_BESIDE_PARTIAL,
   },
   HandlerUpdate: {
     text: 'Replaces the whole source: for a change to one method or range, `HandlerUpdatePartial` sends less.',
@@ -339,8 +345,11 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   HandlerActivate: {
     text: 'Give related objects in one call: they are activated together, in the order their dependencies need.',
   },
-  HandlerVersionHistory: {
-    text: 'List versions first. Use the content URIs from the list to read or compare versions. Use the repository kind the list gives for the version.',
+  'search:HandlerRead': {
+    text: 'List the versions first (part `versions`). Use the content URIs from the list to read or compare versions (parts `version_source`, `version_diff`).',
+    fieldValues: [
+      { field: 'part', values: ['versions', 'version_source', 'version_diff'] },
+    ],
   },
   HandlerGetData: {
     text: 'With `sql_query`, select only the columns and rows you need: it returns less than a whole-row read.',

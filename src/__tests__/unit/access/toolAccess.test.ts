@@ -101,13 +101,13 @@ const namesOf = (groups: readonly IHandlerGroup[]): string[] =>
     group.getHandlers().map((entry) => entry.toolDefinition.name),
   );
 
-/** The fixture: two plain tools, compact's HandlerGet, a session tool. */
+/** The fixture: two plain tools, compact's HandlerRead, a session tool. */
 function fixture(...more: readonly HandlerEntry[]): IHandlerGroup[] {
   return [
     new Fixture([
       plain('GetClass'),
       plain('GetProgram'),
-      entryOf(compactGroups(), 'HandlerGet'),
+      entryOf(compactGroups(), 'HandlerRead'),
       ...excludedFromScripts('session', [plain('SessionTool')]),
       ...more,
     ]),
@@ -151,7 +151,6 @@ function accessOf(lists: Lists): ToolAccess {
 }
 
 describe('a compact call that names no value, under a profile', () => {
-  const RESULT = { part: 'activation_results', run_id: 'RUN0001' };
   const LIST = {
     objects: [
       { name: 'ZI_DEMO', type: 'DDLS/DF' },
@@ -191,22 +190,20 @@ describe('a compact call that names no value, under a profile', () => {
     return `${request.method} ${path}`;
   }
 
-  const READS = 'GET /sap/bc/adt/activation/results/RUN0001';
   const ACTIVATES = 'POST /sap/bc/adt/activation/runs';
 
   it('is served where the profile holds a value of the tool', async () => {
     const profile = [
-      'HandlerGet.CLASS',
+      'HandlerRead.CLASS',
       'HandlerActivate.CLASS',
       'HandlerActivate.DDL',
     ];
-    assert.equal(await sent({ profile }, 'HandlerGet', RESULT), READS);
     assert.equal(await sent({ profile }, 'HandlerActivate', LIST), ACTIVATES);
     // A value the profile does not hold stays closed.
     assert.equal(
-      await sent({ profile }, 'HandlerGet', {
+      await sent({ profile }, 'HandlerRead', {
         object_type: 'PROGRAM',
-        program_name: 'ZDEMO',
+        object_name: 'ZDEMO',
       }),
       'refused',
     );
@@ -214,7 +211,6 @@ describe('a compact call that names no value, under a profile', () => {
 
   it('is not served where the profile holds none', async () => {
     const profile = ['HandlerSearch.search_object'];
-    assert.equal(await sent({ profile }, 'HandlerGet', RESULT), 'no tool');
     assert.equal(await sent({ profile }, 'HandlerActivate', LIST), 'no tool');
   });
 
@@ -327,7 +323,7 @@ describe('a compact call that names no value, under a profile', () => {
   });
 
   it('the restrictions stay the bound: a denied code, and an allow list, which opens what it names', async () => {
-    const profile = ['HandlerGet.CLASS', 'HandlerActivate.CLASS'];
+    const profile = ['HandlerRead.CLASS', 'HandlerActivate.CLASS'];
     assert.equal(
       await sent(
         { profile, deny: ['HandlerActivate.CLAS/OC'] },
@@ -337,7 +333,6 @@ describe('a compact call that names no value, under a profile', () => {
       'refused',
     );
     for (const lists of [{ allow: profile }, { allow: profile, profile }]) {
-      assert.equal(await sent(lists, 'HandlerGet', RESULT), 'refused');
       assert.equal(
         await sent(lists, 'HandlerActivate', listed('CLAS/OC')),
         'refused',
@@ -377,36 +372,16 @@ describe('a profile that holds less than the restrictions allow', () => {
     );
     assert.equal(connection.requests.length, 0);
   });
-
-  it('keeps the parts that name no object closed where it holds a code alone', async () => {
-    const entry = entryOf(
-      accessOf({
-        deny: ['HandlerGet.TABLE'],
-        profile: ['HandlerGet.DDLS/DF'],
-      }).forModel(compactGroups()),
-      'HandlerGet',
-    );
-    const connection = recordingConnection();
-    declareSystemKind(connection, 'onprem');
-    await assert.rejects(() =>
-      entry.call(
-        { connection, logger: silentLogger },
-        { part: 'activation_results', run_id: 'RUN0001' },
-      ),
-    );
-    assert.equal(connection.requests.length, 0);
-  });
 });
 
-describe('the parts a narrowed HandlerGet lists', () => {
-  const ADDRESSED = ['object_structure', 'node_structure'];
-  const RUNS = ['virtual_folders', 'activation_status', 'activation_results'];
+describe('the parts a narrowed HandlerRead lists', () => {
+  const ADDRESSED = ['object_structure'];
   const OBJECTS = ['source', 'metadata', 'size'];
 
   function partOf(lists: Lists) {
     const entry = entryOf(
       accessOf(lists).forModel(compactGroups()),
-      'HandlerGet',
+      'HandlerRead',
     );
     return z
       .object({
@@ -424,30 +399,27 @@ describe('the parts a narrowed HandlerGet lists', () => {
       ).properties.part;
   }
 
-  it('are the ones it can serve, in its words too', () => {
+  it('are the ones it can serve, and its words name none', () => {
     for (const [lists, served, closed] of [
-      [{ profile: ['HandlerGet.CLASS'] }, [...OBJECTS, ...RUNS], ADDRESSED],
+      [{ profile: ['HandlerRead.CLASS'] }, OBJECTS, ADDRESSED],
       [
-        { profile: ['HandlerGet.CLASS', 'HandlerGet.CLAS/OC'] },
-        [...OBJECTS, ...RUNS, ...ADDRESSED],
+        { profile: ['HandlerRead.CLASS', 'HandlerRead.CLAS/OC'] },
+        [...OBJECTS, ...ADDRESSED],
         [],
       ],
-      [{ deny: ['HandlerGet.TABLE'] }, [...OBJECTS, ...RUNS, ...ADDRESSED], []],
+      [{ deny: ['HandlerRead.TABLE'] }, [...OBJECTS, ...ADDRESSED], []],
       [
-        { deny: COMPACT_READ.onprem.map((value) => `HandlerGet.${value}`) },
-        [...RUNS, ...ADDRESSED],
+        { deny: COMPACT_READ.onprem.map((value) => `HandlerRead.${value}`) },
+        ADDRESSED,
         OBJECTS,
       ],
     ] as const) {
       const part = partOf(lists);
       for (const each of served) assert.ok(part.enum.includes(each), each);
       for (const each of closed) assert.ok(!part.enum.includes(each), each);
+      // The words name no part: the list is the enum's alone.
       for (const each of ADDRESSED) {
-        assert.equal(
-          part.description.includes(each),
-          part.enum.includes(each),
-          each,
-        );
+        assert.equal(part.description.includes(each), false, each);
       }
     }
   });
@@ -460,13 +432,13 @@ describe('Compact enhancement host access', () => {
     '</enh:enhancementImplementations></enh:enhancements>';
 
   for (const host of [
-    { object_type: 'PROGRAM', program_name: 'sAplZGroup' },
+    { object_type: 'PROGRAM', object_name: 'sAplZGroup' },
     { objects: [{ object_type: 'PROGRAM', object_name: 'SAPLZGROUP' }] },
   ]) {
     it(`refuses a function group alias with a program-only grant (${'objects' in host ? 'list' : 'single'})`, async () => {
       const entry = entryOf(
-        accessOf({ allow: ['HandlerGet.PROGRAM'] }).forModel(compactGroups()),
-        'HandlerGet',
+        accessOf({ allow: ['HandlerRead.PROGRAM'] }).forModel(compactGroups()),
+        'HandlerRead',
       );
       const connection = recordingConnection([{ data: groupDocument }]);
       declareSystemKind(connection, 'onprem');
@@ -484,8 +456,8 @@ describe('Compact enhancement host access', () => {
 
   it('refuses unlisted enhancement options on a domain read', async () => {
     const entry = entryOf(
-      accessOf({ allow: ['HandlerGet.DOMAIN'] }).forModel(compactGroups()),
-      'HandlerGet',
+      accessOf({ allow: ['HandlerRead.DOMAIN'] }).forModel(compactGroups()),
+      'HandlerRead',
     );
     const connection = recordingConnection();
     declareSystemKind(connection, 'onprem');
@@ -494,9 +466,9 @@ describe('Compact enhancement host access', () => {
         () =>
           entry.call(
             { connection, logger: silentLogger },
-            { object_type: 'DOMAIN', domain_name: 'ZDOMAIN', ...option },
+            { object_type: 'DOMAIN', object_name: 'ZDOMAIN', ...option },
           ),
-        /part enhancements/,
+        /does not apply to part metadata of a DOMAIN/,
       );
     }
     assert.equal(connection.requests.length, 0);
@@ -504,10 +476,10 @@ describe('Compact enhancement host access', () => {
 
   it('reads a group explicitly with its own grant', async () => {
     const entry = entryOf(
-      accessOf({ allow: ['HandlerGet.FUNCTION_GROUP'] }).forModel(
+      accessOf({ allow: ['HandlerRead.FUNCTION_GROUP'] }).forModel(
         compactGroups(),
       ),
-      'HandlerGet',
+      'HandlerRead',
     );
     const connection = recordingConnection([{ data: groupDocument }]);
     declareSystemKind(connection, 'onprem');
@@ -517,7 +489,7 @@ describe('Compact enhancement host access', () => {
         part: 'enhancements',
         detail: 'full',
         object_type: 'FUNCTION_GROUP',
-        function_group_name: 'ZGROUP',
+        object_name: 'ZGROUP',
       },
     );
     assert.equal(result.isError, false);
@@ -711,17 +683,20 @@ describe('toolAccess', () => {
           .error?.issues.some((issue) => issue.path[0] === 'object_type') ??
         false
       );
-    const access = accessOf({ scriptOnly: ['HandlerGet.CLASS'] });
-    const model = entryOf(access.forModel(groups), 'HandlerGet');
-    const script = entryOf(access.forScripts(groups), 'HandlerGet');
+    const access = accessOf({ scriptOnly: ['HandlerRead.CLASS'] });
+    const model = entryOf(access.forModel(groups), 'HandlerRead');
+    const script = entryOf(access.forScripts(groups), 'HandlerRead');
     assert.equal(parses(model, 'CLASS'), false);
     assert.equal(parses(model, 'INTERFACE'), true);
     assert.equal(parses(script, 'CLASS'), true);
-    const denyAll = accessOf({ scriptOnly: ['HandlerGet.CLASS'], deny: ['*'] });
-    const narrowed = entryOf(denyAll.forScripts(groups), 'HandlerGet');
+    const denyAll = accessOf({
+      scriptOnly: ['HandlerRead.CLASS'],
+      deny: ['*'],
+    });
+    const narrowed = entryOf(denyAll.forScripts(groups), 'HandlerRead');
     assert.equal(parses(narrowed, 'CLASS'), true);
     assert.equal(parses(narrowed, 'INTERFACE'), false);
-    assert.equal(entryIn(denyAll.forModel(groups), 'HandlerGet'), undefined);
+    assert.equal(entryIn(denyAll.forModel(groups), 'HandlerRead'), undefined);
   });
 
   it('HandlerLock unlock script-only', () => {
@@ -750,25 +725,20 @@ describe('toolAccess', () => {
   });
 
   describe('derived routes per view', () => {
-    it('script-only HandlerGet: HandlerGetPartial out of the model, in the scripts', () => {
+    it('script-only HandlerRead: out of the model, in the scripts, its partial reads too', () => {
       const groups = compactGroups();
-      const access = accessOf({ scriptOnly: ['HandlerGet'] });
-      assert.equal(
-        entryIn(access.forModel(groups), 'HandlerGetPartial'),
-        undefined,
-      );
-      assert.ok(entryIn(access.forScripts(groups), 'HandlerGetPartial'));
+      const access = accessOf({ scriptOnly: ['HandlerRead'] });
+      assert.equal(entryIn(access.forModel(groups), 'HandlerRead'), undefined);
+      assert.ok(entryIn(access.forScripts(groups), 'HandlerRead'));
     });
 
-    it('deny HandlerGet plus script-only HandlerGet: scripts get HandlerGet, not HandlerGetPartial', () => {
+    it('deny HandlerRead plus script-only HandlerRead: scripts get HandlerRead', () => {
       const groups = compactGroups();
       const access = accessOf({
-        deny: ['HandlerGet'],
-        scriptOnly: ['HandlerGet'],
+        deny: ['HandlerRead'],
+        scriptOnly: ['HandlerRead'],
       });
-      const scripts = access.forScripts(groups);
-      assert.ok(entryIn(scripts, 'HandlerGet'));
-      assert.equal(entryIn(scripts, 'HandlerGetPartial'), undefined);
+      assert.ok(entryIn(access.forScripts(groups), 'HandlerRead'));
     });
 
     it("script-only UpdateClass closes UpdateSourcePart's class rows for the model only", async () => {
@@ -843,16 +813,16 @@ describe('toolAccess', () => {
   });
 
   it('may answers by value', () => {
-    const access = accessOf({ scriptOnly: ['HandlerGet.CLASS'] });
-    assert.equal(access.may('script', 'HandlerGet', 'CLASS'), true);
-    assert.equal(access.may('model', 'HandlerGet', 'CLASS'), false);
-    assert.equal(access.may('model', 'HandlerGet', 'INTERFACE'), true);
-    assert.equal(access.may('model', 'HandlerGet'), true);
+    const access = accessOf({ scriptOnly: ['HandlerRead.CLASS'] });
+    assert.equal(access.may('script', 'HandlerRead', 'CLASS'), true);
+    assert.equal(access.may('model', 'HandlerRead', 'CLASS'), false);
+    assert.equal(access.may('model', 'HandlerRead', 'INTERFACE'), true);
+    assert.equal(access.may('model', 'HandlerRead'), true);
   });
 
   it('the table per value: allow and default name a value as a tool', () => {
-    const X = 'HandlerGet.CLASS';
-    const other = 'HandlerGet.INTERFACE';
+    const X = 'HandlerRead.CLASS';
+    const other = 'HandlerRead.INTERFACE';
     const ROWS: readonly [number, Lists, boolean, boolean][] = [
       [1, {}, true, true],
       [2, { scriptOnly: [X] }, false, true],
@@ -870,9 +840,9 @@ describe('toolAccess', () => {
       [14, { defaultAction: 'deny' }, false, false],
       [15, { defaultAction: 'deny', scriptOnly: [X] }, false, true],
     ];
-    /** Whether the view's HandlerGet takes object_type CLASS. */
+    /** Whether the view's HandlerRead takes object_type CLASS. */
     const takesClass = (groups: readonly IHandlerGroup[]) => {
-      const entry = entryIn(groups, 'HandlerGet');
+      const entry = entryIn(groups, 'HandlerRead');
       return (
         entry !== undefined &&
         !(
@@ -890,8 +860,8 @@ describe('toolAccess', () => {
       const check = (what: string, seen: boolean, expected: boolean) => {
         if (seen !== expected) wrong.push(`row ${row}: ${what}`);
       };
-      check('may model', access.may('model', 'HandlerGet', 'CLASS'), model);
-      check('may script', access.may('script', 'HandlerGet', 'CLASS'), script);
+      check('may model', access.may('model', 'HandlerRead', 'CLASS'), model);
+      check('may script', access.may('script', 'HandlerRead', 'CLASS'), script);
       check('forModel', takesClass(access.forModel(groups)), model);
       check('forScripts', takesClass(access.forScripts(groups)), script);
     }
@@ -925,11 +895,11 @@ describe('toolAccess', () => {
         { deny: ['HandlerLock.unlock'] },
         { deny: ['HandlerLock.lock'] },
         { deny: ['HandlerUnlock'] },
-        { deny: ['HandlerGet.CLASS', 'HandlerActivate.CLAS/OC'] },
-        { deny: ['*'], scriptOnly: ['HandlerGet.CLASS'] },
+        { deny: ['HandlerRead.CLASS', 'HandlerActivate.CLAS/OC'] },
+        { deny: ['*'], scriptOnly: ['HandlerRead.CLASS'] },
         { deny: ['HandlerLock'], scriptOnly: ['HandlerLock.unlock'] },
         { allow: ['HandlerLock.lock'] },
-        { scriptOnly: ['HandlerGet'] },
+        { scriptOnly: ['HandlerRead'] },
         { deny: Object.values(ROW_WRITERS).flat() },
         { deny: ['UpdateClass'] },
       ];

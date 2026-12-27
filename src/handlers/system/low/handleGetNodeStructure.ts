@@ -64,7 +64,7 @@ import { succeeded } from '../../../lib/strategies/stepResponse';
  * a property of the blank body in general.
  *
  * **Compact reads it once.** Compact is one ADT request per tool call (the
- * owner's rule), so compact `HandlerGet` part `node_structure` calls
+ * owner's rule), so compact's node structure read calls
  * `handleGetNodeStructureOnce`: a package's blank body is the empty listing
  * with `blank` stating both readings, and the package's metadata is the
  * consumer's next call when it needs to know which one holds.

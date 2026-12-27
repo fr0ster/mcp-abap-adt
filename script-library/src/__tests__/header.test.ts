@@ -145,7 +145,7 @@ describe('parseHeader', () => {
     }
     assert.deepEqual(
       parseHeader(
-        FULL.replace('@calls [GetSqlQuery]', '@calls [HandlerGet PACKAGE]'),
+        FULL.replace('@calls [GetSqlQuery]', '@calls [HandlerRead PACKAGE]'),
       ),
       { problems: ['@calls takes a tool and at most an action and a type'] },
     );

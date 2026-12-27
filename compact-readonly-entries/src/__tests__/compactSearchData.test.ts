@@ -147,7 +147,7 @@ describe('HandlerGetData', () => {
   });
 });
 
-describe('HandlerGet PACKAGE part contents', () => {
+describe('HandlerRead PACKAGE part contents', () => {
   const rows = Array.from(
     { length: 150 },
     (_, i) =>
@@ -193,7 +193,7 @@ describe('HandlerGet PACKAGE part contents', () => {
       assert.deepEqual(actual.structuredContent, {
         answer: { ...answer, operation: 'PACKAGE.contents' },
       });
-      // HandlerGet serves routes with no structured form, so it declares no
+      // HandlerRead serves routes with no structured form, so it declares no
       // output schema; the direct read's schema holds the answer.
       assert.equal(compact.toolDefinition.outputSchema, undefined);
       assert.ok(full.toolDefinition.outputSchema);

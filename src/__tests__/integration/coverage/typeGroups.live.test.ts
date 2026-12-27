@@ -77,7 +77,7 @@ function contentUris(answer: LiveAnswer): string[] {
 }
 
 liveSuite(['onprem', 'cloud'], 'A delivered type group, read', () => {
-  it('GetTypeGroup and HandlerGet read its source and its metadata', async () => {
+  it('GetTypeGroup and HandlerRead read its source and its metadata', async () => {
     const name = deliveredName();
     if (name === undefined) {
       skipRunningTest(NOT_SET);
@@ -103,25 +103,25 @@ liveSuite(['onprem', 'cloud'], 'A delivered type group, read', () => {
       ),
       metadata.text,
     );
-    const compactSource = await liveCall('HandlerGet', {
+    const compactSource = await liveCall('HandlerRead', {
       object_type: 'TYPE_GROUP',
       part: 'source',
-      type_group_name: name,
+      object_name: name,
     });
     assert.equal(
       member(
-        payloadOf(succeeded('HandlerGet source', compactSource)),
+        payloadOf(succeeded('HandlerRead source', compactSource)),
         'type_group_name',
       ),
       name.toUpperCase(),
     );
-    const compactMetadata = await liveCall('HandlerGet', {
+    const compactMetadata = await liveCall('HandlerRead', {
       object_type: 'TYPE_GROUP',
       part: 'metadata',
-      type_group_name: name,
+      object_name: name,
     });
     assert.ok(
-      succeeded('HandlerGet metadata', compactMetadata).text.includes(
+      succeeded('HandlerRead metadata', compactMetadata).text.includes(
         'abapTypeGroup',
       ),
     );
@@ -351,11 +351,11 @@ liveSuite(['onprem'], 'A type group of the run, written', () => {
     });
     succeeded('HandlerDelete TYPE_GROUP', deleted);
     await expectAbsent({
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       args: {
         object_type: 'TYPE_GROUP',
         part: 'source',
-        type_group_name: COMPACT,
+        object_name: COMPACT,
       },
     });
     unlockSending(String(deleteHandle));

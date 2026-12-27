@@ -91,7 +91,7 @@ export const PARTIAL_READS = {
 export type PartialRead = keyof typeof PARTIAL_READS;
 
 /** The unit a read names, in the words of `name`. */
-const UNIT_OF = {
+export const UNIT_OF = {
   CLASS_DEFINITION: 'method',
   METHOD_DEFINITION: 'method',
   METHOD_BODY: 'method',
@@ -114,7 +114,7 @@ export const PARTIAL_LISTS = {
 export type PartialList = keyof typeof PARTIAL_LISTS;
 
 /** The reads that take no range: a declaration is read whole. */
-const WHOLE_READS: readonly PartialRead[] = [
+export const WHOLE_READS: readonly PartialRead[] = [
   'METHOD_DEFINITION',
   'FUNCTION_MODULE_SIGNATURE',
 ];
@@ -177,7 +177,7 @@ export function partialOutlineViewOf(
 }
 
 /** What a read is of, in words: its types, a function group's module named. */
-function readOf(read: PartialRead, kept: readonly string[]): string {
+export function readOf(read: PartialRead, kept: readonly string[]): string {
   const types = PARTIAL_READS[read].types.filter((type) => kept.includes(type));
   const T = FIELD_TEXTS.HandlerGetPartial;
   return types

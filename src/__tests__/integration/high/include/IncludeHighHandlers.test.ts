@@ -19,7 +19,7 @@
  *   -> UpdateIncludeMetadata (description changed) -> metadata reads back changed
  *   -> ActivateIncludeLow -> ActivateObjects PROG/I
  *   -> compact HandlerLock, HandlerUpdate (source, then part 'metadata'),
- *      HandlerUnlock, HandlerGet both parts, HandlerValidate (a free name),
+ *      HandlerUnlock, HandlerRead both parts, HandlerValidate (a free name),
  *      HandlerDeletionCheck, HandlerActivate
  *   -> DeleteInclude -> CreateInclude of the same name right after (SAP's
  *      answer recorded as sent; when it creates, deleted again, absence read)
@@ -382,7 +382,7 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
         }),
       );
       const compactRead = await must(
-        `HandlerGet INCLUDE ${INCLUDE} metadata`,
+        `HandlerRead INCLUDE ${INCLUDE} metadata`,
         () =>
           handleHandlerGet(context, {
             object_type: 'INCLUDE',
@@ -393,7 +393,7 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
       );
       const compactDocument = field(parsed(compactRead.text), 'metadata');
       if (typeof compactDocument !== 'string') {
-        throw new Error('HandlerGet metadata answered no document');
+        throw new Error('HandlerRead metadata answered no document');
       }
       const compactDescription = `${description} (compact ${RUN})`;
       await must(`HandlerUpdate INCLUDE ${INCLUDE} metadata`, () =>
@@ -408,7 +408,7 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
       await run.unlock(handle, `HandlerUnlock INCLUDE ${INCLUDE}`);
 
       const inactiveSource = await must(
-        `HandlerGet INCLUDE ${INCLUDE} source (inactive)`,
+        `HandlerRead INCLUDE ${INCLUDE} source (inactive)`,
         () =>
           handleHandlerGet(context, {
             object_type: 'INCLUDE',
@@ -423,7 +423,7 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
         normalisedSource(compactSource),
       );
       const compactMetadata = await must(
-        `HandlerGet INCLUDE ${INCLUDE} metadata (after)`,
+        `HandlerRead INCLUDE ${INCLUDE} metadata (after)`,
         () =>
           handleHandlerGet(context, {
             object_type: 'INCLUDE',
@@ -569,7 +569,7 @@ function objectTypesOf(
  * **Where it runs: ABAP cloud only** (`include_cloud_read`,
  * `available_in: ["cloud"]`). On cloud the include is read-only: the server
  * lists no include write, `HandlerCreate` offers no `INCLUDE`, and the reads
- * (`GetInclude` both parts, `HandlerGet INCLUDE`, `HandlerDeletionCheck
+ * (`GetInclude` both parts, `HandlerRead INCLUDE`, `HandlerDeletionCheck
  * INCLUDE`) run on the delivered include the configuration names
  * (`include_name`). An empty `include_name` skips the reads and says so;
  * it states what ABAP Cloud lists, so it runs on cloud only (stated in
@@ -669,12 +669,12 @@ systemsDescribe(['cloud'], CLOUD_SUITE, () => {
       assert.ok(!enumOf('HandlerCreate').includes('INCLUDE'));
       assert.ok(!enumOf('HandlerUpdate').includes('INCLUDE'));
       assert.ok(!enumOf('HandlerDelete').includes('INCLUDE'));
-      assert.ok(enumOf('HandlerGet').includes('INCLUDE'));
+      assert.ok(enumOf('HandlerRead').includes('INCLUDE'));
       assert.ok(enumOf('HandlerDeletionCheck').includes('INCLUDE'));
     });
   });
 
-  it('reads a delivered include: GetInclude both parts, HandlerGet, HandlerDeletionCheck', async () => {
+  it('reads a delivered include: GetInclude both parts, HandlerRead, HandlerDeletionCheck', async () => {
     await tester.run(async (ctx: LambdaTesterContext) => {
       const context = handlerContext;
       if (context === undefined) throw new Error('No handler context');
@@ -705,13 +705,13 @@ systemsDescribe(['cloud'], CLOUD_SUITE, () => {
         }),
       );
       assert.equal(typeof field(parsed(metadata.text), 'metadata'), 'string');
-      await must(`HandlerGet INCLUDE ${includeName}`, () =>
+      await must(`HandlerRead INCLUDE ${includeName}`, () =>
         handleHandlerGet(context, {
           object_type: 'INCLUDE',
           include_name: includeName,
         }),
       );
-      await must(`HandlerGet INCLUDE ${includeName} metadata`, () =>
+      await must(`HandlerRead INCLUDE ${includeName} metadata`, () =>
         handleHandlerGet(context, {
           object_type: 'INCLUDE',
           include_name: includeName,

@@ -19,11 +19,11 @@
  *
  * What it does, each phase one batch (`HandlerBatch` begin, the calls, end,
  * then the answers by number):
- * 1. reads — `HandlerGet` part metadata of each of the N objects: each
+ * 1. reads — `HandlerRead` part metadata of each of the N objects: each
  *    answers `404`, so every name is free (nothing is created otherwise);
  * 2. create — compact `HandlerCreate` × N into the configured package and
  *    transport request;
- * 3. reads — `HandlerGet` part metadata of the domain: the document its write
+ * 3. reads — `HandlerRead` part metadata of the domain: the document its write
  *    sends whole;
  * 4. lock — `HandlerLock` × N, the lock handles read from the answers;
  * 5. write — `HandlerUpdate` × N under those handles: the class's and the
@@ -31,7 +31,7 @@
  * 6. unlock — `HandlerUnlock` × N;
  * 7. activate — `HandlerActivate` × N, one object each, each answering
  *    `activated: true`;
- * 8. reads — `HandlerGet` × N: the sources and the document as written.
+ * 8. reads — `HandlerRead` × N: the sources and the document as written.
  *
  * Every recorded call answers nothing; `end` answers how many calls were
  * recorded, how many requests were sent and how many parts came — as many
@@ -356,7 +356,7 @@ type TestObject = {
 const nameArg = (object: TestObject) => ({ [object.field]: object.name });
 
 const metadataRead = (object: TestObject): Call => ({
-  tool: 'HandlerGet',
+  tool: 'HandlerRead',
   args: { object_type: object.type, ...nameArg(object), part: 'metadata' },
 });
 
@@ -545,7 +545,7 @@ async function runOn(kind: Kind, testCase: any): Promise<void> {
       object.type === 'DOMAIN'
         ? metadataRead(object)
         : {
-            tool: 'HandlerGet',
+            tool: 'HandlerRead',
             args: {
               object_type: object.type,
               ...nameArg(object),

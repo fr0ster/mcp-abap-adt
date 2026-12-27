@@ -5,8 +5,8 @@
  * A key is the tool, then one `#value` per enum dimension the tool declares,
  * in the fixed order `object_type`, `part`, `operation`, `action`
  * (`HandlerLock#CLASS`, `GetClass#source`, `HandlerDebug#step_into`,
- * `HandlerGet#CLASS#source`). A dimension left out before a later one reads
- * `-` (`HandlerGet#-#object_structure`, a part `handleHandlerGet` routes
+ * `HandlerRead#CLASS#source`). A dimension left out before a later one reads
+ * `-` (`HandlerRead#-#object_structure`, a part `HandlerRead` routes
  * before any type); one left out at the end is dropped (`HandlerUpdate#CLASS`,
  * no `part`).
  *
@@ -18,15 +18,11 @@
  */
 
 import {
-  hasSourcePart,
-  partsFor,
-} from '../../../../compact-readonly-entries/src/handlers/compactPartRoutes';
-import {
   PART_TYPES,
   UPDATE_PARTS,
 } from '../../../handlers/common/low/handleUpdateUnderLock';
-import { COMPACT_READ } from '../../../lib/adtProjections';
 import { EMPTIED_INCLUDE_TYPES } from '../../../lib/compact/compactSchemas';
+import { readPartsOn } from '../../../lib/compact/readGroup';
 import type { ToolArgs } from '../../../lib/handlers/interfaces';
 import { listedJson } from '../../helpers/listedJson';
 import { registryListing } from '../../helpers/registryListing';
@@ -131,9 +127,7 @@ export function keyOf(tool: string, args: ToolArgs): CoverageKey {
       ? declaredDimensions(tool).filter((dimension) => dimension !== 'action')
       : tool === 'FindTool'
         ? []
-        : tool === 'HandlerSearch' ||
-            tool === 'HandlerVersionHistory' ||
-            tool === 'HandlerDebug'
+        : tool === 'HandlerSearch' || tool === 'HandlerDebug'
           ? (['action'] as const)
           : declaredDimensions(tool);
   return keyFrom(tool, dimensions, (dimension) => {
@@ -152,16 +146,10 @@ function handlerTestKey(args: ToolArgs): CoverageKey {
   return `HandlerTest#${action}`;
 }
 
-/** The parts `handleHandlerGet` routes before any `object_type` is read. */
-export const TYPELESS_PARTS = [
-  'object_structure',
-  'node_structure',
-  'virtual_folders',
-  'activation_status',
-  'activation_results',
-] as const;
+/** The parts `HandlerRead` routes before any `object_type` is read. */
+export const TYPELESS_PARTS = ['object_structure'] as const;
 
-/** Whether `part` is one `handleHandlerGet` routes before any type. */
+/** Whether `part` is one `HandlerRead` routes before any type. */
 export const isTypelessPart = (part: string): boolean =>
   TYPELESS_PARTS.some((typeless) => typeless === part);
 
@@ -173,8 +161,8 @@ export const UPDATE_PART_NAMES = [
   ...new Set(PART_TYPES.flatMap((type) => UPDATE_PARTS[type])),
 ];
 
-/** `HandlerGet`'s keys on `variant`: its route tables, never the product of its two enums. */
-function handlerGetKeys(
+/** `HandlerRead`'s keys on `variant`: the parts each type answers, never the product of its two enums. */
+function handlerReadKeys(
   variant: SystemKind,
   enums: ReadonlyMap<Dimension, readonly string[]>,
 ): CoverageKey[] {
@@ -182,14 +170,12 @@ function handlerGetKeys(
   const parts = new Set(enums.get('part') ?? []);
   const keys: CoverageKey[] = [];
   for (const type of types) {
-    const routed = COMPACT_READ[variant].find((each) => each === type);
-    if (routed === undefined) continue;
-    for (const part of partsFor(routed, hasSourcePart(routed), variant)) {
-      if (parts.has(part)) keys.push(`HandlerGet#${type}#${part}`);
+    for (const part of readPartsOn(variant, type)) {
+      if (parts.has(part)) keys.push(`HandlerRead#${type}#${part}`);
     }
   }
   for (const part of TYPELESS_PARTS) {
-    if (parts.has(part)) keys.push(`HandlerGet#-#${part}`);
+    if (parts.has(part)) keys.push(`HandlerRead#-#${part}`);
   }
   return keys;
 }
@@ -230,14 +216,10 @@ const TABLES: Readonly<
     ) => CoverageKey[]
   >
 > = {
-  HandlerGet: handlerGetKeys,
-  // These tools route by action; the version kind is part of the address.
+  HandlerRead: handlerReadKeys,
+  // HandlerSearch routes by action.
   HandlerSearch: (_variant, enums) =>
     (enums.get('action') ?? []).map((action) => `HandlerSearch#${action}`),
-  HandlerVersionHistory: (_variant, enums) =>
-    (enums.get('action') ?? []).map(
-      (action) => `HandlerVersionHistory#${action}`,
-    ),
   // HandlerDebug routes by action; object_type names a breakpoint's line
   // holder or a step's target, part of the address, not of the key.
   HandlerDebug: (_variant, enums) =>
@@ -406,7 +388,7 @@ const READERS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The tool that reads back what a delete key deleted: `HandlerGet` for
+ * The tool that reads back what a delete key deleted: `HandlerRead` for
  * `HandlerDelete` (on the same `object_type`), else `Get<Type>` for
  * `Delete<Type>` (`READERS` naming the exceptions); `undefined` for a key
  * that is no delete.
@@ -414,7 +396,7 @@ const READERS: Readonly<Record<string, string>> = {
 export function readerOf(key: CoverageKey): string | undefined {
   const [tool = ''] = key.split('#');
   if (deleteCheckOf(key) === undefined) return undefined;
-  if (tool === 'HandlerDelete') return 'HandlerGet';
+  if (tool === 'HandlerDelete') return 'HandlerRead';
   return READERS[tool] ?? `Get${tool.slice('Delete'.length)}`;
 }
 

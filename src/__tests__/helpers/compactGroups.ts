@@ -53,7 +53,7 @@ import {
 
 /** The 14 compact tools, in the order of the spec's D1. */
 export const COMPACT_GROUPS = [
-  'HandlerGet',
+  'HandlerRead',
   'HandlerObject',
   'HandlerSearch',
   'HandlerGetData',
@@ -191,6 +191,7 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
  */
 export const LISTING_ENFORCED: ReadonlySet<CompactGroup> = new Set([
   'HandlerGetData',
+  'HandlerRead',
 ]);
 
 /** The task each group's move is (the plan's order, §4 of the revision): the work a report finding goes to. */
@@ -199,7 +200,7 @@ export const GROUP_TASK: Readonly<Record<CompactGroup, string>> = {
   HandlerDebug: 'T14',
   HandlerGetData: 'T18',
   HandlerFeed: 'T18',
-  HandlerGet: 'T16',
+  HandlerRead: 'T16',
   HandlerObject: 'T21',
   HandlerProfile: 'T20',
   HandlerTest: 'T19',
@@ -243,10 +244,11 @@ export const REGROUPED_INTO: Readonly<
     object_list: 'HandlerSearch',
     structures: 'HandlerSearch',
     type_info: 'HandlerSearch',
-    transaction: 'HandlerGet',
+    transaction: 'HandlerRead',
   },
-  HandlerGetPartial: 'HandlerGet',
-  HandlerVersionHistory: 'HandlerGet',
+  HandlerGet: 'HandlerRead',
+  HandlerGetPartial: 'HandlerRead',
+  HandlerVersionHistory: 'HandlerRead',
   HandlerCreate: 'HandlerObject',
   HandlerUpdate: 'HandlerObject',
   HandlerUpdatePartial: 'HandlerObject',

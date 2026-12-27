@@ -56,4 +56,9 @@ export const COMPACT_CRUD_MATRIX: Record<
   APPLICATION_LOG: ['get'],
   // Program variants (VARID/VARIT/VARI): headers and values, as GetProgramVariant reads them.
   PROGRAM_VARIANT: ['get'],
+  // A transaction code's properties (HandlerRead), and two kinds whose only
+  // reads are their history parts (no route of their own).
+  TRANSACTION: ['get'],
+  TRANSFORMATION: [],
+  ACCESS_CONTROL: [],
 };

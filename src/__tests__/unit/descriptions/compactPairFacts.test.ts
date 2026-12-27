@@ -33,7 +33,7 @@ function typeWordsOf(
   tool:
     | 'HandlerDelete'
     | 'HandlerDeletionCheck'
-    | 'HandlerGet'
+    | 'HandlerRead'
     | 'HandlerUpdate',
   members: readonly string[],
 ): string {
@@ -78,13 +78,13 @@ describe('the compact pairs say what each route does', () => {
     }
   });
 
-  it('HandlerGet reads whether an object holds an unactivated change, and whose — and only while the draft part is served', () => {
+  it('HandlerRead reads whether an object holds an unactivated change, and whose — and only while the draft part is served', () => {
     for (const variant of ['onprem', 'cloud'] as const) {
       const text = compactGetDescription(variant);
       assert.ok(text.includes(DRAFT_PAIR), text);
       assert.equal(text.includes("object's unactivated change"), false, text);
     }
-    const get = NARROWINGS.get('HandlerGet');
+    const get = NARROWINGS.get('HandlerRead');
     assert.ok(get !== undefined);
     const packageOnly = get.definition('onprem', ['PACKAGE'], undefined);
     const part = listedJson(packageOnly.inputSchema).properties?.part;
@@ -121,8 +121,8 @@ describe('the compact pairs say what each route does', () => {
     );
   });
 
-  it('HandlerGet reads the binding definition of a service binding, not its source code: its object_type words say so', () => {
-    const text = typeWordsOf('HandlerGet', ['SERVICE_BINDING']);
+  it('HandlerRead reads the binding definition of a service binding, not its source code: its object_type words say so', () => {
+    const text = typeWordsOf('HandlerRead', ['SERVICE_BINDING']);
     assert.ok(
       text.includes(
         'SERVICE_BINDING reads the binding definition, metadata and URLs, not source code.',
@@ -204,7 +204,7 @@ describe('the outline words name the structure each read gives', () => {
   ] as const;
 
   for (const [type, words] of outlines) {
-    it(`HandlerGetPartial ${type}: ${words}`, () => {
+    it(`HandlerRead ${type}: ${words}`, () => {
       // The object_type words of the type, where the type is offered.
       const text = objectTypeWordsOf(handlerGetPartialDefinitionFor([type]));
       assert.ok(text.includes(words), text);
@@ -212,23 +212,19 @@ describe('the outline words name the structure each read gives', () => {
     });
   }
 
-  it('HandlerGet names object_structure as the repository tree of an object', () => {
-    const get = NARROWINGS.get('HandlerGet');
+  it('HandlerRead names object_structure as the repository tree of an object', () => {
+    const get = NARROWINGS.get('HandlerRead');
     assert.ok(get !== undefined);
-    const text = JSON.stringify(
-      listedJson(get.definition('onprem', ['CLASS'], undefined).inputSchema),
-    );
+    const { description } = get.definition('onprem', ['CLASS'], undefined);
     assert.ok(
-      text.includes(
-        'object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*)',
-      ),
-      text,
+      description.includes("reads a repository object's tree"),
+      description,
     );
   });
 });
 
 describe('"structure of" is the structure of another thing, not a DDIC structure', () => {
-  it('HandlerGetPartial reads "the structure of a source object": no TABL', () => {
+  it('HandlerRead reads "the structure of a source object": no TABL', () => {
     const text = handlerGetPartialDefinitionFor(['CLASS']).description;
     assert.ok(text.includes('Reads the structure of a source object'), text);
     assert.equal(text.includes('(TABL)'), false, text);

@@ -5,7 +5,7 @@
  * `HandlerUpdate` and `HandlerDelete` refuse it for every type, by the table
  * their schema is projected from (`ownArgumentsRule`). A message-class member
  * (`MESSAGE_CLASS`, `MESSAGE_CLASS_MESSAGE`) takes exactly what its core tool
- * takes, read off that tool's own schema; on `HandlerGet` an argument only
+ * takes, read off that tool's own schema; on `HandlerRead` an argument only
  * these members take is refused for any other type.
  * One that asks for nothing — an explicit `false`, the `detail` or the
  * `version` every read answers at anyway — is no misplaced argument: it is
@@ -15,7 +15,7 @@ import type * as z from 'zod';
 import type { ToolArgs, ToolArgValue } from '../handlers/interfaces';
 import { isMessageClassType } from './compactObjectTypes';
 
-/** The arguments `HandlerGet` declares for the message-class members alone. */
+/** The arguments `HandlerRead` declares for the message-class members alone. */
 const READ_ONLY_OF_MESSAGES: readonly string[] = [
   'message_class_name',
   'msgno',

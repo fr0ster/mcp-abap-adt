@@ -114,7 +114,7 @@ describe('the compact tools read their needs from the call', () => {
   });
 
   it('the compact reads and writes: a class or an interface its collection, another type nothing', () => {
-    for (const tool of ['HandlerGet', 'HandlerCreate', 'HandlerUpdate']) {
+    for (const tool of ['HandlerRead', 'HandlerCreate', 'HandlerUpdate']) {
       assert.deepEqual(needsOf(tool, { object_type: 'CLASS' }), ['oo/classes']);
       assert.deepEqual(needsOf(tool, { object_type: 'INTERFACE' }), [
         'oo/interfaces',

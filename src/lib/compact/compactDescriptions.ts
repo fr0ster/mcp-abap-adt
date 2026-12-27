@@ -96,59 +96,56 @@ type ReadMember = (typeof COMPACT_READ.onprem)[number];
 
 const READ_TOKENS: Tokens<ReadMember> = {
   PACKAGE:
-    'PACKAGE(package_name*; part contents: package_name* or package_names*)',
-  DOMAIN: 'DOMAIN(domain_name*)',
-  DATA_ELEMENT: 'DATA_ELEMENT(data_element_name*)',
-  TABLE: 'TABLE(table_name*)',
-  STRUCTURE: 'STRUCTURE(structure_name*)',
-  TABLE_TYPE: 'TABLE_TYPE(table_type_name*)',
-  DDL: 'DDL(ddl_name*)',
-  SERVICE_DEFINITION: 'SERVICE_DEFINITION(service_definition_name*)',
-  SERVICE_BINDING: 'SERVICE_BINDING(service_binding_name*)',
-  CLASS: 'CLASS(class_name*)',
-  LOCAL_TEST_CLASS: 'LOCAL_TEST_CLASS(class_name*)',
-  LOCAL_TYPES: 'LOCAL_TYPES(class_name*)',
-  LOCAL_DEFINITIONS: 'LOCAL_DEFINITIONS(class_name*)',
-  LOCAL_MACROS: 'LOCAL_MACROS(class_name*)',
-  PROGRAM: 'PROGRAM(program_name*)',
-  INCLUDE: 'INCLUDE(include_name*)',
-  TYPE_GROUP: 'TYPE_GROUP(type_group_name*)',
-  ADOBE_FORM: 'ADOBE_FORM(adobe_form_name*, part, version)',
-  INTERFACE: 'INTERFACE(interface_name*)',
-  FUNCTION_GROUP: 'FUNCTION_GROUP(function_group_name*)',
-  FUNCTION_MODULE:
-    'FUNCTION_MODULE(function_module_name* as GROUP|MODULE, with function_group_name*, or alone)',
-  BEHAVIOR_DEFINITION: 'BEHAVIOR_DEFINITION(behavior_definition_name*)',
-  BEHAVIOR_IMPLEMENTATION:
-    'BEHAVIOR_IMPLEMENTATION(behavior_implementation_name*)',
-  METADATA_EXTENSION: 'METADATA_EXTENSION(metadata_extension_name*)',
+    'PACKAGE(object_name*; part contents: object_name* or package_names*)',
+  DOMAIN: 'DOMAIN(object_name*)',
+  DATA_ELEMENT: 'DATA_ELEMENT(object_name*)',
+  TABLE: 'TABLE(object_name*)',
+  STRUCTURE: 'STRUCTURE(object_name*)',
+  TABLE_TYPE: 'TABLE_TYPE(object_name*)',
+  DDL: 'DDL(object_name*)',
+  SERVICE_DEFINITION: 'SERVICE_DEFINITION(object_name*)',
+  SERVICE_BINDING: 'SERVICE_BINDING(object_name*)',
+  CLASS: 'CLASS(object_name*, include)',
+  LOCAL_TEST_CLASS: 'CLASS(object_name*, include testclasses)',
+  LOCAL_TYPES: 'CLASS(object_name*, include implementations)',
+  LOCAL_DEFINITIONS: 'CLASS(object_name*, include definitions)',
+  LOCAL_MACROS: 'CLASS(object_name*, include macros)',
+  PROGRAM: 'PROGRAM(object_name*)',
+  INCLUDE: 'INCLUDE(object_name*)',
+  TYPE_GROUP: 'TYPE_GROUP(object_name*)',
+  ADOBE_FORM: 'ADOBE_FORM(object_name*, part, version)',
+  INTERFACE: 'INTERFACE(object_name*)',
+  FUNCTION_GROUP: 'FUNCTION_GROUP(object_name*)',
+  FUNCTION_MODULE: 'FUNCTION_MODULE(object_name*, parent_name)',
+  BEHAVIOR_DEFINITION: 'BEHAVIOR_DEFINITION(object_name*)',
+  BEHAVIOR_IMPLEMENTATION: 'BEHAVIOR_IMPLEMENTATION(object_name*)',
+  METADATA_EXTENSION: 'METADATA_EXTENSION(object_name*)',
   UNIT_TEST: 'UNIT_TEST(run_id*)',
   CDS_UNIT_TEST: 'CDS_UNIT_TEST(run_id*)',
-  TRANSPORT: 'TRANSPORT(transport_number*)',
-  TABLE_SETTINGS: 'TABLE_SETTINGS(table_name*)',
-  MESSAGE_CLASS: 'MESSAGE_CLASS(message_class_name*)',
-  MESSAGE_CLASS_MESSAGE: 'MESSAGE_CLASS_MESSAGE(message_class_name*, msgno*)',
-  PROGRAM_TEXT_ELEMENTS: 'PROGRAM_TEXT_ELEMENTS(program_name*)',
-  FUNCTION_GROUP_TEXT_ELEMENTS:
-    'FUNCTION_GROUP_TEXT_ELEMENTS(function_group_name*)',
-  CLASS_TEXT_ELEMENTS: 'CLASS_TEXT_ELEMENTS(class_name*)',
-  ENHANCEMENT_IMPLEMENTATION: 'ENHANCEMENT_IMPLEMENTATION(enhancement_name*)',
-  ENHANCEMENT_SPOT: 'ENHANCEMENT_SPOT(enhancement_spot*)',
-  FORM: 'FORM(text_name*)',
-  STYLE: 'STYLE(text_name*)',
-  STANDARD_TEXT: 'STANDARD_TEXT(text_name*)',
-  LONG_TEXT: 'LONG_TEXT(text_object*, text_name*)',
+  TRANSPORT: 'TRANSPORT(object_name*)',
+  TABLE_SETTINGS: 'TABLE_SETTINGS(object_name*)',
+  MESSAGE_CLASS: 'MESSAGE_CLASS(object_name*)',
+  MESSAGE_CLASS_MESSAGE: 'MESSAGE_CLASS_MESSAGE(parent_name*, object_name*)',
+  PROGRAM_TEXT_ELEMENTS: 'PROGRAM_TEXT_ELEMENTS(object_name*)',
+  FUNCTION_GROUP_TEXT_ELEMENTS: 'FUNCTION_GROUP_TEXT_ELEMENTS(object_name*)',
+  CLASS_TEXT_ELEMENTS: 'CLASS_TEXT_ELEMENTS(object_name*)',
+  ENHANCEMENT_IMPLEMENTATION: 'ENHANCEMENT_IMPLEMENTATION(object_name*)',
+  ENHANCEMENT_SPOT: 'ENHANCEMENT_SPOT(object_name*)',
+  FORM: 'FORM(object_name*)',
+  STYLE: 'STYLE(object_name*)',
+  STANDARD_TEXT: 'STANDARD_TEXT(object_name*)',
+  LONG_TEXT: 'LONG_TEXT(text_object*, object_name*)',
   APPLICATION_LOG:
-    'APPLICATION_LOG(log_object* or log_number*; or log_subobject, log_external_id, log_program, log_transaction, log_user, log_date_from, log_date_to; one at least)',
-  PROGRAM_VARIANT: 'PROGRAM_VARIANT(program_name*, variant_name)',
+    'APPLICATION_LOG(log_object* or object_name*; or log_subobject, log_external_id, log_program, log_transaction, log_user, log_date_from, log_date_to; one at least)',
+  PROGRAM_VARIANT: 'PROGRAM_VARIANT(parent_name*, object_name)',
 };
 
-/** A HandlerGet member with the arguments it takes, as the description names it. */
+/** A HandlerRead member with the arguments it takes (SC2), as a prompt names it. */
 export function readToken(member: ReadMember): string {
   return READ_TOKENS[member];
 }
 
-/** HandlerGet's parts on `variant`: one pair per object type and part it reads. */
+/** HandlerRead's parts on `variant`: one pair per object type and part it reads. */
 export function compactGetParts(
   variant: ProjectionVariant,
   members: readonly ReadMember[] = COMPACT_READ[variant],
@@ -188,7 +185,7 @@ export function compactGetParts(
   };
 }
 
-/** HandlerGet's description on `variant`, naming `members` (default: all the variant's). */
+/** HandlerRead's description on `variant`, naming `members` (default: all the variant's). */
 export function compactGetDescription(
   variant: ProjectionVariant,
   members: readonly ReadMember[] = COMPACT_READ[variant],
@@ -515,7 +512,7 @@ export function compactActivateDescription(
 /** The compact tools whose `object_type` picks the object. */
 export const OBJECT_TYPE_TOOLS = [
   'HandlerCreate',
-  'HandlerGet',
+  'HandlerRead',
   'HandlerUpdate',
   'HandlerDelete',
   'HandlerLock',
@@ -542,7 +539,7 @@ export function memberTokens(
 ): string {
   const tokens: Record<ObjectTypeTool, () => readonly string[]> = {
     HandlerCreate: () => COMPACT_CREATE[variant].map(createToken),
-    HandlerGet: () => COMPACT_READ[variant].map(readToken),
+    HandlerRead: () => COMPACT_READ[variant].map(readToken),
     HandlerUpdate: () => COMPACT_UPDATE[variant].map(updateToken),
     HandlerDelete: () => COMPACT_DELETE[variant].map(deleteToken),
     HandlerLock: () => COMPACT_LOCK[variant].map(lockToken),

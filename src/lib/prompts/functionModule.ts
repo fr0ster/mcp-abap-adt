@@ -104,6 +104,13 @@ export function nameArguments(
   if (type !== 'FUNCTION_MODULE') {
     return [[key, { from: 'user', value: named.name }]];
   }
+  // HandlerRead (SC2, SC3): the module by object_name, its group by parent_name.
+  if (key === 'object_name' && hasProperty(tool, 'parent_name')) {
+    return [
+      [key, { from: 'user', value: named.name }],
+      ['parent_name', groupValue(named.group)],
+    ];
+  }
   if (
     key === 'function_module_name' &&
     hasProperty(tool, 'function_group_name')

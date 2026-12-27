@@ -116,7 +116,7 @@ export async function handleGetTypeGroup(
 /**
  * Both parts as `GetProgram` answers them: the source too, as
  * `{ success, type_group_name, version, part: 'source', source }` (compact
- * `HandlerGet`), `version` present when the call gave one.
+ * `HandlerRead`), `version` present when the call gave one.
  */
 export async function handleGetTypeGroupPart(
   context: HandlerContext,

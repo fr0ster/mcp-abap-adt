@@ -61,18 +61,6 @@
   },
   {
     "group": "compact",
-    "name": "HandlerGet",
-    "inputs": "object_type, part, package_name, class_name, interface_name, program_name, include_name, domain_name, data_element_name, table_name, structure_name, table_type_name, ddl_name, function_module_name, function_group_name, behavior_definition_name, behavior_implementation_name, metadata_extension_name, service_definition_name, service_binding_name, run_id, response_format, version",
-    "available_in": "cloud, onprem"
-  },
-  {
-    "group": "compact",
-    "name": "HandlerGetPartial",
-    "inputs": "object_type*, object_name*, function_group_name, version, targets, start_line, end_line, element_types, element_name, parent, view, limit, offset",
-    "available_in": "cloud, onprem"
-  },
-  {
-    "group": "compact",
     "name": "HandlerUpdate",
     "inputs": "object_type*, lock_handle*, transport_request, class_name, program_name, domain_name, function_module_name, function_group_name, package_name, ddl_name, source_code, part, ddl_source, table_name, structure_name, data_element_name, interface_name, include_name, table_type_name, service_definition_name, service_binding_name, service_name, service_version, name, ddl_code, implementation_code, test_class_source, test_class_code, local_types_code, definitions_code, macros_code, binding_variant, desired_publication_state",
     "available_in": "cloud, onprem"
@@ -109,12 +97,6 @@
   },
   {
     "group": "compact",
-    "name": "HandlerVersionHistory",
-    "inputs": "action*, object_type*, object_name, function_group_name, detail, content_uri, content_uri_from, content_uri_to",
-    "available_in": "cloud, onprem"
-  },
-  {
-    "group": "compact",
     "name": "HandlerTest",
     "inputs": "action*, tests, target, runner, title, context, scope, risk_level, duration",
     "available_in": "cloud, onprem"
@@ -129,6 +111,12 @@
     "group": "compact",
     "name": "HandlerSearch",
     "inputs": "action*, object_type, query2, exclude, packages, source_objects, include_subpackages, object_filter, object_types, search_object_types, exclude_comments, max_hits_per_object, max_hits, answer, enable_all_types, enable_only_types, disable_types, in_object, object_identifiers, package_name, package_names, max_depth, include_descriptions, debug, flat, user, modifiable_only, topic, topic_version, language, max_item_count, with_short_descriptions, structure_name, structure_names, include_extensions, type_name, include_structure_fallback, object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions, query, object_name, parent_type, parent_name, version, max_results, detail, objects, background",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "compact",
+    "name": "HandlerRead",
+    "inputs": "object_type, object_name, part, parent_name, include, version, detail, background, object_adt_type, package_names, include_descriptions, objects, include_nested, max_includes, detailed, parts, text_object, text_id, text_language, log_object, log_subobject, log_external_id, log_program, log_transaction, log_user, log_date_from, log_date_to, log_language, log_messages, variant_language, variant_values, response_format, start_line, end_line, outline_view, element_types, element_name, element_parent, source_of, limit, offset, targets, read, unit_name, occurrence, program_include, local_class, list, content_uri, content_uri_from, content_uri_to",
     "available_in": "cloud, onprem"
   }
 ]

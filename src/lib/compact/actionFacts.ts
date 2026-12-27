@@ -11,7 +11,7 @@
  * existing mark on the run definition (`readOnlyHint`) states, not this table.
  *
  * A group is hinted only when every action it serves is a read and none is
- * ordered (`hintOfActions`). `HandlerGet` and `HandlerGetData` have no
+ * ordered (`hintOfActions`). `HandlerRead` and `HandlerGetData` have no
  * actions — each is a read — and are not here: their definitions carry their
  * own `[read-only]` tag. `readOnlyHintOf` is not touched.
  */

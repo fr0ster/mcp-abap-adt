@@ -33,10 +33,10 @@ import { withInCallSchema } from '../../handlers/argumentRules';
 import type { ToolArgs } from '../../handlers/interfaces';
 import { byVariant } from '../../variantDefinition';
 import { FACTS, hintOfActions } from '../actionFacts';
+import type { CompactObjectType } from '../compactObjectTypes';
 import { compactUnitTestRunSchema } from '../compactSchemas';
 import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS } from '../fieldTexts';
-import type { ContractObjectType } from '../objectContract';
 import {
   CLASS_INCLUDES,
   type SharedValue,
@@ -127,7 +127,7 @@ const ATC_KIND_OF = {
   PROGRAM: 'program',
   INCLUDE: 'program_include',
   FUNCTION_INCLUDE: 'function_include',
-} as const satisfies Partial<Record<ContractObjectType, AtcObjectType>>;
+} as const satisfies Partial<Record<CompactObjectType, AtcObjectType>>;
 
 /** A compact type an ATC item may name. */
 export type AtcType = keyof typeof ATC_KIND_OF;

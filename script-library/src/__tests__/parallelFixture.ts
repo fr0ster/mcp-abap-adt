@@ -63,13 +63,14 @@ export const arg = (call: Call, key: string): JsonValue | undefined =>
 export const outlineOf =
   (name: string) =>
   (call: Call): boolean =>
-    (call.name === 'GetObjectOutline' || call.name === 'HandlerGetPartial') &&
+    (call.name === 'GetObjectOutline' ||
+      (call.name === 'HandlerRead' && arg(call, 'part') === 'outline')) &&
     arg(call, 'object_name') === name;
 
 /** Whether `call` reads a package's facts (the package branch of a development). */
 export const packageRead = (call: Call): boolean =>
   call.name === 'GetPackage' ||
-  (call.name === 'HandlerGet' &&
+  (call.name === 'HandlerRead' &&
     arg(call, 'object_type') === 'PACKAGE' &&
     arg(call, 'part') === 'metadata');
 
@@ -77,14 +78,14 @@ export const packageRead = (call: Call): boolean =>
 export const transportRead = (call: Call): boolean =>
   call.name === 'ReadTransportObjects' ||
   call.name === 'GetTransport' ||
-  (call.name === 'HandlerGet' && arg(call, 'object_type') === 'TRANSPORT');
+  (call.name === 'HandlerRead' && arg(call, 'object_type') === 'TRANSPORT');
 
 /** Whether `call` works out a development: its package's search, a package's facts, a request. */
 export const developmentRead = (call: Call): boolean =>
   packageRead(call) ||
   transportRead(call) ||
   call.name === 'GetObjectVersions' ||
-  call.name === 'HandlerVersionHistory' ||
+  (call.name === 'HandlerRead' && arg(call, 'part') === 'versions') ||
   call.name === 'DescribeByList' ||
   call.name === 'SearchObject' ||
   (call.name === 'HandlerSearch' && arg(call, 'action') === 'search_object');
@@ -107,12 +108,12 @@ export const whereUsedFor =
 /** Whether `call` reads a modified standard include's source. */
 export const modifiedRead = (call: Call): boolean =>
   call.name === 'GetInclude' ||
-  (call.name === 'HandlerGet' && arg(call, 'object_type') === 'INCLUDE');
+  (call.name === 'HandlerRead' && arg(call, 'object_type') === 'INCLUDE');
 
 /** Whether `call` lists the development's packages' contents. */
 export const contentsRead = (call: Call): boolean =>
   (call.name === 'GetPackageContents' ||
-    (call.name === 'HandlerGet' && arg(call, 'part') === 'contents')) &&
+    (call.name === 'HandlerRead' && arg(call, 'part') === 'contents')) &&
   arg(call, 'package_names') !== undefined;
 
 /** A fixture server whose answers to the calls `slow` picks come `turns` turns later. */

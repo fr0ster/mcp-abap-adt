@@ -521,13 +521,13 @@ describe('the table lists speak for the tables GetProgramVariant reads', () => {
   });
 });
 
-describe("HandlerGet's variant conditions hold for PROGRAM_VARIANT alone", () => {
+describe("HandlerRead's variant conditions hold for PROGRAM_VARIANT alone", () => {
   it('VARIT with a language, VARI unless declined; another type is not held to them', () => {
-    const variant = { object_type: 'PROGRAM_VARIANT', program_name: 'X' };
-    assert.equal(callReadsTable('HandlerGet', variant, 'VARIT'), false);
+    const variant = { object_type: 'PROGRAM_VARIANT', parent_name: 'X' };
+    assert.equal(callReadsTable('HandlerRead', variant, 'VARIT'), false);
     assert.equal(
       callReadsTable(
-        'HandlerGet',
+        'HandlerRead',
         { ...variant, variant_language: 'E' },
         'VARIT',
       ),
@@ -535,17 +535,17 @@ describe("HandlerGet's variant conditions hold for PROGRAM_VARIANT alone", () =>
     );
     assert.equal(
       callReadsTable(
-        'HandlerGet',
+        'HandlerRead',
         { ...variant, variant_values: false },
         'VARI',
       ),
       false,
     );
-    assert.equal(callReadsTable('HandlerGet', variant, 'VARI'), true);
+    assert.equal(callReadsTable('HandlerRead', variant, 'VARI'), true);
     // Not PROGRAM_VARIANT: the variant arguments decide nothing.
     assert.equal(
       callReadsTable(
-        'HandlerGet',
+        'HandlerRead',
         { object_type: 'FORM', variant_values: false },
         'VARI',
       ),
@@ -568,11 +568,11 @@ describe('on the server, a denied VARIT refuses only the calls that read it', ()
       with: { program: 'ZPROG', language: 'E' },
     },
     {
-      tool: 'HandlerGet',
-      without: { object_type: 'PROGRAM_VARIANT', program_name: 'ZPROG' },
+      tool: 'HandlerRead',
+      without: { object_type: 'PROGRAM_VARIANT', parent_name: 'ZPROG' },
       with: {
         object_type: 'PROGRAM_VARIANT',
-        program_name: 'ZPROG',
+        parent_name: 'ZPROG',
         variant_language: 'E',
       },
     },

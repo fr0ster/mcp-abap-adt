@@ -11,8 +11,8 @@
  *   — never the parent's data as the item read.
  * - `GetTransport` given the parent's number answers `kind: 'request'`: the
  *   request, the task among its tasks.
- * - `HandlerGet` with `TRANSPORT` and part `metadata` answers the same two.
- * - `HandlerGet` with `TRANSPORT` and part `action_log` answers the log of a
+ * - `HandlerRead` with `TRANSPORT` and part `metadata` answers the same two.
+ * - `HandlerRead` with `TRANSPORT` and part `action_log` answers the log of a
  *   request and of a task, as `ReadTransportActionLog` does: the configured
  *   request and its first task, else the configured task and its parent.
  */
@@ -136,36 +136,36 @@ liveSuite(
       );
     });
 
-    it('HandlerGet TRANSPORT part action_log reads the log of a request and of a task', async () => {
+    it('HandlerRead TRANSPORT part action_log reads the log of a request and of a task', async () => {
       const { request, task } = await requestAndTask();
-      const requestLog = await liveCall('HandlerGet', {
+      const requestLog = await liveCall('HandlerRead', {
         object_type: 'TRANSPORT',
         part: 'action_log',
-        transport_number: request,
+        object_name: request,
         // The entries read below: the JSON of detail medium.
         detail: 'medium',
       });
       // A request's log holds at least its creation.
       const events = readLog(
-        succeeded('HandlerGet TRANSPORT action_log of a request', requestLog),
+        succeeded('HandlerRead TRANSPORT action_log of a request', requestLog),
         request,
       );
       assert.ok(events > 0, requestLog.text);
-      const taskLog = await liveCall('HandlerGet', {
+      const taskLog = await liveCall('HandlerRead', {
         object_type: 'TRANSPORT',
         part: 'action_log',
-        transport_number: task,
+        object_name: task,
         detail: 'medium',
       });
       readLog(
-        succeeded('HandlerGet TRANSPORT action_log of a task', taskLog),
+        succeeded('HandlerRead TRANSPORT action_log of a task', taskLog),
         task,
       );
       for (const detail of ['terse', 'medium']) {
-        const compact = await livePrepare('HandlerGet', {
+        const compact = await livePrepare('HandlerRead', {
           object_type: 'TRANSPORT',
           part: 'action_log',
-          transport_number: request,
+          object_name: request,
           detail,
         });
         const full = await livePrepare('ReadTransportActionLog', {
@@ -176,24 +176,24 @@ liveSuite(
       }
     });
 
-    it('HandlerGet TRANSPORT part metadata reads a task and its parent request, each as itself', async () => {
+    it('HandlerRead TRANSPORT part metadata reads a task and its parent request, each as itself', async () => {
       const task = configuredTask();
-      const taskRead = await liveCall('HandlerGet', {
+      const taskRead = await liveCall('HandlerRead', {
         object_type: 'TRANSPORT',
         part: 'metadata',
-        transport_number: task,
+        object_name: task,
       });
       const parent = readTask(
-        succeeded(`HandlerGet TRANSPORT metadata ${task}`, taskRead),
+        succeeded(`HandlerRead TRANSPORT metadata ${task}`, taskRead),
         task,
       );
-      const requestRead = await liveCall('HandlerGet', {
+      const requestRead = await liveCall('HandlerRead', {
         object_type: 'TRANSPORT',
         part: 'metadata',
-        transport_number: parent,
+        object_name: parent,
       });
       readRequest(
-        succeeded(`HandlerGet TRANSPORT metadata ${parent}`, requestRead),
+        succeeded(`HandlerRead TRANSPORT metadata ${parent}`, requestRead),
         parent,
         task,
       );

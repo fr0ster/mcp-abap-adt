@@ -29,36 +29,34 @@ export type ExampleValue =
 export type Example = Readonly<Record<string, ExampleValue>>;
 
 export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
-  HandlerGet: [
-    { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
-    { object_type: 'PROGRAM', program_name: 'ZDEMO' },
-    { object_type: 'INTERFACE', interface_name: 'ZIF_DEMO' },
-    { object_type: 'DDL', ddl_name: 'ZI_DEMO' },
-    { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
-    // A package has no source: its contents are read.
-    { object_type: 'PACKAGE', package_name: 'ZDEMO', part: 'contents' },
-    // Named by object_name, as the write tools name it; with no part, a
-    // type with no source reads its metadata.
-    { object_type: 'PACKAGE', object_name: 'ZDEMO' },
-  ],
-  HandlerGetPartial: [
+  HandlerRead: [
     { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
     { object_type: 'PROGRAM', object_name: 'ZDEMO' },
     { object_type: 'INTERFACE', object_name: 'ZIF_DEMO' },
+    { object_type: 'DDL', object_name: 'ZI_DEMO' },
+    { object_type: 'TABLE', object_name: 'ZDEMO_TAB' },
+    // A package has no source: its contents are read.
+    { object_type: 'PACKAGE', object_name: 'ZDEMO', part: 'contents' },
+    // With no part, a type with no source reads its metadata.
+    { object_type: 'PACKAGE', object_name: 'ZDEMO' },
+    { object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'outline' },
+    { object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'versions' },
+    {
+      object_type: 'CLASS',
+      part: 'version_source',
+      content_uri: '<content_uri>',
+    },
+    {
+      object_type: 'CLASS',
+      part: 'version_diff',
+      content_uri_from: '<base content_uri>',
+      content_uri_to: '<comparison content_uri>',
+    },
+    { object_type: 'TRANSACTION', object_name: 'ZDEMO' },
   ],
   HandlerGetData: [
     { object_name: 'ZDEMO_TAB', max_rows: 100 },
     { sql_query: 'SELECT * FROM zdemo_tab', max_rows: 100 },
-  ],
-  HandlerVersionHistory: [
-    { action: 'list', object_type: 'enhancement', object_name: 'ZDEMO' },
-    { action: 'source', object_type: 'class', content_uri: '<content_uri>' },
-    {
-      action: 'diff',
-      object_type: 'class',
-      content_uri_from: '<base content_uri>',
-      content_uri_to: '<comparison content_uri>',
-    },
   ],
   HandlerSearch: [
     { action: 'search_object', query: 'ZCL_DEMO*' },
@@ -206,41 +204,56 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
 export const COMPACT_UNIT_EXAMPLES: Readonly<
   Record<string, readonly Example[]>
 > = {
-  HandlerGetPartial: [
-    { object_type: 'CLASS', object_name: 'ZCL_DEMO', list: 'METHODS' },
+  HandlerRead: [
     {
       object_type: 'CLASS',
       object_name: 'ZCL_DEMO',
+      part: 'elements',
+      list: 'METHODS',
+    },
+    {
+      object_type: 'CLASS',
+      object_name: 'ZCL_DEMO',
+      part: 'elements',
       read: 'METHOD_BODY',
-      name: 'RUN',
+      unit_name: 'RUN',
     },
-    { object_type: 'PROGRAM', object_name: 'ZDEMO', list: 'EVENTS' },
     {
       object_type: 'PROGRAM',
       object_name: 'ZDEMO',
+      part: 'elements',
+      list: 'EVENTS',
+    },
+    {
+      object_type: 'PROGRAM',
+      object_name: 'ZDEMO',
+      part: 'elements',
       read: 'EVENT_BODY',
-      name: 'START-OF-SELECTION',
-      include: '<the include the list names it under>',
+      unit_name: 'START-OF-SELECTION',
+      program_include: '<the include the list names it under>',
     },
     {
       object_type: 'PROGRAM',
       object_name: 'ZDEMO',
+      part: 'elements',
       read: 'FORM_BODY',
-      name: 'CALC',
+      unit_name: 'CALC',
       start_line: 120,
       end_line: 160,
     },
     {
       object_type: 'FUNCTION_MODULE',
       object_name: 'Z_DEMO',
-      function_group_name: 'ZDEMO',
+      parent_name: 'ZDEMO',
+      part: 'elements',
       read: 'FUNCTION_MODULE_SIGNATURE',
     },
     {
       object_type: 'FUNCTION_GROUP',
       object_name: 'ZDEMO',
+      part: 'elements',
       read: 'FUNCTION_MODULE_BODY',
-      name: 'Z_DEMO',
+      unit_name: 'Z_DEMO',
     },
   ],
 };

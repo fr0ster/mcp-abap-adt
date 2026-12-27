@@ -199,8 +199,8 @@ describe('test 4: the deny list, through the listed tools', () => {
       compactToolSet,
       ['*'],
       [
-        'HandlerGet.CLASS',
-        'HandlerGet.PROGRAM',
+        'HandlerRead.CLASS',
+        'HandlerRead.PROGRAM',
         'HandlerUpdate.CLASS',
         'HandlerUpdate.PROGRAM',
         'HandlerLock.CLASS',

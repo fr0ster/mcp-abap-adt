@@ -24,10 +24,10 @@
  *      sorted access: "Empty keys are only allowed in standard tables",
  *      measured on premise 2026-11-01): the refusal carries the stored definition,
  *      the inactive version
- *   -> compact: HandlerCreate, HandlerGet, HandlerLock, HandlerUpdate with the
+ *   -> compact: HandlerCreate, HandlerRead, HandlerLock, HandlerUpdate with the
  *      read document, HandlerUnlock, HandlerValidate (a free name),
  *      HandlerTest (syntax), HandlerDeletionCheck, HandlerActivate (its run read by
- *      HandlerGet activation_status until it ends), HandlerSearch where_used,
+ *      HandlerRead activation_status until it ends), HandlerSearch where_used,
  *      HandlerDelete
  *   -> ActivateObjects TTYP/DA (the sorted version becomes active) -> DeleteTableType
  *   -> afterAll: whatever is left deleted, the package last; SearchObject by
@@ -163,7 +163,7 @@ function storedVersionOf(answer: Answer): unknown {
   return field(parsed(answer.text), 'stored_version');
 }
 
-/** The definition a metadata read answers (GetTableType, HandlerGet). */
+/** The definition a metadata read answers (GetTableType, HandlerRead). */
 function definitionOf(answer: Answer): StoredTableTypeDefinition | undefined {
   const document = field(parsed(answer.text), 'metadata');
   return typeof document === 'string'
@@ -221,7 +221,7 @@ const describe = servedSuite([
   'HandlerCreate',
   'HandlerDelete',
   'HandlerDeletionCheck',
-  'HandlerGet',
+  'HandlerRead',
   'HandlerLock',
   'HandlerSearch',
   'HandlerUpdate',
@@ -587,7 +587,7 @@ describe('TableType High-Level Handlers Integration', () => {
           }),
       );
       const bare = await must(
-        `HandlerGet TABLE_TYPE ${COMPACT_TABLE_TYPE} metadata`,
+        `HandlerRead TABLE_TYPE ${COMPACT_TABLE_TYPE} metadata`,
         () =>
           handleHandlerGet(context, {
             object_type: 'TABLE_TYPE',
@@ -597,7 +597,7 @@ describe('TableType High-Level Handlers Integration', () => {
       );
       const bareDocument = field(parsed(bare.text), 'metadata');
       if (typeof bareDocument !== 'string') {
-        throw new Error('HandlerGet metadata answered no document');
+        throw new Error('HandlerRead metadata answered no document');
       }
 
       const handle = await run.lock(
@@ -698,7 +698,7 @@ describe('TableType High-Level Handlers Integration', () => {
       let runStatus: unknown;
       for (let read = 1; !RUN_ENDS.includes(String(runStatus)); read++) {
         const status = await must(
-          `HandlerGet activation_status ${runId} (read ${read})`,
+          `HandlerRead activation_status ${runId} (read ${read})`,
           () =>
             handleHandlerGet(context, {
               part: 'activation_status',
@@ -709,7 +709,7 @@ describe('TableType High-Level Handlers Integration', () => {
       }
       assert.equal(runStatus, 'finished');
       const compactRead = await must(
-        `HandlerGet TABLE_TYPE ${COMPACT_TABLE_TYPE} metadata (after)`,
+        `HandlerRead TABLE_TYPE ${COMPACT_TABLE_TYPE} metadata (after)`,
         () =>
           handleHandlerGet(context, {
             object_type: 'TABLE_TYPE',

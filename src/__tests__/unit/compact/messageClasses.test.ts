@@ -33,6 +33,14 @@ const parent = { message_class_name: 'zmy_msgs' };
 const message = { ...parent, msgno: '001' };
 const write = { ...message, msgtext: 'Replacement &1', self_explanatory: true };
 const metadata = { part: 'metadata' };
+
+/** A read's arguments as HandlerRead names them: the class, or the message in its class. */
+function readArgsOf(args: Readonly<Record<string, unknown>>) {
+  const { message_class_name, msgno, ...rest } = args;
+  return msgno === undefined
+    ? { ...rest, object_name: message_class_name }
+    : { ...rest, parent_name: message_class_name, object_name: msgno };
+}
 const methods = {
   read: ['GET'],
   create: ['POST'],
@@ -43,7 +51,7 @@ const methods = {
 
 const cases = [
   [
-    'HandlerGet',
+    'HandlerRead',
     'GetMessageClass',
     'MESSAGE_CLASS',
     parent,
@@ -52,7 +60,7 @@ const cases = [
     methods.read,
   ],
   [
-    'HandlerGet',
+    'HandlerRead',
     'GetMessageClassMessage',
     'MESSAGE_CLASS_MESSAGE',
     { ...message, detail: 'full' },
@@ -169,7 +177,7 @@ describe('Compact message class parity', () => {
           ),
         );
         const compactResult = await compactTool.call(compactContext, {
-          ...args,
+          ...(compact === 'HandlerRead' ? readArgsOf(args) : args),
           ...extra,
           object_type,
         });
@@ -239,21 +247,33 @@ describe('Compact message class parity', () => {
   });
 
   for (const [tool, args, name] of [
-    ['HandlerGet', { object_type: 'MESSAGE_CLASS', ...message }, 'msgno'],
     [
-      'HandlerGet',
-      { object_type: 'MESSAGE_CLASS', ...parent, version: 'inactive' },
+      'HandlerRead',
+      { object_type: 'MESSAGE_CLASS', ...readArgsOf(message) },
+      'parent_name',
+    ],
+    [
+      'HandlerRead',
+      {
+        object_type: 'MESSAGE_CLASS',
+        ...readArgsOf(parent),
+        version: 'inactive',
+      },
       'version',
     ],
     [
-      'HandlerGet',
-      { object_type: 'MESSAGE_CLASS_MESSAGE', ...message, start_line: 2 },
+      'HandlerRead',
+      {
+        object_type: 'MESSAGE_CLASS_MESSAGE',
+        ...readArgsOf(message),
+        start_line: 2,
+      },
       'start_line',
     ],
     [
-      'HandlerGet',
-      { object_type: 'CLASS', class_name: 'ZCL_A', msgno: '001' },
-      'msgno',
+      'HandlerRead',
+      { object_type: 'CLASS', object_name: 'ZCL_A', parent_name: 'ZMC' },
+      'parent_name',
     ],
     [
       'HandlerCreate',
@@ -309,7 +329,16 @@ describe('Compact message class parity', () => {
   ] as const) {
     it(`${tool} ${args.object_type} refuses ${name}, sending nothing`, async () => {
       const context = record('onprem');
-      const words = `${name} is not an argument of object_type ${args.object_type}`;
+      // HandlerRead names the holder in parent_name, and refuses a field the
+      // part does not take in its own words.
+      const words =
+        tool !== 'HandlerRead'
+          ? `${name} is not an argument of object_type ${args.object_type}`
+          : name === 'parent_name'
+            ? 'parent_name names the holder of a FUNCTION_MODULE'
+            : name === 'start_line'
+              ? `start_line does not apply to part metadata of a ${args.object_type}`
+              : `${name} is not an argument of object_type ${args.object_type}`;
       const said = await toolOf(compactToolSet, tool)
         .call(context, args)
         .then(
@@ -327,13 +356,12 @@ describe('Compact message class parity', () => {
   it('passes an explicit false and the default levels, which ask for nothing', async () => {
     for (const [tool, args, bodies] of [
       [
-        'HandlerGet',
+        'HandlerRead',
         {
           object_type: 'MESSAGE_CLASS',
-          ...parent,
+          ...readArgsOf(parent),
           version: 'active',
           detail: 'terse',
-          with_versions: false,
         },
         [MESSAGE_CLASS_XML],
       ],
@@ -366,14 +394,14 @@ describe('Compact message class parity', () => {
     }
   });
 
-  it('reads a class and a message by object_name, and refuses two names that differ', async () => {
-    const get = toolOf(compactToolSet, 'HandlerGet');
+  it('reads a class and a message by object_name, and refuses the retired name fields', async () => {
+    const get = toolOf(compactToolSet, 'HandlerRead');
     for (const args of [
       { object_type: 'MESSAGE_CLASS', object_name: 'ZMY_MSGS' },
       {
         object_type: 'MESSAGE_CLASS_MESSAGE',
-        object_name: 'ZMY_MSGS',
-        msgno: '001',
+        object_name: '001',
+        parent_name: 'ZMY_MSGS',
       },
     ]) {
       const context = record('cloud', [MESSAGE_CLASS_XML]);
@@ -383,7 +411,7 @@ describe('Compact message class parity', () => {
       const twice = record('cloud');
       await assert.rejects(
         get.call(twice, { ...args, message_class_name: 'ZOTHER' }),
-        /give the name once/,
+        /message_class_name does not apply to HandlerRead/,
       );
       assert.deepEqual(twice.connection.requests, []);
     }
@@ -407,9 +435,9 @@ describe('Compact message class parity', () => {
 
   it('answers a message that is not in the class as the core read does', async () => {
     const args = { ...parent, msgno: '999' };
-    const compactResult = await toolOf(compactToolSet, 'HandlerGet').call(
+    const compactResult = await toolOf(compactToolSet, 'HandlerRead').call(
       record('onprem', [MESSAGE_CLASS_XML]),
-      { object_type: 'MESSAGE_CLASS_MESSAGE', ...args },
+      { object_type: 'MESSAGE_CLASS_MESSAGE', ...readArgsOf(args) },
     );
     const coreResult = await toolOf(fullToolSet, 'GetMessageClassMessage').call(
       record('onprem', [MESSAGE_CLASS_XML]),
@@ -475,7 +503,15 @@ describe('Compact message class parity', () => {
         { ...ofClass, description: 'D', msgtext: 'T' },
         'msgtext',
       ],
-      ['HandlerGet', { ...ofClass, msgno: '001' }, 'msgno'],
+      [
+        'HandlerRead',
+        {
+          object_type: 'MESSAGE_CLASS',
+          ...readArgsOf(parent),
+          parent_name: 'ZMC',
+        },
+        'parent_name',
+      ],
       [
         'HandlerCreate',
         { ...ofClass, package_name: '$TMP', msgno: '001' },
@@ -485,7 +521,12 @@ describe('Compact message class parity', () => {
       it(`${variant} ${tool} of a class refuses ${name} with the single message denied, sending nothing`, async () => {
         const entry = leftWith(tool, ['MESSAGE_CLASS_MESSAGE']);
         const said = await refusedWords(entry, variant, args);
-        assert.ok(said.includes(`${name} is not`), said);
+        // HandlerRead says what parent_name names instead.
+        assert.ok(
+          said.includes(`${name} is not`) ||
+            said.includes(`${name} names the holder`),
+          said,
+        );
       });
 
       it(`${variant} ${tool} of a class alone refuses ${name}, sending nothing`, async () => {
@@ -497,7 +538,12 @@ describe('Compact message class parity', () => {
           members.filter((member) => member !== 'MESSAGE_CLASS'),
         );
         const said = await refusedWords(entry, variant, args);
-        assert.ok(said.includes(`${name} is not`), said);
+        // HandlerRead says what parent_name names instead.
+        assert.ok(
+          said.includes(`${name} is not`) ||
+            said.includes(`${name} names the holder`),
+          said,
+        );
       });
     }
   }
@@ -530,8 +576,11 @@ describe('Compact message class parity', () => {
         lock_handle: 'LH',
       },
     ],
-    ['HandlerGet', ofClass],
-    ['HandlerGet', { object_type: 'MESSAGE_CLASS_MESSAGE', ...message }],
+    ['HandlerRead', { object_type: 'MESSAGE_CLASS', ...readArgsOf(parent) }],
+    [
+      'HandlerRead',
+      { object_type: 'MESSAGE_CLASS_MESSAGE', ...readArgsOf(message) },
+    ],
   ] as const) {
     it(`${tool} ${args.object_type} refuses arguments it does not declare, sending nothing`, async () => {
       const entry = toolOf(compactToolSet, tool);
@@ -540,9 +589,16 @@ describe('Compact message class parity', () => {
           ...args,
           [undeclared]: '001',
         });
-        assert.ok(said.includes(`${undeclared} is not an argument of`), said);
+        assert.ok(
+          said.includes(
+            tool === 'HandlerRead'
+              ? `Argument ${undeclared} does not apply to HandlerRead`
+              : `${undeclared} is not an argument of`,
+          ),
+          said,
+        );
       }
-      if (tool !== 'HandlerGet') {
+      if (tool !== 'HandlerRead') {
         const said = await refusedWords(entry, 'onprem', {
           ...args,
           object_name: 'ZOTHER',
@@ -634,7 +690,7 @@ describe('Compact message class parity', () => {
   });
 
   for (const [tool, , object_type, args, , bodies] of cases) {
-    if (tool === 'HandlerGet') continue;
+    if (tool === 'HandlerRead') continue;
     for (const ending of ['answered', 'thrown'] as const) {
       it(`${tool} ${object_type} runs in one critical section, ended when ${ending}`, async () => {
         const context = record('onprem', bodies);

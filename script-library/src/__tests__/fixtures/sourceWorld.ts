@@ -19,6 +19,7 @@ import {
   sapRefusal,
   sourceAnswer,
 } from './analysisCorpus';
+import { legacyRead } from './legacyRead';
 import { placedLines } from './storedCode';
 
 export interface WorldSource {
@@ -477,7 +478,13 @@ export class WorldServer extends FixtureServer {
     );
   }
 
-  override async answer(name: string, args: JsonValue): Promise<McpResult> {
+  override async answer(
+    calledName: string,
+    calledArgs: JsonValue,
+  ): Promise<McpResult> {
+    // A HandlerRead call, as the retired read it replaces: the world below
+    // knows those calls.
+    const { name, args } = legacyRead(calledName, calledArgs);
     // What a BAdI implementation names is the fixture's, not a plug-in's.
     if (argument(args, 'enhancement_name') === 'ZENH_BADI') {
       return super.answer(name, args);

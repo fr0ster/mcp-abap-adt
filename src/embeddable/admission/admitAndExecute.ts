@@ -578,7 +578,7 @@ async function runCall(
   if (lockHandle !== undefined && !site.heldLocks.holds(lockHandle)) {
     return return_error(new Error(lockNotHeldWords(site.heldLocks)));
   }
-  // A listed long tool's run mode (HandlerGet's run parts) is read
+  // A listed long tool's run mode (HandlerRead's run parts) is read
   // in the call: a `background` on it is refused, nothing sent.
   const longTool = isLongTool(entry.toolDefinition.name);
   const longRead = longTool && isLongRead(entry.toolDefinition.name, args);

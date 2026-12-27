@@ -48,7 +48,7 @@ describe('the guides’ generated pieces', () => {
       steps: [
         {
           text: 'Read.',
-          needs: [{ tool: { core: 'GetClass', compact: 'HandlerGet' } }],
+          needs: [{ tool: { core: 'GetClass', compact: 'HandlerRead' } }],
         },
         {
           text: 'Look.',
@@ -56,7 +56,7 @@ describe('the guides’ generated pieces', () => {
             {
               anyOf: [
                 { tool: { core: 'GetClas', compact: 'HandlerGot' } },
-                { tool: { core: 'GetClass', compact: 'HandlerGet' } },
+                { tool: { core: 'GetClass', compact: 'HandlerRead' } },
               ],
             },
           ],
@@ -96,7 +96,7 @@ describe('the guides’ generated pieces', () => {
     const wrong = { tool: { core: 'GetNothing', compact: 'HandlerNothing' } };
     const always: Link = {
       on: 'compact',
-      link: { tool: { compact: 'HandlerGet' } },
+      link: { tool: { compact: 'HandlerRead' } },
     };
     const links: readonly Link[] = [
       { anyOf: [always, wrong] },

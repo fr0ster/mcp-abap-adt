@@ -461,12 +461,12 @@ const CASES: readonly GroupCase[] = [
     ],
   },
   {
-    label: 'HandlerGet',
-    tool: 'HandlerGet',
+    label: 'HandlerRead',
+    tool: 'HandlerRead',
     args: {
       object_type: 'FUNCTION_MODULE',
-      function_group_name: 'ZPIN_FG',
-      function_module_name: 'ZPIN_FM',
+      parent_name: 'ZPIN_FG',
+      object_name: 'ZPIN_FM',
     },
     matched: [inGroup('ZPIN_FM', 'ZPIN_FG')],
     mismatched: [inGroup('ZPIN_FM', 'ZPIN_OTHER')],

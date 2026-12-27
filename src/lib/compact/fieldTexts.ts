@@ -811,6 +811,58 @@ export const FIELD_TEXTS = {
     part_draft:
       'draft: whether each part of the object holds an unactivated change, and whose.',
   },
+  /**
+   * HandlerRead's own words (spec §12, T16): its own fields beside the
+   * shared ones, each prefixed where it builds by the parts that take it.
+   */
+  HandlerRead: {
+    part: 'The part of the object to read; each type answers the parts it has, and a part outside them is answered with the list of its parts. Absent: the object itself, its source, or its metadata for a type with no source.',
+    object_name:
+      'For a message, its number; for an application log, the log number; for a transport, the request or task number; for a SAPscript text, the text name or a pattern with *; for a program variant, the variant or a pattern with *.',
+    parent_name_lead: 'For',
+    object_adt_type:
+      'ADT type code of the object whose repository tree is read.',
+    package_names:
+      "Several package names, read together: at detail terse each package's rows under its '# asked' line, else one entry per package, in the order given.",
+    include_descriptions:
+      "Include each member's description. The walk's levels are then read as single requests, several at a time, rather than in ADT batch envelopes.",
+    objects: 'Enhancement hosts, read instead of one object.',
+    include_nested:
+      'Also read nested program or function group includes. Those of function modules are left out: read each by the name of its include: L, the name of the group, U and the number of the module.',
+    max_includes:
+      'With include_nested true, the number of nested includes to read. Use 0 to read none.',
+    detailed: 'Select full detail when detail is omitted.',
+    outline_view:
+      'Outline view. Without a filter or page size, defaults to kinds (counts by type and include). With a filter or page size, defaults to index (element names and source addresses or refs where available). Parts includes element interfaces.',
+    element_types: 'Index or parts view: keep these ADT element types.',
+    element_name:
+      'Index or parts view: exact element name or a * mask, case ignored.',
+    element_parent:
+      'Index or parts view: keep children of this enclosing element name, case ignored.',
+    source_of:
+      'Parts view: ADT element types whose source comes with the elements.',
+    limit_outline: 'Index view:',
+    offset_outline:
+      'Index view, with limit: use next_offset from the previous page with the same filters.',
+    unit_name_bare: "With read: the unit's name.",
+    unit_name_lead: 'With a read that names its unit',
+    unit_name_module:
+      ' (a function module read of a FUNCTION_MODULE: its object_name, the same name optional here)',
+    unit_name_tail: ": the unit's name",
+    program_include:
+      'With an event read: the include list names the event under, for a name found in several includes.',
+    start_line:
+      'First line to read, from 1. With targets counted from the element (1 its first line); with read the include line, as list gives it; for the source, its line. Without it, from the first line.',
+    end_line:
+      'Last line to read, included, in the numbering start_line uses. Without it, to the last line.',
+    content_uri:
+      "Content address from the object's version history on the connected system.",
+    content_uri_from:
+      "Content address of the old version from the object's version history on the connected system.",
+    content_uri_to:
+      "Content address of the new version from the object's version history on the connected system.",
+    parts_lead: 'The text elements parts to read',
+  },
   HandlerDelete: {
     package_name: 'ABAP package name.',
     class_name: 'ABAP class name.',
@@ -1258,6 +1310,10 @@ export const ROUTED_PURPOSE_TEXTS = {
     'reads the active enhancement bindings of a repository object',
   HandlerGetPartial:
     'Reads the structure of a source object, chosen elements of it, or a chosen range of it.',
+  HandlerReadOutline:
+    'reads the outline of a source object, or chosen elements of it',
+  HandlerReadVersions:
+    "reads an object's historical versions, one of them, or the difference of two",
   HandlerUpdate: 'Updates a repository object of the type object_type names.',
   HandlerUpdatePartial:
     'Updates part of a source object under the lock object_type names, by a unified diff relative to the part or to the whole source it lies in.',

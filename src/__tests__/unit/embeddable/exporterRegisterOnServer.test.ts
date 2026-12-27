@@ -459,7 +459,7 @@ describe('registerHandlersOnCall (the path registerOnServer registers by)', () =
     );
   }
 
-  it('lists HandlerGet without background, and a run mode runs in the call on the call context', async () => {
+  it('lists HandlerRead without background, and a run mode runs in the call on the call context', async () => {
     let asked = 0;
     const counting = countingConnection('document', undefined);
     const server = new McpServer({ name: 'per-call', version: '1.0.0' });
@@ -477,7 +477,7 @@ describe('registerHandlersOnCall (the path registerOnServer registers by)', () =
     const client = await clientOf(server);
     try {
       const listed = await client.listTools();
-      const get = listed.tools.find((t) => t.name === 'HandlerGet');
+      const get = listed.tools.find((t) => t.name === 'HandlerRead');
       assert.ok(
         !Object.keys(get?.inputSchema.properties ?? {}).includes('background'),
       );
@@ -490,9 +490,10 @@ describe('registerHandlersOnCall (the path registerOnServer registers by)', () =
     } finally {
       await client.close();
     }
-    const answer = await call(server, 'HandlerGet', {
-      object_type: 'UNIT_TEST',
-      run_id: 'run-placeholder-1',
+    const answer = await call(server, 'HandlerRead', {
+      object_type: 'PACKAGE',
+      object_name: 'ZPKG',
+      part: 'contents',
       background: true,
     });
     assert.ok(!answer.includes(BACKGROUND_NOT_FOR_RUN_WORDS));

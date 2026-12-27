@@ -373,7 +373,7 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
     args: { action: 'structures', structure_name: 'ZMCP_SHR_STRU' },
     body: corpusBody('read-metadata-structure--01-structures-zmcpshrstru'),
   },
-  HandlerVersionHistory: {
+  HandlerRead: {
     args: {
       action: 'source',
       object_type: 'class',
@@ -589,7 +589,7 @@ async function readsOf(
   }
   return counting.requests.flatMap(unpacked).flatMap((request) => {
     const historical =
-      tool === 'HandlerVersionHistory' &&
+      tool === 'HandlerRead' &&
       request.method === 'GET' &&
       request.url.endsWith('/content') &&
       request.url.includes('/versions/');
@@ -644,7 +644,7 @@ function takesVersion(entry: HandlerEntry, args: Record<string, unknown>) {
   if (entry.toolDefinition.name === 'HandlerSearch') {
     return args.action === 'structures';
   }
-  if (entry.toolDefinition.name !== 'HandlerGet') return true;
+  if (entry.toolDefinition.name !== 'HandlerRead') return true;
   const member = args.object_type;
   const takes: Readonly<Record<string, readonly string[]>> =
     COMPACT_READ_TAKES.members;
@@ -740,7 +740,7 @@ describe('every read a served tool sends states its version', () => {
   for (const [_name, tool, sample] of versioned) {
     const member = sample.args.object_type;
     const refused =
-      tool === 'HandlerGet' && typeof member === 'string'
+      tool === 'HandlerRead' && typeof member === 'string'
         ? (REFUSED_VERSIONS[member] ?? [])
         : [];
     describe(format('%s', _name), () => {

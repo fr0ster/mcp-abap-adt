@@ -22,6 +22,7 @@ import {
   createBatchAvailability,
   NO_BATCH_ENDPOINT_STATUS,
 } from '../../../src/lib/batch/availability';
+import { READ_TYPES, versionKindOf } from '../../../src/lib/compact/readGroup';
 import { HighLevelHandlersGroup } from '../../../src/lib/handlers/groups/HighLevelHandlersGroup';
 import { ReadOnlyHandlersGroup } from '../../../src/lib/handlers/groups/ReadOnlyHandlersGroup';
 import { SearchHandlersGroup } from '../../../src/lib/handlers/groups/SearchHandlersGroup';
@@ -86,6 +87,52 @@ function contextOf(
   return { connection, logger: undefined, batchAvailability };
 }
 
+/** The HandlerRead part each version action of the retired HandlerVersionHistory is (T16). */
+const READ_PART_OF: Readonly<Record<string, string>> = {
+  list: 'versions',
+  source: 'version_source',
+  diff: 'version_diff',
+};
+
+/** The HandlerRead type of a version kind (`enhancement` → ENHANCEMENT_IMPLEMENTATION). */
+function readTypeOf(kind: unknown): string {
+  const named = String(kind);
+  return (
+    [...READ_TYPES.onprem, ...READ_TYPES.cloud].find(
+      (type) => versionKindOf(type) === named,
+    ) ?? named.toUpperCase()
+  );
+}
+
+/** A version call in the retired shape (`action`, a kind, `function_group_name`) as HandlerRead takes it. */
+function asRead(args: ToolArgs): ToolArgs {
+  const { action, object_type, function_group_name, ...rest } = args;
+  return {
+    ...rest,
+    object_type: readTypeOf(object_type),
+    part: READ_PART_OF[String(action)] ?? String(action),
+    ...(function_group_name === undefined
+      ? {}
+      : { parent_name: function_group_name }),
+  };
+}
+
+/** HandlerRead, called with the version arguments of the retired HandlerVersionHistory. */
+function historyOf(context: HandlerContext) {
+  const read = entryOf(context, 'HandlerRead');
+  return {
+    toolDefinition: read.toolDefinition,
+    call: (on: HandlerContext, args: ToolArgs) => read.call(on, asRead(args)),
+  };
+}
+
+/** The version-call tool `name` names: HandlerRead for the retired HandlerVersionHistory. */
+function toolOf(context: HandlerContext, name: string) {
+  return name === 'HandlerVersionHistory'
+    ? historyOf(context)
+    : entryOf(context, name);
+}
+
 function entryOf(context: HandlerContext, name: string) {
   const groups = [
     new CompactReadOnlyHandlersGroup(context),
@@ -109,7 +156,7 @@ async function readListedVersions(
   [older, newer]: readonly [string, string],
 ) {
   const source = contextOf(variant, ['BEFORE']);
-  const read = await entryOf(source, sourceTool).call(source, {
+  const read = await toolOf(source, sourceTool).call(source, {
     ...args,
     ...(sourceTool === 'HandlerVersionHistory' ? { action: 'source' } : {}),
     content_uri: older,
@@ -122,7 +169,7 @@ async function readListedVersions(
   );
 
   const diff = contextOf(variant, ['BEFORE', 'AFTER']);
-  const compared = await entryOf(diff, diffTool).call(diff, {
+  const compared = await toolOf(diff, diffTool).call(diff, {
     ...args,
     ...(diffTool === 'HandlerVersionHistory' ? { action: 'diff' } : {}),
     content_uri_from: older,
@@ -166,10 +213,13 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
       ],
     ] as const;
     for (const [tool, args] of cases) {
-      const entry = entryOf(context, tool);
+      const entry = toolOf(context, tool);
       assert.ok(
-        entry.toolDefinition.inputSchema.safeParse({ ...args, detail: 'terse' })
-          .success,
+        entry.toolDefinition.inputSchema.safeParse(
+          tool === 'HandlerVersionHistory'
+            ? asRead({ ...args, detail: 'terse' })
+            : { ...args, detail: 'terse' },
+        ).success,
       );
       await assert.rejects(
         entry.call(context, { ...args, detail: 'medium' }),
@@ -182,7 +232,7 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
     const context = contextOf('onprem');
     const source = entryOf(context, 'GetObjectVersionSource');
     const diff = entryOf(context, 'GetObjectVersionDiff');
-    const compact = entryOf(context, 'HandlerVersionHistory');
+    const compact = historyOf(context);
     for (const address of [
       'https://example.invalid/version',
       '//example.invalid/version',
@@ -221,16 +271,17 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
       {
         defaultAction: 'deny',
         allowedActions: [
-          parseAllowedEntry('HandlerVersionHistory.program', 'allowed-actions'),
+          parseAllowedEntry('HandlerRead.PROGRAM', 'allowed-actions'),
         ],
       },
     );
-    const compact = group
+    const read = group
       ?.getHandlers()
-      .find(
-        ({ toolDefinition }) => toolDefinition.name === 'HandlerVersionHistory',
-      );
-    assert.ok(compact);
+      .find(({ toolDefinition }) => toolDefinition.name === 'HandlerRead');
+    assert.ok(read);
+    const compact = {
+      call: (on: HandlerContext, args: ToolArgs) => read.call(on, asRead(args)),
+    };
     const program =
       '/sap/bc/adt/programs/programs/zpin/source/main/versions/20260101000000/00001/content';
     for (const content_uri of [
@@ -260,7 +311,7 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
 
   it('checks the version address within the selected repository collection', async () => {
     const context = contextOf('onprem');
-    const history = entryOf(context, 'HandlerVersionHistory');
+    const history = historyOf(context);
     const cases = [
       [
         'function_group',
@@ -361,7 +412,7 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
           readArgs,
         ] of paths) {
           const listing = contextOf(variant, bodies);
-          const listed = await entryOf(listing, listTool).call(
+          const listed = await toolOf(listing, listTool).call(
             listing,
             listArgs,
           );
@@ -410,7 +461,7 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
                     ? { action: 'list' }
                     : {}),
                 };
-          const listed = await entryOf(listing, tool).call(listing, listArgs);
+          const listed = await toolOf(listing, tool).call(listing, listArgs);
           assert.equal(listed.isError, false, listed.content?.[0]?.text);
           const request = listing.connection.requests.at(-1);
           assert.ok(request);
@@ -446,13 +497,10 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
         const compact = contextOf(variant, bodies);
         const given = { object_type: 'enhancement', ...args };
         const expected = await entryOf(core, name).call(core, given);
-        const actual = await entryOf(compact, 'HandlerVersionHistory').call(
-          compact,
-          {
-            action,
-            ...given,
-          },
-        );
+        const actual = await historyOf(compact).call(compact, {
+          action,
+          ...given,
+        });
         assert.equal(actual.isError, false);
         assert.deepEqual(actual, expected);
         assert.ok(core.connection.requests.length > 0);
@@ -462,7 +510,7 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
 
     it(`${variant} refuses arguments for another action, including nested fields`, async () => {
       const context = contextOf(variant);
-      const version = entryOf(context, 'HandlerVersionHistory');
+      const version = historyOf(context);
       await assert.rejects(
         version.call(context, {
           action: 'list',
@@ -470,7 +518,7 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
           object_name: 'GROUP_A|MODULE',
           function_group_name: 'GROUP_B',
         }),
-        /function_group_name.*GROUP_A/,
+        /object_name names the function module alone/,
       );
       await assert.rejects(
         version.call(context, {
@@ -479,7 +527,7 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
           object_name: 'ZDEMO',
           function_group_name: 'GROUP_A',
         }),
-        /function_group_name.*does not apply/,
+        /parent_name names the holder/,
       );
       assert.deepEqual(context.connection.requests, []);
     });
@@ -499,10 +547,11 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
       for (const detail of ['terse', 'medium', 'full', 'raw']) {
         const compact = contextOf(variant, answers);
         const core = contextOf(variant, answers);
-        const actual = await entryOf(compact, 'HandlerVersionHistory').call(
-          compact,
-          { action: 'list', detail, ...args },
-        );
+        const actual = await historyOf(compact).call(compact, {
+          action: 'list',
+          detail,
+          ...args,
+        });
         assert.deepEqual(
           actual,
           await entryOf(core, 'GetObjectVersions').call(core, {
@@ -566,7 +615,7 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
   it('preserves the explanatory content refusal for list-only kinds', async () => {
     const core = contextOf('onprem');
     const compact = contextOf('onprem');
-    const version = entryOf(compact, 'HandlerVersionHistory');
+    const version = historyOf(compact);
     for (const object_type of ['domain', 'data_element']) {
       const source = { object_type, content_uri: from };
       const diff = { object_type, content_uri_from: from, content_uri_to: to };
@@ -583,7 +632,7 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
     assert.deepEqual(core.connection.requests, []);
   });
 
-  it('narrows version actions and kinds, including fields that no remaining pair uses', async () => {
+  it('narrows version parts and types, including fields that no remaining pair uses', async () => {
     const context = contextOf('onprem');
     const [group] = withoutDenied(
       [new CompactReadOnlyHandlersGroup(context)],
@@ -592,24 +641,27 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
         defaultAction: 'deny',
         allowedActions: [
           parseAllowedEntry(
-            'HandlerVersionHistory.table_type',
+            'HandlerRead.TABLE_TYPE.versions',
             'allowed-actions',
           ),
         ],
       },
     );
-    const entry = group
+    const read = group
       ?.getHandlers()
-      .find(
-        ({ toolDefinition }) => toolDefinition.name === 'HandlerVersionHistory',
-      );
-    assert.ok(entry);
+      .find(({ toolDefinition }) => toolDefinition.name === 'HandlerRead');
+    assert.ok(read);
+    const entry = {
+      toolDefinition: read.toolDefinition,
+      call: (on: HandlerContext, args: ToolArgs) => read.call(on, asRead(args)),
+    };
     const schema = entry.toolDefinition.inputSchema;
     assert.deepEqual(Object.keys(schema.shape).sort(), [
-      'action',
+      'background',
       'detail',
       'object_name',
       'object_type',
+      'part',
     ]);
     await assert.rejects(
       entry.call(context, {
@@ -631,7 +683,7 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
   it('accepts the transport state handle when listed on a held session', () => {
     const context = contextOf('onprem');
     const repository = entryOf(context, 'HandlerSearch').toolDefinition;
-    const history = entryOf(context, 'HandlerVersionHistory').toolDefinition;
+    const history = historyOf(context).toolDefinition;
     assert.ok(
       withStateHandle(repository.inputSchema).safeParse({
         action: 'inactive_objects',
@@ -640,9 +692,9 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
     );
     assert.ok(
       withStateHandle(history.inputSchema).safeParse({
-        action: 'list',
-        object_type: 'enhancement',
+        object_type: 'ENHANCEMENT_IMPLEMENTATION',
         object_name: 'ZDEMO',
+        part: 'versions',
         state_handle: 'session',
       }).success,
     );

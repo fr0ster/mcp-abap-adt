@@ -1,6 +1,6 @@
 /**
  * The program-variant read, pinned on each variant on `recordingConnection`:
- * `GetProgramVariant`, and compact `HandlerGet` with `object_type`
+ * `GetProgramVariant`, and compact `HandlerRead` with `object_type`
  * `PROGRAM_VARIANT` through the same handler, send the `VARID` read of the
  * headers, the `VARIT` read of their texts and the `VARI` read of their
  * values (`RELID` `VA`), each to the free-style data preview, the row count
@@ -127,14 +127,14 @@ describe('onprem', () => {
       ran: readsTheValues,
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
         part: 'source',
         object_type: 'PROGRAM_VARIANT',
-        program_name: 'RMVKON00',
-        variant_name: 'MBW_ABR',
+        parent_name: 'RMVKON00',
+        object_name: 'MBW_ABR',
         variant_language: 'E',
       },
       answers,
@@ -218,14 +218,14 @@ describe('cloud', () => {
       ran: readsTheValues,
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
         part: 'source',
         object_type: 'PROGRAM_VARIANT',
-        program_name: 'RMVKON00',
-        variant_name: 'MBW_ABR',
+        parent_name: 'RMVKON00',
+        object_name: 'MBW_ABR',
         variant_language: 'E',
       },
       answers,

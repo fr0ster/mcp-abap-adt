@@ -289,7 +289,7 @@ describe('the config file --init-conf writes', () => {
       true,
     );
     assert.equal(
-      compact.find((each) => each.text === 'HandlerGet')?.writes,
+      compact.find((each) => each.text === 'HandlerRead')?.writes,
       false,
     );
   });
@@ -591,7 +591,7 @@ describe('the --init-conf file names only what its binary serves', () => {
     for (const binary of [compact, compactHttp]) {
       assert.ok(
         oneSpaced(explained(textOf(binary))).includes(
-          'HandlerGet and HandlerActivate also take a value by its ADT code',
+          'HandlerRead and HandlerActivate also take a value by its ADT code',
         ),
         binary.name,
       );

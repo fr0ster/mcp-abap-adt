@@ -16,7 +16,7 @@ import type { OwnDocument, OwnExample } from './useCases/types.js';
 /** A tool a piece needs, with what its registered schema must offer. */
 export interface ToolNeed {
   readonly kind: 'tool';
-  /** As a page names it: `` `HandlerGet` `PACKAGE` part `contents` ``. */
+  /** As a page names it: `` `HandlerRead` `PACKAGE` part `contents` ``. */
   readonly name: string;
   readonly tool: string;
   /** A value of one of its dispatch fields. */

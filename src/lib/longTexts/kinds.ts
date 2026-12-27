@@ -3,7 +3,7 @@
  * (SE71), a style (SE72) and a standard text (SO10) name their own;
  * `LONG_TEXT`, any other text object, takes the caller's. The one mapping
  * and the one rule of core `GetLongText`'s `kind` and compact
- * `HandlerGet`'s text types (owner, 2026-12-24); each set renders the
+ * `HandlerRead`'s text types (owner, 2026-12-24); each set renders the
  * rule's words in its own argument names.
  */
 export const LONG_TEXT_KINDS = {

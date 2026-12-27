@@ -1,6 +1,6 @@
 /**
  * `analysis/<set>/read-sapscript-form.js` against a fake server: the form's
- * definition (DEF) and texts (TXT) as GetLongText (core) and HandlerGet
+ * definition (DEF) and texts (TXT) as GetLongText (core) and HandlerRead
  * (compact) answer them, parsed by the script — the header and settings,
  * pages and next page, windows with type, default paragraph and placement
  * (one placed on no page said so), paragraphs and character formats, each
@@ -173,11 +173,11 @@ class FormServer extends FixtureServer {
       }
       return answered({ rows: [{ DEVCLASS: 'ZDEMO_PKG' }] });
     }
-    if (name !== 'GetLongText' && name !== 'HandlerGet') {
+    if (name !== 'GetLongText' && name !== 'HandlerRead') {
       return refused(`${name}: not served`);
     }
     const kind = field(args, 'kind') ?? field(args, 'object_type');
-    const text = field(args, 'name') ?? field(args, 'text_name');
+    const text = field(args, 'name') ?? field(args, 'object_name');
     if (kind === 'FORM' && text === 'ZDEMO_FORM') {
       return answered({
         texts: [
@@ -391,7 +391,7 @@ for (const set of SETS) {
       const textReads = server.calls.filter(
         (each) =>
           field(each.args, 'name') === 'ZDEMO_LOGO' ||
-          field(each.args, 'text_name') === 'ZDEMO_LOGO',
+          field(each.args, 'object_name') === 'ZDEMO_LOGO',
       );
       assert.equal(textReads.length, 1);
       assert.ok(
@@ -423,7 +423,7 @@ for (const set of SETS) {
       );
       const reads = server.calls.filter((each) =>
         names.includes(
-          field(each.args, 'name') ?? field(each.args, 'text_name') ?? '',
+          field(each.args, 'name') ?? field(each.args, 'object_name') ?? '',
         ),
       );
       assert.equal(reads.length, names.length);

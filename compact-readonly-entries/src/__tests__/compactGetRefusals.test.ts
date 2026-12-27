@@ -1,5 +1,5 @@
 /**
- * Each `HandlerGet` route table has its refusal table, member for member:
+ * Each `HandlerRead` route table has its refusal table, member for member:
  * a route without its refusal would be refused only after the call took a
  * connection, and a refusal without its route would refuse what the call
  * answers otherwise.
@@ -27,7 +27,7 @@ import { compactReadRouterMap } from '../handlers/compactReadRoutes';
 
 const keys = (table: object) => Object.keys(table).sort();
 
-describe('HandlerGet: every route has its refusal', () => {
+describe('HandlerRead: every route has its refusal', () => {
   it('source', () => {
     const routed = Object.entries(compactReadRouterMap)
       .filter(([, operations]) => operations.get !== undefined)

@@ -14,11 +14,9 @@
 
 import * as z from 'zod';
 import type { TableMainOf } from '../adtProjections';
+import { COMPACT_OBJECT_TYPES } from './compactObjectTypes';
 import { FIELD_TEXTS } from './fieldTexts';
-import {
-  CONTRACT_OBJECT_TYPES,
-  type ItemExceptionFieldOf,
-} from './objectContract';
+import type { ItemExceptionFieldOf } from './objectContract';
 
 const TEXTS = FIELD_TEXTS.common.contract;
 
@@ -41,7 +39,7 @@ export const PARENT_TYPES: readonly [
 
 /** The shared fields whose values are an enum, each with its values. */
 const ENUMS = {
-  object_type: CONTRACT_OBJECT_TYPES,
+  object_type: COMPACT_OBJECT_TYPES,
   parent_type: PARENT_TYPES,
   include: CLASS_INCLUDES,
   version: ADT_VERSIONS,

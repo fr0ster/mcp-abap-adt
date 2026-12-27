@@ -8,7 +8,7 @@
  * must be those, element for element. The version-05 variant, which the RFC
  * itself cannot import, is named unread with its reason.
  *
- * Compact `HandlerGet` reads the same variant as `PROGRAM_VARIANT` through
+ * Compact `HandlerRead` reads the same variant as `PROGRAM_VARIANT` through
  * the same handler.
  *
  * On premise only: the SQL read of these tables is served there; on ABAP
@@ -136,12 +136,12 @@ liveSuite(['onprem'], 'program variants read from their tables', () => {
     readsAsRfc('VARI_VA_SCWM_SAPLUI_DLV_PRD_24111804453270.json', raw);
   });
 
-  it('compact HandlerGet PROGRAM_VARIANT reads the variant as the RFC gave it, with its text', async () => {
-    const raw = await liveCall('HandlerGet', {
+  it('compact HandlerRead PROGRAM_VARIANT reads the variant as the RFC gave it, with its text', async () => {
+    const raw = await liveCall('HandlerRead', {
       part: 'source',
       object_type: 'PROGRAM_VARIANT',
-      program_name: 'RMVKON00',
-      variant_name: 'MBW_ABR',
+      parent_name: 'RMVKON00',
+      object_name: 'MBW_ABR',
       variant_language: 'E',
     });
     const variant = readsAsRfc('VARI_VA_RMVKON00_MBW_ABR.json', raw);

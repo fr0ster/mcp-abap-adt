@@ -306,6 +306,17 @@ export function offersValue(tool: ViewTool, value: string): boolean {
 }
 
 /**
+ * Whether `tool` offers `value` as a value or as a part a grant names
+ * (`HandlerRead.CLASS.outline`, a script's `@calls HandlerRead outline`):
+ * a value of a dispatch field, or of its `part` enum.
+ */
+export function offersValueOrPart(tool: ViewTool, value: string): boolean {
+  return (
+    offersValue(tool, value) || toolFields(tool).values('part').includes(value)
+  );
+}
+
+/**
  * Whether `tool` is a read: its description opens with `[read-only]`, the
  * tag every tool that changes nothing in the system carries and no other
  * does (`descriptionsFunctional.test.ts`, `readOnlyPlacement.test.ts`). The

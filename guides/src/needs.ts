@@ -37,7 +37,7 @@ export function scriptNeed(path: string): Need {
 /**
  * The tool `names` stands for on `set`, as a page names it: on compact
  * with its value (`HandlerSearch` `where_used`) and after it its part with
- * the field (`HandlerGet` `PACKAGE` part `contents`, `HandlerGetPartial`
+ * the field (`HandlerRead` `PACKAGE` part `contents`, `HandlerRead`
  * `PROGRAM` list `EVENTS`). `undefined` where the set has none.
  */
 export function toolNeed(

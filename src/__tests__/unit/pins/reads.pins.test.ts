@@ -3,7 +3,7 @@
  * real adt-clients code: a transaction, an object's structure, a package
  * and a behavior implementation's metadata and source; a function group's
  * main program and its metadata document, through GetFunctionGroup and
- * compact HandlerGet (a call with no part reads what part source reads:
+ * compact HandlerRead (a call with no part reads what part source reads:
  * `compactGetNamesAndParts.test.ts`, `readTools/getPart.test.ts`). SAP's answers are
  * the documents the corpus captured, or a minimal one where it has none.
  */
@@ -269,7 +269,7 @@ describe('cloud', () => {
 
 /**
  * A function group has a source, its main program: GetFunctionGroup and
- * compact HandlerGet read it with part source (or size, from the same one
+ * compact HandlerRead read it with part source (or size, from the same one
  * read), and the group's metadata document with part metadata.
  */
 describe('function group', () => {
@@ -320,7 +320,7 @@ describe('function group', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -339,7 +339,7 @@ describe('function group', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -358,7 +358,7 @@ describe('function group', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -422,7 +422,7 @@ describe('function group', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -441,7 +441,7 @@ describe('function group', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -460,7 +460,7 @@ describe('function group', () => {
       ],
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {

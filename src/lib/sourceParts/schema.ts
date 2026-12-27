@@ -1,5 +1,5 @@
 /**
- * `GetSourcePart`'s arguments (spec §5.4), shared with compact `HandlerGet`'s
+ * `GetSourcePart`'s arguments (spec §5.4), shared with compact `HandlerRead`'s
  * `source_part`: the object, its version, the targets — each an address
  * (whole, or a short form) or the outline's `ref` — and a line range
  * relative to one element.

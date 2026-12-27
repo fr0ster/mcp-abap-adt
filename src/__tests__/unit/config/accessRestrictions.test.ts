@@ -238,7 +238,7 @@ for (const row of ROWS) {
 describe('the deny entries naming an ADT type code', () => {
   for (const code of [
     'HandlerActivate.CLAS/OC',
-    'HandlerGet.DDLS/DF',
+    'HandlerRead.DDLS/DF',
     'HandlerActivate.ENHO/XHH',
   ]) {
     it(`reads ${code} as one entry in every form`, () => {

@@ -330,7 +330,7 @@ async function ownerOf(request: string): Promise<string> {
 
 /** The lines of a request's or task's action log (an answer of detail medium). */
 function logLines(answer: LiveAnswer): string[] {
-  const read = succeeded('HandlerGet TRANSPORT action_log', answer);
+  const read = succeeded('HandlerRead TRANSPORT action_log', answer);
   const entries = member(payloadOf(read), 'entries');
   return Array.isArray(entries) ? entries.map(String) : [];
 }
@@ -459,19 +459,19 @@ liveSuite(
       // The log confirms the removal, as its answer says it does. SAP writes
       // no line for the addition (measured on premise, 2026-12-19): the
       // task's objects, read above, confirm that.
-      const log = await livePrepare('HandlerGet', {
+      const log = await livePrepare('HandlerRead', {
         object_type: 'TRANSPORT',
         part: 'action_log',
-        transport_number: task,
+        object_name: task,
         detail: 'medium',
       });
       const named = logLines(log).filter((line) => line.includes(ENTERED));
       assert.equal(named.length, 1, log.text);
       assert.ok(named[0]?.includes('deleted following object'), log.text);
-      const requestLog = await livePrepare('HandlerGet', {
+      const requestLog = await livePrepare('HandlerRead', {
         object_type: 'TRANSPORT',
         part: 'action_log',
-        transport_number: request,
+        object_name: request,
         detail: 'medium',
       });
       assert.ok(logLines(requestLog).length > 0, requestLog.text);

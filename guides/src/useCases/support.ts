@@ -63,36 +63,53 @@ const COMPACT_CODE: readonly UseCaseCall[] = [
     args: { action: 'search_object', query: 'ZDEMO*' },
   },
   {
-    tool: 'HandlerGetPartial',
-    args: { object_type: 'CLASS', object_name: 'ZCL_DEMO', list: 'METHODS' },
+    tool: 'HandlerRead',
+    args: {
+      object_type: 'CLASS',
+      object_name: 'ZCL_DEMO',
+      part: 'elements',
+      list: 'METHODS',
+    },
   },
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
+    tool: 'HandlerRead',
+    args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
   },
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'LOCAL_DEFINITIONS', class_name: 'ZCL_DEMO' },
+    tool: 'HandlerRead',
+    args: {
+      object_type: 'CLASS',
+      object_name: 'ZCL_DEMO',
+      include: 'definitions',
+    },
   },
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'LOCAL_TYPES', class_name: 'ZCL_DEMO' },
+    tool: 'HandlerRead',
+    args: {
+      object_type: 'CLASS',
+      object_name: 'ZCL_DEMO',
+      include: 'implementations',
+    },
   },
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'LOCAL_MACROS', class_name: 'ZCL_DEMO' },
+    tool: 'HandlerRead',
+    args: { object_type: 'CLASS', object_name: 'ZCL_DEMO', include: 'macros' },
   },
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'LOCAL_TEST_CLASS', class_name: 'ZCL_DEMO' },
+    tool: 'HandlerRead',
+    args: {
+      object_type: 'CLASS',
+      object_name: 'ZCL_DEMO',
+      include: 'testclasses',
+    },
   },
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'CLASS_TEXT_ELEMENTS', class_name: 'ZCL_DEMO' },
+    tool: 'HandlerRead',
+    args: { object_type: 'CLASS_TEXT_ELEMENTS', object_name: 'ZCL_DEMO' },
   },
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'INTERFACE', interface_name: 'ZIF_DEMO' },
+    tool: 'HandlerRead',
+    args: { object_type: 'INTERFACE', object_name: 'ZIF_DEMO' },
   },
   {
     tool: 'HandlerSearch',
@@ -124,54 +141,62 @@ const CORE_PROGRAM_CODE: readonly UseCaseCall[] = [
 ];
 const COMPACT_PROGRAM_CODE: readonly UseCaseCall[] = [
   {
-    tool: 'HandlerGetPartial',
-    args: { object_type: 'PROGRAM', object_name: 'ZDEMO', list: 'FORMS' },
-  },
-  {
-    tool: 'HandlerGet',
-    args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
-  },
-  {
-    tool: 'HandlerGet',
-    args: { object_type: 'INCLUDE', include_name: 'ZDEMO_F01' },
-  },
-  {
-    tool: 'HandlerGet',
-    args: { object_type: 'PROGRAM_TEXT_ELEMENTS', program_name: 'ZDEMO' },
-  },
-  {
-    tool: 'HandlerGet',
-    args: { object_type: 'FUNCTION_GROUP', function_group_name: 'ZDEMO' },
-  },
-  {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: {
-      object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
-      function_group_name: 'ZDEMO',
+      object_type: 'PROGRAM',
+      object_name: 'ZDEMO',
+      part: 'elements',
+      list: 'FORMS',
     },
   },
   {
-    tool: 'HandlerGetPartial',
+    tool: 'HandlerRead',
+    args: { object_type: 'PROGRAM', object_name: 'ZDEMO' },
+  },
+  {
+    tool: 'HandlerRead',
+    args: { object_type: 'INCLUDE', object_name: 'ZDEMO_F01' },
+  },
+  {
+    tool: 'HandlerRead',
+    args: { object_type: 'PROGRAM_TEXT_ELEMENTS', object_name: 'ZDEMO' },
+  },
+  {
+    tool: 'HandlerRead',
+    args: { object_type: 'FUNCTION_GROUP', object_name: 'ZDEMO' },
+  },
+  {
+    tool: 'HandlerRead',
+    args: {
+      object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
+      object_name: 'ZDEMO',
+    },
+  },
+  {
+    tool: 'HandlerRead',
     args: {
       object_type: 'FUNCTION_GROUP',
       object_name: 'ZDEMO',
-      view: 'index',
+      part: 'outline',
+      outline_view: 'index',
     },
   },
   {
-    tool: 'HandlerGetPartial',
+    tool: 'HandlerRead',
     args: {
       object_type: 'FUNCTION_MODULE',
       object_name: 'Z_DEMO',
-      function_group_name: 'ZDEMO',
+      parent_name: 'ZDEMO',
+      part: 'elements',
       read: 'FUNCTION_MODULE_BODY',
     },
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: {
       object_type: 'FUNCTION_MODULE',
-      function_module_name: 'ZDEMO|Z_DEMO',
+      object_name: 'Z_DEMO',
+      parent_name: 'ZDEMO',
     },
   },
 ];
@@ -187,24 +212,24 @@ const CORE_TYPES: readonly UseCaseCall[] = [
 ];
 const COMPACT_TYPES: readonly UseCaseCall[] = [
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'STRUCTURE', structure_name: 'ZDEMO_S' },
+    tool: 'HandlerRead',
+    args: { object_type: 'STRUCTURE', object_name: 'ZDEMO_S' },
   },
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'TABLE_TYPE', table_type_name: 'ZDEMO_TT' },
+    tool: 'HandlerRead',
+    args: { object_type: 'TABLE_TYPE', object_name: 'ZDEMO_TT' },
   },
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'DATA_ELEMENT', data_element_name: 'ZDEMO_DTEL' },
+    tool: 'HandlerRead',
+    args: { object_type: 'DATA_ELEMENT', object_name: 'ZDEMO_DTEL' },
   },
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'DOMAIN', domain_name: 'ZDEMO_DOM' },
+    tool: 'HandlerRead',
+    args: { object_type: 'DOMAIN', object_name: 'ZDEMO_DOM' },
   },
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'TYPE_GROUP', type_group_name: 'ZDEMO' },
+    tool: 'HandlerRead',
+    args: { object_type: 'TYPE_GROUP', object_name: 'ZDEMO' },
   },
 ];
 
@@ -222,6 +247,14 @@ const CORE_TRANSACTION: readonly UseCaseCall[] = [
   },
 ];
 const COMPACT_TRANSACTION: readonly UseCaseCall[] = [
+  {
+    tool: 'HandlerRead',
+    args: {
+      object_type: 'TRANSACTION',
+      object_name: 'ZDEMO',
+      part: 'metadata',
+    },
+  },
   {
     tool: 'HandlerGetData',
     args: {
@@ -262,8 +295,8 @@ const CORE_CHANGES: readonly UseCaseCall[] = [
 const COMPACT_CHANGES: readonly UseCaseCall[] = [
   ...compactVersions(),
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'TRANSPORT', transport_number: 'DEVK900002' },
+    tool: 'HandlerRead',
+    args: { object_type: 'TRANSPORT', object_name: 'DEVK900002' },
   },
 ];
 
@@ -297,10 +330,10 @@ const CORE_ENHANCEMENTS: readonly UseCaseCall[] = [
 ];
 /** On compact part `enhancements` of a program's, an include's or a class's read lists them. */
 const COMPACT_ENHANCEMENT: UseCaseCall = {
-  tool: 'HandlerGet',
+  tool: 'HandlerRead',
   args: {
     object_type: 'ENHANCEMENT_IMPLEMENTATION',
-    enhancement_name: 'ZDEMO_ENH',
+    object_name: 'ZDEMO_ENH',
   },
   when: 'a source code plug-in',
   system: 'onprem',
@@ -352,7 +385,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     compact: [
       ...COMPACT_DUMPS,
       {
-        tool: 'HandlerGet',
+        tool: 'HandlerRead',
         args: {
           object_type: 'APPLICATION_LOG',
           log_object: 'ZDEMO',
@@ -363,11 +396,11 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerGet',
+        tool: 'HandlerRead',
         args: {
           object_type: 'PROGRAM_VARIANT',
-          program_name: 'ZDEMO',
-          variant_name: 'ZJOB',
+          object_name: 'ZJOB',
+          parent_name: 'ZDEMO',
         },
         when: 'the variant a job or a run started the program with, on premise where the free-style data preview is served',
         system: 'onprem',
@@ -376,8 +409,12 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       ...COMPACT_PROGRAM_CODE,
       COMPACT_ENHANCEMENT,
       {
-        tool: 'HandlerGet',
-        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB', part: 'fields' },
+        tool: 'HandlerRead',
+        args: {
+          object_type: 'TABLE',
+          object_name: 'ZDEMO_TAB',
+          part: 'fields',
+        },
       },
       ...COMPACT_TYPES,
       {
@@ -583,8 +620,12 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerGet',
-        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB', part: 'fields' },
+        tool: 'HandlerRead',
+        args: {
+          object_type: 'TABLE',
+          object_name: 'ZDEMO_TAB',
+          part: 'fields',
+        },
       },
       ...COMPACT_TYPES,
       {
@@ -792,26 +833,29 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerGet',
+        tool: 'HandlerRead',
         args: {
           object_type: 'SERVICE_BINDING',
-          service_binding_name: 'ZUI_DEMO_O4',
+          object_name: 'ZUI_DEMO_O4',
           part: 'urls',
         },
       },
       {
-        tool: 'HandlerGet',
+        tool: 'HandlerRead',
         args: {
           object_type: 'SERVICE_DEFINITION',
-          service_definition_name: 'ZUI_DEMO',
+          object_name: 'ZUI_DEMO',
         },
       },
-      { tool: 'HandlerGet', args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' } },
       {
-        tool: 'HandlerGet',
+        tool: 'HandlerRead',
+        args: { object_type: 'DDL', object_name: 'ZI_DEMO' },
+      },
+      {
+        tool: 'HandlerRead',
         args: {
           object_type: 'BEHAVIOR_DEFINITION',
-          behavior_definition_name: 'ZI_DEMO',
+          object_name: 'ZI_DEMO',
         },
       },
       ...COMPACT_CODE,
@@ -887,16 +931,16 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerGet',
+        tool: 'HandlerRead',
         args: {
           object_type: 'MESSAGE_CLASS_MESSAGE',
-          message_class_name: 'ZDEMO',
-          msgno: '001',
+          object_name: '001',
+          parent_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerGet',
-        args: { object_type: 'MESSAGE_CLASS', message_class_name: 'ZDEMO' },
+        tool: 'HandlerRead',
+        args: { object_type: 'MESSAGE_CLASS', object_name: 'ZDEMO' },
       },
       {
         tool: 'HandlerSearch',
@@ -1009,6 +1053,14 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
+        tool: 'HandlerRead',
+        args: {
+          object_type: 'TRANSACTION',
+          object_name: 'ZDEMO',
+          part: 'metadata',
+        },
+      },
+      {
         tool: 'HandlerSearch',
         args: {
           action: 'search_source',
@@ -1026,20 +1078,23 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       },
       ...COMPACT_CODE,
       ...COMPACT_PROGRAM_CODE,
-      { tool: 'HandlerGet', args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' } },
       {
-        tool: 'HandlerGet',
+        tool: 'HandlerRead',
+        args: { object_type: 'DDL', object_name: 'ZI_DEMO' },
+      },
+      {
+        tool: 'HandlerRead',
         args: {
           object_type: 'BEHAVIOR_DEFINITION',
-          behavior_definition_name: 'ZI_DEMO',
+          object_name: 'ZI_DEMO',
         },
       },
       {
-        tool: 'HandlerVersionHistory',
+        tool: 'HandlerRead',
         args: {
-          action: 'list',
-          object_type: 'access_control',
+          object_type: 'ACCESS_CONTROL',
           object_name: 'ZDEMO_ACCESS',
+          part: 'versions',
         },
       },
       {

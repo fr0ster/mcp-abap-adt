@@ -1,6 +1,6 @@
 /**
  * The application-log read, pinned on each variant on `recordingConnection`:
- * `GetApplicationLog`, and compact `HandlerGet` with `object_type`
+ * `GetApplicationLog`, and compact `HandlerRead` with `object_type`
  * `APPLICATION_LOG` through the same handler, send the `BALHDR` read, the
  * `BALDAT` read joined with `BALHDR` under the same conditions, and the
  * `T100` read of the messages' short texts, each to the free-style data
@@ -131,7 +131,7 @@ describe('onprem', () => {
       ran: readsTheMessages,
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -222,7 +222,7 @@ describe('cloud', () => {
       ran: readsTheMessages,
     },
     {
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
       args: {

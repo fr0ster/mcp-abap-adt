@@ -63,7 +63,7 @@ describe('mcp-abap-adt-compact', () => {
       })
       .flatMap((group) => group.getHandlers());
     // HandlerTest in place of HandlerCheckRun and the five unit-test tools.
-    assert.equal(tools.length, 23);
+    assert.equal(tools.length, 21);
     assert.deepStrictEqual(
       tools
         .filter((entry) => entry.toolDefinition.name === 'HandlerSession')
@@ -71,7 +71,7 @@ describe('mcp-abap-adt-compact', () => {
       [['leftover_list', 'leftover_logoff']],
     );
     assert.ok(
-      tools.some((entry) => entry.toolDefinition.name === 'HandlerGetPartial'),
+      tools.some((entry) => entry.toolDefinition.name === 'HandlerRead'),
     );
     assert.ok(
       tools.some((entry) => entry.toolDefinition.name === 'HandlerScript'),
@@ -101,9 +101,9 @@ describe('mcp-abap-adt-compact', () => {
     const reads = compactReadOnlyEntries().map(
       (entry) => entry.toolDefinition.name,
     );
-    assert.equal(reads.length, 11);
+    assert.equal(reads.length, 9);
     assert.ok(reads.includes('HandlerSearch'));
-    assert.ok(reads.includes('HandlerVersionHistory'));
+    assert.ok(reads.includes('HandlerRead'));
     for (const name of reads) assert.ok(ro.includes(name), name);
     for (const name of modifying) {
       assert.ok(namesOf(compactToolSets.rw).includes(name), name);

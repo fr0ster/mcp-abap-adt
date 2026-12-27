@@ -20,9 +20,9 @@
  *
  * The compact cycle, on a third form of the run: HandlerValidate admits the
  * free name, HandlerCreate creates it (the create request alone), and under
- * one HandlerLock HandlerUpdate writes the metadata as HandlerGet read it
+ * one HandlerLock HandlerUpdate writes the metadata as HandlerRead read it
  * back, the configured form's layout and its data provider, in that order;
- * the unlock, HandlerActivate, HandlerGet reads the active layout (what was
+ * the unlock, HandlerActivate, HandlerRead reads the active layout (what was
  * sent), the source naming the provider, the metadata and the schema;
  * HandlerDelete under a second lock.
  */
@@ -467,7 +467,7 @@ liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
     assert.ok(activated.text.includes('Please upload layout'), activated.text);
   });
 
-  it('HandlerValidate, HandlerCreate, HandlerLock, HandlerUpdate (metadata, layout, source), HandlerActivate, HandlerGet, HandlerDelete', async () => {
+  it('HandlerValidate, HandlerCreate, HandlerLock, HandlerUpdate (metadata, layout, source), HandlerActivate, HandlerRead, HandlerDelete', async () => {
     const reference = formName();
     if (reference === undefined) {
       skipRunningTest(NOT_SET);
@@ -555,15 +555,15 @@ liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
       });
     }
     // Metadata as read back, then the layout, then the data provider.
-    const metadataRead = await liveCall('HandlerGet', {
+    const metadataRead = await liveCall('HandlerRead', {
       object_type: 'ADOBE_FORM',
-      adobe_form_name: COMPACT,
+      object_name: COMPACT,
       part: 'metadata',
       version: 'inactive',
     });
     const metadata = textOf(
       'metadata read back',
-      succeeded('HandlerGet ADOBE_FORM metadata', metadataRead),
+      succeeded('HandlerRead ADOBE_FORM metadata', metadataRead),
       'metadata',
     );
     const metadataWritten = await liveCall('HandlerUpdate', {
@@ -610,40 +610,40 @@ liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
       object_name: COMPACT,
     });
     succeeded('HandlerActivate ADOBE_FORM', activated);
-    const activeLayout = await liveCall('HandlerGet', {
+    const activeLayout = await liveCall('HandlerRead', {
       object_type: 'ADOBE_FORM',
-      adobe_form_name: COMPACT,
+      object_name: COMPACT,
       part: 'layout',
       version: 'active',
     });
     assert.equal(
       textOf(
         'active layout',
-        succeeded('HandlerGet ADOBE_FORM layout', activeLayout),
+        succeeded('HandlerRead ADOBE_FORM layout', activeLayout),
         'layout',
       ),
       layout,
     );
-    const activeSource = await liveCall('HandlerGet', {
+    const activeSource = await liveCall('HandlerRead', {
       object_type: 'ADOBE_FORM',
-      adobe_form_name: COMPACT,
+      object_name: COMPACT,
       part: 'source',
     });
     const source = textOf(
       'active source',
-      succeeded('HandlerGet ADOBE_FORM source', activeSource),
+      succeeded('HandlerRead ADOBE_FORM source', activeSource),
       'source',
     );
     assert.equal(providerOf(source), referenceProvider, source);
-    const schema = await liveCall('HandlerGet', {
+    const schema = await liveCall('HandlerRead', {
       object_type: 'ADOBE_FORM',
-      adobe_form_name: COMPACT,
+      object_name: COMPACT,
       part: 'schema',
     });
     assert.ok(
       textOf(
         'schema',
-        succeeded('HandlerGet ADOBE_FORM schema', schema),
+        succeeded('HandlerRead ADOBE_FORM schema', schema),
         'schema',
       ).includes('schema'),
       schema.text,
@@ -674,10 +674,10 @@ liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
     });
     succeeded('HandlerDelete ADOBE_FORM', deleted);
     await expectAbsent({
-      tool: 'HandlerGet',
+      tool: 'HandlerRead',
       args: {
         object_type: 'ADOBE_FORM',
-        adobe_form_name: COMPACT,
+        object_name: COMPACT,
         part: 'metadata',
       },
     });

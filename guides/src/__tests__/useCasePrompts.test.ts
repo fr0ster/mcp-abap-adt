@@ -447,24 +447,24 @@ describe('a use case’s prompt', () => {
     /** Per use case, a call it needs and one that reaches nothing without it. */
     const cases = [
       ['analysis-check-data', 'GetSqlQuery', 'GetDdicFields'],
-      ['analysis-check-data', 'HandlerGetData', 'HandlerGet.TABLE'],
+      ['analysis-check-data', 'HandlerGetData', 'HandlerRead.TABLE'],
       ['analysis-find-business-rule', 'SearchSource', 'GetInclude'],
       [
         'analysis-find-business-rule',
         'HandlerSearch.search_source',
-        'HandlerGet.INCLUDE',
+        'HandlerRead.INCLUDE',
       ],
       ['analysis-find-enhancements', 'GetEnhancements', 'GetClass'],
       [
         'analysis-find-enhancements',
-        'HandlerGet.ENHANCEMENT_SPOT',
-        'HandlerGet.CLASS',
+        'HandlerRead.ENHANCEMENT_SPOT',
+        'HandlerRead.CLASS',
       ],
       ['analysis-find-reusable-api', 'SearchObject', 'GetClass'],
       [
         'analysis-find-reusable-api',
         'HandlerSearch.search_object',
-        'HandlerGet.INTERFACE',
+        'HandlerRead.INTERFACE',
       ],
       ['analysis-package-overview', 'GetPackageTree', 'GetProgram'],
       [
@@ -476,12 +476,12 @@ describe('a use case’s prompt', () => {
       ['analysis-explain-development', 'GetClass', 'CreateReadEnvelope'],
       [
         'analysis-explain-development',
-        'HandlerGet.CLASS',
+        'HandlerRead.CLASS',
         'HandlerBatch.begin',
       ],
       ['development-build-data-model', 'UpdateTable', 'ExecuteReadEnvelope'],
       ['development-test-code', 'RunAbapUnit', 'GetClass'],
-      ['development-test-code', 'HandlerTest.unit_run', 'HandlerGet.CLASS'],
+      ['development-test-code', 'HandlerTest.unit_run', 'HandlerRead.CLASS'],
       ['development-write-code', 'UpdateClass', 'GetClass'],
       ['development-write-code', 'HandlerUpdate.CLASS', 'HandlerUpdate.DDL'],
       ['support-analyze-dump', 'RuntimeGetDumpById', 'RuntimeListFeeds'],
@@ -496,7 +496,7 @@ describe('a use case’s prompt', () => {
       [
         'support-find-message-origin',
         'HandlerSearch.where_used',
-        'HandlerGet.MESSAGE_CLASS_MESSAGE',
+        'HandlerRead.MESSAGE_CLASS_MESSAGE',
       ],
     ] as const;
     for (const [name, needed, other] of cases) {

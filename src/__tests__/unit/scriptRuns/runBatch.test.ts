@@ -284,11 +284,11 @@ describe("a run's communication batch", () => {
     const run = await w.run();
     const begun = await run.call('HandlerBatch', { action: 'begin' }, 1);
     assert.deepEqual(JSON.parse(begun.text), { batch: 'on' });
-    const recorded = await run.call('HandlerGet', classOf('ZCL_A'), 1);
+    const recorded = await run.call('HandlerRead', classOf('ZCL_A'), 1);
     // Recorded: the answer is empty, read by its number after the end.
     assert.equal(recorded.isError, false, recorded.text);
     assert.equal(recorded.text, '');
-    const read = await run.call('HandlerGet', classOf('ZCL_B'), 0);
+    const read = await run.call('HandlerRead', classOf('ZCL_B'), 0);
     assert.ok(read.text.includes('zcl_b'), read.text);
     assert.deepEqual(sent(w.fresh), [0, 0]);
     assert.equal(reads(w.fresh[1]), 0);
@@ -335,7 +335,7 @@ describe("a run's communication batch", () => {
     const w = await world(compact);
     const run = await w.run();
     await run.call('HandlerBatch', { action: 'begin' });
-    await run.call('HandlerGet', classOf('ZCL_A'));
+    await run.call('HandlerRead', classOf('ZCL_A'));
     await run.dispose();
     const ended = await run.call('HandlerBatch', { action: 'end' });
     assert.equal(ended.isError, true, ended.text);

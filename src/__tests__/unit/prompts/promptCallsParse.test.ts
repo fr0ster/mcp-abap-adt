@@ -233,7 +233,7 @@ function placeholderFor(
 function readsEntries(step: PromptStep): boolean {
   if (step.tool === 'ReadTransportObjects') return true;
   return (
-    step.tool === 'HandlerGet' &&
+    step.tool === 'HandlerRead' &&
     step.arguments.some(
       ([name, value]) =>
         name === 'object_type' &&

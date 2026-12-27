@@ -847,7 +847,7 @@ describe('GetSourcePart: report event handlers', () => {
     assert.deepStrictEqual(byExpand.answer, byPart.answer);
   });
 
-  it('compact HandlerGetPartial with targets: the same expanded entry', async () => {
+  it('compact HandlerRead with targets: the same expanded entry', async () => {
     const expanding = () =>
       reportAnalyzer([crossing(SELECTION, 31)], async () => ({
         kind: 'ok',
@@ -857,8 +857,13 @@ describe('GetSourcePart: report event handlers', () => {
     const full = await callWith(expanding(), { ...REPORT_ARGS, targets });
     const compact = await callWith(
       expanding(),
-      { object_type: 'PROGRAM', object_name: 'zprobe_evt_abbr', targets },
-      'HandlerGetPartial',
+      {
+        object_type: 'PROGRAM',
+        object_name: 'zprobe_evt_abbr',
+        part: 'elements',
+        targets,
+      },
+      'HandlerRead',
     );
     assert.equal(compact.isError, false);
     assert.equal(compact.payload.parts[0].kind, 'expanded');

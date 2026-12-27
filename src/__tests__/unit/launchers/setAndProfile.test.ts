@@ -118,11 +118,15 @@ interface Names {
  * (2026-12-22), and the script runs and background runs of one,
  * HandlerScript (2026-12-26), and the debugger of one, HandlerDebug
  * (2026-12-25), the profiler of one, HandlerProfile (2026-12-25), the
- * checks and unit tests of one, HandlerTest (2026-12-25), and the searches
- * and repository reads of one, HandlerSearch (2026-12-25). The record keeps the old code's names; the
+ * checks and unit tests of one, HandlerTest (2026-12-25), the searches
+ * and repository reads of one, HandlerSearch (2026-12-25), and the reads of
+ * one, HandlerRead (2026-12-27). The record keeps the old code's names; the
  * comparison reads each as the tool that does its work now.
  */
 const RENAMED: ReadonlyMap<string, string> = new Map([
+  ['HandlerGet', 'HandlerRead'],
+  ['HandlerGetPartial', 'HandlerRead'],
+  ['HandlerVersionHistory', 'HandlerRead'],
   ['HandlerTransportCreate', 'HandlerTransport'],
   ['HandlerTransportMoveObjects', 'HandlerTransport'],
   ['HandlerTransportSortAndCompress', 'HandlerTransport'],
@@ -207,7 +211,7 @@ const scriptNameNow = (text: string): string =>
  * version history, which read only, so both sets serve them. The comparison
  * expects them wherever the record lists compact's reads.
  */
-const ADDED_READS = ['HandlerSearch', 'HandlerVersionHistory'];
+const ADDED_READS = ['HandlerSearch', 'HandlerRead'];
 
 /**
  * The core reads added on purpose since the record: `GetLongText`, the
@@ -1320,8 +1324,8 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
             'HandlerScript',
             'HandlerScript',
             'HandlerSession',
-            'HandlerGet',
-            'HandlerGetPartial',
+            'HandlerRead',
+            'HandlerRead',
           ];
     /** Lists; the fixed tools they name and would close, or every one. */
     const LISTS: ReadonlyArray<
@@ -1555,7 +1559,7 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       ],
       [
         compactToolSets,
-        'HandlerGet.CLASS',
+        'HandlerRead.CLASS',
         'analysis-explain-development',
         'support-analyze-dump',
       ],
@@ -1741,7 +1745,7 @@ describe('FindTool names what the set and the profile serve now', () => {
     const [read, query] =
       family === 'core'
         ? ['GetSourcePart', 'GetSourcePart']
-        : ['HandlerGetPartial', 'FORM_BODY'];
+        : ['HandlerRead', 'FORM_BODY'];
     for (const transport of TRANSPORTS) {
       for (const set of ['ro', 'rw'] as const) {
         it(`${family}, ${transport}, ${set}: at the default profile and after each switch`, async () => {

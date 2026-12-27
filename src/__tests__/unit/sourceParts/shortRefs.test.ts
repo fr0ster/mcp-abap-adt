@@ -106,15 +106,16 @@ describe('short refs: the parts and index views', () => {
     });
   }
 
-  it("the index view's refs (compact HandlerGetPartial) are short too", async () => {
-    const entry = servedEntries('onprem').get('HandlerGetPartial');
+  it("the index view's refs (compact HandlerRead) are short too", async () => {
+    const entry = servedEntries('onprem').get('HandlerRead');
     assert.ok(entry !== undefined);
     const answer = await entry.call(
       { connection: world() },
       {
         object_type: 'PROGRAM',
         object_name: 'zprog',
-        view: 'index',
+        part: 'outline',
+        outline_view: 'index',
         element_types: ['PROG/PE'],
       },
     );

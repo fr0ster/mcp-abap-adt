@@ -51,7 +51,7 @@ export const READING_PAGES: readonly Page[] = [
         text: {
           core: "A handful of whole sources: one envelope. Open it, give its handle to each read, send it: `CreateReadEnvelope({})`; `GetClass({ class_name: 'ZCL_DEMO', envelope_handle: '<handle>' })` and the others, each recorded under a number; `ExecuteReadEnvelope({ envelope_handle: '<handle>' })` answers them all. SAP is asked once for all of them, and the calls fit in one turn; no tokens are saved, as each source comes to you whole.",
           compact:
-            "A handful of whole sources: one batch. Begin it, make the reads, send it: `HandlerBatch({ action: 'begin' })`; `HandlerGet({ object_type: 'CLASS', class_name: 'ZCL_DEMO' })` and the others, each recorded under a number; `HandlerBatch({ action: 'end' })` sends them all, and `HandlerBatch` `answers` gives those whose `numbers` you name. SAP is asked once for all of them, and the calls fit in one turn; no tokens are saved, as each source you ask for comes to you whole.",
+            "A handful of whole sources: one batch. Begin it, make the reads, send it: `HandlerBatch({ action: 'begin' })`; `HandlerRead({ object_type: 'CLASS', object_name: 'ZCL_DEMO' })` and the others, each recorded under a number; `HandlerBatch({ action: 'end' })` sends them all, and `HandlerBatch` `answers` gives those whose `numbers` you name. SAP is asked once for all of them, and the calls fit in one turn; no tokens are saved, as each source you ask for comes to you whole.",
         },
         needs: [...READ_ENVELOPE, READ_CLASS],
       },

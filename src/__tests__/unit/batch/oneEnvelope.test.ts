@@ -60,7 +60,7 @@ function sap(inner: InnerRequest): PartAnswer {
   };
 }
 
-const TOOLS = ['HandlerGet', 'HandlerLock'];
+const TOOLS = ['HandlerRead', 'HandlerLock'];
 
 const lock = (name: string) => ({ object_type: 'CLASS', object_name: name });
 const unlock = (name: string) => ({
@@ -120,11 +120,11 @@ for (const set of SETS) {
       });
       assert.equal(s.owner.kind(), 'lock');
       refusedOtherKind(
-        await s.call('HandlerGet', {
+        await s.call('HandlerRead', {
           object_type: 'PROGRAM',
-          program_name: 'PROG_A',
+          object_name: 'PROG_A',
         }),
-        'HandlerGet',
+        'HandlerRead',
         'stateless',
         'LOCK',
       );
@@ -178,9 +178,9 @@ for (const set of SETS) {
       });
       await set.begin(s);
       assert.deepStrictEqual(
-        await s.call('HandlerGet', {
+        await s.call('HandlerRead', {
           object_type: 'PROGRAM',
-          program_name: 'PROG_A',
+          object_name: 'PROG_A',
         }),
         {
           content: [],
@@ -201,9 +201,9 @@ for (const set of SETS) {
       );
       // A stateless read: one number.
       assert.deepStrictEqual(
-        await s.call('HandlerGet', {
+        await s.call('HandlerRead', {
           object_type: 'CLASS',
-          class_name: 'CLAS_A',
+          object_name: 'CLAS_A',
         }),
         {
           content: [],
@@ -247,11 +247,11 @@ for (const set of SETS) {
         'UNLOCK',
       );
       refusedOtherKind(
-        await s.call('HandlerGet', {
+        await s.call('HandlerRead', {
           object_type: 'CLASS',
-          class_name: 'CLAS_A',
+          object_name: 'CLAS_A',
         }),
-        'HandlerGet',
+        'HandlerRead',
         'stateless',
         'UNLOCK',
       );
@@ -295,9 +295,9 @@ for (const set of SETS) {
       assert.equal(s.owner.kind(), undefined);
       await set.begin(s);
       assert.deepStrictEqual(
-        await s.call('HandlerGet', {
+        await s.call('HandlerRead', {
           object_type: 'PROGRAM',
-          program_name: 'PROG_A',
+          object_name: 'PROG_A',
         }),
         {
           content: [],
@@ -388,15 +388,15 @@ describe('a call with a part of another kind', () => {
   it('first part refused: the call answers batch_other_kind, its later part of the batch kind is not recorded, no number', async () => {
     const s = await batchStand({
       heldLocks: holding(LOCK_HANDLE_OF_XML),
-      tools: ['HandlerGet'],
+      tools: ['HandlerRead'],
       part: sap,
       groups: [memberOf(['lock', 'read'])],
     });
     s.begin();
     assert.deepStrictEqual(
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'CLASS',
-        class_name: 'CLAS_A',
+        object_name: 'CLAS_A',
       }),
       {
         content: [],
@@ -410,9 +410,9 @@ describe('a call with a part of another kind', () => {
     );
     // No number for it: the next call is 2.
     assert.deepStrictEqual(
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'CLASS',
-        class_name: 'CLAS_B',
+        object_name: 'CLAS_B',
       }),
       {
         content: [],
@@ -436,7 +436,7 @@ describe('a call with a part of another kind', () => {
   it('a later part refused: the call answers batch_other_kind naming its number, the earlier part is sent, its number answers the refusal', async () => {
     const s = await batchStand({
       heldLocks: holding(LOCK_HANDLE_OF_XML),
-      tools: ['HandlerGet'],
+      tools: ['HandlerRead'],
       part: sap,
       groups: [memberOf(['read', 'lock', 'read'])],
     });
@@ -478,15 +478,15 @@ describe('a call with a part of another kind', () => {
   it("a refused part's stateful switch is undone: the next call's read goes stateless into the batch's one envelope", async () => {
     const s = await batchStand({
       heldLocks: holding(LOCK_HANDLE_OF_XML),
-      tools: ['HandlerGet'],
+      tools: ['HandlerRead'],
       part: sap,
       groups: [memberOf(['stateful'])],
     });
     s.begin();
     assert.deepStrictEqual(
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'CLASS',
-        class_name: 'CLAS_A',
+        object_name: 'CLAS_A',
       }),
       {
         content: [],
@@ -499,9 +499,9 @@ describe('a call with a part of another kind', () => {
       'stateless',
     );
     assert.deepStrictEqual(
-      await s.call('HandlerGet', {
+      await s.call('HandlerRead', {
         object_type: 'CLASS',
-        class_name: 'CLAS_B',
+        object_name: 'CLAS_B',
       }),
       {
         content: [],

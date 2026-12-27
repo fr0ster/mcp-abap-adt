@@ -89,14 +89,14 @@ export interface TypeTables {
 
 /**
  * The tools that read fixed tables for some values of one argument, and the
- * tables each value reads: `HandlerGet`'s SAPscript text types read `STXH`
+ * tables each value reads: `HandlerRead`'s SAPscript text types read `STXH`
  * and `STXL`, as `GetLongText` does; its application logs `BALHDR`,
  * `BALDAT` and `T100`, as `GetApplicationLog` does; its program variants
  * `VARID`, `VARIT` and `VARI`, as `GetProgramVariant` does.
  */
 export const TYPE_TABLES: ReadonlyMap<string, TypeTables> = new Map([
   [
-    'HandlerGet',
+    'HandlerRead',
     {
       argument: 'object_type',
       tables: new Map<string, readonly string[]>([
@@ -127,13 +127,13 @@ interface ConditionalTable {
   readonly read: 'given' | 'unless-false';
 }
 
-/** `HandlerGet`'s application logs: the type its log conditions hold for. */
+/** `HandlerRead`'s application logs: the type its log conditions hold for. */
 const APPLICATION_LOG_TYPE = {
   argument: 'object_type',
   value: 'APPLICATION_LOG',
 } as const;
 
-/** `HandlerGet`'s program variants: the type its variant conditions hold for. */
+/** `HandlerRead`'s program variants: the type its variant conditions hold for. */
 const PROGRAM_VARIANT_TYPE = {
   argument: 'object_type',
   value: 'PROGRAM_VARIANT',
@@ -142,7 +142,7 @@ const PROGRAM_VARIANT_TYPE = {
 /**
  * The application-log read reads `T100` only with a language and `BALDAT`
  * unless its messages are declined; the variant read `VARIT` only with a
- * language and `VARI` unless its values are declined; compact `HandlerGet`
+ * language and `VARI` unless its values are declined; compact `HandlerRead`
  * the same under its own argument names.
  */
 export const CONDITIONAL_TABLES: ReadonlyMap<
@@ -164,7 +164,7 @@ export const CONDITIONAL_TABLES: ReadonlyMap<
     ],
   ],
   [
-    'HandlerGet',
+    'HandlerRead',
     [
       {
         table: 'T100',

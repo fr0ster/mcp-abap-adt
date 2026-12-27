@@ -5,7 +5,7 @@
  * Does not look for where the form is used.
  * @input {
  *   "type": "object",
- *   "description": "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with HandlerGet, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
+ *   "description": "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with HandlerRead, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
  *   "properties": {
  *     "form": {"type": "string", "description": "The form's name."},
  *     "language": {"type": "string", "description": "A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition."}
@@ -22,10 +22,10 @@
  *   "required": ["summary", "data"]
  * }
  * @purpose Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.
- * @calls HandlerGet FORM
- * @calls HandlerGet STYLE
- * @calls HandlerGet STANDARD_TEXT
- * @calls HandlerGet LONG_TEXT
+ * @calls HandlerRead FORM
+ * @calls HandlerRead STYLE
+ * @calls HandlerRead STANDARD_TEXT
+ * @calls HandlerRead LONG_TEXT
  * @calls [HandlerGetData]
  * @needs datapreview/freestyle
  * @tables TADIR
@@ -39,12 +39,12 @@
 /** The tools this script calls, by what it does with them: the one place core and compact differ. */
 const TOOLS = {
   /** The form's definition and texts, every language. */
-  form: (name) => ['HandlerGet', { object_type: 'FORM', text_name: name }],
+  form: (name) => ['HandlerRead', { object_type: 'FORM', object_name: name }],
   /** A text an INCLUDE names, every language. */
   text: (object, name, id) => {
-    if (object === 'TEXT') return ['HandlerGet', { object_type: 'STANDARD_TEXT', text_name: name, text_id: id }];
-    if (object === 'FORM' || object === 'STYLE') return ['HandlerGet', { object_type: object, text_name: name, text_id: id }];
-    return ['HandlerGet', { object_type: 'LONG_TEXT', text_object: object, text_name: name, text_id: id }];
+    if (object === 'TEXT') return ['HandlerRead', { object_type: 'STANDARD_TEXT', object_name: name, text_id: id }];
+    if (object === 'FORM' || object === 'STYLE') return ['HandlerRead', { object_type: object, object_name: name, text_id: id }];
+    return ['HandlerRead', { object_type: 'LONG_TEXT', object_name: name, text_object: object, text_id: id }];
   },
   sql: (statement) => ['HandlerGetData', { sql_query: statement, max_rows: 10, detail: 'medium' }],
 };

@@ -4,7 +4,7 @@
  * argument or one ADT type code (`HandlerDelete.CLASS`,
  * `HandlerActivate.CLAS/OC`), or a prefix of those (`HandlerDebug.get_*`).
  * A second value narrows the first to a pair: an action of a type
- * (`HandlerLock.unlock.CLASS`) or a part of a type (`HandlerGet.CLASS.source`),
+ * (`HandlerLock.unlock.CLASS`) or a part of a type (`HandlerRead.CLASS.source`),
  * with `*` on the last segment (`HandlerLock.unlock.*`). Segments are split
  * on `.` only, so a code holding `/` is one value. Tool names and values
  * are matched exactly, case included. Plain code, no

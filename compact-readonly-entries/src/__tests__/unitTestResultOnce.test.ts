@@ -2,7 +2,7 @@
  * Compact unit-test results are read once (spec §4.6, the owner's rule:
  * compact is one ADT request per tool call; the consumer chains and polls).
  *
- * `HandlerTest`'s unit_result and cds_result and `HandlerGet` of a
+ * `HandlerTest`'s unit_result and cds_result, the result of a
  * `UNIT_TEST` / `CDS_UNIT_TEST` run each send the one `GET
  * /sap/bc/adt/abapunit/results/{run_id}` — no status read first, no timer —
  * held open, answered with a document and answered `404` alike, and answer
@@ -109,21 +109,21 @@ const RESULT_CALLS: Array<
     TEST_RESULT_GET,
   ],
   [
-    'HandlerGet UNIT_TEST',
+    'HandlerRead UNIT_TEST',
     handleHandlerGet as never,
     { object_type: 'UNIT_TEST', run_id: 'RUN_A' },
     'read unit test result',
     RESULT_GET,
   ],
   [
-    'HandlerGet CDS_UNIT_TEST',
+    'HandlerRead CDS_UNIT_TEST',
     handleHandlerGet as never,
     { object_type: 'CDS_UNIT_TEST', run_id: 'RUN_A' },
     'read CDS unit test result',
     RESULT_GET,
   ],
   [
-    'HandlerGet UNIT_TEST part source',
+    'HandlerRead UNIT_TEST part source',
     handleHandlerGet as never,
     { object_type: 'UNIT_TEST', part: 'source', run_id: 'RUN_A' },
     'read unit test result',

@@ -48,7 +48,7 @@ import {
 } from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
 import { handleHandlerDeletionCheck } from '../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
 import {
-  TOOL_DEFINITION as HandlerGet,
+  TOOL_DEFINITION as HandlerRead,
   handleHandlerGet,
 } from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import { handleHandlerTest } from '../../../../compact-readonly-entries/src/handlers/handleHandlerTest';
@@ -311,7 +311,7 @@ function compactArguments(
   return args;
 }
 
-/** The types HandlerGet reads only the metadata of. */
+/** The types HandlerRead reads only the metadata of. */
 const METADATA_ONLY = new Set<string>([
   'PACKAGE',
   'DOMAIN',
@@ -434,11 +434,11 @@ const WALKS: Readonly<Record<string, Walk>> = {
       }),
     routes: routesOf(COMPACT_CREATE_ROUTES),
   }),
-  'HandlerGet.object_type': walk({
+  'HandlerRead.object_type': walk({
     values: COMPACT_READ,
     send: (context, value, variant) =>
       handleHandlerGet(context, {
-        ...compactArguments(stated(HandlerGet, variant), value),
+        ...compactArguments(stated(HandlerRead, variant), value),
         // The types whose one part is their metadata (the description's
         // "Parts per type").
         ...(METADATA_ONLY.has(value) ? { part: 'metadata' } : {}),
@@ -625,7 +625,7 @@ const WALKS: Readonly<Record<string, Walk>> = {
       }),
     routes: routesOf(SINGLE_ACTIVATION_ROUTES),
   }),
-  'HandlerVersionHistory.object_type': walk({
+  'HandlerRead.OBJECT_TYPE': walk({
     values: VERSIONED_KINDS,
     send: (context, value) =>
       handleHandlerVersionHistory(context, {

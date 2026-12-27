@@ -192,8 +192,8 @@ it("HandlerBatch begin inside a long session answers the session's handle; a lat
   assert.equal(poolSize(), 1);
 
   const recorded = await s.call(
-    'HandlerGet',
-    { object_type: 'PROGRAM', program_name: 'PROG_A' },
+    'HandlerRead',
+    { object_type: 'PROGRAM', object_name: 'PROG_A' },
     withHeader(handle),
   );
   assert.deepStrictEqual(recorded, { status: 200, text: '', isError: false });
@@ -232,8 +232,8 @@ it("HandlerBatch begin inside a long session answers the session's handle; a lat
 it('no header → a fresh instance: HandlerBatch answers no answer with that number', async () => {
   const handle = await begin();
   await s.call(
-    'HandlerGet',
-    { object_type: 'PROGRAM', program_name: 'PROG_A' },
+    'HandlerRead',
+    { object_type: 'PROGRAM', object_name: 'PROG_A' },
     withHeader(handle),
   );
   const ended = await s.call(
@@ -261,9 +261,9 @@ it('no header → a fresh instance: HandlerBatch answers no answer with that num
 
 it('a call without the header while a batch is open is not recorded there', async () => {
   const handle = await begin();
-  const direct = await s.call('HandlerGet', {
+  const direct = await s.call('HandlerRead', {
     object_type: 'PROGRAM',
-    program_name: 'PROG_D',
+    object_name: 'PROG_D',
   });
   assert.equal(direct.status, 200);
   // Sent at once, on a new instance.
@@ -287,8 +287,8 @@ it('a call without the header while a batch is open is not recorded there', asyn
 it('a dropped HandlerBatch end request keeps its answers', async () => {
   const handle = await begin();
   await s.call(
-    'HandlerGet',
-    { object_type: 'PROGRAM', program_name: 'PROG_A' },
+    'HandlerRead',
+    { object_type: 'PROGRAM', object_name: 'PROG_A' },
     withHeader(handle),
   );
   const held = s.standIn.hold((r) => isEnvelope(r.url) && r.method === 'POST');
@@ -370,14 +370,14 @@ it('two requests with the same header at once: both recorded, numbered in arriva
   );
 
   const first = s.call(
-    'HandlerGet',
-    { object_type: 'PROGRAM', program_name: 'PROG_A' },
+    'HandlerRead',
+    { object_type: 'PROGRAM', object_name: 'PROG_A' },
     withHeader(handle),
   );
   await leaseHeld;
   const second = s.call(
-    'HandlerGet',
-    { object_type: 'PROGRAM', program_name: 'PROG_B' },
+    'HandlerRead',
+    { object_type: 'PROGRAM', object_name: 'PROG_B' },
     withHeader(handle),
   );
   // Both are at the pool; the second waits for the lease.

@@ -147,10 +147,10 @@ const CHANGE_CALLS: ByFamily<Names> = {
   },
   compact: {
     users: 'HandlerSearch (where_used)',
-    source: 'HandlerGet',
+    source: 'HandlerRead',
     uses: [
       { tool: 'HandlerSearch', value: 'where_used' },
-      { tool: 'HandlerGet', value: 'CLASS' },
+      { tool: 'HandlerRead', value: 'CLASS' },
     ],
   },
 };
@@ -273,7 +273,7 @@ const PROFILES: ByFamily<readonly OwnExample[]> = each((family) => [
       : [
           'HandlerSearch.search_object',
           'HandlerSearch.where_used',
-          'HandlerGet.CLASS',
+          'HandlerRead.CLASS',
           'ReadResource',
           'HandlerScript.run',
         ],

@@ -139,10 +139,10 @@ describe('a compact guide’s example', () => {
 
   it('reads a package’s contents, never its source', async () => {
     const view = await viewOf(compactSet);
-    const line = exampleOf(textOf(view, 'tools/package'), 'HandlerGet');
+    const line = exampleOf(textOf(view, 'tools/package'), 'HandlerRead');
     assert.equal(
       line,
-      "- Example: `HandlerGet({ object_type: 'PACKAGE', package_name: 'ZDEMO', part: 'contents' })`",
+      "- Example: `HandlerRead({ object_type: 'PACKAGE', object_name: 'ZDEMO', part: 'contents' })`",
     );
   });
 
@@ -153,12 +153,12 @@ describe('a compact guide’s example', () => {
 
   it('is a script’s call for a tool only a script reaches', async () => {
     const view = await viewOf(compactSet, {
-      scriptOnly: ['HandlerGetPartial'],
+      scriptOnly: ['HandlerRead'],
     });
     const text = textOf(view, 'tools/class-interface');
     assert.ok(
       text.includes(
-        "- Only from a script: `mcp.call('HandlerGetPartial', { object_type: 'CLASS', object_name: 'ZCL_DEMO' })`",
+        "- Only from a script: `mcp.call('HandlerRead', { object_type: 'CLASS', object_name: 'ZCL_DEMO' })`",
       ),
       text,
     );

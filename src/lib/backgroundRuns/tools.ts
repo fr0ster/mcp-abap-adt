@@ -122,7 +122,7 @@ export function isBackgroundRunTool(name: string): boolean {
 const COMPACT_LONG_READS: ReadonlySet<string> = new Set([
   'HandlerFeed',
   'HandlerGetData',
-  'HandlerGet',
+  'HandlerRead',
   'HandlerSearch',
   'HandlerTest',
 ]);

@@ -285,7 +285,7 @@ const FULL: BatchEntryCase[] = [
 ];
 
 /**
- * `HandlerGet` with part `source` (given or absent), per type with a source;
+ * `HandlerRead` with part `source` (given or absent), per type with a source;
  * a function module by `GROUP|MODULE` and by `function_group_name`.
  */
 const SOURCE_READS: Array<[string, Record<string, unknown>]> = [
@@ -312,7 +312,7 @@ const SOURCE_READS: Array<[string, Record<string, unknown>]> = [
   ['CLASS_TEXT_ELEMENTS', { class_name: 'CLAS_A' }],
 ];
 
-/** `HandlerGet` with part `metadata`: the one metadata GET. */
+/** `HandlerRead` with part `metadata`: the one metadata GET. */
 const METADATA_READS: Array<[string, Record<string, unknown>]> = [
   ['PACKAGE', { package_name: 'PKG_A' }],
   ['DOMAIN', { domain_name: 'DOM_A' }],
@@ -369,7 +369,7 @@ const LOCKED_TYPES: Array<[string, string]> = [
   ['CLASS_TEXT_ELEMENTS', 'CLAS_A'],
 ];
 
-/** A metadata document as `HandlerGet` part `metadata` answers it. */
+/** A metadata document as `HandlerRead` part `metadata` answers it. */
 const DOCUMENT = '<?xml version="1.0" encoding="utf-8"?><document/>';
 
 /** `HandlerUpdate` under `lock_handle`: every type but PACKAGE, one write each. */
@@ -436,42 +436,42 @@ const SOURCE_WRITES: Array<[string, Record<string, unknown>]> = [
 /** The compact set's single-request calls. */
 const COMPACT: BatchEntryCase[] = [
   {
-    tool: 'HandlerGet',
-    args: { object_type: 'CLASS', part: 'draft', class_name: 'CLAS_A' },
+    tool: 'HandlerRead',
+    args: { object_type: 'CLASS', part: 'draft', object_name: 'CLAS_A' },
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: {
       object_type: 'FUNCTION_MODULE',
       part: 'draft',
-      function_module_name: 'Z_FM_A',
-      function_group_name: 'ZFG_A',
+      object_name: 'Z_FM_A',
+      parent_name: 'ZFG_A',
     },
   },
   ...SOURCE_READS.map(([object_type, names]) => ({
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: { object_type, ...names },
   })),
   ...SOURCE_READS.map(([object_type, names]) => ({
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: { object_type, part: 'source', ...names },
   })),
   ...METADATA_READS.map(([object_type, names]) => ({
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: { object_type, part: 'metadata', ...names },
   })),
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: {
       object_type: 'MESSAGE_CLASS_MESSAGE',
       part: 'metadata',
-      message_class_name: 'MSAG_A',
-      msgno: '001',
+      parent_name: 'MSAG_A',
+      object_name: '001',
     },
     body: MESSAGE_CLASS_DOCUMENT,
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: {
       part: 'object_structure',
       object_adt_type: 'CLAS/OC',
@@ -480,7 +480,7 @@ const COMPACT: BatchEntryCase[] = [
     body: OBJECT_STRUCTURE,
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: {
       part: 'node_structure',
       object_adt_type: 'CLAS/OC',
@@ -488,7 +488,7 @@ const COMPACT: BatchEntryCase[] = [
     },
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: {
       part: 'node_structure',
       object_adt_type: 'PROG/P',
@@ -498,7 +498,7 @@ const COMPACT: BatchEntryCase[] = [
   },
   // A package's blank body: the empty listing, both readings stated.
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: {
       part: 'node_structure',
       object_adt_type: 'DEVC/K',
@@ -507,7 +507,7 @@ const COMPACT: BatchEntryCase[] = [
     body: '',
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: {
       part: 'node_structure',
       object_adt_type: 'DEVC/K',
@@ -516,35 +516,35 @@ const COMPACT: BatchEntryCase[] = [
     body: NODE_LEVEL,
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: { part: 'virtual_folders', object_search_pattern: 'Z*' },
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: {
       object_type: 'TRANSPORT',
       part: 'metadata',
-      transport_number: TRANSPORT,
+      object_name: TRANSPORT,
     },
     body: TRANSPORT_DOCUMENT,
   },
   {
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: {
       object_type: 'TRANSPORT',
       part: 'action_log',
-      transport_number: TRANSPORT,
+      object_name: TRANSPORT,
     },
   },
   ...['activation_status', 'activation_results'].map((part) => ({
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: { part, run_id: 'RUN_A' },
   })),
   ...[
     { object_type: 'TABLE', table_name: 'TAB_A' },
     { object_type: 'STRUCTURE', structure_name: 'TAB_A' },
   ].map((named) => ({
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: { ...named, part: 'fields' },
     body: TABLE_DOCUMENT,
   })),
@@ -555,22 +555,22 @@ const COMPACT: BatchEntryCase[] = [
   },
   { tool: 'HandlerSearch', args: { action: 'adt_types' } },
   {
-    tool: 'HandlerVersionHistory',
-    args: { action: 'list', object_type: 'class', object_name: 'CLAS_A' },
+    tool: 'HandlerRead',
+    args: { part: 'versions', object_type: 'CLASS', object_name: 'CLAS_A' },
   },
   {
-    tool: 'HandlerVersionHistory',
+    tool: 'HandlerRead',
     args: {
-      action: 'source',
-      object_type: 'enhancement',
+      part: 'version_source',
+      object_type: 'ENHANCEMENT_IMPLEMENTATION',
       content_uri: versionUri('enhancements/enhoxhh/zexample/source/main'),
     },
   },
   {
-    tool: 'HandlerVersionHistory',
+    tool: 'HandlerRead',
     args: {
-      action: 'diff',
-      object_type: 'class',
+      part: 'version_diff',
+      object_type: 'CLASS',
       content_uri_from: VERSION_URI,
       content_uri_to: versionUri(VERSION_PATHS.Class, '2'),
     },
@@ -656,7 +656,7 @@ const COMPACT: BatchEntryCase[] = [
     body: UNIT_RESULT,
   })),
   ...['UNIT_TEST', 'CDS_UNIT_TEST'].map((object_type) => ({
-    tool: 'HandlerGet',
+    tool: 'HandlerRead',
     args: { object_type, run_id: 'RUN_A' },
     body: UNIT_RESULT,
   })),

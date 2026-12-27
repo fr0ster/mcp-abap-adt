@@ -126,7 +126,7 @@ const TABLE_TOOLS: readonly Argument[] = [
     shared: ['MSAG', 'MSAG/N, MSAG/NN'],
   },
   {
-    tool: 'HandlerGet.object_adt_type (object_structure)',
+    tool: 'HandlerRead.object_adt_type (object_structure)',
     send: (context, value) =>
       handleHandlerGet(context, {
         part: 'object_structure',
@@ -137,7 +137,7 @@ const TABLE_TOOLS: readonly Argument[] = [
     shared: ['MSAG', 'MSAG/N, MSAG/NN'],
   },
   {
-    tool: 'HandlerGet.object_adt_type (node_structure)',
+    tool: 'HandlerRead.object_adt_type (node_structure)',
     send: (context, value) =>
       handleHandlerGet(context, {
         part: 'node_structure',

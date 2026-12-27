@@ -3,13 +3,12 @@
   "HandlerScript",
   "HandlerSession",
   "HandlerResource",
-  "HandlerHelp",
-  "FindScript"
+  "HandlerHelp"
  ],
  "digests": {
   "HandlerScript": {
-   "description": "7fbc5602f5d43dca8f9ef2d44f96731739d5dbc19eafae53cb64939907601614",
-   "inputSchema": "3c2941ac6e3ccf0f8dfdc4725b8e155ccdd9345d74e8de2e9f8afc83ddf081a5",
+   "description": "6484aaaedbe3a3a166a705bcb99aeae04e9b423f9340b5776030d8c2f7864f7d",
+   "inputSchema": "77fe2bdf7e06f5fb1d2d372ad7852cb9c97b393bb4c4bdf8eb5ad57bfe3a0e46",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerSession": {
@@ -26,11 +25,6 @@
    "description": "681b89ce9b51f7744c568aba61a8d9c74025f0bdbc4c06e073ecd29e7f3dec26",
    "inputSchema": "715a937205f9a1035e8100cd69a85b5b4e5eee7d53f1e6036332f0791ab0b7c1",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "FindScript": {
-   "description": "ee4174249db122c9a5a5891926b9f52a86ca5035d3cad307477eee03327136fd",
-   "inputSchema": "a1d3a5236d76a293b25e833acd8dd91297d7c589e1e0214bc2ee58901ca626d7",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   }
  }
 }

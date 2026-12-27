@@ -31,7 +31,8 @@ const EXCLUDED_ACTIONS: ReadonlyMap<
       ['batch_answers', 'debugger'],
     ]),
   ],
-  // A sub-run has no handle, and the background runs are the model's: a
+  // A sub-run has no handle, finding a script is the model's (FindScript
+  // was the model's alone), and the background runs are the model's: a
   // script calls `run` alone.
   [
     'HandlerScript',
@@ -39,6 +40,7 @@ const EXCLUDED_ACTIONS: ReadonlyMap<
       ['stop', 'script'],
       ['get', 'script'],
       ['list', 'script'],
+      ['find', 'script'],
       ['run_get', 'background_runs'],
       ['run_list', 'background_runs'],
       ['run_discard', 'background_runs'],

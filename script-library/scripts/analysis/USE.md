@@ -9,7 +9,7 @@ resource with `ReadResource` (compact: `HandlerResource` `read`) when you need i
 one with `ListResources` (compact: `HandlerResource` `list`) and a `query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of
 a whole analysed set `<name of the set> / <what>`).
 
-Each script's args are in its block below; `FindScript` with its name gives each arg in words, how
+Each script's args are in its block below; `FindScript` (compact: `HandlerScript` `find`) with its name gives each arg in words, how
 it works and what its answer holds.
 
 **Running the scripts from a script of your own.** `mcp.call` answers a tool's result, `{ content:

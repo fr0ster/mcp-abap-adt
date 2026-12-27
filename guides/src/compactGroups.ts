@@ -199,6 +199,5 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     { tool: 'HandlerBatch' },
     { tool: 'HandlerSession' },
     { tool: 'HandlerHelp' },
-    { tool: 'FindScript' },
   ],
 };

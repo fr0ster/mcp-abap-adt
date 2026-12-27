@@ -243,7 +243,7 @@ describe('every library catalog fits one answer', () => {
     );
     assert.ok(
       block.includes(
-        "\n- In full: `FindScript({ query: 'read-class-enhancement' })`",
+        "\n- In full: `HandlerScript({ action: 'find', query: 'read-class-enhancement' })`",
       ),
       block,
     );
@@ -414,7 +414,7 @@ describe('what a run of a script does on this server', () => {
     assert.ok(corpus !== undefined && corpus.here === undefined);
   });
 
-  it("FindScript, by the script's name, answers what a run does here", async () => {
+  it("HandlerScript find, by the script's name, answers what a run does here", async () => {
     const { client } = await clientFor({
       set: compactReadOnlySet,
       dataTools: true,
@@ -422,7 +422,8 @@ describe('what a run of a script does on this server', () => {
       library,
     });
     try {
-      const answer = await client.call('FindScript', {
+      const answer = await client.call('HandlerScript', {
+        action: 'find',
         query: 'read-class-enhancement',
       });
       assert.equal(answer.isError, false, JSON.stringify(answer.payload));

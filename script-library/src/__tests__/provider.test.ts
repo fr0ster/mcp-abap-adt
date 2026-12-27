@@ -107,10 +107,13 @@ describe('the script library: what a view serves', () => {
       const run = setKind === 'compact' ? 'HandlerScript run' : 'RunScript';
       const list =
         setKind === 'compact' ? '`HandlerResource` `list`' : '`ListResources`';
+      // Compact's FindScript is HandlerScript's find (2026-12-27).
+      const finder =
+        setKind === 'compact' ? 'HandlerScript find' : 'FindScript';
       assert.deepEqual(
         empty.instructionLines?.(setKind, { scriptRuns: true }),
         [
-          `FindScript, where served, finds the ready scripts of the library by the words of the task, best first — what each does and its args with their types and modes, a script's name alone answering it whole —, else ${list} with query \`library\`: run one with ${run} by its script_uri with those args.`,
+          `${finder}, where served, finds the ready scripts of the library by the words of the task, best first — what each does and its args with their types and modes, a script's name alone answering it whole —, else ${list} with query \`library\`: run one with ${run} by its script_uri with those args.`,
         ],
       );
       // The shipped library holds the analysis chain: its line names it.
@@ -124,7 +127,7 @@ describe('the script library: what a view serves', () => {
         '`root`',
         'call-graph.js',
         'excerpt.js',
-        'FindScript',
+        finder,
       ]) {
         assert.ok(lines[1]?.includes(piece), `${piece}\n${lines[1]}`);
       }

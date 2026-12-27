@@ -194,8 +194,11 @@ describe('the instructions', () => {
             scriptRuns,
           }) ?? []
         ).join('\n');
-      assert.ok(linesOf(true).includes('FindScript'), linesOf(true));
-      assert.ok(!linesOf(false).includes('FindScript'), linesOf(false));
+      // Compact's FindScript is HandlerScript's find (2026-12-27).
+      const finder =
+        setKind === 'compact' ? 'HandlerScript find' : 'FindScript';
+      assert.ok(linesOf(true).includes(finder), linesOf(true));
+      assert.ok(!linesOf(false).includes(finder), linesOf(false));
       assert.ok(!linesOf(false).includes('library'), linesOf(false));
     }
   });

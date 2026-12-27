@@ -43,9 +43,13 @@ export interface LibrarySection {
   readonly text: string;
 }
 
-/** What the section says: where the ready scripts are found. */
+/** What the section says: where the ready scripts are found (core's FindScript). */
 export const LIBRARY_SECTION_TEXT =
   'Ready scripts are found by FindScript, where served, from the words of the task, each with its args: look there first, before you write a program of your own.';
+
+/** What compact's section says: its finder is `HandlerScript` `find`. */
+export const COMPACT_LIBRARY_SECTION_TEXT =
+  'Ready scripts are found by HandlerScript find, where served, from the words of the task, each with its args: look there first, before you write a program of your own.';
 
 /** One script in words: what `FindScript` and a catalog say of it. */
 export interface ScriptWords {
@@ -121,10 +125,14 @@ export function scriptWords(header: ScriptHeader): ScriptWords {
  */
 export function librarySection(
   scripts: readonly LibraryScriptInterface[],
+  compact = false,
 ): LibrarySection | undefined {
   return scripts.length === 0
     ? undefined
-    : { [minted]: true, text: LIBRARY_SECTION_TEXT };
+    : {
+        [minted]: true,
+        text: compact ? COMPACT_LIBRARY_SECTION_TEXT : LIBRARY_SECTION_TEXT,
+      };
 }
 
 /**

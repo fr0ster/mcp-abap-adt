@@ -383,7 +383,6 @@
   "since": {
     "compact DiscardResource": null,
     "compact FindGuide": null,
-    "compact FindScript": "25e406bea6bc7c1e",
     "compact FindTool": null,
     "compact HandlerAbapGit": "e23eabe0baf59615",
     "compact HandlerAbapGitGet": null,
@@ -420,7 +419,7 @@
     "compact HandlerRead": "daa342aead79e91d",
     "compact HandlerResource": "f128aaf0574fa98d",
     "compact HandlerRun": "7fcde948b12038cb",
-    "compact HandlerScript": "d8375c41fdf5f083",
+    "compact HandlerScript": "04c3b37953b70f12",
     "compact HandlerScriptGet": null,
     "compact HandlerScriptRun": null,
     "compact HandlerScriptRuns": null,
@@ -630,7 +629,6 @@
     "core WriteScript": "8bf5079d9376649a"
   },
   "pairs": {
-    "compact FindScript": "651b5c951ab1b278",
     "compact HandlerAbapGit": "bdecc9a160a268f2",
     "compact HandlerBatch": "4a52b5c0df289c56",
     "compact HandlerDebug": "391b18fff54091dd",
@@ -640,7 +638,7 @@
     "compact HandlerRead": "fcfb1d21e79650a8",
     "compact HandlerResource": "57dd08f35dae56eb",
     "compact HandlerRun": "d1ed6a4d84725299",
-    "compact HandlerScript": "a1b28cc507ed3639",
+    "compact HandlerScript": "87ede5184e317a85",
     "compact HandlerSearch": "1c02441cef2735a1",
     "compact HandlerSession": "c0ee942ad06097f3",
     "compact HandlerTest": "1d6557031048419f",

@@ -213,6 +213,9 @@
  * `HandlerResource`'s actions (T11c, 2026-12-27); no compact page names
  * `ReadResource`, `WriteResource`, `ListResources`, `DiscardResource` or
  * `WriteScript`, checked.
+ * The compact and compact-ro tool-search pages re-recorded when FindScript
+ * became `HandlerScript`'s find (T11c, 2026-12-27): HandlerScript's entry
+ * gained the search's words; no compact page names `FindScript`, checked.
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -422,7 +425,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact library mcp-abap://guide/reading-much':
     'd4e9cb29927aac1907bebc128f0e35687cc3b3ed11c282e64f39b7770a3d4acc',
   'compact library mcp-abap://guide/tool-search':
-    '23d3fb0ac0c62d272be4f332085ca42e457536f098659c965227b8243f436005',
+    'b06896589f063acb921f7d78d17a57375222b9bd154cf636fe32cb78294e1ddc',
   'compact library mcp-abap://guide/clients/codex':
     '6aeb158f4ce66ca0ae2b3c46690afaf81ce5511f63a2cfb9b993d590239f80d7',
   'compact library mcp-abap://guide/clients/claude-code':
@@ -480,7 +483,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact alone mcp-abap://guide/reading-much':
     '88d9c2033123d1d8dff58fa9d66f5f3683174311c567a9e4ed3c8c4b31a42e10',
   'compact alone mcp-abap://guide/tool-search':
-    '23d3fb0ac0c62d272be4f332085ca42e457536f098659c965227b8243f436005',
+    'b06896589f063acb921f7d78d17a57375222b9bd154cf636fe32cb78294e1ddc',
   'compact alone mcp-abap://guide/clients/codex':
     '6aeb158f4ce66ca0ae2b3c46690afaf81ce5511f63a2cfb9b993d590239f80d7',
   'compact alone mcp-abap://guide/clients/claude-code':
@@ -538,7 +541,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact-ro library mcp-abap://guide/reading-much':
     'd4e9cb29927aac1907bebc128f0e35687cc3b3ed11c282e64f39b7770a3d4acc',
   'compact-ro library mcp-abap://guide/tool-search':
-    'bffefee231f49bb9021e909ed56964a3033e1588b3ec6bcbaccaf0b4968c150a',
+    '3f26c443ec1dba5e21950aa0e0a2905ca5b7c70771354eb32e70d86f7a5e2c37',
   'compact-ro library mcp-abap://guide/clients/codex':
     '6aeb158f4ce66ca0ae2b3c46690afaf81ce5511f63a2cfb9b993d590239f80d7',
   'compact-ro library mcp-abap://guide/clients/claude-code':
@@ -580,7 +583,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact-ro alone mcp-abap://guide/reading-much':
     '88d9c2033123d1d8dff58fa9d66f5f3683174311c567a9e4ed3c8c4b31a42e10',
   'compact-ro alone mcp-abap://guide/tool-search':
-    'bffefee231f49bb9021e909ed56964a3033e1588b3ec6bcbaccaf0b4968c150a',
+    '3f26c443ec1dba5e21950aa0e0a2905ca5b7c70771354eb32e70d86f7a5e2c37',
   'compact-ro alone mcp-abap://guide/clients/codex':
     '6aeb158f4ce66ca0ae2b3c46690afaf81ce5511f63a2cfb9b993d590239f80d7',
   'compact-ro alone mcp-abap://guide/clients/claude-code':

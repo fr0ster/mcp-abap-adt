@@ -63,6 +63,7 @@ import {
   pageText,
   toolServed,
 } from './select.js';
+import { modelScriptFinder } from './storeTools.js';
 import { actionsOf, objectsOf } from './toolFacets.js';
 import { toolPage } from './toolPage.js';
 
@@ -455,10 +456,11 @@ function findingLines(
       }.`,
     );
   }
+  const finder = modelScriptFinder(view);
   if (catalogs.length > 0) {
     items.push(
-      view.modelTools.has('FindScript')
-        ? '`FindScript` finds the ready scripts by the words of the task, each with its args: see there before you write one.'
+      finder !== undefined
+        ? `\`${finder}\` finds the ready scripts by the words of the task, each with its args: see there before you write one.`
         : 'The library catalog (`mcp-abap://library/<group>`) lists the ready scripts, each with its URI.',
     );
   }
@@ -991,7 +993,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
       return [
         ...(scripts
           ? [
-              'See first whether a ready script does the task: FindScript, where served, finds them by the words of the task, else mcp-abap://library/<group>. Where one does it, run it and answer from its result: no guide is needed for it.',
+              `See first whether a ready script does the task: ${setKind === 'compact' ? 'HandlerScript find' : 'FindScript'}, where served, finds them by the words of the task, else mcp-abap://library/<group>. Where one does it, run it and answer from its result: no guide is needed for it.`,
             ]
           : []),
         "Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.",

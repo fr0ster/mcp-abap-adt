@@ -25,7 +25,8 @@ const GUIDE_TOOLS: Readonly<Record<'core' | 'compact', readonly string[]>> = {
     'HandlerHelp.find_tool',
     'HandlerHelp.find_guide',
     'HandlerHelp.read_guide',
-    'FindScript',
+    // FindScript's place: HandlerScript's find (spec §7).
+    'HandlerScript.find',
   ],
 };
 /** The reads of resources a profile may hold alone. */

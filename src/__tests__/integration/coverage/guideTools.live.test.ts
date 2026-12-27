@@ -12,7 +12,8 @@
  * - `FindScript` lists the ready scripts, the one for the uses among them.
  *
  * - compact's `HandlerHelp`, through a compact server with the same
- *   providers: `find_guide`, `read_guide` and `find_tool` the same.
+ *   providers: `find_guide`, `read_guide` and `find_tool` the same, and
+ *   `HandlerScript` `find` as `FindScript`, the script for the uses found.
  *
  * None of them sends anything to SAP; nothing is created, changed or
  * deleted.
@@ -122,6 +123,23 @@ liveSuite(['onprem', 'cloud'], 'The guide tools', () => {
         String(member(card, 'name')),
       );
       assert.ok(names.includes('HandlerSearch'), names.join(', '));
+    });
+
+    it('HandlerScript find finds the script for the uses', async () => {
+      const answered = await liveCall('HandlerScript', {
+        action: 'find',
+        query: 'where used',
+      });
+      const answer = succeeded('HandlerScript', answered);
+      const scripts = member(payloadOf(answer), 'scripts');
+      assert.ok(Array.isArray(scripts), answer.text);
+      assert.ok(
+        scripts.some(
+          (script) =>
+            member(script, 'uri') === 'mcp-abap://library/analysis/impact.js',
+        ),
+        answer.text,
+      );
     });
   });
 });

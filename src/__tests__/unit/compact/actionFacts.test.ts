@@ -101,7 +101,13 @@ describe('the facts of each action', () => {
     const { reads, ordered, writes } = kinds('HandlerScript');
     assert.deepEqual(ordered, []);
     assert.deepEqual(writes.sort(), ['run', 'run_discard', 'stop']);
-    assert.deepEqual(reads.sort(), ['get', 'list', 'run_get', 'run_list']);
+    assert.deepEqual(reads.sort(), [
+      'find',
+      'get',
+      'list',
+      'run_get',
+      'run_list',
+    ]);
   });
 
   it('HandlerResource: read and list are reads, write and discard change the store; none ordered', () => {

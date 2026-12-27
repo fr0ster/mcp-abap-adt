@@ -144,6 +144,7 @@ import {
 import { HANDLER_HELP } from '../lib/compact/helpGroup.js';
 import {
   compactGuideToolsGroup,
+  compactScriptFinder,
   type HelpSwitch,
   withHelpSwitch,
 } from '../lib/compact/helpTools.js';
@@ -155,12 +156,15 @@ import {
 import { resourceHandlersGroupOf } from '../lib/compact/resourceTools.js';
 import {
   CompactScriptHandlersGroup,
+  JoinedScriptGroup,
   servedScriptActions,
+  withScriptFind,
 } from '../lib/compact/scriptRuns/group.js';
 import {
   BACKGROUND_RUN_ACTIONS,
   HANDLER_SCRIPT,
   SCRIPT_ACTIONS,
+  SCRIPT_FIND_ACTION,
   SCRIPT_RUN_ACTIONS,
   type ScriptAction,
 } from '../lib/compact/scriptRuns/handleHandlerScript.js';
@@ -518,6 +522,8 @@ interface SiteFlags {
    * script's view decides its own definitions alone.
    */
   readonly model: boolean;
+  /** Compact's `HandlerScript` keeps `find`: the entry the launcher joined it into. */
+  readonly finds?: true;
 }
 
 /** A core tool beside the read envelopes: the keys its schema declares, and whether its reads are recorded. */
@@ -815,6 +821,8 @@ export abstract class BaseMcpServer extends McpServer {
   private readonly runToolsRegistered = new Map<string, RegisteredTool>();
   /** The scripts the providers serve in the view now, where the model has a run tool (`describeLibraryScripts`). */
   private servedScripts: readonly LibraryScriptInterface[] = [];
+  /** The library the run tools are described with, where one is served (`describeLibraryScripts`). */
+  private servedLibrary: SelectedLibrary | undefined;
 
   /** Every tool registered for the model through the call site, by name: what `UseProfile` enables and disables. */
   private readonly modelToolsRegistered = new Map<string, RegisteredTool>();
@@ -3378,10 +3386,11 @@ export abstract class BaseMcpServer extends McpServer {
                 inferred),
             ];
       this.registerSiteGroups(groups, scriptGroups, true);
-      this.describeLibraryScripts();
-      this.listProvidedPrompts();
       const filterImplicit = (implicit: IHandlerGroup[]) =>
         handlersRegistry.filterImplicitGroups?.(implicit) ?? implicit;
+      this.describeLibraryScripts();
+      this.joinScriptFind(filterImplicit);
+      this.listProvidedPrompts();
       this.registerGuideTools(
         filterImplicit,
         scriptGroups !== undefined,
@@ -3443,6 +3452,7 @@ export abstract class BaseMcpServer extends McpServer {
    */
   private describeLibraryScripts(): void {
     this.servedScripts = [];
+    this.servedLibrary = undefined;
     if (this.resourceProviders.length === 0) return;
     if (this.runToolsRegistered.size === 0) return;
     const facts = this.startFacts();
@@ -3453,9 +3463,11 @@ export abstract class BaseMcpServer extends McpServer {
           this.resourceProviders.flatMap(
             (provider) => provider.scriptInterfaces?.(facts.view) ?? [],
           ),
+          this.setKind === 'compact',
         ),
     );
     this.servedScripts = library.scripts;
+    this.servedLibrary = library;
     for (const [name, registered] of this.runToolsRegistered) {
       const listed = this.modelViewTools.get(name);
       if (listed === undefined) continue;
@@ -3499,6 +3511,92 @@ export abstract class BaseMcpServer extends McpServer {
       taken,
       true,
     );
+  }
+
+  /**
+   * Compact's `HandlerScript` with `find` (FindScript's place, spec §7),
+   * once the view is built and the scripts are known: where FindScript
+   * would be served — a provider, the model's run, a script to find —
+   * the registered `HandlerScript` gets `find` through the model's access
+   * filter (`filter`, as FindScript went through it), its registration
+   * updated in place: its listing, its site tool and the view's tool. A
+   * script never calls `find` (`scriptExcludedAction`), so the script's
+   * map keeps its tool. Nothing where the filter leaves `find` out.
+   */
+  private joinScriptFind(
+    filter: (groups: IHandlerGroup[]) => IHandlerGroup[],
+  ): void {
+    if (this.setKind !== 'compact' || this.resourceProviders.length === 0) {
+      return;
+    }
+    const registered = this.modelToolsRegistered.get(HANDLER_SCRIPT);
+    const site = this.siteTools.get(HANDLER_SCRIPT);
+    if (registered === undefined || site === undefined) return;
+    // The providers' scripts as `describeLibraryScripts` selected them: no
+    // guide page or card is asked for here.
+    const finder = compactScriptFinder({
+      scripts: this.servedScripts,
+      view: this.providerView(),
+      own: this.ownKept(),
+    });
+    if (finder === undefined) return;
+    const joined = filter([
+      new JoinedScriptGroup(
+        noConnectionContext(),
+        withScriptFind(site.entry, finder),
+      ),
+    ])
+      .flatMap((group) => group.getHandlers())
+      .find((entry) => entry.toolDefinition.name === HANDLER_SCRIPT);
+    if (joined === undefined) return;
+    const tool = this.siteToolOf(
+      joined,
+      statedEnvironment(this.statedSystemType()),
+      {
+        servesEnvelopes: false,
+        served: new Set(this.siteTools.keys()),
+        model: true,
+        finds: true,
+      },
+    );
+    if (tool === undefined) return;
+    // With the library section the run tool carries (`describeLibraryScripts`).
+    const listedOnly = this.modelDescriptionOf(tool);
+    const description = this.servedLibrary?.describe(listedOnly) ?? listedOnly;
+    const inputSchema = tool.site.inputSchema;
+    const viewTool = viewToolOf(
+      HANDLER_SCRIPT,
+      description,
+      inputSchema,
+      tool.listed.search,
+      tool.listed.outputSchema,
+    );
+    if (!offersValue(viewTool, SCRIPT_FIND_ACTION)) return;
+    // The script's map keeps its tool: a script never calls find, and
+    // its own view (where one is kept) was decided at the start.
+    this.siteTools.set(HANDLER_SCRIPT, tool.site);
+    this.modelViewTools.set(HANDLER_SCRIPT, viewTool);
+    const listed = this.modelListings.get(HANDLER_SCRIPT);
+    // The schema object itself, as `registerTool` took it: `update`'s
+    // `paramsSchema` takes a raw shape and would rebuild it without its
+    // own rules. `find` is a read: it never takes a hint away.
+    registered.inputSchema = inputSchema;
+    const annotations = readOnlyHintAnnotations(
+      joined.toolDefinition,
+      this.readOnlyHint,
+    );
+    registered.update({
+      description,
+      ...(annotations === undefined ? {} : { annotations }),
+    });
+    if (listed !== undefined) {
+      this.modelListings.set(HANDLER_SCRIPT, {
+        ...listed,
+        description,
+        inputSchema,
+      });
+    }
+    this.builtProviderView = undefined;
   }
 
   /** The names the switch's words give its tools: compact's HandlerHelp actions, or core's. */
@@ -3558,16 +3656,21 @@ export abstract class BaseMcpServer extends McpServer {
   /** What the providers offer the guide tools in the provider view now. */
   private guideFacts() {
     const { providers, view } = this.startFacts();
-    const keeps = (kind: 'guide' | 'script'): boolean =>
-      this.scriptRunOwner?.resources !== undefined &&
-      offeredResourceKinds(this.resourceScopes).includes(kind);
     return {
       pages: providers.flatMap((each) => each.guidePages?.(view) ?? []),
       cards: providers.flatMap((each) => each.toolCards?.(view) ?? []),
       scripts: this.servedScripts,
       view,
-      own: { guides: keeps('guide'), scripts: keeps('script') },
+      own: this.ownKept(),
     };
+  }
+
+  /** Whether the store keeps the user's own guides and scripts for the caller. */
+  private ownKept(): { readonly guides: boolean; readonly scripts: boolean } {
+    const keeps = (kind: 'guide' | 'script'): boolean =>
+      this.scriptRunOwner?.resources !== undefined &&
+      offeredResourceKinds(this.resourceScopes).includes(kind);
+    return { guides: keeps('guide'), scripts: keeps('script') };
   }
 
   /**
@@ -4046,6 +4149,7 @@ export abstract class BaseMcpServer extends McpServer {
       true,
     );
     this.describeLibraryScripts();
+    this.joinScriptFind((groups) => profile.filterImplicit(groups));
     this.providerPromptNames = profile.prompts;
     this.listProvidedPrompts();
     this.registerGuideTools(
@@ -4780,6 +4884,7 @@ export abstract class BaseMcpServer extends McpServer {
     const entry = servedScriptActions(given, {
       scriptRuns: this.scriptRunOwner !== undefined,
       backgroundRuns: this.backgroundRuns !== undefined,
+      finds: flags.finds === true,
     });
     if (entry === undefined) return undefined;
     const name = entry.toolDefinition.name;

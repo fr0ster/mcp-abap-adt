@@ -111,7 +111,7 @@ if (args.language !== undefined) {
  * to the line before it, as SAPscript reads it, so a control command written
  * over several lines is one command; `at` the number of its first stored
  * line (from 1), `stored` the stored lines it was made of. The lines come as
- * GetLongText answers them, without trailing blanks: a continued line that
+ * HandlerRead LONG_TEXT answers them, without trailing blanks: a continued line that
  * ended in a blank is joined without it.
  */
 function joined(lines) {

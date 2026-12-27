@@ -104,8 +104,12 @@ export class SelectedLibrary {
 
   private readonly section: LibrarySection | undefined;
 
-  constructor(readonly scripts: readonly LibraryScriptInterface[]) {
-    this.section = librarySection(scripts);
+  /** `compact`: the section names compact's finder (`HandlerScript` `find`). */
+  constructor(
+    readonly scripts: readonly LibraryScriptInterface[],
+    compact = false,
+  ) {
+    this.section = librarySection(scripts, compact);
   }
 
   /** `description` with the section (`withLibrarySection`). */

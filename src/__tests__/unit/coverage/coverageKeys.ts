@@ -405,7 +405,9 @@ export const SENDS_NOTHING: ReadonlySet<CoverageKey> = new Set([
   'ReadGuide',
   'FindTool',
   'FindScript',
-  // Compact's guide actions, the same (2026-12-25).
+  // Compact's guide actions and its script search, the same (2026-12-25,
+  // 2026-12-27).
+  'HandlerScript#find',
   'HandlerHelp#find_tool',
   'HandlerHelp#find_guide',
   'HandlerHelp#read_guide',

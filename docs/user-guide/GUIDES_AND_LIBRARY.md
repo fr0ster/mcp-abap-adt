@@ -24,11 +24,11 @@ The model has three ways in, and needs no tool list to use them.
   reads inside a script with `Promise.all` — up to the limits the descriptions state, and that a
   call that takes another's data waits for it; where the model is served no run tool, it names
   tool calls alone. Each provider adds its own lines after them, for
-  example where the guides' index is; the library's line says that `FindScript` finds its ready scripts
+  example where the guides' index is; the library's line says that `FindScript` (compact: `HandlerScript` `find`) finds its ready scripts
   and their interfaces. The instructions are fixed when the server
   starts: they name no tool the access configuration might deny. What a server actually offers is
   in the guides.
-- **`FindScript`.** It finds the scripts this server serves, then the user's own stored scripts, by
+- **`FindScript`** (compact: `HandlerScript` `find`, `max_results` for `limit`). It finds the scripts this server serves, then the user's own stored scripts, by
   the words of the task: those holding the most of them first, at most five unless `limit` says more
   (the answer says how many more matched), each with its URI, what it does in one sentence (its
   `@purpose`) and its args, generated from the typed headers (see the script library below). A
@@ -146,7 +146,9 @@ tool.
 On compact, `FindGuide`, `ReadGuide` and `FindTool` are the actions `find_guide`, `read_guide` and `find_tool` of one
 tool, `HandlerHelp` (since 2026-12-25), with the same inputs and answers, except that `find_tool` takes `task` where
 `FindTool` takes `action`; beside them it serves the profile switch as `use_profile` (the core `UseProfile`). An access
-entry names them as `HandlerHelp.find_guide` and so on. `FindScript` stays a tool of its own.
+entry names them as `HandlerHelp.find_guide` and so on. `FindScript` is `HandlerScript`'s action `find` (since
+2026-12-27), with `max_results` for `limit` and the same answer, served where `FindScript` was; its entry is
+`HandlerScript.find`.
 
 | Tool | Input | Answer |
 |---|---|---|
@@ -1743,7 +1745,7 @@ the server's instructions lose the library's lines. Any other value stops the st
 ([CLI options](CLI_OPTIONS.md), [YAML config](../configuration/YAML_CONFIG.md)).
 
 `--guides=off` hides the server's guides the same way, so that the same case can be run with and without
-them: `FindGuide`, `ReadGuide` and `FindTool` are not listed (`FindScript` is: it belongs to the library), no `mcp-abap://guide/…` resource is
+them: `FindGuide`, `ReadGuide` and `FindTool` are not listed (`FindScript` is, compact's `HandlerScript` `find` too: it belongs to the library), no `mcp-abap://guide/…` resource is
 listed or read (a guide URI answers `resource_not_available`), the prompt catalog is gone, and the server's
 instructions and tool descriptions say nothing of a guide — the server's description then names no starting
 point. Guides of your own are still listed and read with the resource tools, where those have a store. A prompt of your

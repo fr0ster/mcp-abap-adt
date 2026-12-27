@@ -325,7 +325,7 @@ export interface ScriptPieces {
   readonly block: string;
   /** Its run by the model, or from a script. */
   readonly run: { readonly model: string; readonly script: string };
-  /** Where its header is read whole: by the model's FindScript, or as its code. */
+  /** Where its header is read whole: by the model's FindScript (compact: HandlerScript find), or as its code. */
   readonly full: { readonly model: string; readonly script: string };
 }
 
@@ -387,7 +387,10 @@ export function scriptPieces(
     block: scriptBlock(script, section?.text ?? ''),
     run: runLines(script),
     full: {
-      model: `- In full: \`FindScript({ query: '${script.name}' })\``,
+      model:
+        script.set === 'compact'
+          ? `- In full: \`HandlerScript({ action: 'find', query: '${script.name}' })\``
+          : `- In full: \`FindScript({ query: '${script.name}' })\``,
       script:
         script.set === 'compact'
           ? `- In full: \`HandlerResource({ action: 'read', uri: '${uri}' })\`, its header at the top of its code`

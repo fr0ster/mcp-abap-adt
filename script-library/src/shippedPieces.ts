@@ -2791,7 +2791,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/call-graph.js', args: { index } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'call-graph' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'call-graph' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/call-graph.js' })`, its header at the top of its code",
       },
@@ -2921,7 +2922,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/classes.js', args: { classes } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'classes' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'classes' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/classes.js' })`, its header at the top of its code",
       },
@@ -3075,7 +3077,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/code-facts.js', args: { index } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'code-facts' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'code-facts' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/code-facts.js' })`, its header at the top of its code",
       },
@@ -3428,7 +3431,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/corpus.js', args: { package } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'corpus' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'corpus' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/corpus.js' })`, its header at the top of its code",
       },
@@ -3582,7 +3586,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/dependency-graph.js', args: { index } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'dependency-graph' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'dependency-graph' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/dependency-graph.js' })`, its header at the top of its code",
       },
@@ -3805,7 +3810,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/development.js', args: { root } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'development' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'development' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/development.js' })`, its header at the top of its code",
       },
@@ -4044,7 +4050,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'examine-change' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'examine-change' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/examine-change.js' })`, its header at the top of its code",
       },
@@ -4221,7 +4228,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/excerpt.js', args: { index, take } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'excerpt' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'excerpt' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/excerpt.js' })`, its header at the top of its code",
       },
@@ -4507,7 +4515,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/explain-development.js', args: { root } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'explain-development' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'explain-development' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/explain-development.js' })`, its header at the top of its code",
       },
@@ -4814,7 +4823,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'impact' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'impact' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/impact.js' })`, its header at the top of its code",
       },
@@ -4922,7 +4932,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/read-sapscript-form.js',
       signature:
         "read-sapscript-form(form: string, language?: string) → { summary, data } — Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.",
-      bytes: 26687,
+      bytes: 26697,
       block:
         "## read-sapscript-form\n\nReads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.\n\nAnswers: a SAPscript form whole — its header and package, settings, pages, windows with type,\ndefault paragraph and placement, paragraphs and character formats, each window's elements with their\nlines and INCLUDEs — and the texts it includes, each read, named absent or named as filled at print\ntime; every line outside its rules is named; in one run, `{ summary, data }`. Where the form is\nused is left to the development's analysis.\n\n- Args: form: string, language?: string",
       run: {
@@ -4932,7 +4942,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'read-sapscript-form' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'read-sapscript-form' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/read-sapscript-form.js' })`, its header at the top of its code",
       },
@@ -5220,7 +5231,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/write-specification.js', args: { root } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'write-specification' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'write-specification' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/write-specification.js' })`, its header at the top of its code",
       },
@@ -8423,7 +8435,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'background-jobs' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'background-jobs' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/background-jobs.js' })`, its header at the top of its code",
       },
@@ -8664,7 +8677,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-application-logs.js', args: { lognumbers } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'read-application-logs' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'read-application-logs' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-application-logs.js' })`, its header at the top of its code",
       },
@@ -8678,7 +8692,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-callers',
         description:
-          "Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (GetWhereUsed MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
+          "Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (HandlerSearch where_used, MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
         input: {
           types: ['object'],
           properties: [
@@ -8713,12 +8727,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           anyOf: [{ required: ['modules'] }, { required: ['messages'] }],
           description:
-            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (GetWhereUsed, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. Creates nothing.",
+            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (HandlerSearch where_used, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. Creates nothing.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (GetWhereUsed, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. Creates nothing.",
+            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (HandlerSearch where_used, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. Creates nothing.",
           properties: {
             modules: {
               type: 'array',
@@ -8813,8 +8827,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-callers.js',
       signature:
-        "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (GetWhereUsed MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
-      bytes: 19907,
+        "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (HandlerSearch where_used, MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
+      bytes: 19932,
       block:
         "## read-callers\n\nReads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.\n\nAnswers: who calls function modules and where messages are sent — each calling include and the\nprograms that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a\ncustomer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,\nbeside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent\nas the index records it.\n\n- Args: modules?: string[] (with modules), messages?: { class: string, number: integer|string }[] (with messages); give modules, or messages",
       run: {
@@ -8824,7 +8838,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-callers.js', args: { modules } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'read-callers' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'read-callers' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-callers.js' })`, its header at the top of its code",
       },
@@ -9007,7 +9022,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'read-class-enhancement' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'read-class-enhancement' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-class-enhancement.js' })`, its header at the top of its code",
       },
@@ -9211,7 +9227,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { language } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'read-documentation' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'read-documentation' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-documentation.js' })`, its header at the top of its code",
       },
@@ -9462,7 +9479,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-enhancements.js', args: { badis } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'read-enhancements' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'read-enhancements' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-enhancements.js' })`, its header at the top of its code",
       },
@@ -9619,7 +9637,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'read-field-catalog' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'read-field-catalog' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-field-catalog.js' })`, its header at the top of its code",
       },
@@ -9805,7 +9824,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-modifications.js', args: { objects } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'read-modifications' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'read-modifications' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-modifications.js' })`, its header at the top of its code",
       },
@@ -9993,7 +10013,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-sapscript-texts.js', args: { texts } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'read-sapscript-texts' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'read-sapscript-texts' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-sapscript-texts.js' })`, its header at the top of its code",
       },
@@ -10128,7 +10149,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-transport-keys.js', args: { requests } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'read-transport-keys' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'read-transport-keys' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-transport-keys.js' })`, its header at the top of its code",
       },
@@ -10331,7 +10353,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-version-history.js', args: { name, type } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'read-version-history' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'read-version-history' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/read-version-history.js' })`, its header at the top of its code",
       },
@@ -10566,7 +10589,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } }] })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'screens' })`",
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'screens' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/screens.js' })`, its header at the top of its code",
       },
@@ -10577,7 +10601,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
 export const SHIPPED_USE_PIECES: Readonly<Record<string, UsePieces>> = {
   analysis: {
     intro:
-      "Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,\nwrites what it finds to resources of this session, and answers only what to read next: its counts,\n`resources` — each resource it wrote with one line saying what it holds — and `next` — the steps\nthat read on, each a resource to read (`read`) or a script to run (`run`) with its arguments ready\n(`args`), and what it is for. The corpus also writes an overview — each object it read by its role,\nwith the URI of its own resource —: read the overview, then the one object's resource you need, or\nfind lines with `excerpt`; never read the code again from SAP. Read a\nresource with `ReadResource` (compact: `HandlerResource` `read`) when you need its content, or find\none with `ListResources` (compact: `HandlerResource` `list`) and a `query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of\na whole analysed set `<name of the set> / <what>`).\n\nEach script's args are in its block below; `FindScript` with its name gives each arg in words, how\nit works and what its answer holds.\n\n**Running the scripts from a script of your own.** `mcp.call` answers a tool's result, `{ content:\n[{ type: 'text', text }], isError? }`: the data is the JSON in `text`. `ReadResource` (compact: `HandlerResource`\n`read`) answers the resource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's\ncontent is the JSON in that `text` again. A run tool answers the run, `{ handle, state, result,\n… }`: a script's answer is its `result`. Three helpers cover it (compact: `HandlerScript` `run` for\n`RunScript`, which answers `{ runs: [ … ] }`, one script as a list of one, and `HandlerResource` with\n`action: 'read'` for `ReadResource`):\n\n```js\nconst data = (answer) => {\n  if (answer.isError) throw new Error(answer.content[0].text);\n  return JSON.parse(answer.content[0].text);\n};\nconst read = async (uri) => {\n  const resource = data(await mcp.call('ReadResource', { uri }));\n  return resource.mime_type === 'application/json' ? JSON.parse(resource.text) : resource.text;\n};\nconst run = async (script_uri, args) => {\n  const ran = data(await mcp.call('RunScript', { script_uri, args }));\n  if (ran.state !== 'finished') throw new Error(JSON.stringify(ran));\n  return ran.result;\n};\n// const answer = await run('<script_uri>', { … });   // a library script's answer\n// const overview = await read(answer.overview_uri);   // a resource it names\n```\n\nEvery script spreads its independent calls over the run's session keys, `0` to\n`mcp.parallelCalls` − 1 — the server's bound of calls in flight per run — and takes no argument for\nit. An error of a tool ends the run with that error.",
+      "Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,\nwrites what it finds to resources of this session, and answers only what to read next: its counts,\n`resources` — each resource it wrote with one line saying what it holds — and `next` — the steps\nthat read on, each a resource to read (`read`) or a script to run (`run`) with its arguments ready\n(`args`), and what it is for. The corpus also writes an overview — each object it read by its role,\nwith the URI of its own resource —: read the overview, then the one object's resource you need, or\nfind lines with `excerpt`; never read the code again from SAP. Read a\nresource with `ReadResource` (compact: `HandlerResource` `read`) when you need its content, or find\none with `ListResources` (compact: `HandlerResource` `list`) and a `query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of\na whole analysed set `<name of the set> / <what>`).\n\nEach script's args are in its block below; `FindScript` (compact: `HandlerScript` `find`) with its name gives each arg in words, how\nit works and what its answer holds.\n\n**Running the scripts from a script of your own.** `mcp.call` answers a tool's result, `{ content:\n[{ type: 'text', text }], isError? }`: the data is the JSON in `text`. `ReadResource` (compact: `HandlerResource`\n`read`) answers the resource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's\ncontent is the JSON in that `text` again. A run tool answers the run, `{ handle, state, result,\n… }`: a script's answer is its `result`. Three helpers cover it (compact: `HandlerScript` `run` for\n`RunScript`, which answers `{ runs: [ … ] }`, one script as a list of one, and `HandlerResource` with\n`action: 'read'` for `ReadResource`):\n\n```js\nconst data = (answer) => {\n  if (answer.isError) throw new Error(answer.content[0].text);\n  return JSON.parse(answer.content[0].text);\n};\nconst read = async (uri) => {\n  const resource = data(await mcp.call('ReadResource', { uri }));\n  return resource.mime_type === 'application/json' ? JSON.parse(resource.text) : resource.text;\n};\nconst run = async (script_uri, args) => {\n  const ran = data(await mcp.call('RunScript', { script_uri, args }));\n  if (ran.state !== 'finished') throw new Error(JSON.stringify(ran));\n  return ran.result;\n};\n// const answer = await run('<script_uri>', { … });   // a library script's answer\n// const overview = await read(answer.overview_uri);   // a resource it names\n```\n\nEvery script spreads its independent calls over the run's session keys, `0` to\n`mcp.parallelCalls` − 1 — the server's bound of calls in flight per run — and takes no argument for\nit. An error of a tool ends the run with that error.",
     compositions: [
       {
         scripts: ['write-specification', 'explain-development', 'code-facts'],

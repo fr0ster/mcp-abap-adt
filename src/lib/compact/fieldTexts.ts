@@ -801,6 +801,7 @@ export const FIELD_TEXTS = {
       stop: 'stop: stops one of the script runs by its handle, or discards one that ended',
       get: 'get: reads one of the script runs by its handle',
       list: "list: lists this session's script runs",
+      find: "find: finds the ready scripts and the user's own by words of the task, best first, at most 5 unless max_results says more, each with what it does and its args (query: each word looked for where a word starts in a script's URI, what it does and its purpose; a script's name or URI alone answers that script whole, its args in words, how it works and what it returns; without query, the scripts in catalogue order)",
       run_get: 'run_get: reads one of the background runs by its run_handle',
       run_list: "run_list: lists this session's background runs",
       run_discard:
@@ -1461,6 +1462,7 @@ export const PURPOSE_TEXTS = {
     stop: "stops one of this session's script runs by its handle",
     get: "reads one of this session's script runs by its handle, with its state and result",
     list: "lists this session's script runs",
+    find: "finds the ready scripts and the user's own for the words of a task, each with what it does and its args",
     run_get:
       "reads one of this session's background runs by its run_handle, with the answer of one that has ended",
     run_list:

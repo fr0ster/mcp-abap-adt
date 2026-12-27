@@ -16,7 +16,11 @@ import {
 import { GUIDE_PIECES } from './guidePieces.js';
 import { toolExample } from './render.js';
 import { libraryServed } from './select.js';
-import { modelStoreTool, scriptStoreTool } from './storeTools.js';
+import {
+  modelScriptFinder,
+  modelStoreTool,
+  scriptStoreTool,
+} from './storeTools.js';
 
 const TITLE = '# Working with scripts';
 
@@ -104,10 +108,11 @@ function mainTool(
     named.push(`${write} (kind script)`);
   }
   const list = modelStoreTool(view, 'list');
+  const finder = modelScriptFinder(view);
   if (library && list !== undefined && uriRunnable(view, 'model')) {
     named.push(
-      view.modelTools.has('FindScript')
-        ? 'the library scripts (`FindScript` finds them by the words of the task)'
+      finder !== undefined
+        ? `the library scripts (\`${finder}\` finds them by the words of the task)`
         : `the library scripts (their catalogs: \`${list}\` with query \`library\`)`,
     );
   }

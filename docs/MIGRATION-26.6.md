@@ -532,6 +532,25 @@ file) stops the start: it names nothing among the core or the compact tools, and
 entry from the table. A prefix that covered the old names alone, such as `HandlerBackgroundRun*`, matches no tool
 either; `HandlerScript*` covers every action.
 
+## Compact script search under HandlerScript find
+
+The compact binaries serve `FindScript` as `HandlerScript`'s action `find`. Core is unchanged.
+
+| Old call | `HandlerScript` with | Access entry |
+| --- | --- | --- |
+| `FindScript` with `query`, `limit` | `action: "find"`, `query`, `max_results` | `HandlerScript.find` |
+
+The answer is unchanged: the scripts best first, each with what it does and its args, a script's name alone
+answering it whole; its notes name `HandlerScript find` and `max_results`. `find` is served where `FindScript` was
+(the model is served `run`, and a provider serves scripts or the store keeps the user's own), and it is the model's
+alone: a script's `mcp.call('HandlerScript', { action: 'find' })` is refused, as `FindScript` was not callable from a
+script. A profile of your own grants `HandlerScript.find` where it granted `FindScript`. An access entry or profile
+naming `FindScript` stops the start: it names nothing among the compact tools; write the new entry from the table.
+
+A library script names a compact tool with its action in its header, `@calls <tool> [<action> [<TYPE>]]`
+(`@calls HandlerResource write`, `@calls HandlerRead CLASS`); every library script calls only the fifteen compact
+tools.
+
 ## Compact abapGit reads and writes under one name
 
 `HandlerAbapGitGet` is gone: its reads are actions of `HandlerAbapGit`, beside the writes. An old name matters where

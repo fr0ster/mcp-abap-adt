@@ -152,7 +152,7 @@ export function handlerHelpEntry(
   };
 }
 
-/** `HandlerHelp` as a group, with core's FindScript beside it where served. */
+/** `HandlerHelp` as a group. */
 class CompactHelpHandlersGroup extends BaseHandlerGroup {
   protected groupName = 'GuideHandlers';
   constructor(
@@ -168,13 +168,13 @@ class CompactHelpHandlersGroup extends BaseHandlerGroup {
 
 /**
  * Compact's guide tools beside its providers (spec §7): `HandlerHelp` over
- * the pages and cards, with the switch where `useProfile` is given, and
- * FindScript where a provider serves scripts (it moves with HandlerScript);
- * `undefined` where none is served.
+ * the pages and cards, with the switch where `useProfile` is given;
+ * `undefined` where none is served. The scripts are found by
+ * `HandlerScript` `find` ({@link compactScriptFinder}).
  */
 export function compactGuideToolsGroup(
   context: HandlerContext,
-  { pages, cards, scripts, view, own }: GuideToolsOf,
+  { pages, cards, scripts, own }: GuideToolsOf,
   useProfile: HelpOf['useProfile'],
 ): BaseHandlerGroup | undefined {
   const help = handlerHelpEntry({
@@ -184,14 +184,23 @@ export function compactGuideToolsGroup(
     ownGuides: own.guides,
     useProfile,
   });
-  const script = findScript(scripts, view, own.scripts);
-  const entries: HandlerEntry[] = [
-    ...(help === undefined ? [] : [help]),
-    ...(script === undefined ? [] : [script]),
-  ];
-  return entries.length === 0
+  return help === undefined
     ? undefined
-    : new CompactHelpHandlersGroup(context, entries);
+    : new CompactHelpHandlersGroup(context, [help]);
+}
+
+/**
+ * What answers compact's `HandlerScript` `find` (FindScript's answer over
+ * the providers' scripts in `view`, and the user's own where they are
+ * kept); `undefined` where the model is served no run or there can be no
+ * script — `find` is then not served.
+ */
+export function compactScriptFinder({
+  scripts,
+  view,
+  own,
+}: Pick<GuideToolsOf, 'scripts' | 'view' | 'own'>): HandlerEntry | undefined {
+  return findScript(scripts, view, own.scripts);
 }
 
 /** The switch `use_profile` runs, with its description's notes. */

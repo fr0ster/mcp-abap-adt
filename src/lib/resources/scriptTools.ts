@@ -30,7 +30,12 @@ import { defineTool, type HandlerEntry } from '../handlers/interfaces.js';
 import type { JsonObject } from '../json.js';
 import { type ListedResource, PROVIDER_SCOPE } from './port.js';
 import { matchesQuery, wordsOf } from './providers.js';
-import { type ProviderView, runCallText, runToolOf } from './providerView.js';
+import {
+  type ProviderSetKind,
+  type ProviderView,
+  runCallText,
+  runToolOf,
+} from './providerView.js';
 
 export const FIND_SCRIPT = 'FindScript';
 
@@ -49,20 +54,39 @@ export const OWN_SCRIPTS_UNREAD_WORDS =
 export const NO_SCRIPT_MATCHED_WORDS =
   'No script has all these words: those with the most of them are listed first.';
 
+/** How the finder is called in `setKind`'s words: `FindScript`, compact's `HandlerScript` find. */
+function finderWords(setKind: ProviderSetKind): string {
+  return setKind === 'compact' ? 'HandlerScript find' : FIND_SCRIPT;
+}
+
+/** The finder's count field in `setKind`: `limit`, compact's shared `max_results`. */
+function countField(setKind: ProviderSetKind): string {
+  return setKind === 'compact' ? 'max_results' : 'limit';
+}
+
+/** What the finder of `setKind` says where no script has any word asked. */
+export function noScriptHasWords(setKind: ProviderSetKind): string {
+  return `No script has any of these words: call ${finderWords(setKind)} without query to list them.`;
+}
+
 /** What `FindScript` says where no script has any word asked. */
-export const NO_SCRIPT_HAS_WORDS =
-  'No script has any of these words: call FindScript without query to list them.';
+export const NO_SCRIPT_HAS_WORDS = noScriptHasWords('core');
 
 /** What `FindScript` says where there is no script at all. */
 export const NO_SCRIPT_WORDS = 'There is no ready script here.';
 
 /** How the whole of one script is read, said where several are answered. */
-const IN_FULL_WORDS =
-  "FindScript with a script's name alone answers it whole: its args in words, how it works and what it returns.";
+function inFullWords(setKind: ProviderSetKind): string {
+  return `${finderWords(setKind)} with a script's name alone answers it whole: its args in words, how it works and what it returns.`;
+}
 
-/** What `FindScript` says where more scripts matched than it answers. */
-export function moreScriptsWords(more: number, all: number): string {
-  return `${more} more ${more === 1 ? 'script matches' : 'scripts match'}: give limit ${all} to see them all.`;
+/** What the finder of `setKind` (FindScript where not given) says where more scripts matched than it answers. */
+export function moreScriptsWords(
+  more: number,
+  all: number,
+  setKind: ProviderSetKind = 'core',
+): string {
+  return `${more} more ${more === 1 ? 'script matches' : 'scripts match'}: give ${countField(setKind)} ${all} to see them all.`;
 }
 
 /** The group the user's own scripts are answered in. */
@@ -316,13 +340,15 @@ export function findScript(
         ...(all.length === 0
           ? [NO_SCRIPT_WORDS]
           : ranked.length === 0
-            ? [NO_SCRIPT_HAS_WORDS]
+            ? [noScriptHasWords(view.setKind)]
             : words.length > 0 && ranked[0]?.held !== words.length
               ? [NO_SCRIPT_MATCHED_WORDS]
               : []),
-        ...(more > 0 ? [moreScriptsWords(more, ranked.length)] : []),
+        ...(more > 0
+          ? [moreScriptsWords(more, ranked.length, view.setKind)]
+          : []),
         ...unread,
-        ...(shown.length === 0 ? [] : [IN_FULL_WORDS]),
+        ...(shown.length === 0 ? [] : [inFullWords(view.setKind)]),
       ];
       // No words: every group with its count, beside the first scripts.
       const groups: Record<string, number> = {};

@@ -796,8 +796,8 @@ affects the MCP host's store only.
 `--profile tiny` is the default. The model's list is fixed: the script tools (`RunScript`, `RunScripts`, `GetScriptRun`,
 `StopScript`; compact `HandlerScript`), the resources
 (`ListResources`, `ReadResource`, `WriteResource`, `WriteScript`, `DiscardResource`), the guide tools (`FindGuide`,
-`ReadGuide`, `FindTool`) and `UseProfile` — on compact `HandlerHelp`, which serves all four as its actions, and
-`FindScript`. Over Streamable HTTP it also has the long session (`SessionOpen`, `SessionClose`; compact
+`ReadGuide`, `FindTool`) and `UseProfile` — on compact `HandlerHelp`, which serves all four as its actions —, and
+`FindScript` (compact: `HandlerScript` `find`). Over Streamable HTTP it also has the long session (`SessionOpen`, `SessionClose`; compact
 `HandlerSession`).
 
 On Node 22.0 to 22.12 and in a portable build no script runs are served ([Script runs](SCRIPT_RUNS.md)), and the tools that write

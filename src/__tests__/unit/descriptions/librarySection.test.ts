@@ -22,6 +22,7 @@ import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import {
+  COMPACT_LIBRARY_SECTION_TEXT,
   LIBRARY_SECTION_TEXT,
   librarySection,
   longRunning,
@@ -37,6 +38,7 @@ import {
   moreScriptsWords,
   NO_SCRIPT_HAS_WORDS,
   NO_SCRIPT_MATCHED_WORDS,
+  noScriptHasWords,
 } from '../../../lib/resources/scriptTools';
 import { parseScriptHeader } from '../../../lib/scriptHeader';
 import type { ToolSet } from '../../../lib/toolSet';
@@ -148,7 +150,32 @@ async function clientOf(
   await server.start(undefined, serverSide);
   const client = new Client({ name: 'library-section', version: '1' });
   await client.connect(clientSide);
-  return { client, tools: (await client.listTools()).tools };
+  const { tools } = await client.listTools();
+  if (!tools.some((tool) => tool.name === 'FindScript')) {
+    COMPACT_CLIENTS.add(client);
+  }
+  return { client, tools };
+}
+
+/** The clients of a compact server: its scripts are found by HandlerScript find (2026-12-27). */
+const COMPACT_CLIENTS = new WeakSet<Client>();
+
+/** What finds the scripts on `client`'s server, in its answer's words: FindScript, or HandlerScript find. */
+function finderOf(client: Client): 'core' | 'compact' {
+  return COMPACT_CLIENTS.has(client) ? 'compact' : 'core';
+}
+
+/** The JSON the script finder of `client`'s server answers: FindScript, or compact's HandlerScript find (`limit` its `max_results`). */
+async function findJson(
+  client: Client,
+  args: { readonly query?: string; readonly limit?: number },
+): Promise<unknown> {
+  if (finderOf(client) === 'core') return jsonOf(client, 'FindScript', args);
+  return jsonOf(client, 'HandlerScript', {
+    action: 'find',
+    ...(args.query === undefined ? {} : { query: args.query }),
+    ...(args.limit === undefined ? {} : { max_results: args.limit }),
+  });
 }
 
 /** A member of a value from outside the type system, or none. */
@@ -172,17 +199,17 @@ async function jsonOf(
   return JSON.parse(content.map((each) => memberOf(each, 'text')).join(''));
 }
 
-/** What `FindScript` answers. */
+/** What `FindScript` (compact: HandlerScript find) answers. */
 async function found(
   client: Client,
-  args: Record<string, unknown>,
+  args: { readonly query?: string; readonly limit?: number },
 ): Promise<{
   scripts: { uri?: unknown }[];
   run: unknown;
   note: unknown;
   more: unknown;
 }> {
-  const answer = await jsonOf(client, 'FindScript', args);
+  const answer = await findJson(client, args);
   const scripts = memberOf(answer, 'scripts');
   assert.ok(Array.isArray(scripts));
   return {
@@ -325,25 +352,26 @@ describe('the run tools of every binary list the served library scripts', () => 
       for (const { group } of expected) {
         counts[group] = (counts[group] ?? 0) + 1;
       }
-      assert.deepEqual(
-        memberOf(await jsonOf(client, 'FindScript', {}), 'groups'),
-        counts,
-      );
+      assert.deepEqual(memberOf(await findJson(client, {}), 'groups'), counts);
       assert.ok(
         says(
           first.note,
-          moreScriptsWords(served.length - FIND_SCRIPT_LIMIT, served.length),
+          moreScriptsWords(
+            served.length - FIND_SCRIPT_LIMIT,
+            served.length,
+            binary.set,
+          ),
         ),
         String(first.note),
       );
+      const sectionText =
+        binary.set === 'compact'
+          ? COMPACT_LIBRARY_SECTION_TEXT
+          : LIBRARY_SECTION_TEXT;
       for (const tool of tools) {
         const description = tool.description ?? '';
         const runs = binary.runTools.includes(tool.name);
-        assert.equal(
-          description.includes(LIBRARY_SECTION_TEXT),
-          runs,
-          tool.name,
-        );
+        assert.equal(description.includes(sectionText), runs, tool.name);
         // No script after a client's cut: none is named in a description.
         assert.equal(
           description.includes('mcp-abap://library/analysis/'),
@@ -355,7 +383,7 @@ describe('the run tools of every binary list the served library scripts', () => 
           // the first section after the purpose — one sentence, the tag
           // aside, before it — and, but for compact's HandlerScript, whose
           // purpose states each of its seven actions, in its first 300.
-          const start = description.indexOf(LIBRARY_SECTION_TEXT);
+          const start = description.indexOf(sectionText);
           const before = description.slice(0, start).trimEnd();
           assert.ok(
             start > 0 &&
@@ -378,6 +406,10 @@ describe('the run tools of every binary list the served library scripts', () => 
         const tool = tools.find((each) => each.name === name);
         assert.ok(tool !== undefined, `${name} is listed`);
         assert.equal((tool.description ?? '').includes('FindScript'), false);
+        assert.equal(
+          (tool.description ?? '').includes(COMPACT_LIBRARY_SECTION_TEXT),
+          false,
+        );
       }
     });
   }
@@ -404,7 +436,15 @@ describe('the run tools of every binary list the served library scripts', () => 
       // Words no script has answer none, and say how to list them.
       const unknown = await found(client, { query: 'RVDIREKT' });
       assert.deepEqual(unknown.scripts, []);
-      assert.ok(says(unknown.note, NO_SCRIPT_HAS_WORDS), String(unknown.note));
+      assert.ok(
+        says(
+          unknown.note,
+          finderOf(client) === 'compact'
+            ? noScriptHasWords('compact')
+            : NO_SCRIPT_HAS_WORDS,
+        ),
+        String(unknown.note),
+      );
       // Compact's FindTool is HandlerHelp's find_tool (spec §7).
       const findTool = (query: string) =>
         toolSet === tinyToolSet
@@ -462,7 +502,7 @@ describe('the run tools of every binary list the served library scripts', () => 
           ['dynpro screen', 'workaround/screens.js', true],
           ['screen', 'workaround/screens.js', true],
         ] as const) {
-          const answer = await jsonOf(client, 'FindScript', { query });
+          const answer = await findJson(client, { query });
           const { scripts, note } = await found(client, { query });
           assert.equal(
             scripts[0]?.uri,
@@ -471,7 +511,12 @@ describe('the run tools of every binary list the served library scripts', () => 
           );
           assert.ok(scripts.length <= FIND_SCRIPT_LIMIT, query);
           assert.equal(says(note, NO_SCRIPT_MATCHED_WORDS), !all, query);
-          assert.ok(says(note, "FindScript with a script's name alone"));
+          assert.ok(
+            says(
+              note,
+              `${finderOf(client) === 'compact' ? 'HandlerScript find' : 'FindScript'} with a script's name alone`,
+            ),
+          );
           for (const each of scripts) {
             for (const whole of ['returns', 'how', 'arg_descriptions']) {
               assert.equal(memberOf(each, whole), undefined, whole);
@@ -548,7 +593,9 @@ describe('the run tools of every binary list the served library scripts', () => 
       const { client } = await clientOf(binary.toolSet, true);
       clients.push(client);
       const said = client.getInstructions() ?? '';
-      const at = said.indexOf('FindScript');
+      const at = said.indexOf(
+        binary.set === 'compact' ? 'HandlerScript find' : 'FindScript',
+      );
       assert.ok(at >= 0, binary.name);
       assert.ok(at < said.indexOf('mcp-abap://guide/'), binary.name);
     }

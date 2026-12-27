@@ -117,7 +117,7 @@ describe('HandlerScript', () => {
   it('lets a script call run alone', () => {
     assert.equal(entry.scriptRunStart, true);
     assert.equal(scriptExcludedAction('HandlerScript', 'run'), undefined);
-    for (const action of ['stop', 'get', 'list']) {
+    for (const action of ['stop', 'get', 'list', 'find']) {
       assert.equal(scriptExcludedAction('HandlerScript', action), 'script');
     }
     for (const action of ['run_get', 'run_list', 'run_discard']) {

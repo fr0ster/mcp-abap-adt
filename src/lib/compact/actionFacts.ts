@@ -165,7 +165,8 @@ export const ACTION_FACTS: ReadonlyMap<
   [
     'HandlerScript',
     group(
-      all(['get', 'list', 'run_get', 'run_list'], READ),
+      // find: compact's FindScript, joined by the launcher (2026-12-27).
+      all(['get', 'list', 'find', 'run_get', 'run_list'], READ),
       all(['run', 'stop', 'run_discard'], WRITE),
     ),
   ],

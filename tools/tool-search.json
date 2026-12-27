@@ -3551,24 +3551,33 @@
       "my runs",
       "list runs",
       "discard run",
-      "clean up"
+      "clean up",
+      "find script",
+      "ready script",
+      "library script",
+      "which script",
+      "script for",
+      "list scripts",
+      "own script"
     ],
     "members": {
       "run": ["run script", "run scripts", "parallel scripts", "several scripts", "loop over tools"],
       "stop": ["stop script", "cancel script", "discard script run"],
       "get": ["script result", "script state"],
       "list": ["my script runs"],
+      "find": ["find script", "ready script", "library script", "which script", "script for", "list scripts", "own script"],
       "run_get": ["run result"],
       "run_list": ["my runs", "list runs"],
       "run_discard": ["discard run"]
     },
     "semantic": {
-      "before": "Run and follow JavaScript programs and background runs by action: ",
+      "before": "Run, find and follow JavaScript programs and background runs by action: ",
       "items": [
         { "member": "run", "text": "run JavaScript programs that call this session's tools in a loop and compute over their answers, one or several at once, every run's result together once all have ended" },
         { "member": "stop", "text": "stop a running script, or discard the record of one that has ended" },
         { "member": "get", "text": "check one of my script runs and read its result" },
         { "member": "list", "text": "list my script runs" },
+        { "member": "find", "text": "find the ready scripts for the words of a task, best first, each with what it does and its args, before writing a script of your own" },
         { "member": "run_get", "text": "check one of my background runs and read its result when it has finished" },
         { "member": "run_list", "text": "list my background runs and whether each is still running" },
         { "member": "run_discard", "text": "discard the kept result of a finished background run" }

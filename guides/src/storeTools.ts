@@ -57,3 +57,21 @@ export function scriptStoreTool(
 ): string | undefined {
   return storeTool(view.scriptTools, view.setKind, action);
 }
+
+/** Compact's script tool: its `find` finds the ready scripts. */
+export const HANDLER_SCRIPT = 'HandlerScript';
+
+/**
+ * The model's tool in `view` that finds the ready scripts, as a page names
+ * it — `FindScript`, or compact's `HandlerScript find` —; `undefined` where
+ * none is served.
+ */
+export function modelScriptFinder(view: ProviderView): string | undefined {
+  if (view.setKind === 'compact') {
+    const tool = view.modelTools.get(HANDLER_SCRIPT);
+    return tool !== undefined && offersValue(tool, 'find')
+      ? `${HANDLER_SCRIPT} find`
+      : undefined;
+  }
+  return view.modelTools.has('FindScript') ? 'FindScript' : undefined;
+}

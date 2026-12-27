@@ -1058,8 +1058,8 @@ export function restrictedStart(
   const nothing = access.unmatched(groups, environment);
   // The tools the server adds itself, outside the set's groups, as it
   // serves them: the launchers serve the resource tools exactly where script
-  // runs have an owner, so FindScript goes with them, the other guide tools
-  // with the guides.
+  // runs have an owner, so FindScript goes with them (compact's
+  // HandlerScript find), the other guide tools with the guides.
   const compact = familyOf(toolSet) === 'compact';
   const added = [
     ...findersServed(
@@ -1121,14 +1121,14 @@ export function restrictedStart(
 /**
  * The guide tools served beside a set of `family`: FindScript with the
  * script runs, the others with the guides — on compact `HandlerHelp`, which
- * holds them (spec §7).
+ * holds them, and `HandlerScript` `find` (spec §7), served with the script
+ * runs.
  */
 function findersServed(
   beside: ServedBeside,
   family: BinaryFamily,
 ): readonly string[] {
-  const finders =
-    family === 'compact' ? [HANDLER_HELP, FIND_SCRIPT] : GUIDE_TOOL_NAMES;
+  const finders = family === 'compact' ? [HANDLER_HELP] : GUIDE_TOOL_NAMES;
   return finders.filter((name) =>
     name === FIND_SCRIPT ? beside.scriptRuns : beside.guideTools,
   );
@@ -1205,11 +1205,9 @@ function servableNames(
           ]),
         ]
       : []),
-    // Compact's guides and switch are HandlerHelp's (spec §7); FindScript
-    // stays beside it.
-    ...(compact
-      ? [HANDLER_HELP, FIND_SCRIPT]
-      : [...GUIDE_TOOL_NAMES, USE_PROFILE]),
+    // Compact's guides and switch are HandlerHelp's, its script search
+    // HandlerScript's find (spec §7).
+    ...(compact ? [HANDLER_HELP] : [...GUIDE_TOOL_NAMES, USE_PROFILE]),
   ];
 }
 

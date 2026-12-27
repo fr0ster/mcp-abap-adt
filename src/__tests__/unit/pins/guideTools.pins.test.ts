@@ -73,7 +73,7 @@ function foundCompactWhereUsed(answer: McpResult): void {
   assert.deepEqual(card?.route, { field: 'action', value: 'where_used' });
 }
 
-/** FindScript with "where used": the script that builds the table of uses. */
+/** FindScript (compact: HandlerScript find) with "where used": the script that builds the table of uses. */
 function foundImpact(answer: McpResult): void {
   const { scripts } = payloadOf(answer);
   assert.ok(Array.isArray(scripts));
@@ -151,6 +151,15 @@ describe('onprem', () => {
       expected: 'none',
       ran: foundCompactWhereUsed,
     },
+    {
+      tool: 'HandlerScript',
+      variant: 'onprem',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      args: { action: 'find', query: 'where used' },
+      expected: 'none',
+      ran: foundImpact,
+    },
   ]);
 });
 
@@ -219,6 +228,15 @@ describe('cloud', () => {
       args: { action: 'find_tool', query: 'where used' },
       expected: 'none',
       ran: foundCompactWhereUsed,
+    },
+    {
+      tool: 'HandlerScript',
+      variant: 'cloud',
+      stand: 'server',
+      setup: 'compact-launcher-providers',
+      args: { action: 'find', query: 'where used' },
+      expected: 'none',
+      ran: foundImpact,
     },
   ]);
 });

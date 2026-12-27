@@ -471,6 +471,11 @@ function instructionsNow(kind: string, text: string): string {
                 ', ReadResource reads one',
                 ', HandlerResource read reads one',
               )
+              // FindScript is HandlerScript's find (2026-12-27).
+              .replace(
+                'each claim; FindScript gives their arguments.',
+                'each claim; HandlerScript find gives their arguments.',
+              )
           : now,
       ];
     }
@@ -493,6 +498,19 @@ function instructionsNow(kind: string, text: string): string {
             .replace(
               'else `ListResources` with query `library`',
               'else `HandlerResource` `list` with query `library`',
+            )
+            // FindScript is HandlerScript's find (2026-12-27).
+            .replace(
+              'the task: FindScript, where served,',
+              'the task: HandlerScript find, where served,',
+            )
+            .replace(
+              'FindScript, where served, finds the ready scripts of the library',
+              'HandlerScript find, where served, finds the ready scripts of the library',
+            )
+            .replace(
+              'each claim; FindScript gives their arguments.',
+              'each claim; HandlerScript find gives their arguments.',
             ),
         )
       : [...changed[1]];
@@ -545,7 +563,11 @@ function former(kind: string, transport: Transport, system: System): Names {
     scriptNameNow,
   );
   return {
-    tools: joined(list(launch.tools), runs ? ['FindScript'] : []),
+    // Compact's FindScript is HandlerScript's find (2026-12-27).
+    tools: joined(
+      list(launch.tools),
+      runs && !kind.startsWith('compact') ? ['FindScript'] : [],
+    ),
     scriptTools: joined(
       list(launch.scriptTools),
       list(launch.scriptTools).includes('GetClass') ? ENVELOPE_TOOLS : [],
@@ -878,7 +900,6 @@ describe('each pair against the binary it replaces', () => {
           assert.deepEqual(
             tiny.tools,
             [
-              'FindScript',
               'HandlerHelp',
               'HandlerResource',
               'HandlerScript',

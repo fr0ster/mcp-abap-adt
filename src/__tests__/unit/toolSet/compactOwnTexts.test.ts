@@ -33,6 +33,8 @@ interface Loaded {
   readonly firstDifference: typeof import('../../helpers/listedTools').firstDifference;
   /** The tools both families serve alike: their texts are core's. */
   readonly servedAlike: readonly string[];
+  /** Core's script search, which compact serves as HandlerScript find. */
+  readonly findScript: string;
   /** The texts of every narrowed definition a deny list can leave a compact tool. */
   readonly narrowedTexts: () => string[];
   /** The texts a moved group's contract (`MOVED_CONTRACTS`) renders, over its open-action subsets: every `common.contract` word it uses. */
@@ -146,12 +148,13 @@ before(async () => {
       }
       return texts;
     },
+    findScript: scripts.FIND_SCRIPT,
     servedAlike: [
       // The resource tools are HandlerResource's actions on compact
       // (2026-12-27): no longer served alike.
       // FindGuide, ReadGuide and FindTool are HandlerHelp's actions on
-      // compact (2026-12-25): no longer served alike.
-      scripts.FIND_SCRIPT,
+      // compact (2026-12-25): no longer served alike. FindScript is
+      // HandlerScript's find (2026-12-27): none is left.
     ],
   };
   standIn = await adtStandIn();
@@ -373,6 +376,13 @@ describe('a compact text edited in its table moves compact, never core', () => {
         core?.map(placedTextsOf),
         `${kind}: a tool served alike says what core says`,
       );
+      // The last one, FindScript, is HandlerScript's find (2026-12-27):
+      // core lists it, compact does not.
+      const [coreNames, compactNames] = listings.map((tools) =>
+        tools.map((tool) => tool.name),
+      );
+      assert.ok(coreNames?.includes(loaded.findScript), kind);
+      assert.equal(compactNames?.includes(loaded.findScript), false, kind);
     }
   });
 });

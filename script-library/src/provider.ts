@@ -192,7 +192,7 @@ export function scriptLibraryProvider(
       !scope.scriptRuns
         ? []
         : [
-            `FindScript, where served, finds the ready scripts of the library by the words of the task, best first — what each does and its args with their types and modes, a script's name alone answering it whole —, else ${setKind === 'compact' ? '`HandlerResource` `list`' : '`ListResources`'} with query \`library\`: run one with ${runWordsOf(setKind)} by its script_uri with those args.`,
+            `${setKind === 'compact' ? 'HandlerScript find' : 'FindScript'}, where served, finds the ready scripts of the library by the words of the task, best first — what each does and its args with their types and modes, a script's name alone answering it whole —, else ${setKind === 'compact' ? '`HandlerResource` `list`' : '`ListResources`'} with query \`library\`: run one with ${runWordsOf(setKind)} by its script_uri with those args.`,
             // The analysis chain, where the library holds its scripts for the set.
             ...(ANALYSIS_CHAIN.every((name) =>
               scripts.some(
@@ -203,7 +203,7 @@ export function scriptLibraryProvider(
               ),
             )
               ? [
-                  `An analysis starts with the analysis scripts, which read the code once into resources: ${LIBRARY_PREFIX}analysis/corpus.js from the object as its \`root\`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; FindScript gives their arguments. Read what their answers name instead of reading the same code again.`,
+                  `An analysis starts with the analysis scripts, which read the code once into resources: ${LIBRARY_PREFIX}analysis/corpus.js from the object as its \`root\`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; ${setKind === 'compact' ? 'HandlerScript find' : 'FindScript'} gives their arguments. Read what their answers name instead of reading the same code again.`,
                 ]
               : []),
           ],

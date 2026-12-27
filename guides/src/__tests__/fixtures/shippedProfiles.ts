@@ -10,7 +10,8 @@
  * HandlerRun's and the profiler traces HandlerRead's (2026-12-27). Compact's
  * guide tools are HandlerHelp's actions since 2026-12-25; the launcher adds
  * its use_profile beside these grants. Compact's resource tools are
- * HandlerResource's actions since 2026-12-27, granted whole.
+ * HandlerResource's actions since 2026-12-27, granted whole; its FindScript is
+ * HandlerScript's find since 2026-12-27.
  */
 export interface RecordedProfile {
   readonly allow: readonly string[];
@@ -391,7 +392,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerHelp.find_tool',
         'HandlerHelp.find_guide',
         'HandlerHelp.read_guide',
-        'FindScript',
+        'HandlerScript.find',
         'HandlerResource',
         'HandlerScript.run',
         'HandlerScript.get',
@@ -476,7 +477,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerHelp.find_tool',
         'HandlerHelp.find_guide',
         'HandlerHelp.read_guide',
-        'FindScript',
+        'HandlerScript.find',
         'HandlerResource',
         'HandlerScript.run',
         'HandlerScript.get',
@@ -704,7 +705,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerHelp.find_tool',
         'HandlerHelp.find_guide',
         'HandlerHelp.read_guide',
-        'FindScript',
+        'HandlerScript.find',
         'HandlerResource',
         'HandlerScript.run',
         'HandlerScript.get',

@@ -8,6 +8,9 @@
  *   starts each as a run of the session and answers each start with its
  *   handle. In a script each program is the script's sub-run.
  * - `stop` / `get`: a script run by its handle; `list`: the session's runs.
+ * - `find`: the ready scripts and the user's own, by words of the task
+ *   (FindScript's answer); joined in by the launcher once its view is built,
+ *   where a provider serves scripts (`withScriptFind`), never in a script.
  * - `run_get` / `run_list` / `run_discard`: the background runs.
  *
  * The definition is built from the actions it serves (`handlerScriptDefinition`):
@@ -35,13 +38,15 @@ import {
 import { FACTS, hintOfActions } from '../actionFacts';
 import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS, PURPOSE_TEXTS } from '../fieldTexts';
-import { sharedString } from '../sharedFields';
+import { sharedCount, sharedString } from '../sharedFields';
 import { SCRIPT_RUN_NOTES } from './ownTexts';
 
 export const HANDLER_SCRIPT = 'HandlerScript';
 
 /** The actions that start, stop and read script runs. */
 export const SCRIPT_RUN_ACTIONS = ['run', 'stop', 'get', 'list'] as const;
+/** The action that finds the ready scripts: the launcher's, joined in once its view is built. */
+export const SCRIPT_FIND_ACTION = 'find';
 /** The actions that read, list and discard background runs. */
 export const BACKGROUND_RUN_ACTIONS = [
   'run_get',
@@ -51,8 +56,15 @@ export const BACKGROUND_RUN_ACTIONS = [
 /** `HandlerScript`'s actions, in the mapping's order (spec §7). */
 export const SCRIPT_ACTIONS = [
   ...SCRIPT_RUN_ACTIONS,
+  SCRIPT_FIND_ACTION,
   ...BACKGROUND_RUN_ACTIONS,
 ] as const;
+
+/** The actions a set's `HandlerScript` is built with: every one but `find`, which the launcher joins in. */
+export const BUILT_SCRIPT_ACTIONS: readonly ScriptAction[] = [
+  ...SCRIPT_RUN_ACTIONS,
+  ...BACKGROUND_RUN_ACTIONS,
+];
 
 /** One of {@link SCRIPT_ACTIONS}. */
 export type ScriptAction = (typeof SCRIPT_ACTIONS)[number];
@@ -81,6 +93,7 @@ export const SCRIPT_CONTRACT = groupContract({
     stop: FACTS.write,
     get: FACTS.read,
     list: FACTS.read,
+    find: FACTS.read,
     run_get: FACTS.read,
     run_list: FACTS.read,
     run_discard: FACTS.write,
@@ -90,6 +103,7 @@ export const SCRIPT_CONTRACT = groupContract({
     stop: false,
     get: false,
     list: false,
+    find: false,
     run_get: false,
     run_list: false,
     run_discard: false,
@@ -99,12 +113,17 @@ export const SCRIPT_CONTRACT = groupContract({
     wait: { schema: z.boolean(), text: TEXTS.wait },
     handle: { schema: z.string(), text: TEXTS.handle },
   },
-  shared: { run_handle: sharedString('run_handle') },
+  shared: {
+    run_handle: sharedString('run_handle'),
+    query: sharedString('query'),
+    max_results: sharedCount('max_results'),
+  },
   fields: {
     run: { takes: ['runs', 'wait'], needs: ['runs'] },
     stop: { takes: ['handle'], needs: ['handle'] },
     get: { takes: ['handle'], needs: ['handle'] },
     list: { takes: [], needs: [] },
+    find: { takes: ['query', 'max_results'], needs: [] },
     run_get: { takes: ['run_handle'], needs: ['run_handle'] },
     run_list: { takes: [], needs: [] },
     run_discard: { takes: ['run_handle'], needs: ['run_handle'] },
@@ -162,6 +181,8 @@ export interface HandlerScriptArgs {
   readonly wait?: boolean | undefined;
   readonly handle?: string | undefined;
   readonly run_handle?: string | undefined;
+  readonly query?: string | undefined;
+  readonly max_results?: number | undefined;
 }
 
 /** A field the schema required of the action (checked before the call). */
@@ -200,6 +221,7 @@ export async function handleHandlerScript(
         context,
         given(args.run_handle, 'run_handle'),
       );
+    // `find` is answered by the launcher's joined entry (`withScriptFind`).
     default:
       throw new Error(`HandlerScript does not serve ${args.action}`);
   }

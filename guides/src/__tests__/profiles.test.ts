@@ -172,8 +172,17 @@ describe('use-case routes under their shipped profiles', () => {
 
 /** Whether `view`'s set serves `grant` (`Tool` or `Tool.value`), the guide tools as the server adds them. */
 function servedGrant(view: ProviderView, grant: string): boolean {
-  return GUIDE_TOOLS.includes(toolName(grant)) || servesGrant(view, grant);
+  return (
+    GUIDE_TOOLS.includes(toolName(grant)) ||
+    // Compact's FindScript: the launcher joins find into HandlerScript once
+    // its view is built (2026-12-27).
+    (grant === SCRIPT_FIND_GRANT && view.modelTools.has('HandlerScript')) ||
+    servesGrant(view, grant)
+  );
 }
+
+/** Compact's script search, granted beside the guide tools. */
+const SCRIPT_FIND_GRANT = 'HandlerScript.find';
 
 /** The prompts of the user's own work, listed under every profile. */
 const OWN_WORK_PROMPTS = [

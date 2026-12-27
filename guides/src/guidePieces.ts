@@ -7953,7 +7953,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerBatch' },
           { tool: 'HandlerSession' },
           { tool: 'HandlerHelp' },
-          { tool: 'FindScript' },
         ],
       },
     ],
@@ -12313,11 +12312,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       HandlerHelp: {
-        groups: ['scripts-resources'],
-        actions: ['guide'],
-        objects: ['guide'],
-      },
-      FindScript: {
         groups: ['scripts-resources'],
         actions: ['guide'],
         objects: ['guide'],

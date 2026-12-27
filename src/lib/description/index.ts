@@ -16,6 +16,7 @@ export {
 } from './kinds';
 export {
   argDescriptions,
+  COMPACT_LIBRARY_SECTION_TEXT,
   LIBRARY_SECTION_TEXT,
   type LibraryScriptInterface,
   type LibrarySection,

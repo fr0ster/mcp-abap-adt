@@ -28525,7 +28525,7 @@ if (args.language !== undefined) {
  * to the line before it, as SAPscript reads it, so a control command written
  * over several lines is one command; \`at\` the number of its first stored
  * line (from 1), \`stored\` the stored lines it was made of. The lines come as
- * GetLongText answers them, without trailing blanks: a continued line that
+ * HandlerRead LONG_TEXT answers them, without trailing blanks: a continued line that
  * ended in a blank is joined without it.
  */
 function joined(lines) {
@@ -40082,10 +40082,10 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
     code: `/**
  * @script read-callers
  * @description Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)),
- * from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (GetWhereUsed MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.
+ * from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (HandlerSearch where_used, MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (GetWhereUsed, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. Creates nothing.",
+ *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (HandlerSearch where_used, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. Creates nothing.",
  *   "properties": {
  *     "modules": {"type": "array", "items": {"type": "string"}, "description": "With modules: the function modules, by name (a group is never needed)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}}, "required": ["class", "number"]}, "description": "With messages: the messages, each { class, number }: its message class and its number (up to three digits)."}
@@ -47324,7 +47324,7 @@ resource with \`ReadResource\` (compact: \`HandlerResource\` \`read\`) when you 
 one with \`ListResources\` (compact: \`HandlerResource\` \`list\`) and a \`query\` (a resource of one object is described \`<TYPE> <OBJECT> / <level> <PART>: <what>\`, one of
 a whole analysed set \`<name of the set> / <what>\`).
 
-Each script's args are in its block below; \`FindScript\` with its name gives each arg in words, how
+Each script's args are in its block below; \`FindScript\` (compact: \`HandlerScript\` \`find\`) with its name gives each arg in words, how
 it works and what its answer holds.
 
 **Running the scripts from a script of your own.** \`mcp.call\` answers a tool's result, \`{ content:

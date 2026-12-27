@@ -212,7 +212,7 @@ A script that reads by several ways declares each with `@route`, in order of pre
 `tool <Tool>` (a tool its `@calls` names, served to scripts), `rfc <MODULE>` (a module its `@rfc`
 names, on the allow list of the run's RFC destination) or `temporary-class` (the server allows
 temporary objects, and `@calls` names the class create and delete tools); `when` names the case the
-route serves. Its catalog block and `FindScript` carry the **Here** line, built from the server's
+route serves. Its catalog block and `FindScript` (compact: `HandlerScript` `find`) carry the **Here** line, built from the server's
 view (`hereWords`): the routes this server gives, up to the first that serves every case, each with
 what a run does — "reads only, with T / over RFC with M", or "creates a temporary class in $TMP
 under the prefix ZCL_TMP_, runs it to read, and deletes it at the end" (`view.temporaryObjects`, the
@@ -227,7 +227,7 @@ Each group has a handwritten `scripts/<group>/USE.md`, its catalog's text:
 - **an intro** before the first heading, which names no script;
 - **one section per script**, headed `## <name>`: one paragraph, what it answers and when to use
   it, rendered under the script's purpose. Everything else — how it works, its args in words, its
-  modes — is in its header (`@input`, its arg descriptions, `@output`), which `FindScript` answers
+  modes — is in its header (`@input`, its arg descriptions, `@output`), which `FindScript` (compact: `HandlerScript` `find`) answers
   for one script by its name. It describes only that script;
 - **composition sections**, headed `## composition: <name>, <name>…`: how the named scripts combine,
   in which order and what passes between them. They are rendered after the single ones.

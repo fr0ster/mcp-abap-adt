@@ -155,8 +155,10 @@ describe('a profile serves the same operations and types in core and compact', (
     const compactGrants = [...SCRIPT_MODEL_CEILING].flatMap((name) => {
       if (!compact.tools.has(name)) return [];
       // A tool by action: compact's script and resource tools.
+      // find is compact's FindScript, a guide tool the launcher joins as
+      // core's is added beside the set: neither side counts it (2026-12-27).
       const byAction: Readonly<Record<string, readonly string[]>> = {
-        HandlerScript: SCRIPT_ACTIONS,
+        HandlerScript: SCRIPT_ACTIONS.filter((action) => action !== 'find'),
         HandlerResource: RESOURCE_ACTIONS,
       };
       const of = byAction[name];

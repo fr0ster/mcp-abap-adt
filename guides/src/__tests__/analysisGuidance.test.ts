@@ -288,7 +288,7 @@ describe('the granular reads (owner, 2026-12-17)', () => {
     });
     const narrowed = textOf(alone, noClass, 'tools/class-interface');
     assert.ok(narrowed.includes('### HandlerRead'), narrowed);
-    assert.ok(narrowed.includes('view `kinds`'), narrowed);
+    assert.ok(narrowed.includes('`outline_view` `kinds`'), narrowed);
     assert.equal(narrowed.includes('`METHOD_BODY`'), false, narrowed);
     assert.equal(narrowed.includes("list: 'METHODS'"), false, narrowed);
   });

@@ -418,6 +418,12 @@ describe('the shipped use cases', () => {
             ...(call.tool === 'HandlerWrite'
               ? [call.args.part, call.args.include]
               : []),
+            // HandlerRead grants a type: its parts, a class's include and an
+            // outline's list, once tools of their own (HandlerGetPartial,
+            // the LOCAL_* types), name the call beside it.
+            ...(call.tool === 'HandlerRead'
+              ? [call.args.part, call.args.include, call.args.list]
+              : []),
           ].join(' ');
         });
         assert.equal(
@@ -522,7 +528,8 @@ describe('what a profile holds on one family it holds on the other', () => {
           'GetTypeGroup',
         ],
         [
-          'HandlerRead.INCLUDE',
+          // The declared analysis profile grants an include's parts.
+          'HandlerRead.INCLUDE.main_programs',
           'HandlerSearch.package_tree',
           'HandlerSearch.keyword_documentation',
           'HandlerRead.TYPE_GROUP',
@@ -634,7 +641,8 @@ describe('what a profile holds on one family it holds on the other', () => {
         ],
         compact: [
           'HandlerRead.CLASS',
-          'HandlerRead.INTERFACE',
+          // The declared support profile grants an interface's parts.
+          'HandlerRead.INTERFACE.source',
           'HandlerRead.FUNCTION_GROUP',
           'HandlerRead.TABLE',
           'HandlerRead.STRUCTURE',
@@ -747,7 +755,7 @@ describe('what a profile holds on one family it holds on the other', () => {
   it('the source of an enhancement is read on premise alone: cloud leaves it out of every profile', async () => {
     for (const [name, grant] of [
       ['core', 'GetEnhancementImpl'],
-      ['compact', 'HandlerRead.ENHANCEMENT_IMPLEMENTATION'],
+      ['compact', 'HandlerRead.ENHANCEMENT_IMPLEMENTATION.source'],
     ] as const) {
       const set = TOOL_SETS[name];
       assert.ok(set);
@@ -1323,7 +1331,7 @@ describe('a cluster on each launch', () => {
     };
     assert.equal(
       failureOf(() => checkClusters(COMPACT.family, allOnprem)),
-      'the cluster delete-program has HandlerDeletionCheck.PROGRAM among its onprem, and cloud serves it',
+      'the cluster delete-program has HandlerWrite.delete_check.PROGRAM among its onprem, and cloud serves it',
     );
   });
 
@@ -1452,7 +1460,7 @@ describe('the declared compact profiles', () => {
           useCaseOf('analysis', 'compact', [call]),
         ]),
       ),
-      'the use case a-test-goal calls HandlerRead.STYLE, which the profile analysis does not serve on onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw, onprem stdio ro, cloud stdio ro, onprem http ro, cloud http ro',
+      'the use case a-test-goal calls HandlerRead.STYLE.source, which the profile analysis does not serve on onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw, onprem stdio ro, cloud stdio ro, onprem http ro, cloud http ro',
     );
   });
 

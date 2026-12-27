@@ -64,6 +64,7 @@ import { BaseHandlerGroup } from '../../../src/lib/handlers/base/BaseHandlerGrou
 import {
   defineTool,
   type HandlerEntry,
+  schemaOn,
   type ToolArgs,
 } from '../../../src/lib/handlers/interfaces';
 import { registerFreshConnectionFactory } from '../../../src/lib/packageSessions';
@@ -281,6 +282,14 @@ function unnamed(
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** How many values the listed `schema` gives its `field`'s enum (0: none). */
+function enumLength(schema: unknown, field: string): number {
+  if (!isRecord(schema) || !isRecord(schema.properties)) return 0;
+  const property = schema.properties[field];
+  if (!isRecord(property) || !Array.isArray(property.enum)) return 0;
+  return property.enum.length;
+}
+
 class WalkServer extends ProviderServer {
   view(): ProviderView {
     return this.providerView();
@@ -339,7 +348,24 @@ async function started(
   const all = (
     registry.getScriptHandlerGroups() ?? registry.getHandlerGroups()
   ).flatMap((group) => group.getHandlers());
-  assert.ok(view.modelTools.size < all.length, `${profile} is in force`);
+  // A profile is in force when it leaves a tool out or narrows the values
+  // one routes by: on compact a profile may serve every tool, each narrowed.
+  const narrowed = all.some((entry) => {
+    const name = entry.toolDefinition.name;
+    const listed = view.modelTools.get(name);
+    if (listed === undefined) return true;
+    const whole = z.toJSONSchema(
+      schemaOn(
+        entry.toolDefinition,
+        systemType === 'cloud' ? 'cloud' : 'onprem',
+      ),
+    );
+    return ['object_type', 'action'].some(
+      (field) =>
+        enumLength(listed.inputSchema, field) < enumLength(whole, field),
+    );
+  });
+  assert.ok(narrowed, `${profile} is in force`);
   return {
     runner,
     client,

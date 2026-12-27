@@ -100,6 +100,17 @@ const PARTIAL: Advice = {
   property: 'outline_view',
 };
 
+/** What a class's partial reads need served: the parts, the enhancements part, the method list and unit reads. */
+const CLASS_PARTIAL_VALUES = [
+  OUTLINE_PARTS,
+  ...PART_ENHANCEMENTS,
+  { field: 'list', values: ['METHODS'] },
+  {
+    field: 'read',
+    values: ['CLASS_DEFINITION', 'METHOD_DEFINITION', 'METHOD_BODY'],
+  },
+];
+
 const ASYNC_TEST_RUN: Advice = {
   text: 'Without waiting it answers the run’s id at once; read the result by that id (`GetUnitTestResult`).',
   names: ['GetUnitTestResult'],
@@ -286,24 +297,26 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
 
   // Compact.
   // The whole read beside its outline and elements parts: only where those
-  // serve the group's objects (sources), never on cds, ddic or rap.
+  // serve the group's objects (sources), never on cds, ddic or rap. The
+  // class enhancement's script is named only where the library serves it;
+  // the partial reads' words are said either way.
   'class-interface:HandlerRead': {
     text: `${WHOLE_BESIDE_PARTIAL.text} ${CLASS_BINDINGS.text} ${PARTIAL.text} \`list\` \`METHODS\` answers the methods by class — the class’s own, then each local and test class with its includes — by name with the lines of their definition and implementation, no source: a line per method; an interface’s method the class implements (\`IF~M\`) has its implementation line alone, and \`METHOD_DEFINITION\` reads its declaration from the interface. \`read\` answers one unit alone, as large as it: \`CLASS_DEFINITION\` the definition part; with \`unit_name\`, \`METHOD_DEFINITION\` a method’s declaration, \`METHOD_BODY\` its implementation, a range of it in the include’s lines the list gives; a local or test class’s method with \`local_class\`.`,
     property: 'outline_view',
-    fieldValues: [
-      OUTLINE_PARTS,
-      ...PART_ENHANCEMENTS,
-      { field: 'list', values: ['METHODS'] },
-      {
-        field: 'read',
-        values: ['CLASS_DEFINITION', 'METHOD_DEFINITION', 'METHOD_BODY'],
-      },
-    ],
+    fieldValues: CLASS_PARTIAL_VALUES,
     scripts: ['workaround/read-class-enhancement'],
     otherwise: {
-      text: `${WHOLE_BESIDE_PARTIAL.text} ${BINDINGS_ALONE.text}`,
-      fieldValues: [OUTLINE_PARTS, ...PART_ENHANCEMENTS],
-      otherwise: { ...WHOLE_ALONE, otherwise: CLASS_BINDINGS },
+      text: `${WHOLE_BESIDE_PARTIAL.text} ${BINDINGS_ALONE.text} ${PARTIAL.text} \`list\` \`METHODS\` answers the methods by class — the class’s own, then each local and test class with its includes — by name with the lines of their definition and implementation, no source: a line per method; an interface’s method the class implements (\`IF~M\`) has its implementation line alone, and \`METHOD_DEFINITION\` reads its declaration from the interface. \`read\` answers one unit alone, as large as it: \`CLASS_DEFINITION\` the definition part; with \`unit_name\`, \`METHOD_DEFINITION\` a method’s declaration, \`METHOD_BODY\` its implementation, a range of it in the include’s lines the list gives; a local or test class’s method with \`local_class\`.`,
+      property: 'outline_view',
+      fieldValues: CLASS_PARTIAL_VALUES,
+      // The class's own partial values cut, the outline still served (an
+      // interface's): the tool's own partial words stay.
+      otherwise: {
+        text: `${WHOLE_BESIDE_PARTIAL.text} ${BINDINGS_ALONE.text} ${PARTIAL.text}`,
+        property: 'outline_view',
+        fieldValues: [OUTLINE_PARTS, ...PART_ENHANCEMENTS],
+        otherwise: { ...WHOLE_ALONE, otherwise: CLASS_BINDINGS },
+      },
     },
   },
   'program-include:HandlerRead': {

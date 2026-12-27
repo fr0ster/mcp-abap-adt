@@ -477,10 +477,17 @@ describe('fixed words name a tool only where the caller has it', () => {
   });
 
   it('a compact tool with nothing to say is named in the closing line only', async () => {
-    const text = textOf(await compact(), hintOf('runtime-trace'));
-    assert.equal(text.includes('### HandlerProfileSchedule'), false);
-    const also = lineOf(text, 'Also in this group:');
-    assert.ok(also?.includes('`HandlerProfileSchedule`'), text);
+    // Since the domain tools (2026-12-27) every compact tool of a hint may
+    // have something to say: each tool a closing line names has no block.
+    const view = await compact();
+    for (const group of TOOL_GROUPS) {
+      const read = provider.read(uriOf(hintOf(group)), view);
+      if (read === undefined) continue;
+      const also = lineOf(read.text, 'Also in this group:') ?? '';
+      for (const named of also.split('`').filter((_, at) => at % 2 === 1)) {
+        assert.equal(read.text.includes(`### ${named}\n`), false, group);
+      }
+    }
   });
 });
 

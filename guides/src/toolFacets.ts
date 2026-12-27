@@ -137,6 +137,21 @@ export const TEST_ACTIONS: Readonly<Record<string, string>> = {
   atc_result: 'check',
 };
 
+/** `HandlerWrite`'s actions and what each does. */
+export const WRITE_ACTIONS: Readonly<Record<string, string>> = {
+  create: 'create',
+  update: 'update',
+  delete: 'delete',
+  delete_check: 'check',
+  lock: 'lock',
+  unlock: 'lock',
+  activate: 'activate',
+  validate: 'check',
+  binding_types: 'check',
+  activation_status: 'read',
+  activation_results: 'read',
+};
+
 /** The guide tools: they find guidance. */
 const GUIDE_TOOLS = new Set([
   'FindGuide',
@@ -153,11 +168,17 @@ function bare(name: string): string {
 /**
  * What `name` does, by its name family; `[]` where none applies.
  * `HandlerSearch`'s and `HandlerTest`'s actions are their `action` values'
- * ({@link SEARCH_ACTIONS}, {@link TEST_ACTIONS}).
+ * ({@link SEARCH_ACTIONS}, {@link TEST_ACTIONS}, {@link WRITE_ACTIONS}).
  */
 export function actionsOf(name: string): string[] {
   if (GUIDE_TOOLS.has(name)) return ['guide'];
-  if (name === 'HandlerSearch' || name === 'HandlerTest') return [];
+  if (
+    name === 'HandlerSearch' ||
+    name === 'HandlerTest' ||
+    name === 'HandlerWrite'
+  ) {
+    return [];
+  }
   const tool = bare(name);
   if (tool.includes('UnitTest') || tool === 'RunAbapUnit') {
     for (const [verb, action] of [

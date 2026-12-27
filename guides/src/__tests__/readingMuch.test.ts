@@ -69,7 +69,7 @@ describe('the guide on reading much', () => {
     assert.equal(core.includes('Handler'), false, core);
     const compact = await guideOf(compactSet);
     for (const named of [
-      '`HandlerGetPartial`',
+      '`HandlerRead` part `outline`',
       '`HandlerSearch`',
       '`object_identifiers`',
       "HandlerBatch({ action: 'begin' })",

@@ -137,18 +137,13 @@ describe('a compact guide’s example', () => {
     );
   });
 
-  it('reads a package’s contents, never its source', async () => {
+  it('reads a package’s metadata, never its source; its members by HandlerSearch', async () => {
     const view = await viewOf(compactSet);
     const line = exampleOf(textOf(view, 'tools/package'), 'HandlerRead');
     assert.equal(
       line,
-      "- Example: `HandlerRead({ object_type: 'PACKAGE', object_name: 'ZDEMO', part: 'contents' })`",
+      "- Example: `HandlerRead({ object_type: 'PACKAGE', object_name: 'ZDEMO' })`",
     );
-  });
-
-  it('is absent where no verified example exists', async () => {
-    const text = textOf(await viewOf(compactSet), 'tools/class-interface');
-    assert.equal(exampleOf(text, 'HandlerUnitTestRun'), undefined);
   });
 
   it('is a script’s call for a tool only a script reaches', async () => {

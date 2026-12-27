@@ -56,6 +56,7 @@ import {
   objectsOf,
   SEARCH_ACTIONS,
   TEST_ACTIONS,
+  WRITE_ACTIONS,
 } from './toolFacets.js';
 import { SHIPPED_USE_CASES } from './useCases/index.js';
 import type { UseCase } from './useCases/types.js';
@@ -396,6 +397,7 @@ export function toolPiece(name: string, set: ProviderSetKind): ToolPiece {
     actions: actionsOf(name),
     ...(name === 'HandlerSearch' ? { actionsByValue: SEARCH_ACTIONS } : {}),
     ...(name === 'HandlerTest' ? { actionsByValue: TEST_ACTIONS } : {}),
+    ...(name === 'HandlerWrite' ? { actionsByValue: WRITE_ACTIONS } : {}),
     objects: objectsOf(name, set, groups),
     ...(restricted.length === 0 ? {} : { objectsByType }),
     ...(advice.length === 0 ? {} : { advice }),

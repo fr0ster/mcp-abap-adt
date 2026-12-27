@@ -55,9 +55,9 @@ function served(view: ProviderView, link: Link): boolean {
   );
 }
 
-/** A view's tools, `HandlerRead`'s `part` enum without `contents`. */
-function withoutContents(view: ProviderView): ProviderView {
-  return withoutValue(view, 'HandlerRead', 'part', 'contents');
+/** A view's tools, `HandlerRead`'s `part` enum without `outline`. */
+function withoutOutline(view: ProviderView): ProviderView {
+  return withoutValue(view, 'HandlerRead', 'part', 'outline');
 }
 
 /** A view's tools, `name`'s `field` enum without `value`. */
@@ -120,11 +120,11 @@ const TRANSPORTS = {
   },
 };
 
-const PACKAGE_CONTENTS: Link = {
+const CLASS_OUTLINE: Link = {
   tool: {
     compact: 'HandlerRead',
-    compactValue: 'PACKAGE',
-    compactPart: 'contents',
+    compactValue: 'CLASS',
+    compactPart: 'outline',
   },
 };
 
@@ -147,12 +147,12 @@ describe('the prompt links', () => {
 
   it('compactPart: served where the part enum lists it, not once it is cut', async () => {
     const compact = await viewOf(compactSet);
-    assert.equal(served(compact, PACKAGE_CONTENTS), true);
-    assert.equal(served(withoutContents(compact), PACKAGE_CONTENTS), false);
+    assert.equal(served(compact, CLASS_OUTLINE), true);
+    assert.equal(served(withoutOutline(compact), CLASS_OUTLINE), false);
     // The same link without the part stays served on the cut view.
     assert.equal(
-      served(withoutContents(compact), {
-        tool: { compact: 'HandlerRead', compactValue: 'PACKAGE' },
+      served(withoutOutline(compact), {
+        tool: { compact: 'HandlerRead', compactValue: 'CLASS' },
       }),
       true,
     );

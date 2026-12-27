@@ -124,7 +124,8 @@ liveSuite(['onprem', 'cloud'], "A table's technical settings", () => {
   });
 
   it('compact: HandlerLock, HandlerUpdate and HandlerUnlock write the settings, HandlerActivate the table, HandlerRead reads them', async () => {
-    const locked = await liveCall('HandlerLock', {
+    const locked = await liveCall('HandlerWrite', {
+      action: 'lock',
       object_type: 'TABLE_SETTINGS',
       object_name: TABLE,
     });
@@ -140,15 +141,16 @@ liveSuite(['onprem', 'cloud'], "A table's technical settings", () => {
         lock_handle: handle,
       });
     }
-    const written = await liveCall('HandlerUpdate', {
+    const written = await liveCall('HandlerWrite', {
+      action: 'update',
       object_type: 'TABLE_SETTINGS',
-      table_name: TABLE,
+      object_name: TABLE,
       data_class: 'APPL2',
       lock_handle: handle,
       transport_request: request(),
     });
     unlockSending(String(handle));
-    const unlocked = await liveCall('HandlerLock', {
+    const unlocked = await liveCall('HandlerWrite', {
       action: 'unlock',
       object_type: 'TABLE_SETTINGS',
       object_name: TABLE,
@@ -159,7 +161,8 @@ liveSuite(['onprem', 'cloud'], "A table's technical settings", () => {
     succeeded('HandlerUnlock TABLE_SETTINGS', unlocked);
     succeeded(
       'HandlerActivate TABLE',
-      await livePrepare('HandlerActivate', {
+      await livePrepare('HandlerWrite', {
+        action: 'activate',
         object_type: 'TABLE',
         object_name: TABLE,
       }),

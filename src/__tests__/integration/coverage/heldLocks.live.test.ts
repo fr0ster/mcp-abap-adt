@@ -98,7 +98,8 @@ function member(value: unknown, key: string): unknown {
 async function lockClass(): Promise<string> {
   const locked = succeeded(
     'HandlerLock',
-    await livePrepare('HandlerLock', {
+    await livePrepare('HandlerWrite', {
+      action: 'lock',
       object_type: 'CLASS',
       object_name: CLASS,
     }),
@@ -152,9 +153,10 @@ liveSuite(['onprem', 'cloud'], 'held locks', () => {
     try {
       expectNotHeld(
         'HandlerUpdate foreign',
-        await livePrepare('HandlerUpdate', {
+        await livePrepare('HandlerWrite', {
+          action: 'update',
           object_type: 'CLASS',
-          class_name: CLASS,
+          object_name: CLASS,
           source_code: sourceWith(OTHER),
           lock_handle: FOREIGN,
           ...onRequest(),
@@ -162,16 +164,17 @@ liveSuite(['onprem', 'cloud'], 'held locks', () => {
       );
       expectNotHeld(
         'HandlerDelete foreign',
-        await livePrepare('HandlerDelete', {
+        await livePrepare('HandlerWrite', {
+          action: 'delete',
           object_type: 'LOCAL_TYPES',
-          class_name: CLASS,
+          object_name: CLASS,
           lock_handle: FOREIGN,
           ...onRequest(),
         }),
       );
       expectNotHeld(
         'HandlerUnlock foreign',
-        await livePrepare('HandlerLock', {
+        await livePrepare('HandlerWrite', {
           action: 'unlock',
           ...unlockArgs(FOREIGN),
         }),
@@ -182,9 +185,10 @@ liveSuite(['onprem', 'cloud'], 'held locks', () => {
       // issued handle goes.
       succeeded(
         'HandlerUpdate own',
-        await livePrepare('HandlerUpdate', {
+        await livePrepare('HandlerWrite', {
+          action: 'update',
           object_type: 'CLASS',
-          class_name: CLASS,
+          object_name: CLASS,
           source_code: sourceWith(OWN),
           lock_handle: handle,
           ...onRequest(),
@@ -193,9 +197,10 @@ liveSuite(['onprem', 'cloud'], 'held locks', () => {
       assertEquals(await markers(), [OWN]);
       succeeded(
         'HandlerDelete own',
-        await livePrepare('HandlerDelete', {
+        await livePrepare('HandlerWrite', {
+          action: 'delete',
           object_type: 'LOCAL_TYPES',
-          class_name: CLASS,
+          object_name: CLASS,
           lock_handle: handle,
           ...onRequest(),
         }),
@@ -203,7 +208,7 @@ liveSuite(['onprem', 'cloud'], 'held locks', () => {
     } finally {
       succeeded(
         'HandlerUnlock own',
-        await livePrepare('HandlerLock', {
+        await livePrepare('HandlerWrite', {
           action: 'unlock',
           ...unlockArgs(handle),
         }),
@@ -211,7 +216,7 @@ liveSuite(['onprem', 'cloud'], 'held locks', () => {
     }
     expectNotHeld(
       'HandlerUnlock own again',
-      await livePrepare('HandlerLock', {
+      await livePrepare('HandlerWrite', {
         action: 'unlock',
         ...unlockArgs(handle),
       }),

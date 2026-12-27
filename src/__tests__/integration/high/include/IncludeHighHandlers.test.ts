@@ -65,6 +65,7 @@ import { handleDeletePackage } from '../../../../handlers/package/high/handleDel
 import { handleSearchObject } from '../../../../handlers/search/readonly/handleSearchObject';
 import { handleGetInactiveObjects } from '../../../../handlers/system/readonly/handleGetInactiveObjects';
 import { CompactHandlersGroup } from '../../../../lib/compact/group';
+import { writeTypesOf } from '../../../../lib/compact/write/definitions';
 import type { HandlerContext } from '../../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { TestMcpServer } from '../../../helpers/TestMcpServer';
@@ -666,11 +667,14 @@ systemsDescribe(['cloud'], CLOUD_SUITE, () => {
         );
         return members;
       };
-      assert.ok(!enumOf('HandlerCreate').includes('INCLUDE'));
-      assert.ok(!enumOf('HandlerUpdate').includes('INCLUDE'));
-      assert.ok(!enumOf('HandlerDelete').includes('INCLUDE'));
+      // HandlerWrite lists INCLUDE for its deletion check alone: its
+      // create, update and delete take no INCLUDE on the cloud.
+      assert.ok(enumOf('HandlerWrite').includes('INCLUDE'));
+      for (const action of ['create', 'update', 'delete'] as const) {
+        assert.ok(!writeTypesOf(action, 'cloud').includes('INCLUDE'), action);
+      }
+      assert.ok(writeTypesOf('delete_check', 'cloud').includes('INCLUDE'));
       assert.ok(enumOf('HandlerRead').includes('INCLUDE'));
-      assert.ok(enumOf('HandlerDeletionCheck').includes('INCLUDE'));
     });
   });
 

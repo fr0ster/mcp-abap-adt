@@ -23,6 +23,12 @@ import {
 } from '../../../handlers/common/low/handleUpdateUnderLock';
 import { EMPTIED_INCLUDE_TYPES } from '../../../lib/compact/compactSchemas';
 import { readPartsOn } from '../../../lib/compact/readGroup';
+import { COMPACT_UPDATE_PARTIAL } from '../../../lib/compact/sourceParts';
+import {
+  WRITE_ACTIONS,
+  type WriteAction,
+  writeTypesOf,
+} from '../../../lib/compact/write/definitions';
 import type { ToolArgs } from '../../../lib/handlers/interfaces';
 import { listedJson } from '../../helpers/listedJson';
 import { registryListing } from '../../helpers/registryListing';
@@ -206,6 +212,51 @@ function handlerUpdateKeys(
   return keys;
 }
 
+/**
+ * `HandlerWrite`'s keys on `variant` (`HandlerWrite#<type>#<part>#<action>`):
+ * each typed action with every type it writes there — an update without a
+ * part (but the Adobe form, which names it), with each part a type writes
+ * (`UPDATE_PARTS`) and with `edits` where the type is written in parts —
+ * and each untyped action alone. The keys of the tools it replaced
+ * (`HandlerCreate`, `HandlerUpdate`, `HandlerLock`, …), one per action.
+ */
+function handlerWriteKeys(
+  variant: SystemKind,
+  enums: ReadonlyMap<Dimension, readonly string[]>,
+): CoverageKey[] {
+  const listedTypes = new Set(enums.get('object_type') ?? []);
+  const parts = new Set(enums.get('part') ?? []);
+  const actions = (enums.get('action') ?? []).filter(
+    (action): action is WriteAction =>
+      WRITE_ACTIONS.some((each) => each === action),
+  );
+  const keys: CoverageKey[] = [];
+  for (const action of actions) {
+    const types = writeTypesOf(action, variant).filter((type) =>
+      listedTypes.has(type),
+    );
+    if (types.length === 0) {
+      keys.push(`HandlerWrite#-#-#${action}`);
+      continue;
+    }
+    for (const type of types) {
+      const partRequired =
+        action === 'update' && PART_REQUIRED.some((taker) => taker === type);
+      if (!partRequired) keys.push(`HandlerWrite#${type}#-#${action}`);
+      if (action !== 'update') continue;
+      const taker = PART_TYPES.find((each) => each === type);
+      for (const part of taker === undefined ? [] : UPDATE_PARTS[taker]) {
+        if (parts.has(part)) keys.push(`HandlerWrite#${type}#${part}#update`);
+      }
+      const inParts: readonly string[] = COMPACT_UPDATE_PARTIAL[variant];
+      if (parts.has('edits') && inParts.includes(type)) {
+        keys.push(`HandlerWrite#${type}#edits#update`);
+      }
+    }
+  }
+  return keys;
+}
+
 /** The tools whose keys come from a declared table. */
 const TABLES: Readonly<
   Record<
@@ -225,6 +276,7 @@ const TABLES: Readonly<
   HandlerDebug: (_variant, enums) =>
     (enums.get('action') ?? []).map((action) => `HandlerDebug#${action}`),
   HandlerUpdate: (_variant, enums) => handlerUpdateKeys(enums),
+  HandlerWrite: handlerWriteKeys,
   // HandlerTest routes by action; object_type is the syntax check's alone
   // (an ATC item's type is inside atc_objects, not a key dimension).
   HandlerTest: (_variant, enums) =>

@@ -145,7 +145,11 @@ describe('the coverage ledger guard', () => {
     // tools (2026-12-25): five fewer.
     // HandlerSearch in place of HandlerSystem and HandlerRepository
     // (2026-12-25): one fewer.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 362);
+    // HandlerRead in place of HandlerGet, HandlerGetPartial and
+    // HandlerVersionHistory (two fewer), HandlerProfile in place of four
+    // profile tools (three fewer), HandlerWrite in place of ten write tools
+    // (nine fewer) (2026-12-27): fourteen fewer.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 348);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 
@@ -235,37 +239,37 @@ describe('the coverage ledger guard', () => {
           'on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer — the ledger cannot name a system, so this row stands for every onprem run',
       },
       {
-        key: 'HandlerGet#APPLICATION_LOG#source',
+        key: 'HandlerRead#APPLICATION_LOG#source',
         kind: 'cloud',
         reason:
           'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves BALHDR, BALDAT and T100 is measured there first',
       },
       {
-        key: 'HandlerGet#FORM#source',
+        key: 'HandlerRead#FORM#source',
         kind: 'cloud',
         reason:
           'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first',
       },
       {
-        key: 'HandlerGet#LONG_TEXT#source',
+        key: 'HandlerRead#LONG_TEXT#source',
         kind: 'cloud',
         reason:
           'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first',
       },
       {
-        key: 'HandlerGet#PROGRAM_VARIANT#source',
+        key: 'HandlerRead#PROGRAM_VARIANT#source',
         kind: 'cloud',
         reason:
           'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves VARID, VARIT and VARI is measured there first',
       },
       {
-        key: 'HandlerGet#STANDARD_TEXT#source',
+        key: 'HandlerRead#STANDARD_TEXT#source',
         kind: 'cloud',
         reason:
           'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first',
       },
       {
-        key: 'HandlerGet#STYLE#source',
+        key: 'HandlerRead#STYLE#source',
         kind: 'cloud',
         reason:
           'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first',

@@ -872,4 +872,24 @@ pinCases([
       },
     ],
   },
+  {
+    tool: 'HandlerWrite',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      action: 'unlock',
+      object_type: 'TYPE_GROUP',
+      object_name: 'ZPIN',
+      lock_handle: 'B92E65858E83454C783181344F429D4BFD8E395D',
+    },
+    answers: [{ status: 200 }],
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN?_action=UNLOCK&lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
+        headers: {},
+        body: undefined,
+      },
+    ],
+  },
 ]);

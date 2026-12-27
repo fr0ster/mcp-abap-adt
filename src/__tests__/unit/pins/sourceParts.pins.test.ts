@@ -2279,3 +2279,51 @@ describe('Compact partial source requests', () => {
     },
   ]);
 });
+
+/** `HandlerRead` `part: "outline"` of an include (26.6.0): its outline read. */
+describe('Compact include outline', () => {
+  pinCases([
+    {
+      tool: 'HandlerRead',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        object_type: 'INCLUDE',
+        object_name: 'ZPROG_I01',
+        part: 'outline',
+      },
+      answers: OUTLINE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/programs/includes/zprog_i01/objectstructure?version=active',
+          headers: {
+            Accept: 'application/vnd.sap.adt.objectstructure.v2+xml',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerRead',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        object_type: 'INCLUDE',
+        object_name: 'ZPROG_I01',
+        part: 'outline',
+      },
+      answers: OUTLINE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/programs/includes/zprog_i01/objectstructure?version=active',
+          headers: {
+            Accept: 'application/vnd.sap.adt.objectstructure.v2+xml',
+          },
+          body: undefined,
+        },
+      ],
+    },
+  ]);
+});

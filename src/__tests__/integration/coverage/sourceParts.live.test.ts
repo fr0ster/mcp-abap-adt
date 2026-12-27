@@ -928,6 +928,17 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       view: 'parts',
     });
     const view = payloadOf('GetObjectOutline PROG/I parts', answer50);
+    // HandlerRead's outline of the include answers the same parts.
+    const compact50 = await liveCall('HandlerRead', {
+      object_type: 'INCLUDE',
+      object_name: name,
+      outline_view: 'parts',
+      part: 'outline',
+    });
+    assert.deepStrictEqual(
+      payloadOf('HandlerRead INCLUDE parts', compact50),
+      view,
+    );
     // An include's outline answers its main program's or group's. The
     // include read in parts is the program include of its readable elements
     // (the configured one when it holds any: a TOP include holds

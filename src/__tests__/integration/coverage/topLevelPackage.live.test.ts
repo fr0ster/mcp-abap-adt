@@ -58,7 +58,7 @@ function member(value: unknown, key: string): unknown {
 
 /** The unlock of the package under `handle`. */
 function unlock(handle: string): Promise<LiveAnswer> {
-  return livePrepare('HandlerLock', {
+  return livePrepare('HandlerWrite', {
     action: 'unlock',
     object_type: 'PACKAGE',
     object_name: PACKAGE,
@@ -106,7 +106,8 @@ liveSuite(['onprem'], 'a top-level package', () => {
 
     const locked = succeeded(
       'HandlerLock',
-      await livePrepare('HandlerLock', {
+      await livePrepare('HandlerWrite', {
+        action: 'lock',
         object_type: 'PACKAGE',
         object_name: PACKAGE,
       }),

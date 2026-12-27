@@ -500,7 +500,8 @@ liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
 
     // SAP refuses a form's validation without a description (400
     // "The description is missing", measured 2026-12-25).
-    const validated = await liveCall('HandlerValidate', {
+    const validated = await liveCall('HandlerWrite', {
+      action: 'validate',
       object_type: 'ADOBE_FORM',
       object_name: COMPACT,
       package_name: ownPackage(),
@@ -518,9 +519,10 @@ liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
       tool: 'GetAdobeForm',
       args: { adobe_form_name: COMPACT, part: 'metadata' },
     });
-    const created = await liveCall('HandlerCreate', {
+    const created = await liveCall('HandlerWrite', {
+      action: 'create',
       object_type: 'ADOBE_FORM',
-      adobe_form_name: COMPACT,
+      object_name: COMPACT,
       package_name: ownPackage(),
       description: 'MCP Adobe form compact case',
       transport_request: request(),
@@ -538,7 +540,8 @@ liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
     }
     succeeded('HandlerCreate ADOBE_FORM', created);
 
-    const locked = await liveCall('HandlerLock', {
+    const locked = await liveCall('HandlerWrite', {
+      action: 'lock',
       object_type: 'ADOBE_FORM',
       object_name: COMPACT,
     });
@@ -566,27 +569,30 @@ liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
       succeeded('HandlerRead ADOBE_FORM metadata', metadataRead),
       'metadata',
     );
-    const metadataWritten = await liveCall('HandlerUpdate', {
+    const metadataWritten = await liveCall('HandlerWrite', {
+      action: 'update',
       object_type: 'ADOBE_FORM',
-      adobe_form_name: COMPACT,
+      object_name: COMPACT,
       part: 'metadata',
       source_code: metadata,
       lock_handle: handle,
       transport_request: request(),
     });
     succeeded('HandlerUpdate ADOBE_FORM metadata', metadataWritten);
-    const layoutWritten = await liveCall('HandlerUpdate', {
+    const layoutWritten = await liveCall('HandlerWrite', {
+      action: 'update',
       object_type: 'ADOBE_FORM',
-      adobe_form_name: COMPACT,
+      object_name: COMPACT,
       part: 'layout',
       layout,
       lock_handle: handle,
       transport_request: request(),
     });
     succeeded('HandlerUpdate ADOBE_FORM layout', layoutWritten);
-    const sourceWritten = await liveCall('HandlerUpdate', {
+    const sourceWritten = await liveCall('HandlerWrite', {
+      action: 'update',
       object_type: 'ADOBE_FORM',
-      adobe_form_name: COMPACT,
+      object_name: COMPACT,
       part: 'source',
       data_provider: String(referenceProvider),
       lock_handle: handle,
@@ -594,18 +600,17 @@ liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
     });
     succeeded('HandlerUpdate ADOBE_FORM source', sourceWritten);
     unlockSending(String(handle));
-    const unlocked = succeeded(
-      'HandlerLock unlock ADOBE_FORM',
-      await livePrepare('HandlerLock', {
-        action: 'unlock',
-        object_type: 'ADOBE_FORM',
-        object_name: COMPACT,
-        lock_handle: handle,
-      }),
-    );
+    const unlockAnswer = await liveCall('HandlerWrite', {
+      action: 'unlock',
+      object_type: 'ADOBE_FORM',
+      object_name: COMPACT,
+      lock_handle: handle,
+    });
+    const unlocked = succeeded('HandlerWrite unlock ADOBE_FORM', unlockAnswer);
     if (unlocked.isError !== true) lockReleased(String(handle));
 
-    const activated = await liveCall('HandlerActivate', {
+    const activated = await liveCall('HandlerWrite', {
+      action: 'activate',
       object_type: 'ADOBE_FORM',
       object_name: COMPACT,
     });
@@ -652,7 +657,8 @@ liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
     const relocked = payloadOf(
       succeeded(
         'HandlerLock before the delete',
-        await livePrepare('HandlerLock', {
+        await livePrepare('HandlerWrite', {
+          action: 'lock',
           object_type: 'ADOBE_FORM',
           object_name: COMPACT,
         }),
@@ -666,9 +672,10 @@ liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
         lock_handle: deleteHandle,
       });
     }
-    const deleted = await liveCall('HandlerDelete', {
+    const deleted = await liveCall('HandlerWrite', {
+      action: 'delete',
       object_type: 'ADOBE_FORM',
-      adobe_form_name: COMPACT,
+      object_name: COMPACT,
       lock_handle: deleteHandle,
       transport_request: request(),
     });
@@ -686,7 +693,7 @@ liveSuite(['onprem'], 'An Adobe form of the run, written', () => {
       ...onRequest(),
     });
     unlockSending(String(deleteHandle));
-    const freed = await livePrepare('HandlerLock', {
+    const freed = await livePrepare('HandlerWrite', {
       action: 'unlock',
       object_type: 'ADOBE_FORM',
       object_name: COMPACT,

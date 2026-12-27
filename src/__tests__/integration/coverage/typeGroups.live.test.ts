@@ -167,7 +167,8 @@ liveSuite(['onprem', 'cloud'], 'A delivered type group, read', () => {
   });
 
   it('HandlerValidate admits a free name', async () => {
-    const validated = await liveCall('HandlerValidate', {
+    const validated = await liveCall('HandlerWrite', {
+      action: 'validate',
       object_type: 'TYPE_GROUP',
       object_name: FREE,
     });
@@ -276,16 +277,18 @@ liveSuite(['onprem'], 'A type group of the run, written', () => {
       type_group_name: COMPACT,
       ...onRequest(),
     });
-    const created = await liveCall('HandlerCreate', {
+    const created = await liveCall('HandlerWrite', {
+      action: 'create',
       object_type: 'TYPE_GROUP',
-      type_group_name: COMPACT,
+      object_name: COMPACT,
       package_name: ownPackage(),
       description: 'MCP type group compact case',
       transport_request: request(),
     });
     succeeded('HandlerCreate TYPE_GROUP', created);
 
-    const locked = await liveCall('HandlerLock', {
+    const locked = await liveCall('HandlerWrite', {
+      action: 'lock',
       object_type: 'TYPE_GROUP',
       object_name: COMPACT,
     });
@@ -301,26 +304,26 @@ liveSuite(['onprem'], 'A type group of the run, written', () => {
         lock_handle: handle,
       });
     }
-    const written = await liveCall('HandlerUpdate', {
+    const written = await liveCall('HandlerWrite', {
+      action: 'update',
       object_type: 'TYPE_GROUP',
-      type_group_name: COMPACT,
+      object_name: COMPACT,
       source_code: `TYPE-POOL ${COMPACT.toLowerCase()}.\nTYPES ${COMPACT.toLowerCase()}_y TYPE i.\n`,
       lock_handle: handle,
       transport_request: request(),
     });
     unlockSending(String(handle));
-    const unlocked = succeeded(
-      'HandlerLock unlock TYPE_GROUP',
-      await livePrepare('HandlerLock', {
-        action: 'unlock',
-        object_type: 'TYPE_GROUP',
-        object_name: COMPACT,
-        lock_handle: handle,
-      }),
-    );
+    const unlockAnswer = await liveCall('HandlerWrite', {
+      action: 'unlock',
+      object_type: 'TYPE_GROUP',
+      object_name: COMPACT,
+      lock_handle: handle,
+    });
+    const unlocked = succeeded('HandlerWrite unlock TYPE_GROUP', unlockAnswer);
     if (unlocked.isError !== true) lockReleased(String(handle));
     succeeded('HandlerUpdate TYPE_GROUP', written);
-    const activated = await liveCall('HandlerActivate', {
+    const activated = await liveCall('HandlerWrite', {
+      action: 'activate',
       object_type: 'TYPE_GROUP',
       object_name: COMPACT,
     });
@@ -329,7 +332,8 @@ liveSuite(['onprem'], 'A type group of the run, written', () => {
     const relocked = payloadOf(
       succeeded(
         'HandlerLock before the delete',
-        await livePrepare('HandlerLock', {
+        await livePrepare('HandlerWrite', {
+          action: 'lock',
           object_type: 'TYPE_GROUP',
           object_name: COMPACT,
         }),
@@ -343,9 +347,10 @@ liveSuite(['onprem'], 'A type group of the run, written', () => {
         lock_handle: deleteHandle,
       });
     }
-    const deleted = await liveCall('HandlerDelete', {
+    const deleted = await liveCall('HandlerWrite', {
+      action: 'delete',
       object_type: 'TYPE_GROUP',
-      type_group_name: COMPACT,
+      object_name: COMPACT,
       lock_handle: deleteHandle,
       transport_request: request(),
     });
@@ -359,7 +364,7 @@ liveSuite(['onprem'], 'A type group of the run, written', () => {
       },
     });
     unlockSending(String(deleteHandle));
-    const freed = await livePrepare('HandlerLock', {
+    const freed = await livePrepare('HandlerWrite', {
       action: 'unlock',
       object_type: 'TYPE_GROUP',
       object_name: COMPACT,

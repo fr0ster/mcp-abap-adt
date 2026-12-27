@@ -1,5 +1,5 @@
 /**
- * Activate family pins (plan C3; `HandlerRead` `activation_status` added in
+ * Activate family pins (plan C3; `HandlerWrite` `activation_status` added in
  * C2d): each case's whole recorded request list as a literal, on
  * `recordingConnection` with real adt-clients code.
  *
@@ -18,10 +18,10 @@ const FINISHED = {
 describe('activate pins', () => {
   pinCases([
     {
-      tool: 'HandlerRead',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
-      args: { part: 'activation_status', run_id: 'RUN0001' },
+      args: { action: 'activation_status', run_id: 'RUN0001' },
       answers: [FINISHED],
       expected: [
         {
@@ -36,10 +36,10 @@ describe('activate pins', () => {
       ],
     },
     {
-      tool: 'HandlerRead',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
-      args: { part: 'activation_status', run_id: 'RUN0001' },
+      args: { action: 'activation_status', run_id: 'RUN0001' },
       answers: [FINISHED],
       expected: [
         {
@@ -54,11 +54,11 @@ describe('activate pins', () => {
       ],
     },
     {
-      tool: 'HandlerRead',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
-        part: 'activation_status',
+        action: 'activation_status',
         run_id: 'RUN0001',
         with_long_polling: true,
       },
@@ -76,11 +76,11 @@ describe('activate pins', () => {
       ],
     },
     {
-      tool: 'HandlerRead',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
-        part: 'activation_status',
+        action: 'activation_status',
         run_id: 'RUN0001',
         with_long_polling: true,
       },

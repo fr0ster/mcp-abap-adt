@@ -121,6 +121,13 @@ liveSuite(['onprem', 'cloud'], 'Repository reads', () => {
     );
     assert.equal(member(object, 'name'), 'SE80');
     assert.equal(member(object, 'type'), 'TRAN/T');
+    // HandlerRead reads a transaction (26.6.0): GetTransaction's answer.
+    const compact = await liveCall('HandlerRead', {
+      object_type: 'TRANSACTION',
+      object_name: 'SE80',
+      part: 'metadata',
+    });
+    assert.equal(succeeded('HandlerRead TRANSACTION', compact).text, read.text);
   });
 
   it('GetObjectStructure reads the shared class', async () => {

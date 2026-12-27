@@ -846,7 +846,8 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
     const base = await partOf(owner, target, 'active');
     const one = lineEdit(base.text, 'result = 2.', 'result = 3.');
     const two = lineEdit(one.text, 'result = 3.', 'result = 4.');
-    const locked = await livePrepare('HandlerLock', {
+    const locked = await livePrepare('HandlerWrite', {
+      action: 'lock',
       object_type: 'CLASS',
       object_name: n.class,
     });
@@ -854,10 +855,12 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
       object_type: 'CLASS',
       object_name: n.class,
     });
-    const first = await liveCall('HandlerUpdatePartial', {
+    const first = await liveCall('HandlerWrite', {
+      action: 'update',
+      part: 'edits',
       object_type: 'CLASS',
       object_name: n.class,
-      include: base.include,
+      include: 'implementations',
       source_hash: base.source_hash,
       edits: [partEdit(base, one)],
       lock_handle: handle,
@@ -871,10 +874,12 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
       base,
       one.text,
     );
-    const second = await liveCall('HandlerUpdatePartial', {
+    const second = await liveCall('HandlerWrite', {
+      action: 'update',
+      part: 'edits',
       object_type: 'CLASS',
       object_name: n.class,
-      include: base.include,
+      include: 'implementations',
       source_hash: firstHash,
       version: 'inactive',
       edits: [partEdit(base, two)],
@@ -889,10 +894,12 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
       base,
       two.text,
     );
-    const stale = await liveCall('HandlerUpdatePartial', {
+    const stale = await liveCall('HandlerWrite', {
+      action: 'update',
+      part: 'edits',
       object_type: 'CLASS',
       object_name: n.class,
-      include: base.include,
+      include: 'implementations',
       source_hash: base.source_hash,
       edits: [partEdit(base, one)],
       lock_handle: handle,
@@ -904,7 +911,7 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
       'inactive_version',
     );
     unlockSending(handle);
-    const unlocked = await livePrepare('HandlerLock', {
+    const unlocked = await livePrepare('HandlerWrite', {
       action: 'unlock',
       object_type: 'CLASS',
       object_name: n.class,
@@ -964,7 +971,8 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
       'METHODS second.',
       'METHODS second IMPORTING iv_second TYPE i.',
     );
-    const locked = await livePrepare('HandlerLock', {
+    const locked = await livePrepare('HandlerWrite', {
+      action: 'lock',
       object_type: 'INTERFACE',
       object_name: n.interface,
     });
@@ -972,17 +980,18 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
       object_type: 'INTERFACE',
       object_name: n.interface,
     });
-    const compact = await liveCall('HandlerUpdatePartial', {
+    const compact = await liveCall('HandlerWrite', {
+      action: 'update',
+      part: 'edits',
       object_type: 'INTERFACE',
       object_name: n.interface,
-      include: second.include,
       source_hash: second.source_hash,
       edits: [partEdit(second, compactEdit)],
       lock_handle: handle,
       transport_request: request(),
     });
     unlockSending(handle);
-    const unlocked = await livePrepare('HandlerLock', {
+    const unlocked = await livePrepare('HandlerWrite', {
       action: 'unlock',
       object_type: 'INTERFACE',
       object_name: n.interface,
@@ -1071,20 +1080,23 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
     const base = await partOf(groupOwner, includeTarget, 'active');
     const one = lineEdit(base.text, 'result = 2.', 'result = 3.');
     const two = lineEdit(one.text, 'result = 3.', 'result = 4.');
-    const locked = await liveCall('HandlerLock', {
+    const locked = await liveCall('HandlerWrite', {
+      action: 'lock',
       object_type: 'FUNCTION_INCLUDE',
       object_name: n.functionInclude,
-      function_group_name: n.group,
+      parent_name: n.group,
     });
     const handle = heldHandle('HandlerLock FUNCTION_INCLUDE', locked, {
       object_type: 'FUNCTION_INCLUDE',
       object_name: n.functionInclude,
       function_group_name: n.group,
     });
-    const first = await liveCall('HandlerUpdatePartial', {
+    const first = await liveCall('HandlerWrite', {
+      action: 'update',
+      part: 'edits',
       object_type: 'FUNCTION_GROUP',
       object_name: n.group,
-      include: base.include,
+      program_include: n.functionInclude,
       source_hash: base.source_hash,
       edits: [partEdit(base, one)],
       lock_handle: handle,
@@ -1098,10 +1110,12 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
       base,
       one.text,
     );
-    const second = await liveCall('HandlerUpdatePartial', {
+    const second = await liveCall('HandlerWrite', {
+      action: 'update',
+      part: 'edits',
       object_type: 'FUNCTION_GROUP',
       object_name: n.group,
-      include: base.include,
+      program_include: n.functionInclude,
       source_hash: firstHash,
       version: 'inactive',
       edits: [partEdit(base, two)],
@@ -1116,10 +1130,12 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
       base,
       two.text,
     );
-    const stale = await liveCall('HandlerUpdatePartial', {
+    const stale = await liveCall('HandlerWrite', {
+      action: 'update',
+      part: 'edits',
       object_type: 'FUNCTION_GROUP',
       object_name: n.group,
-      include: base.include,
+      program_include: n.functionInclude,
       source_hash: base.source_hash,
       edits: [partEdit(base, one)],
       lock_handle: handle,
@@ -1131,11 +1147,11 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
       'inactive_version',
     );
     unlockSending(handle);
-    const unlocked = await liveCall('HandlerLock', {
+    const unlocked = await liveCall('HandlerWrite', {
       action: 'unlock',
       object_type: 'FUNCTION_INCLUDE',
       object_name: n.functionInclude,
-      function_group_name: n.group,
+      parent_name: n.group,
       lock_handle: handle,
     });
     unlockAnswered('HandlerLock unlock FUNCTION_INCLUDE', handle, unlocked);
@@ -1148,33 +1164,38 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
     const moduleTarget = { address: { type: 'FUGR/FF', name: n.module } };
     const module = await partOf(moduleOwner, moduleTarget, 'active');
     const moduleEdit = lineEdit(module.text, 'lv_two', 'lv_three');
-    const moduleLocked = await livePrepare('HandlerLock', {
+    const moduleLocked = await livePrepare('HandlerWrite', {
+      action: 'lock',
       object_type: 'FUNCTION_MODULE',
-      object_name: `${n.group}|${n.module}`,
+      object_name: n.module,
+      parent_name: n.group,
     });
     const moduleHandle = heldHandle(
       'HandlerLock FUNCTION_MODULE',
       moduleLocked,
       {
         object_type: 'FUNCTION_MODULE',
-        object_name: `${n.group}|${n.module}`,
+        object_name: n.module,
+        parent_name: n.group,
       },
     );
-    const moduleWritten = await liveCall('HandlerUpdatePartial', {
+    const moduleWritten = await liveCall('HandlerWrite', {
+      action: 'update',
+      part: 'edits',
       object_type: 'FUNCTION_MODULE',
       object_name: n.module,
-      function_group_name: n.group,
-      include: module.include,
+      parent_name: n.group,
       source_hash: module.source_hash,
       edits: [partEdit(module, moduleEdit)],
       lock_handle: moduleHandle,
       transport_request: request(),
     });
     unlockSending(moduleHandle);
-    const moduleUnlocked = await livePrepare('HandlerLock', {
+    const moduleUnlocked = await livePrepare('HandlerWrite', {
       action: 'unlock',
       object_type: 'FUNCTION_MODULE',
-      object_name: `${n.group}|${n.module}`,
+      object_name: n.module,
+      parent_name: n.group,
       lock_handle: moduleHandle,
     });
     unlockAnswered(
@@ -1289,7 +1310,8 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
       "'main two'",
       "'main three'",
     );
-    const programLocked = await livePrepare('HandlerLock', {
+    const programLocked = await livePrepare('HandlerWrite', {
+      action: 'lock',
       object_type: 'PROGRAM',
       object_name: n.program,
     });
@@ -1297,16 +1319,17 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
       object_type: 'PROGRAM',
       object_name: n.program,
     });
-    const programWritten = await liveCall('HandlerUpdatePartial', {
+    const programWritten = await liveCall('HandlerWrite', {
+      action: 'update',
+      part: 'edits',
       object_type: 'PROGRAM',
       object_name: n.program,
-      include: compactMain.include,
       source_hash: compactMain.source_hash,
       edits: [partEdit(compactMain, compactMainEdit)],
       lock_handle: programHandle,
     });
     unlockSending(programHandle);
-    const programUnlocked = await livePrepare('HandlerLock', {
+    const programUnlocked = await livePrepare('HandlerWrite', {
       action: 'unlock',
       object_type: 'PROGRAM',
       object_name: n.program,
@@ -1332,7 +1355,8 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
       "'include three'",
       "'include four'",
     );
-    const includeLocked = await livePrepare('HandlerLock', {
+    const includeLocked = await livePrepare('HandlerWrite', {
+      action: 'lock',
       object_type: 'INCLUDE',
       object_name: n.include,
     });
@@ -1340,16 +1364,17 @@ liveSuite(['onprem', 'cloud'], 'The partial update', () => {
       object_type: 'INCLUDE',
       object_name: n.include,
     });
-    const includeCompact = await liveCall('HandlerUpdatePartial', {
+    const includeCompact = await liveCall('HandlerWrite', {
+      action: 'update',
+      part: 'edits',
       object_type: 'INCLUDE',
       object_name: n.include,
-      include: compactInclude.include,
       source_hash: compactInclude.source_hash,
       edits: [partEdit(compactInclude, compactIncludeEdit)],
       lock_handle: includeHandle,
     });
     unlockSending(includeHandle);
-    const includeUnlocked = await livePrepare('HandlerLock', {
+    const includeUnlocked = await livePrepare('HandlerWrite', {
       action: 'unlock',
       object_type: 'INCLUDE',
       object_name: n.include,

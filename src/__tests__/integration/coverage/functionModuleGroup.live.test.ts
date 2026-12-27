@@ -274,16 +274,20 @@ liveSuite(
     it('HandlerLock through another group is refused; through its own group it locks and unlocks', async () => {
       expectGroupRefused(
         'HandlerLock B',
-        await livePrepare('HandlerLock', {
+        await livePrepare('HandlerWrite', {
+          action: 'lock',
           object_type: 'FUNCTION_MODULE',
-          object_name: `${GROUP_B}|${MODULE}`,
+          object_name: MODULE,
+          parent_name: GROUP_B,
         }),
       );
       const locked = succeeded(
         'HandlerLock A',
-        await livePrepare('HandlerLock', {
+        await livePrepare('HandlerWrite', {
+          action: 'lock',
           object_type: 'FUNCTION_MODULE',
-          object_name: `${GROUP_A}|${MODULE}`,
+          object_name: MODULE,
+          parent_name: GROUP_A,
         }),
       );
       const handle = member(JSON.parse(locked.text), 'lock_handle');
@@ -292,19 +296,21 @@ liveSuite(
       }
       expectGroupRefused(
         'HandlerUnlock B',
-        await livePrepare('HandlerLock', {
+        await livePrepare('HandlerWrite', {
           action: 'unlock',
           object_type: 'FUNCTION_MODULE',
-          object_name: `${GROUP_B}|${MODULE}`,
+          object_name: MODULE,
+          parent_name: GROUP_B,
           lock_handle: handle,
         }),
       );
       succeeded(
         'HandlerUnlock A',
-        await livePrepare('HandlerLock', {
+        await livePrepare('HandlerWrite', {
           action: 'unlock',
           object_type: 'FUNCTION_MODULE',
-          object_name: `${GROUP_A}|${MODULE}`,
+          object_name: MODULE,
+          parent_name: GROUP_A,
           lock_handle: handle,
         }),
       );

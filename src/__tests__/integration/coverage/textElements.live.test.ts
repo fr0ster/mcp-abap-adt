@@ -206,7 +206,8 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
     await twoSymbols('program', N.program);
     // The text elements alone activate (measured on premise, §10 steps
     // 51–52).
-    const activated = await liveCall('HandlerActivate', {
+    const activated = await liveCall('HandlerWrite', {
+      action: 'activate',
       object_type: 'PROGRAM_TEXT_ELEMENTS',
       object_name: N.program,
     });
@@ -264,7 +265,8 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
     await textElementsWhereUsed(N.group, 'function_group');
     await twoSymbols('function_group', N.group);
     // The text elements alone activate (measured on premise, §12.1).
-    const activated = await liveCall('HandlerActivate', {
+    const activated = await liveCall('HandlerWrite', {
+      action: 'activate',
       object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
       object_name: N.group,
     });
@@ -311,7 +313,8 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
     await twoSymbols('class', N.class);
     // The class's text elements alone: unverified until this run (the pair
     // is measured, §8, §14).
-    const activated = await liveCall('HandlerActivate', {
+    const activated = await liveCall('HandlerWrite', {
+      action: 'activate',
       object_type: 'CLASS_TEXT_ELEMENTS',
       object_name: N.class,
     });
@@ -340,7 +343,8 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
       skipRunningTest('the cloud has no program of the customer to write');
       return;
     }
-    const locked = await liveCall('HandlerLock', {
+    const locked = await liveCall('HandlerWrite', {
+      action: 'lock',
       object_type: 'PROGRAM_TEXT_ELEMENTS',
       object_name: N.program,
     });
@@ -356,15 +360,16 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
         lock_handle: handle,
       });
     }
-    const written = await liveCall('HandlerUpdate', {
+    const written = await liveCall('HandlerWrite', {
+      action: 'update',
       object_type: 'PROGRAM_TEXT_ELEMENTS',
-      program_name: N.program,
+      object_name: N.program,
       symbols: [{ key: '003', text: 'Compact symbol', max_length: 20 }],
       lock_handle: handle,
       transport_request: request(),
     });
     unlockSending(String(handle));
-    const unlocked = await liveCall('HandlerLock', {
+    const unlocked = await liveCall('HandlerWrite', {
       action: 'unlock',
       object_type: 'PROGRAM_TEXT_ELEMENTS',
       object_name: N.program,
@@ -375,7 +380,8 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
     succeeded('HandlerUnlock PROGRAM_TEXT_ELEMENTS', unlocked);
     succeeded(
       'HandlerActivate PROGRAM_TEXT_ELEMENTS',
-      await livePrepare('HandlerActivate', {
+      await livePrepare('HandlerWrite', {
+        action: 'activate',
         object_type: 'PROGRAM_TEXT_ELEMENTS',
         object_name: N.program,
       }),
@@ -393,7 +399,8 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
   });
 
   it("compact: a function group's text elements locked, written, unlocked, activated and read", async () => {
-    const locked = await liveCall('HandlerLock', {
+    const locked = await liveCall('HandlerWrite', {
+      action: 'lock',
       object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
       object_name: N.group,
     });
@@ -409,15 +416,16 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
         lock_handle: handle,
       });
     }
-    const written = await liveCall('HandlerUpdate', {
+    const written = await liveCall('HandlerWrite', {
+      action: 'update',
       object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
-      function_group_name: N.group,
+      object_name: N.group,
       symbols: [{ key: '003', text: 'Compact symbol', max_length: 20 }],
       lock_handle: handle,
       transport_request: request(),
     });
     unlockSending(String(handle));
-    const unlocked = await liveCall('HandlerLock', {
+    const unlocked = await liveCall('HandlerWrite', {
       action: 'unlock',
       object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
       object_name: N.group,
@@ -428,7 +436,8 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
     succeeded('HandlerUnlock FUNCTION_GROUP_TEXT_ELEMENTS', unlocked);
     succeeded(
       'HandlerActivate FUNCTION_GROUP_TEXT_ELEMENTS',
-      await livePrepare('HandlerActivate', {
+      await livePrepare('HandlerWrite', {
+        action: 'activate',
         object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
         object_name: N.group,
       }),
@@ -448,7 +457,8 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
   });
 
   it("compact: a class's text elements locked, written, unlocked, activated and read", async () => {
-    const locked = await liveCall('HandlerLock', {
+    const locked = await liveCall('HandlerWrite', {
+      action: 'lock',
       object_type: 'CLASS_TEXT_ELEMENTS',
       object_name: N.class,
     });
@@ -464,15 +474,16 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
         lock_handle: handle,
       });
     }
-    const written = await liveCall('HandlerUpdate', {
+    const written = await liveCall('HandlerWrite', {
+      action: 'update',
       object_type: 'CLASS_TEXT_ELEMENTS',
-      class_name: N.class,
+      object_name: N.class,
       symbols: [{ key: '003', text: 'Compact symbol', max_length: 20 }],
       lock_handle: handle,
       transport_request: request(),
     });
     unlockSending(String(handle));
-    const unlocked = await liveCall('HandlerLock', {
+    const unlocked = await liveCall('HandlerWrite', {
       action: 'unlock',
       object_type: 'CLASS_TEXT_ELEMENTS',
       object_name: N.class,
@@ -483,7 +494,8 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
     succeeded('HandlerUnlock CLASS_TEXT_ELEMENTS', unlocked);
     succeeded(
       'HandlerActivate CLASS_TEXT_ELEMENTS',
-      await livePrepare('HandlerActivate', {
+      await livePrepare('HandlerWrite', {
+        action: 'activate',
         object_type: 'CLASS_TEXT_ELEMENTS',
         object_name: N.class,
       }),

@@ -137,7 +137,8 @@ liveSuite(['onprem', 'cloud'], 'activation_status reads a run', () => {
     }
     const started = succeeded(
       'HandlerActivate (group)',
-      await livePrepare('HandlerActivate', {
+      await livePrepare('HandlerWrite', {
+        action: 'activate',
         objects: names.map((name) => ({ name, type: 'CLAS/OC' })),
       }),
     );
@@ -148,8 +149,8 @@ liveSuite(['onprem', 'cloud'], 'activation_status reads a run', () => {
     run.id = runId;
 
     // Without long polling: answered at once, the run still going.
-    const plain = await liveCall('HandlerRead', {
-      part: 'activation_status',
+    const plain = await liveCall('HandlerWrite', {
+      action: 'activation_status',
       run_id: runId,
     });
     succeeded('activation_status', plain);
@@ -158,8 +159,8 @@ liveSuite(['onprem', 'cloud'], 'activation_status reads a run', () => {
     assert.equal(TERMINAL.has(String(going)), false);
 
     // With it: held until the run ends, answered with the final status.
-    const held = await liveCall('HandlerRead', {
-      part: 'activation_status',
+    const held = await liveCall('HandlerWrite', {
+      action: 'activation_status',
       run_id: runId,
       with_long_polling: true,
     });
@@ -168,8 +169,8 @@ liveSuite(['onprem', 'cloud'], 'activation_status reads a run', () => {
     assert.equal(TERMINAL.has(String(ended)), true);
 
     // Read back: a plain read now answers the same final status.
-    const after = await liveCall('HandlerRead', {
-      part: 'activation_status',
+    const after = await liveCall('HandlerWrite', {
+      action: 'activation_status',
       run_id: runId,
     });
     succeeded('activation_status after the run', after);

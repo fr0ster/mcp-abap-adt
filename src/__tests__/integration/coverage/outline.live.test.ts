@@ -303,6 +303,25 @@ liveSuite(['onprem', 'cloud'], 'GetObjectOutline states components', () => {
       object_type: 'INTF/OI',
       object_name: INTERFACE,
     });
+    // HandlerRead's outline (26.6.0) answers GetObjectOutline's kinds.
+    const compact = await liveCall('HandlerRead', {
+      object_type: 'INTERFACE',
+      object_name: INTERFACE,
+      part: 'outline',
+    });
+    assert.deepStrictEqual(
+      payloadOf(succeeded('HandlerRead INTERFACE outline', compact)),
+      payloadOf(
+        succeeded(
+          'GetObjectOutline kinds',
+          await livePrepare('GetObjectOutline', {
+            object_type: 'INTF/OI',
+            object_name: INTERFACE,
+            view: 'kinds',
+          }),
+        ),
+      ),
+    );
     const answer = succeeded('GetObjectOutline INTF/OI', answered);
     const method = childNamed(member(payloadOf(answer), 'outline'), 'RUN');
     assert.equal(member(method, 'visibility'), 'public');
@@ -357,6 +376,25 @@ liveSuite(['onprem', 'cloud'], 'GetObjectOutline states components', () => {
       object_type: 'FUGR/F',
       object_name: GROUP,
     });
+    // HandlerRead's outline (26.6.0) answers GetObjectOutline's kinds.
+    const compact = await liveCall('HandlerRead', {
+      object_type: 'FUNCTION_GROUP',
+      object_name: GROUP,
+      part: 'outline',
+    });
+    assert.deepStrictEqual(
+      payloadOf(succeeded('HandlerRead FUNCTION_GROUP outline', compact)),
+      payloadOf(
+        succeeded(
+          'GetObjectOutline kinds',
+          await livePrepare('GetObjectOutline', {
+            object_type: 'FUGR/F',
+            object_name: GROUP,
+            view: 'kinds',
+          }),
+        ),
+      ),
+    );
     const answer = succeeded('GetObjectOutline FUGR/F', answered);
     const module = childNamed(member(payloadOf(answer), 'outline'), MODULE);
     assert.equal(member(module, 'type'), 'FUGR/FF');
@@ -413,6 +451,25 @@ liveSuite(['onprem'], 'GetObjectOutline states a program', () => {
       object_type: 'PROG/P',
       object_name: PROGRAM,
     });
+    // HandlerRead's outline (26.6.0) answers GetObjectOutline's kinds.
+    const compact = await liveCall('HandlerRead', {
+      object_type: 'PROGRAM',
+      object_name: PROGRAM,
+      part: 'outline',
+    });
+    assert.deepStrictEqual(
+      payloadOf(succeeded('HandlerRead PROGRAM outline', compact)),
+      payloadOf(
+        succeeded(
+          'GetObjectOutline kinds',
+          await livePrepare('GetObjectOutline', {
+            object_type: 'PROG/P',
+            object_name: PROGRAM,
+            view: 'kinds',
+          }),
+        ),
+      ),
+    );
     const answer = succeeded('GetObjectOutline PROG/P', answered);
     const form = childNamed(member(payloadOf(answer), 'outline'), 'MAIN_FORM');
     assert.equal(member(form, 'type'), 'PROG/PU');
@@ -441,6 +498,25 @@ liveSuite(['cloud'], 'GetObjectOutline states a delivered program', () => {
       object_type: 'PROG/P',
       object_name: name,
     });
+    // HandlerRead's outline (26.6.0) answers GetObjectOutline's kinds.
+    const compact = await liveCall('HandlerRead', {
+      object_type: 'PROGRAM',
+      object_name: name,
+      part: 'outline',
+    });
+    assert.deepStrictEqual(
+      payloadOf(succeeded('HandlerRead PROGRAM outline', compact)),
+      payloadOf(
+        succeeded(
+          'GetObjectOutline kinds',
+          await livePrepare('GetObjectOutline', {
+            object_type: 'PROG/P',
+            object_name: name,
+            view: 'kinds',
+          }),
+        ),
+      ),
+    );
     const answer = succeeded('GetObjectOutline PROG/P', answered);
     const outline = member(payloadOf(answer), 'outline');
     assertEquals(

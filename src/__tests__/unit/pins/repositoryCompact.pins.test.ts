@@ -110,7 +110,11 @@ describe('onprem', () => {
       tool: 'HandlerRead',
       variant: 'onprem',
       stand: 'recording',
-      args: { object_type: 'TRANSACTION', object_name: 'SE80' },
+      args: {
+        object_type: 'TRANSACTION',
+        object_name: 'SE80',
+        part: 'metadata',
+      },
       answers: [TRANSACTION],
       expected: [
         {
@@ -552,7 +556,11 @@ describe('cloud', () => {
       tool: 'HandlerRead',
       variant: 'cloud',
       stand: 'recording',
-      args: { object_type: 'TRANSACTION', object_name: 'SE80' },
+      args: {
+        object_type: 'TRANSACTION',
+        object_name: 'SE80',
+        part: 'metadata',
+      },
       answers: [TRANSACTION],
       expected: [
         {

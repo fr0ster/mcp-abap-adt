@@ -9,6 +9,7 @@
 
 import { corpusBody } from '../../helpers/adtCorpus';
 import { pinCases } from '../../helpers/pinCases';
+import { fixture } from '../../helpers/sourcePartsWorld';
 
 const CLASS = [
   { status: 200, data: corpusBody('read-outline-class--01-objectstructure') },
@@ -145,6 +146,184 @@ pinCases([
       {
         method: 'GET',
         url: '/sap/bc/adt/functions/groups/zmcp_d19e25/objectstructure?version=active',
+        headers: { Accept: 'application/vnd.sap.adt.objectstructure.v2+xml' },
+        body: undefined,
+      },
+    ],
+  },
+]);
+
+/** An include's outline, for the function group's TOP include. */
+const INCLUDE_OUTLINE = {
+  status: 200,
+  data: fixture('program-outline.xml'),
+};
+
+/**
+ * `HandlerRead` `part: "outline"` (26.6.0): each type whose outline it
+ * browses, on both variants — the outline read `GetObjectOutline` sends;
+ * a function group's outline reads its TOP include's outline too.
+ */
+pinCases([
+  {
+    tool: 'HandlerRead',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'CLASS',
+      object_name: 'ZMCP_D1_9E25_CL',
+      part: 'outline',
+    },
+    answers: CLASS,
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/oo/classes/zmcp_d1_9e25_cl/objectstructure?version=active',
+        headers: { Accept: 'application/vnd.sap.adt.objectstructure.v2+xml' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerRead',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      object_type: 'CLASS',
+      object_name: 'ZMCP_D1_9E25_CL',
+      part: 'outline',
+    },
+    answers: CLASS,
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/oo/classes/zmcp_d1_9e25_cl/objectstructure?version=active',
+        headers: { Accept: 'application/vnd.sap.adt.objectstructure.v2+xml' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerRead',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'INTERFACE',
+      object_name: 'ZMCP_D1_9E25_IF',
+      part: 'outline',
+    },
+    answers: INTERFACE,
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/oo/interfaces/zmcp_d1_9e25_if/objectstructure?version=active',
+        headers: { Accept: 'application/vnd.sap.adt.objectstructure.v2+xml' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerRead',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      object_type: 'INTERFACE',
+      object_name: 'ZMCP_D1_9E25_IF',
+      part: 'outline',
+    },
+    answers: INTERFACE,
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/oo/interfaces/zmcp_d1_9e25_if/objectstructure?version=active',
+        headers: { Accept: 'application/vnd.sap.adt.objectstructure.v2+xml' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerRead',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'PROGRAM',
+      object_name: 'ZMCP_D1_9E25_PR',
+      part: 'outline',
+    },
+    answers: PROGRAM,
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/programs/programs/zmcp_d1_9e25_pr/objectstructure?version=active',
+        headers: { Accept: 'application/vnd.sap.adt.objectstructure.v2+xml' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerRead',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      object_type: 'PROGRAM',
+      object_name: 'ZMCP_D1_9E25_PR',
+      part: 'outline',
+    },
+    answers: PROGRAM,
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/programs/programs/zmcp_d1_9e25_pr/objectstructure?version=active',
+        headers: { Accept: 'application/vnd.sap.adt.objectstructure.v2+xml' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerRead',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'FUNCTION_GROUP',
+      object_name: 'ZMCP_D19E25',
+      part: 'outline',
+    },
+    answers: [...FUNCTION_GROUP, INCLUDE_OUTLINE],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/functions/groups/zmcp_d19e25/objectstructure?version=active',
+        headers: { Accept: 'application/vnd.sap.adt.objectstructure.v2+xml' },
+        body: undefined,
+      },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/programs/includes/lzmcp_d19e25top/objectstructure?version=active',
+        headers: { Accept: 'application/vnd.sap.adt.objectstructure.v2+xml' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerRead',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      object_type: 'FUNCTION_GROUP',
+      object_name: 'ZMCP_D19E25',
+      part: 'outline',
+    },
+    answers: [...FUNCTION_GROUP, INCLUDE_OUTLINE],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/functions/groups/zmcp_d19e25/objectstructure?version=active',
+        headers: { Accept: 'application/vnd.sap.adt.objectstructure.v2+xml' },
+        body: undefined,
+      },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/programs/includes/lzmcp_d19e25top/objectstructure?version=active',
         headers: { Accept: 'application/vnd.sap.adt.objectstructure.v2+xml' },
         body: undefined,
       },

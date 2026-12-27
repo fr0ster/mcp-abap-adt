@@ -189,8 +189,10 @@ liveSuite(['onprem', 'cloud'], 'Service bindings', () => {
       description: 'MCP service binding live case',
     });
     succeeded('ValidateServiceBinding', full);
-    const compact = await liveCall('HandlerServiceBindingValidate', {
-      service_binding_name: NEW_BINDING,
+    const compact = await liveCall('HandlerWrite', {
+      action: 'validate',
+      object_type: 'SERVICE_BINDING',
+      object_name: NEW_BINDING,
       service_definition_name: SERVICE,
       package_name: ownPackage(),
       description: 'MCP service binding live case',
@@ -203,7 +205,8 @@ liveSuite(['onprem', 'cloud'], 'Service bindings', () => {
       response_format: 'json',
     });
     assert.ok(succeeded('ListServiceBindingTypes', full).text.includes('V4'));
-    const compact = await liveCall('HandlerServiceBindingListTypes', {
+    const compact = await liveCall('HandlerWrite', {
+      action: 'binding_types',
       response_format: 'json',
     });
     assert.ok(

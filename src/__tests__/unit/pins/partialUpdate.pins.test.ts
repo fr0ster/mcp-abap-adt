@@ -1312,5 +1312,47 @@ describe('cloud', () => {
         },
       ],
     },
+    {
+      tool: 'HandlerWrite',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        action: 'unlock',
+        object_type: 'FUNCTION_INCLUDE',
+        object_name: 'LZFGCUS',
+        parent_name: 'ZFG',
+        lock_handle: 'B92E65858E83454C783181344F429D4BFD8E395D',
+      },
+      answers: [{ status: 200 }],
+      expected: [
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/functions/groups/zfg/includes/lzfgcus?_action=UNLOCK&lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
+          headers: {},
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerWrite',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        action: 'unlock',
+        object_type: 'FUNCTION_INCLUDE',
+        object_name: 'LZFGCUS',
+        parent_name: 'ZFG',
+        lock_handle: 'B92E65858E83454C783181344F429D4BFD8E395D',
+      },
+      answers: [{ status: 200 }],
+      expected: [
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/functions/groups/zfg/includes/lzfgcus?_action=UNLOCK&lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
+          headers: {},
+          body: undefined,
+        },
+      ],
+    },
   ]);
 });

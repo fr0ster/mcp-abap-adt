@@ -119,7 +119,7 @@
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
       "onprem": {
-        "reason": "on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer — the ledger cannot name a system, so this row stands for every onprem run"
+        "reason": "on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer \u2014 the ledger cannot name a system, so this row stands for every onprem run"
       },
       "cloud": "src/__tests__/integration/coverage/abapGit.live.test.ts"
     }
@@ -1459,45 +1459,11 @@
       "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }
   },
-  "HandlerAbapGit#link": {
-    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
-    }
-  },
-  "HandlerAbapGit#pull": {
-    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
-    }
-  },
-  "HandlerAbapGit#push": {
-    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
-    }
-  },
-  "HandlerAbapGit#switch_branch": {
-    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
-    }
-  },
-  "HandlerAbapGit#unlink": {
-    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
-    }
-  },
   "HandlerAbapGit#checks": {
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
       "onprem": {
-        "reason": "on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer — the ledger cannot name a system, so this row stands for every onprem run"
+        "reason": "on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer \u2014 the ledger cannot name a system, so this row stands for every onprem run"
       },
       "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }
@@ -1522,9 +1488,30 @@
       "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }
   },
+  "HandlerAbapGit#link": {
+    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
+    }
+  },
   "HandlerAbapGit#modified_objects": {
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
+      "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
+    }
+  },
+  "HandlerAbapGit#pull": {
+    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
+    }
+  },
+  "HandlerAbapGit#push": {
+    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }
   },
@@ -1542,62 +1529,17 @@
       "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }
   },
-  "HandlerActivate#ADOBE_FORM": {
-    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+  "HandlerAbapGit#switch_branch": {
+    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }
   },
-  "HandlerActivate#CLASS_TEXT_ELEMENTS": {
-    "unit": "src/__tests__/unit/pins/textElementsCompact.pins.test.ts",
+  "HandlerAbapGit#unlink": {
+    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
-    }
-  },
-  "HandlerActivate#FUNCTION_GROUP_TEXT_ELEMENTS": {
-    "unit": "src/__tests__/unit/pins/textElementsCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
-    }
-  },
-  "HandlerActivate#PROGRAM_TEXT_ELEMENTS": {
-    "unit": "src/__tests__/unit/pins/textElementsCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts"
-    }
-  },
-  "HandlerActivate#TYPE_GROUP": {
-    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
-    }
-  },
-  "HandlerCreate#ADOBE_FORM": {
-    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
-    }
-  },
-  "HandlerCreate#MESSAGE_CLASS": {
-    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
-    }
-  },
-  "HandlerCreate#MESSAGE_CLASS_MESSAGE": {
-    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
-    }
-  },
-  "HandlerCreate#TYPE_GROUP": {
-    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }
   },
   "HandlerDebug#batch_answers": {
@@ -1621,39 +1563,6 @@
       "cloud": "src/__tests__/integration/coverage/debugger.live.test.ts"
     }
   },
-  "HandlerDelete#ADOBE_FORM": {
-    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
-    }
-  },
-  "HandlerDelete#MESSAGE_CLASS": {
-    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
-    }
-  },
-  "HandlerDelete#MESSAGE_CLASS_MESSAGE": {
-    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
-    }
-  },
-  "HandlerDelete#TYPE_GROUP": {
-    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
-    }
-  },
-  "HandlerDeletionCheck#MESSAGE_CLASS": {
-    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
-    }
-  },
   "HandlerFeed#list": {
     "unit": "src/__tests__/unit/pins/dumpsProfiles.pins.test.ts",
     "live": {
@@ -1668,567 +1577,11 @@
       "cloud": "src/__tests__/integration/coverage/dumpsProfiles.live.test.ts"
     }
   },
-  "HandlerGet#-#activation_status": {
-    "unit": "src/__tests__/unit/pins/activate.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/activate.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/activate.live.test.ts"
-    }
-  },
-  "HandlerGet#ADOBE_FORM#layout": {
-    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
-    }
-  },
-  "HandlerGet#ADOBE_FORM#metadata": {
-    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
-    }
-  },
-  "HandlerGet#ADOBE_FORM#schema": {
-    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
-    }
-  },
-  "HandlerGet#ADOBE_FORM#source": {
-    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
-    }
-  },
-  "HandlerGet#APPLICATION_LOG#source": {
-    "unit": "src/__tests__/unit/pins/applicationLog.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/applicationLogs.live.test.ts",
-      "cloud": {
-        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves BALHDR, BALDAT and T100 is measured there first"
-      }
-    }
-  },
-  "HandlerGet#BEHAVIOR_DEFINITION#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#BEHAVIOR_DEFINITION#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#BEHAVIOR_IMPLEMENTATION#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#BEHAVIOR_IMPLEMENTATION#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#CLASS#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#CLASS#enhancements": {
-    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
-    }
-  },
-  "HandlerGet#CLASS#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#CLASS_TEXT_ELEMENTS#source": {
-    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
-    }
-  },
-  "HandlerGet#DATA_ELEMENT#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#DDL#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#DDL#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#DOMAIN#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#ENHANCEMENT_IMPLEMENTATION#metadata": {
-    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
-    }
-  },
-  "HandlerGet#ENHANCEMENT_IMPLEMENTATION#source": {
-    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
-    }
-  },
-  "HandlerGet#ENHANCEMENT_SPOT#metadata": {
-    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
-    }
-  },
-  "HandlerGet#FORM#source": {
-    "unit": "src/__tests__/unit/pins/longText.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/longTexts.live.test.ts",
-      "cloud": {
-        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first"
-      }
-    }
-  },
-  "HandlerGet#FUNCTION_GROUP#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#FUNCTION_GROUP#enhancements": {
-    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
-    }
-  },
-  "HandlerGet#FUNCTION_GROUP#metadata": {
-    "unit": "src/__tests__/unit/pins/reads.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#FUNCTION_GROUP#size": {
-    "unit": "src/__tests__/unit/pins/reads.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#FUNCTION_GROUP#source": {
-    "unit": "src/__tests__/unit/pins/reads.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#FUNCTION_GROUP_TEXT_ELEMENTS#source": {
-    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
-    }
-  },
-  "HandlerGet#FUNCTION_MODULE#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#FUNCTION_MODULE#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#INCLUDE#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#INCLUDE#enhancements": {
-    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
-    }
-  },
-  "HandlerGet#INCLUDE#main_programs": {
-    "unit": "src/__tests__/unit/pins/mainPrograms.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/mainPrograms.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/mainPrograms.live.test.ts"
-    }
-  },
-  "HandlerGet#INCLUDE#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#INTERFACE#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#INTERFACE#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#LOCAL_DEFINITIONS#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#LOCAL_MACROS#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#LOCAL_TEST_CLASS#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#LOCAL_TYPES#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#LONG_TEXT#source": {
-    "unit": "src/__tests__/unit/pins/longText.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/longTexts.live.test.ts",
-      "cloud": {
-        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first"
-      }
-    }
-  },
-  "HandlerGet#MESSAGE_CLASS#metadata": {
-    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
-    }
-  },
-  "HandlerGet#MESSAGE_CLASS_MESSAGE#metadata": {
-    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
-    }
-  },
-  "HandlerGet#METADATA_EXTENSION#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#METADATA_EXTENSION#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#PROGRAM#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#PROGRAM#enhancements": {
-    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
-    }
-  },
-  "HandlerGet#PROGRAM#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#PROGRAM_TEXT_ELEMENTS#source": {
-    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
-    }
-  },
-  "HandlerGet#PROGRAM_VARIANT#source": {
-    "unit": "src/__tests__/unit/pins/programVariant.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/programVariants.live.test.ts",
-      "cloud": {
-        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves VARID, VARIT and VARI is measured there first"
-      }
-    }
-  },
-  "HandlerGet#SERVICE_DEFINITION#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#SERVICE_DEFINITION#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#STANDARD_TEXT#source": {
-    "unit": "src/__tests__/unit/pins/longText.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/longTexts.live.test.ts",
-      "cloud": {
-        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first"
-      }
-    }
-  },
-  "HandlerGet#STRUCTURE#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#STRUCTURE#fields": {
-    "unit": "src/__tests__/unit/pins/ddicFields.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/ddicFields.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/ddicFields.live.test.ts"
-    }
-  },
-  "HandlerGet#STRUCTURE#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#STYLE#source": {
-    "unit": "src/__tests__/unit/pins/longText.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/longTexts.live.test.ts",
-      "cloud": {
-        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first"
-      }
-    }
-  },
-  "HandlerGet#TABLE#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#TABLE#fields": {
-    "unit": "src/__tests__/unit/pins/ddicFields.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/ddicFields.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/ddicFields.live.test.ts"
-    }
-  },
-  "HandlerGet#TABLE#size": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGet#TABLE_SETTINGS#source": {
-    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/tableSettings.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/tableSettings.live.test.ts"
-    }
-  },
-  "HandlerGet#TABLE_TYPE#draft": {
-    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
-      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
-    }
-  },
-  "HandlerGet#TRANSPORT#action_log": {
-    "unit": "src/__tests__/unit/pins/transportAtcCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/transportTaskRead.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/transportTaskRead.live.test.ts"
-    }
-  },
-  "HandlerGet#TRANSPORT#metadata": {
-    "unit": "src/__tests__/unit/pins/getTransport.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/transportTaskRead.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/transportTaskRead.live.test.ts"
-    }
-  },
-  "HandlerGet#TYPE_GROUP#metadata": {
-    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
-    }
-  },
-  "HandlerGet#TYPE_GROUP#source": {
-    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
-    }
-  },
   "HandlerGetData": {
     "unit": "src/__tests__/unit/pins/backgroundRuns.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts"
-    }
-  },
-  "HandlerGetPartial#CLASS": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGetPartial#FUNCTION_GROUP": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGetPartial#FUNCTION_MODULE": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGetPartial#INCLUDE": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGetPartial#INTERFACE": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerGetPartial#PROGRAM": {
-    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
-    }
-  },
-  "HandlerLock#ADOBE_FORM": {
-    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
-    }
-  },
-  "HandlerLock#CLASS_TEXT_ELEMENTS": {
-    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
-    }
-  },
-  "HandlerLock#FUNCTION_GROUP_TEXT_ELEMENTS": {
-    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
-    }
-  },
-  "HandlerLock#FUNCTION_INCLUDE": {
-    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
-    }
-  },
-  "HandlerLock#PROGRAM_TEXT_ELEMENTS": {
-    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts"
-    }
-  },
-  "HandlerLock#TABLE_SETTINGS": {
-    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/tableSettings.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/tableSettings.live.test.ts"
-    }
-  },
-  "HandlerLock#TYPE_GROUP": {
-    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
   "HandlerProfile#list": {
@@ -2259,46 +1612,542 @@
       "cloud": "src/__tests__/integration/coverage/dumpsProfiles.live.test.ts"
     }
   },
-  "HandlerSearch#adt_types": {
-    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+  "HandlerRead#ADOBE_FORM#layout": {
+    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
-  "HandlerSearch#describe": {
-    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+  "HandlerRead#ADOBE_FORM#metadata": {
+    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
-  "HandlerSearch#inactive_objects": {
-    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+  "HandlerRead#ADOBE_FORM#schema": {
+    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
-  "HandlerSearch#object_list": {
-    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+  "HandlerRead#ADOBE_FORM#source": {
+    "unit": "src/__tests__/unit/pins/adobeForm.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
-  "HandlerSearch#structures": {
-    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+  "HandlerRead#APPLICATION_LOG#source": {
+    "unit": "src/__tests__/unit/pins/applicationLog.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/applicationLogs.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves BALHDR, BALDAT and T100 is measured there first"
+      }
     }
   },
-  "HandlerSearch#type_info": {
+  "HandlerRead#BEHAVIOR_DEFINITION#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#BEHAVIOR_DEFINITION#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#BEHAVIOR_IMPLEMENTATION#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#BEHAVIOR_IMPLEMENTATION#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#CLASS#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#CLASS#elements": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#CLASS#enhancements": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
+    }
+  },
+  "HandlerRead#CLASS#outline": {
+    "unit": "src/__tests__/unit/pins/outline.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#CLASS#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#CLASS#version_diff": {
     "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts"
+    }
+  },
+  "HandlerRead#CLASS#version_source": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts"
+    }
+  },
+  "HandlerRead#CLASS#versions": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts"
+    }
+  },
+  "HandlerRead#CLASS_TEXT_ELEMENTS#source": {
+    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerRead#DATA_ELEMENT#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#DDL#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#DDL#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#DOMAIN#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#ENHANCEMENT_IMPLEMENTATION#metadata": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
+    }
+  },
+  "HandlerRead#ENHANCEMENT_IMPLEMENTATION#source": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
+    }
+  },
+  "HandlerRead#ENHANCEMENT_SPOT#metadata": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
+    }
+  },
+  "HandlerRead#FORM#source": {
+    "unit": "src/__tests__/unit/pins/longText.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/longTexts.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first"
+      }
+    }
+  },
+  "HandlerRead#FUNCTION_GROUP#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#FUNCTION_GROUP#elements": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#FUNCTION_GROUP#enhancements": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
+    }
+  },
+  "HandlerRead#FUNCTION_GROUP#metadata": {
+    "unit": "src/__tests__/unit/pins/reads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#FUNCTION_GROUP#outline": {
+    "unit": "src/__tests__/unit/pins/outline.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/outline.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/outline.live.test.ts"
+    }
+  },
+  "HandlerRead#FUNCTION_GROUP#size": {
+    "unit": "src/__tests__/unit/pins/reads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#FUNCTION_GROUP#source": {
+    "unit": "src/__tests__/unit/pins/reads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#FUNCTION_GROUP_TEXT_ELEMENTS#source": {
+    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerRead#FUNCTION_MODULE#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#FUNCTION_MODULE#elements": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#FUNCTION_MODULE#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#INCLUDE#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#INCLUDE#elements": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#INCLUDE#enhancements": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
+    }
+  },
+  "HandlerRead#INCLUDE#main_programs": {
+    "unit": "src/__tests__/unit/pins/mainPrograms.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/mainPrograms.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/mainPrograms.live.test.ts"
+    }
+  },
+  "HandlerRead#INCLUDE#outline": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#INCLUDE#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#INTERFACE#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#INTERFACE#elements": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#INTERFACE#outline": {
+    "unit": "src/__tests__/unit/pins/outline.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/outline.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/outline.live.test.ts"
+    }
+  },
+  "HandlerRead#INTERFACE#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#LONG_TEXT#source": {
+    "unit": "src/__tests__/unit/pins/longText.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/longTexts.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first"
+      }
+    }
+  },
+  "HandlerRead#MESSAGE_CLASS#metadata": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
+  "HandlerRead#MESSAGE_CLASS_MESSAGE#metadata": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
+  "HandlerRead#METADATA_EXTENSION#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#METADATA_EXTENSION#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#PROGRAM#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#PROGRAM#elements": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#PROGRAM#enhancements": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
+    }
+  },
+  "HandlerRead#PROGRAM#outline": {
+    "unit": "src/__tests__/unit/pins/outline.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/outline.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/outline.live.test.ts"
+    }
+  },
+  "HandlerRead#PROGRAM#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#PROGRAM_TEXT_ELEMENTS#source": {
+    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerRead#PROGRAM_VARIANT#source": {
+    "unit": "src/__tests__/unit/pins/programVariant.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/programVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves VARID, VARIT and VARI is measured there first"
+      }
+    }
+  },
+  "HandlerRead#SERVICE_DEFINITION#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#SERVICE_DEFINITION#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#STANDARD_TEXT#source": {
+    "unit": "src/__tests__/unit/pins/longText.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/longTexts.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first"
+      }
+    }
+  },
+  "HandlerRead#STRUCTURE#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#STRUCTURE#fields": {
+    "unit": "src/__tests__/unit/pins/ddicFields.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/ddicFields.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/ddicFields.live.test.ts"
+    }
+  },
+  "HandlerRead#STRUCTURE#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#STYLE#source": {
+    "unit": "src/__tests__/unit/pins/longText.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/longTexts.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first"
+      }
+    }
+  },
+  "HandlerRead#TABLE#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#TABLE#fields": {
+    "unit": "src/__tests__/unit/pins/ddicFields.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/ddicFields.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/ddicFields.live.test.ts"
+    }
+  },
+  "HandlerRead#TABLE#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#TABLE_SETTINGS#source": {
+    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/tableSettings.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/tableSettings.live.test.ts"
+    }
+  },
+  "HandlerRead#TABLE_TYPE#draft": {
+    "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
+      "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerRead#TRANSACTION#metadata": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/reads.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/reads.live.test.ts"
+    }
+  },
+  "HandlerRead#TRANSPORT#action_log": {
+    "unit": "src/__tests__/unit/pins/transportAtcCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/transportTaskRead.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/transportTaskRead.live.test.ts"
+    }
+  },
+  "HandlerRead#TRANSPORT#metadata": {
+    "unit": "src/__tests__/unit/pins/getTransport.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/transportTaskRead.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/transportTaskRead.live.test.ts"
+    }
+  },
+  "HandlerRead#TYPE_GROUP#metadata": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
+  "HandlerRead#TYPE_GROUP#source": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
   "HandlerScript#get": {
@@ -2350,32 +2199,25 @@
       "cloud": "src/__tests__/integration/coverage/scriptRuns.live.test.ts"
     }
   },
-  "HandlerServiceBindingListTypes": {
-    "unit": "src/__tests__/unit/pins/serviceBinding.pins.test.ts",
+  "HandlerSearch#adt_types": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/serviceBinding.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/serviceBinding.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
     }
   },
-  "HandlerServiceBindingValidate": {
-    "unit": "src/__tests__/unit/pins/serviceBinding.pins.test.ts",
+  "HandlerSearch#describe": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/serviceBinding.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/serviceBinding.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
     }
   },
-  "HandlerSession#leftover_list": {
-    "unit": "src/__tests__/unit/pins/leftoverSessions.pins.test.ts",
+  "HandlerSearch#inactive_objects": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts"
-    }
-  },
-  "HandlerSession#leftover_logoff": {
-    "unit": "src/__tests__/unit/pins/leftoverSessions.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
     }
   },
   "HandlerSearch#keyword_documentation": {
@@ -2383,6 +2225,13 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/keywordDocumentation.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/keywordDocumentation.live.test.ts"
+    }
+  },
+  "HandlerSearch#object_list": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
     }
   },
   "HandlerSearch#package_tree": {
@@ -2406,11 +2255,25 @@
       "cloud": "src/__tests__/integration/coverage/searchSource.live.test.ts"
     }
   },
+  "HandlerSearch#structures": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+    }
+  },
   "HandlerSearch#transports": {
     "unit": "src/__tests__/unit/pins/handlerSearch.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/transportsCompact.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/transportsCompact.live.test.ts"
+    }
+  },
+  "HandlerSearch#type_info": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
     }
   },
   "HandlerSearch#where_used": {
@@ -2420,22 +2283,36 @@
       "cloud": "src/__tests__/integration/coverage/reads.live.test.ts"
     }
   },
+  "HandlerSession#leftover_list": {
+    "unit": "src/__tests__/unit/pins/leftoverSessions.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts"
+    }
+  },
+  "HandlerSession#leftover_logoff": {
+    "unit": "src/__tests__/unit/pins/leftoverSessions.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts"
+    }
+  },
   "HandlerTest#atc_findings": {
-    "unit": "src/__tests__/unit/pins/handlerSystem.pins.test.ts",
+    "unit": "src/__tests__/unit/pins/handlerSearch.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/atc.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/atc.live.test.ts"
     }
   },
   "HandlerTest#atc_result": {
-    "unit": "src/__tests__/unit/pins/handlerSystem.pins.test.ts",
+    "unit": "src/__tests__/unit/pins/handlerSearch.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/atc.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/atc.live.test.ts"
     }
   },
   "HandlerTest#atc_results": {
-    "unit": "src/__tests__/unit/pins/handlerSystem.pins.test.ts",
+    "unit": "src/__tests__/unit/pins/handlerSearch.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/atc.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/atc.live.test.ts"
@@ -2538,143 +2415,326 @@
       "cloud": "src/__tests__/integration/coverage/transportsCompact.live.test.ts"
     }
   },
-  "HandlerUpdate#ADOBE_FORM#layout": {
+  "HandlerWrite#-#-#activation_status": {
+    "unit": "src/__tests__/unit/pins/activate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/activate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/activate.live.test.ts"
+    }
+  },
+  "HandlerWrite#-#-#binding_types": {
+    "unit": "src/__tests__/unit/pins/serviceBinding.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/serviceBinding.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/serviceBinding.live.test.ts"
+    }
+  },
+  "HandlerWrite#ADOBE_FORM#-#activate": {
     "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
-  "HandlerUpdate#ADOBE_FORM#metadata": {
+  "HandlerWrite#ADOBE_FORM#-#create": {
     "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
-  "HandlerUpdate#ADOBE_FORM#source": {
+  "HandlerWrite#ADOBE_FORM#-#delete": {
     "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
-  "HandlerUpdate#CLASS_TEXT_ELEMENTS": {
+  "HandlerWrite#ADOBE_FORM#-#lock": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "HandlerWrite#ADOBE_FORM#-#unlock": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "HandlerWrite#ADOBE_FORM#-#validate": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "HandlerWrite#ADOBE_FORM#layout#update": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "HandlerWrite#ADOBE_FORM#metadata#update": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "HandlerWrite#ADOBE_FORM#source#update": {
+    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "HandlerWrite#CLASS#edits#update": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerWrite#CLASS_TEXT_ELEMENTS#-#activate": {
+    "unit": "src/__tests__/unit/pins/textElementsCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerWrite#CLASS_TEXT_ELEMENTS#-#lock": {
     "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
     }
   },
-  "HandlerUpdate#FUNCTION_GROUP_TEXT_ELEMENTS": {
+  "HandlerWrite#CLASS_TEXT_ELEMENTS#-#unlock": {
     "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
     }
   },
-  "HandlerUpdate#MESSAGE_CLASS": {
+  "HandlerWrite#CLASS_TEXT_ELEMENTS#-#update": {
+    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerWrite#FUNCTION_GROUP#edits#update": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerWrite#FUNCTION_GROUP_TEXT_ELEMENTS#-#activate": {
+    "unit": "src/__tests__/unit/pins/textElementsCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerWrite#FUNCTION_GROUP_TEXT_ELEMENTS#-#lock": {
+    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerWrite#FUNCTION_GROUP_TEXT_ELEMENTS#-#unlock": {
+    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerWrite#FUNCTION_GROUP_TEXT_ELEMENTS#-#update": {
+    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerWrite#FUNCTION_INCLUDE#-#lock": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerWrite#FUNCTION_INCLUDE#-#unlock": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerWrite#FUNCTION_MODULE#edits#update": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerWrite#INCLUDE#edits#update": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerWrite#INTERFACE#edits#update": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerWrite#MESSAGE_CLASS#-#create": {
     "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
     }
   },
-  "HandlerUpdate#MESSAGE_CLASS_MESSAGE": {
+  "HandlerWrite#MESSAGE_CLASS#-#delete": {
     "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
     }
   },
-  "HandlerUpdate#PROGRAM_TEXT_ELEMENTS": {
+  "HandlerWrite#MESSAGE_CLASS#-#delete_check": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
+  "HandlerWrite#MESSAGE_CLASS#-#update": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
+  "HandlerWrite#MESSAGE_CLASS_MESSAGE#-#create": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
+  "HandlerWrite#MESSAGE_CLASS_MESSAGE#-#delete": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
+  "HandlerWrite#MESSAGE_CLASS_MESSAGE#-#update": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
+  "HandlerWrite#PROGRAM#edits#update": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerWrite#PROGRAM_TEXT_ELEMENTS#-#activate": {
+    "unit": "src/__tests__/unit/pins/textElementsCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerWrite#PROGRAM_TEXT_ELEMENTS#-#lock": {
     "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts"
     }
   },
-  "HandlerUpdate#TABLE_SETTINGS": {
+  "HandlerWrite#PROGRAM_TEXT_ELEMENTS#-#unlock": {
+    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerWrite#PROGRAM_TEXT_ELEMENTS#-#update": {
+    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerWrite#SERVICE_BINDING#-#validate": {
+    "unit": "src/__tests__/unit/pins/serviceBinding.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/serviceBinding.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/serviceBinding.live.test.ts"
+    }
+  },
+  "HandlerWrite#TABLE_SETTINGS#-#lock": {
     "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/tableSettings.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/tableSettings.live.test.ts"
     }
   },
-  "HandlerUpdate#TYPE_GROUP": {
+  "HandlerWrite#TABLE_SETTINGS#-#unlock": {
+    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/tableSettings.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/tableSettings.live.test.ts"
+    }
+  },
+  "HandlerWrite#TABLE_SETTINGS#-#update": {
+    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/tableSettings.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/tableSettings.live.test.ts"
+    }
+  },
+  "HandlerWrite#TYPE_GROUP#-#activate": {
     "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
-  "HandlerUpdatePartial#CLASS": {
-    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+  "HandlerWrite#TYPE_GROUP#-#create": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
-  "HandlerUpdatePartial#FUNCTION_GROUP": {
-    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+  "HandlerWrite#TYPE_GROUP#-#delete": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
-  "HandlerUpdatePartial#FUNCTION_MODULE": {
-    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+  "HandlerWrite#TYPE_GROUP#-#lock": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
-  "HandlerUpdatePartial#INCLUDE": {
-    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+  "HandlerWrite#TYPE_GROUP#-#unlock": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
-  "HandlerUpdatePartial#INTERFACE": {
-    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+  "HandlerWrite#TYPE_GROUP#-#update": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
-  "HandlerUpdatePartial#PROGRAM": {
-    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
-    }
-  },
-  "HandlerValidate#ADOBE_FORM": {
-    "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
-    }
-  },
-  "HandlerValidate#TYPE_GROUP": {
+  "HandlerWrite#TYPE_GROUP#-#validate": {
     "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
-    }
-  },
-  "HandlerVersionHistory#diff": {
-    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts"
-    }
-  },
-  "HandlerVersionHistory#list": {
-    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts"
-    }
-  },
-  "HandlerVersionHistory#source": {
-    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts"
     }
   },
   "LinkAbapGitRepo": {

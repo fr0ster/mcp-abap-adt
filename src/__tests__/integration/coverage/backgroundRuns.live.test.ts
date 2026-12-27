@@ -14,7 +14,7 @@
  *   late changes nothing;
  * - the read-only sets (`core-ro`, `compact-ro`) list the three run tools
  *   and run the first case;
- * - in `compact-ro`, a `HandlerSystem` `search_source` run discarded with
+ * - in `compact-ro`, a `HandlerSearch` `search_source` run discarded with
  *   `HandlerScript` `run_discard` while it runs is cancelled the same way.
  *
  * **Where the calls go.** The suite is a `liveSuite`; each of its three
@@ -803,11 +803,11 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
       );
     });
 
-    it('a HandlerSystem search_source run discarded while it runs is cancelled, its session logged off', async () => {
+    it('a HandlerSearch search_source run discarded while it runs is cancelled, its session logged off', async () => {
       const held = current().holdNext();
       const handle = startedHandle(
-        'HandlerSystem',
-        await livePrepare('HandlerSystem', {
+        'HandlerSearch',
+        await livePrepare('HandlerSearch', {
           action: 'search_source',
           packages: [MISSING_PACKAGE],
           include_subpackages: false,

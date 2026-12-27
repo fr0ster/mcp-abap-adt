@@ -727,7 +727,7 @@ describe('the example of each prompt that has own work written', () => {
       const input = { words: ['stored-texts'] };
       await tried(at('legacy'), input);
       await tried(at('onprem'), input, [
-        family === 'core' ? 'GetWhereUsed' : 'HandlerSystem.where_used',
+        family === 'core' ? 'GetWhereUsed' : 'HandlerSearch.where_used',
       ]);
     });
   }

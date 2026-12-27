@@ -146,10 +146,10 @@ const CHANGE_CALLS: ByFamily<Names> = {
     uses: [{ tool: 'GetWhereUsed' }, { tool: 'GetClass' }],
   },
   compact: {
-    users: 'HandlerSystem (where_used)',
+    users: 'HandlerSearch (where_used)',
     source: 'HandlerGet',
     uses: [
-      { tool: 'HandlerSystem', value: 'where_used' },
+      { tool: 'HandlerSearch', value: 'where_used' },
       { tool: 'HandlerGet', value: 'CLASS' },
     ],
   },
@@ -167,7 +167,7 @@ const SCRIPTS: ByFamily<readonly OwnExample[]> = each((family) => [
         ? SCRIPT_OF_USERS
         : SCRIPT_OF_USERS.replace(
             "'GetWhereUsed',\n      { ...one,",
-            "'HandlerSystem',\n      { action: 'where_used', ...one,",
+            "'HandlerSearch',\n      { action: 'where_used', ...one,",
           ),
     uses: [...CHANGE_CALLS[family].uses.slice(0, 1), { tool: 'WriteResource' }],
   },
@@ -271,8 +271,8 @@ const PROFILES: ByFamily<readonly OwnExample[]> = each((family) => [
           'RunScript',
         ]
       : [
-          'HandlerSystem.search_object',
-          'HandlerSystem.where_used',
+          'HandlerSearch.search_object',
+          'HandlerSearch.where_used',
           'HandlerGet.CLASS',
           'ReadResource',
           'HandlerScript.run',

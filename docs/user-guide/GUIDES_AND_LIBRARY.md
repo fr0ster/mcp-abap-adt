@@ -1166,7 +1166,7 @@ include's name, by the SQL read where it is served — one the module does not f
 without the SQL read the script reads `E` and `EIMP` where they are there, then `EM001`, `EM002`,
 … until the module answers that one is not there (its exception `NOT_FOUND`); any other failure of
 the module is an error. Given a `class`, its enhancements are found by the SQL read; without it,
-over RFC, by the class's where-used list (`GetWhereUsed`, compact `HandlerSystem` `where_used`):
+over RFC, by the class's where-used list (`GetWhereUsed`, compact `HandlerSearch` `where_used`):
 each class enhancement (`ENHO/XH`) it names is kept where the module finds its `E` include and its
 `EIMP` makes it a friend of the class (`CLASS <class> DEFINITION LOCAL FRIENDS`), as SAP writes it
 for a class enhancement — another class's enhancement that only uses the class is left out.

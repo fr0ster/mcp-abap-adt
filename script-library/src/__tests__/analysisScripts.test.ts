@@ -95,6 +95,22 @@ function stringOf(value: JsonValue | undefined): string {
   return String(value);
 }
 
+/** A list, or none for anything else. */
+function listedOrNone(value: JsonValue | undefined): JsonValue[] {
+  return Array.isArray(value) ? value : [];
+}
+
+/**
+ * A where-used item's name as GetWhereUsed takes it: compact
+ * `HandlerSearch` names a function module's group in `parent_name` beside
+ * it, joined here as `GROUP|NAME`.
+ */
+function heldNameOf(each: JsonValue): string {
+  const { object_name, parent_name } = objectOf(each);
+  const name = stringOf(object_name);
+  return typeof parent_name === 'string' ? `${parent_name}|${name}` : name;
+}
+
 /** The tools `server` was called with, each once, sorted. */
 function toolsCalled(server: FixtureServer): string[] {
   return [...new Set(server.calls.map((call) => call.name))].sort();
@@ -816,7 +832,7 @@ for (const set of SETS) {
         (call) =>
           call.name === 'DescribeByList' ||
           call.name === 'SearchObject' ||
-          (call.name === 'HandlerSystem' &&
+          (call.name === 'HandlerSearch' &&
             objectOf(call.args).action === 'search_object'),
       );
       const namesOf = (args: JsonValue): string[] =>
@@ -839,7 +855,7 @@ for (const set of SETS) {
         );
       } else {
         const searched = named.map((call) =>
-          stringOf(objectOf(call.args).object_name),
+          stringOf(objectOf(call.args).query),
         );
         assert.deepEqual(searched.sort(), [
           'RSTD_INC',
@@ -1504,7 +1520,7 @@ for (const set of SETS) {
       return server.calls
         .filter(
           (call) =>
-            (call.name === 'GetWhereUsed' || call.name === 'HandlerSystem') &&
+            (call.name === 'GetWhereUsed' || call.name === 'HandlerSearch') &&
             objectOf(call.args).object_identifiers === undefined &&
             objectOf(call.args).action !== 'search_object',
         )
@@ -1567,23 +1583,20 @@ for (const set of SETS) {
       });
       const [first] = batchCalls(server);
       assert.ok(first !== undefined);
-      assert.deepEqual(
-        listOf(first.objects).map((each) =>
-          stringOf(objectOf(each).object_name),
-        ),
-        ['ZFG|Z_FM'],
-      );
+      assert.deepEqual(listOf(first.objects).map(heldNameOf), ['ZFG|Z_FM']);
+      // No where-used call names the module without its group.
       assert.equal(
-        JSON.stringify(server.calls.map((call) => call.args)).includes(
-          '"object_name":"Z_FM"',
-        ) &&
-          server.calls.some(
-            (call) =>
-              (call.name === 'GetWhereUsed' ||
-                (call.name === 'HandlerSystem' &&
-                  objectOf(call.args).action === 'where_used')) &&
-              JSON.stringify(call.args).includes('"object_name":"Z_FM"'),
-          ),
+        server.calls.some(
+          (call) =>
+            (call.name === 'GetWhereUsed' ||
+              (call.name === 'HandlerSearch' &&
+                objectOf(call.args).action === 'where_used')) &&
+            [call.args, ...listedOrNone(objectOf(call.args).objects)].some(
+              (each) =>
+                typeof objectOf(each).object_name === 'string' &&
+                heldNameOf(each) === 'Z_FM',
+            ),
+        ),
         false,
       );
       assert.deepEqual(usesOf(graph), [
@@ -1653,9 +1666,7 @@ for (const set of SETS) {
       return server.calls
         .filter(hopWhereUsed)
         .map((call) => [
-          listOf(objectOf(call.args).objects).map((each) =>
-            stringOf(objectOf(each).object_name),
-          ),
+          listOf(objectOf(call.args).objects).map(heldNameOf),
           call.session,
         ]);
     }
@@ -1731,7 +1742,7 @@ for (const set of SETS) {
     });
 
     it('a group whose call fails is a where_used_failed gap for each of its targets; the other groups are kept', async () => {
-      const tool = set === 'core' ? 'GetWhereUsed' : 'HandlerSystem';
+      const tool = set === 'core' ? 'GetWhereUsed' : 'HandlerSearch';
       /** A server that refuses the hop's where-used call naming ZCL_FIX_A. */
       class RefusingServer extends FixtureServer {
         override async answer(

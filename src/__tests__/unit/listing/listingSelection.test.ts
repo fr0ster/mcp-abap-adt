@@ -159,26 +159,18 @@ const ACTION_BESIDES: Readonly<
       package_name: 'ZX',
     }),
   },
-  HandlerSystem: {
+  HandlerSearch: {
     search_source: () => ({ query: 'x', packages: ['ZX'] }),
-    search_object: () => ({ object_name: 'ZX' }),
+    search_object: () => ({ query: 'ZX' }),
     where_used: usedObject,
     package_tree: (args) =>
       states(args, 'package_name') ? {} : { package_names: ['ZX'] },
-    atc_run: () => ({ atc_objects: [{ name: 'ZX', type: 'class' }] }),
-    atc_status: () => ({ run_id: 'ZX' }),
-    atc_findings: () => ({ worklist_id: 'ZX' }),
-    atc_results: () => ({ created_by: '*' }),
-    atc_result: () => ({ display_id: 'ZX' }),
     keyword_documentation: () => ({ query: 'loop' }),
-  },
-  HandlerRepository: {
-    transaction: () => ({ transaction_name: 'ZX' }),
-    describe: () => ({ objects: [{ name: 'ZX' }] }),
+    describe: () => ({ objects: [{ object_name: 'ZX' }] }),
     object_list: (args) =>
       states(args, 'objects')
-        ? { objects: [{ parent_type: 'PROG/P', parent_name: 'ZX' }] }
-        : { parent_type: 'PROG/P', parent_name: 'ZX' },
+        ? { objects: [{ object_type: 'PROG/P', object_name: 'ZX' }] }
+        : { object_type: 'PROG/P', object_name: 'ZX' },
     structures: (args) =>
       states(args, 'structure_names') ? {} : { structure_name: 'ZX' },
     type_info: () => ({ type_name: 'ZX' }),

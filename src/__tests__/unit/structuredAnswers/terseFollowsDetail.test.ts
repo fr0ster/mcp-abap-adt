@@ -135,13 +135,13 @@ const CASES: Readonly<Record<string, TerseCase>> = {
     args: { object_type: 'PROG/P', object_name: 'zprog' },
     context: (variant) => ({ connection: world({}, variant) }),
   },
-  'HandlerSystem where_used': {
+  'HandlerSearch where_used': {
     ...whereUsed,
     args: { ...whereUsed.args, action: 'where_used' },
   },
-  'HandlerSystem search_object': {
+  'HandlerSearch search_object': {
     ...search,
-    args: { ...search.args, action: 'search_object' },
+    args: { query: 'OBJECT*', action: 'search_object' },
   },
   'HandlerGet PACKAGE.contents': {
     ...contents,
@@ -456,9 +456,9 @@ const SIZE_CASES: Readonly<Record<string, readonly SizeCall[]>> = {
       unstructured: true,
     },
   ],
-  HandlerSystem: [
-    CASES['HandlerSystem where_used'] ?? whereUsed,
-    CASES['HandlerSystem search_object'] ?? search,
+  HandlerSearch: [
+    CASES['HandlerSearch where_used'] ?? whereUsed,
+    CASES['HandlerSearch search_object'] ?? search,
     {
       args: { action: 'transports', user: 'USER' },
       context: (variant) => answering(variant, ['']),
@@ -499,7 +499,7 @@ const SIZE_CASES: Readonly<Record<string, readonly SizeCall[]>> = {
  * structured form: they declare no output schema (MCP requires structured
  * content on every success of a tool that declares one).
  */
-const MIXED = new Set(['HandlerGet', 'HandlerSystem']);
+const MIXED = new Set(['HandlerGet', 'HandlerSearch']);
 
 /**
  * The owner's permanent exception (decided 2026-12-17): at `full` the
@@ -514,17 +514,17 @@ const MIXED = new Set(['HandlerGet', 'HandlerSystem']);
  */
 const FULL_TYPED_EXCEPTION: Readonly<Record<string, number>> = {
   'GetWhereUsed where_used full': 2.0,
-  'HandlerSystem where_used full': 2.0,
+  'HandlerSearch where_used full': 2.0,
   'GetObjectOutline standard full': 1.45,
 };
 
 /**
- * The route a call reads: HandlerSystem's action, the outline's view
+ * The route a call reads: HandlerSearch's action, the outline's view
  * (`standard` when none is asked), where-used for GetWhereUsed; `-` for any
  * other tool.
  */
 function routeOf(name: string, args: ToolArgs): string {
-  if (name === 'HandlerSystem' && typeof args.action === 'string')
+  if (name === 'HandlerSearch' && typeof args.action === 'string')
     return args.action;
   if (name === 'GetWhereUsed') return 'where_used';
   if (name === 'GetObjectOutline')

@@ -164,11 +164,23 @@ describe('result shapes', () => {
 });
 
 describe('the where-used hints', () => {
-  it('name a function module GROUP|MODULE', async () => {
-    for (const view of [await viewOf(fullToolSet), await viewOf(compactSet)]) {
-      const text = textOf(guidesProvider(), view, 'tools/search');
-      assert.ok(text.includes('`GROUP|MODULE`'), text);
-    }
+  it('name a function module GROUP|MODULE on core, its group in parent_name on compact', async () => {
+    const core = textOf(
+      guidesProvider(),
+      await viewOf(fullToolSet),
+      'tools/search',
+    );
+    assert.ok(core.includes('`GROUP|MODULE`'), core);
+    // HandlerSearch's where_used names the group in parent_name (contract).
+    const compact = textOf(
+      guidesProvider(),
+      await viewOf(compactSet),
+      'tools/search',
+    );
+    assert.ok(
+      compact.includes('its group, when known, in `parent_name`'),
+      compact,
+    );
   });
 });
 

@@ -356,10 +356,10 @@ const callOf = (variant) => ({
   method: 'tools/call',
   params: variant.startsWith('compact')
     ? {
-        name: 'HandlerSystem',
+        name: 'HandlerSearch',
         arguments: {
           action: 'search_object',
-          object_name: 'ZIMAGE_CHECK*',
+          query: 'ZIMAGE_CHECK*',
           background: false,
         },
       }

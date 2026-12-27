@@ -1,14 +1,16 @@
 /**
  * The where_used prompt: the objects that use an object, by the where-used
- * code of its type — `GetWhereUsed` on the full set, `HandlerSystem`'s
+ * code of its type — `GetWhereUsed` on the full set, `HandlerSearch`'s
  * `where_used` on compact — answered in the call.
  */
 import type { TextElementsContainer } from '../../handlers/system/readonly/handleGetWhereUsed.js';
 import { WHERE_USED_CODES, type WhereUsedCode } from '../adtProjections.js';
+import { PARENT_TYPES } from '../compact/sharedFields.js';
 import { askValue } from './askValue.js';
 import { closedOptionalArgument } from './completion.js';
 import {
   functionGroupTakers,
+  heldNameArguments,
   nameArguments,
   objectNameOf,
 } from './functionModule.js';
@@ -105,15 +107,50 @@ const WHERE_USED_TYPES: readonly WhereUsedType[] = [
 interface WhereUsedRow {
   readonly tool: ListedPromptTool;
   readonly opening: StepArguments;
+  /** The argument naming whose text elements they are, and each container's value of it. */
+  readonly holder: {
+    readonly field: 'container' | 'parent_type';
+    readonly values: Readonly<Record<TextElementsContainer, string>>;
+  };
+  /**
+   * Where a name's holder goes (a function module's group, a message's
+   * class): `object_name` itself, joined `HOLDER|NAME` (the full tool), or
+   * `parent_name` beside the name (`HandlerSearch`, SC2/SC3).
+   */
+  readonly heldBy: 'object_name' | 'parent_name';
 }
 
-/** `GetWhereUsed` where it is listed, else `HandlerSystem` offering `where_used`. */
+/** The full tool's `container`: its values as they are. */
+const CONTAINER_HOLDER = {
+  field: 'container',
+  values: { program: 'program', function_group: 'function_group' },
+} as const;
+
+/** `HandlerSearch`'s `parent_type` (SC3): the holder's type. */
+const PARENT_TYPE_HOLDER = {
+  field: 'parent_type',
+  values: { program: PARENT_TYPES[0], function_group: PARENT_TYPES[1] },
+} as const;
+
+/** `GetWhereUsed` where it is listed, else `HandlerSearch` offering `where_used`. */
 function whereUsedRow(source: PromptSource): WhereUsedRow | undefined {
   const full = source.tools.get('GetWhereUsed');
-  if (full !== undefined) return { tool: full, opening: [] };
-  const system = source.tools.get('HandlerSystem');
-  return offers(source, system, 'where_used')
-    ? { tool: system, opening: [['action', userValue('where_used')]] }
+  if (full !== undefined) {
+    return {
+      tool: full,
+      opening: [],
+      holder: CONTAINER_HOLDER,
+      heldBy: 'object_name',
+    };
+  }
+  const search = source.tools.get('HandlerSearch');
+  return offers(source, search, 'where_used')
+    ? {
+        tool: search,
+        opening: [['action', userValue('where_used')]],
+        holder: PARENT_TYPE_HOLDER,
+        heldBy: 'parent_name',
+      }
     : undefined;
 }
 
@@ -161,12 +198,13 @@ export function whereUsedPrompt(source: PromptSource): AbapPrompt | undefined {
   if (types.length === 0) return undefined;
   const served = types.map((type) => type.toLowerCase());
   const byLowercase = new Map(types.map((type) => [type.toLowerCase(), type]));
-  const listedContainers = listedProperty(row.tool, 'container')?.values ?? [];
+  const listedContainers =
+    listedProperty(row.tool, row.holder.field)?.values ?? [];
   const containers = CONTAINERS.filter((container) =>
-    listedContainers.includes(container),
+    listedContainers.includes(row.holder.values[container]),
   );
   const containerByName = lowercaseKeyed(containers);
-  const nameWords = listedProperty(row.tool, 'object_name')?.description;
+  const nameWords = listedProperty(row.tool, row.heldBy)?.description;
   /** Whether `objectType` as given so far reads `container`: text elements, or none given yet. */
   const readsContainer = (objectType: string | undefined): boolean => {
     const given = objectType?.trim();
@@ -202,32 +240,37 @@ export function whereUsedPrompt(source: PromptSource): AbapPrompt | undefined {
         type,
         containerByName,
       );
+      const named = objectNameOf(
+        'where_used',
+        type,
+        name,
+        args,
+        functionGroupTakers(served),
+      );
+      const nameArgs =
+        row.heldBy === 'parent_name' && type === 'FUNCTION_MODULE'
+          ? heldNameArguments(named)
+          : nameArguments(row.tool, type, 'object_name', named);
       return {
         headline: `List where the ${type} ${jsonLiteral(name)} is used.`,
         steps: [
           longToolStep(row.tool, [
             ...row.opening,
-            ...nameArguments(
-              row.tool,
-              type,
-              'object_name',
-              objectNameOf(
-                'where_used',
-                type,
-                name,
-                args,
-                functionGroupTakers(served),
-              ),
-            ),
+            ...nameArgs,
             ['object_type', userValue(WHERE_USED_AS[type])],
             ...(container === undefined
               ? []
-              : [['container', userValue(container)] as const]),
+              : [
+                  [
+                    row.holder.field,
+                    userValue(row.holder.values[container]),
+                  ] as const,
+                ]),
           ]),
         ],
         notes:
           type === 'FUNCTION_MODULE' && nameWords !== undefined
-            ? [`object_name: ${nameWords}`]
+            ? [`${row.heldBy}: ${nameWords}`]
             : [],
       };
     },

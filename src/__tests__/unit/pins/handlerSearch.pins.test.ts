@@ -1,5 +1,5 @@
 /**
- * `HandlerSystem`, pinned on each variant: one row per action, each the
+ * `HandlerSearch`'s system searches, pinned on each variant: one row per action, each the
  * call of its full tool's entry, so its requests are that tool's.
  *
  * - `search_source` over an exact package name without its subpackages, on
@@ -12,11 +12,10 @@
  *   enveloped): `search_object` the quick search, `where_used` the usage
  *   references of a domain (no code-line read: no in_object), `package_tree` the package's metadata and root
  *   node structure in one envelope, `transports` one GET of the listing
- *   by user, `atc_findings` the worklist,
- *   `atc_results` the result list, `atc_result` one result.
+ *   by user.
  *
  * `background` is not among the rows: the entry drops it (the server
- * decides it at the dispatch, `src/__tests__/unit/handlerSystem/longTool.test.ts`),
+ * decides it at the dispatch, `src/__tests__/unit/handlerSearch/longTool.test.ts`),
  * so a row with it sends what the row without it sends.
  */
 
@@ -65,13 +64,6 @@ const LISTING = [
   },
 ];
 
-const WORKLIST = document(
-  'atc-findings-worklist--01-worklists-2aaa2806861e1fd1ad9bd28dca5c37ed',
-);
-const RESULTS = document('atc-results-list-central--01-results');
-const RESULT = document(
-  'atc-result-by-display-id--01-results-e6ac99b2161f1fe1b5a1e9b68e5cd628',
-);
 const USAGES = document(
   'read-where-used-list-structure--01-informationsystem-usagereferences',
 );
@@ -82,7 +74,7 @@ const QUICK_SEARCH = document(
 describe('onprem', () => {
   pinCases([
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       variant: 'onprem',
       stand: 'adtStandIn',
       args: {
@@ -102,8 +94,8 @@ describe('onprem', () => {
             'content-type':
               'application/vnd.sap.as+xml; charset=UTF-8; dataname=null',
             'sap-adt-saplb': 'fetch',
-            'sap-adt-connection-id': 'ec1e23e9-9820-4055-ac8b-209478db6143',
-            'sap-adt-request-id': '51854c50758c497dafaf181ae0d3a4ca',
+            'sap-adt-connection-id': '433dae72-c54c-4893-a272-814b030d49c3',
+            'sap-adt-request-id': '55089165c5ce419aaa30f29a23c4ac51',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'x-csrf-token': 'csrf-placeholder',
@@ -121,12 +113,12 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       variant: 'onprem',
       stand: 'recording',
       args: {
         action: 'search_object',
-        object_name: 'ZCL_MCP_SHARED_CLS',
+        query: 'ZCL_MCP_SHARED_CLS',
         object_type: 'CLAS',
       },
       answers: [QUICK_SEARCH],
@@ -140,7 +132,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -164,7 +156,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       variant: 'onprem',
       stand: 'recording',
       args: { action: 'package_tree', package_name: 'ZMCP_SHR_PKG' },
@@ -175,15 +167,15 @@ describe('onprem', () => {
           url: '/sap/bc/adt/communication/batch',
           headers: {
             'Content-Type':
-              'multipart/mixed; boundary=batch_8c17a172-0cce-420f-a470-94906158b44e',
+              'multipart/mixed; boundary=batch_4b2477ec-a032-4da4-a573-d2f0a700714e',
             Accept: 'multipart/mixed',
           },
-          body: '--batch_8c17a172-0cce-420f-a470-94906158b44e\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/packages/zmcp_shr_pkg?version=active HTTP/1.1\r\nAccept: application/vnd.sap.adt.packages.v2+xml, application/vnd.sap.adt.packages.v1+xml\r\n\r\n\r\n--batch_8c17a172-0cce-420f-a470-94906158b44e\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nPOST /sap/bc/adt/repository/nodestructure?parent_type=DEVC%2FK&parent_name=ZMCP_SHR_PKG&parent_tech_name=ZMCP_SHR_PKG&withShortDescriptions=false HTTP/1.1\r\nAccept: application/vnd.sap.as+xml;dataname=com.sap.adt.RepositoryObjectTreeContent, application/vnd.sap.adt.repository.nodestructure.v1+xml, application/xml\r\nContent-Type: application/vnd.sap.as+xml; charset=UTF-8; dataname=null\r\nContent-Length: 181\r\n\r\n<?xml version="1.0" encoding="UTF-8"?><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><DATA><TV_NODEKEY>000000</TV_NODEKEY></DATA></asx:values></asx:abap>\r\n\r\n--batch_8c17a172-0cce-420f-a470-94906158b44e--\r\n',
+          body: '--batch_4b2477ec-a032-4da4-a573-d2f0a700714e\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/packages/zmcp_shr_pkg?version=active HTTP/1.1\r\nAccept: application/vnd.sap.adt.packages.v2+xml, application/vnd.sap.adt.packages.v1+xml\r\n\r\n\r\n--batch_4b2477ec-a032-4da4-a573-d2f0a700714e\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nPOST /sap/bc/adt/repository/nodestructure?parent_type=DEVC%2FK&parent_name=ZMCP_SHR_PKG&parent_tech_name=ZMCP_SHR_PKG&withShortDescriptions=false HTTP/1.1\r\nAccept: application/vnd.sap.as+xml;dataname=com.sap.adt.RepositoryObjectTreeContent, application/vnd.sap.adt.repository.nodestructure.v1+xml, application/xml\r\nContent-Type: application/vnd.sap.as+xml; charset=UTF-8; dataname=null\r\nContent-Length: 181\r\n\r\n<?xml version="1.0" encoding="UTF-8"?><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><DATA><TV_NODEKEY>000000</TV_NODEKEY></DATA></asx:values></asx:abap>\r\n\r\n--batch_4b2477ec-a032-4da4-a573-d2f0a700714e--\r\n',
         },
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       variant: 'onprem',
       stand: 'recording',
       args: { action: 'transports', user: 'PIN_USER', modifiable_only: true },
@@ -199,67 +191,13 @@ describe('onprem', () => {
         },
       ],
     },
-    {
-      tool: 'HandlerSystem',
-      variant: 'onprem',
-      stand: 'recording',
-      args: {
-        action: 'atc_findings',
-        worklist_id: '2AAA2806861E1FD1AD9BD28DCA5C37ED',
-      },
-      answers: [WORKLIST],
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/atc/worklists/2AAA2806861E1FD1AD9BD28DCA5C37ED?includeExemptedFindings=false',
-          headers: {
-            Accept:
-              'application/atc.worklist.v1+xml, application/vnd.sap.atc.worklist.v1+xml',
-          },
-          body: undefined,
-        },
-      ],
-    },
-    {
-      tool: 'HandlerSystem',
-      variant: 'onprem',
-      stand: 'recording',
-      args: { action: 'atc_results', created_by: '*' },
-      answers: [RESULTS],
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/atc/results?createdBy=*',
-          headers: { Accept: 'application/xml' },
-          body: undefined,
-        },
-      ],
-    },
-    {
-      tool: 'HandlerSystem',
-      variant: 'onprem',
-      stand: 'recording',
-      args: {
-        action: 'atc_result',
-        display_id: 'E6AC99B2161F1FE1B5A1E9B68E5CD628',
-      },
-      answers: [RESULT],
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/atc/results/E6AC99B2161F1FE1B5A1E9B68E5CD628',
-          headers: { Accept: 'application/xml' },
-          body: undefined,
-        },
-      ],
-    },
   ]);
 });
 
 describe('cloud', () => {
   pinCases([
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       variant: 'cloud',
       stand: 'adtStandIn',
       args: {
@@ -280,8 +218,8 @@ describe('cloud', () => {
               'application/vnd.sap.as+xml; charset=UTF-8; dataname=null',
             'sap-adt-saplb': 'fetch',
             'x-sap-security-session': 'use',
-            'sap-adt-connection-id': '0276fab1-dae1-48e1-ada6-849e4ee3b065',
-            'sap-adt-request-id': 'ae2357e303cd4685a7f7ce0041ee85dc',
+            'sap-adt-connection-id': '83bcf730-1b5b-4582-a048-2635e830717e',
+            'sap-adt-request-id': 'e9a7f341d21c4e03ac436de992a0c9ab',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'x-csrf-token': 'csrf-placeholder',
@@ -299,12 +237,12 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       variant: 'cloud',
       stand: 'recording',
       args: {
         action: 'search_object',
-        object_name: 'ZCL_MCP_SHARED_CLS',
+        query: 'ZCL_MCP_SHARED_CLS',
         object_type: 'CLAS',
       },
       answers: [QUICK_SEARCH],
@@ -318,7 +256,7 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -342,7 +280,7 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       variant: 'cloud',
       stand: 'recording',
       args: { action: 'package_tree', package_name: 'ZMCP_SHR_PKG' },
@@ -353,15 +291,15 @@ describe('cloud', () => {
           url: '/sap/bc/adt/communication/batch',
           headers: {
             'Content-Type':
-              'multipart/mixed; boundary=batch_e43fda6d-c456-4de8-ae80-89ef9c2fd97a',
+              'multipart/mixed; boundary=batch_d583a761-0043-4a24-ad7e-596c767be201',
             Accept: 'multipart/mixed',
           },
-          body: '--batch_e43fda6d-c456-4de8-ae80-89ef9c2fd97a\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/packages/zmcp_shr_pkg?version=active HTTP/1.1\r\nAccept: application/vnd.sap.adt.packages.v2+xml, application/vnd.sap.adt.packages.v1+xml\r\n\r\n\r\n--batch_e43fda6d-c456-4de8-ae80-89ef9c2fd97a\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nPOST /sap/bc/adt/repository/nodestructure?parent_type=DEVC%2FK&parent_name=ZMCP_SHR_PKG&parent_tech_name=ZMCP_SHR_PKG&withShortDescriptions=false HTTP/1.1\r\nAccept: application/vnd.sap.as+xml;dataname=com.sap.adt.RepositoryObjectTreeContent, application/vnd.sap.adt.repository.nodestructure.v1+xml, application/xml\r\nContent-Type: application/vnd.sap.as+xml; charset=UTF-8; dataname=null\r\nContent-Length: 181\r\n\r\n<?xml version="1.0" encoding="UTF-8"?><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><DATA><TV_NODEKEY>000000</TV_NODEKEY></DATA></asx:values></asx:abap>\r\n\r\n--batch_e43fda6d-c456-4de8-ae80-89ef9c2fd97a--\r\n',
+          body: '--batch_d583a761-0043-4a24-ad7e-596c767be201\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/packages/zmcp_shr_pkg?version=active HTTP/1.1\r\nAccept: application/vnd.sap.adt.packages.v2+xml, application/vnd.sap.adt.packages.v1+xml\r\n\r\n\r\n--batch_d583a761-0043-4a24-ad7e-596c767be201\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nPOST /sap/bc/adt/repository/nodestructure?parent_type=DEVC%2FK&parent_name=ZMCP_SHR_PKG&parent_tech_name=ZMCP_SHR_PKG&withShortDescriptions=false HTTP/1.1\r\nAccept: application/vnd.sap.as+xml;dataname=com.sap.adt.RepositoryObjectTreeContent, application/vnd.sap.adt.repository.nodestructure.v1+xml, application/xml\r\nContent-Type: application/vnd.sap.as+xml; charset=UTF-8; dataname=null\r\nContent-Length: 181\r\n\r\n<?xml version="1.0" encoding="UTF-8"?><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><DATA><TV_NODEKEY>000000</TV_NODEKEY></DATA></asx:values></asx:abap>\r\n\r\n--batch_d583a761-0043-4a24-ad7e-596c767be201--\r\n',
         },
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       variant: 'cloud',
       stand: 'recording',
       args: { action: 'transports', user: 'PIN_USER', modifiable_only: true },
@@ -373,60 +311,6 @@ describe('cloud', () => {
           headers: {
             Accept: 'application/vnd.sap.adt.transportorganizertree.v1+xml',
           },
-          body: undefined,
-        },
-      ],
-    },
-    {
-      tool: 'HandlerSystem',
-      variant: 'cloud',
-      stand: 'recording',
-      args: {
-        action: 'atc_findings',
-        worklist_id: '2AAA2806861E1FD1AD9BD28DCA5C37ED',
-      },
-      answers: [WORKLIST],
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/atc/worklists/2AAA2806861E1FD1AD9BD28DCA5C37ED?includeExemptedFindings=false',
-          headers: {
-            Accept:
-              'application/atc.worklist.v1+xml, application/vnd.sap.atc.worklist.v1+xml',
-          },
-          body: undefined,
-        },
-      ],
-    },
-    {
-      tool: 'HandlerSystem',
-      variant: 'cloud',
-      stand: 'recording',
-      args: { action: 'atc_results', created_by: '*' },
-      answers: [RESULTS],
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/atc/results?createdBy=*',
-          headers: { Accept: 'application/xml' },
-          body: undefined,
-        },
-      ],
-    },
-    {
-      tool: 'HandlerSystem',
-      variant: 'cloud',
-      stand: 'recording',
-      args: {
-        action: 'atc_result',
-        display_id: 'E6AC99B2161F1FE1B5A1E9B68E5CD628',
-      },
-      answers: [RESULT],
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/atc/results/E6AC99B2161F1FE1B5A1E9B68E5CD628',
-          headers: { Accept: 'application/xml' },
           body: undefined,
         },
       ],

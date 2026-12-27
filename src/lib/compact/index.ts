@@ -85,7 +85,6 @@ export {
 } from './compactRoutes.js';
 export {
   COMPACT_MAIN_PROGRAMS,
-  COMPACT_SYSTEM_TAKES,
   compactActivateSchema,
   compactActivateSchemaFor,
   compactActivateSchemaWithNamesFor,
@@ -115,7 +114,6 @@ export {
   compactProfileViewSchema,
   compactServiceBindingListTypesSchema,
   compactServiceBindingValidateSchema,
-  compactSystemSchemaFor,
   compactTransportSchema,
   compactUnitTestResultSchema,
   compactUnitTestRunSchema,
@@ -132,21 +130,12 @@ export {
   FEED_CONTRACT,
   type FeedAction,
   type FeedArgs,
-  HANDLER_SYSTEM_DESCRIPTION,
   handlerFeedDefinition,
   handlerGetDataDefinition,
   handlerGetDataWithoutSqlDefinition,
   handlerGetDataWithSqlDefinition,
-  handlerSystemDefinition,
-  handlerSystemDefinitionFor,
-  handlerSystemDescription,
-  handlerSystemParts,
   handlerTransportDefinition,
   LOCK_ACTIONS,
-  SYSTEM_ACTION_TOOLS,
-  SYSTEM_ACTIONS,
-  type SystemAction,
-  systemTargetArgs,
   TRANSPORT_ACTIONS,
   type TransportAction,
   UNLOCK_NEEDS_HANDLE_WORDS,
@@ -178,13 +167,27 @@ export {
   isEnhancementHost,
 } from './readParts';
 export {
-  type RepositoryAction,
   readArgumentsForAction,
-  repositoryCoreArguments,
-  repositoryDefinition,
   type VersionAction,
   versionHistoryDefinition,
 } from './repositoryReads.js';
+export {
+  HANDLER_SEARCH,
+  handlerSearchDefinition,
+  handlerSearchDefinitionFor,
+  handlerSearchParts,
+  isFlatTree,
+  isSearchAction,
+  LONG_SEARCH_ACTIONS,
+  SEARCH_ACTION_TOOLS,
+  SEARCH_ACTIONS,
+  SEARCH_CONTRACT,
+  type SearchAction,
+  type SearchTargetTool,
+  searchArgumentsOf,
+  searchTargetArgs,
+  searchTargetOf,
+} from './searchGroup.js';
 export { handlerSessionDefinition } from './session/handleHandlerSession.js';
 export {
   defaultReadPart,

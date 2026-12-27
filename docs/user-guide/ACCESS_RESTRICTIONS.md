@@ -409,7 +409,7 @@ does not see it and cannot call it. No call checks a deny list.
 | `*` | every tool and action in the binary |
 | `Tool` | the tool (`DeleteClass`) |
 | `Prefix*` | every tool whose name starts with `Prefix` (`Delete*`) |
-| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerActivate, HandlerCheckRun, HandlerCreate, HandlerDelete, HandlerDeletionCheck, HandlerGet, HandlerGetPartial, HandlerVersionHistory, HandlerLock (and its `action`: `HandlerLock.lock`, `HandlerLock.unlock`), HandlerUpdate, HandlerUpdatePartial, HandlerValidate), `target_type` (HandlerProfileRun), `action` (HandlerAbapGit, HandlerBatch, HandlerDebug, HandlerRepository, HandlerSession, HandlerSystem, HandlerVersionHistory); and `HandlerGetData.sql`, the `sql_query` mode |
+| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerActivate, HandlerCheckRun, HandlerCreate, HandlerDelete, HandlerDeletionCheck, HandlerGet, HandlerGetPartial, HandlerVersionHistory, HandlerLock (and its `action`: `HandlerLock.lock`, `HandlerLock.unlock`), HandlerUpdate, HandlerUpdatePartial, HandlerValidate), `target_type` (HandlerProfileRun), `action` (HandlerAbapGit, HandlerBatch, HandlerDebug, HandlerSearch, HandlerSession, HandlerVersionHistory); and `HandlerGetData.sql`, the `sql_query` mode |
 | `Tool.CODE` | on HandlerActivate and HandlerGet, an ADT type code as the ADT tables write it (`HandlerActivate.CLAS/OC`, `HandlerGet.DDLS/DF`) |
 | `Tool.prefix*` | every value (and, on HandlerActivate and HandlerGet, every code) starting with `prefix` (`HandlerDebug.get_*`; `HandlerActivate.CLAS*` names `CLASS` and `CLAS/OC`) |
 
@@ -426,7 +426,7 @@ does not see it and cannot call it. No call checks a deny list.
   sentence leave the `_meta` the tool is listed with. `HandlerGetData.sql` takes the SQL words
   (`SQL`, `SELECT`, `query`) and "run an ABAP SQL SELECT" out of `HandlerGetData`'s;
   `HandlerAbapGit.push` takes `push`, `commit`, `export` and "push to the remote"; the same
-  holds for the object types, `HandlerSystem`'s actions, and the batch, session, lock and
+  holds for the object types, `HandlerSearch`'s actions, and the batch, session, lock and
   debugger actions. A keyword several values share (`start debugging`, `breakpoint`) leaves
   only when all of them are hidden. A script-only value is left out of the model's texts the
   same way; a script's view is not listed and keeps it. Most values of a narrowed tool have
@@ -503,8 +503,8 @@ does not see it and cannot call it. No call checks a deny list.
   write (`UpdateClass` with `activate: true`).
 - An entry that names nothing among the core or the compact tools stops the start ([A mistake in an action list](#a-mistake-in-an-action-list)).
   One that only this launch does not serve is named in the start line.
-- **Repository and version reads.** Use `HandlerRepository.structures` to select a repository action. Use `HandlerVersionHistory.source` to select an action across kinds or `HandlerVersionHistory.enhancement` to select a kind across its supported actions. The listed arguments follow the available actions and kinds. Source and diff take content addresses from the selected kind’s version history.
-- **HandlerSystem is narrowed by `action`** (`HandlerSystem.where_used`, `HandlerSystem.atc_*`):
+- **Repository and version reads.** Use `HandlerSearch.structures` to select a repository action. Use `HandlerVersionHistory.source` to select an action across kinds or `HandlerVersionHistory.enhancement` to select a kind across its supported actions. The listed arguments follow the available actions and kinds. Source and diff take content addresses from the selected kind’s version history.
+- **HandlerSearch is narrowed by `action`** (`HandlerSearch.where_used`, `HandlerSearch.transports`):
   a denied action leaves the `action` enum, the description, and every argument only denied
   actions take; an argument another action left takes too stays, in that action's words.
   `where_used` takes no deniable object type: the 23.x entries `HandlerWhereUsed.<TYPE>` name
@@ -516,7 +516,7 @@ does not see it and cannot call it. No call checks a deny list.
   `lock` and `unlock` for that target. A prompt lists the `object_type` values whose tools are
   registered: `CreateClass` or `HandlerCreate.CLASS` removes `class` from `create`;
   `HandlerLock.CLASS` removes `class` (and every class include) from compact `update`;
-  `HandlerSystem.where_used` removes compact `where_used`; `HandlerSystem.transports` removes
+  `HandlerSearch.where_used` removes compact `where_used`; `HandlerSearch.transports` removes
   `list` from compact `transport`. A prompt with no value left is not listed, and `Create*` or
   `HandlerCreate` removes the `create` prompt. No prompt reads a deny entry itself; a value
   outside the served set is refused by `prompts/get`

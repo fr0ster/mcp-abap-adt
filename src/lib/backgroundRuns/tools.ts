@@ -95,8 +95,7 @@ const COMPACT_LONG_READS: ReadonlySet<string> = new Set([
   'HandlerGetData',
   'HandlerProfileView',
   'HandlerGet',
-  'HandlerSystem',
-  'HandlerRepository',
+  'HandlerSearch',
 ]);
 
 /**

@@ -1,7 +1,7 @@
 /**
  * The ABAP keyword documentation, pinned on each variant on
  * `recordingConnection` with real adt-clients code: `GetAbapKeywordDocumentation`
- * (the query form) and compact `HandlerSystem` `keyword_documentation` (the
+ * (the query form) and compact `HandlerSearch` `keyword_documentation` (the
  * topic form, with the version a link carries). Each sends its one `GET`
  * and reads no discovery: availability comes from the system's capability
  * map (`supportReads/served.ts`), unknown on this stand. SAP's answer is the page recorded on ABAP cloud.
@@ -34,7 +34,7 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerSystem',
+    tool: 'HandlerSearch',
     variant: 'onprem',
     stand: 'recording',
     args: {
@@ -69,7 +69,7 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerSystem',
+    tool: 'HandlerSearch',
     variant: 'cloud',
     stand: 'recording',
     args: {

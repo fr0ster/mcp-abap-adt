@@ -62,7 +62,7 @@ describe('mcp-abap-adt-compact-http', () => {
         dataTools: false,
       })
       .flatMap((group) => group.getHandlers());
-    assert.equal(tools.length, 32);
+    assert.equal(tools.length, 31);
     assert.ok(
       tools.some((entry) => entry.toolDefinition.name === 'HandlerGetPartial'),
     );
@@ -105,8 +105,8 @@ describe('mcp-abap-adt-compact-http', () => {
     const reads = compactReadOnlyEntries().map(
       (entry) => entry.toolDefinition.name,
     );
-    assert.equal(reads.length, 17);
-    assert.ok(reads.includes('HandlerRepository'));
+    assert.equal(reads.length, 16);
+    assert.ok(reads.includes('HandlerSearch'));
     assert.ok(reads.includes('HandlerVersionHistory'));
     for (const name of reads) assert.ok(ro.includes(name), name);
     for (const name of modifying) {

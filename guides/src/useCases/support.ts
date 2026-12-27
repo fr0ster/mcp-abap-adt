@@ -59,8 +59,8 @@ const CORE_CODE: readonly UseCaseCall[] = [
 ];
 const COMPACT_CODE: readonly UseCaseCall[] = [
   {
-    tool: 'HandlerSystem',
-    args: { action: 'search_object', object_name: 'ZDEMO*' },
+    tool: 'HandlerSearch',
+    args: { action: 'search_object', query: 'ZDEMO*' },
   },
   {
     tool: 'HandlerGetPartial',
@@ -95,7 +95,7 @@ const COMPACT_CODE: readonly UseCaseCall[] = [
     args: { object_type: 'INTERFACE', interface_name: 'ZIF_DEMO' },
   },
   {
-    tool: 'HandlerSystem',
+    tool: 'HandlerSearch',
     args: { action: 'package_tree', package_name: 'ZDEMO' },
   },
   COMPACT_KEYWORD,
@@ -222,10 +222,6 @@ const CORE_TRANSACTION: readonly UseCaseCall[] = [
   },
 ];
 const COMPACT_TRANSACTION: readonly UseCaseCall[] = [
-  {
-    tool: 'HandlerRepository',
-    args: { action: 'transaction', transaction_name: 'ZDEMO' },
-  },
   {
     tool: 'HandlerGetData',
     args: {
@@ -385,7 +381,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       },
       ...COMPACT_TYPES,
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZCL_DEMO',
@@ -579,7 +575,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       ...COMPACT_PROGRAM_CODE,
       COMPACT_ENHANCEMENT,
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'lv_total',
@@ -814,7 +810,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       },
       ...COMPACT_CODE,
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZI_DEMO',
@@ -850,8 +846,8 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     onlyWith: {
       core: ['SearchSource', 'GetWhereUsed', 'DebugStartListener'],
       compact: [
-        'HandlerSystem.search_source',
-        'HandlerSystem.where_used',
+        'HandlerSearch.search_source',
+        'HandlerSearch.where_used',
         'HandlerDebug.listen',
       ],
     },
@@ -897,7 +893,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'MESSAGE_CLASS', message_class_name: 'ZDEMO' },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZDEMO',
@@ -905,7 +901,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: '001',
@@ -1007,19 +1003,15 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerRepository',
-        args: { action: 'transaction', transaction_name: 'ZDEMO' },
-      },
-      {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'AUTHORITY-CHECK',
-          source_objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }],
+          source_objects: [{ object_adt_type: 'PROG/P', object_name: 'ZDEMO' }],
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZI_DEMO',

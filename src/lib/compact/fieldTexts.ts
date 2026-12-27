@@ -322,220 +322,131 @@ export const FIELD_TEXTS = {
     transport_request:
       'Transport request number, not a task. Required for transportable packages.',
   },
-  HandlerSystem: {
-    source_object_type:
-      'ADT object type: a code, or the main type before its slash.',
-    source_object_name: 'Name of the object.',
-    atc_objects:
-      'The objects to check. One run may cover several; each needs a name and a type.',
-    atc_object_name: 'Object name.',
-    atc_object_type:
-      'Object type. "package" checks everything inside the package. An include is checked as the object that owns it. "function_include" needs function_group; "class_include" needs include_kind, with name the class.',
-    atc_function_group:
-      'For type "function_include" only: the function group the include belongs to. Refused on any other type.',
-    atc_include_kind:
-      'For type "class_include" only: which include of the class named by name. Refused on any other type.',
-    check_variant:
-      "ATC check variant. Omitted, the system's own default variant is used.",
-    max_findings:
-      "Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.",
-    wait: 'Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.',
-
-    search_object_type:
-      "Optional: restrict the search to one type: a name of the system's object types list — a main type, an alias of one subtype or a group — or an ADT type code, which stands for the name that selects it, either case; or a name standing for a code, written in lower case, read as its code: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a search name or a code first, so VIEW is the dictionary views; it is a name only when it is neither (CLASS is class). A logical database's program (SAPDB<ldb>) is filed as LDBA, not PROG: search it with LDBA or untyped.",
-    where_used_type: {
-      lead: 'Type of the ABAP object: an ADT type code of the where-used scope (either case), or a name standing for one.',
-      rest: "A function module and a message (MSAG/NN) are named as object_name says. PROG/PX is a program's or a function group's text elements; container says which. A name is written in lower case: view is a CDS view (DDLS/DF). A value in upper case is a code, a main type or a search name of the system's object types list first, so VIEW is the dictionary views (VIEW/DV); it is a name only when it is none of these (CLASS is class). A main type, the part of a code before its slash, stands for its code when exactly one code of the scope has it. In upper case, a search name of the system's object types list stands for the code its list item has.",
-    },
-
-    object_name:
-      "Name of the ABAP object; a function module as 'GROUP|FM_NAME' or its name alone; a message as 'CLASS|NUMBER'",
-    object_type: 'Type of the ABAP object, as object_type takes it',
-    container:
-      'With object_type PROG/PX, required: whose text elements they are, program or function_group. Taken by PROG/PX alone.',
-    in_object_type: 'Its type as the where-used answer names it',
-    in_object_name: 'Its name',
-
+  HandlerSearch: {
+    /** The `action` field's lead, before the open actions' words. */
+    action: 'The search or read',
     action_words: {
       search_source:
-        'search_source (ABAP source text in the objects named, a program with its includes, or in packages when its location is unknown)',
-      search_object: 'search_object (objects by name or mask)',
-      where_used: 'where_used (the objects that use an object)',
-      package_tree: 'package_tree (a package tree)',
-      transports: 'transports (transport requests)',
-      atc_run: 'atc_run (start an ATC run)',
-      atc_status: 'atc_status (the status of an ATC run)',
-      atc_findings: 'atc_findings (the findings of an ATC run)',
-      atc_results: 'atc_results (the stored ATC results)',
-      atc_result: 'atc_result (one stored ATC result)',
+        'search_source (ABAP source text, query its substring, in the objects named, a program with its includes, or in packages when its location is unknown)',
+      search_object:
+        "search_object (objects by name, query the name or a mask such as 'MARA*'; absent max_results, SAP gives at most 200)",
+      where_used:
+        'where_used (the objects that use an object: object_type and object_name, a function module or a message with parent_name its function group or message class; a use by a name held in a variable is not listed)',
+      package_tree:
+        'package_tree (a package with its subpackages and their objects)',
+      transports: "transports (a user's transport requests)",
       keyword_documentation:
-        'keyword_documentation (the ABAP keyword documentation)',
+        'keyword_documentation (the ABAP keyword documentation: query a word or phrase, or topic; give one of them)',
+      inactive_objects: "inactive_objects (the system's inactive objects)",
+      adt_types: 'adt_types (the ADT repository type codes)',
+      describe:
+        'describe (repository objects by their known names, each with its type when known)',
+      structures:
+        'structures (the DDIC structures nested in or appended to a structure)',
+      type_info: 'type_info (a type name when its DDIC kind is unknown)',
+      object_list:
+        'object_list (every object inside a program, class, function group or other composite object other than a package: object_type and object_name, or objects)',
+      browse:
+        'browse (the virtual folders that group repository objects by package, group, type and other facets, for a name pattern)',
     },
-    system_pairs: {
+    pairs: {
       search_source:
         'searches ABAP source for text in the objects named, a program with its includes, or in packages when its object is unknown',
       search_object: 'finds repository objects by name',
       where_used: 'finds where a repository object is used',
       package_tree: 'reads a package with its subpackages and their objects',
       transports: "reads a user's transports",
-      atc_run: 'runs ATC checks on objects and packages',
-      atc_status: 'reads the status of an ATC run',
-      atc_findings: "reads an ATC run's findings",
-      atc_results: 'reads the stored ATC results',
-      atc_result: 'reads one stored ATC result with its findings',
       keyword_documentation: 'reads the ABAP keyword documentation',
+      inactive_objects: "reads the system's inactive objects",
+      adt_types: 'reads the ADT repository type codes',
+      describe: 'describes repository objects by their known names',
+      structures:
+        'finds the DDIC structures nested in or appended to a structure',
+      type_info: 'reads a type whose DDIC kind is unknown',
+      object_list: 'lists every object inside a composite object',
+      browse: 'browses the repository by facets for a name pattern',
     },
-    by_action: {
-      query: {
-        search_source:
-          'primary substring to match (case-insensitive, ABAP CS).',
-        keyword_documentation:
-          'a word or phrase to search the documentation for; give query or topic, not both.',
-      },
-      topic: {
-        keyword_documentation:
-          'a topic name, as a documentation link of an earlier answer carries it (its object); give query or topic, not both.',
-      },
-      topic_version: {
-        keyword_documentation:
-          'the version that documentation link carries, sent as given; taken only with topic.',
-      },
-      language: {
-        keyword_documentation:
-          "the documentation's language, as a link carries it or as asked; without it, the system's default answers.",
-      },
-      query2: {
-        search_source:
-          'a second substring; when set, both query and query2 must appear on the same line.',
-      },
-      exclude: {
-        search_source:
-          'substrings; a line containing any of them is dropped. Absent, no line is dropped.',
-      },
-      packages: {
-        search_source:
-          'packages to scan (give this or source_objects), each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.',
-      },
-      include_subpackages: {
-        search_source: 'recurse into subpackages (default true).',
-        package_tree: 'expand subpackages recursively (default true).',
-      },
-      object_filter: {
-        search_source:
-          'glob applied to object names within each package (e.g. "Z*").',
-      },
-      object_types: {
-        search_source:
-          'object types to scan, by main type; PROG scans programs with their includes (default all of them).',
-      },
-      search_object_types: {
-        search_object:
-          'several types at once, each one object_type takes: one search per type, the objects found answered together; give this or object_type.',
-      },
-      source_objects: {
-        search_source:
-          'the objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its modules and includes; a class with its local includes; any other with its source. Each hit names its include or part. Not with include_subpackages, object_filter or object_types.',
-      },
-      exclude_comments: {
-        search_source:
-          "skip col-1 '*' and full-line '\"' comment lines (default false).",
-      },
-      max_hits_per_object: {
-        search_source: 'the most hits answered per object; absent, every hit.',
-      },
-      max_hits: {
-        search_source:
-          'the most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. Absent, every object is read and every hit answered.',
-      },
-      answer: {
-        search_source:
-          'what each hit is answered as: lines (the default at detail terse), snippets (the default at medium and full) or objects.',
-      },
-      version: {
-        search_source: 'the version every source is read at (default active).',
-      },
-      object_name: {
-        search_object: "object name or mask (e.g. 'MARA*').",
-        where_used:
-          "name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone, a message (MSAG/NN) as 'CLASS|NUMBER'; a use by a name held in a variable is not listed.",
-      },
-      container: {
-        where_used:
-          'with object_type PROG/PX, required: whose text elements they are, program or function_group; taken by PROG/PX alone.',
-      },
-      maxResults: {
-        search_object: 'most results to read; absent, SAP gives at most 200.',
-      },
-      objects: {
-        where_used:
-          'several objects, read together (give this or object_name and object_type); the type filters apply to every object.',
-      },
-      enable_all_types: {
-        where_used:
-          'true selects every object type of the where-used scope (default false, the SAP default scope).',
-      },
-      enable_only_types: {
-        where_used:
-          "the only ADT object types searched, codes of the object's where-used scope.",
-      },
-      disable_types: {
-        where_used: 'ADT object types removed from the scope.',
-      },
-      in_object: {
-        where_used:
-          'one object that uses it, as a where-used answer names it (type and name): the answer is then its usages only, each with its method or section and source line; once per using object whose code lines are wanted.',
-      },
-      object_identifiers: {
-        where_used:
-          'the usages whose source lines are wanted, each by its object_identifier as an answer at detail full gives it: only the lines are read, no list, a few per call (4 was fastest, measured); taken alone, not with an object, objects, in_object or a type filter.',
-      },
-      package_name: {
-        package_tree: 'package name (give this or package_names).',
-      },
-      package_names: {
-        package_tree:
-          'several package names, read together (give this or package_name).',
-      },
-      max_depth: {
-        package_tree: 'maximum depth of the walk; absent, every level.',
-      },
-      include_descriptions: {
-        package_tree:
-          "each object's description in the answer (default false).",
-      },
-      debug: {
-        package_tree:
-          'diagnostic metadata in the answer (counts, types, hierarchy; default false).',
-      },
-      user: {
-        transports:
-          "the SAP user id whose requests are listed (default the session's user).",
-      },
-      modifiable_only: {
-        transports: 'only modifiable (unreleased) requests (default true).',
-      },
-      run_id: {
-        atc_status: 'run id an ATC run that did not wait answered.',
-      },
-      worklist_id: {
-        atc_findings: 'worklist identifier an ATC run answered.',
-      },
-      created_by: {
-        atc_results: 'whose results: a user name, or * for every user.',
-      },
-      central_only: {
-        atc_results: 'true lists central results only.',
-      },
-      age_min: {
-        atc_results: 'youngest age to list, in days.',
-      },
-      age_max: {
-        atc_results: 'oldest age to list, in days.',
-      },
-      display_id: {
-        atc_result: 'display ID of a stored ATC result.',
-      },
-    },
+    object_type:
+      "The object's type, in the system's vocabulary: a name of the system's object types list or an ADT type code, either case, or a name standing for a code, written in lower case: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a name or a code first, so VIEW is the dictionary views; it is a name only when it is neither. where_used takes an ADT type code of the where-used scope (either case), or a name standing for one; a main type, the part of a code before its slash, stands for its code when exactly one code of the scope has it. search_object: a logical database's program (SAPDB<ldb>) is filed as LDBA, not PROG: search it with LDBA or untyped.",
+    item_object_type: "The object's type, as object_type takes it.",
+    source_objects:
+      'The objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its modules and includes; a class with its local includes; any other with its source. Each hit names its include or part. Not with include_subpackages, object_filter or object_types.',
+    source_object_adt_type:
+      'ADT object type: a code, or the main type before its slash.',
+    query2:
+      'A second substring; when set, both query and query2 must appear on the same line.',
+    exclude:
+      'Substrings; a line containing any of them is dropped. Absent, no line is dropped.',
+    packages:
+      'Packages to scan (give this or source_objects), each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.',
+    include_subpackages:
+      'Recurse into subpackages (default true; with package_tree flat, default false).',
+    object_filter:
+      'Glob applied to object names within each package (e.g. "Z*").',
+    object_types:
+      'Object types to scan, by main type; PROG scans programs with their includes (default all of them).',
+    search_object_types:
+      'Several types at once, each one object_type takes: one search per type, the objects found answered together; give this or object_type.',
+    exclude_comments:
+      "Skip col-1 '*' and full-line '\"' comment lines (default false).",
+    max_hits_per_object:
+      'The most hits answered per object; absent, every hit.',
+    max_hits:
+      'The most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. Absent, every object is read and every hit answered.',
+    answer:
+      'What each hit is answered as: lines (the default at detail terse), snippets (the default at medium and full) or objects.',
+    objects:
+      'Several objects, read together (give this or object_type and object_name). where_used: the type filters apply to every object; parent_type and parent_name as for one object. describe and object_list: each item names one object by object_type and object_name; describe may leave its type out.',
+    enable_all_types:
+      'True selects every object type of the where-used scope (default false, the SAP default scope).',
+    enable_only_types:
+      "The only ADT object types searched, codes of the object's where-used scope.",
+    disable_types: 'ADT object types removed from the scope.',
+    in_object:
+      'One object that uses it, as a where-used answer names it (type and name): the answer is then its usages only, each with its method or section and source line; once per using object whose code lines are wanted.',
+    in_object_type: 'Its type as the where-used answer names it',
+    in_object_name: 'Its name',
+    object_identifiers:
+      'The usages whose source lines are wanted, each by its object_identifier as an answer at detail full gives it: only the lines are read, no list, a few per call (4 was fastest, measured); taken alone, not with an object, objects, in_object or a type filter.',
+    package_name: 'Package name (give this or package_names).',
+    package_names:
+      'Several package names, read together (give this or package_name).',
+    max_depth: 'Maximum depth of the walk; absent, every level.',
+    include_descriptions:
+      "Each object's description in the answer (default false).",
+    debug:
+      'Diagnostic metadata in the answer (counts, types, hierarchy; default false). Not with flat.',
+    flat: 'True answers the objects of the packages one after another, each with its package, tech_name and uri, and the nodes SAP left unloaded (not_loaded), in place of the tree (default false).',
+    user: "The SAP user id whose requests are listed (default the session's user).",
+    modifiable_only: 'Only modifiable (unreleased) requests (default true).',
+    topic:
+      'A topic name, as a documentation link of an earlier answer carries it (its object); give query or topic, not both.',
+    topic_version:
+      'The version that documentation link carries, sent as given; taken only with topic.',
+    language:
+      "The documentation's language, as a link carries it or as asked; without it, the system's default answers.",
+    max_item_count:
+      'Most object types to read. Absent: SAP gives at most 100; the largest count it accepts is 2147483647.',
+    with_short_descriptions:
+      "With detail medium or full: read each object's description from its metadata (default: true).",
+    structure_name: 'Structure name (or give structure_names).',
+    structure_names:
+      'Several structure names, read together (give this or structure_name).',
+    include_extensions:
+      'Also find extension (append) structures via where-used. Default true. Set false to skip the (slower) where-used lookups and return includes only.',
+    type_name: 'Name of the ABAP type.',
+    include_structure_fallback:
+      'When true (default), the name is also read as a DDIC structure; false leaves the structure read out.',
+    object_search_pattern:
+      'Object name pattern: "*" matches any name, and a trailing "*" matches a prefix. Default: "*".',
+    preselection:
+      'Facet preselections: the facet-value pairs the folders are filtered by.',
+    facet: 'Facet name.',
+    values: 'Facet values.',
+    facet_order:
+      'Order of the facets in the answer. Default: package, group, type.',
+    with_versions: 'Include version information (default false).',
+    ignore_short_descriptions: 'Leave out short descriptions (default false).',
   },
   HandlerActivate: {
     parent: {
@@ -562,25 +473,6 @@ export const FIELD_TEXTS = {
 
     object_adt_type: 'ADT object type code of the object (single form).',
     object_type: 'ABAP object type, in the single form.',
-  },
-  HandlerRepository: {
-    transaction_name: 'Name of the ABAP transaction.',
-    max_item_count:
-      'Most object types to read. Absent: SAP gives at most 100; the largest count it accepts is 2147483647.',
-    parent_type: 'Parent object type.',
-    parent_name: 'Parent object name. Give with parent_type, or use objects.',
-    with_short_descriptions:
-      "With detail medium or full: read each object's description from its metadata (default: true).",
-    structure_name: 'Structure name (or give structure_names).',
-    structure_names:
-      'Several structure names, read together (give this or structure_name).',
-    version:
-      '"active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.',
-    include_extensions:
-      'Also find extension (append) structures via where-used. Default true. Set false to skip the (slower) where-used lookups and return includes only.',
-    type_name: 'Name of the ABAP type.',
-    include_structure_fallback:
-      'When true (default), the name is also read as a DDIC structure; false leaves the structure read out.',
   },
   HandlerVersionHistory: {
     object_name: 'Object name.',
@@ -1230,40 +1122,6 @@ export const FIELD_TEXTS = {
     },
   },
 
-  HandlerRepositoryActions: {
-    targets: {
-      inactive_objects: {
-        purpose: 'List the system’s inactive repository objects.',
-      },
-      transaction: {
-        purpose: 'Read the properties of a transaction code (TCODE).',
-        requires: 'Give transaction_name.',
-      },
-      adt_types: {
-        purpose: 'Discover ADT repository type codes.',
-      },
-      describe: {
-        purpose: 'Describe repository objects by their known names.',
-        requires: 'Give objects, each with name and optional type.',
-      },
-      object_list: {
-        purpose: 'List every object inside a program, class or function group.',
-        requires:
-          'Give parent_type and parent_name, or objects with those fields.',
-      },
-      structures: {
-        purpose: 'Find which DDIC structures are nested or appended.',
-        requires: 'Give structure_name or structure_names.',
-      },
-      type_info: {
-        purpose: 'Look up a type when the DDIC kind is unknown.',
-        requires: 'Give type_name.',
-      },
-    },
-    entries_with: 'entries with',
-    statement:
-      'Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects and DDIC types.',
-  },
   HandlerVersionHistoryActions: {
     targets: {
       list: {

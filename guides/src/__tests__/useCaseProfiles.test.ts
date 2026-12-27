@@ -496,8 +496,8 @@ describe('what a profile holds on one family it holds on the other', () => {
         ],
         [
           'HandlerGet.INCLUDE',
-          'HandlerSystem.package_tree',
-          'HandlerSystem.keyword_documentation',
+          'HandlerSearch.package_tree',
+          'HandlerSearch.keyword_documentation',
           'HandlerGet.TYPE_GROUP',
         ],
       ],
@@ -512,9 +512,9 @@ describe('what a profile holds on one family it holds on the other', () => {
         [
           'HandlerGet.INCLUDE',
           'HandlerGet.PACKAGE',
-          'HandlerSystem.keyword_documentation',
+          'HandlerSearch.keyword_documentation',
           'HandlerGet.TYPE_GROUP',
-          'HandlerSystem.package_tree',
+          'HandlerSearch.package_tree',
           'HandlerUpdate.CDS_UNIT_TEST',
         ],
       ],
@@ -618,8 +618,8 @@ describe('what a profile holds on one family it holds on the other', () => {
           'HandlerGet.DATA_ELEMENT',
           'HandlerGet.DOMAIN',
           'HandlerGet.TYPE_GROUP',
-          'HandlerSystem.keyword_documentation',
-          'HandlerSystem.package_tree',
+          'HandlerSearch.keyword_documentation',
+          'HandlerSearch.package_tree',
           'HandlerGet.PROGRAM_TEXT_ELEMENTS',
           'HandlerGet.CLASS_TEXT_ELEMENTS',
           'HandlerGet.FUNCTION_GROUP_TEXT_ELEMENTS',
@@ -638,8 +638,8 @@ describe('what a profile holds on one family it holds on the other', () => {
           'HandlerGet.PACKAGE',
           'HandlerGet.CLASS_TEXT_ELEMENTS',
           'HandlerGet.FUNCTION_GROUP_TEXT_ELEMENTS',
-          'HandlerRepository.inactive_objects',
-          'HandlerRepository.structures',
+          'HandlerSearch.inactive_objects',
+          'HandlerSearch.structures',
         ],
       },
       development: {
@@ -657,7 +657,7 @@ describe('what a profile holds on one family it holds on the other', () => {
           'HandlerUpdate.FUNCTION_GROUP',
           'HandlerUpdate.MESSAGE_CLASS',
           'HandlerTransport.sort_and_compress',
-          'HandlerRepository.structures',
+          'HandlerSearch.structures',
           ...DEBUG.compact,
         ],
       },
@@ -923,8 +923,6 @@ describe('the use cases of development', () => {
               'HandlerProfileRun',
               'HandlerUnitTestRun',
               'HandlerUnitTestResult',
-              'HandlerSystem.atc_run',
-              'HandlerSystem.atc_findings',
               'HandlerDebug.listen',
               'HandlerDebug.end',
             ]) {
@@ -1724,7 +1722,7 @@ describe('making a profile', () => {
         },
         READ_TABLE,
         {
-          tool: 'HandlerSystem',
+          tool: 'HandlerSearch',
           args: { action: 'search_object', object_name: 'Z*' },
         },
       ]),
@@ -1733,7 +1731,7 @@ describe('making a profile', () => {
         'HandlerCheckRun.DDL',
         'HandlerGet.TABLE',
         'HandlerLock.DDL',
-        'HandlerSystem.search_object',
+        'HandlerSearch.search_object',
         'HandlerUpdate.DDL',
       ],
     );
@@ -1877,9 +1875,9 @@ describe('making a profile', () => {
     ] as const) {
       assert.equal(
         failureOf(() =>
-          madeOf(COMPACT, 'analysis', [{ tool: 'HandlerSystem', args }]),
+          madeOf(COMPACT, 'analysis', [{ tool: 'HandlerSearch', args }]),
         ),
-        `the use case a-test-goal calls HandlerSystem with action ${words}, which compact has not`,
+        `the use case a-test-goal calls HandlerSearch with action ${words}, which compact has not`,
       );
     }
   });
@@ -1920,7 +1918,6 @@ describe('a development profile under ro', () => {
       { tool: 'HandlerCreate', args: { object_type: 'CLASS' } },
       { tool: 'HandlerUpdate', args: { object_type: 'CLASS' } },
       { tool: 'HandlerUnitTestRun', args: {} },
-      { tool: 'HandlerSystem', args: { action: 'atc_run' } },
       {
         tool: 'HandlerDebug',
         args: { action: 'set_breakpoints' },
@@ -1968,8 +1965,6 @@ describe('a development profile under ro', () => {
             'HandlerCheckRun.CLASS',
             'HandlerUnitTestRun',
             'HandlerUnitTestResult',
-            'HandlerSystem.atc_run',
-            'HandlerSystem.atc_findings',
             'HandlerDebug.listen',
             'HandlerDebug.get_variables',
             'HandlerDebug.step_into',

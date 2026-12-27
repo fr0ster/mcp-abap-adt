@@ -39,7 +39,7 @@ export const READING_PAGES: readonly Page[] = [
         text: {
           core: "A text in objects you know — a program with all its includes, a function group, a class: one source search over them, each hit named by its include, line and snippet: `SearchSource({ query: 'AUTHORITY-CHECK', objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }] })`. No corpus to build and no whole source to read for it.",
           compact:
-            "A text in objects you know — a program with all its includes, a function group, a class: one source search over them, each hit named by its include, line and snippet: `HandlerSystem({ action: 'search_source', query: 'AUTHORITY-CHECK', source_objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }] })`. No corpus to build and no whole source to read for it.",
+            "A text in objects you know — a program with all its includes, a function group, a class: one source search over them, each hit named by its include, line and snippet: `HandlerSearch({ action: 'search_source', query: 'AUTHORITY-CHECK', source_objects: [{ object_adt_type: 'PROG/P', object_name: 'ZDEMO' }] })`. No corpus to build and no whole source to read for it.",
         },
         needs: [SEARCH_SOURCE],
       },

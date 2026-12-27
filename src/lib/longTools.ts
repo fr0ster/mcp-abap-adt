@@ -46,8 +46,7 @@ export const LONG_TOOLS: readonly string[] = [
   'HandlerGetData',
   'HandlerProfileView',
   'HandlerGet',
-  'HandlerSystem',
-  'HandlerRepository',
+  'HandlerSearch',
 ];
 
 const LISTED = new Set(LONG_TOOLS);
@@ -61,8 +60,8 @@ export function isLongTool(name: string): boolean {
  * The modes of a listed tool that are not reads: `HandlerGet` of a
  * `UNIT_TEST` / `CDS_UNIT_TEST` run reads a unit-test run's result by its
  * id, and its parts `activation_status` / `activation_results` read an
- * activation run by its id; `HandlerSystem`'s `atc_run` starts an ATC run
- * and `atc_status` reads one by its id. Such a call is an ordinary one — the instance's
+ * activation run by its id; `HandlerSearch`'s `inactive_objects`,
+ * `adt_types` and `type_info` are single requests. Such a call is an ordinary one — the instance's
  * connection, in the call — and a `background` on it is refused
  * (`BACKGROUND_NOT_FOR_RUN_WORDS`), before anything is sent. A call is in a
  * run mode when any one rule of its tool holds.
@@ -77,11 +76,10 @@ const NOT_A_READ: Readonly<
       equals: ['ACTIVATION_STATUS', 'ACTIVATION_RESULTS', 'DRAFT'],
     },
   ],
-  HandlerSystem: [{ argument: 'action', equals: ['ATC_RUN', 'ATC_STATUS'] }],
-  HandlerRepository: [
+  HandlerSearch: [
     {
       argument: 'action',
-      equals: ['INACTIVE_OBJECTS', 'TRANSACTION', 'ADT_TYPES', 'TYPE_INFO'],
+      equals: ['INACTIVE_OBJECTS', 'ADT_TYPES', 'TYPE_INFO'],
     },
   ],
 };
@@ -145,11 +143,11 @@ export function statesBackground(args: ToolArgs): boolean {
 
 /**
  * Whether a `background` given to a run mode of the listed `tool` is
- * refused: any stated one, but for `HandlerSystem`, whose `false` asks for
+ * refused: any stated one, but for `HandlerSearch`, whose `false` asks for
  * nothing and passes.
  */
 export function refusesBackground(tool: string, args: ToolArgs): boolean {
-  if (tool === 'HandlerSystem' && args.background === false) return false;
+  if (tool === 'HandlerSearch' && args.background === false) return false;
   return statesBackground(args);
 }
 

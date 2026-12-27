@@ -225,19 +225,16 @@ describe('a compact schema left with one value (`const`)', () => {
   it('keeps the search hint with where-used alone', async () => {
     const view = await compact({
       denied: [
-        'HandlerSystem.search_object',
-        'HandlerSystem.search_source',
-        'HandlerSystem.keyword_documentation',
-        'HandlerSystem.package_tree',
-        'HandlerSystem.transports',
-        'HandlerSystem.atc_findings',
-        'HandlerSystem.atc_results',
-        'HandlerSystem.atc_result',
+        'HandlerSearch.search_object',
+        'HandlerSearch.search_source',
+        'HandlerSearch.keyword_documentation',
+        'HandlerSearch.package_tree',
+        'HandlerSearch.transports',
       ],
     });
     const text = textOf(view, 'tools/search');
     assert.ok(text.includes('- action: `where_used`'), text);
-    assert.ok(text.includes("`HandlerSystem({ action: 'where_used',"), text);
+    assert.ok(text.includes("`HandlerSearch({ action: 'where_used',"), text);
   });
 
   it('with HandlerProfileRun CLASS denied: the report run stays, no class example', async () => {

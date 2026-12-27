@@ -333,7 +333,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
   it('FindTool finds tools by the words of a task where no tool has them, and only there', async () => {
     for (const [set, search] of [
       [fullToolSet, 'SearchSource'],
-      [compactSet, 'HandlerSystem'],
+      [compactSet, 'HandlerSearch'],
     ] as const) {
       const served = await connect(set);
       try {
@@ -379,7 +379,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
       }
     };
     assert.deepEqual(
-      await taskOf(['HandlerSystem.atc_results', 'FindTool']),
+      await taskOf(['HandlerSearch.transports', 'FindTool']),
       [],
     );
     const title = SHIPPED_USE_CASES.find(
@@ -388,11 +388,11 @@ describe('FindGuide, ReadGuide and FindTool', () => {
     assert.ok(title);
     assert.deepEqual(
       await taskOf([
-        'HandlerSystem.atc_results',
-        'HandlerSystem.where_used',
+        'HandlerSearch.transports',
+        'HandlerSearch.where_used',
         'FindTool',
       ]),
-      [{ name: 'HandlerSystem', task: { title, values: ['where_used'] } }],
+      [{ name: 'HandlerSearch', task: { title, values: ['where_used'] } }],
     );
   });
 
@@ -418,7 +418,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         field: 'part',
         value: 'node_structure',
       });
-      const where = await match('enable_only_types', 'HandlerSystem');
+      const where = await match('enable_only_types', 'HandlerSearch');
       assert.deepEqual(member(where, 'route'), {
         field: 'action',
         value: 'where_used',
@@ -434,7 +434,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
 
   it('FindTool excludes compact modes denied by the active view', async () => {
     const served = await connect(compactSet, {
-      denied: ['HandlerSystem.where_used', 'HandlerGetPartial.PROGRAM'],
+      denied: ['HandlerSearch.where_used', 'HandlerGetPartial.PROGRAM'],
     });
     try {
       for (const query of ['enable_only_types', 'FORM_BODY']) {

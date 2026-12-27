@@ -683,7 +683,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 
 <!-- batch-handlers:start -->
 
-110 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
+107 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
 
 ### Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)
 
@@ -726,15 +726,12 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerProfileRun` | every call | POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}; with profiler_id, ?profilerId={profiler_id} |
 | `HandlerProfileSchedule` | every call | POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id |
 | `HandlerProfileView` | every call | GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally) |
-| `HandlerRepository` | when action is one of inactive_objects, transaction, adt_types | one request: GET inactive objects, a transaction's properties, or the repository type list, as selected |
+| `HandlerSearch` | when action is one of inactive_objects, adt_types | one request: GET inactive objects or the repository type list, as selected |
+| `HandlerSearch` | when action is browse | browse: POST /sap/bc/adt/repository/informationsystem/virtualfolders/contents |
+| `HandlerSearch` | when action is search_object | search_object: GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=…&maxResults=…[&objectType=…] |
+| `HandlerSearch` | when action is where_used and objects is absent and enable_all_types is any value but true and enable_only_types is absent and disable_types is absent and in_object is absent and object_identifiers is absent and object_type is any value but FUGR/FF, function, functionmodule, function_module, func | where_used of one object without a type filter and without in_object: POST /sap/bc/adt/repository/informationsystem/usageReferences?uri=… with the default scope; with in_object its code lines are read with the identifiers that answer returns, and with object_identifiers a usage that came without a line is asked again alone, so neither is an entry |
 | `HandlerServiceBindingListTypes` | every call | GET /sap/bc/adt/businessservices/bindings/bindingtypes |
 | `HandlerServiceBindingValidate` | every call | POST /sap/bc/adt/cts/transportchecks |
-| `HandlerSystem` | when action is search_object | search_object: GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=…&maxResults=…[&objectType=…] |
-| `HandlerSystem` | when action is where_used and objects is absent and enable_all_types is any value but true and enable_only_types is absent and disable_types is absent and in_object is absent and object_identifiers is absent and object_type is any value but FUGR/FF, function, functionmodule, function_module, func | where_used of one object without a type filter and without in_object: POST /sap/bc/adt/repository/informationsystem/usageReferences?uri=… with the default scope; with in_object its code lines are read with the identifiers that answer returns, and with object_identifiers a usage that came without a line is asked again alone, so neither is an entry |
-| `HandlerSystem` | when action is atc_status | atc_status: GET /sap/bc/adt/atc/runs/{id} |
-| `HandlerSystem` | when action is atc_findings | atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false |
-| `HandlerSystem` | when action is atc_results | atc_results: GET /sap/bc/adt/atc/results?createdBy={user}[&centralResult=true][&ageMin=N][&ageMax=N] |
-| `HandlerSystem` | when action is atc_result | atc_result: GET /sap/bc/adt/atc/results/{displayId} |
 | `HandlerTransport` | when action is one of add_object, remove_object | PUT /sap/bc/adt/cts/transportrequests/{number} with the one object added or removed |
 | `HandlerTransport` | when action is move_objects | POST /sap/bc/adt/cts/transportrequests/{number}/moveobjects with all the objects given |
 | `HandlerTransport` | when action is sort_and_compress | POST /sap/bc/adt/cts/transportrequests/{number}/sortandcompress |

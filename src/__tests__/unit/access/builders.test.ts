@@ -59,8 +59,7 @@ function dispatchOf(tool: string): string {
     tool === 'HandlerBatch' ||
     tool === 'HandlerDebug' ||
     tool === 'HandlerSession' ||
-    tool === 'HandlerSystem' ||
-    tool === 'HandlerRepository' ||
+    tool === 'HandlerSearch' ||
     tool === 'HandlerAbapGit' ||
     tool === 'HandlerTransport' ||
     tool === 'HandlerFeed' ||
@@ -248,8 +247,8 @@ describe('the narrowed cases the plan names', () => {
     assert.deepEqual(enumOf(definition, 'action'), ['begin', 'answers']);
   });
 
-  it('HandlerSystem with where_used removed lists the other actions and no argument where_used alone takes', () => {
-    const system = narrowing('HandlerSystem');
+  it('HandlerSearch with where_used removed lists the other actions and no argument where_used alone takes', () => {
+    const system = narrowing('HandlerSearch');
     for (const variant of VARIANTS) {
       const left = system
         .values(variant)
@@ -260,14 +259,15 @@ describe('the narrowed cases the plan names', () => {
         listedJson(definition.inputSchema).properties ?? {},
       );
       for (const gone of [
-        'objects',
         'enable_all_types',
         'enable_only_types',
         'disable_types',
       ]) {
         assert.equal(properties.includes(gone), false, gone);
       }
-      // search_object takes these too: they stay, in its words alone.
+      // object_list takes these, and describe and object_list objects: they
+      // stay, in their words alone.
+      assert.ok(properties.includes('objects'));
       assert.ok(properties.includes('object_name'));
       assert.ok(properties.includes('object_type'));
       assert.equal(
@@ -279,18 +279,6 @@ describe('the narrowed cases the plan names', () => {
         false,
       );
     }
-  });
-
-  it('HandlerSystem with only atc_result left takes display_id and detail beside background', () => {
-    const definition = narrowing('HandlerSystem').definition(
-      'onprem',
-      ['atc_result'],
-      undefined,
-    );
-    assert.deepEqual(
-      Object.keys(listedJson(definition.inputSchema).properties ?? {}).sort(),
-      ['action', 'background', 'detail', 'display_id'],
-    );
   });
 
   it('HandlerActivate without CLAS/OC: the code arguments take the codes left, as written only', () => {

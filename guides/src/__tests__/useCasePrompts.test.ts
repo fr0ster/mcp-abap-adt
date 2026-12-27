@@ -451,7 +451,7 @@ describe('a use case’s prompt', () => {
       ['analysis-find-business-rule', 'SearchSource', 'GetInclude'],
       [
         'analysis-find-business-rule',
-        'HandlerSystem.search_source',
+        'HandlerSearch.search_source',
         'HandlerGet.INCLUDE',
       ],
       ['analysis-find-enhancements', 'GetEnhancements', 'GetClass'],
@@ -463,14 +463,14 @@ describe('a use case’s prompt', () => {
       ['analysis-find-reusable-api', 'SearchObject', 'GetClass'],
       [
         'analysis-find-reusable-api',
-        'HandlerSystem.search_object',
+        'HandlerSearch.search_object',
         'HandlerGet.INTERFACE',
       ],
       ['analysis-package-overview', 'GetPackageTree', 'GetProgram'],
       [
         'analysis-package-overview',
-        'HandlerSystem.package_tree',
-        'HandlerSystem.where_used',
+        'HandlerSearch.package_tree',
+        'HandlerSearch.where_used',
       ],
       // A batch alone reaches no goal.
       ['analysis-explain-development', 'GetClass', 'CreateReadEnvelope'],
@@ -495,7 +495,7 @@ describe('a use case’s prompt', () => {
       ['support-find-message-origin', 'GetWhereUsed', 'GetMessageClassMessage'],
       [
         'support-find-message-origin',
-        'HandlerSystem.where_used',
+        'HandlerSearch.where_used',
         'HandlerGet.MESSAGE_CLASS_MESSAGE',
       ],
     ] as const;
@@ -547,7 +547,7 @@ describe('a use case’s prompt', () => {
       [compactSet, 'HandlerFeed', 'view', 'support-analyze-dump'],
       [
         compactSet,
-        'HandlerSystem',
+        'HandlerSearch',
         'search_source',
         'support-find-message-origin',
       ],

@@ -3,7 +3,7 @@
 Generated from the built packages, not from source text: these are the tool
 definitions a client receives.
 
-- Tools: 33
+- Tools: 32
 - Read-only half: `@mcp-abap-adt/compact-readonly-entries`
 - Modifying half: `@mcp-abap-adt/compact-modify`
 - Debugger verbs: `@mcp-abap-adt/compact`, served under `--set ro` and `--set rw` alike
@@ -15,7 +15,7 @@ definitions a client receives.
 ## How it works
 
 One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with
-`object_type: "CLASS"` rather than a `CreateClass` tool. 33 schemas instead of
+`object_type: "CLASS"` rather than a `CreateClass` tool. 32 schemas instead of
 the object-oriented surface's hundreds, for a host that cannot select tools
 per request.
 
@@ -212,90 +212,67 @@ per request.
 - `local_class` — With a method read: the local or test class the method belongs to, as list names it; omit for the class's own methods.
 - `list` — Unit names with their include and first and last line: METHODS of a CLASS; EVENTS of a PROGRAM; FORMS of a PROGRAM.
 
-### HandlerSystem
+### HandlerSearch
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Searches ABAP source for text in the objects named, a program (PROG) with its includes (PROG), or in packages (DEVC) when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run and its status answer in the call, on the instance's connection. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.
+**Description:** [read-only] Searches ABAP source for text in the objects named, a program (PROG) with its includes (PROG), or in packages (DEVC) when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, reads the ABAP keyword documentation, reads the system's inactive objects, reads the ADT repository type codes, describes repository objects by their known names, finds the DDIC structures (TABL) nested in or appended to a structure, reads a type whose DDIC kind is unknown, lists every object inside a composite object, browses the repository by facets for a name pattern. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. atc_run and atc_status answer in the call, and true is refused there.
-- `action` (required) — The read or ATC run: search_source (ABAP source text in the objects named, a program with its includes, or in packages when its location is unknown), search_object (objects by name or mask), where_used (the objects that use an object), package_tree (a package tree), transports (transport requests), atc_run (start an ATC run), atc_status (the status of an ATC run), atc_findings (the findings of an ATC run), atc_results (the stored ATC results), atc_result (one stored ATC result), keyword_documentation (the ABAP keyword documentation).
-- `query` — search_source: primary substring to match (case-insensitive, ABAP CS). keyword_documentation: a word or phrase to search the documentation for; give query or topic, not both.
-- `topic` — keyword_documentation: a topic name, as a documentation link of an earlier answer carries it (its object); give query or topic, not both.
-- `topic_version` — keyword_documentation: the version that documentation link carries, sent as given; taken only with topic.
-- `language` — keyword_documentation: the documentation's language, as a link carries it or as asked; without it, the system's default answers.
-- `query2` — search_source: a second substring; when set, both query and query2 must appear on the same line.
-- `exclude` — search_source: substrings; a line containing any of them is dropped. Absent, no line is dropped.
-- `packages` — search_source: packages to scan (give this or source_objects), each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.
-- `include_subpackages` — search_source: recurse into subpackages (default true). package_tree: expand subpackages recursively (default true).
-- `object_filter` — search_source: glob applied to object names within each package (e.g. "Z*").
-- `object_types` — search_source: object types to scan, by main type; PROG scans programs with their includes (default all of them).
-- `search_object_types` — search_object: several types at once, each one object_type takes: one search per type, the objects found answered together; give this or object_type.
-- `source_objects` — search_source: the objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its modules and includes; a class with its local includes; any other with its source. Each hit names its include or part. Not with include_subpackages, object_filter or object_types.
-- `exclude_comments` — search_source: skip col-1 '*' and full-line '"' comment lines (default false).
-- `max_hits_per_object` — search_source: the most hits answered per object; absent, every hit.
-- `max_hits` — search_source: the most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. Absent, every object is read and every hit answered.
-- `answer` — search_source: what each hit is answered as: lines (the default at detail terse), snippets (the default at medium and full) or objects.
-- `version` — search_source: the version every source is read at (default active).
-- `object_name` — search_object: object name or mask (e.g. 'MARA*'). where_used: name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone, a message (MSAG/NN) as 'CLASS|NUMBER'; a use by a name held in a variable is not listed.
-- `object_type` — search_object: Optional: restrict the search to one type: a name of the system's object types list — a main type, an alias of one subtype or a group — or an ADT type code, which stands for the name that selects it, either case; or a name standing for a code, written in lower case, read as its code: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a search name or a code first, so VIEW is the dictionary views; it is a name only when it is neither (CLASS is class). A logical database's program (SAPDB<ldb>) is filed as LDBA, not PROG: search it with LDBA or untyped. where_used: Type of the ABAP object: an ADT type code of the where-used scope (either case), or a name standing for one. A function module and a message (MSAG/NN) are named as object_name says. PROG/PX is a program's or a function group's text elements; container says which. A name is written in lower case: view is a CDS view (DDLS/DF). A value in upper case is a code, a main type or a search name of the system's object types list first, so VIEW is the dictionary views (VIEW/DV); it is a name only when it is none of these (CLASS is class). A main type, the part of a code before its slash, stands for its code when exactly one code of the scope has it. In upper case, a search name of the system's object types list stands for the code its list item has.
-- `container` — where_used: with object_type PROG/PX, required: whose text elements they are, program or function_group; taken by PROG/PX alone.
-- `maxResults` — search_object: most results to read; absent, SAP gives at most 200.
-- `detail` — search_source, search_object, where_used, package_tree, transports, atc_findings, atc_results, atc_result, keyword_documentation: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `objects` — where_used: several objects, read together (give this or object_name and object_type); the type filters apply to every object.
-- `enable_all_types` — where_used: true selects every object type of the where-used scope (default false, the SAP default scope).
-- `enable_only_types` — where_used: the only ADT object types searched, codes of the object's where-used scope.
+- `action` (required) — The search or read: search_source (ABAP source text, query its substring, in the objects named, a program with its includes, or in packages when its location is unknown), search_object (objects by name, query the name or a mask such as 'MARA*'; absent max_results, SAP gives at most 200), where_used (the objects that use an object: object_type and object_name, a function module or a message with parent_name its function group or message class; a use by a name held in a variable is not listed), package_tree (a package with its subpackages and their objects), transports (a user's transport requests), keyword_documentation (the ABAP keyword documentation: query a word or phrase, or topic; give one of them), inactive_objects (the system's inactive objects), adt_types (the ADT repository type codes), describe (repository objects by their known names, each with its type when known), structures (the DDIC structures nested in or appended to a structure), type_info (a type name when its DDIC kind is unknown), object_list (every object inside a program, class, function group or other composite object other than a package: object_type and object_name, or objects), browse (the virtual folders that group repository objects by package, group, type and other facets, for a name pattern).
+- `object_type` — search_object, where_used, object_list: The object's type, in the system's vocabulary: a name of the system's object types list or an ADT type code, either case, or a name standing for a code, written in lower case: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a name or a code first, so VIEW is the dictionary views; it is a name only when it is neither. where_used takes an ADT type code of the where-used scope (either case), or a name standing for one; a main type, the part of a code before its slash, stands for its code when exactly one code of the scope has it. search_object: a logical database's program (SAPDB<ldb>) is filed as LDBA, not PROG: search it with LDBA or untyped.
+- `query2` — search_source: A second substring; when set, both query and query2 must appear on the same line.
+- `exclude` — search_source: Substrings; a line containing any of them is dropped. Absent, no line is dropped.
+- `packages` — search_source: Packages to scan (give this or source_objects), each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.
+- `source_objects` — search_source: The objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its modules and includes; a class with its local includes; any other with its source. Each hit names its include or part. Not with include_subpackages, object_filter or object_types.
+- `include_subpackages` — search_source, package_tree: Recurse into subpackages (default true; with package_tree flat, default false).
+- `object_filter` — search_source: Glob applied to object names within each package (e.g. "Z*").
+- `object_types` — search_source: Object types to scan, by main type; PROG scans programs with their includes (default all of them).
+- `search_object_types` — search_object: Several types at once, each one object_type takes: one search per type, the objects found answered together; give this or object_type.
+- `exclude_comments` — search_source: Skip col-1 '*' and full-line '"' comment lines (default false).
+- `max_hits_per_object` — search_source: The most hits answered per object; absent, every hit.
+- `max_hits` — search_source: The most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. Absent, every object is read and every hit answered.
+- `answer` — search_source: What each hit is answered as: lines (the default at detail terse), snippets (the default at medium and full) or objects.
+- `enable_all_types` — where_used: True selects every object type of the where-used scope (default false, the SAP default scope).
+- `enable_only_types` — where_used: The only ADT object types searched, codes of the object's where-used scope.
 - `disable_types` — where_used: ADT object types removed from the scope.
-- `in_object` — where_used: one object that uses it, as a where-used answer names it (type and name): the answer is then its usages only, each with its method or section and source line; once per using object whose code lines are wanted.
-- `object_identifiers` — where_used: the usages whose source lines are wanted, each by its object_identifier as an answer at detail full gives it: only the lines are read, no list, a few per call (4 was fastest, measured); taken alone, not with an object, objects, in_object or a type filter.
-- `package_name` — package_tree: package name (give this or package_names).
-- `package_names` — package_tree: several package names, read together (give this or package_name).
-- `max_depth` — package_tree: maximum depth of the walk; absent, every level.
-- `include_descriptions` — package_tree: each object's description in the answer (default false).
-- `debug` — package_tree: diagnostic metadata in the answer (counts, types, hierarchy; default false).
-- `user` — transports: the SAP user id whose requests are listed (default the session's user).
-- `modifiable_only` — transports: only modifiable (unreleased) requests (default true).
-- `atc_objects` — atc_run: The objects to check. One run may cover several; each needs a name and a type.
-- `check_variant` — atc_run: ATC check variant. Omitted, the system's own default variant is used.
-- `max_findings` — atc_run: Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.
-- `wait` — atc_run: Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.
-- `run_id` — atc_status: run id an ATC run that did not wait answered.
-- `worklist_id` — atc_findings: worklist identifier an ATC run answered.
-- `created_by` — atc_results: whose results: a user name, or * for every user.
-- `central_only` — atc_results: true lists central results only.
-- `age_min` — atc_results: youngest age to list, in days.
-- `age_max` — atc_results: oldest age to list, in days.
-- `display_id` — atc_result: display ID of a stored ATC result.
-
-### HandlerRepository
-
-**Half:** `@mcp-abap-adt/compact-readonly-entries`
-
-**Description:** [read-only] Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects and DDIC types. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `action` (required) — inactive_objects: List the system’s inactive repository objects. transaction: Read the properties of a transaction code (TCODE). Give transaction_name. adt_types: Discover ADT repository type codes. describe: Describe repository objects by their known names. Give objects, each with name and optional type. object_list: List every object inside a program, class or function group. Give parent_type and parent_name, or objects with those fields. structures: Find which DDIC structures are nested or appended. Give structure_name or structure_names. type_info: Look up a type when the DDIC kind is unknown. Give type_name.
-- `detail` — inactive_objects, transaction, adt_types, describe, object_list, structures: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `transaction_name` — transaction: Name of the ABAP transaction.
+- `in_object` — where_used: One object that uses it, as a where-used answer names it (type and name): the answer is then its usages only, each with its method or section and source line; once per using object whose code lines are wanted.
+- `object_identifiers` — where_used: The usages whose source lines are wanted, each by its object_identifier as an answer at detail full gives it: only the lines are read, no list, a few per call (4 was fastest, measured); taken alone, not with an object, objects, in_object or a type filter.
+- `package_name` — package_tree: Package name (give this or package_names).
+- `package_names` — package_tree: Several package names, read together (give this or package_name).
+- `max_depth` — package_tree: Maximum depth of the walk; absent, every level.
+- `include_descriptions` — package_tree: Each object's description in the answer (default false).
+- `debug` — package_tree: Diagnostic metadata in the answer (counts, types, hierarchy; default false). Not with flat.
+- `flat` — package_tree: True answers the objects of the packages one after another, each with its package, tech_name and uri, and the nodes SAP left unloaded (not_loaded), in place of the tree (default false).
+- `user` — transports: The SAP user id whose requests are listed (default the session's user).
+- `modifiable_only` — transports: Only modifiable (unreleased) requests (default true).
+- `topic` — keyword_documentation: A topic name, as a documentation link of an earlier answer carries it (its object); give query or topic, not both.
+- `topic_version` — keyword_documentation: The version that documentation link carries, sent as given; taken only with topic.
+- `language` — keyword_documentation: The documentation's language, as a link carries it or as asked; without it, the system's default answers.
 - `max_item_count` — adt_types: Most object types to read. Absent: SAP gives at most 100; the largest count it accepts is 2147483647.
-- `objects` — describe: entries with name, type. object_list: entries with parent_type, parent_name.
-- `parent_name` — object_list: Parent object name. Give with parent_type, or use objects.
-- `parent_type` — object_list: Parent object type.
 - `with_short_descriptions` — object_list: With detail medium or full: read each object's description from its metadata (default: true).
 - `structure_name` — structures: Structure name (or give structure_names).
 - `structure_names` — structures: Several structure names, read together (give this or structure_name).
-- `version` — structures: "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 - `include_extensions` — structures: Also find extension (append) structures via where-used. Default true. Set false to skip the (slower) where-used lookups and return includes only.
-- `type_name` — type_info: Name of the ABAP type.
+- `type_name` — type_info: required. Name of the ABAP type.
 - `include_structure_fallback` — type_info: When true (default), the name is also read as a DDIC structure; false leaves the structure read out.
-- `background` — Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. Applies only to describe, object_list, structures.
+- `object_search_pattern` — browse: Object name pattern: "*" matches any name, and a trailing "*" matches a prefix. Default: "*".
+- `preselection` — browse: Facet preselections: the facet-value pairs the folders are filtered by.
+- `facet_order` — browse: Order of the facets in the answer. Default: package, group, type.
+- `with_versions` — browse: Include version information (default false).
+- `ignore_short_descriptions` — browse: Leave out short descriptions (default false).
+- `query` — search_source, search_object: required. keyword_documentation: optional. What to search for.
+- `object_name` — where_used, object_list: The exact name of the object.
+- `parent_type` — where_used: The holder's type, where the object's type does not fix it.
+- `parent_name` — where_used: The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
+- `version` — search_source, structures: "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+- `max_results` — search_object: The most results to answer.
+- `detail` — search_source, search_object, where_used, package_tree, transports, keyword_documentation, inactive_objects, adt_types, describe, structures, object_list, browse: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `objects` — describe: required. where_used, object_list: optional. Several objects, read together (give this or object_type and object_name). where_used: the type filters apply to every object; parent_type and parent_name as for one object. describe and object_list: each item names one object by object_type and object_name; describe may leave its type out.
+- `background` — search_source, search_object, where_used, package_tree, transports, keyword_documentation, describe, structures, object_list, browse: Default false: the result comes in the call, however long it takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP, true needs the state_handle of a long session.
 
 ### HandlerVersionHistory
 

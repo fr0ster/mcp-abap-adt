@@ -568,11 +568,12 @@ describe('eligible', () => {
           'http',
           'compact',
         ),
-        'HandlerSystem where_used functionmodule': eligible(
-          'HandlerSystem',
+        'HandlerSearch where_used functionmodule': eligible(
+          'HandlerSearch',
           {
             action: 'where_used',
-            object_name: 'G|M',
+            parent_name: 'G',
+            object_name: 'M',
             object_type: 'functionmodule',
           },
           'http',
@@ -597,20 +598,20 @@ describe('eligible', () => {
         'objects function_module': no,
         'objects without a module': { ok: true },
         'object_adt_type FUGR/FF': no,
-        'HandlerSystem where_used functionmodule': no,
+        'HandlerSearch where_used functionmodule': no,
         'HandlerCheckRun FUNCTION_MODULE': no,
         'HandlerDeletionCheck FUNCTION_MODULE': no,
       },
     );
   });
 
-  it('HandlerSystem is eligible by its action: the reads whose requests do not chain', () => {
+  it('HandlerSearch is eligible by its action: the reads whose requests do not chain', () => {
     const no = { ok: false, reason: 'arguments' };
     const system = (args: Record<string, unknown>) =>
-      eligible('HandlerSystem', args, 'http', 'compact');
+      eligible('HandlerSearch', args, 'http', 'compact');
     assert.deepStrictEqual(
       {
-        search_object: system({ action: 'search_object', object_name: 'Z*' }),
+        search_object: system({ action: 'search_object', query: 'Z*' }),
         where_used: system({
           action: 'where_used',
           object_name: 'CLAS_A',
@@ -622,9 +623,6 @@ describe('eligible', () => {
           object_type: 'class',
           enable_all_types: false,
         }),
-        atc_findings: system({ action: 'atc_findings', worklist_id: 'W' }),
-        atc_results: system({ action: 'atc_results', created_by: '*' }),
-        atc_result: system({ action: 'atc_result', display_id: 'D' }),
         search_source: system({
           action: 'search_source',
           query: 'q',
@@ -670,9 +668,6 @@ describe('eligible', () => {
         search_object: { ok: true },
         where_used: { ok: true },
         'where_used enable_all_types false': { ok: true },
-        atc_findings: { ok: true },
-        atc_results: { ok: true },
-        atc_result: { ok: true },
         search_source: no,
         package_tree: no,
         transports: no,
@@ -700,14 +695,19 @@ describe('eligible', () => {
   ]) {
     it(
       format(
-        'HandlerSystem where_used of a function module (%s) is not recorded: its group is read first (#2)',
+        'HandlerSearch where_used of a function module (%s) is not recorded: its group is read first (#2)',
         object_type,
       ),
       () => {
         assert.deepStrictEqual(
           eligible(
-            'HandlerSystem',
-            { action: 'where_used', object_name: 'G|M', object_type },
+            'HandlerSearch',
+            {
+              action: 'where_used',
+              parent_name: 'G',
+              object_name: 'M',
+              object_type,
+            },
             'http',
             'compact',
           ),

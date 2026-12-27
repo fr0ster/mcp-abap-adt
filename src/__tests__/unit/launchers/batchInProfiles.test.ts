@@ -419,7 +419,7 @@ for (const transport of ['stdio', 'http'] as const) {
             } else {
               assert.ok(
                 JSON.stringify(
-                  listed.get('HandlerRepository')?.inputSchema,
+                  listed.get('HandlerSearch')?.inputSchema,
                 ).includes('"describe"'),
               );
             }
@@ -466,7 +466,7 @@ for (const transport of ['stdio', 'http'] as const) {
                 ...BATCH[family],
                 ...DEBUG_BATCH[family],
                 'DescribeByList',
-                'HandlerRepository',
+                'HandlerSearch',
               ].includes(name),
             ),
             [],
@@ -560,7 +560,7 @@ describe('a goal is offered where a call of its own reaches it', () => {
     ],
     [
       'compact',
-      ['HandlerSystem.keyword_documentation', 'HandlerRepository.describe'],
+      ['HandlerSearch.keyword_documentation', 'HandlerSearch.describe'],
       ['HandlerGet.PACKAGE', 'HandlerCreate.PACKAGE'],
     ],
   ] as const) {

@@ -2169,7 +2169,7 @@ describe('the examples of OWN_PROFILES_PROMPTS_GUIDES.md', () => {
       try {
         const shown = await toolNames(server);
         assert.ok(
-          shown.includes(family === 'core' ? 'GetWhereUsed' : 'HandlerSystem'),
+          shown.includes(family === 'core' ? 'GetWhereUsed' : 'HandlerSearch'),
         );
         assert.equal(shown.includes('WriteResource'), false);
         assert.equal(

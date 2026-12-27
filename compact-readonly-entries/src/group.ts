@@ -69,9 +69,9 @@ import {
   handleHandlerProfileView,
 } from './handlers/handleHandlerProfileView';
 import {
-  TOOL_DEFINITION as HandlerRepository_Tool,
-  handleHandlerRepository,
-} from './handlers/handleHandlerRepository';
+  TOOL_DEFINITION as HandlerSearch_Tool,
+  handleHandlerSearch,
+} from './handlers/handleHandlerSearch';
 import {
   TOOL_DEFINITION as HandlerServiceBindingListTypes_Tool,
   handleHandlerServiceBindingListTypes,
@@ -80,10 +80,6 @@ import {
   TOOL_DEFINITION as HandlerServiceBindingValidate_Tool,
   handleHandlerServiceBindingValidate,
 } from './handlers/handleHandlerServiceBindingValidate';
-import {
-  TOOL_DEFINITION as HandlerSystem_Tool,
-  handleHandlerSystem,
-} from './handlers/handleHandlerSystem';
 import {
   TOOL_DEFINITION as HandlerUnitTestResult_Tool,
   handleHandlerUnitTestResult,
@@ -109,8 +105,7 @@ export function compactReadOnlyEntries(): HandlerEntry[] {
   return [
     defineTool(HandlerGet_Tool, handleHandlerGet),
     defineTool(HandlerGetPartial_Tool, handleHandlerGetPartial),
-    defineTool(HandlerSystem_Tool, handleHandlerSystem),
-    defineTool(HandlerRepository_Tool, handleHandlerRepository),
+    defineTool(HandlerSearch_Tool, handleHandlerSearch),
     defineTool(HandlerVersionHistory_Tool, handleHandlerVersionHistory),
     defineTool(HandlerValidate_Tool, handleHandlerValidate),
     defineTool(HandlerCheckRun_Tool, handleHandlerCheckRun),

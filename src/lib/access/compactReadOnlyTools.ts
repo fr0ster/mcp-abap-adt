@@ -10,8 +10,7 @@ import { ACTION_FACTS } from '../compact/actionFacts';
 export const COMPACT_READ_ONLY_TOOL_NAMES: readonly string[] = [
   'HandlerGet',
   'HandlerGetPartial',
-  'HandlerSystem',
-  'HandlerRepository',
+  'HandlerSearch',
   'HandlerVersionHistory',
   'HandlerValidate',
   'HandlerCheckRun',

@@ -497,7 +497,7 @@ describe('the provider view', () => {
     assert.equal(offersValue(cut, 'CLASS'), false);
     assert.equal(offersValue(cut, 'PROGRAM'), true);
     // An action field, and a one-value enum written as `const`.
-    const system = full.modelTools.get('HandlerSystem');
+    const system = full.modelTools.get('HandlerSearch');
     assert.ok(system !== undefined);
     assert.equal(offersValue(system, 'where_used'), true);
     assert.equal(

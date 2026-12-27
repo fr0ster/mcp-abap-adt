@@ -1328,7 +1328,7 @@ class WhereUsedServer extends WorkaroundServer {
   }
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
-    const tool = this.setName === 'core' ? 'GetWhereUsed' : 'HandlerSystem';
+    const tool = this.setName === 'core' ? 'GetWhereUsed' : 'HandlerSearch';
     if (name !== tool) return super.answer(name, args);
     this.whereUsed.push(args);
     return ok({ queries: [this.query] });
@@ -8991,7 +8991,7 @@ function adtRead(
       GetInclude: 'include',
     }[name];
   }
-  if (name === 'HandlerSystem') {
+  if (name === 'HandlerSearch') {
     return { search_object: 'search', where_used: 'where-used' }[
       field(args, 'action') ?? ''
     ];
@@ -9029,6 +9029,10 @@ function askedName(kind: string, args: JsonValue): string {
     function: 'function_module_name',
     include: 'include_name',
   }[kind];
+  // HandlerSearch's search_object names its mask `query`.
+  if (kind === 'search') {
+    return field(args, 'query') ?? field(args, key ?? '') ?? '';
+  }
   return field(args, key ?? '') ?? '';
 }
 

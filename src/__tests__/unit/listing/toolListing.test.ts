@@ -69,11 +69,8 @@ const ROOT = repositoryRoot(__dirname);
 const COMPACT_SOURCES: Readonly<
   Record<string, { readonly tool: string } | { readonly none: string }>
 > = {
-  'compact-readonly-entries/src/handlers/handleHandlerSystem.ts': {
-    tool: 'HandlerSystem',
-  },
-  'compact-readonly-entries/src/handlers/handleHandlerRepository.ts': {
-    tool: 'HandlerRepository',
+  'compact-readonly-entries/src/handlers/handleHandlerSearch.ts': {
+    tool: 'HandlerSearch',
   },
   'compact-readonly-entries/src/handlers/handleHandlerVersionHistory.ts': {
     tool: 'HandlerVersionHistory',
@@ -110,7 +107,7 @@ const COMPACT_SOURCES: Readonly<
     none: 'a confirmation read before a write: its answer is not the tool answer',
   },
   'src/lib/compact/repositoryReads.ts': {
-    none: 'the definitions of HandlerRepository and HandlerVersionHistory: their handlers route',
+    none: 'the definitions of HandlerVersionHistory: its handler routes',
   },
   'src/lib/compact/compactSchemas.ts': {
     none: 'the compact schemas: they name the tools in their words alone',
@@ -152,23 +149,14 @@ const on = (argument: string, value: string): ArgumentSelector => ({
 
 /** The compact tools whose routes reach a listing, and each route. */
 const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
-  HandlerSystem: [
+  HandlerSearch: [
     ['search_source', 'SearchSource'],
     ['search_object', 'SearchObject'],
     ['where_used', 'GetWhereUsed'],
     ['package_tree', 'GetPackageTree'],
     ['transports', 'ListTransports'],
-    ['atc_findings', 'GetATCFindings'],
-    ['atc_results', 'ListATCResults'],
-    ['atc_result', 'GetATCResult'],
     ['keyword_documentation', 'GetAbapKeywordDocumentation'],
-  ].map(([action = '', target = '']) => ({
-    target,
-    prefix: [on('action', action)],
-  })),
-  HandlerRepository: [
     ['inactive_objects', 'GetInactiveObjects'],
-    ['transaction', 'GetTransaction'],
     ['adt_types', 'GetAdtTypes'],
     ['describe', 'DescribeByList'],
     ['object_list', 'GetObjectsList'],
@@ -703,7 +691,7 @@ describe('a rows list written at a depth is a tree', () => {
 
 describe('the listing cannot be changed at run time', () => {
   it('a listing, its modes, selectors and lists are frozen', () => {
-    for (const name of ['GetMainPrograms', 'HandlerSystem', 'GetPackageTree']) {
+    for (const name of ['GetMainPrograms', 'HandlerSearch', 'GetPackageTree']) {
       const listing = listingOf(name);
       assert.ok(listing !== undefined);
       const [mode] = listing.modes;
@@ -731,20 +719,20 @@ describe('the listing cannot be changed at run time', () => {
   it('a mutation attempt leaves what listedTool and a compact tool answer', () => {
     const definition = ENTRIES.get('SearchObject')?.toolDefinition;
     assert.ok(definition !== undefined);
-    const before = JSON.stringify(listingOf('HandlerSystem'));
+    const before = JSON.stringify(listingOf('HandlerSearch'));
     const listed = listedTool(definition, 'onprem');
     assert.ok(listed.listed && listed.listing !== undefined);
     const [mode] = listed.listing.modes;
     assert.ok(mode !== undefined);
     assert.equal(Reflect.set(mode.listing.heads, 0, { label: 'x' }), false);
     assert.equal(Reflect.deleteProperty(mode.listing, 'lists'), false);
-    assert.equal(JSON.stringify(listingOf('HandlerSystem')), before);
+    assert.equal(JSON.stringify(listingOf('HandlerSearch')), before);
     assert.deepEqual(listedTool(definition, 'onprem'), listed);
   });
 });
 
 describe('listedTool carries listing', () => {
-  for (const name of ['GetMainPrograms', 'HandlerSystem', 'GetObjectsList']) {
+  for (const name of ['GetMainPrograms', 'HandlerSearch', 'GetObjectsList']) {
     it(`${name}, on no variant and on each`, () => {
       const entry = ENTRIES.get(name);
       assert.ok(entry !== undefined);

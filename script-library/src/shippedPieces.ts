@@ -3379,7 +3379,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'HandlerGet FUNCTION_GROUP' },
           { name: 'calls', text: 'HandlerGet ENHANCEMENT_IMPLEMENTATION' },
           { name: 'calls', text: 'HandlerGetPartial' },
-          { name: 'calls', text: 'HandlerSystem search_object' },
+          { name: 'calls', text: 'HandlerSearch package_tree' },
+          { name: 'calls', text: 'HandlerSearch search_object' },
           { name: 'calls', text: 'HandlerVersionHistory list' },
           { name: 'calls', text: 'ReadResource' },
           { name: 'calls', text: 'WriteResource' },
@@ -3403,7 +3404,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { tool: 'HandlerGet', value: 'FUNCTION_GROUP' },
         { tool: 'HandlerGet', value: 'ENHANCEMENT_IMPLEMENTATION' },
         { tool: 'HandlerGetPartial' },
-        { tool: 'HandlerSystem', value: 'search_object' },
+        { tool: 'HandlerSearch', value: 'package_tree' },
+        { tool: 'HandlerSearch', value: 'search_object' },
         { tool: 'HandlerVersionHistory', value: 'list' },
         { tool: 'ReadResource' },
         { tool: 'WriteResource' },
@@ -3426,7 +3428,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/corpus.js',
       signature:
         'corpus(package?, objects?: {…}[], transport?, root?: {…}, development?, packages?: string[], transports?: string[], namespace?, depth?: integer, subpackages?: boolean, name?; give package, or objects, or transport, or root, or development) → { index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, unread: integer, stored_in: string, resources, next } — Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.',
-      bytes: 160053,
+      bytes: 160078,
       block:
         '## corpus\n\nReads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.\n\nAnswers: what code does this package, this set of objects, this development (a transport\nrequest), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from\nSAP once and kept in resources.\n\n- Args: package?: string (with package), objects?: { type: string, name: string }[] (with objects), transport?: string (with transport), root?: { type: string, name: string } (with root), development?: string (with development), packages?: string[] (with root and a scope), transports?: string[] (with root and a scope), namespace?: string (with root and a scope), depth?: integer (with root), subpackages?: boolean (with package), name?: string; give package, or objects, or transport, or root, or development\n- Stores: `corpus-index`',
       run: {
@@ -3761,7 +3763,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'HandlerGet INCLUDE' },
           { name: 'calls', text: 'HandlerGet TRANSPORT' },
           { name: 'calls', text: 'HandlerGet ENHANCEMENT_IMPLEMENTATION' },
-          { name: 'calls', text: 'HandlerSystem search_object' },
+          { name: 'calls', text: 'HandlerSearch package_tree' },
+          { name: 'calls', text: 'HandlerSearch search_object' },
           { name: 'calls', text: 'HandlerVersionHistory list' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'calls', text: '[HandlerBatch]' },
@@ -3776,7 +3779,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { tool: 'HandlerGet', value: 'INCLUDE' },
         { tool: 'HandlerGet', value: 'TRANSPORT' },
         { tool: 'HandlerGet', value: 'ENHANCEMENT_IMPLEMENTATION' },
-        { tool: 'HandlerSystem', value: 'search_object' },
+        { tool: 'HandlerSearch', value: 'package_tree' },
+        { tool: 'HandlerSearch', value: 'search_object' },
         { tool: 'HandlerVersionHistory', value: 'list' },
         { tool: 'WriteResource' },
       ],
@@ -3798,7 +3802,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/development.js',
       signature:
         'development(root?: {…}, packages?: string[], transports?: string[], namespace?, name?; give root, or packages) → { development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, stored_in: string, resources, next } — Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.',
-      bytes: 51313,
+      bytes: 51341,
       block:
         '## development\n\nComputes a development from a root or packages: its packages, namespace, transports and members, modifications included.\n\nAnswers: what one development is — its packages, namespace and transport requests, and its\nmembers — written to one resource, `<name> / development`. Use it first when the analysis is of a\ndevelopment: `corpus` and `impact` take its URI as `development`.\n\n- Args: root?: { type: string, name: string } (with root), packages?: string[] (with packages (or beside root)), transports?: string[], namespace?: string, name?: string; give root, or packages\n- Stores: `development`',
       run: {
@@ -4765,9 +4769,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             text: 'Finds every user of an object, each use with its place in the code, and inside a development who uses the users.',
           },
           { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'HandlerSystem where_used' },
+          { name: 'calls', text: 'HandlerSearch where_used' },
           { name: 'calls', text: '[HandlerBatch]' },
-          { name: 'calls', text: 'HandlerSystem search_object' },
+          { name: 'calls', text: 'HandlerSearch search_object' },
           { name: 'calls', text: 'HandlerVersionHistory list' },
           { name: 'calls', text: 'HandlerGet PACKAGE' },
           { name: 'calls', text: '[HandlerGet]' },
@@ -4779,8 +4783,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       },
       calls: [
         { tool: 'ReadResource' },
-        { tool: 'HandlerSystem', value: 'where_used' },
-        { tool: 'HandlerSystem', value: 'search_object' },
+        { tool: 'HandlerSearch', value: 'where_used' },
+        { tool: 'HandlerSearch', value: 'search_object' },
         { tool: 'HandlerVersionHistory', value: 'list' },
         { tool: 'HandlerGet', value: 'PACKAGE' },
         { tool: 'HandlerGet', value: 'TRANSPORT' },
@@ -4804,7 +4808,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/impact.js',
       signature:
         "impact(index?, targets?: {…}[], development?, packages?: string[], transports?: string[], namespace?, depth?: integer; give index, or targets) → { evidence: string, cautions, uses_uri: string, overview_uri: string, gaps_uri: string, graph_uri: string, graph_parts, not_stored, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, stored_in: string, resources, next } — Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph, the impact of a change); stores the result in session resources, returns their URIs. The users of one object with the line of each use are also the where-used list's alone: at detail full, then the users' object identifiers, two calls and no run; the script is for many objects, a corpus, a development's closure, or uses whose statements are wanted whole.",
-      bytes: 103226,
+      bytes: 103687,
       block:
         '## impact\n\nFinds every user of an object, each use with its place in the code, and inside a development who uses the users.\n\nAnswers: who uses an object, each use with its line number and its line of code — and, for a\ndevelopment, what uses its objects, what uses those, and so on: the reverse dependency graph. Use it\nto list every user of a class, a function module, an include, a table, …, and before a change, to\nsee what it may touch. The script collects all of it itself — SAP\'s where-used list, the sources of\nthe users, the lines — and builds the finished table, the last read of SAP for it. The judgement of\nthe impact stays with the reader.\n\n- Args: index?: string (with index), targets?: { type: string, name: string, container?: "program"|"function_group" }[] (with targets), development?: string, packages?: string[] (with a scope), transports?: string[] (with a scope), namespace?: string (with a scope), depth?: integer; give index, or targets',
       run: {
@@ -8967,7 +8971,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerProfileRun]' },
           { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'HandlerSystem where_used' },
+          { name: 'calls', text: 'HandlerSearch where_used' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'rfc', text: '[RPY_PROGRAM_READ]' },
           { name: 'route', text: 'rfc: rfc RPY_PROGRAM_READ' },
@@ -8979,7 +8983,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         ],
       },
       calls: [
-        { tool: 'HandlerSystem', value: 'where_used' },
+        { tool: 'HandlerSearch', value: 'where_used' },
         { tool: 'WriteResource' },
       ],
       callsWhenServed: [
@@ -9412,16 +9416,16 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'HandlerGet ENHANCEMENT_IMPLEMENTATION' },
-          { name: 'calls', text: 'HandlerSystem search_object' },
+          { name: 'calls', text: 'HandlerSearch search_object' },
           { name: 'calls', text: 'HandlerGet ENHANCEMENT_SPOT' },
-          { name: 'calls', text: 'HandlerSystem where_used' },
+          { name: 'calls', text: 'HandlerSearch where_used' },
           { name: 'calls', text: 'HandlerGet FUNCTION_MODULE' },
           { name: 'calls', text: 'HandlerGet INCLUDE' },
           { name: 'calls', text: 'ReadResource' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'route', text: 'helper-class: temporary-class' },
-          { name: 'route', text: 'adt: tool HandlerGet, tool HandlerSystem' },
+          { name: 'route', text: 'adt: tool HandlerGet, tool HandlerSearch' },
           { name: 'kind', text: 'onprem' },
           {
             name: 'tables',
@@ -9433,9 +9437,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       },
       calls: [
         { tool: 'HandlerGet', value: 'ENHANCEMENT_IMPLEMENTATION' },
-        { tool: 'HandlerSystem', value: 'search_object' },
+        { tool: 'HandlerSearch', value: 'search_object' },
         { tool: 'HandlerGet', value: 'ENHANCEMENT_SPOT' },
-        { tool: 'HandlerSystem', value: 'where_used' },
+        { tool: 'HandlerSearch', value: 'where_used' },
         { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
         { tool: 'HandlerGet', value: 'INCLUDE' },
         { tool: 'ReadResource' },
@@ -9484,7 +9488,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'adt',
           needs: [
             { kind: 'tool', tool: 'HandlerGet' },
-            { kind: 'tool', tool: 'HandlerSystem' },
+            { kind: 'tool', tool: 'HandlerSearch' },
           ],
         },
       ],
@@ -9497,7 +9501,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-enhancements.js',
       signature:
         'read-enhancements(badis?: (string|object)[], classic?: (string|object)[], functions?: string[], facts?; give badis, or classic, or functions, or facts) → { stored_in: string, resources, next, counts, stored: integer, refused, route: "sql"|"helper-class"|"adt", absent, gaps, incomplete, class_name: string, deleted: boolean, delete_failed: string } — Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
-      bytes: 51252,
+      bytes: 51246,
       block:
         '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
       run: {

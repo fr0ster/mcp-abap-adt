@@ -20,7 +20,7 @@ compact tool set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. Wha
 - **Compact repository reads and version history**: browse repository trees and DDIC types, or list, read and compare historical versions, including enhancement versions. See [Compact repository reads](docs/user-guide/COMPACT_REPOSITORY_READS.md).
 - **Structure and outline**: an object's components with the source lines each occupies, package trees and contents, includes and main programs (onprem and cloud) — `GetObjectOutline`, `GetObjectStructure`, `GetPackageTree`.
 - **Source code in parts** (**new in 25.0.0**): an object's size without its text (`part: "size"`), its outline by element kind or element with each piece's interface (`GetObjectOutline` `view`), and one element at a time (`GetSourcePart`). Compact reads them with `HandlerGetPartial` (**new in 26.0.0**): the structure, browsed, and selected code — [Source Parts](docs/user-guide/SOURCE_PARTS.md).
-- **ABAP keyword documentation** (**new in 25.0.0**): the connected system's own documentation, a page for a word or a topic a link names — `GetAbapKeywordDocumentation`, compact `HandlerSystem` `keyword_documentation`.
+- **ABAP keyword documentation** (**new in 25.0.0**): the connected system's own documentation, a page for a word or a topic a link names — `GetAbapKeywordDocumentation`, compact `HandlerSearch` `keyword_documentation`.
 - **Versions and diffs**: list an object's versions, read an old version, compare two — [Common tools](docs/user-guide/AVAILABLE_TOOLS.md#high-level-common).
 - **Enhancement analysis**: Compact reads active bindings, named implementation source and BAdI spot metadata. See [Enhancements in Compact](docs/user-guide/HANDLERS_MANAGEMENT.md#enhancements-in-compact).
 - **Draft detection**: see whether an object holds an unactivated change, and whose — `GetObjectDraft` (compact `HandlerGet` `part: 'draft'`), [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md#getobjectdraft-and-handlerget-part-draft).
@@ -610,7 +610,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 **Analysis and search**:
 - **🔎 Where-used and search**: `GetWhereUsed`, `SearchObject`, `SearchSource` (locate text in ABAP source inside packages), `GetObjectsByType`, `GetObjectsList`
 - **🧭 Structure and metadata**: `GetObjectOutline` (components with their source lines; its `kinds` and `parts` views new in 25.0.0), `GetSourcePart` (one element's source, new in 25.0.0), `UpdateSourcePart` (a part changed by a unified diff, new in 26.1.0), `GetObjectStructure`, `GetObjectInfo`, `DescribeByList`, `GetObjectNodeFromCache`, `GetTypeInfo`, `GetAdtTypes`, `GetTransaction`
-- **📖 ABAP keyword documentation**: `GetAbapKeywordDocumentation` (the system's own documentation: a page for a word or phrase, or a topic a link names), compact `HandlerSystem` `keyword_documentation`
+- **📖 ABAP keyword documentation**: `GetAbapKeywordDocumentation` (the system's own documentation: a page for a word or phrase, or a topic a link names), compact `HandlerSearch` `keyword_documentation`
 
 **Test and quality**:
 - **✅ ATC**: `RunATC`, `GetATCRunStatus`, `GetATCFindings` — one run over several objects, findings read back by worklist; `ListATCResults`, `GetATCResult` — the stored ATC results, central and users' runs

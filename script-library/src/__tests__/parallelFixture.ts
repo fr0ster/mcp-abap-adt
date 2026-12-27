@@ -87,12 +87,12 @@ export const developmentRead = (call: Call): boolean =>
   call.name === 'HandlerVersionHistory' ||
   call.name === 'DescribeByList' ||
   call.name === 'SearchObject' ||
-  (call.name === 'HandlerSystem' && arg(call, 'action') === 'search_object');
+  (call.name === 'HandlerSearch' && arg(call, 'action') === 'search_object');
 
 /** Whether `call` is a where-used call for a whole hop. */
 export const hopWhereUsed = (call: Call): boolean =>
   (call.name === 'GetWhereUsed' ||
-    (call.name === 'HandlerSystem' && arg(call, 'action') === 'where_used')) &&
+    (call.name === 'HandlerSearch' && arg(call, 'action') === 'where_used')) &&
   arg(call, 'objects') !== undefined;
 
 /** Whether `call` is the hop's where-used for the targets `names`. */

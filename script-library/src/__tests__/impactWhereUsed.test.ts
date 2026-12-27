@@ -263,7 +263,7 @@ class WhereUsedServer extends FixtureServer {
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
     const search =
       name === 'DescribeByList' ||
-      (name === 'HandlerSystem' &&
+      (name === 'HandlerSearch' &&
         arg({ name, args }, 'action') === 'search_object');
     if (!played({ name, args }) && !(search && this.sap.found !== undefined)) {
       return super.answer(name, args);
@@ -337,7 +337,7 @@ const sourceRead = (call: Call): boolean =>
 /** Whether the served entries answer `call`: a where-used call of either set. */
 const played = (call: Call): boolean =>
   call.name === 'GetWhereUsed' ||
-  (call.name === 'HandlerSystem' && arg(call, 'action') === 'where_used');
+  (call.name === 'HandlerSearch' && arg(call, 'action') === 'where_used');
 
 /** The graph of `targets` (their direct users) on `server`, and the answer. */
 async function graphOf(

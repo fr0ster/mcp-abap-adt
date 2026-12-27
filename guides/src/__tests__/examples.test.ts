@@ -128,12 +128,12 @@ function exampleOf(text: string, tool: string): string | undefined {
 describe('a compact guide’s example', () => {
   it('is the first route the schema still offers, with that route’s arguments', async () => {
     const view = await viewOf(compactSet, {
-      denied: ['HandlerSystem.search_object'],
+      denied: ['HandlerSearch.search_object'],
     });
-    const line = exampleOf(textOf(view, 'tools/search'), 'HandlerSystem');
+    const line = exampleOf(textOf(view, 'tools/search'), 'HandlerSearch');
     assert.equal(
       line,
-      "- Example: `HandlerSystem({ action: 'search_source', query: 'demo', packages: ['ZDEMO'] })`",
+      "- Example: `HandlerSearch({ action: 'search_source', query: 'demo', packages: ['ZDEMO'] })`",
     );
   });
 

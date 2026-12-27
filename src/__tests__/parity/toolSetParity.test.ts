@@ -195,7 +195,7 @@ const readCall = (
         },
       }
     : {
-        name: 'HandlerSystem',
+        name: 'HandlerSearch',
         arguments: {
           action: 'where_used',
           object_type: 'class',
@@ -948,8 +948,9 @@ for (const transportName of [
         // (the script runs and the background runs) and the five resource tools
         // (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
         // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
-        // and HandlerDumpView (26.6.0): one fewer.
-        assert.equal(compact.tools.length, 27 + 1 + 1 + 1 + 6 + 4 + 1);
+        // and HandlerDumpView (26.6.0): one fewer. HandlerSearch in place of
+        // HandlerSystem and HandlerRepository (compact regroup): one fewer.
+        assert.equal(compact.tools.length, 27 + 1 + 1 + 1 + 6 + 4);
         {
           const actual = compact.tools;
           for (const expected of [
@@ -969,8 +970,9 @@ for (const transportName of [
         // reads) and the five resource
         // tools (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
         // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
-        // and HandlerDumpView (26.6.0): one fewer.
-        assert.equal(compactRo.tools.length, 17 + 3 + 1 + 1 + 1 + 6 + 4 + 1);
+        // and HandlerDumpView (26.6.0): one fewer. HandlerSearch in place of
+        // HandlerSystem and HandlerRepository (compact regroup): one fewer.
+        assert.equal(compactRo.tools.length, 17 + 3 + 1 + 1 + 1 + 6 + 4);
         assert.ok(compactRo.tools.includes('HandlerScript'));
         assert.ok(compactRo.tools.includes('HandlerGet'));
         assert.ok(compactRo.tools.includes('HandlerGetPartial'));

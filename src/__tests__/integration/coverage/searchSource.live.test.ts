@@ -1,5 +1,5 @@
 /**
- * `SearchSource`, live (plan D23b, Step 7), and `HandlerSystem`'s
+ * `SearchSource`, live (plan D23b, Step 7), and `HandlerSearch`'s
  * `search_source` (D25), which calls its entry: what the search answers on the
  * systems, read-only. No package is counted (DO26): what the cases claim is
  * that a search answers no object that holds nothing of what was searched.
@@ -30,7 +30,7 @@
  *   what a SAP `404` on a source read is through adt-clients (`origin`, the
  *   response's status, `adtType`), and the function modules named `VIEW*`
  *   (D23a Step 2): what the quick search lists and what reading one answers.
- * - **`HandlerSystem` `search_source`, on both systems, through the server's
+ * - **`HandlerSearch` `search_source`, on both systems, through the server's
  *   dispatch (`throughServer`):** the shared module searched by its own name
  *   in the shared package answers its hit, with `background: false` in the
  *   call and with `background: true` as a run read once with
@@ -692,10 +692,10 @@ liveSuite(['onprem', 'cloud'], 'SearchSource finds a known hit', () => {
   });
 });
 
-liveSuite(['onprem', 'cloud'], 'HandlerSystem search_source', () => {
+liveSuite(['onprem', 'cloud'], 'HandlerSearch search_source', () => {
   /** The shared module's hits in the shared package: hits only, the module's among them, each real. */
   async function expectModuleHits(answer: LiveAnswer): Promise<void> {
-    const payload = payloadOf('HandlerSystem search_source', answer);
+    const payload = payloadOf('HandlerSearch search_source', answer);
     expectHitsOnly(payload);
     const results = listOf(payload, 'results');
     expectHitsWithin(results, [sharedPackage()]);
@@ -707,7 +707,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem search_source', () => {
     throughServer();
 
     it('background false answers the hits in the call', async () => {
-      const answer = await liveCall('HandlerSystem', {
+      const answer = await liveCall('HandlerSearch', {
         action: 'search_source',
         detail: 'full',
         packages: [sharedPackage()],
@@ -720,7 +720,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem search_source', () => {
     });
 
     it('with background true it starts a run, whose answer HandlerScript run_get reads once', async () => {
-      const started = await liveCall('HandlerSystem', {
+      const started = await liveCall('HandlerSearch', {
         action: 'search_source',
         detail: 'full',
         packages: [sharedPackage()],

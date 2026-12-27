@@ -117,7 +117,8 @@ interface Names {
  * (owner, 2026-12-19), and the dumps list and view of one, HandlerFeed
  * (2026-12-22), and the script runs and background runs of one,
  * HandlerScript (2026-12-26), and the debugger of one, HandlerDebug
- * (2026-12-25). The record keeps the old code's names; the
+ * (2026-12-25), and the searches and repository reads of one,
+ * HandlerSearch (2026-12-25). The record keeps the old code's names; the
  * comparison reads each as the tool that does its work now.
  */
 const RENAMED: ReadonlyMap<string, string> = new Map([
@@ -141,6 +142,8 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerDebugBatch', 'HandlerDebug'],
   ['HandlerLeftoverSessionList', 'HandlerSession'],
   ['HandlerLeftoverSessionLogoff', 'HandlerSession'],
+  ['HandlerSystem', 'HandlerSearch'],
+  ['HandlerRepository', 'HandlerSearch'],
 ]);
 
 /**
@@ -184,10 +187,11 @@ const scriptNameNow = (text: string): string =>
 
 /**
  * The compact tools added on purpose since the record: the repository reads
- * and the version history, which read only, so both sets serve them. The
- * comparison expects them wherever the record lists compact's reads.
+ * (HandlerSearch's now, the name the record's HandlerSystem maps to) and the
+ * version history, which read only, so both sets serve them. The comparison
+ * expects them wherever the record lists compact's reads.
  */
-const ADDED_READS = ['HandlerRepository', 'HandlerVersionHistory'];
+const ADDED_READS = ['HandlerSearch', 'HandlerVersionHistory'];
 
 /**
  * The core reads added on purpose since the record: `GetLongText`, the
@@ -1539,7 +1543,7 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       ],
       [
         compactToolSets,
-        'HandlerSystem.search_object',
+        'HandlerSearch.search_object',
         'analysis-find-reusable-api',
         'support-find-message-origin',
       ],

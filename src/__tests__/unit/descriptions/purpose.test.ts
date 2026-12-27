@@ -432,10 +432,9 @@ const NO_ACTION: readonly string[] = [
   'HandlerFeed',
   'DebugBatchAnswers',
   'HandlerProfileView',
-  'HandlerRepository',
   'HandlerScript',
+  'HandlerSearch',
   'HandlerSession',
-  'HandlerSystem',
   'HandlerTransport',
   'HandlerUnitTestResult',
   'HandlerUnitTestStatus',
@@ -457,7 +456,7 @@ describe("a purpose opens with the verb of the tool's own action", () => {
     assert.equal(actionOf('GetClassVersionSource'), 'Get');
     assert.equal(actionOf('HandlerBackgroundRunGet'), 'Get');
     assert.equal(actionOf('HandlerCheckRun'), 'Check');
-    assert.equal(actionOf('HandlerSystem'), undefined);
+    assert.equal(actionOf('HandlerSearch'), undefined);
   });
 });
 

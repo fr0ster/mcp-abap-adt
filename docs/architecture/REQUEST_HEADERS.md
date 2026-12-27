@@ -89,7 +89,7 @@ one module, `src/lib/adtHeaders/defaultPairs.ts` (`DEFAULT_ADT_HEADERS`).
     recorded discoveries (the corpus): S/4HANA 2025 and ABAP cloud serve every capability; the
     recorded 7.40 discovery lists the `Programs`, `Classes and Interfaces` and `Activation` workspaces without
     `programs/programrun`, `oo/classrun` and `activation/runs`. A served capability also carries the
-    parameters its templates declare: `GetAbapKeywordDocumentation` (compact `HandlerSystem`
+    parameters its templates declare: `GetAbapKeywordDocumentation` (compact `HandlerSearch`
     `keyword_documentation`) decides its form there — the query form needs `query` on
     `docu/abap/langu` (7.40 lists none), refused `support_read_not_served` with nothing sent — and
     reads no discovery during the call; where the map knows nothing, SAP's answer decides. Every

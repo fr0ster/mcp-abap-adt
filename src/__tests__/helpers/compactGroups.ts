@@ -28,6 +28,11 @@ import {
   SCRIPT_CONTRACT,
 } from '../../lib/compact/scriptRuns/handleHandlerScript';
 import {
+  handlerSearchDefinitionFor,
+  isSearchAction,
+  SEARCH_CONTRACT,
+} from '../../lib/compact/searchGroup';
+import {
   handlerSessionDefinition,
   isSessionAction,
   SESSION_CONTRACT,
@@ -132,6 +137,15 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
         handlerFeedDefinition(
           FEED_ACTIONS.filter((action) => open.includes(action)),
         ).inputSchema,
+    },
+  ],
+  [
+    'HandlerSearch',
+    {
+      contract: SEARCH_CONTRACT,
+      schemaOf: (open) =>
+        handlerSearchDefinitionFor(undefined, open.filter(isSearchAction))
+          .inputSchema,
     },
   ],
 ]);

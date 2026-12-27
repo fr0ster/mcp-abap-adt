@@ -106,7 +106,7 @@ export const enhancementMetadata: Note = new Note(
 );
 
 /**
- * SearchSource and HandlerSystem's search_source: the scan reads every source
+ * SearchSource and HandlerSearch's search_source: the scan reads every source
  * of the packages it is given (bench, 2026-12-21: 10–27 s a call over standard
  * packages, the same answer reached by where-used and reads alone).
  */

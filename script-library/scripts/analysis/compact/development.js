@@ -37,7 +37,8 @@
  * @calls HandlerGet INCLUDE
  * @calls HandlerGet TRANSPORT
  * @calls HandlerGet ENHANCEMENT_IMPLEMENTATION
- * @calls HandlerSystem search_object
+ * @calls HandlerSearch package_tree
+ * @calls HandlerSearch search_object
  * @calls HandlerVersionHistory list
  * @calls WriteResource
  * @calls [HandlerBatch]
@@ -276,17 +277,17 @@ function sourceIn(tool, answer) {
 async function resolveAll(searches) {
   const answers = await readMany(
     searches.map((search) => ({
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       input: {
         action: 'search_object',
-        object_name: search.name,
+        query: search.name,
         ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
         detail: 'full',
       },
     })),
   );
   return searches.map((search, at) => {
-    const { read, failed } = settled('HandlerSystem', answers[at]);
+    const { read, failed } = settled('HandlerSearch', answers[at]);
     if (read === undefined) return { wanted: search, failed };
     const hits = read.items.filter((item) => String(item.object_name ?? '').toUpperCase() === search.name);
     return { wanted: search, target: targetOfHit(search, hits) };
@@ -962,8 +963,8 @@ function addMember(type, name, pkg, request) {
 // The package hierarchy's objects, in one read of its packages' contents.
 if (development.packages.size > 0) {
   const contents = await call(
-        'HandlerGet',
-        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'full' },
+        'HandlerSearch',
+        { action: 'package_tree', flat: true, package_names: [...development.packages], detail: 'full' },
     0,
   );
   for (const item of contentsOf(contents, developmentGaps)) {

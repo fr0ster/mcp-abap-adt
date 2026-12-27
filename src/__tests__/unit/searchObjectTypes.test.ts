@@ -1,5 +1,5 @@
 /**
- * SearchObject's `object_type` (and HandlerSystem search_object's, which hands it on): the
+ * SearchObject's `object_type` (and HandlerSearch search_object's, which hands it on): the
  * declared variant's search names (#329, spec 3.6) — a name of the release's
  * object types list (`ADT_SEARCH_TYPES_ONPREM`, `ADT_SEARCH_TYPES_CLOUD`), or
  * an ADT type code, read as the name the search reads it as: the list item
@@ -16,7 +16,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
-import { handleHandlerSystem } from '../../../compact-readonly-entries/src/handlers/handleHandlerSystem';
+import { handleHandlerSearch } from '../../../compact-readonly-entries/src/handlers/handleHandlerSearch';
 import { handleSearchObject } from '../../handlers/search/readonly/handleSearchObject';
 import { handleDescribeByList } from '../../handlers/system/readonly/handleDescribeByList';
 import type { ProjectionVariant } from '../../lib/adtProjections';
@@ -176,14 +176,14 @@ for (const variant of VARIANTS) {
       assert.equal(sentObjectType(requests), null);
     });
 
-    it('HandlerSystem search_object hands its object_type on to the same boundary', async () => {
+    it('HandlerSearch search_object hands its object_type on to the same boundary', async () => {
       const connection = recordingConnection();
       declareSystemKind(connection, variant);
-      await handleHandlerSystem(
+      await handleHandlerSearch(
         { connection },
         {
           action: 'search_object',
-          object_name: 'Z*',
+          query: 'Z*',
           object_type: 'TABL/DS',
         },
       );
@@ -191,9 +191,9 @@ for (const variant of VARIANTS) {
       const refusedConnection = recordingConnection();
       declareSystemKind(refusedConnection, variant);
       // The target's schema on this variant refuses it, before its handler.
-      const refused = await handleHandlerSystem(
+      const refused = await handleHandlerSearch(
         { connection: refusedConnection },
-        { action: 'search_object', object_name: 'Z*', object_type: 'NOPE' },
+        { action: 'search_object', query: 'Z*', object_type: 'NOPE' },
       ).then(
         () => '',
         (error: Error) => error.message,

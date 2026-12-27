@@ -1,9 +1,8 @@
 /**
- * `HandlerRepository`, live, on both systems, read only: each action beside
+ * `HandlerSearch`, live, on both systems, read only: each action beside
  * its core tool with the same arguments, the two answers the same. The
  * objects are the shared ones (`shared_dependencies`, and the structure and
- * the include the configuration names), and the transaction `SE80`, which
- * every system has. What is read is asserted on the compact answer, so two
+ * the include the configuration names). What is read is asserted on the compact answer, so two
  * empty answers do not pass as equal.
  *
  * The inactive objects are every user's and may change between two reads:
@@ -48,7 +47,7 @@ const configured = (section: string, name: string, param: string): string =>
 /** Both succeeded with the same text; answers it. */
 function same(action: string, compact: LiveAnswer, core: LiveAnswer): string {
   succeeded(`${action} on core`, core);
-  const { text } = succeeded(`HandlerRepository ${action}`, compact);
+  const { text } = succeeded(`HandlerSearch ${action}`, compact);
   assert.equal(text, core.text);
   return text;
 }
@@ -57,10 +56,10 @@ function same(action: string, compact: LiveAnswer, core: LiveAnswer): string {
 const names = (text: string, name: string): void =>
   assert.ok(text.toUpperCase().includes(name), `${name} is not in: ${text}`);
 
-liveSuite(['onprem', 'cloud'], 'HandlerRepository answers as core', () => {
+liveSuite(['onprem', 'cloud'], 'HandlerSearch answers as core', () => {
   it('inactive_objects answers what GetInactiveObjects answers', async () => {
     const before = await livePrepare('GetInactiveObjects', {});
-    const read = await liveCall('HandlerRepository', {
+    const read = await liveCall('HandlerSearch', {
       action: 'inactive_objects',
     });
     const after = await livePrepare('GetInactiveObjects', {});
@@ -71,7 +70,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerRepository answers as core', () => {
       return rows;
     };
     const first = rowsOf('GetInactiveObjects', before);
-    const rows = rowsOf('HandlerRepository inactive_objects', read);
+    const rows = rowsOf('HandlerSearch inactive_objects', read);
     const last = rowsOf('GetInactiveObjects again', after);
     // What stayed inactive throughout is in it, and nothing neither core read has.
     assert.deepEqual(
@@ -84,19 +83,8 @@ liveSuite(['onprem', 'cloud'], 'HandlerRepository answers as core', () => {
     );
   });
 
-  it('transaction answers what GetTransaction answers', async () => {
-    const read = await liveCall('HandlerRepository', {
-      action: 'transaction',
-      transaction_name: 'SE80',
-    });
-    const core = await livePrepare('GetTransaction', {
-      transaction_name: 'SE80',
-    });
-    names(same('transaction', read, core), '# TRANSACTION SE80');
-  });
-
   it('adt_types answers what GetAdtTypes answers', async () => {
-    const read = await liveCall('HandlerRepository', { action: 'adt_types' });
+    const read = await liveCall('HandlerSearch', { action: 'adt_types' });
     const core = await livePrepare('GetAdtTypes', {});
     names(same('adt_types', read, core), '\nCLAS\t');
   });
@@ -107,9 +95,13 @@ liveSuite(['onprem', 'cloud'], 'HandlerRepository answers as core', () => {
       { name: 'ZMCP_SHR_RTABL' },
       { name: sharedPackage(), type: 'package' },
     ];
-    const read = await liveCall('HandlerRepository', {
+    const read = await liveCall('HandlerSearch', {
       action: 'describe',
-      objects,
+      objects: objects.map(({ name, type }) =>
+        type === undefined
+          ? { object_name: name }
+          : { object_name: name, object_type: type },
+      ),
     });
     const core = await livePrepare('DescribeByList', { objects });
     const text = same('describe', read, core);
@@ -122,10 +114,10 @@ liveSuite(['onprem', 'cloud'], 'HandlerRepository answers as core', () => {
       'read_top_include',
       'include_name',
     );
-    const read = await liveCall('HandlerRepository', {
+    const read = await liveCall('HandlerSearch', {
       action: 'object_list',
-      parent_type: 'FUGR/F',
-      parent_name: 'ZMCP_SHR_FGRP',
+      object_type: 'FUGR/F',
+      object_name: 'ZMCP_SHR_FGRP',
     });
     const core = await livePrepare('GetObjectsList', {
       parent_type: 'FUGR/F',
@@ -137,9 +129,12 @@ liveSuite(['onprem', 'cloud'], 'HandlerRepository answers as core', () => {
       { parent_type: 'FUGR/F', parent_name: 'ZMCP_SHR_FGRP' },
       { parent_type: 'class', parent_name: 'ZCL_MCP_SHARED_CLS' },
     ];
-    const several = await liveCall('HandlerRepository', {
+    const several = await liveCall('HandlerSearch', {
       action: 'object_list',
-      objects,
+      objects: objects.map(({ parent_type, parent_name }) => ({
+        object_type: parent_type,
+        object_name: parent_name,
+      })),
     });
     const text = same(
       'object_list of several',
@@ -157,7 +152,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerRepository answers as core', () => {
         'list_embedded_structures',
         name,
       );
-    const read = await liveCall('HandlerRepository', {
+    const read = await liveCall('HandlerSearch', {
       action: 'structures',
       structure_name: param('structure_name'),
     });
@@ -179,7 +174,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerRepository answers as core', () => {
         member(Array.isArray(entries) ? entries[0] : undefined, 'name'),
         'shared data element',
       );
-      const read = await liveCall('HandlerRepository', {
+      const read = await liveCall('HandlerSearch', {
         action: 'type_info',
         type_name: type,
       });

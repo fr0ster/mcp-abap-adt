@@ -1918,14 +1918,9 @@
         "schema": "ee4f205e1487505b735134c5139b5e189694c4e17b70fe44df4bb113e3b82aed"
       },
       {
-        "name": "HandlerSystem",
-        "description": "[read-only] Searches ABAP source for text in the objects named, a program (PROG) with its includes (PROG), or in packages (DEVC) when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
-        "schema": "024be8356ebaef6b4bcd79e7511aa29649e04acbaf54387c9cb6516a17a7f959"
-      },
-      {
-        "name": "HandlerRepository",
-        "description": "[read-only] Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects and DDIC types. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "e0243998f7b3cad050b733f09bdc4e39630555883e13e65c149e8cccc886c939"
+        "name": "HandlerSearch",
+        "description": "[read-only] Searches ABAP source for text in the objects named, a program (PROG) with its includes (PROG), or in packages (DEVC) when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, reads the ABAP keyword documentation, reads the system's inactive objects, reads the ADT repository type codes, describes repository objects by their known names, finds the DDIC structures (TABL) nested in or appended to a structure, reads a type whose DDIC kind is unknown, lists every object inside a composite object, browses the repository by facets for a name pattern. Runs on an ABAP session of its own and answers its result in the call. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
+        "schema": "06cff73a993f93be7c69b29cd1b2540024c6d43a356bf88dcdfc17d818aeb3b3"
       },
       {
         "name": "HandlerVersionHistory",

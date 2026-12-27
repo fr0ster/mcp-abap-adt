@@ -311,17 +311,10 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_object',
-          object_name: 'ZDEMO*',
-        },
-      },
-      {
-        tool: 'HandlerRepository',
-        args: {
-          action: 'transaction',
-          transaction_name: 'ZDEMO',
+          query: 'ZDEMO*',
         },
       },
       {
@@ -334,7 +327,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'package_tree',
           package_name: 'ZDEMO',
@@ -534,7 +527,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZDEMO',
@@ -606,7 +599,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'GET BADI',
@@ -937,7 +930,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerRepository',
+        tool: 'HandlerSearch',
         args: {
           action: 'inactive_objects',
         },
@@ -960,7 +953,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         when: 'a planned change',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZCL_DEMO',
@@ -1083,21 +1076,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'atc_results',
-          created_by: '*',
-        },
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'atc_result',
-          display_id: '<display_id from the list>',
-        },
-      },
-      {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'transports',
           user: 'DEVELOPER',
@@ -1121,7 +1100,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'run(',
@@ -1363,7 +1342,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'package_tree',
           package_name: 'ZDEMO',
@@ -1493,13 +1472,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerRepository',
-        args: {
-          action: 'transaction',
-          transaction_name: 'ZDEMO',
-        },
-      },
-      {
         tool: 'HandlerGetData',
         args: {
           sql_query: "SELECT tcode, pgmna FROM tstc WHERE tcode = 'ZDEMO'",
@@ -1509,7 +1481,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZDEMO',
@@ -1546,7 +1518,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     ],
     onlyWith: {
       core: ['SearchSource', 'GetWhereUsed'],
-      compact: ['HandlerSystem.search_source', 'HandlerSystem.where_used'],
+      compact: ['HandlerSearch.search_source', 'HandlerSearch.where_used'],
     },
     core: [
       {
@@ -1652,7 +1624,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: '001',
@@ -1675,15 +1647,15 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_object',
-          object_name: 'ZDEMO*',
+          query: 'ZDEMO*',
           object_type: 'table',
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZDEMO_TAB',
@@ -1752,7 +1724,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         'HandlerGet.PROGRAM',
         'HandlerGet.ENHANCEMENT_IMPLEMENTATION',
         'HandlerGet.ENHANCEMENT_SPOT',
-        'HandlerSystem.where_used',
+        'HandlerSearch.where_used',
       ],
     },
     core: [
@@ -1868,13 +1840,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerRepository',
-        args: {
-          action: 'transaction',
-          transaction_name: 'ZDEMO',
-        },
-      },
-      {
         tool: 'HandlerGetData',
         args: {
           sql_query: "SELECT tcode, pgmna FROM tstc WHERE tcode = 'ZDEMO'",
@@ -1884,7 +1849,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'package_tree',
           package_name: 'ZDEMO',
@@ -1926,7 +1891,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZCL_DEMO',
@@ -1954,18 +1919,18 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'GET BADI',
-          source_objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }],
+          source_objects: [{ object_adt_type: 'PROG/P', object_name: 'ZDEMO' }],
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_object',
-          object_name: 'ZDEMO_SPOT*',
+          query: 'ZDEMO_SPOT*',
           object_type: SPOTS,
         },
       },
@@ -2098,7 +2063,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerRepository',
+        tool: 'HandlerSearch',
         args: {
           action: 'structures',
           structure_name: 'ZDEMO_S',
@@ -2134,7 +2099,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZDEMO_TAB',
@@ -2149,7 +2114,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'amount',
@@ -2194,7 +2159,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     ],
     onlyWith: {
       core: ['SearchObject', 'GetPackageTree'],
-      compact: ['HandlerSystem.search_object', 'HandlerSystem.package_tree'],
+      compact: ['HandlerSearch.search_object', 'HandlerSearch.package_tree'],
     },
     core: [
       {
@@ -2279,15 +2244,15 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_object',
-          object_name: '*DEMO*',
+          query: '*DEMO*',
           object_type: 'class',
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'package_tree',
           package_name: 'ZDEMO',
@@ -2340,7 +2305,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZCL_DEMO',
@@ -2372,7 +2337,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     ],
     onlyWith: {
       core: ['GetPackageTree', 'SearchObject'],
-      compact: ['HandlerSystem.package_tree', 'HandlerSystem.search_object'],
+      compact: ['HandlerSearch.package_tree', 'HandlerSearch.search_object'],
     },
     core: [
       { tool: 'GetPackage', args: { package_name: 'ZDEMO' } },
@@ -2457,7 +2422,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'PACKAGE', package_name: 'ZDEMO' },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'package_tree',
           package_name: 'ZDEMO',
@@ -2509,7 +2474,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           objects: [
@@ -2525,7 +2490,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'CALL FUNCTION',
@@ -2533,10 +2498,10 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_object',
-          object_name: 'CL_OTHER',
+          query: 'CL_OTHER',
         },
       },
       COMPACT_DESCRIBE,
@@ -2654,13 +2619,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerRepository',
-        args: {
-          action: 'transaction',
-          transaction_name: 'ZDEMO',
-        },
-      },
-      {
         tool: 'HandlerGetData',
         args: {
           sql_query: "SELECT tcode, pgmna FROM tstc WHERE tcode = 'ZDEMO'",
@@ -2670,18 +2628,18 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'package_tree',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'AUTHORITY-CHECK',
-          source_objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }],
+          source_objects: [{ object_adt_type: 'PROG/P', object_name: 'ZDEMO' }],
         },
       },
       {
@@ -2723,7 +2681,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZI_DEMO',
@@ -2807,10 +2765,10 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_object',
-          object_name: 'ZDEMO*',
+          query: 'ZDEMO*',
           object_type: 'table',
         },
       },

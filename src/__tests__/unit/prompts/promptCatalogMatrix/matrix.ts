@@ -809,7 +809,7 @@ const EXAMPLE_VALUES: Readonly<
   HandlerGet: [{ value: 'CLASS', word: 'class' }],
   // Compact's run of a script: `HandlerScript.run` in a profile's list.
   HandlerScript: [{ value: 'run', word: 'HandlerScript.run' }],
-  HandlerSystem: [
+  HandlerSearch: [
     { value: 'where_used', word: 'where_used' },
     { value: 'search_object', word: 'search_object' },
   ],

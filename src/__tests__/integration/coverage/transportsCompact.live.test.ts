@@ -32,7 +32,7 @@
  *   goes. A move that names one interface at another's position moves the
  *   one named.
  *
- * - **`HandlerSystem` `transports`, both systems, read only:** the session
+ * - **`HandlerSearch` `transports`, both systems, read only:** the session
  *   user's modifiable requests, through the server's dispatch
  *   (`throughServer`), with `background: false` in the call and with
  *   `background: true` as a run read once with `HandlerScript` `run_get`.
@@ -812,7 +812,7 @@ liveSuite(
 
 /** A listing of the session user's modifiable requests: its count, each number, each status D, L or unstated. */
 function expectModifiableListing(answer: LiveAnswer): void {
-  const listed = payloadOf(succeeded('HandlerSystem transports', answer));
+  const listed = payloadOf(succeeded('HandlerSearch transports', answer));
   assert.equal(member(listed, 'success'), true, answer.text);
   const transports = member(listed, 'transports');
   if (!Array.isArray(transports)) throw new Error('no transports list');
@@ -828,12 +828,12 @@ function expectModifiableListing(answer: LiveAnswer): void {
   }
 }
 
-liveSuite(['onprem', 'cloud'], 'HandlerSystem transports', () => {
+liveSuite(['onprem', 'cloud'], 'HandlerSearch transports', () => {
   describe('through the server', () => {
     throughServer();
 
     it('background false lists the modifiable requests in the call', async () => {
-      const answer = await liveCall('HandlerSystem', {
+      const answer = await liveCall('HandlerSearch', {
         action: 'transports',
         background: false,
         // The fields read below: the JSON of detail medium.
@@ -843,7 +843,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem transports', () => {
     });
 
     it('with background true it starts a run, whose answer HandlerScript run_get reads once', async () => {
-      const started = await liveCall('HandlerSystem', {
+      const started = await liveCall('HandlerSearch', {
         action: 'transports',
         detail: 'medium',
         background: true,

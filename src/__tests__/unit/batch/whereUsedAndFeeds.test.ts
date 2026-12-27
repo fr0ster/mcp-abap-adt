@@ -1291,12 +1291,12 @@ describe("the consumer's parts bound", () => {
 describe('batch mode records the one-request calls only', () => {
   for (const [tool, args, recorded] of [
     [
-      'HandlerSystem',
+      'HandlerSearch',
       { action: 'where_used', object_type: 'table', object_name: 'ZT_A' },
       true,
     ],
     [
-      'HandlerSystem',
+      'HandlerSearch',
       {
         action: 'where_used',
         object_type: 'functionmodule',

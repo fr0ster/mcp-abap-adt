@@ -177,7 +177,7 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
           },
           {
             core: 'SearchSource',
-            compact: 'HandlerSystem',
+            compact: 'HandlerSearch',
             compactValue: 'search_source',
           },
         ],

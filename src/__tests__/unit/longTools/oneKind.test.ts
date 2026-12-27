@@ -56,7 +56,7 @@ const registry = () =>
 /** Calls both variants' schemas take: what refuses them is the kind. */
 const CALLS = [
   ['SearchObject', { object_name: 'Z*' }],
-  ['HandlerSystem', { action: 'search_object', object_name: 'Z*' }],
+  ['HandlerSearch', { action: 'search_object', query: 'Z*' }],
 ] as const;
 
 async function callOn(
@@ -70,7 +70,10 @@ async function callOn(
   try {
     const answer = (await client.callTool({
       name: tool,
-      arguments: { ...args, background: false },
+      // A contract tool listed without background runs takes no
+      // `background` at all: it is not an argument there.
+      arguments:
+        tool === 'HandlerSearch' ? args : { ...args, background: false },
     })) as { content?: Array<{ text?: string }> };
     return (answer.content ?? []).map((c) => c.text ?? '').join('\n');
   } finally {

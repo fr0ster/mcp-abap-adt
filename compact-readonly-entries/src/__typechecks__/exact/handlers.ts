@@ -39,6 +39,10 @@ import {
   handleHandlerProfileView,
 } from '../../handlers/handleHandlerProfileView';
 import {
+  TOOL_DEFINITION as HandlerSearch,
+  handleHandlerSearch,
+} from '../../handlers/handleHandlerSearch';
+import {
   TOOL_DEFINITION as HandlerServiceBindingListTypes,
   handleHandlerServiceBindingListTypes,
 } from '../../handlers/handleHandlerServiceBindingListTypes';
@@ -46,10 +50,6 @@ import {
   TOOL_DEFINITION as HandlerServiceBindingValidate,
   handleHandlerServiceBindingValidate,
 } from '../../handlers/handleHandlerServiceBindingValidate';
-import {
-  TOOL_DEFINITION as HandlerSystem,
-  handleHandlerSystem,
-} from '../../handlers/handleHandlerSystem';
 import {
   TOOL_DEFINITION as HandlerUnitTestResult,
   handleHandlerUnitTestResult,
@@ -78,7 +78,7 @@ export const pairings = [
   defineTool(HandlerDeletionCheck, handleHandlerDeletionCheck),
   defineTool(HandlerGetData, handleHandlerGetData),
   defineTool(HandlerValidate, handleHandlerValidate),
-  defineTool(HandlerSystem, handleHandlerSystem),
+  defineTool(HandlerSearch, handleHandlerSearch),
   defineTool(HandlerGet, handleHandlerGet),
   defineTool(HandlerCdsUnitTestResult, handleHandlerCdsUnitTestResult),
   defineTool(HandlerCdsUnitTestStatus, handleHandlerCdsUnitTestStatus),
@@ -126,14 +126,14 @@ export const handlerValidateCloud: Accepts<
   typeof handleHandlerValidate
 > = true;
 
-export const handlerSystemOnprem: Accepts<
-  (typeof HandlerSystem.variants)['onprem']['inputSchema'],
-  typeof handleHandlerSystem
+export const handlerSearchOnprem: Accepts<
+  (typeof HandlerSearch.variants)['onprem']['inputSchema'],
+  typeof handleHandlerSearch
 > = true;
 
-export const handlerSystemCloud: Accepts<
-  (typeof HandlerSystem.variants)['cloud']['inputSchema'],
-  typeof handleHandlerSystem
+export const handlerSearchCloud: Accepts<
+  (typeof HandlerSearch.variants)['cloud']['inputSchema'],
+  typeof handleHandlerSearch
 > = true;
 
 export const handlerGetOnprem: Accepts<

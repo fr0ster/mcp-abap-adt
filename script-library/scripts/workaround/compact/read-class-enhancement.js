@@ -43,7 +43,7 @@
  * @calls [HandlerProfileRun]
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
- * @calls HandlerSystem where_used
+ * @calls HandlerSearch where_used
  * @calls WriteResource
  * @rfc [RPY_PROGRAM_READ]
  * @route rfc: rfc RPY_PROGRAM_READ
@@ -407,7 +407,7 @@ function readOutput(output) {
 const READER = 'RPY_PROGRAM_READ';
 
 /** The tool that lists the class's users: its where-used list. */
-const WHERE_USED = 'HandlerSystem';
+const WHERE_USED = 'HandlerSearch';
 const WHERE_USED_ACTION = { action: 'where_used' };
 
 /**

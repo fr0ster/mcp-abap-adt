@@ -20,7 +20,7 @@ import {
   withoutDenied,
 } from '../../../lib/access/withoutDenied';
 import { COMPACT_ACTIVATE } from '../../../lib/adtProjections';
-import { SYSTEM_ACTIONS, type SystemAction } from '../../../lib/compact';
+import { SEARCH_ACTIONS, type SearchAction } from '../../../lib/compact';
 import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
 import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
 import type {
@@ -534,8 +534,8 @@ describe('withoutDenied', () => {
     assert.equal(namesOf(everyCode).includes('HandlerActivate'), false);
   });
 
-  it('HandlerSystem.where_used: where_used refused before anything is sent, the other actions run', async () => {
-    const entry = entryOf(compact('HandlerSystem.where_used'), 'HandlerSystem');
+  it('HandlerSearch.where_used: where_used refused before anything is sent, the other actions run', async () => {
+    const entry = entryOf(compact('HandlerSearch.where_used'), 'HandlerSearch');
     assert.equal(
       enumOf(entry.toolDefinition, 'action').includes('where_used'),
       false,
@@ -549,24 +549,16 @@ describe('withoutDenied', () => {
     declareSystemKind(connection, 'onprem');
     await entry.call(
       { connection, logger: silentLogger },
-      { action: 'search_object', object_name: 'Z*', background: false },
+      { action: 'search_object', query: 'Z*', background: false },
     );
     assert.equal(connection.requests.length, 1);
   });
 
-  it('HandlerSystem with every action denied is left out', () => {
+  it('HandlerSearch with every action denied is left out', () => {
     assert.equal(
       namesOf(
-        compact(
-          'HandlerSystem.search_source',
-          'HandlerSystem.search_object',
-          'HandlerSystem.where_used',
-          'HandlerSystem.package_tree',
-          'HandlerSystem.transports',
-          'HandlerSystem.atc_*',
-          'HandlerSystem.keyword_documentation',
-        ),
-      ).includes('HandlerSystem'),
+        compact(...SEARCH_ACTIONS.map((action) => `HandlerSearch.${action}`)),
+      ).includes('HandlerSearch'),
       false,
     );
   });
@@ -651,7 +643,7 @@ describe('withoutDenied', () => {
           'DebugStepX',
           'GetPackage.CLASS',
           'DeleteClass',
-          'HandlerSystem.where_used',
+          'HandlerSearch.where_used',
           'HandlerWhereUsed.CLASS',
         ),
       ),
@@ -674,32 +666,32 @@ describe('withoutDenied', () => {
   });
 });
 
-describe('HandlerSystem keeps its actions as members', () => {
-  const systemOf = (groups: readonly IHandlerGroup[]) =>
-    entryOf(groups, 'HandlerSystem').toolDefinition;
-  const without = (action: SystemAction) =>
-    SYSTEM_ACTIONS.filter((each) => each !== action);
+describe('HandlerSearch keeps its actions as members', () => {
+  const searchOf = (groups: readonly IHandlerGroup[]) =>
+    entryOf(groups, 'HandlerSearch').toolDefinition;
+  const without = (action: SearchAction) =>
+    SEARCH_ACTIONS.filter((each) => each !== action);
 
-  it('with nothing denied, both variants state all eight actions in order', () => {
-    const definition = systemOf(compact());
-    assert.deepEqual(definition.variants?.onprem.members, SYSTEM_ACTIONS);
-    assert.deepEqual(definition.variants?.cloud.members, SYSTEM_ACTIONS);
+  it('with nothing denied, both variants state every action in order', () => {
+    const definition = searchOf(compact());
+    assert.deepEqual(definition.variants?.onprem.members, SEARCH_ACTIONS);
+    assert.deepEqual(definition.variants?.cloud.members, SEARCH_ACTIONS);
   });
 
   it('the un-narrowed definition states no top-level members', () => {
-    assert.equal(systemOf(compact()).members, undefined);
+    assert.equal(searchOf(compact()).members, undefined);
   });
 
   for (const action of ['where_used', 'transports'] as const) {
-    it(`HandlerSystem.${action}: both variants state every action but ${action}`, () => {
-      const definition = systemOf(compact(`HandlerSystem.${action}`));
+    it(`HandlerSearch.${action}: both variants state every action but ${action}`, () => {
+      const definition = searchOf(compact(`HandlerSearch.${action}`));
       assert.deepEqual(definition.variants?.onprem.members, without(action));
       assert.deepEqual(definition.variants?.cloud.members, without(action));
     });
   }
 });
 
-describe('HandlerSystem: a denied action leaves its search texts', () => {
+describe('HandlerSearch: a denied action leaves its search texts', () => {
   const TODAY_KEYWORDS = [
     'search source code',
     'grep',
@@ -711,24 +703,29 @@ describe('HandlerSystem: a denied action leaves its search texts', () => {
     'references',
     'package tree',
     'subpackages',
+    'package contents',
     'transport requests',
-    'run ATC',
-    'ABAP Test Cockpit',
-    'check variant',
-    'ATC run status',
-    'ATC findings',
-    'ATC results',
+    'keyword documentation',
+    'list inactive objects',
+    'ADT type codes',
+    'describe repository objects',
+    'composite object contents',
+    'recursive includes',
+    'structure appends',
+    'DDIC type lookup',
+    'virtual folders',
+    'browse repository',
   ];
   const TODAY_SENTENCE =
-    "Read across the system by action: search source code in packages, find objects by name or pattern, list where an object is used, show a package tree, list transport requests, run ATC checks on objects and packages, check an ATC run's status, and read ATC findings and results.";
+    "Search and read across the repository by action: search source code in packages, find objects by name or pattern, list where an object is used, show a package tree, list transport requests, read the ABAP keyword documentation, list inactive repository objects, discover ADT repository types, describe repository objects by their known names, recursively list composite object contents, resolve nested DDIC includes and appends, look up a name across DDIC object types, and browse the repository's virtual folders.";
 
-  /** The search texts HandlerSystem is listed with on onprem, after `entries` are denied. */
+  /** The search texts HandlerSearch is listed with on onprem, after `entries` are denied. */
   function searchOf(...entries: string[]): {
     keywords: string[];
     semantic: string;
   } {
     const listed = listedTool(
-      entryOf(compact(...entries), 'HandlerSystem').toolDefinition,
+      entryOf(compact(...entries), 'HandlerSearch').toolDefinition,
       'onprem',
     );
     assert.ok(listed.listed);
@@ -744,42 +741,27 @@ describe('HandlerSystem: a denied action leaves its search texts', () => {
     });
   });
 
-  it('HandlerSystem.where_used: no where-used keyword, no where-used phrase', () => {
-    const { keywords, semantic } = searchOf('HandlerSystem.where_used');
+  it('HandlerSearch.where_used: no where-used keyword, no where-used phrase', () => {
+    const { keywords, semantic } = searchOf('HandlerSearch.where_used');
     for (const word of ['where used', 'used by', 'references']) {
       assert.equal(keywords.includes(word), false, word);
     }
     assert.equal(semantic.includes('list where an object is used'), false);
   });
 
-  it('HandlerSystem.transports: no transport keyword, no transport phrase', () => {
-    const { keywords, semantic } = searchOf('HandlerSystem.transports');
+  it('HandlerSearch.transports: no transport keyword, no transport phrase', () => {
+    const { keywords, semantic } = searchOf('HandlerSearch.transports');
     assert.equal(keywords.includes('transport requests'), false);
     assert.equal(semantic.includes('list transport requests'), false);
   });
 
-  it('all the ATC actions denied: the ATC phrase and keywords leave', () => {
-    const { keywords, semantic } = searchOf(
-      'HandlerSystem.atc_run',
-      'HandlerSystem.atc_status',
-      'HandlerSystem.atc_findings',
-      'HandlerSystem.atc_results',
-      'HandlerSystem.atc_result',
-    );
-    assert.equal(semantic.includes('read ATC findings and results'), false);
-    assert.equal(keywords.includes('ATC findings'), false);
-    assert.equal(keywords.includes('ATC results'), false);
+  it('HandlerSearch.browse denied: the last phrase leaves, the list ends on the one before', () => {
+    const { keywords, semantic } = searchOf('HandlerSearch.browse');
+    assert.equal(keywords.includes('virtual folders'), false);
     assert.ok(
-      semantic.endsWith('show a package tree, and list transport requests.'),
+      semantic.endsWith('and look up a name across DDIC object types.'),
       semantic,
     );
-  });
-
-  it('only HandlerSystem.atc_findings denied: the ATC phrase stays, its keyword leaves', () => {
-    const { keywords, semantic } = searchOf('HandlerSystem.atc_findings');
-    assert.ok(semantic.includes('read ATC findings and results'), semantic);
-    assert.equal(keywords.includes('ATC findings'), false);
-    assert.ok(keywords.includes('ATC results'));
   });
 });
 

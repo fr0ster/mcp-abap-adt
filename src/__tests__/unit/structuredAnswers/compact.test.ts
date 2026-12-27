@@ -104,11 +104,11 @@ function schema(variant: Variant, name: string) {
   return result;
 }
 /**
- * HandlerGet and HandlerSystem serve routes with no structured form, whose
+ * HandlerGet and HandlerSearch serve routes with no structured form, whose
  * answers carry no structured content: so they declare no output schema
  * (MCP: a tool with one must send structured content on every success).
  */
-const MIXED = ['HandlerGet', 'HandlerSystem'];
+const MIXED = ['HandlerGet', 'HandlerSearch'];
 
 function legacy(result: ToolResultLike) {
   return { content: result.content, isError: result.isError };
@@ -163,8 +163,10 @@ for (const variant of variants) {
         const b = context(variant, ...test.bodies);
         await parity(
           variant,
-          'HandlerSystem',
-          { ...test.args, action: test.action },
+          'HandlerSearch',
+          test.action === 'search_object'
+            ? { query: 'OBJECT*', detail, action: test.action }
+            : { ...test.args, action: test.action },
           test.full,
           test.args,
           a,
@@ -448,7 +450,7 @@ for (const variant of variants) {
     // a `{ kind: 'unstructured' }` stub in its place.
     assert.equal(Object.hasOwn(compact, 'structuredContent'), false);
     assert.ok((compact.content?.[0]?.text ?? '').includes('second.'));
-    const trans = await entry(variant, 'HandlerSystem').call(
+    const trans = await entry(variant, 'HandlerSearch').call(
       context(variant, ''),
       { action: 'transports', user: 'USER' },
     );
@@ -465,7 +467,7 @@ it('deny-list narrowing removes the partial root types it removes from input; th
   });
   const denied = [
     'HandlerGet.TABLE',
-    'HandlerSystem.search_object',
+    'HandlerSearch.search_object',
     'HandlerGetPartial.PROGRAM',
   ].map((name) => parseDeniedEntry(name, 'test'));
   const narrowed = withoutDenied(groups, denied).flatMap((group) =>
@@ -533,8 +535,8 @@ it('real SDK lists and delivers compact schemas only when opted in', async () =>
         );
         const calls = [
           {
-            name: 'HandlerSystem',
-            arguments: { action: 'search_object', object_name: 'OBJECT*' },
+            name: 'HandlerSearch',
+            arguments: { action: 'search_object', query: 'OBJECT*' },
           },
           {
             name: 'HandlerGet',
@@ -586,11 +588,11 @@ it('real SDK lists and delivers compact schemas only when opted in', async () =>
   }
 });
 
-it('HandlerGet and HandlerSystem acknowledgments are their text alone; retrieval retains the operation', async () => {
+it('HandlerGet and HandlerSearch acknowledgments are their text alone; retrieval retains the operation', async () => {
   for (const structuredContent of [false, true]) {
     const backgroundRuns = new InMemoryBackgroundRuns();
     const s = await batchStand({
-      tools: ['HandlerGet', 'HandlerSystem', 'HandlerGetPartial'],
+      tools: ['HandlerGet', 'HandlerSearch', 'HandlerGetPartial'],
       groups: [new CompactScriptHandlersGroup(noConnectionContext())],
       part: (request) => ({
         status: 200,
@@ -620,16 +622,16 @@ it('HandlerGet and HandlerSystem acknowledgments are their text alone; retrieval
         assert.ok(!json.includes('batch_recorded'));
         assert.ok(!json.includes('envelope_recorded'));
       }
-      const started = await s.call('HandlerSystem', {
+      const started = await s.call('HandlerSearch', {
         action: 'search_object',
-        object_name: 'OBJECT*',
+        query: 'OBJECT*',
         background: true,
       });
       assert.notEqual(started.isError, true, JSON.stringify(started));
       const data = parseJson(started.content?.[0]?.text ?? '');
       const handle = jsonAt(data, 'run_handle');
       assert.ok(typeof handle === 'string');
-      // HandlerSystem declares no output schema (it serves routes with no
+      // HandlerSearch declares no output schema (it serves routes with no
       // structured form), so its acknowledgment is its text alone.
       assert.equal(started.structuredContent, undefined);
       const key = s.server.sessionKey;

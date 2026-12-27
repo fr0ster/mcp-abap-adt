@@ -24,7 +24,7 @@ import {
   type AdtApiTable,
 } from '@mcp-abap-adt/interfaces-adt';
 import { handleHandlerActivate } from '../../../../compact-modify/src/handlers/handleHandlerActivate';
-import { handleHandlerSystem } from '../../../../compact-readonly-entries/src/handlers/handleHandlerSystem';
+import { handleHandlerSearch } from '../../../../compact-readonly-entries/src/handlers/handleHandlerSearch';
 import { handleActivateObjects } from '../../../handlers/common/high/handleActivateObjects';
 import { handleActivateObject } from '../../../handlers/common/low/handleActivateObject';
 import { handleSearchObject } from '../../../handlers/search/readonly/handleSearchObject';
@@ -138,9 +138,9 @@ async function run(send: Send, variant: ProjectionVariant, value: string) {
   };
 }
 
-/** The `objectType` a search sent, through SearchObject or HandlerSystem search_object. */
+/** The `objectType` a search sent, through SearchObject or HandlerSearch search_object. */
 async function searched(
-  tool: 'SearchObject' | 'HandlerSystem',
+  tool: 'SearchObject' | 'HandlerSearch',
   variant: ProjectionVariant,
   value: string,
 ) {
@@ -152,9 +152,9 @@ async function searched(
       { object_name: 'Z*', object_type: value },
     );
   } else {
-    await handleHandlerSystem(
+    await handleHandlerSearch(
       { connection },
-      { action: 'search_object', object_name: 'Z*', object_type: value },
+      { action: 'search_object', query: 'Z*', object_type: value },
     );
   }
   assert.equal(connection.requests.length, 1);
@@ -361,7 +361,7 @@ describe('a lower-case value is a friendly name, an upper-case one a code, main 
   }
 
   const searchCases = VARIANTS.flatMap((variant) =>
-    (['SearchObject', 'HandlerSystem'] as const).map(
+    (['SearchObject', 'HandlerSearch'] as const).map(
       (tool) => [tool, variant] as const,
     ),
   );

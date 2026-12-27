@@ -42,7 +42,7 @@ export const ACTIVATE_CLASS = tool('ActivateClass', 'HandlerActivate', 'CLASS');
 export const DELETE_CLASS = tool('DeleteClass', 'HandlerDelete', 'CLASS');
 /** A table's field list: on compact, `HandlerGet` on a table (part fields). */
 export const TABLE_FIELDS = tool('GetDdicFields', 'HandlerGet', 'TABLE');
-export const WHERE_USED = tool('GetWhereUsed', 'HandlerSystem', 'where_used');
+export const WHERE_USED = tool('GetWhereUsed', 'HandlerSearch', 'where_used');
 /** The lines of usages already listed: where-used with its `object_identifiers`. */
 export const USAGE_LINES = {
   tool: { ...WHERE_USED.tool, compactProperty: 'object_identifiers' },
@@ -50,12 +50,12 @@ export const USAGE_LINES = {
 /** A source search; with `objects`, in the objects named and their includes. */
 export const SEARCH_SOURCE = tool(
   'SearchSource',
-  'HandlerSystem',
+  'HandlerSearch',
   'search_source',
 );
 export const SEARCH_OBJECT = tool(
   'SearchObject',
-  'HandlerSystem',
+  'HandlerSearch',
   'search_object',
 );
 export const DUMPS = tool('RuntimeListFeeds', 'HandlerFeed', 'list');

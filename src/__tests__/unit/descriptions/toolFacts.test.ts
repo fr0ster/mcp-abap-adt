@@ -21,11 +21,13 @@ import {
 import {
   compactGetSchemaFor,
   compactLockSchemaFor,
-  compactSystemSchemaFor,
   compactUpdateSchemaFor,
-  SYSTEM_ACTIONS,
 } from '../../../lib/compact/compactSchemas';
 import { TOOL_DEFINITION as HandlerDebug } from '../../../lib/compact/debug/handleHandlerDebug';
+import {
+  handlerSearchDefinitionFor,
+  SEARCH_ACTIONS,
+} from '../../../lib/compact/searchGroup';
 
 /** The text of the argument `name` of `schema`. */
 function text(schema: z.ZodObject, name: string): string {
@@ -79,8 +81,8 @@ describe('what a model would get wrong is said at the argument', () => {
     );
     assert.ok(
       text(
-        compactSystemSchemaFor('onprem', SYSTEM_ACTIONS, 'onprem'),
-        'object_name',
+        handlerSearchDefinitionFor('onprem', SEARCH_ACTIONS).inputSchema,
+        'action',
       ).includes(HELD_NAME),
     );
   });

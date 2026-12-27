@@ -496,18 +496,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     },
     // Checks and tests.
     {
-      name: 'run-atc',
-      members: [
-        'HandlerSystem.atc_run',
-        'HandlerSystem.atc_status',
-        'HandlerSystem.atc_findings',
-      ],
-    },
-    {
-      name: 'stored-atc-results',
-      members: ['HandlerSystem.atc_results', 'HandlerSystem.atc_result'],
-    },
-    {
       name: 'run-unit-tests',
       members: [
         'HandlerUnitTestRun',
@@ -698,19 +686,19 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerVersionHistory.enhancement',
     'HandlerVersionHistory.transformation',
     // Finding and describing objects.
-    'HandlerSystem.search_object',
-    'HandlerSystem.search_source',
-    'HandlerSystem.where_used',
-    'HandlerSystem.package_tree',
-    'HandlerSystem.transports',
-    'HandlerSystem.keyword_documentation',
-    'HandlerRepository.inactive_objects',
-    'HandlerRepository.transaction',
-    'HandlerRepository.adt_types',
-    'HandlerRepository.describe',
-    'HandlerRepository.object_list',
-    'HandlerRepository.structures',
-    'HandlerRepository.type_info',
+    'HandlerSearch.search_object',
+    'HandlerSearch.search_source',
+    'HandlerSearch.where_used',
+    'HandlerSearch.package_tree',
+    'HandlerSearch.transports',
+    'HandlerSearch.keyword_documentation',
+    'HandlerSearch.inactive_objects',
+    'HandlerSearch.adt_types',
+    'HandlerSearch.describe',
+    'HandlerSearch.object_list',
+    'HandlerSearch.structures',
+    'HandlerSearch.type_info',
+    'HandlerSearch.browse',
     // Data.
     'HandlerGetData',
     // SAPscript texts: decoded lines, nothing else reads them.

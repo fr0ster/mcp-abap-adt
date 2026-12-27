@@ -891,14 +891,26 @@
     ]
   },
   {
-    "tool": "HandlerRepository",
+    "tool": "HandlerSearch",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerRepository.ts#handleHandlerRepository",
-    "sends": "one request: GET inactive objects, a transaction's properties, or the repository type list, as selected",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerSearch.ts#handleHandlerSearch",
+    "sends": "one request: GET inactive objects or the repository type list, as selected",
     "when": [
       {
         "argument": "action",
-        "equals": ["inactive_objects", "transaction", "adt_types"]
+        "equals": ["inactive_objects", "adt_types"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerSearch",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerSearch.ts#handleHandlerSearch",
+    "sends": "browse: POST /sap/bc/adt/repository/informationsystem/virtualfolders/contents",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["browse"]
       }
     ]
   },
@@ -935,9 +947,9 @@
     ]
   },
   {
-    "tool": "HandlerSystem",
+    "tool": "HandlerSearch",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerSearch.ts#handleHandlerSearch",
     "sends": "search_object: GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=…&maxResults=…[&objectType=…]",
     "when": [
       {
@@ -947,9 +959,9 @@
     ]
   },
   {
-    "tool": "HandlerSystem",
+    "tool": "HandlerSearch",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerSearch.ts#handleHandlerSearch",
     "sends": "where_used of one object without a type filter and without in_object: POST /sap/bc/adt/repository/informationsystem/usageReferences?uri=… with the default scope; with in_object its code lines are read with the identifiers that answer returns, and with object_identifiers a usage that came without a line is asked again alone, so neither is an entry",
     "when": [
       {
@@ -989,54 +1001,6 @@
           "function_module",
           "func"
         ]
-      }
-    ]
-  },
-  {
-    "tool": "HandlerSystem",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",
-    "sends": "atc_status: GET /sap/bc/adt/atc/runs/{id}",
-    "when": [
-      {
-        "argument": "action",
-        "equals": ["atc_status"]
-      }
-    ]
-  },
-  {
-    "tool": "HandlerSystem",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",
-    "sends": "atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false",
-    "when": [
-      {
-        "argument": "action",
-        "equals": ["atc_findings"]
-      }
-    ]
-  },
-  {
-    "tool": "HandlerSystem",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",
-    "sends": "atc_results: GET /sap/bc/adt/atc/results?createdBy={user}[&centralResult=true][&ageMin=N][&ageMax=N]",
-    "when": [
-      {
-        "argument": "action",
-        "equals": ["atc_results"]
-      }
-    ]
-  },
-  {
-    "tool": "HandlerSystem",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",
-    "sends": "atc_result: GET /sap/bc/adt/atc/results/{displayId}",
-    "when": [
-      {
-        "argument": "action",
-        "equals": ["atc_result"]
       }
     ]
   },

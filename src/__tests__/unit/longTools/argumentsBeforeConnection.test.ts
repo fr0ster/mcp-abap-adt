@@ -5,7 +5,7 @@
  * one — no fresh connection opened, no logon, nothing sent, no run started.
  * Both registration paths: the server instance (`BaseMcpServer`) and a
  * group registered on a plain `McpServer` (`BaseHandlerGroup`).
- * (`HandlerSystem`'s actions: `../handlerSystem/argumentsBeforeConnection`.)
+ * (`HandlerSearch`'s actions: `../handlerSearch/argumentsBeforeConnection`.)
  */
 
 import assert from 'node:assert/strict';

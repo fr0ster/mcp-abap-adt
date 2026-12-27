@@ -520,7 +520,7 @@ const NAMED = {
   compact: {
     sql: 'HandlerGetData',
     update: 'HandlerUpdate',
-    whereUsed: 'HandlerSystem',
+    whereUsed: 'HandlerSearch',
   },
 } as const;
 

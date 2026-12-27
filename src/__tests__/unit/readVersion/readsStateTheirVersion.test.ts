@@ -296,8 +296,6 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
     'reads or runs runtime dumps, traces, feeds or messages',
   HandlerProfileView: 'reads or runs runtime dumps, traces, feeds or messages',
   HandlerServiceBindingListTypes: 'lists the binding types',
-  HandlerSystem:
-    'its search_source reads follow a package walk the fake does not answer (searchSourceVersions.test.ts asserts them); its other actions search the repository and read where-used lists, package trees, transports and ATC results',
   HandlerServiceBindingValidate: 'validates a binding name',
   HandlerTransport: 'works on transport requests',
   HandlerUnitTestResult: 'runs ABAP Unit or reads a run',
@@ -379,7 +377,7 @@ interface Sample {
 
 /** Sample calls for tools whose required arguments alone end before a read. */
 const SAMPLES: Readonly<Record<string, Sample>> = {
-  HandlerRepository: {
+  HandlerSearch: {
     args: { action: 'structures', structure_name: 'ZMCP_SHR_STRU' },
     body: corpusBody('read-metadata-structure--01-structures-zmcpshrstru'),
   },
@@ -642,8 +640,7 @@ function callsOf(tool: string, entry: HandlerEntry): Sample[] {
 function declaresReadVersion(entry: HandlerEntry): boolean {
   const version = entry.toolDefinition.inputSchema.shape.version;
   return (
-    (entry.toolDefinition.name === 'HandlerRepository' &&
-      version !== undefined) ||
+    (entry.toolDefinition.name === 'HandlerSearch' && version !== undefined) ||
     version === READ_VERSION_FIELD ||
     version === READ_VERSION_FIELD_UNDEFAULTED
   );
@@ -652,7 +649,7 @@ function declaresReadVersion(entry: HandlerEntry): boolean {
 /** Whether a call of `tool` with `args` reads at the version it is given. */
 function takesVersion(entry: HandlerEntry, args: Record<string, unknown>) {
   if (!declaresReadVersion(entry)) return false;
-  if (entry.toolDefinition.name === 'HandlerRepository') {
+  if (entry.toolDefinition.name === 'HandlerSearch') {
     return args.action === 'structures';
   }
   if (entry.toolDefinition.name !== 'HandlerGet') return true;

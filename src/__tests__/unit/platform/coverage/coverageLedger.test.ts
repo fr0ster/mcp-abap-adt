@@ -141,7 +141,9 @@ describe('the coverage ledger guard', () => {
     // four fewer.
     // HandlerSession in place of compact's two leftover-session tools
     // (2026-12-25): two fewer.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 368);
+    // HandlerSearch in place of HandlerSystem and HandlerRepository
+    // (2026-12-25): one fewer.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 367);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

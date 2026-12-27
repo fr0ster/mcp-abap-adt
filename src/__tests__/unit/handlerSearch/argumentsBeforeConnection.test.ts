@@ -1,7 +1,7 @@
 /**
- * `HandlerSystem`'s per-action arguments are checked by its schema, before
- * dispatch: a missing or blank required argument is refused in the
- * target's words, with `background` true and false, with a fresh-connection factory
+ * `HandlerSearch`'s per-action arguments are checked by its schema, before
+ * dispatch: a missing or blank required argument is refused in its own
+ * words or the target's, with `background` true and false, with a fresh-connection factory
  * and without one — no fresh connection opened, no logon, nothing sent, no
  * run started. Both registration paths: the server instance
  * (`BaseMcpServer`) and a group registered on a plain `McpServer`
@@ -17,7 +17,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CompactReadOnlyHandlersGroup } from '../../../../compact-readonly-entries/src/group';
-import type { SystemAction } from '../../../lib/compact';
+import type { SearchAction } from '../../../lib/compact';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
@@ -33,76 +33,43 @@ beforeEach(() => {
 
 afterEach(() => mock.restoreAll());
 
-/** Each argument its full tool requires, missing, and the target's words. */
+/** Each argument an action requires, missing, and the words it is refused with. */
 const MISSING: ReadonlyArray<
-  readonly [SystemAction, string, Record<string, unknown>, string]
+  readonly [SearchAction, string, Record<string, unknown>, string]
 > = [
   [
     'search_source',
     'query',
     { packages: ['ZPKG_A'] },
-    'HandlerSystem: SearchSource: Invalid input: expected string, received undefined at query',
+    'query is required for search_source',
   ],
-  [
-    'search_object',
-    'object_name',
-    {},
-    'HandlerSystem: SearchObject: object_name is required at object_name',
-  ],
+  ['search_object', 'query', {}, 'query is required for search_object'],
   [
     'where_used',
     'object_name',
     { object_type: 'class' },
-    'HandlerSystem: GetWhereUsed: Object name is required at object_name',
+    'HandlerSearch: GetWhereUsed: Object name is required at object_name',
   ],
   [
     'where_used',
     'object_type',
     { object_name: 'ZCL_A' },
-    'HandlerSystem: GetWhereUsed: Object type is required at object_type',
+    'HandlerSearch: GetWhereUsed: Object type is required at object_type',
   ],
   [
     'package_tree',
     'package_name',
     {},
-    'HandlerSystem: GetPackageTree: package_name is required at package_name',
+    'HandlerSearch: GetPackageTree: package_name is required at package_name',
   ],
-  [
-    'atc_findings',
-    'worklist_id',
-    {},
-    'HandlerSystem: GetATCFindings: worklist_id is required. RunATC answers one on every run. at worklist_id',
-  ],
-  [
-    'atc_results',
-    'created_by',
-    {},
-    'HandlerSystem: ListATCResults: created_by is required: a user name, or * for every user. at created_by',
-  ],
-  [
-    'atc_result',
-    'display_id',
-    {},
-    'HandlerSystem: GetATCResult: display_id is required. ListATCResults answers one per result. at display_id',
-  ],
+  ['describe', 'objects', {}, 'objects is required for describe'],
+  ['type_info', 'type_name', {}, 'type_name is required for type_info'],
   // A blank value is refused as a missing one (Codex, 24.0.0 re-review).
-  [
-    'search_object',
-    'object_name blank',
-    { object_name: '' },
-    'HandlerSystem: SearchObject: object_name is required at object_name',
-  ],
   [
     'where_used',
     'object_name blank',
     { object_name: '  ', object_type: 'class' },
-    'HandlerSystem: GetWhereUsed: Object name is required at object_name',
-  ],
-  [
-    'atc_result',
-    'display_id blank',
-    { display_id: ' ' },
-    'HandlerSystem: GetATCResult: display_id is required. ListATCResults answers one per result. at display_id',
+    'HandlerSearch: GetWhereUsed: Object name is required at object_name',
   ],
 ];
 
@@ -117,7 +84,7 @@ const SETUPS = [
 ] as const;
 
 for (const [_n, injected, bg] of SETUPS) {
-  describe(format('HandlerSystem on the server, %s', _n), () => {
+  describe(format('HandlerSearch on the server, %s', _n), () => {
     for (const [action, _argument, args, words] of MISSING) {
       it(
         format(
@@ -127,12 +94,12 @@ for (const [_n, injected, bg] of SETUPS) {
         ),
         async (t) => {
           const fresh = t.mock.method(packageSessions, 'openFreshConnection');
-          const stand = await longStand('HandlerSystem', {
+          const stand = await longStand('HandlerSearch', {
             injected,
             backgroundRuns: new InMemoryBackgroundRuns(),
           });
           try {
-            const answer = await stand.call('HandlerSystem', {
+            const answer = await stand.call('HandlerSearch', {
               action,
               background: bg,
               ...args,
@@ -155,7 +122,7 @@ for (const [_n, injected, bg] of SETUPS) {
   });
 }
 
-describe('HandlerSystem registered on a plain McpServer', () => {
+describe('HandlerSearch registered on a plain McpServer', () => {
   for (const [action, _argument, args, words] of MISSING) {
     it(
       format(
@@ -183,8 +150,8 @@ describe('HandlerSystem registered on a plain McpServer', () => {
         const server = new McpServer({ name: 'plain', version: '1.0.0' });
         const entry = group
           .getHandlers()
-          .find((e) => e.toolDefinition.name === 'HandlerSystem');
-        if (entry === undefined) throw new Error('no HandlerSystem');
+          .find((e) => e.toolDefinition.name === 'HandlerSearch');
+        if (entry === undefined) throw new Error('no HandlerSearch');
         group.registerOneTool(server, entry, async () => {
           asked.push('context');
           return context;
@@ -198,7 +165,7 @@ describe('HandlerSystem registered on a plain McpServer', () => {
           ]);
           const before = standIn.requests.length;
           const answer = (await client.callTool({
-            name: 'HandlerSystem',
+            name: 'HandlerSearch',
             arguments: { action, ...args },
           })) as CallAnswer;
           assert.equal(answer.isError, true);

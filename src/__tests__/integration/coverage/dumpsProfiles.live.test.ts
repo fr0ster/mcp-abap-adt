@@ -10,7 +10,8 @@
  *   context is not the suite's. Its dump is the one the feed did not list
  *   before the run and whose default view names the class.
  *   `HandlerFeed` `list` lists it with its `dump_id`; `view` reads it by
- *   that link in each of its views.
+ *   that link in each of its views (the formatted one as its outline, then
+ *   whole with `dump_sections` "all").
  * - **Gateway errors.** `HandlerFeed` `list` reads the Gateway error log;
  *   `view` reads the newest error by its `detailUri`. A system that logged
  *   no Gateway error skips the case, naming why: no test makes one.
@@ -84,6 +85,26 @@ function entriesOf(step: string, answer: LiveAnswer): unknown[] {
   const entries = member(payloadOf(succeeded(step, answer)), 'entries');
   if (!Array.isArray(entries)) throw new Error(`${step} answered no entries`);
   return entries;
+}
+
+/**
+ * Whether `value`, a part of an answer, names `className`: an absent part
+ * fails in words that say which part was missing and what the answer held,
+ * never as a crash.
+ */
+function names(
+  value: unknown,
+  className: string,
+  what: string,
+  answered: unknown,
+): boolean {
+  const text = JSON.stringify(value);
+  if (text === undefined) {
+    assert.fail(
+      `${what} is missing from the answer: ${JSON.stringify(answered)?.slice(0, 2_000)}`,
+    );
+  }
+  return text.toUpperCase().includes(className);
 }
 
 /** The dump ids the feed lists now. */
@@ -241,9 +262,7 @@ liveSuite(['onprem', 'cloud'], 'Compact dumps and profiles', () => {
     assert.equal(member(whole, 'view'), 'default');
     assert.notEqual(member(whole, 'summary'), undefined);
     assert.ok(
-      JSON.stringify(member(whole, 'payload'))
-        .toUpperCase()
-        .includes(dumpClass),
+      names(member(whole, 'payload'), dumpClass, 'the default payload', whole),
       'the default view does not name the class',
     );
 
@@ -262,12 +281,37 @@ liveSuite(['onprem', 'cloud'], 'Compact dumps and profiles', () => {
       link: dump,
       dump_view: 'formatted',
     });
+    // Without dump_sections the formatted view answers its outline: what it
+    // leaves out said first (`partial`), the summary and the sections to
+    // read (RuntimeGetDumpById's sectioned answer, the same on core).
     const formatted = payloadOf(succeeded('HandlerFeed', formattedAnswer));
     assert.equal(member(formatted, 'view'), 'formatted');
+    assert.equal(
+      typeof member(formatted, 'partial'),
+      'string',
+      `the formatted outline does not say what it leaves out: ${JSON.stringify(formatted).slice(0, 2_000)}`,
+    );
+    const sections = member(formatted, 'sections');
     assert.ok(
-      JSON.stringify(member(formatted, 'payload'))
-        .toUpperCase()
-        .includes(dumpClass),
+      Array.isArray(sections) && sections.length > 0,
+      `the formatted outline lists no section: ${JSON.stringify(formatted).slice(0, 2_000)}`,
+    );
+
+    const wholeTextAnswer = await liveCall('HandlerFeed', {
+      action: 'view',
+      link: dump,
+      dump_view: 'formatted',
+      dump_sections: 'all',
+    });
+    const wholeText = payloadOf(succeeded('HandlerFeed', wholeTextAnswer));
+    assert.equal(member(wholeText, 'view'), 'formatted');
+    assert.ok(
+      names(
+        member(wholeText, 'payload'),
+        dumpClass,
+        'the formatted text',
+        wholeText,
+      ),
       'the formatted view does not name the class',
     );
   });

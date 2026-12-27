@@ -1,6 +1,7 @@
 import {
   compactFeedSchema,
   FEED_ACTIONS,
+  type FeedArgs,
   handlerFeedDefinition,
   routedListing,
   routedModes,
@@ -13,7 +14,6 @@ import {
   handleRuntimeListFeedPage,
 } from '@mcp-abap-adt/lib/handlers/read';
 import { return_error } from '@mcp-abap-adt/lib/utils';
-import type * as z from 'zod';
 
 export const TOOL_DEFINITION = {
   name: 'HandlerFeed',
@@ -33,8 +33,6 @@ export const TOOL_DEFINITION = {
   }),
 } as const;
 
-type HandlerFeedArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
-
 /** Where a Gateway error's own document is: its link holds this. */
 const GATEWAY_ERROR_LINK = '/gw/errorlog/';
 
@@ -49,7 +47,7 @@ const SYSTEM_MESSAGE_ID = 'uuid:';
  */
 export async function handleHandlerFeed(
   context: HandlerContext,
-  args: HandlerFeedArgs,
+  args: FeedArgs,
 ) {
   if (args.action === 'list') {
     return handleRuntimeListFeedPage(

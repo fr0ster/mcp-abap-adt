@@ -1116,8 +1116,8 @@ export const FIELD_TEXTS = {
     },
   },
   HandlerFeed: {
-    feed_type:
-      'Which runtime feed to list. Default "dumps" (ABAP short dumps). "system_messages" and "gateway_errors" read the other two ADT runtime feeds through the same call.',
+    action: 'The read',
+    feed_type: 'Which runtime feed to list; the ABAP short dumps when omitted.',
     user: 'Entries of this user.',
     runtime_error: 'Dumps whose runtime error contains this text, in any case.',
     exception: 'Dumps whose exception class contains this text, in any case.',
@@ -1128,7 +1128,6 @@ export const FIELD_TEXTS = {
       'Dumps whose application component contains this text, in any case.',
     service:
       'Gateway errors of this service (its technical name), exact match. Gateway errors only.',
-    top: 'Entries the page holds, 1 to 100 (SAP answers 100 when top is absent).',
     from: 'Start of time range (YYYYMMDDHHMMSS, UTC). The gateway_errors feed ignores it and serves only its newest errors: where they do not reach from, the errors are read from the log tables /IWFND/SU_ERRLOG and /IWBEP/SU_ERRLOG when the table lists allow them (# route sql), else the answer says first it is partial (# partial).',
     to: "End of time range (YYYYMMDDHHMMSS), inclusive: the page holds the entries up to that second; a previous answer's next_to is the next page's to, and that page starts at the boundary second, inclusive.",
     link: "The link of a dump or Gateway error, as a feed page gives it: a dump's dump_id or URI, or a Gateway error's link. Or give opid with detail_kind (at detail full).",
@@ -1141,7 +1140,7 @@ export const FIELD_TEXTS = {
       'With dump_view "formatted": the sections to read — their indexes, as the formatted view without dump_sections numbers them — or "all" for the whole text (it runs to hundreds of kilobytes).',
 
     feed_action_words: {
-      list: 'list (one page of a feed)',
+      list: 'list (one page of a feed, at most 100 entries, 100 when top is absent)',
       view: 'view (one dump or Gateway error, by its link)',
     },
     feed_pairs: {
@@ -1278,6 +1277,9 @@ export const FIELD_TEXTS = {
       'Source to check instead of the saved one; nothing is saved; object_type says which types take it.',
   },
   HandlerGetData: {
+    object_name: 'The table or CDS view read, all columns.',
+    object_name_beside_sql:
+      'Without sql_query: the table or CDS view read, all columns.',
     max_rows:
       'Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.',
     sql_query:

@@ -4,6 +4,11 @@
  * (`compactGroupsMatrix.test.ts`) holds every compact start to, in one place.
  */
 import type * as z from 'zod';
+import {
+  FEED_ACTIONS,
+  FEED_CONTRACT,
+  handlerFeedDefinition,
+} from '../../lib/compact/compactSchemas';
 import type { AnyGroupContract } from '../../lib/compact/contract';
 import {
   handlerScriptDefinition,
@@ -52,6 +57,25 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
         handlerScriptDefinition(open.filter(isScriptAction)).inputSchema,
     },
   ],
+  [
+    'HandlerFeed',
+    {
+      contract: FEED_CONTRACT,
+      schemaOf: (open) =>
+        handlerFeedDefinition(
+          FEED_ACTIONS.filter((action) => open.includes(action)),
+        ).inputSchema,
+    },
+  ],
+]);
+
+/**
+ * The groups with no action enum (spec §7: `HandlerGetData` does one read),
+ * which a `CompactGroupContract` cannot state: each is held to the rules a
+ * listing alone shows, its findings failed, not reported.
+ */
+export const LISTING_ENFORCED: ReadonlySet<CompactGroup> = new Set([
+  'HandlerGetData',
 ]);
 
 /** The task each group's move is (the plan's order, §4 of the revision): the work a report finding goes to. */

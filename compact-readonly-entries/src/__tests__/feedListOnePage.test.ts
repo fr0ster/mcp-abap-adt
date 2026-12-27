@@ -201,9 +201,10 @@ describe('HandlerFeed list reads one page', () => {
 
   it('the parameters say the next page starts at the boundary second, inclusive', () => {
     // The description states the function; the paging rule and the bound
-    // of top are the parameters'.
+    // of a page are the parameters': top keeps the shared words (SC7), so
+    // the bound is in list's action words.
     const schema = listedJson(TOOL_DEFINITION.inputSchema);
-    assert.ok(jsonAt(schema, 'top').description?.includes('100'));
+    assert.ok(jsonAt(schema, 'action').description?.includes('100'));
     assert.ok(
       jsonAt(schema, 'to').description?.includes('boundary second, inclusive'),
     );

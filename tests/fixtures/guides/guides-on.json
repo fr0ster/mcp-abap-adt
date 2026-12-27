@@ -1980,7 +1980,7 @@
       {
         "name": "HandlerFeed",
         "description": "[read-only] Lists one page of the dumps, system messages or SAP Gateway errors, newest first, reads one dump or Gateway error by its link from a feed page. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "f5f88ec1fd9106a719f0026fc7742d1233651ad56d4c96a48fe0a8796aaedd2c"
+        "schema": "d9d2a7f841f8aeb3b61d1c128dfcce9d3ee7bbc95ba31cf51555dcd0c7ddde6e"
       },
       {
         "name": "HandlerServiceBindingListTypes",

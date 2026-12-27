@@ -64,10 +64,12 @@ import {
   outputSchemaField,
 } from '../structuredAnswers/compact';
 import { byVariant } from '../variantDefinition';
+import { FACTS } from './actionFacts';
 import {
   type CompactObjectType,
   isMessageClassType,
 } from './compactObjectTypes';
+import { contractSchema, groupContract } from './contract';
 import { FIELD_TEXTS, objectTypeText } from './fieldTexts';
 import { type Left, leftOf, when } from './memberTexts';
 import { ownArgumentsRule } from './messageArguments';
@@ -90,6 +92,13 @@ import {
   classIncludesOf,
   isEnhancementHost,
 } from './readParts';
+import {
+  backgroundText,
+  sharedBackground,
+  sharedCount,
+  sharedEnum,
+  sharedString,
+} from './sharedFields';
 import { isSourceless, isSourcelessName, SOURCELESS } from './sourceless';
 
 /**
@@ -2269,44 +2278,140 @@ export const compactProfileViewSchema = z.object({
     .describe(FIELD_TEXTS.HandlerProfileView.offset),
 });
 
-/** `HandlerFeed`'s arguments of `list`, and `detail`. */
-const DUMP_LIST_FIELDS = {
-  ...COMPACT_DETAIL_SHAPE,
-  feed_type: z
-    .enum(['dumps', 'system_messages', 'gateway_errors'])
-    .optional()
-    .describe(FIELD_TEXTS.HandlerFeed.feed_type),
-  user: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.user),
-  runtime_error: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerFeed.runtime_error),
-  exception: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.exception),
-  object_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerFeed.object_name),
-  package: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.package),
-  component: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.component),
-  service: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.service),
-  top: z.number().optional().describe(FIELD_TEXTS.HandlerFeed.top),
-  from: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.from),
-  to: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.to),
+/** `HandlerFeed`'s actions: a page of a feed, and one entry of it. */
+export const FEED_ACTIONS = ['list', 'view'] as const;
+
+/** One of {@link FEED_ACTIONS}. */
+export type FeedAction = (typeof FEED_ACTIONS)[number];
+
+const FEED_TEXTS = FIELD_TEXTS.HandlerFeed;
+
+/** The feeds `list` reads. */
+const FEED_TYPES = ['dumps', 'system_messages', 'gateway_errors'] as const;
+
+/** `list`'s own fields: the feed and the filters of its query (each a filter, SC2). */
+const FEED_LIST_OWN = {
+  feed_type: { schema: z.enum(FEED_TYPES), text: FEED_TEXTS.feed_type },
+  user: { schema: z.string(), text: FEED_TEXTS.user },
+  runtime_error: { schema: z.string(), text: FEED_TEXTS.runtime_error },
+  exception: { schema: z.string(), text: FEED_TEXTS.exception },
+  object_name: { schema: z.string(), text: FEED_TEXTS.object_name },
+  package: { schema: z.string(), text: FEED_TEXTS.package },
+  component: { schema: z.string(), text: FEED_TEXTS.component },
+  service: { schema: z.string(), text: FEED_TEXTS.service },
+  from: { schema: z.string(), text: FEED_TEXTS.from },
+  to: { schema: z.string(), text: FEED_TEXTS.to },
 };
 
-/** The refusal of a `top` outside one page. */
+/** `view`'s own fields: what a feed page gives of one entry, and how a dump is read. */
+const FEED_VIEW_OWN = {
+  link: { schema: z.string(), text: FEED_TEXTS.link },
+  opid: { schema: z.string(), text: FEED_TEXTS.opid },
+  detail_kind: { schema: z.string(), text: FEED_TEXTS.detail_kind },
+  dump_view: {
+    schema: z.enum(['default', 'summary', 'formatted']),
+    text: FEED_TEXTS.dump_view,
+  },
+  dump_sections: {
+    schema: z.union([z.array(z.number().int().min(0)), z.literal('all')]),
+    text: FEED_TEXTS.dump_sections,
+  },
+};
+
+/** The fields `list` takes but `background`. */
+const FEED_LIST_TAKES = [
+  'feed_type',
+  'user',
+  'runtime_error',
+  'exception',
+  'object_name',
+  'package',
+  'component',
+  'service',
+  'top',
+  'from',
+  'to',
+  'detail',
+] as const;
+
+/** The fields `view` takes but `background`. */
+const FEED_VIEW_TAKES = [
+  'link',
+  'opid',
+  'detail_kind',
+  'dump_view',
+  'dump_sections',
+  'detail',
+] as const;
+
+/** `HandlerFeed`'s `action` words with `open` served. */
+const feedActionText = (open: readonly FeedAction[]) =>
+  `${FEED_TEXTS.action}: ${open.map((action) => FEED_TEXTS.feed_action_words[action]).join(', ')}.`;
+
+/**
+ * `HandlerFeed`'s contract (spec §12): two reads, each in HandlerBatch (the
+ * batch table records both), `top`, `detail` and `background` the shared
+ * fields; `object_name` and `package` are the listed exception (SC2: filters
+ * of the feed query).
+ */
+export const FEED_CONTRACT = groupContract({
+  tool: 'HandlerFeed',
+  actions: FEED_ACTIONS,
+  readGroup: true,
+  facts: { list: FACTS.read, view: FACTS.read },
+  batch: { list: true, view: true },
+  own: { ...FEED_LIST_OWN, ...FEED_VIEW_OWN },
+  shared: {
+    top: sharedCount('top'),
+    detail: sharedEnum('detail'),
+    background: sharedBackground({ read: FEED_ACTIONS }),
+  },
+  fields: {
+    list: { takes: [...FEED_LIST_TAKES, 'background'], needs: [] },
+    view: { takes: [...FEED_VIEW_TAKES, 'background'], needs: [] },
+  },
+  actionText: feedActionText,
+});
+
+/** The contract as a background run calls it: the same, `background` the wrapper's. */
+const FEED_IN_CALL_CONTRACT = groupContract({
+  ...FEED_CONTRACT,
+  shared: { top: sharedCount('top'), detail: sharedEnum('detail') },
+  fields: {
+    list: { takes: FEED_LIST_TAKES, needs: [] },
+    view: { takes: FEED_VIEW_TAKES, needs: [] },
+  },
+});
+
+/** `HandlerFeed`'s arguments, each field given or absent. */
+export interface FeedArgs {
+  readonly action: string;
+  readonly feed_type?: (typeof FEED_TYPES)[number] | undefined;
+  readonly user?: string | undefined;
+  readonly runtime_error?: string | undefined;
+  readonly exception?: string | undefined;
+  readonly object_name?: string | undefined;
+  readonly package?: string | undefined;
+  readonly component?: string | undefined;
+  readonly service?: string | undefined;
+  readonly top?: number | undefined;
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
+  readonly detail?: (typeof DETAIL_LEVELS)[number] | undefined;
+  readonly link?: string | undefined;
+  readonly opid?: string | undefined;
+  readonly detail_kind?: string | undefined;
+  readonly dump_view?: 'default' | 'summary' | 'formatted' | undefined;
+  readonly dump_sections?: number[] | 'all' | undefined;
+}
+
+/** The refusal of a `top` beyond one page. */
 const DUMP_LIST_TOP_WORDS = `top must be a whole number from 1 to ${FEED_PAGE_MAX}, the most entries SAP answers in one request; read on with the next_to of the answer as to.`;
 
 /** `top` one page at most; the dumps filters only on the dumps feed, each one operand. */
-function dumpListRules(
-  args: z.output<z.ZodObject<typeof DUMP_LIST_FIELDS>>,
-  ctx: z.RefinementCtx,
-): void {
+function dumpListRules(args: FeedArgs, ctx: z.RefinementCtx): void {
   const top = args.top;
-  if (
-    top !== undefined &&
-    (!Number.isInteger(top) || top < 1 || top > FEED_PAGE_MAX)
-  ) {
+  if (top !== undefined && top > FEED_PAGE_MAX) {
     ctx.addIssue({
       code: 'custom',
       message: DUMP_LIST_TOP_WORDS,
@@ -2325,115 +2430,17 @@ function dumpListRules(
   }
 }
 
-/** `HandlerFeed`'s actions: a page of a feed, and one entry of it. */
-export const FEED_ACTIONS = ['list', 'view'] as const;
-
-/** One of {@link FEED_ACTIONS}. */
-export type FeedAction = (typeof FEED_ACTIONS)[number];
-
-/** The arguments `view` takes beside `action`, `detail` and `background`. */
-const FEED_VIEW_FIELDS = {
-  link: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.link),
-  opid: z.string().optional().describe(FIELD_TEXTS.HandlerFeed.opid),
-  detail_kind: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerFeed.detail_kind),
-  dump_view: z
-    .enum(['default', 'summary', 'formatted'])
-    .optional()
-    .describe(FIELD_TEXTS.HandlerFeed.dump_view),
-  dump_sections: z
-    .union([z.array(z.number().int().min(0)), z.literal('all')])
-    .optional()
-    .describe(FIELD_TEXTS.HandlerFeed.dump_sections),
-};
-
-/** Each action's words in `action`'s description. */
-const FEED_ACTION_WORDS: Readonly<Record<FeedAction, string>> =
-  FIELD_TEXTS.HandlerFeed.feed_action_words;
-
-/** `HandlerFeed`'s properties with `actions` named in `action`, before the takes leave some out. */
-function allFeedProperties(actions: readonly FeedAction[]) {
-  return {
-    action: listedValues(actions).describe(
-      `The read, required: ${actions.map((action) => FEED_ACTION_WORDS[action]).join(', ')}.`,
-    ),
-    ...DUMP_LIST_FIELDS,
-    ...FEED_VIEW_FIELDS,
-  };
-}
-
-/** One of `HandlerFeed`'s properties. */
-type FeedProperty = Extract<keyof ReturnType<typeof allFeedProperties>, string>;
-
-/** What each action takes beside `action` and `detail`. */
-const FEED_TAKES = takesOf<FeedProperty, FeedAction>()({
-  every: ['action', 'detail'],
-  members: {
-    list: [
-      'feed_type',
-      'user',
-      'runtime_error',
-      'exception',
-      'object_name',
-      'package',
-      'component',
-      'service',
-      'top',
-      'from',
-      'to',
-    ],
-    view: ['link', 'opid', 'detail_kind', 'dump_view', 'dump_sections'],
-  },
-});
-
-/** Every name `HandlerFeed` declares, `background` included. */
-const FEED_DECLARED: ReadonlySet<string> = new Set([
-  'background',
-  ...FEED_TAKES.every,
-  ...FEED_ACTIONS.flatMap((action) => FEED_TAKES.members[action]),
-]);
-
-/** The in-call schema of `HandlerFeed` with `actions`: only what they take. */
-function feedInCall(actions: readonly FeedAction[]) {
-  return createArguments(
-    'HandlerFeed',
-    offered(allFeedProperties(actions), FEED_TAKES, actions),
-  );
-}
-
-/** A `HandlerFeed` call's arguments, `background` aside. */
-type FeedArgs = z.output<ReturnType<typeof feedInCall>>;
-
 /**
- * An argument the action does not take is refused by name; `list` keeps
- * the rules of one page, and `view` needs a link, or an opid with its
- * detail_kind.
+ * The rules of one action beyond the contract's (which refuses an argument
+ * the action does not take): `list` keeps the rules of one page, and `view`
+ * needs a link, or an opid with its detail_kind.
  */
 function feedRule(args: FeedArgs, ctx: z.RefinementCtx): void {
-  const { action } = args;
-  const taken: readonly string[] = [
-    'background',
-    ...FEED_TAKES.every,
-    ...FEED_TAKES.members[action],
-  ];
-  for (const [name, value] of Object.entries(args)) {
-    if (value === undefined || taken.includes(name)) continue;
-    // A name the group does not declare is a host's (`withStateHandle` on
-    // Streamable HTTP): the strict schema refuses any other, so the action
-    // does not judge it.
-    if (!FEED_DECLARED.has(name)) continue;
-    ctx.addIssue({
-      code: 'custom',
-      path: [name],
-      message: `${name} is not an argument of action ${action}`,
-    });
-  }
-  if (action === 'list') {
+  if (args.action === 'list') {
     dumpListRules(args, ctx);
     return;
   }
+  if (args.action !== 'view') return;
   const { link, opid, detail_kind } = args;
   if (stated(link) && (opid !== undefined || detail_kind !== undefined)) {
     ctx.addIssue({
@@ -2456,18 +2463,16 @@ function feedRule(args: FeedArgs, ctx: z.RefinementCtx): void {
   }
 }
 
-/** `HandlerFeed`'s schema with `actions`: `background` listed, the in-call one recorded beside it. */
+/** `HandlerFeed`'s schema with `actions`: built by its contract, `background` listed, the in-call one recorded beside it. */
 function feedSchemaFor(actions: readonly FeedAction[]) {
-  const inCall = feedInCall(actions);
   return withInCallSchema(
-    inCall.extend({ background: LONG_BACKGROUND_FIELD }).superRefine(feedRule),
-    inCall.superRefine(feedRule),
+    contractSchema(FEED_CONTRACT, actions).superRefine(feedRule),
+    contractSchema(FEED_IN_CALL_CONTRACT, actions).superRefine(feedRule),
   );
 }
 
 /** Each action as an action and object pair. */
-const FEED_PAIRS: Readonly<Record<FeedAction, string>> =
-  FIELD_TEXTS.HandlerFeed.feed_pairs;
+const FEED_PAIRS: Readonly<Record<FeedAction, string>> = FEED_TEXTS.feed_pairs;
 
 /** `HandlerFeed`'s description, schema and members with `actions`. */
 export function handlerFeedDefinition(actions: readonly FeedAction[]) {
@@ -3697,14 +3702,25 @@ export function handlerSystemDefinition() {
   };
 }
 
+/** `HandlerGetData`'s `object_name`: the shared name (SC2), scoped where `sql_query` is offered beside it. */
+const DATA_OBJECT_NAME = sharedString('object_name');
+
+/**
+ * `HandlerGetData`'s `background` (SC8): the shared lead and the read's tail.
+ * The tool has no actions (spec §7), so the read is the tool itself.
+ */
+const DATA_BACKGROUND_FIELD = z
+  .boolean()
+  .optional()
+  .describe(backgroundText({ read: ['HandlerGetData'] }, ['HandlerGetData']));
+
 /** The properties of `HandlerGetData` beside its `sql_query`. */
 function getDataProperties(sql: boolean) {
   return {
-    object_name: z
-      .string()
+    object_name: DATA_OBJECT_NAME.schema
       .optional()
       .describe(
-        `Table or CDS view whose rows are read, all columns.${sql ? ' Used when sql_query is absent.' : ''}`,
+        `${sql ? FIELD_TEXTS.HandlerGetData.object_name_beside_sql : FIELD_TEXTS.HandlerGetData.object_name} ${DATA_OBJECT_NAME.textFor([])}`,
       ),
   };
 }
@@ -3749,7 +3765,7 @@ const GET_DATA_FIELDS = {
 
 export const compactGetDataSchema = withInCallSchema(
   z
-    .object({ background: LONG_BACKGROUND_FIELD, ...GET_DATA_FIELDS })
+    .object({ background: DATA_BACKGROUND_FIELD, ...GET_DATA_FIELDS })
     .superRefine(oneDataRead),
   z.object(GET_DATA_FIELDS).superRefine(oneDataRead),
 );
@@ -3801,7 +3817,7 @@ export function handlerGetDataSqlOnlyDefinition() {
       notes: [longRunning],
     }),
     inputSchema: withInCallSchema(
-      schema.extend({ background: LONG_BACKGROUND_FIELD }),
+      schema.extend({ background: DATA_BACKGROUND_FIELD }),
       schema,
     ),
   };
@@ -3820,7 +3836,7 @@ export function handlerGetDataWithoutSqlDefinition() {
     inputSchema: withInCallSchema(
       z
         .object({
-          background: LONG_BACKGROUND_FIELD,
+          background: DATA_BACKGROUND_FIELD,
           ...GET_TABLE_DATA_FIELDS,
         })
         .superRefine(oneDataRead),

@@ -115,7 +115,7 @@
   },
   "HandlerFeed": {
    "description": "b4c9da1928a32ded1c460c1c65bbca264536cdb96ee17dbc0c50a695888ce9e6",
-   "inputSchema": "d5d21e533074d9775edc1fb558085d07a28c497990e3dd034ace1199c06e53b7",
+   "inputSchema": "219c14e0ee16305d24e9fb0ec530ccf89e2880c1a840d841020fb8922cc67632",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerServiceBindingListTypes": {

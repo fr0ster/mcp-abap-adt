@@ -9,6 +9,11 @@ import {
   isAbapGitAction,
 } from '../../lib/compact/abapGit/definitions';
 import {
+  FEED_ACTIONS,
+  FEED_CONTRACT,
+  handlerFeedDefinition,
+} from '../../lib/compact/compactSchemas';
+import {
   type AnyGroupContract,
   contractSchema,
 } from '../../lib/compact/contract';
@@ -119,6 +124,25 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
         handlerSessionDefinition(open.filter(isSessionAction)).inputSchema,
     },
   ],
+  [
+    'HandlerFeed',
+    {
+      contract: FEED_CONTRACT,
+      schemaOf: (open) =>
+        handlerFeedDefinition(
+          FEED_ACTIONS.filter((action) => open.includes(action)),
+        ).inputSchema,
+    },
+  ],
+]);
+
+/**
+ * The groups with no action enum (spec §7: `HandlerGetData` does one read),
+ * which a `CompactGroupContract` cannot state: each is held to the rules a
+ * listing alone shows, its findings failed, not reported.
+ */
+export const LISTING_ENFORCED: ReadonlySet<CompactGroup> = new Set([
+  'HandlerGetData',
 ]);
 
 /** The task each group's move is (the plan's order, §4 of the revision): the work a report finding goes to. */

@@ -56,6 +56,7 @@ import {
   type CompactGroup,
   compactGroupOf,
   GROUP_TASK,
+  LISTING_ENFORCED,
   MOVED_CONTRACTS,
   REGROUPED_INTO,
 } from '../../helpers/compactGroups';
@@ -907,13 +908,25 @@ describe('the compact tool contract (spec §12) over every group and matrix star
           faults.push(`${group}: ${fault}`);
         }
       }
+      // A group with no action enum: the rules a listing alone shows, failed.
+      for (const tool of tools) {
+        const own = compactGroupOf(tool.name);
+        if (own === undefined || !LISTING_ENFORCED.has(own)) continue;
+        for (const fault of listedFaults(tool, own)) {
+          faults.push(`${tool.name}: ${fault}`);
+        }
+      }
       assert.deepEqual(faults, []);
     });
 
     it(`${start.where}: the rest are reported (todo per tool)`, () => {
       for (const tool of listings.get(start.where) ?? []) {
         const own = compactGroupOf(tool.name);
-        if (own !== undefined && MOVED_CONTRACTS.has(own)) continue;
+        if (
+          own !== undefined &&
+          (MOVED_CONTRACTS.has(own) || LISTING_ENFORCED.has(own))
+        )
+          continue;
         const group = groupFor(tool.name);
         for (const fault of listedFaults(tool, group)) {
           const byText = todo.get(tool.name) ?? new Map<string, string[]>();
@@ -948,7 +961,7 @@ describe('the compact tool contract (spec §12) over every group and matrix star
   });
 
   for (const group of COMPACT_GROUPS) {
-    if (MOVED_CONTRACTS.has(group)) continue;
+    if (MOVED_CONTRACTS.has(group) || LISTING_ENFORCED.has(group)) continue;
     it.todo(`${group}: moves to the contract in ${GROUP_TASK[group]}`);
   }
 

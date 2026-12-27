@@ -439,7 +439,8 @@ exporter's.
 
 ## The source-parts analyzer
 
-`GetSourcePart`, `GetObjectOutline`'s views and Compact `HandlerGetPartial`
+`GetSourcePart`, `GetObjectOutline`'s views and Compact `HandlerRead`'s outline,
+element and part reads
 read an object's source in parts
 through an analyzer (`docs/architecture/SOURCE_PARTS.md`). The shipped one is
 `@mcp-abap-adt/adt-code-analyzer`'s `AdtCodeAnalyzer` (`shippedCodeAnalyzer`).
@@ -541,7 +542,8 @@ read given an `envelope_handle`, answer `envelopes_unavailable`. See
 ## The read buffer
 
 The read buffer keeps the sources and class outlines the source-parts reads
-(`GetSourcePart`, `GetObjectOutline`, compact `HandlerGetPartial`) fetched,
+(`GetSourcePart`, `GetObjectOutline`, compact `HandlerRead`'s outline, element
+and part reads) fetched,
 each used only when SAP answers `304 Not Modified` to the conditional read
 standing for it on that call. It belongs to a long session, not to an
 instance: an embedder builds an instance per request with that request's

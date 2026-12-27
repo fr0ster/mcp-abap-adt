@@ -533,7 +533,7 @@ only while its long session is open.
 
 **The read buffer** (`InstanceReadBuffer`, `src/lib/sourceParts/readBuffer.ts`) keeps — per
 instance in the binaries, per long session for an embedder (the table below) — what the source-parts reads fetched (`GetSourcePart`, `GetObjectOutline`, compact
-`HandlerGetPartial`, through `codeAnalyzerOf`): each include's or module's source on its own
+`HandlerRead`'s outline, element and part reads, through `codeAnalyzerOf`): each include's or module's source on its own
 `ETag`, and a class's own source and its outline on the class metadata's `ETag` (other outlines are
 read whole). The next read sends `If-None-Match` (adt-clients' `ifNoneMatch`, `notModified` on a
 `304`); a kept answer is returned only when SAP answered `304` on that read; a `200` with an `ETag`

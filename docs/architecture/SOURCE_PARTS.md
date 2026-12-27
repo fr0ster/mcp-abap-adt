@@ -419,7 +419,7 @@ when a target of the call needs it; nothing else is requested.
 ### 4.6 The expanded read of a handler
 
 `part` refuses a handler that holds an `INCLUDE` (`crosses_include`): a part is one range of one
-include, and a write needs exactly that. `GetSourcePart` (and compact `HandlerGetPartial`) reads
+include, and a write needs exactly that. `GetSourcePart` (and compact `HandlerRead`'s part read) reads
 such a target through the analyzer's `expand` instead, when all of these hold: the version is
 active, no `start_line` / `end_line` is given, and the analyzer has `expand` (a replacement
 analyzer may lack it). Its entry is `kind: 'expanded'`: the target's `address`, its `header`
@@ -1162,8 +1162,8 @@ by each of its includes and modules. The answer names that source (its ADT addre
   source has 0 lines;
 - `source_hash`: §7.3.
 
-- **Compact sets:** `HandlerGet` gains the part `size`; `HandlerGetPartial` reads the outline
-  and the parts; `HandlerWrite` `update` with `part: "edits"` writes a part under the lock the model holds (§7.7).
+- **Compact sets:** `HandlerRead` reads the part `size`, the outline and the parts (`HandlerGet`
+  and `HandlerGetPartial` before 26.6.0); `HandlerWrite` `update` with `part: "edits"` writes a part under the lock the model holds (§7.7).
 - **`available_in`:** as for the object kind's whole read and update today. Program and include
   writes are onprem only (nothing is created on cloud). The outline, the part and the interface
   reads of programs (`PROG/P`), includes (`PROG/I`) and function groups work on both.
@@ -1214,7 +1214,7 @@ by one there in any case (§4.4: the envelope only where measured). Turning them
 
 ## Compact partial-source tool
 
-`HandlerGetPartial` shares the Core analyzer and source-part response.
+`HandlerRead`'s outline, element and part reads share the Core analyzer and source-part response.
 Its default outline reports counts by type and source file. Its Compact index
 filters the existing outline and returns the client's requested page without
 fetching interfaces. The explicit parts view uses the Core outline and

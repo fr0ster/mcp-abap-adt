@@ -88,11 +88,6 @@ export function isDebugAction(value: string): value is DebugAction {
   return DEBUG_ACTIONS.some((action) => action === value);
 }
 
-/** Whether `value` is one of the debugger batch's actions. */
-export function isDebugBatchAction(value: unknown): value is DebugBatchAction {
-  return DEBUG_BATCH_ACTIONS.some((action) => action === value);
-}
-
 /** The kinds a debugger action takes; the batch actions take none. */
 export type ActionKinds = 'abap' | 'amdp' | 'either' | 'batch';
 

@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
 import { compactReadOnlyEntries } from '@mcp-abap-adt/compact-readonly-entries';
+import { assembledFromHalves } from '../../lib/compact/group';
 import type {
   HandlerContext,
   HandlerEntry,
@@ -27,10 +28,10 @@ process.env.SAP_SYSTEM_TYPE = 'onprem';
 
 function tools(): Map<string, HandlerEntry> {
   return new Map(
-    [...compactModifyEntries(), ...compactReadOnlyEntries()].map((e) => [
-      e.toolDefinition.name,
-      e,
-    ]),
+    // The halves joined as the compact binaries serve them: one HandlerWrite.
+    assembledFromHalves([compactReadOnlyEntries(), compactModifyEntries()]).map(
+      (e) => [e.toolDefinition.name, e],
+    ),
   );
 }
 

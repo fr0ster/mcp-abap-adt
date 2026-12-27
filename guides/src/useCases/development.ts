@@ -42,6 +42,15 @@ const COMPACT_TRANSPORT: readonly UseCaseCall[] = [
   },
 ];
 
+/** What an activation of several objects answered, by its run. */
+const ACTIVATION_RESULT: UseCaseCall = {
+  tool: 'HandlerWrite',
+  args: {
+    action: 'activation_results',
+    run_id: '<run_id of the activation>',
+  },
+};
+
 /** What is written, and where: the arguments of the use cases that build or change. */
 const wanted = (
   request: string,
@@ -86,11 +95,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         'CreatePackage',
         'UpdatePackage',
       ],
-      compact: [
-        'HandlerUpdate',
-        'HandlerUpdatePartial',
-        'HandlerCreate.PACKAGE',
-      ],
+      compact: ['HandlerWrite.update', 'HandlerWrite.create.PACKAGE'],
     },
     core: [
       { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
@@ -407,20 +412,22 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { action: 'package_tree', package_name: 'ZDEMO' },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'PACKAGE',
-          package_name: 'ZDEMO_NEW',
+          object_name: 'ZDEMO_NEW',
           description: 'Demo package',
           super_package: 'ZDEMO',
         },
         when: 'the new development gets a package of its own',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'PACKAGE',
-          package_name: 'ZDEMO_NEW',
+          object_name: 'ZDEMO_NEW',
           source_code: '<the whole metadata document>',
           lock_handle: '<lock_handle>',
         },
@@ -474,20 +481,22 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'PROGRAM',
-          program_name: 'ZDEMO',
+          object_name: 'ZDEMO',
           description: 'Demo report',
           package_name: 'ZDEMO',
         },
         system: 'onprem',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'PROGRAM',
-          program_name: 'ZDEMO',
+          object_name: 'ZDEMO',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -506,20 +515,22 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'INCLUDE',
-          include_name: 'ZDEMO_F01',
+          object_name: 'ZDEMO_F01',
           description: 'Demo routines',
           package_name: 'ZDEMO',
         },
         system: 'onprem',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'INCLUDE',
-          include_name: 'ZDEMO_F01',
+          object_name: 'ZDEMO_F01',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -530,10 +541,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'PROGRAM_TEXT_ELEMENTS', object_name: 'ZDEMO' },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'PROGRAM_TEXT_ELEMENTS',
-          program_name: 'ZDEMO',
+          object_name: 'ZDEMO',
           selections: [{ name: 'P_DATE', text: 'Date' }],
           lock_handle: '<lock_handle>',
         },
@@ -544,10 +556,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'CLASS_TEXT_ELEMENTS', object_name: 'ZCL_DEMO' },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'CLASS_TEXT_ELEMENTS',
-          class_name: 'ZCL_DEMO',
+          object_name: 'ZCL_DEMO',
           symbols: [{ key: '001', text: 'Total', max_length: 20 }],
           lock_handle: '<lock_handle>',
         },
@@ -560,10 +573,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
-          function_group_name: 'ZDEMO',
+          object_name: 'ZDEMO',
           symbols: [{ key: '001', text: 'Total', max_length: 20 }],
           lock_handle: '<lock_handle>',
         },
@@ -581,39 +595,43 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'MESSAGE_CLASS',
-          message_class_name: 'ZDEMO',
+          object_name: 'ZDEMO',
           description: 'Demo texts',
         },
         when: 'the description of a message class changes',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'FUNCTION_GROUP',
-          function_group_name: 'ZDEMO',
+          object_name: 'ZDEMO',
           source_code: '<the whole metadata document>',
           lock_handle: '<lock_handle>',
         },
         when: 'the description of a function group changes',
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'MESSAGE_CLASS',
-          message_class_name: 'ZDEMO',
+          object_name: 'ZDEMO',
           description: 'Demo messages',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'MESSAGE_CLASS_MESSAGE',
-          message_class_name: 'ZDEMO',
-          msgno: '001',
+          parent_name: 'ZDEMO',
+          object_name: '001',
           msgtext: 'Order &1 was not found',
         },
       },
@@ -632,33 +650,36 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'CLASS',
-          class_name: 'ZCL_DEMO',
+          object_name: 'ZCL_DEMO',
           description: 'Demo class',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+        tool: 'HandlerWrite',
+        args: { action: 'lock', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'CLASS',
-          class_name: 'ZCL_DEMO',
+          object_name: 'ZCL_DEMO',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
       },
       {
-        tool: 'HandlerUpdatePartial',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
+          part: 'edits',
           object_type: 'CLASS',
           object_name: 'ZCL_DEMO',
-          include: '<include of the part read>',
           source_hash: '<source_hash of the part read>',
           edits: [
             {
@@ -680,11 +701,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
-          object_type: 'LOCAL_DEFINITIONS',
-          class_name: 'ZCL_DEMO',
-          definitions_code: '<the whole include>',
+          action: 'update',
+          object_type: 'CLASS',
+          include: 'definitions',
+          object_name: 'ZCL_DEMO',
+          source_code: '<the whole include>',
           lock_handle: '<lock_handle>',
         },
       },
@@ -697,11 +720,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
-          object_type: 'LOCAL_TYPES',
-          class_name: 'ZCL_DEMO',
-          local_types_code: '<the whole include>',
+          action: 'update',
+          object_type: 'CLASS',
+          include: 'implementations',
+          object_name: 'ZCL_DEMO',
+          source_code: '<the whole include>',
           lock_handle: '<lock_handle>',
         },
       },
@@ -714,11 +739,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
-          object_type: 'LOCAL_MACROS',
-          class_name: 'ZCL_DEMO',
-          macros_code: '<the whole include>',
+          action: 'update',
+          object_type: 'CLASS',
+          include: 'macros',
+          object_name: 'ZCL_DEMO',
+          source_code: '<the whole include>',
           lock_handle: '<lock_handle>',
         },
       },
@@ -739,19 +766,21 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'INTERFACE',
-          interface_name: 'ZIF_DEMO',
+          object_name: 'ZIF_DEMO',
           description: 'Demo interface',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'INTERFACE',
-          interface_name: 'ZIF_DEMO',
+          object_name: 'ZIF_DEMO',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -769,20 +798,22 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'FUNCTION_GROUP',
-          function_group_name: 'ZDEMO',
+          object_name: 'ZDEMO',
           description: 'Demo functions',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdatePartial',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
+          part: 'edits',
           object_type: 'FUNCTION_GROUP',
           object_name: 'ZDEMO',
-          include: '<include of the part read>',
           source_hash: '<source_hash of the part read>',
           edits: [
             {
@@ -812,20 +843,22 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'FUNCTION_MODULE',
-          function_module_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
+          object_name: 'Z_DEMO',
+          parent_name: 'ZDEMO',
           description: 'Demo function',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'FUNCTION_MODULE',
-          function_module_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
+          object_name: 'Z_DEMO',
+          parent_name: 'ZDEMO',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -840,11 +873,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerActivate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'activate',
           objects: [
-            { name: 'ZIF_DEMO', type: ADT_CODES.INTERFACE },
-            { name: 'ZCL_DEMO', type: ADT_CODES.CLASS },
+            { object_name: 'ZIF_DEMO', object_adt_type: ADT_CODES.INTERFACE },
+            { object_name: 'ZCL_DEMO', object_adt_type: ADT_CODES.CLASS },
           ],
         },
       },
@@ -871,7 +905,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ),
     onlyWith: {
       core: ['UpdateProgram', 'UpdateInclude'],
-      compact: ['HandlerUpdate.PROGRAM', 'HandlerUpdate.INCLUDE'],
+      compact: ['HandlerWrite.update.PROGRAM', 'HandlerWrite.update.INCLUDE'],
     },
     core: [
       { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
@@ -1018,25 +1052,27 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'PROGRAM', object_name: 'ZDEMO' },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'PROGRAM',
-          program_name: 'ZDEMO',
+          object_name: 'ZDEMO',
           description: 'Demo report',
           package_name: 'ZDEMO',
         },
         system: 'onprem',
       },
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'PROGRAM', object_name: 'ZDEMO' },
+        tool: 'HandlerWrite',
+        args: { action: 'lock', object_type: 'PROGRAM', object_name: 'ZDEMO' },
         system: 'onprem',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'PROGRAM',
-          program_name: 'ZDEMO',
+          object_name: 'ZDEMO',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -1057,20 +1093,22 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'INCLUDE', object_name: 'ZDEMO_F01' },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'INCLUDE',
-          include_name: 'ZDEMO_F01',
+          object_name: 'ZDEMO_F01',
           description: 'Demo routines',
           package_name: 'ZDEMO',
         },
         system: 'onprem',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'INCLUDE',
-          include_name: 'ZDEMO_F01',
+          object_name: 'ZDEMO_F01',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -1081,10 +1119,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'PROGRAM_TEXT_ELEMENTS', object_name: 'ZDEMO' },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'PROGRAM_TEXT_ELEMENTS',
-          program_name: 'ZDEMO',
+          object_name: 'ZDEMO',
           selections: [{ name: 'P_DATE', text: 'Date' }],
           lock_handle: '<lock_handle>',
         },
@@ -1109,11 +1148,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerActivate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'activate',
           objects: [
-            { name: 'ZDEMO', type: ADT_CODES.PROGRAM },
-            { name: 'ZDEMO_F01', type: ADT_CODES.INCLUDE },
+            { object_name: 'ZDEMO', object_adt_type: ADT_CODES.PROGRAM },
+            { object_name: 'ZDEMO_F01', object_adt_type: ADT_CODES.INCLUDE },
           ],
         },
         system: 'onprem',
@@ -1135,7 +1175,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ),
     onlyWith: {
       core: ['UpdateClass', 'UpdateSourcePart'],
-      compact: ['HandlerUpdate.CLASS', 'HandlerUpdatePartial.CLASS'],
+      compact: ['HandlerWrite.update.CLASS', 'HandlerWrite.update.CLASS'],
     },
     core: [
       { tool: 'GetEnhancementSpot', args: { enhancement_spot: 'ZDEMO_SPOT' } },
@@ -1283,33 +1323,40 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'CLASS',
-          class_name: 'ZCL_IM_DEMO',
+          object_name: 'ZCL_IM_DEMO',
           description: 'Demo BAdI implementation',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'CLASS', object_name: 'ZCL_IM_DEMO' },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'lock',
+          object_type: 'CLASS',
+          object_name: 'ZCL_IM_DEMO',
+        },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'CLASS',
-          class_name: 'ZCL_IM_DEMO',
+          object_name: 'ZCL_IM_DEMO',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
       },
       {
-        tool: 'HandlerUpdatePartial',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
+          part: 'edits',
           object_type: 'CLASS',
           object_name: 'ZCL_IM_DEMO',
-          include: '<include of the part read>',
           source_hash: '<source_hash of the part read>',
           edits: [
             {
@@ -1332,8 +1379,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerActivate',
-        args: { objects: [{ name: 'ZCL_IM_DEMO', type: ADT_CODES.CLASS }] },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'activate',
+          objects: [
+            { object_name: 'ZCL_IM_DEMO', object_adt_type: ADT_CODES.CLASS },
+          ],
+        },
       },
       ...COMPACT_TRANSPORT,
     ],
@@ -1350,7 +1402,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ),
     onlyWith: {
       core: ['UpdateInclude'],
-      compact: ['HandlerUpdate.INCLUDE'],
+      compact: ['HandlerWrite.update.INCLUDE'],
     },
     core: [
       {
@@ -1462,15 +1514,20 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'INCLUDE', object_name: 'MDEMOF01' },
       },
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'INCLUDE', object_name: 'MDEMOF01' },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'lock',
+          object_type: 'INCLUDE',
+          object_name: 'MDEMOF01',
+        },
         system: 'onprem',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'INCLUDE',
-          include_name: 'MDEMOF01',
+          object_name: 'MDEMOF01',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -1487,8 +1544,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerActivate',
-        args: { objects: [{ name: 'MDEMOF01', type: ADT_CODES.INCLUDE }] },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'activate',
+          objects: [
+            { object_name: 'MDEMOF01', object_adt_type: ADT_CODES.INCLUDE },
+          ],
+        },
         system: 'onprem',
       },
       ...COMPACT_TRANSPORT,
@@ -1507,9 +1569,9 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     onlyWith: {
       core: ['UpdateProgram', 'UpdateInclude', 'UpdateAdobeForm'],
       compact: [
-        'HandlerUpdate.PROGRAM',
-        'HandlerUpdate.INCLUDE',
-        'HandlerUpdate.ADOBE_FORM',
+        'HandlerWrite.update.PROGRAM',
+        'HandlerWrite.update.INCLUDE',
+        'HandlerWrite.update.ADOBE_FORM',
       ],
     },
     core: [
@@ -1603,10 +1665,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'ADOBE_FORM',
-          adobe_form_name: 'ZDEMO_FORM',
+          object_name: 'ZDEMO_FORM',
           package_name: 'ZDEMO',
           description: 'Demo form',
           abap_language_version: 'cloudDevelopment',
@@ -1614,8 +1677,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'ADOBE_FORM', object_name: 'ZDEMO_FORM' },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'lock',
+          object_type: 'ADOBE_FORM',
+          object_name: 'ZDEMO_FORM',
+        },
         system: 'onprem',
       },
       {
@@ -1629,10 +1696,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'ADOBE_FORM',
-          adobe_form_name: 'ZDEMO_FORM',
+          object_name: 'ZDEMO_FORM',
           part: 'layout',
           layout: '<the whole XDP>',
           lock_handle: '<lock_handle>',
@@ -1640,8 +1708,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerActivate',
-        args: { object_type: 'ADOBE_FORM', object_name: 'ZDEMO_FORM' },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'activate',
+          object_type: 'ADOBE_FORM',
+          object_name: 'ZDEMO_FORM',
+        },
         system: 'onprem',
       },
       {
@@ -1657,25 +1729,31 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'PROGRAM', object_name: 'ZDEMO_PRINT' },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'PROGRAM',
-          program_name: 'ZDEMO_PRINT',
+          object_name: 'ZDEMO_PRINT',
           description: 'Demo print program',
           package_name: 'ZDEMO',
         },
         system: 'onprem',
       },
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'PROGRAM', object_name: 'ZDEMO_PRINT' },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'lock',
+          object_type: 'PROGRAM',
+          object_name: 'ZDEMO_PRINT',
+        },
         system: 'onprem',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'PROGRAM',
-          program_name: 'ZDEMO_PRINT',
+          object_name: 'ZDEMO_PRINT',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -1696,10 +1774,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'INCLUDE', object_name: 'ZDEMO_PRINT_F01' },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'INCLUDE',
-          include_name: 'ZDEMO_PRINT_F01',
+          object_name: 'ZDEMO_PRINT_F01',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -1731,9 +1810,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerActivate',
+        tool: 'HandlerWrite',
         args: {
-          objects: [{ name: 'ZDEMO_PRINT', type: ADT_CODES.PROGRAM }],
+          action: 'activate',
+          objects: [
+            { object_name: 'ZDEMO_PRINT', object_adt_type: ADT_CODES.PROGRAM },
+          ],
         },
         system: 'onprem',
       },
@@ -1752,7 +1834,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ),
     onlyWith: {
       core: ['UpdateProgram', 'UpdateInclude'],
-      compact: ['HandlerUpdate.PROGRAM', 'HandlerUpdate.INCLUDE'],
+      compact: ['HandlerWrite.update.PROGRAM', 'HandlerWrite.update.INCLUDE'],
     },
     core: [
       {
@@ -1848,15 +1930,20 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'PROGRAM', object_name: 'ZDEMO_PRINT' },
       },
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'PROGRAM', object_name: 'ZDEMO_PRINT' },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'lock',
+          object_type: 'PROGRAM',
+          object_name: 'ZDEMO_PRINT',
+        },
         system: 'onprem',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'PROGRAM',
-          program_name: 'ZDEMO_PRINT',
+          object_name: 'ZDEMO_PRINT',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -1877,10 +1964,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'INCLUDE', object_name: 'ZDEMO_PRINT_F01' },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'INCLUDE',
-          include_name: 'ZDEMO_PRINT_F01',
+          object_name: 'ZDEMO_PRINT_F01',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -1897,9 +1985,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerActivate',
+        tool: 'HandlerWrite',
         args: {
-          objects: [{ name: 'ZDEMO_PRINT', type: ADT_CODES.PROGRAM }],
+          action: 'activate',
+          objects: [
+            { object_name: 'ZDEMO_PRINT', object_adt_type: ADT_CODES.PROGRAM },
+          ],
         },
         system: 'onprem',
       },
@@ -1918,7 +2009,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ),
     onlyWith: {
       core: ['UpdateInclude'],
-      compact: ['HandlerUpdate.INCLUDE'],
+      compact: ['HandlerWrite.update.INCLUDE'],
     },
     core: [
       {
@@ -1991,23 +2082,33 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'INCLUDE', object_name: 'ZXDEMOU01' },
       },
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'INCLUDE', object_name: 'ZXDEMOU01' },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'lock',
+          object_type: 'INCLUDE',
+          object_name: 'ZXDEMOU01',
+        },
         system: 'onprem',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'INCLUDE',
-          include_name: 'ZXDEMOU01',
+          object_name: 'ZXDEMOU01',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
         system: 'onprem',
       },
       {
-        tool: 'HandlerActivate',
-        args: { objects: [{ name: 'ZXDEMOU01', type: ADT_CODES.INCLUDE }] },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'activate',
+          objects: [
+            { object_name: 'ZXDEMOU01', object_adt_type: ADT_CODES.INCLUDE },
+          ],
+        },
         system: 'onprem',
       },
       ...COMPACT_TRANSPORT,
@@ -2035,7 +2136,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         'UpdateTableType',
         'UpdateDdl',
       ],
-      compact: ['HandlerUpdate'],
+      compact: ['HandlerWrite.update'],
     },
     core: [
       {
@@ -2246,19 +2347,21 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'DOMAIN',
-          domain_name: 'ZDEMO_DOM',
+          object_name: 'ZDEMO_DOM',
           description: 'Demo status',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'DOMAIN',
-          domain_name: 'ZDEMO_DOM',
+          object_name: 'ZDEMO_DOM',
           source_code: '<the whole metadata document>',
           lock_handle: '<lock_handle>',
         },
@@ -2272,19 +2375,21 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'DATA_ELEMENT',
-          data_element_name: 'ZDEMO_DTEL',
+          object_name: 'ZDEMO_DTEL',
           description: 'Demo status',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'DATA_ELEMENT',
-          data_element_name: 'ZDEMO_DTEL',
+          object_name: 'ZDEMO_DTEL',
           source_code: '<the whole metadata document>',
           lock_handle: '<lock_handle>',
         },
@@ -2294,19 +2399,21 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'STRUCTURE', object_name: 'ZDEMO_S' },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'STRUCTURE',
-          structure_name: 'ZDEMO_S',
+          object_name: 'ZDEMO_S',
           description: 'Demo structure',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'STRUCTURE',
-          structure_name: 'ZDEMO_S',
+          object_name: 'ZDEMO_S',
           ddl_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -2316,23 +2423,29 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'TABLE', object_name: 'ZDEMO_TAB' },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'TABLE',
-          table_name: 'ZDEMO_TAB',
+          object_name: 'ZDEMO_TAB',
           description: 'Demo table',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'TABLE', object_name: 'ZDEMO_TAB' },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'lock',
+          object_type: 'TABLE',
+          object_name: 'ZDEMO_TAB',
+        },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'TABLE',
-          table_name: 'ZDEMO_TAB',
+          object_name: 'ZDEMO_TAB',
           ddl_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -2342,10 +2455,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'TABLE_SETTINGS', object_name: 'ZDEMO_TAB' },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'TABLE_SETTINGS',
-          table_name: 'ZDEMO_TAB',
+          object_name: 'ZDEMO_TAB',
           data_class: 'APPL1',
           size_category: '1',
           lock_handle: '<lock_handle of the settings>',
@@ -2360,19 +2474,21 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'TABLE_TYPE',
-          table_type_name: 'ZDEMO_TT',
+          object_name: 'ZDEMO_TT',
           description: 'Demo table type',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'TABLE_TYPE',
-          table_type_name: 'ZDEMO_TT',
+          object_name: 'ZDEMO_TT',
           source_code: '<the whole metadata document>',
           lock_handle: '<lock_handle>',
         },
@@ -2382,19 +2498,21 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'DDL', object_name: 'ZI_DEMO' },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'DDL',
-          ddl_name: 'ZI_DEMO',
+          object_name: 'ZI_DEMO',
           description: 'Demo view',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'DDL',
-          ddl_name: 'ZI_DEMO',
+          object_name: 'ZI_DEMO',
           ddl_source: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -2409,12 +2527,16 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerActivate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'activate',
           objects: [
-            { name: 'ZDEMO_DOM', type: ADT_CODES.DOMAIN },
-            { name: 'ZDEMO_DTEL', type: ADT_CODES.DATA_ELEMENT },
-            { name: 'ZDEMO_TAB', type: ADT_CODES.TABLE },
+            { object_name: 'ZDEMO_DOM', object_adt_type: ADT_CODES.DOMAIN },
+            {
+              object_name: 'ZDEMO_DTEL',
+              object_adt_type: ADT_CODES.DATA_ELEMENT,
+            },
+            { object_name: 'ZDEMO_TAB', object_adt_type: ADT_CODES.TABLE },
           ],
         },
       },
@@ -2438,7 +2560,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         'UpdateServiceDefinition',
         'UpdateServiceBinding',
       ],
-      compact: ['HandlerUpdate'],
+      compact: ['HandlerWrite.update'],
     },
     core: [
       { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
@@ -2652,19 +2774,21 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'TABLE', object_name: 'ZDEMO_TAB' },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'TABLE',
-          table_name: 'ZDEMO_TAB',
+          object_name: 'ZDEMO_TAB',
           description: 'Demo table',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'TABLE',
-          table_name: 'ZDEMO_TAB',
+          object_name: 'ZDEMO_TAB',
           ddl_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -2674,19 +2798,21 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'DDL', object_name: 'ZI_DEMO' },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'DDL',
-          ddl_name: 'ZI_DEMO',
+          object_name: 'ZI_DEMO',
           description: 'Demo view',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'DDL',
-          ddl_name: 'ZI_DEMO',
+          object_name: 'ZI_DEMO',
           ddl_source: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -2699,19 +2825,21 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'METADATA_EXTENSION',
-          name: 'ZC_DEMO',
+          object_name: 'ZC_DEMO',
           description: 'Demo annotations',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'METADATA_EXTENSION',
-          name: 'ZC_DEMO',
+          object_name: 'ZC_DEMO',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -2724,24 +2852,30 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'BEHAVIOR_DEFINITION',
-          name: 'ZI_DEMO',
+          object_name: 'ZI_DEMO',
           description: 'Demo behavior',
           package_name: 'ZDEMO',
           implementation_type: 'Managed',
         },
       },
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'BEHAVIOR_DEFINITION', object_name: 'ZI_DEMO' },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'lock',
+          object_type: 'BEHAVIOR_DEFINITION',
+          object_name: 'ZI_DEMO',
+        },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'BEHAVIOR_DEFINITION',
-          name: 'ZI_DEMO',
+          object_name: 'ZI_DEMO',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -2754,20 +2888,22 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'BEHAVIOR_IMPLEMENTATION',
-          class_name: 'ZBP_I_DEMO',
+          object_name: 'ZBP_I_DEMO',
           behavior_definition: 'ZI_DEMO',
           description: 'Demo behavior',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'BEHAVIOR_IMPLEMENTATION',
-          class_name: 'ZBP_I_DEMO',
+          object_name: 'ZBP_I_DEMO',
           implementation_code: '<the whole include>',
           lock_handle: '<lock_handle>',
         },
@@ -2777,19 +2913,21 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'CLASS', object_name: 'ZCL_DEMO_AMDP' },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'CLASS',
-          class_name: 'ZCL_DEMO_AMDP',
+          object_name: 'ZCL_DEMO_AMDP',
           description: 'Demo AMDP',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'CLASS',
-          class_name: 'ZBP_I_DEMO',
+          object_name: 'ZBP_I_DEMO',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -2802,24 +2940,26 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'SERVICE_DEFINITION',
-          service_definition_name: 'ZUI_DEMO',
+          object_name: 'ZUI_DEMO',
           description: 'Demo service',
           package_name: 'ZDEMO',
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'SERVICE_DEFINITION',
-          service_definition_name: 'ZUI_DEMO',
+          object_name: 'ZUI_DEMO',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
       },
-      { tool: 'HandlerServiceBindingListTypes', args: {} },
+      { tool: 'HandlerWrite', args: { action: 'binding_types' } },
       {
         tool: 'HandlerRead',
         args: {
@@ -2829,10 +2969,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'SERVICE_BINDING',
-          service_binding_name: 'ZUI_DEMO_O4',
+          object_name: 'ZUI_DEMO_O4',
           service_definition_name: 'ZUI_DEMO',
           description: 'Demo service',
           package_name: 'ZDEMO',
@@ -2840,10 +2981,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'SERVICE_BINDING',
-          service_binding_name: 'ZUI_DEMO_O4',
+          object_name: 'ZUI_DEMO_O4',
           desired_publication_state: 'published',
           binding_variant: 'ODATA_V4_UI',
           lock_handle: '<lock_handle>',
@@ -2859,12 +3001,19 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerActivate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'activate',
           objects: [
-            { name: 'ZI_DEMO', type: ADT_CODES.DDL },
-            { name: 'ZI_DEMO', type: ADT_CODES.BEHAVIOR_DEFINITION },
-            { name: 'ZBP_I_DEMO', type: ADT_CODES.BEHAVIOR_IMPLEMENTATION },
+            { object_name: 'ZI_DEMO', object_adt_type: ADT_CODES.DDL },
+            {
+              object_name: 'ZI_DEMO',
+              object_adt_type: ADT_CODES.BEHAVIOR_DEFINITION,
+            },
+            {
+              object_name: 'ZBP_I_DEMO',
+              object_adt_type: ADT_CODES.BEHAVIOR_IMPLEMENTATION,
+            },
           ],
         },
       },
@@ -2909,11 +3058,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         'UpdateFunctionInclude',
         'RunAbapUnit',
       ],
-      compact: [
-        'HandlerUpdate',
-        'HandlerUpdatePartial',
-        'HandlerTest.unit_run',
-      ],
+      compact: ['HandlerWrite.update', 'HandlerTest.unit_run'],
     },
     unchanged: {
       without: {
@@ -2922,7 +3067,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           'UpdateInclude',
           'UpdateFunctionInclude',
         ],
-        compact: ['HandlerUpdate', 'HandlerUpdatePartial'],
+        compact: ['HandlerWrite.update', 'HandlerWrite.update'],
       },
       title: 'Run tests',
       task: 'Run the ABAP Unit tests there are, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it; those of a CDS view stand in a class of their own, linked to the view, and run with the view when its foreign tests are asked for. The tests and the code they test are read; neither is changed.',
@@ -3033,24 +3178,30 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'CLASS',
-          class_name: 'ZCL_DEMO_TEST',
+          object_name: 'ZCL_DEMO_TEST',
           description: 'Tests of the view',
           package_name: 'ZDEMO',
         },
         when: 'the test class of a CDS view',
       },
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO_TEST' },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'lock',
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO_TEST',
+        },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'CDS_UNIT_TEST',
-          class_name: 'ZCL_DEMO_TEST',
+          object_name: 'ZCL_DEMO_TEST',
           test_class_source: '<the test classes>',
           lock_handle: '<lock_handle>',
         },
@@ -3069,11 +3220,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
-          object_type: 'LOCAL_TEST_CLASS',
-          class_name: 'ZCL_DEMO',
-          test_class_code: '<the whole include>',
+          action: 'update',
+          object_type: 'CLASS',
+          include: 'testclasses',
+          object_name: 'ZCL_DEMO',
+          source_code: '<the whole include>',
           lock_handle: '<lock_handle of the class tested>',
         },
       },
@@ -3096,30 +3249,33 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'INCLUDE', object_name: 'ZDEMO_T99' },
       },
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'create',
           object_type: 'INCLUDE',
-          include_name: 'ZDEMO_T99',
+          object_name: 'ZDEMO_T99',
           description: 'Tests of the report',
           package_name: 'ZDEMO',
         },
         system: 'onprem',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'PROGRAM',
-          program_name: 'ZDEMO',
+          object_name: 'ZDEMO',
           source_code: '<the whole source, the include named in it>',
           lock_handle: '<lock_handle>',
         },
         system: 'onprem',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'INCLUDE',
-          include_name: 'ZDEMO_T99',
+          object_name: 'ZDEMO_T99',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -3142,11 +3298,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdatePartial',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
+          part: 'edits',
           object_type: 'FUNCTION_GROUP',
           object_name: 'ZDEMO',
-          include: '<include of the part read>',
           source_hash: '<source_hash of the part read>',
           edits: [
             {
@@ -3162,11 +3319,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'DDL', object_name: 'ZI_DEMO' },
       },
       {
-        tool: 'HandlerActivate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'activate',
           objects: [
-            { name: 'ZCL_DEMO_TEST', type: ADT_CODES.CLASS },
-            { name: 'ZCL_DEMO', type: ADT_CODES.CLASS },
+            { object_name: 'ZCL_DEMO_TEST', object_adt_type: ADT_CODES.CLASS },
+            { object_name: 'ZCL_DEMO', object_adt_type: ADT_CODES.CLASS },
           ],
         },
       },
@@ -3228,7 +3386,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         'UpdateBehaviorDefinition',
         'UpdateTable',
       ],
-      compact: ['HandlerUpdate', 'HandlerUpdatePartial'],
+      compact: ['HandlerWrite.update', 'HandlerWrite.update'],
     },
     core: [
       {
@@ -3376,15 +3534,16 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+        tool: 'HandlerWrite',
+        args: { action: 'lock', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
       },
       {
-        tool: 'HandlerUpdatePartial',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
+          part: 'edits',
           object_type: 'CLASS',
           object_name: 'ZCL_DEMO',
-          include: '<include of the part read>',
           source_hash: '<source_hash of the part read>',
           edits: [
             {
@@ -3411,10 +3570,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'DDL', object_name: 'ZI_DEMO' },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'DDL',
-          ddl_name: 'ZI_DEMO',
+          object_name: 'ZI_DEMO',
           ddl_source: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -3427,10 +3587,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'BEHAVIOR_DEFINITION',
-          name: 'ZI_DEMO',
+          object_name: 'ZI_DEMO',
           source_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -3440,10 +3601,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'TABLE', object_name: 'ZDEMO_TAB' },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'TABLE',
-          table_name: 'ZDEMO_TAB',
+          object_name: 'ZDEMO_TAB',
           ddl_code: '<the whole source>',
           lock_handle: '<lock_handle>',
         },
@@ -3457,12 +3619,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerActivate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'activate',
           objects: [
-            { name: 'ZDEMO_TAB', type: ADT_CODES.TABLE },
-            { name: 'ZI_DEMO', type: ADT_CODES.DDL },
-            { name: 'ZCL_DEMO', type: ADT_CODES.CLASS },
+            { object_name: 'ZDEMO_TAB', object_adt_type: ADT_CODES.TABLE },
+            { object_name: 'ZI_DEMO', object_adt_type: ADT_CODES.DDL },
+            { object_name: 'ZCL_DEMO', object_adt_type: ADT_CODES.CLASS },
           ],
         },
       },
@@ -3700,7 +3863,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         'UpdateTable',
         'UpdateStructure',
       ],
-      compact: ['HandlerUpdate'],
+      compact: ['HandlerWrite.update'],
     },
     core: [
       {
@@ -3833,10 +3996,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'CLASS',
-          class_name: 'ZCL_DEMO',
+          object_name: 'ZCL_DEMO',
           source_code: '<the whole source of the earlier version>',
           lock_handle: '<lock_handle>',
         },
@@ -3850,10 +4014,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'INTERFACE',
-          interface_name: 'ZIF_DEMO',
+          object_name: 'ZIF_DEMO',
           source_code: '<the whole source of the earlier version>',
           lock_handle: '<lock_handle>',
         },
@@ -3867,10 +4032,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'PROGRAM',
-          program_name: 'ZDEMO',
+          object_name: 'ZDEMO',
           source_code: '<the whole source of the earlier version>',
           lock_handle: '<lock_handle>',
         },
@@ -3886,10 +4052,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'INCLUDE',
-          include_name: 'ZDEMO_F01',
+          object_name: 'ZDEMO_F01',
           source_code: '<the whole source of the earlier version>',
           lock_handle: '<lock_handle>',
         },
@@ -3905,11 +4072,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'FUNCTION_MODULE',
-          function_group_name: 'ZDEMO',
-          function_module_name: 'Z_DEMO',
+          parent_name: 'ZDEMO',
+          object_name: 'Z_DEMO',
           source_code: '<the whole source of the earlier version>',
           lock_handle: '<lock_handle>',
         },
@@ -3919,10 +4087,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'DDL', object_name: 'ZI_DEMO', part: 'versions' },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'DDL',
-          ddl_name: 'ZI_DEMO',
+          object_name: 'ZI_DEMO',
           ddl_source: '<the whole source of the earlier version>',
           lock_handle: '<lock_handle>',
         },
@@ -3936,10 +4105,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'METADATA_EXTENSION',
-          name: 'ZC_DEMO',
+          object_name: 'ZC_DEMO',
           source_code: '<the whole source of the earlier version>',
           lock_handle: '<lock_handle>',
         },
@@ -3953,10 +4123,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'BEHAVIOR_DEFINITION',
-          name: 'ZI_DEMO',
+          object_name: 'ZI_DEMO',
           source_code: '<the whole source of the earlier version>',
           lock_handle: '<lock_handle>',
         },
@@ -3970,10 +4141,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'SERVICE_DEFINITION',
-          service_definition_name: 'ZUI_DEMO',
+          object_name: 'ZUI_DEMO',
           source_code: '<the whole source of the earlier version>',
           lock_handle: '<lock_handle>',
         },
@@ -3987,10 +4159,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'TABLE',
-          table_name: 'ZDEMO_TAB',
+          object_name: 'ZDEMO_TAB',
           ddl_code: '<the whole source of the earlier version>',
           lock_handle: '<lock_handle>',
         },
@@ -4004,10 +4177,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerUpdate',
+        tool: 'HandlerWrite',
         args: {
+          action: 'update',
           object_type: 'STRUCTURE',
-          structure_name: 'ZDEMO_S',
+          object_name: 'ZDEMO_S',
           ddl_code: '<the whole source of the earlier version>',
           lock_handle: '<lock_handle>',
         },
@@ -4026,8 +4200,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         'structure',
       ]),
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+        tool: 'HandlerWrite',
+        args: { action: 'lock', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
       },
       {
         tool: 'HandlerTest',
@@ -4039,8 +4213,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerActivate',
-        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'activate',
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+        },
       },
       ...COMPACT_TRANSPORT,
     ],
@@ -4089,7 +4267,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         'DeleteTable',
         'DeleteTableType',
       ],
-      compact: ['HandlerDelete'],
+      compact: ['HandlerWrite.delete'],
     },
     core: [
       { tool: 'SearchObject', args: { object_name: 'ZDEMO*' }, inScript: true },
@@ -4209,13 +4387,21 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         inScript: true,
       },
       {
-        tool: 'HandlerDeletionCheck',
-        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'delete_check',
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+        },
         inScript: true,
       },
       {
-        tool: 'HandlerDelete',
-        args: { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
+        tool: 'HandlerWrite',
+        args: {
+          action: 'delete',
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+        },
         inScript: true,
       },
     ],

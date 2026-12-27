@@ -25,12 +25,8 @@
  * }
  * @purpose Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.
  * @calls [HandlerGetData]
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfile]
- * @calls [HandlerDelete]
  * @route sql: tool HandlerGetData; when read: the screens, their types, titles and element texts
  * @route temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
  * @route write: temporary-class writes; when write: one screen written, generated and read back
@@ -45,14 +41,14 @@
 /** The tools this script calls, by what it does with them: the one place core and compact differ. */
 const TOOLS = {
   sql: (statement, rows) => ['HandlerGetData', { sql_query: statement, max_rows: rows, detail: 'medium' }],
-  create: (className, pkg, description) => ['HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, final: true }],
-  /** Writes the class's source under a lock it takes and releases (HandlerUpdate takes a lock handle). */
+  create: (className, pkg, description) => ['HandlerWrite', { action: 'create', object_type: 'CLASS', object_name: className, package_name: pkg, description, final: true }],
+  /** Writes the class's source under a lock it takes and releases (HandlerWrite's update takes a lock handle). */
   write: async (className, source) => {
-    const locked = await call(['HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className }]);
-    const unlock = ['HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: locked.lock_handle }];
+    const locked = await call(['HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className }]);
+    const unlock = ['HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: locked.lock_handle }];
     let failure;
     try {
-      await call(['HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: locked.lock_handle }]);
+      await call(['HandlerWrite', { action: 'update', object_type: 'CLASS', object_name: className, source_code: source, lock_handle: locked.lock_handle }]);
     } catch (error) {
       failure = error;
     }
@@ -64,9 +60,9 @@ const TOOLS = {
     }
     if (failure !== undefined) throw failure;
   },
-  activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
+  activate: (className) => ['HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className }],
   run: (className) => ['HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className }],
-  remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
+  remove: (className) => ['HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className }],
 };
 
 /** The SQL read, as the answer names it. */

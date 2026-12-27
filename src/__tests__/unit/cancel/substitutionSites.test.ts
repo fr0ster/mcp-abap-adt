@@ -197,10 +197,11 @@ const SITES: Array<[string, string, Record<string, unknown>]> = [
   ],
   [
     'HandlerCreate PACKAGE over RFC',
-    'HandlerCreate',
+    'HandlerWrite',
     {
+      action: 'create',
       object_type: 'PACKAGE',
-      package_name: 'ZFRESH',
+      object_name: 'ZFRESH',
       super_package: 'ZROOT',
       description: 'd',
     },
@@ -267,8 +268,9 @@ describe('over RFC: HandlerLock → HandlerUpdate → HandlerUnlock PACKAGE', ()
   /** Locks ZFRESH; answers its handle and the lock session. */
   async function lock(client: Client, factory: Factory) {
     const locked = await client.callTool({
-      name: 'HandlerLock',
+      name: 'HandlerWrite',
       arguments: {
+        action: 'lock',
         object_type: 'PACKAGE',
         object_name: 'ZFRESH',
         super_package: 'ZROOT',
@@ -282,10 +284,11 @@ describe('over RFC: HandlerLock → HandlerUpdate → HandlerUnlock PACKAGE', ()
 
   const update = (client: Client, handle: string) =>
     client.callTool({
-      name: 'HandlerUpdate',
+      name: 'HandlerWrite',
       arguments: {
+        action: 'update',
         object_type: 'PACKAGE',
-        package_name: 'ZFRESH',
+        object_name: 'ZFRESH',
         source_code: '<pak:package adtcore:description="after"/>',
         lock_handle: handle,
       },
@@ -293,7 +296,7 @@ describe('over RFC: HandlerLock → HandlerUpdate → HandlerUnlock PACKAGE', ()
 
   const unlock = (client: Client, handle: string) =>
     client.callTool({
-      name: 'HandlerLock',
+      name: 'HandlerWrite',
       arguments: {
         action: 'unlock',
         object_type: 'PACKAGE',

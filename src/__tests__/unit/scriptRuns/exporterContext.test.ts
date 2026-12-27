@@ -786,7 +786,7 @@ describe('26.2.0 paths bind no run source', () => {
  */
 describe("the exporter's run context: sessions by key", () => {
   const HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
-  const lock = { object_type: 'CLASS', object_name: 'ZCL_A' };
+  const lock = { action: 'lock', object_type: 'CLASS', object_name: 'ZCL_A' };
 
   /** The factory's connections, each UNLOCK it sends recorded by name. */
   const recording =
@@ -943,7 +943,7 @@ describe("the exporter's run context: sessions by key", () => {
       entries: compactModifyEntries(),
     });
     const { handle, child } = await r.start();
-    child.call(1, 'HandlerLock', lock, [], 1);
+    child.call(1, 'HandlerWrite', lock, [], 1);
     await until(() => locking);
     let stopped = false;
     const stopping = s.owner.stop(handle, s.runs, 'stop').then((answer) => {
@@ -980,13 +980,13 @@ describe("the exporter's run context: sessions by key", () => {
       // The lock is allowed; the next call's admit never settles (a human
       // approval that never comes), its signal ignored.
       admit: (call) => {
-        if (call.name === 'HandlerLock') return { allowed: true };
+        if (call.name === 'HandlerWrite') return { allowed: true };
         asked = true;
         return new Promise(() => undefined);
       },
     });
     const { handle, child } = await r.start();
-    child.call(1, 'HandlerLock', lock);
+    child.call(1, 'HandlerWrite', lock);
     const locked = await answerTo(child, 1);
     assert.notEqual(locked.isError, true, locked.content[0]?.text);
     const [locker] = sentOn(r, '_action=LOCK');
@@ -1028,19 +1028,20 @@ describe("the exporter's run context: sessions by key", () => {
     const r = keyedRun(s);
     const { handle, child } = await r.start();
     await burst(s, child);
-    child.call(3, 'HandlerLock', lock, [], 1);
+    child.call(3, 'HandlerWrite', lock, [], 1);
     const locked = await answerTo(child, 3);
     assert.notEqual(locked.isError, true, locked.content[0]?.text);
     const update = {
+      action: 'update',
       object_type: 'CLASS',
-      class_name: 'ZCL_A',
+      object_name: 'ZCL_A',
       source_code: 'source text',
       lock_handle: HANDLE,
     };
     const sent = () => r.made.flatMap((c) => c.requests).length;
     const before = sent();
     const refusals: Array<[number, string, unknown, number, string]> = [
-      [4, 'HandlerUpdate', update, 0, LOCK_ON_ANOTHER_SESSION_WORDS],
+      [4, 'HandlerWrite', update, 0, LOCK_ON_ANOTHER_SESSION_WORDS],
       [5, 'Echo', { text: 'past' }, 2, SESSION_OUT_OF_RANGE_WORDS],
     ];
     for (const [id, name, args, session, words] of refusals) {
@@ -1056,14 +1057,20 @@ describe("the exporter's run context: sessions by key", () => {
     assert.equal(r.made.length, 2);
     // Any other call on the locked session runs, a lock of another object
     // included (SAP alone refuses a second lock of the same object).
-    child.call(6, 'HandlerLock', { ...lock, object_name: 'ZCL_B' }, [], 1);
+    child.call(
+      6,
+      'HandlerWrite',
+      { ...lock, action: 'lock', object_name: 'ZCL_B' },
+      [],
+      1,
+    );
     const second = await answerTo(child, 6);
     assert.notEqual(second.isError, true, second.content[0]?.text);
     child.call(7, 'Echo', { text: 'read' }, [], 1);
     assert.deepEqual(await answerTo(child, 7), text('read'));
     child.call(8, 'CreatePackage', { package_name: 'ZPKG' }, [], 1);
     assert.deepEqual(await answerTo(child, 8), text('created'));
-    child.call(9, 'HandlerUpdate', update, [], 1);
+    child.call(9, 'HandlerWrite', update, [], 1);
     const updated = await answerTo(child, 9);
     assert.notEqual(updated.isError, true, updated.content[0]?.text);
     const locker = sentOn(r, '_action=LOCK');
@@ -1102,7 +1109,7 @@ describe("the exporter's run context: sessions by key", () => {
       ],
     });
     const { handle, child } = await r.start();
-    child.call(1, 'HandlerLock', lock);
+    child.call(1, 'HandlerWrite', lock);
     await answerTo(child, 1);
     const [locker] = sentOn(r, '_action=LOCK');
     child.call(2, 'UnderLock', { lock_handle: HANDLE });
@@ -1132,7 +1139,7 @@ describe("the exporter's run context: sessions by key", () => {
     const r = keyedRun(s);
     const { handle, child } = await r.start();
     await burst(s, child);
-    child.call(3, 'HandlerLock', lock, [], 1);
+    child.call(3, 'HandlerWrite', lock, [], 1);
     await answerTo(child, 3);
     const [locker] = sentOn(r, '_action=LOCK');
     assert.equal(locker, r.made[1]?.name);

@@ -9,9 +9,9 @@
  *   returns each one's method count. Read only: the classes are the shared
  *   ones the suites already have (`shared_dependencies.classes`), named by
  *   the case `script_runs` / `outline_method_counts`; nothing is created.
- * - `HandlerScript` `run`: a script takes a class's lock (`HandlerLock`),
- *   writes its source under the handle it got (`HandlerUpdate` with
- *   `lock_handle`) and releases the lock (`HandlerLock` `unlock`). The class
+ * - `HandlerScript` `run`: a script takes a class's lock (HandlerWrite
+ *   `lock`), writes its source under the handle it got (HandlerWrite
+ *   `update` with `lock_handle`) and releases the lock (`unlock`). The class
  *   is the test's own — its name read free before its create, recorded for
  *   cleanup before it, deleted after and read absent — in `$TMP` on premise
  *   and in the configured package on the cloud (`ownPackage`). On premise,
@@ -706,23 +706,24 @@ function writeScript(): string {
 const className = ${JSON.stringify(CLASS)};
 const onRequest = ${JSON.stringify(onRequest())};
 const textOf = (answer) => answer.content[0].text;
-const locked = await mcp.call('HandlerLock', { object_type: 'CLASS', object_name: className });
-if (locked.isError) throw new Error('HandlerLock: ' + textOf(locked));
+const locked = await mcp.call('HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className });
+if (locked.isError) throw new Error('HandlerWrite lock: ' + textOf(locked));
 const handle = JSON.parse(textOf(locked)).lock_handle;
 let written;
 try {
-  written = await mcp.call('HandlerUpdate', {
+  written = await mcp.call('HandlerWrite', {
+    action: 'update',
     object_type: 'CLASS',
-    class_name: className,
+    object_name: className,
     source_code: ${JSON.stringify(WRITTEN_SOURCE)},
     lock_handle: handle,
     ...onRequest,
   });
 } finally {
-  const unlocked = await mcp.call('HandlerLock', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: handle });
-  if (unlocked.isError) throw new Error('HandlerLock unlock: ' + textOf(unlocked));
+  const unlocked = await mcp.call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: handle });
+  if (unlocked.isError) throw new Error('HandlerWrite unlock: ' + textOf(unlocked));
 }
-if (written.isError) throw new Error('HandlerUpdate: ' + textOf(written));
+if (written.isError) throw new Error('HandlerWrite update: ' + textOf(written));
 return { locked: typeof handle === 'string' && handle !== '', written: true, unlocked: true };
 `;
 }
@@ -740,26 +741,27 @@ function chainScript(): string {
 const className = ${JSON.stringify(CLASS)};
 const onRequest = ${JSON.stringify(onRequest())};
 const textOf = (answer) => answer.content[0].text;
-const locked = await mcp.call('HandlerLock', { object_type: 'CLASS', object_name: className });
-if (locked.isError) throw new Error('HandlerLock: ' + textOf(locked));
+const locked = await mcp.call('HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className });
+if (locked.isError) throw new Error('HandlerWrite lock: ' + textOf(locked));
 const handle = JSON.parse(textOf(locked)).lock_handle;
 let read;
 let written;
 try {
   read = await mcp.call('HandlerRead', { object_type: 'CLASS', part: 'source', object_name: className });
   if (read.isError) throw new Error('HandlerRead: ' + textOf(read));
-  written = await mcp.call('HandlerUpdate', {
+  written = await mcp.call('HandlerWrite', {
+    action: 'update',
     object_type: 'CLASS',
-    class_name: className,
+    object_name: className,
     source_code: ${JSON.stringify(CHAIN_SOURCE)},
     lock_handle: handle,
     ...onRequest,
   });
 } finally {
-  const unlocked = await mcp.call('HandlerLock', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: handle });
-  if (unlocked.isError) throw new Error('HandlerLock unlock: ' + textOf(unlocked));
+  const unlocked = await mcp.call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: handle });
+  if (unlocked.isError) throw new Error('HandlerWrite unlock: ' + textOf(unlocked));
 }
-if (written.isError) throw new Error('HandlerUpdate: ' + textOf(written));
+if (written.isError) throw new Error('HandlerWrite update: ' + textOf(written));
 return { locked: typeof handle === 'string' && handle !== '', source: textOf(read), written: true, unlocked: true };
 `;
 }
@@ -770,8 +772,8 @@ return { locked: typeof handle === 'string' && handle !== '', source: textOf(rea
  */
 function leftLockScript(): string {
   return `
-const locked = await mcp.call('HandlerLock', { object_type: 'CLASS', object_name: ${JSON.stringify(CLASS)} });
-if (locked.isError) throw new Error('HandlerLock: ' + locked.content[0].text);
+const locked = await mcp.call('HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: ${JSON.stringify(CLASS)} });
+if (locked.isError) throw new Error('HandlerWrite lock: ' + locked.content[0].text);
 const handle = JSON.parse(locked.content[0].text).lock_handle;
 return { locked: typeof handle === 'string' && handle !== '' };
 `;
@@ -1135,7 +1137,7 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       );
     });
 
-    it('HandlerScript run: lock, HandlerRead, HandlerUpdate under the handle and unlock complete on session 0 at the default bound', async () => {
+    it('HandlerScript run: lock, HandlerRead, HandlerWrite update under the handle and unlock complete on session 0 at the default bound', async () => {
       if (!scriptRunsHere()) return;
       // The lock's stateful session and the read on it: on premise.
       if (configuredSystem() !== 'onprem') {
@@ -1214,8 +1216,9 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
 
       // The class is locked by nobody: the model's own lock and unlock.
       const locked = succeeded(
-        'HandlerLock',
-        await livePrepare('HandlerLock', {
+        'HandlerWrite lock',
+        await livePrepare('HandlerWrite', {
+          action: 'lock',
           object_type: 'CLASS',
           object_name: CLASS,
         }),
@@ -1226,8 +1229,8 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
         locked.text,
       );
       succeeded(
-        'HandlerLock unlock',
-        await livePrepare('HandlerLock', {
+        'HandlerWrite unlock',
+        await livePrepare('HandlerWrite', {
           action: 'unlock',
           object_type: 'CLASS',
           object_name: CLASS,

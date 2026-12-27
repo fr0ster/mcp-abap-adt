@@ -37,16 +37,16 @@ generated module to ask it for.
 program names it by, and the call follows a few lines below.`;
 
 /**
- * An Adobe form's writes, where `HandlerUpdate` serves `ADOBE_FORM`: the
+ * An Adobe form's writes, where `HandlerWrite` updates `ADOBE_FORM`: the
  * order SAP keeps them in, the data provider, the layout, printing and the
  * failures, each as measured on premise (2026-12-24/25).
  */
-export const adobeFormWriteText = `\`HandlerCreate\` \`ADOBE_FORM\` sends the create alone: the form is inactive, with no data provider
-and no layout. \`HandlerUpdate\` writes one \`part\` under the lock, and SAP keeps a form's writes
-only in one order, in one lock window: \`HandlerLock\`; the metadata as \`HandlerRead\` \`part\`
+export const adobeFormWriteText = `\`HandlerWrite\` \`create\` \`ADOBE_FORM\` sends the create alone: the form is inactive, with no data provider
+and no layout. \`update\` writes one \`part\` under the lock, and SAP keeps a form's writes
+only in one order, in one lock window: \`lock\`; the metadata as \`HandlerRead\` \`part\`
 \`metadata\` read it, written back (\`part\` \`metadata\`, \`source_code\`), only when the form has
 no inactive version (that write opens one); the layout (\`part\` \`layout\`, \`layout\`); the data provider (\`part\`
-\`source\`, \`data_provider\`); \`HandlerLock\` \`action\` \`unlock\`; \`HandlerActivate\`. Each part is
+\`source\`, \`data_provider\`); \`unlock\`; \`activate\`. Each part is
 read back, and what SAP did not keep is the call's error. To change the data provider alone, write
 the form's own layout (\`part\` \`layout\` read \`active\`) again in the same window: SAP cancels the
 activation of a source write alone. A form activates only with a layout and a data provider.

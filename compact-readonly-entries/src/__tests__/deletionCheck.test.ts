@@ -298,7 +298,7 @@ describe('HandlerDeletionCheck is the one deletion check', () => {
   });
 });
 
-describe('HandlerDeletionCheck is served by compact’s two sets', () => {
+describe('HandlerWrite delete_check is served by compact’s two sets', () => {
   const context = {
     connection: null,
     logger: silent,
@@ -311,7 +311,7 @@ describe('HandlerDeletionCheck is served by compact’s two sets', () => {
 
   it('the read-only half carries it', () => {
     const read = compactReadOnlyEntries().map((e) => e.toolDefinition.name);
-    assert.ok(read.includes('HandlerDeletionCheck'));
+    assert.ok(read.includes('HandlerWrite'));
   });
 
   for (const [_kind, set] of [
@@ -338,7 +338,7 @@ describe('HandlerDeletionCheck is served by compact’s two sets', () => {
       assert.ok(
         namesOf(
           set.groups(context, 'stdio', { dataTools: false }) as never,
-        ).includes('HandlerDeletionCheck'),
+        ).includes('HandlerWrite'),
       );
     });
   }

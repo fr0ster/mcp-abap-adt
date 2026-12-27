@@ -16,6 +16,10 @@ import {
   compactDataEntries,
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
+import {
+  isWriteRead,
+  WRITE_ACTIONS,
+} from '../../../lib/compact/write/definitions';
 import type { IHandlerGroup } from '../../../lib/handlers/interfaces';
 import { TEMPORARY_OBJECT_TOOLS } from '../../../lib/scriptRuns/temporaryObjects';
 import {
@@ -65,6 +69,30 @@ function marks(groups: readonly IHandlerGroup[] | undefined) {
   return named;
 }
 
+/**
+ * Whether `groups` serve `tool` with a write: an entry of it that takes an
+ * action no read is (HandlerWrite's read half, served under ro, takes none),
+ * or any entry of a tool without actions.
+ */
+function servesWrite(
+  groups: readonly IHandlerGroup[] | undefined,
+  tool: string,
+): boolean {
+  return (groups ?? [])
+    .flatMap((group) => group.getHandlers())
+    .filter((entry) => entry.toolDefinition.name === tool)
+    .some((entry) => {
+      const action = entry.toolDefinition.inputSchema.shape.action;
+      // A tool without actions writes whole; else an action no read is.
+      return (
+        action === undefined ||
+        WRITE_ACTIONS.some(
+          (each) => !isWriteRead(each) && action.safeParse(each).success,
+        )
+      );
+    });
+}
+
 describe('the sets with and without --allow-temporary-objects', () => {
   for (const set of SETS) {
     it(`${set.name} ro: the class writing tools reach the script view alone, marked`, () => {
@@ -75,7 +103,11 @@ describe('the sets with and without --allow-temporary-objects', () => {
       const model = marks(registry.getHandlerGroups());
       const script = marks(registry.getScriptHandlerGroups());
       for (const tool of set.tools) {
-        assert.equal(model.has(tool), false, `${tool} in the model's view`);
+        assert.equal(
+          servesWrite(registry.getHandlerGroups(), tool),
+          false,
+          `${tool} in the model's view`,
+        );
         assert.equal(script.get(tool), true, `${tool} not marked for scripts`);
       }
       // Nothing else is marked.
@@ -87,13 +119,15 @@ describe('the sets with and without --allow-temporary-objects', () => {
 
     it(`${set.name} ro without the permission: neither view holds them`, () => {
       const registry = registryOf(set.ro, 'stdio', { dataTools: false });
-      const model = marks(registry.getHandlerGroups());
-      const script = marks(
-        registry.getScriptHandlerGroups() ?? registry.getHandlerGroups(),
-      );
       for (const tool of set.tools) {
-        assert.equal(model.has(tool), false);
-        assert.equal(script.has(tool), false);
+        assert.equal(servesWrite(registry.getHandlerGroups(), tool), false);
+        assert.equal(
+          servesWrite(
+            registry.getScriptHandlerGroups() ?? registry.getHandlerGroups(),
+            tool,
+          ),
+          false,
+        );
       }
     });
 

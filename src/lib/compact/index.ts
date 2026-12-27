@@ -257,3 +257,35 @@ export {
   type UnitRunArgs,
 } from './test/definitions.js';
 export type { HandlerTransportArgs } from './transportGroup.js';
+export {
+  CLASS_INCLUDE_TYPES,
+  type Placement,
+  placementOf,
+  type RouteArguments,
+  type RoutedAction,
+  routeArgumentsOf,
+} from './write/arguments.js';
+export {
+  HANDLER_WRITE,
+  type HandlerWriteArgs,
+  handlerWriteDefinition,
+  handlerWriteDefinitionFor,
+  handlerWriteDefinitionOf,
+  handlerWriteToolDefinition,
+  handlerWriteToolDefinitionFor,
+  isWriteAction,
+  isWriteRead,
+  keptWriteActions,
+  WRITE_ACTIONS,
+  WRITE_CHANGES,
+  WRITE_PARTS,
+  WRITE_READS,
+  WRITE_TYPES,
+  type WriteAction,
+  type WriteEdit,
+  type WriteObjectItem,
+  type WriteScope,
+  writeActionsOf,
+  writeTypesOf,
+  writeTypesOn,
+} from './write/definitions.js';

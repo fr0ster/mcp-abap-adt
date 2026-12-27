@@ -62,7 +62,7 @@ reach into the connection's session.
   enforces it, so no call is sent inside another call's window. Every send on the
   instance's connection is in the order; a background run, a listed long read and the
   debugger tools that work on the debugger's own connections are outside it.
-- **Compact `HandlerLock` → `HandlerUpdate { lock_handle }` → `HandlerLock` `action: unlock`**: on
+- **Compact `HandlerWrite` `lock` → `HandlerWrite update { lock_handle }` → `HandlerWrite` `action: unlock`**: on
   stdio, where the connection lives across calls, the lock stays in the
   session between the calls — the consumer's choice. Every call between them is
   stateless; the `UNLOCK` reaches the lock's context. A session may hold locks of several objects at
@@ -70,10 +70,10 @@ reach into the connection's session.
   it is. At the latest the instance's
   logoff ends it (a logoff releases the session's locks). Over Streamable HTTP every
   request is an MCP session of its own, so a long session carries the chain: `SessionOpen` (compact
-  `HandlerSession` `open`) first, then compact `HandlerLock` with its `state_handle` holds the lock
+  `HandlerSession` `open`) first, then compact `HandlerWrite` `lock` with its `state_handle` holds the lock
   in that session and answers the same handle (without a handle the lock is refused
   `long_session_required`, nothing sent);
-  `HandlerUpdate`, `HandlerUpdatePartial`, `HandlerDelete` of a class include and `HandlerLock` `action: unlock` under that lock send it as
+  `HandlerWrite` `update`, `HandlerWrite` `update` with `part: "edits"`, `HandlerWrite` `delete` of a class include and `HandlerWrite` `action: unlock` under that lock send it as
   the `state_handle` argument (every tool of the Streamable HTTP binaries declares it; or in the
   `x-mcp-state-handle` header, which wins when both are sent)
   and reach the SAP session that holds the lock — without it they reach another instance and are
@@ -83,7 +83,7 @@ reach into the connection's session.
   not right is SAP's to answer, and its refusal reaches the caller as it came. The connection is
   replaced only when SAP ended the session (a timeout, a logoff, an administrator), and the
   instance then holds that session's locks no more. The hold ends at the `UNLOCK`, or with the
-  instance's logoff (a long session's close, the idle bound). Compact `HandlerUpdate` is the write alone and
+  instance's logoff (a long session's close, the idle bound). Compact `HandlerWrite` `update` is the write alone and
   always takes the `lock_handle`.
 - **The long session (Streamable HTTP)**: `SessionOpen` (compact `HandlerSession`
   `action: 'open'`) holds the instance in the pool and answers its `state_handle`; every call

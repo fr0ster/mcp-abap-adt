@@ -18,7 +18,7 @@ This directory contains all documentation for the `mcp-abap-adt` project, organi
 - **Your own profiles, prompts and guides** (new in 26.6.0), kept in the server — [Your own profiles, prompts and guides](user-guide/OWN_PROFILES_PROMPTS_GUIDES.md)
 - **Script runs** (new in 26.2.0): a model's JavaScript program calling the session's tools, started, read and stopped by its handle — [Script runs](user-guide/SCRIPT_RUNS.md)
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](user-guide/BATCH_MODE.md)
-- **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0), and a part changed by a unified diff (`UpdateSourcePart`, Compact `HandlerUpdatePartial`, new in 26.1.0) — [Source Parts](user-guide/SOURCE_PARTS.md)
+- **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0), and a part changed by a unified diff (`UpdateSourcePart`, Compact `HandlerWrite` `update` with `part: "edits"`, new in 26.1.0) — [Source Parts](user-guide/SOURCE_PARTS.md)
 - **Background long reads**: with `background: true`, a handle at once, the result read or cancelled later (by default the result in the call) — [Background runs](user-guide/README.md#background-runs-of-the-long-reads)
 - **Terse answers**: TSV for a list, every row answered; `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading — [Answers](../README.md#answers)
 - **Tool search**: keywords and semantic texts per tool — [Tool Search](user-guide/TOOL_SEARCH.md)
@@ -48,7 +48,7 @@ Documentation for end users: configuration, usage, and available tools.
 - `CLI_OPTIONS.md` - Complete command-line options reference
 - `SCRIPT_RUNS.md` - Running inline and saved scripts, using tools and resources from scripts, and checking or stopping a run.
 - `BATCH_MODE.md` - Batch mode (the compact binaries' `HandlerBatch`) and the read envelopes (the core binaries' `CreateReadEnvelope` / `ExecuteReadEnvelope`): independent calls recorded, sent together, answered by number; which calls are recorded
-- `SOURCE_PARTS.md` - Source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerGetPartial`, the partial update (`UpdateSourcePart`, `HandlerUpdatePartial`), and their refusals
+- `SOURCE_PARTS.md` - Source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerGetPartial`, the partial update (`UpdateSourcePart`, `HandlerWrite` `update` with `part: "edits"`), and their refusals
 - `PROMPTS.md` - The MCP prompts (`create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport`) per binary and kind, their `object_type` values, how a client shows them, the refusal (generated)
 - `ACCESS_RESTRICTIONS.md` - Access restrictions: denied actions, allowed packages, requests and tables, the refusals, and `GetObjectDraft`
 - `HANDLERS_MANAGEMENT.md` - The four binaries and the tools each serves in either set

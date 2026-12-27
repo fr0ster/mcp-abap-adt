@@ -324,34 +324,37 @@ describe('the rule of a temporary class', () => {
   it('a compact call names its class with its object type; another type is refused', () => {
     const objects = new RunTemporaryObjects(() => true);
     assert.equal(
-      objects.refusal('HandlerCreate', {
+      objects.refusal('HandlerWrite', {
+        action: 'create',
         object_type: 'CLASS',
-        class_name: NAME,
+        object_name: NAME,
         package_name: TEMPORARY_PACKAGE,
       }),
       undefined,
     );
     assert.equal(
-      objects.refusal('HandlerCreate', {
+      objects.refusal('HandlerWrite', {
+        action: 'create',
         object_type: 'PROGRAM',
-        program_name: NAME,
+        object_name: NAME,
         package_name: TEMPORARY_PACKAGE,
       }),
-      temporaryCreateWords('HandlerCreate'),
+      temporaryCreateWords('HandlerWrite'),
     );
     objects.answered(
-      'HandlerCreate',
+      'HandlerWrite',
       {
+        action: 'create',
         object_type: 'CLASS',
-        class_name: NAME,
+        object_name: NAME,
         package_name: TEMPORARY_PACKAGE,
       },
       { content: [{ type: 'text', text: 'ok' }] },
     );
     assert.equal(
-      objects.refusal('HandlerLock', {
-        object_type: 'CLASS',
+      objects.refusal('HandlerWrite', {
         action: 'lock',
+        object_type: 'CLASS',
         object_name: NAME,
       }),
       undefined,
@@ -359,8 +362,8 @@ describe('the rule of a temporary class', () => {
     assert.deepEqual(objects.left(), [
       {
         className: NAME,
-        tool: 'HandlerDelete',
-        args: { object_type: 'CLASS', class_name: NAME },
+        tool: 'HandlerWrite',
+        args: { action: 'delete', object_type: 'CLASS', object_name: NAME },
       },
     ]);
   });

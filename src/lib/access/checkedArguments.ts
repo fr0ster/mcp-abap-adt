@@ -39,7 +39,7 @@ const PARENT_ARGUMENT = 'super_package';
 /** The tools that can create a package, and so send its parent. */
 const PACKAGE_CREATE_TOOLS: ReadonlySet<string> = new Set([
   'CreatePackage',
-  'HandlerCreate',
+  'HandlerWrite',
 ]);
 
 /**
@@ -48,7 +48,7 @@ const PACKAGE_CREATE_TOOLS: ReadonlySet<string> = new Set([
  * name.
  */
 const PACKAGE_OBJECT_TOOLS: ReadonlySet<string> = new Set([
-  'HandlerLock',
+  'HandlerWrite',
   'LockObjectLow',
   'UnlockObjectLow',
 ]);
@@ -264,13 +264,13 @@ export const PACKAGE_TARGET_ARGUMENTS: ReadonlyMap<string, string> = new Map([
 /**
  * The tools that activate a list of objects, `objects[]`, each a `name` and a
  * `type`: an entry whose type the activation reads as a package (`DEVC/K`)
- * names that package. `HandlerActivate` also takes one object by
+ * names that package. `HandlerWrite`'s activate also takes one object by
  * `object_name` with `object_type` or `object_adt_type`.
  */
 const ACTIVATION_TOOLS: ReadonlySet<string> = new Set([
   'ActivateObjects',
   'ActivateObjectLow',
-  'HandlerActivate',
+  'HandlerWrite',
 ]);
 const ACTIVATION_OBJECTS = 'objects';
 const ACTIVATION_ADT_TYPE = 'object_adt_type';
@@ -510,7 +510,7 @@ function activatesPackage(type: ToolArgValue): boolean {
 /**
  * The packages an activation names, in the order the handler reads its
  * arguments: a non-empty `objects[]` alone (each package entry's `name`, as
- * `objects[].name`); else, with `single`, `object_name` when
+ * `objects[].name`, or HandlerWrite's `object_name`); else, with `single`, `object_name` when
  * `object_adt_type` is read as a package or, without it, `object_type` is
  * `PACKAGE`.
  */
@@ -519,14 +519,23 @@ function activationValues(
   activation: CheckedArguments['activation'],
 ): NamedValue[] {
   if (activation === undefined) return [];
+  // HandlerWrite activates only by its action `activate`.
+  if (args.action !== undefined && args.action !== 'activate') return [];
   const objects = args[ACTIVATION_OBJECTS];
   if (isArgList(objects) && objects.length > 0) {
     const values: NamedValue[] = [];
     for (const entry of objects) {
-      if (!isArgObject(entry) || !activatesPackage(entry.type)) continue;
-      const value = named(entry, 'name');
+      if (!isArgObject(entry)) continue;
+      // HandlerWrite's items name `object_name` and `object_adt_type`.
+      const field = entry.object_name === undefined ? 'name' : OBJECT_NAME;
+      const type =
+        entry.object_adt_type === undefined
+          ? entry.type
+          : entry.object_adt_type;
+      if (!activatesPackage(type)) continue;
+      const value = named(entry, field);
       if (value !== undefined) {
-        values.push({ argument: `${ACTIVATION_OBJECTS}[].name`, value });
+        values.push({ argument: `${ACTIVATION_OBJECTS}[].${field}`, value });
       }
     }
     return values;
@@ -595,14 +604,24 @@ function queryValues(
 }
 
 /**
- * Whether the call creates the package `package_name` under
- * `super_package`: `CreatePackage`, or `HandlerCreate` with `object_type`
- * `PACKAGE`. No other call: `CheckPackage` declares `super_package` and never
- * sends it.
+ * Whether the call creates a package under `super_package`: `CreatePackage`
+ * (the package its `package_name`), or `HandlerWrite` create with
+ * `object_type` `PACKAGE` (the package its `object_name`). No other call:
+ * `CheckPackage` declares `super_package` and never sends it. The action is
+ * read as the schema takes it, exactly; a type is read as given, upper-cased.
  */
 export function isPackageCreate(tool: string, args: ToolArgs): boolean {
   if (tool === 'CreatePackage') return true;
-  return tool === 'HandlerCreate' && named(args, 'object_type') === 'PACKAGE';
+  return (
+    tool === 'HandlerWrite' &&
+    args.action === 'create' &&
+    named(args, 'object_type') === 'PACKAGE'
+  );
+}
+
+/** The argument that names the package a package create creates, by tool. */
+export function createdPackageArgument(tool: string): string {
+  return tool === 'HandlerWrite' ? 'object_name' : 'package_name';
 }
 
 /**
@@ -627,8 +646,12 @@ export function accessCallOf(
     ...activationValues(args, checked.activation),
     ...transportEntryValues(args, checked.transportEntries),
   ];
+  // An activation names its packages as the activation reads them
+  // (`activationValues`): HandlerWrite's `activate` reads `objects[]` first,
+  // so an `object_name` beside it is not the package object.
   if (
     checked.packageObject !== undefined &&
+    !(checked.activation !== undefined && args.action === 'activate') &&
     named(args, OBJECT_TYPE) === 'PACKAGE'
   ) {
     packages.push(...namedValues(args, [checked.packageObject]));

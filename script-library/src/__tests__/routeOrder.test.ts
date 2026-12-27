@@ -366,7 +366,10 @@ class RouteServer extends FixtureServer {
       const data = { rows, total_rows: rows.length };
       return [ok(data), data];
     }
-    if (name === 'HandlerLock') {
+    if (
+      name === 'HandlerWrite' &&
+      (field(args, 'action') === 'lock' || field(args, 'action') === 'unlock')
+    ) {
       const data =
         field(args, 'action') === 'lock'
           ? { success: true, lock_handle: 'LOCK-1' }
@@ -519,7 +522,7 @@ const NAMED = {
   },
   compact: {
     sql: 'HandlerGetData',
-    update: 'HandlerUpdate',
+    update: 'HandlerWrite',
     whereUsed: 'HandlerSearch',
   },
 } as const;

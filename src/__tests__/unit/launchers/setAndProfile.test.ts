@@ -119,8 +119,9 @@ interface Names {
  * HandlerScript (2026-12-26), and the debugger of one, HandlerDebug
  * (2026-12-25), the profiler of one, HandlerProfile (2026-12-25), the
  * checks and unit tests of one, HandlerTest (2026-12-25), the searches
- * and repository reads of one, HandlerSearch (2026-12-25), and the reads of
- * one, HandlerRead (2026-12-27). The record keeps the old code's names; the
+ * and repository reads of one, HandlerSearch (2026-12-25), the reads of
+ * one, HandlerRead (2026-12-27), and every object write and its reads of
+ * one, HandlerWrite (2026-12-25). The record keeps the old code's names; the
  * comparison reads each as the tool that does its work now.
  */
 const RENAMED: ReadonlyMap<string, string> = new Map([
@@ -159,6 +160,16 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerCdsUnitTestResult', 'HandlerTest'],
   ['HandlerSystem', 'HandlerSearch'],
   ['HandlerRepository', 'HandlerSearch'],
+  ['HandlerActivate', 'HandlerWrite'],
+  ['HandlerCreate', 'HandlerWrite'],
+  ['HandlerDelete', 'HandlerWrite'],
+  ['HandlerDeletionCheck', 'HandlerWrite'],
+  ['HandlerLock', 'HandlerWrite'],
+  ['HandlerServiceBindingListTypes', 'HandlerWrite'],
+  ['HandlerServiceBindingValidate', 'HandlerWrite'],
+  ['HandlerUpdate', 'HandlerWrite'],
+  ['HandlerUpdatePartial', 'HandlerWrite'],
+  ['HandlerValidate', 'HandlerWrite'],
 ]);
 
 /**
@@ -1066,10 +1077,12 @@ for (const transport of TRANSPORTS) {
 
     for (const family of ['core', 'compact'] as const) {
       it(`${family}: development starts under ro without its writing tools, and with them under rw`, async () => {
+        // Compact's HandlerWrite is served under ro with its reads alone:
+        // its write is its action create.
         const [write, kept] =
           family === 'core'
             ? ['CreateClass', ['RuntimeRunClass', 'RuntimeRunProgram']]
-            : ['HandlerCreate', ['HandlerProfile']];
+            : ['HandlerWrite.create', ['HandlerProfile']];
         for (const set of ['ro', 'rw']) {
           const started = await at(
             [`--set=${set}`, '--profile=development'],
@@ -1077,9 +1090,13 @@ for (const transport of TRANSPORTS) {
             FAMILIES[family],
           );
           try {
-            const listed = (await served(started).listTools()).tools.map(
-              (tool) => tool.name,
-            );
+            const tools = (await served(started).listTools()).tools;
+            const listed = tools.flatMap((tool) => [
+              tool.name,
+              ...(
+                Listed.parse(tool.inputSchema).properties.action?.enum ?? []
+              ).map((action) => `${tool.name}.${action}`),
+            ]);
             for (const tool of kept) {
               assert.ok(listed.includes(tool), `${set}: ${tool}`);
             }
@@ -1984,7 +2001,8 @@ describe('ro bounds the model, its scripts and its background runs', {
       ]),
       ['UseProfile', { name: 'full' }],
       // Compact's HandlerAbapGit is served under ro with its reads alone
-      // (2026-12-26): its writes are tried by action.
+      // (2026-12-26), and so is HandlerWrite (2026-12-25): their writes are
+      // tried by action.
       ...(family === 'compact'
         ? ([
             [
@@ -1995,6 +2013,23 @@ describe('ro bounds the model, its scripts and its background runs', {
                 background: true,
               },
             ],
+            ...(
+              ['create', 'update', 'delete', 'lock', 'activate'] as const
+            ).map(
+              (action) =>
+                [
+                  'HandlerWrite',
+                  {
+                    action,
+                    object_type: 'CLASS',
+                    object_name: 'ZCL_SET_PROBE',
+                    package_name: 'ZSET_PROBE',
+                    description: 'Probe',
+                    source_code: 'CLASS zcl_set_probe DEFINITION.',
+                    lock_handle: 'SET_PROBE_HANDLE',
+                  },
+                ] as const,
+            ),
           ] as const)
         : []),
     ];
@@ -2067,8 +2102,9 @@ return JSON.parse(answer.content[0].text)${resultRead};`),
 
     it(`${family}: the writes tried are real tools of rw`, () => {
       // Compact's three transport tools of the record are one (RENAMED);
-      // HandlerAbapGit is served under ro too, its writes tried by action.
-      assert.ok(writes.length >= (family === 'core' ? 8 : 7), writes.join());
+      // HandlerAbapGit and HandlerWrite are served under ro too, their
+      // writes tried by action.
+      assert.ok(writes.length >= (family === 'core' ? 8 : 1), writes.join());
       for (const name of family === 'core'
         ? [
             'CreateClass',
@@ -2080,15 +2116,7 @@ return JSON.parse(answer.content[0].text)${resultRead};`),
             'PullAbapGitRepo',
             'PushAbapGitRepo',
           ]
-        : [
-            'HandlerCreate',
-            'HandlerUpdate',
-            'HandlerUpdatePartial',
-            'HandlerDelete',
-            'HandlerActivate',
-            'HandlerLock',
-            'HandlerTransport',
-          ]) {
+        : ['HandlerTransport']) {
         assert.ok(writes.includes(name), name);
       }
       assert.deepEqual(

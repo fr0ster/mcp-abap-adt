@@ -17,33 +17,13 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
-import {
-  COMPACT_ACTIVATE,
-  COMPACT_CREATE,
-  COMPACT_DELETE,
-  COMPACT_DELETION_CHECK,
-  COMPACT_LOCK,
-  COMPACT_READ,
-  COMPACT_UNLOCK,
-  COMPACT_UPDATE,
-  COMPACT_VALIDATE,
-  type VariantValues,
-} from '../../../lib/adtProjections';
+import { COMPACT_READ, type VariantValues } from '../../../lib/adtProjections';
 import type { ServerVariant } from '../../../lib/clients';
 import {
   isObjectTypeTool,
   memberTokens,
 } from '../../../lib/compact/compactDescriptions';
-import {
-  COMPACT_ACTIVATE_TAKES,
-  COMPACT_CREATE_TAKES,
-  COMPACT_DELETE_TAKES,
-  COMPACT_DELETION_CHECK_TAKES,
-  COMPACT_LOCK_TAKES,
-  COMPACT_READ_TAKES,
-  COMPACT_UPDATE_TAKES,
-  COMPACT_VALIDATE_TAKES,
-} from '../../../lib/compact/compactSchemas';
+import { COMPACT_READ_TAKES } from '../../../lib/compact/compactSchemas';
 import { registryOf, type ToolSet } from '../../../lib/toolSet';
 import { compactReadOnlyToolSet as compactRoSet } from '../../helpers/readOnlySets';
 
@@ -59,17 +39,9 @@ interface Takes {
 const TOOLS: Readonly<
   Record<string, { readonly takes: Takes; readonly members: VariantValues }>
 > = {
-  HandlerCreate: { takes: COMPACT_CREATE_TAKES, members: COMPACT_CREATE },
+  // HandlerWrite's takes are per action (its contract's refinement), not
+  // one table: its own tests check them.
   HandlerGet: { takes: COMPACT_READ_TAKES, members: COMPACT_READ },
-  HandlerUpdate: { takes: COMPACT_UPDATE_TAKES, members: COMPACT_UPDATE },
-  HandlerDelete: { takes: COMPACT_DELETE_TAKES, members: COMPACT_DELETE },
-  HandlerLock: { takes: COMPACT_LOCK_TAKES, members: COMPACT_LOCK },
-  HandlerValidate: { takes: COMPACT_VALIDATE_TAKES, members: COMPACT_VALIDATE },
-  HandlerDeletionCheck: {
-    takes: COMPACT_DELETION_CHECK_TAKES,
-    members: COMPACT_DELETION_CHECK,
-  },
-  HandlerActivate: { takes: COMPACT_ACTIVATE_TAKES, members: COMPACT_ACTIVATE },
 };
 
 const SETS: Readonly<Record<string, ToolSet>> = {
@@ -211,7 +183,7 @@ describe('a compact tool offers on each variant the properties its offered membe
           );
           if (absent.length > 0) missing[tool.name] = absent;
         }
-        assert.ok(checked >= (kind === 'compact' ? 9 : 4));
+        assert.ok(checked >= (kind === 'compact' ? 3 : 2));
         assert.deepStrictEqual(
           { untaken, missing },
           { untaken: {}, missing: {} },
@@ -246,7 +218,7 @@ describe('a compact tool offers on each variant the properties its offered membe
             );
           }
         }
-        assert.ok(read >= (kind === 'compact' ? 9 : 4));
+        assert.ok(read >= (kind === 'compact' ? 3 : 2));
       });
 
       it(`${kind} on ${variant}: every argument the member table names for a member is one that member takes`, async () => {

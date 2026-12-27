@@ -504,7 +504,7 @@ describe('HandlerCreate is one POST', () => {
         assert.equal(answered.answer?.isError, true);
         assert.ok(
           textOf(answered.answer).includes(
-            `HandlerCreate does not create ${objectType}: its create is a chain of requests, not one — use ${fullTool} of the full set`,
+            `HandlerWrite create does not create ${objectType}: its create is a chain of requests, not one — use ${fullTool} of the full set`,
           ),
         );
       },
@@ -746,7 +746,7 @@ const TYPE_FIELDS = new Map(TYPES);
 const fieldsOf = (objectType: string) => TYPE_FIELDS.get(objectType) ?? {};
 
 const NOT_SENT_WORDS =
-  'leave it out; then HandlerLock, HandlerUpdate with the lock_handle, HandlerLock with action unlock and HandlerActivate';
+  'leave it out; then HandlerWrite lock, update with the lock_handle, unlock and activate';
 
 describe('HandlerCreate refuses an argument its create does not send', () => {
   withSystemContext();
@@ -768,7 +768,7 @@ describe('HandlerCreate refuses an argument its create does not send', () => {
         assert.equal(answered.answer?.isError, true);
         assert.ok(
           textOf(answered.answer).includes(
-            `HandlerCreate sends the create request alone: ${name} is not sent — ${NOT_SENT_WORDS}`,
+            `HandlerWrite create sends the create request alone: ${name} is not sent — ${NOT_SENT_WORDS}`,
           ),
         );
       },
@@ -839,7 +839,7 @@ describe('HandlerCreate refuses an argument its create does not send', () => {
     assert.deepStrictEqual(answered.sent, []);
     assert.ok(
       textOf(answered.answer).includes(
-        'HandlerCreate sends the create request alone: program_name, application are not sent',
+        'HandlerWrite create sends the create request alone: program_name, application are not sent',
       ),
     );
   });

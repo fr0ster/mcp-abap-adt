@@ -1,11 +1,12 @@
 /**
  * The deny grammar (spec §2.1): an entry names a tool (`DeleteClass`), a
  * prefix of tool names (`Delete*`), one value of a tool's dispatching
- * argument or one ADT type code (`HandlerDelete.CLASS`,
- * `HandlerActivate.CLAS/OC`), or a prefix of those (`HandlerDebug.get_*`).
- * A second value narrows the first to a pair: an action of a type
- * (`HandlerLock.unlock.CLASS`) or a part of a type (`HandlerRead.CLASS.source`),
- * with `*` on the last segment (`HandlerLock.unlock.*`). Segments are split
+ * argument or one ADT type code (`HandlerGetData.sql`,
+ * `HandlerWrite.delete`), or a prefix of those (`HandlerDebug.get_*`).
+ * A second value narrows the first to a pair: an action of a type or an
+ * ADT code (`HandlerWrite.unlock.CLASS`, `HandlerWrite.activate.CLAS/OC`) or
+ * a part of a type (`HandlerRead.CLASS.source`), with `*` on the last segment
+ * (`HandlerWrite.unlock.*`). Segments are split
  * on `.` only, so a code holding `/` is one value. Tool names and values
  * are matched exactly, case included. Plain code, no
  * regular expression.
@@ -32,7 +33,7 @@ export interface DeniedEntry {
 }
 
 /**
- * The 23.x unlock tool, now HandlerLock's action unlock: an entry naming it
+ * The 23.x unlock tool, now HandlerWrite's action unlock: an entry naming it
  * (`HandlerUnlock`, a prefix of it) denies that action.
  */
 export const UNLOCK_TOOL = 'HandlerUnlock';
@@ -160,14 +161,14 @@ function entryOf(text: string, name: string): DeniedEntry {
       'a "*" ends the last segment only: the first value of a two-value entry is exact',
     );
   }
-  // 24.0.0: HandlerUnlock is HandlerLock's action unlock. A value entry on
+  // 24.0.0: HandlerUnlock is the action unlock (HandlerWrite's since 26.6.0). A value entry on
   // it would deny an unlock of one type, which no schema states: refused,
   // so that it never fails open.
   if (tool.body === UNLOCK_TOOL) {
     throw refused(
       name,
       text,
-      "HandlerUnlock is HandlerLock's action unlock: deny HandlerLock.unlock for every unlock, or HandlerLock.<TYPE> for both actions on a type",
+      "HandlerUnlock is HandlerWrite's action unlock: deny HandlerWrite.unlock for every unlock, or HandlerWrite.unlock.<TYPE> for an unlock of one type",
     );
   }
   if (secondPart === undefined) {

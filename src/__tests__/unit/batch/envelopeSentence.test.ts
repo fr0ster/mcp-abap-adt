@@ -61,16 +61,22 @@ describe('the sentence names only what the served schema offers', () => {
     assert.equal(
       tail(
         batchSentence(
-          'HandlerCreate',
-          fields({ object_type: z.enum(['CLASS', 'MESSAGE_CLASS_MESSAGE']) }),
+          'HandlerWrite',
+          fields({
+            action: z.enum(['create']),
+            object_type: z.enum(['CLASS', 'MESSAGE_CLASS_MESSAGE']),
+          }),
         ),
       ),
-      'When object_type is CLASS',
+      'When action is create and object_type is CLASS',
     );
     assert.equal(
       batchSentence(
-        'HandlerCreate',
-        fields({ object_type: z.enum(['MESSAGE_CLASS_MESSAGE']) }),
+        'HandlerWrite',
+        fields({
+          action: z.enum(['create']),
+          object_type: z.enum(['MESSAGE_CLASS_MESSAGE']),
+        }),
       ),
       OUTSIDE_BATCH_SENTENCE,
     );
@@ -171,17 +177,23 @@ describe('the sentence names only what the served schema offers', () => {
     const activate = (codes: [string, ...string[]]) =>
       tail(
         batchSentence(
-          'HandlerActivate',
+          'HandlerWrite',
           fields({
-            objects: z.array(z.object({ type: z.enum(codes) })).optional(),
+            action: z.enum(['activate']),
+            objects: z
+              .array(z.object({ object_adt_type: z.enum(codes) }))
+              .optional(),
           }),
         ),
       );
     assert.equal(
       activate(['CLAS/OC', 'FUGR/FF']),
-      'When objects is given and the type of every objects item is any value but FUGR/FF',
+      'When action is activate and objects is given and the object_adt_type of every objects item is any value but FUGR/FF',
     );
-    assert.equal(activate(['CLAS/OC']), 'When objects is given');
+    assert.equal(
+      activate(['CLAS/OC']),
+      'When action is activate and objects is given',
+    );
   });
 
   it('a form that excludes every value offered goes', () => {
@@ -201,17 +213,23 @@ describe('the sentence names only what the served schema offers', () => {
     assert.equal(
       tail(
         batchSentence(
-          'HandlerActivate',
+          'HandlerWrite',
           fields({
+            action: z.enum(['activate']),
             object_type: z.enum(['PACKAGE']).optional(),
             object_adt_type: z.never().optional(),
             objects: z
-              .array(z.object({ name: z.string(), type: z.never() }))
+              .array(
+                z.object({
+                  object_name: z.string(),
+                  object_adt_type: z.never(),
+                }),
+              )
               .optional(),
           }),
         ),
       ),
-      'When objects is absent and object_type is PACKAGE',
+      'When action is activate and objects is absent and object_type is PACKAGE',
     );
   });
 

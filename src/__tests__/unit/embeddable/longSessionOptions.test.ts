@@ -180,7 +180,7 @@ describe('longSession', () => {
 
     // A lock on a request without a handle: refused, nothing sent.
     const refused = await client.callTool({
-      name: 'HandlerLock',
+      name: 'HandlerWrite',
       arguments: LOCK,
     });
     assert.equal(refused.isError, true);
@@ -193,7 +193,7 @@ describe('longSession', () => {
     // The same lock on a request that carried the handle: admitted, sent.
     server.useRequestHandle(true);
     const locked = await client.callTool({
-      name: 'HandlerLock',
+      name: 'HandlerWrite',
       arguments: { ...LOCK, state_handle: handle },
     });
     assert.ok(
@@ -211,7 +211,7 @@ describe('longSession', () => {
     server.useRequestHandle(false);
     const sentBefore = connection.requests.length;
     const refusedAgain = await client.callTool({
-      name: 'HandlerLock',
+      name: 'HandlerWrite',
       arguments: { ...LOCK, object_name: 'ZCL_OTHER' },
     });
     assert.equal(refusedAgain.isError, true);
@@ -236,7 +236,7 @@ describe('longSession', () => {
     const server = new TestMcpServer({ ...baseOptions(), connection });
     const client = await clientOf(server);
     const locked = await client.callTool({
-      name: 'HandlerLock',
+      name: 'HandlerWrite',
       arguments: LOCK,
     });
     assert.ok(

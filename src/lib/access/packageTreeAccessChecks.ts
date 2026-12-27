@@ -17,6 +17,7 @@ import type {
   NamedValue,
 } from './accessChecks.js';
 import type { AccessLists, NameEntry, PackageEntry } from './accessLists.js';
+import { createdPackageArgument } from './checkedArguments.js';
 import {
   entryNames,
   listedAccessChecks,
@@ -59,7 +60,10 @@ async function packageVerdict(
   const subtrees = entries.filter((entry) => entry.kind === 'subtree');
   const seen = new Set<string>();
   let start: string | undefined = named.value;
-  if (call.packageCreate && named.argument === 'package_name') {
+  if (
+    call.packageCreate &&
+    named.argument === createdPackageArgument(call.tool)
+  ) {
     // The package to be created is not read: its parent is the call's.
     start = call.packages.find(
       (other) => other.argument === 'super_package',

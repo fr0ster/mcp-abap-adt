@@ -3,7 +3,7 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
 /**
  * UpdatePackage Handler - Update an ABAP package's description, atomically
  *
- * One tool of the high set and the route of compact's `HandlerUpdate`
+ * One tool of the high set and the route of compact's `HandlerWrite` update
  * PACKAGE without `lock_handle` (19.0.0). Like the other high updates it
  * locks, writes and unlocks inside the tool (`withLock`: the lock is held for
  * the read-modify-write in its body and released on every path out): the

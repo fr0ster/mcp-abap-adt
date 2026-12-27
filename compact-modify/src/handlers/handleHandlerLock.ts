@@ -98,7 +98,7 @@ async function lockAction(context: HandlerContext, args: HandlerLockArgs) {
   return lockObjectAnswering(
     context,
     { object_name: name, object_type: COMPACT_LOCK_KINDS[member] },
-    'HandlerLock',
+    'HandlerWrite',
     (lockHandle): HeldLockAnswer =>
       lockHandle !== '' && context.state !== undefined
         ? { lock_handle: lockHandle, state_handle: context.state.handle }
@@ -125,13 +125,13 @@ async function lockAction(context: HandlerContext, args: HandlerLockArgs) {
             );
             return unlocked.isError !== true;
           },
-          // As the unlock takes it: a function include by its own name,
-          // its group beside it.
+          // As HandlerWrite's unlock takes it: a function include by its
+          // own name, its group beside it as `parent_name`.
           {
             object_type: member,
             object_name: args.object_name,
             ...(args.function_group_name !== undefined && {
-              function_group_name: args.function_group_name,
+              parent_name: args.function_group_name,
             }),
           },
         );

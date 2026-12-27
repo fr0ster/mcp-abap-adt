@@ -2942,3 +2942,14 @@ export function handlerGetDataWithoutSqlDefinition() {
     ),
   };
 }
+
+/**
+ * The fields of today's create, update and validate, as each typed them:
+ * what `HandlerWrite` (spec §12) declares as its own takes these types, so
+ * a value its route took before it takes now.
+ */
+export const WRITE_TOOL_FIELDS = {
+  create: CREATE_PROPERTIES,
+  update: UPDATE_PROPERTIES,
+  validate: VALIDATE_PROPERTIES,
+} as const;

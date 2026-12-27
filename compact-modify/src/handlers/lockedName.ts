@@ -1,5 +1,5 @@
 /**
- * The name `HandlerLock` locks and unlocks an object by: its `object_name`,
+ * The name `HandlerWrite` lock locks and unlocks an object by: its `object_name`,
  * and for a function include `GROUP|INCLUDE`, its group from
  * `function_group_name` — the name the low lock and unlock read a function
  * include by, as they read a function module's `GROUP|MODULE`.

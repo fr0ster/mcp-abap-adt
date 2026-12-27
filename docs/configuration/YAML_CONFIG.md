@@ -51,7 +51,7 @@ switches that are read only from the environment (`DEBUG_HTTP_WIRE`, `DEBUG_HTTP
 itself:
 
 - `restrictions.allow-actions` lists every tool the binary can serve (those of its family over its
-  transport), each value and action a tool takes (`HandlerDelete.CLASS`, `HandlerGetData.sql`),
+  transport), each value and action a tool takes (`HandlerWrite.delete.CLASS`, `HandlerGetData.sql`),
   with its description, `(cloud only)` (or another system) where the tool is served on some
   systems only; `deny-actions` and `script-only-actions` take the same names. `(w)` marks what
   changes the ABAP system: a tool by its own definition, its values and actions by their tool.

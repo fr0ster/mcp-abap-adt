@@ -3,7 +3,7 @@
  * launched servers (#353). A take-up keeps the same SAP session, and its
  * logoff frees what that session held; the case proves exactly that:
  *
- * 1. a first process (`--deferred-logon`) locks the class (`HandlerLock`)
+ * 1. a first process (`--deferred-logon`) locks the class (HandlerWrite `lock`)
  *    and is killed: its session and its lock are left behind;
  * 2. a second (`--deferred-logon --restore-session`) takes the session up
  *    at its first call (`HandlerRead` of the class);
@@ -136,7 +136,8 @@ export async function takeUpCase(
     let lockHandle = '';
     let lockAnswer = '';
     try {
-      const locked = await first.call('HandlerLock', {
+      const locked = await first.call('HandlerWrite', {
+        action: 'lock',
         object_type: 'CLASS',
         object_name: lockClass,
       });

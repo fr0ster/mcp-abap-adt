@@ -30,11 +30,7 @@ import { listedJson } from '../../helpers/listedJson';
 
 /** `tool`'s object_type words where it offers `members`. */
 function typeWordsOf(
-  tool:
-    | 'HandlerDelete'
-    | 'HandlerDeletionCheck'
-    | 'HandlerRead'
-    | 'HandlerUpdate',
+  tool: 'HandlerWrite' | 'HandlerRead',
   members: readonly string[],
 ): string {
   const narrowing = NARROWINGS.get(tool);
@@ -57,8 +53,8 @@ const DRAFT_PAIR =
 describe('the compact pairs say what each route does', () => {
   it('CDS_UNIT_TEST is deleted, and checked for deletion, as the global test class of a CDS view: its object_type words say so', () => {
     for (const [tool, words] of [
-      ['HandlerDelete', "deletes the CDS view's global test class whole"],
-      ['HandlerDeletionCheck', "checks the CDS view's global test class"],
+      ['HandlerWrite', "deletes the CDS view's global test class whole"],
+      ['HandlerWrite', "checks the CDS view's global test class"],
     ] as const) {
       const text = typeWordsOf(tool, ['CDS_UNIT_TEST']);
       assert.ok(text.includes(`CDS_UNIT_TEST ${words}`), text);
@@ -140,7 +136,7 @@ describe('the compact pairs say what each route does', () => {
   });
 
   it('HandlerUpdate publishes or unpublishes a service binding: its object_type words say so', () => {
-    const text = typeWordsOf('HandlerUpdate', ['SERVICE_BINDING']);
+    const text = typeWordsOf('HandlerWrite', ['SERVICE_BINDING']);
     assert.ok(
       text.includes('SERVICE_BINDING publishes or unpublishes the binding.'),
       text,
@@ -158,7 +154,7 @@ describe('the compact pairs say what each route does', () => {
     assert.ok(both.includes(lockAnswersStateHandle.text));
     assert.ok(both.includes(unlockUnderLock.text));
     assert.equal(both.includes(stateHandleAnswered.text), false);
-    const lockOnly = NARROWINGS.get('HandlerLock')?.definition(
+    const lockOnly = NARROWINGS.get('HandlerWrite')?.definition(
       'onprem',
       ['CLASS'],
       undefined,
@@ -166,7 +162,7 @@ describe('the compact pairs say what each route does', () => {
     ).description;
     assert.ok(lockOnly?.includes(lockAnswersStateHandle.text));
     assert.equal(lockOnly?.includes(unlockUnderLock.text), false);
-    const unlockOnly = NARROWINGS.get('HandlerLock')?.definition(
+    const unlockOnly = NARROWINGS.get('HandlerWrite')?.definition(
       'onprem',
       ['CLASS'],
       undefined,

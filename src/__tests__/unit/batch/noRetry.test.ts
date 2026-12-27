@@ -66,8 +66,9 @@ function picky(inner: InnerRequest): PartAnswer {
 }
 
 const WRITE = {
+  action: 'update',
   object_type: 'PROGRAM',
-  program_name: 'PROG_A',
+  object_name: 'PROG_A',
   source_code: 'source text',
   lock_handle: 'LOCK_HANDLE_PLACEHOLDER',
   transport_request: 'XXXK900001',
@@ -77,7 +78,7 @@ describe('no retry in batch mode', () => {
   it("406 (supported Accept named) and 415 parts are the calls' answers; each request sent once; no follow-up envelope", async () => {
     const s = await batchStand({
       heldLocks: holding('LOCK_HANDLE_PLACEHOLDER'),
-      tools: ['HandlerRead', 'HandlerUpdate'],
+      tools: ['HandlerRead', 'HandlerWrite'],
       part: picky,
     });
     s.begin();
@@ -85,7 +86,7 @@ describe('no retry in batch mode', () => {
       object_type: 'PROGRAM',
       object_name: 'PROG_A',
     });
-    await s.call('HandlerUpdate', WRITE);
+    await s.call('HandlerWrite', WRITE);
     const { summary } = await s.end();
     assert.deepStrictEqual(summary, { recorded: 2, sent: 2, received: 2 });
     const envelopes = s.built.flatMap((b) => b.envelopes);
@@ -137,10 +138,10 @@ describe('no retry in batch mode', () => {
   it('outside a batch a header-taking call answered 415 is sent once more with the named Content-Type', async () => {
     const s = await batchStand({
       heldLocks: holding('LOCK_HANDLE_PLACEHOLDER'),
-      tools: ['HandlerUpdate'],
+      tools: ['HandlerWrite'],
       part: picky,
     });
-    const answer = await s.call('HandlerUpdate', WRITE);
+    const answer = await s.call('HandlerWrite', WRITE);
     assert.ok(!answer.isError);
     const puts = s.built
       .flatMap((b) => b.directs)

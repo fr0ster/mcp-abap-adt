@@ -203,7 +203,8 @@ it('the batch recording and its recorded call end with the long session (the idl
     state_handle: session,
   });
   assert.equal(begun.isError, false, begun.text);
-  const recorded = await s.call('HandlerLock', {
+  const recorded = await s.call('HandlerWrite', {
+    action: 'lock',
     ...LOCK,
     state_handle: session,
   });

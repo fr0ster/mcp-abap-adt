@@ -75,15 +75,24 @@ describe('compact groups read the context of the current request', () => {
       declareSystemKind(probe.connection, 'onprem');
       (group as unknown as { context: HandlerContext }).context = probe;
 
+      // HandlerWrite where it serves its create: the read half's serves
+      // its reads alone.
       const create = entries.find(
-        (entry) => entry.toolDefinition.name === 'HandlerCreate',
+        (entry) =>
+          entry.toolDefinition.name === 'HandlerWrite' &&
+          entry.toolDefinition.inputSchema.shape.action?.safeParse('create')
+            .success === true,
       );
       const read = entries.find(
         (entry) => entry.toolDefinition.name === 'HandlerRead',
       );
       if (create !== undefined) {
         await create
-          .call(probe, { object_type: 'CLASS' })
+          .call(probe, {
+            action: 'create',
+            object_type: 'CLASS',
+            object_name: 'ZCL_PROBE',
+          })
           .catch(() => undefined);
       } else if (read !== undefined) {
         // A read its schema takes: the router logs its route through the
@@ -92,7 +101,9 @@ describe('compact groups read the context of the current request', () => {
           .call(probe, { object_type: 'CLASS', object_name: 'ZCL_PROBE' })
           .catch(() => undefined);
       } else {
-        throw new Error(`${name} serves neither HandlerCreate nor HandlerRead`);
+        throw new Error(
+          `${name} serves neither HandlerWrite's create nor HandlerRead`,
+        );
       }
 
       // The handler logged through the context it was given, so it read the

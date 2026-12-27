@@ -23,39 +23,41 @@ import {
  * text. Which tool writes is stated here, one entry per compact tool, and the
  * list must name every tool the two packages export (the opt-in data tool
  * included), so a new tool is
- * classified the day it is written.
+ * classified the day it is written. HandlerWrite is served in two halves:
+ * the modify package's writes, the read-only package's reads.
  */
 const WRITES = 'creates or changes an object';
 const READS = 'reads or checks';
 
 const KIND_OF: Readonly<Record<string, typeof WRITES | typeof READS>> = {
-  HandlerActivate: WRITES,
-  HandlerCreate: WRITES,
-  HandlerDelete: WRITES,
-  HandlerLock: WRITES,
-  HandlerUpdate: WRITES,
-  HandlerUpdatePartial: WRITES,
   HandlerTransport: WRITES,
   // Its schedule writes trace parameters; both halves are checked as one.
   HandlerProfile: WRITES,
-  HandlerDeletionCheck: READS,
   HandlerFeed: READS,
   HandlerRead: READS,
   HandlerGetData: READS,
-  HandlerServiceBindingListTypes: READS,
-  HandlerServiceBindingValidate: READS,
   HandlerSearch: READS,
   // Its checks, ATC and unit-test reads, and the unit-test run of the
   // modify half beside them.
   HandlerTest: READS,
-  HandlerValidate: READS,
 };
+
+/** The modify package's entries: the writing half of HandlerWrite among them. */
+const MODIFY = new Set(compactModifyEntries());
+
+/** What `entry` does: HandlerWrite by its half, every other tool by KIND_OF. */
+const kindOf = (entry: ReturnType<typeof compactModifyEntries>[number]) =>
+  entry.toolDefinition.name === 'HandlerWrite'
+    ? MODIFY.has(entry)
+      ? WRITES
+      : READS
+    : KIND_OF[entry.toolDefinition.name];
 
 /** The read tools that offer a delivered program on cloud (measured table). */
 const READS_PROGRAM_ON_CLOUD = [
-  'HandlerDeletionCheck',
   'HandlerRead',
   'HandlerTest',
+  'HandlerWrite',
 ] as const;
 
 describe('compact tools and PROGRAM on ABAP cloud', () => {
@@ -63,7 +65,7 @@ describe('compact tools and PROGRAM on ABAP cloud', () => {
   const entries = [
     ...compactReadOnlyEntries(),
     ...compactDataEntries(),
-    ...compactModifyEntries(),
+    ...MODIFY,
   ];
 
   /** The tool's cloud statement: its description and the members it offers. */
@@ -92,8 +94,18 @@ describe('compact tools and PROGRAM on ABAP cloud', () => {
   it('classifies every compact tool, and no other', () => {
     // A tool both halves serve (HandlerTest) is one tool.
     assert.deepStrictEqual(
-      [...new Set(entries.map((entry) => entry.toolDefinition.name))].sort(),
+      [
+        ...new Set(
+          entries
+            .map((entry) => entry.toolDefinition.name)
+            .filter((name) => name !== 'HandlerWrite'),
+        ),
+      ].sort(),
       Object.keys(KIND_OF).sort(),
+    );
+    assert.deepStrictEqual(
+      entries.filter((entry) => kindOf(entry) === undefined),
+      [],
     );
   });
 
@@ -110,24 +122,23 @@ describe('compact tools and PROGRAM on ABAP cloud', () => {
       ...new Set(
         entries
           .filter(
-            (entry) =>
-              KIND_OF[entry.toolDefinition.name] === WRITES &&
-              onCloud(entry) !== undefined,
+            (entry) => kindOf(entry) === WRITES && onCloud(entry) !== undefined,
           )
           .map((entry) => entry.toolDefinition.name),
       ),
     ].sort();
     assert.deepStrictEqual(
       writesOnCloud,
-      Object.keys(KIND_OF)
-        .filter((name) => KIND_OF[name] === WRITES)
-        .sort(),
+      [
+        'HandlerWrite',
+        ...Object.keys(KIND_OF).filter((name) => KIND_OF[name] === WRITES),
+      ].sort(),
     );
   });
 
   it('a tool that creates or changes an object offers PROGRAM on cloud only as onprem only', () => {
     const offending = entries
-      .filter((entry) => KIND_OF[entry.toolDefinition.name] === WRITES)
+      .filter((entry) => kindOf(entry) === WRITES)
       .flatMap((entry) => {
         const stated = onCloud(entry);
         if (stated === undefined || !offersProgram(stated)) return [];
@@ -144,7 +155,7 @@ describe('compact tools and PROGRAM on ABAP cloud', () => {
         .filter((entry) => {
           const stated = onCloud(entry);
           return (
-            KIND_OF[entry.toolDefinition.name] === READS &&
+            kindOf(entry) === READS &&
             stated !== undefined &&
             stated.members.includes('PROGRAM')
           );
@@ -182,8 +193,9 @@ describe('compact tools that offer INCLUDE on ABAP cloud', () => {
 
   it('finds tools that offer INCLUDE on premise, so the check is not vacuous', () => {
     assert.ok(
+      // The read and both halves of HandlerWrite.
       entries.filter((entry) => membersOn(entry, 'onprem').includes('INCLUDE'))
-        .length > 5,
+        .length >= 3,
     );
   });
 
@@ -193,7 +205,7 @@ describe('compact tools that offer INCLUDE on ABAP cloud', () => {
         .filter((entry) => membersOn(entry, 'cloud').includes('INCLUDE'))
         .map((entry) => entry.toolDefinition.name)
         .sort(),
-      ['HandlerDeletionCheck', 'HandlerRead'],
+      ['HandlerRead', 'HandlerWrite'],
     );
   });
 });

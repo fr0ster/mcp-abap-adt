@@ -34,12 +34,8 @@
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "route"]
  * }
  * @purpose Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfile]
- * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls HandlerRead ENHANCEMENT_IMPLEMENTATION
  * @calls HandlerSearch search_object
@@ -341,14 +337,14 @@ async function inHelperClass(className, source, description, read) {
   let result;
   let lockHandle;
   try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
+    await call('HandlerWrite', { action: 'create', object_type: 'CLASS', object_name: className, package_name: temporary.package, description });
     created = true;
-    const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
+    const locked = await call('HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className });
     lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'update', object_type: 'CLASS', object_name: className, source_code: source, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
-    await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
+    await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
     const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
@@ -357,7 +353,7 @@ async function inHelperClass(className, source, description, read) {
   // A lock still held is released before the class is deleted.
   if (lockHandle !== undefined) {
     try {
-      await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+      await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     } catch {
       // The delete below says whether the class could go.
     }
@@ -366,7 +362,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
+      await call('HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className });
     } catch (error) {
       deleteFailure = error;
     }

@@ -338,7 +338,7 @@ export const SESSION_OUT_OF_RANGE_WORDS =
 
 /** The words of a call naming a lock handle another session of the run holds. */
 export const LOCK_ON_ANOTHER_SESSION_WORDS =
-  'lock_handle is held by another session of this run: send the call on the session whose HandlerLock issued it; nothing was sent';
+  'lock_handle is held by another session of this run: send the call on the session whose HandlerWrite lock issued it; nothing was sent';
 
 /**
  * The refusal of `key` for a run of `parallelCalls`: `undefined` for a whole

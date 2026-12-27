@@ -191,7 +191,7 @@ function callPieces(
   return pieces;
 }
 
-/** Those of `calls` that `onlyWith` names, as a tool or as `Tool.value`; fails for one that is no call of `useCase`. */
+/** Those of `calls` that `onlyWith` names, as a tool, as `Tool.value` or as the first value of a pair (`HandlerWrite.update`); fails for one that is no call of `useCase`. */
 function neededCalls(
   useCase: UseCase,
   calls: ReadonlyMap<string, CallPiece>,
@@ -199,7 +199,11 @@ function neededCalls(
 ): CallPiece[] {
   return onlyWith.flatMap((needed) => {
     const named = [...calls].flatMap(([grant, piece]) =>
-      grant === needed || piece.tool === needed ? [piece] : [],
+      grant === needed ||
+      piece.tool === needed ||
+      grant.startsWith(`${needed}.`)
+        ? [piece]
+        : [],
     );
     if (named.length === 0) {
       throw new Error(

@@ -445,7 +445,7 @@ The limitations of `expand`, and its note on cycles beside them, are in the anal
 outline and source reads for an address target. An analyzer `ref` target reads no outline; a
 short ref reads the outline (§ the server's short ref).
 
-**A partial update** (`UpdateSourcePart`, compact `HandlerUpdatePartial`) calls no analyzer: its
+**A partial update** (`UpdateSourcePart`, compact `HandlerWrite` `update` with `part: "edits"`) calls no analyzer: its
 requests are the lock, the base read(s), the write, the read back and the unlock of §7.3.
 
 ## 5. Parts
@@ -850,7 +850,7 @@ called, without reading any of them:
 
 ## 7. Partial update
 
-Served since 26.1.0: `UpdateSourcePart` in core, `HandlerUpdatePartial` in compact (§7.7), both under
+Served since 26.1.0: `UpdateSourcePart` in core, `HandlerWrite` `update` with `part: "edits"` in compact (§7.7), both under
 `--set rw` alone. On a stated legacy system both are
 refused before any request (`not_served_on_legacy`, §11).
 
@@ -1083,11 +1083,11 @@ before the lock sends nothing; after it, nothing is written and `UNLOCK` is sent
 SAP's own refusals (the lock, the check, the write, the activation) are answered as the row's
 `Update<Type>` answers them.
 
-### 7.7 Compact: `HandlerUpdatePartial`
+### 7.7 Compact: `HandlerWrite` `update` with `part: "edits"`
 
-Compact writes a part under the lock the model holds, as compact `HandlerUpdate` does:
-`HandlerLock` on the include's lock target, `HandlerUpdatePartial` with the `lock_handle` it
-answered, `HandlerLock` `action: unlock`, then `HandlerActivate` when the model wants the change
+Compact writes a part under the lock the model holds, as compact `HandlerWrite` `update` does:
+`HandlerWrite` `lock` on the include's lock target, `HandlerWrite` `update` with `part: "edits"` with the `lock_handle` it
+answered, `HandlerWrite` `action: unlock`, then `HandlerWrite` `activate` when the model wants the change
 active. The handler never locks, unlocks, checks or activates by itself: it runs steps 1, 3, 4,
 5, 7 and 8 of §7.3 with the given handle — `GET` (T, and I on the active base), `PUT`, `GET`
 (the read back); for a function module, the group check before them. Its answer is §7.5's, its
@@ -1096,7 +1096,7 @@ refusals §7.6's.
 Each object is written under its own compact type, so a compact denial of a type (§7.8) closes
 its partial write too:
 
-| `object_type` | The includes it writes | Lock with `HandlerLock` |
+| `object_type` | The includes it writes | Lock with `HandlerWrite` `lock` |
 |---|---|---|
 | `CLASS` | the class's `source/main` and its local includes (`implementations`, `definitions`, `macros`, `testclasses`) | `CLASS` |
 | `INTERFACE` | the interface's source | `INTERFACE` |
@@ -1107,7 +1107,7 @@ its partial write too:
 
 A program's include sent as `PROGRAM`, or a function module's link sent as `FUNCTION_GROUP`, is
 `include_not_member`, its `write_as` naming the type to write it as (`INCLUDE` or
-`FUNCTION_MODULE`). `HandlerLock` gained
+`FUNCTION_MODULE`). `HandlerWrite` `lock` gained
 `FUNCTION_INCLUDE` (lock and unlock, on premise and cloud) for this: the function include's own
 lock, the one `UpdateFunctionInclude` takes. It is locked and unlocked only; no other compact
 tool takes it.
@@ -1118,8 +1118,8 @@ tool takes it.
   allowed requests. The server makes no call to SAP to find an object's package, so no package
   is checked, as for `UpdateClass` or `UpdateInclude`
   ([ACCESS_RESTRICTIONS.md](../user-guide/ACCESS_RESTRICTIONS.md)).
-- **Compact denials carry over.** A `HandlerUpdate` denial — the whole tool, or one type — closes
-  `HandlerUpdatePartial` for the same type; a denial of `LOCAL_TYPES`, `LOCAL_DEFINITIONS`,
+- **Compact denials carry over.** A `HandlerWrite` `update` denial — the whole tool, or one type — closes
+  `HandlerWrite` `update` with `part: "edits"` for the same type; a denial of `LOCAL_TYPES`, `LOCAL_DEFINITIONS`,
   `LOCAL_MACROS`, `LOCAL_TEST_CLASS`, `BEHAVIOR_IMPLEMENTATION`, `UNIT_TEST` or `CDS_UNIT_TEST`
   (each written as a class include) closes its `CLASS`.
 - **Full-set denials carry over, include by include** (`src/lib/access/partialUpdateRows.ts`).
@@ -1163,7 +1163,7 @@ by each of its includes and modules. The answer names that source (its ADT addre
 - `source_hash`: §7.3.
 
 - **Compact sets:** `HandlerGet` gains the part `size`; `HandlerGetPartial` reads the outline
-  and the parts; `HandlerUpdatePartial` writes a part under the lock the model holds (§7.7).
+  and the parts; `HandlerWrite` `update` with `part: "edits"` writes a part under the lock the model holds (§7.7).
 - **`available_in`:** as for the object kind's whole read and update today. Program and include
   writes are onprem only (nothing is created on cloud). The outline, the part and the interface
   reads of programs (`PROG/P`), includes (`PROG/I`) and function groups work on both.
@@ -1220,6 +1220,6 @@ filters the existing outline and returns the client's requested page without
 fetching interfaces. The explicit parts view uses the Core outline and
 includes interfaces. Existing Compact routes remain available to callers.
 
-`HandlerUpdatePartial` writes a part with the edits of `UpdateSourcePart` under the lock the
-model holds (`HandlerLock`, `FUNCTION_INCLUDE` for a function group's include), each object
+`HandlerWrite` `update` with `part: "edits"` writes a part with the edits of `UpdateSourcePart` under the lock the
+model holds (`HandlerWrite` `lock`, `FUNCTION_INCLUDE` for a function group's include), each object
 under its own compact type (§7.7).

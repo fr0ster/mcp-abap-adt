@@ -263,7 +263,7 @@ describe('a step whose tool is gone is removed whole', () => {
   });
 
   it('no compact change without the lock', async () => {
-    const view = await compact({ denied: ['HandlerLock'] });
+    const view = await compact({ denied: ['HandlerWrite'] });
     const pages = served(view);
     assert.equal(pages.includes('workaround/helper-class'), false);
   });

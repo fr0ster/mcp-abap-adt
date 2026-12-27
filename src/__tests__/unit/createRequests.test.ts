@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import { writeTypesOf } from '../../lib/compact/write/definitions';
 import { listedTool, statedEnvironment } from '../../lib/listedTool';
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { corpusBody } from '../helpers/adtCorpus';
@@ -141,37 +142,42 @@ const FULL_CREATES: readonly CreateCase[] = [
   },
 ];
 
-/** `HandlerCreate`'s types that take `master_language`, each with its name argument. */
+/** HandlerWrite `create`'s types that take `master_language`, each with its name argument. */
 const COMPACT_CREATES: readonly CreateCase[] = [
-  { object_type: 'PACKAGE', super_package: 'ZPIN_PKG' },
-  { object_type: 'DOMAIN', domain_name: 'ZPIN_DOMA' },
-  { object_type: 'DATA_ELEMENT', data_element_name: 'ZPIN_DTEL' },
-  { object_type: 'TABLE', table_name: 'ZPIN_TABL' },
-  { object_type: 'STRUCTURE', structure_name: 'ZPIN_STRU' },
-  { object_type: 'TABLE_TYPE', table_type_name: 'ZPIN_TTYP' },
-  { object_type: 'DDL', ddl_name: 'ZPIN_DDL' },
-  { object_type: 'SERVICE_DEFINITION', service_definition_name: 'ZPIN_SRVD' },
+  {
+    object_type: 'PACKAGE',
+    object_name: 'ZPIN_DEVC',
+    super_package: 'ZPIN_PKG',
+  },
+  { object_type: 'DOMAIN', object_name: 'ZPIN_DOMA' },
+  { object_type: 'DATA_ELEMENT', object_name: 'ZPIN_DTEL' },
+  { object_type: 'TABLE', object_name: 'ZPIN_TABL' },
+  { object_type: 'STRUCTURE', object_name: 'ZPIN_STRU' },
+  { object_type: 'TABLE_TYPE', object_name: 'ZPIN_TTYP' },
+  { object_type: 'DDL', object_name: 'ZPIN_DDL' },
+  { object_type: 'SERVICE_DEFINITION', object_name: 'ZPIN_SRVD' },
   {
     object_type: 'SERVICE_BINDING',
-    service_binding_name: 'ZPIN_SRVB',
+    object_name: 'ZPIN_SRVB',
     service_definition_name: 'ZPIN_SRVD',
   },
-  { object_type: 'CLASS', class_name: 'ZCL_PIN' },
-  { object_type: 'PROGRAM', program_name: 'ZPIN_PROG' },
-  { object_type: 'INCLUDE', include_name: 'ZPIN_INCL' },
-  { object_type: 'INTERFACE', interface_name: 'ZIF_PIN' },
-  { object_type: 'FUNCTION_GROUP', function_group_name: 'ZPIN_FUGR' },
+  { object_type: 'CLASS', object_name: 'ZCL_PIN' },
+  { object_type: 'PROGRAM', object_name: 'ZPIN_PROG' },
+  { object_type: 'INCLUDE', object_name: 'ZPIN_INCL' },
+  { object_type: 'INTERFACE', object_name: 'ZIF_PIN' },
+  { object_type: 'FUNCTION_GROUP', object_name: 'ZPIN_FUGR' },
   {
     object_type: 'BEHAVIOR_DEFINITION',
-    name: 'ZPIN_BDEF',
+    object_name: 'ZPIN_BDEF',
     implementation_type: 'Managed',
   },
-  { object_type: 'METADATA_EXTENSION', name: 'ZPIN_DDLX' },
+  { object_type: 'METADATA_EXTENSION', object_name: 'ZPIN_DDLX' },
 ].map((args) => ({
-  tool: 'HandlerCreate',
+  tool: 'HandlerWrite',
   args: {
+    action: 'create',
     ...args,
-    package_name: args.object_type === 'PACKAGE' ? 'ZPIN_DEVC' : 'ZPIN_PKG',
+    ...(args.object_type !== 'PACKAGE' && { package_name: 'ZPIN_PKG' }),
   },
 }));
 
@@ -194,7 +200,11 @@ function serves(variant: SystemKind, c: CreateCase): boolean {
   const listed = listedTool(entry.toolDefinition, statedEnvironment(variant));
   if (!listed.listed) return false;
   const values = jsonFind(listedJson(listed.inputSchema), 'object_type')?.enum;
-  return values?.includes(type) === true;
+  // HandlerWrite's object_type lists every action's types: create's alone count.
+  const created =
+    c.tool !== 'HandlerWrite' ||
+    writeTypesOf('create', variant).some((each) => each === type);
+  return created && values?.includes(type) === true;
 }
 
 /** Each case on each variant that serves it, with its test name. */
@@ -382,7 +392,7 @@ const MASTER_LANGUAGE_WORDS =
 describe('master_language says what a create does with it', () => {
   for (const { tool, variant } of [
     ...FULL_CREATES.map((c) => c.tool),
-    'HandlerCreate',
+    'HandlerWrite',
   ].flatMap((tool) =>
     VARIANTS.filter((variant) => servedEntries(variant).has(tool)).map(
       (variant) => ({ tool, variant }),
@@ -399,7 +409,10 @@ describe('master_language says what a create does with it', () => {
       assert.equal(
         jsonFind(listedJson(listed.inputSchema), 'master_language')
           ?.description,
-        MASTER_LANGUAGE_WORDS,
+        // HandlerWrite's field words name the action that takes the field.
+        tool === 'HandlerWrite'
+          ? `create: ${MASTER_LANGUAGE_WORDS}`
+          : MASTER_LANGUAGE_WORDS,
       );
     });
   }

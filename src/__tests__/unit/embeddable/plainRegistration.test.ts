@@ -982,9 +982,9 @@ describe('registerTool and the access decision', () => {
     assert.ok(answer.includes('wrapped'), answer);
   });
 
-  it('a tool the policy leaves whole (deny HandlerUpdate.CLASS, Plain): a wrapper entry registers with its own call', async () => {
+  it('a tool the policy leaves whole (deny HandlerWrite.update.CLASS, Plain): a wrapper entry registers with its own call', async () => {
     const { registry, original } = compactUnder({
-      deny: ['HandlerUpdate.CLASS'],
+      deny: ['HandlerWrite.update.CLASS'],
     });
     const server = new McpServer({ name: 'single', version: '1.0.0' });
     registry.registerTool(server, wrapped(original('Plain')));
@@ -1024,9 +1024,11 @@ describe('registerTool and the access decision', () => {
       'HandlerRead',
     ],
     [
-      'deny HandlerUpdate.CLASS',
-      { deny: ['HandlerUpdate.CLASS'] },
-      'HandlerUpdate',
+      // A type entry: CLASS leaves every action (a pair entry would keep
+      // it in object_type for the others).
+      'deny HandlerWrite.CLASS',
+      { deny: ['HandlerWrite.CLASS'] },
+      'HandlerWrite',
     ],
   ] as const) {
     it(`${label}: the original ${tool} entry is refused and nothing is registered`, async () => {

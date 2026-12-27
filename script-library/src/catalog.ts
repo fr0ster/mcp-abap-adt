@@ -165,7 +165,7 @@ export function scriptUri(script: LibraryScript): string {
  * hidden where the server states another or none); every tool it calls
  * (not a `[tool]` it calls only where served) a script's tool, its
  * registered schema offering the value the script sends (`@calls
- * HandlerCreate CLASS`; owner, 2026-12-15 — the catalog no longer checks
+ * HandlerWrite create CLASS`; owner, 2026-12-15 — the catalog no longer checks
  * tools only); every script it runs (`@runs`) a visible one of `scripts`,
  * of the same set, and a script able to run a script by its URI; and
  * runnable by its URI by the model or by a script; and the levels its runs

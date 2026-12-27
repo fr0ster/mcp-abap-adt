@@ -24,10 +24,13 @@ import {
   activationCallOf,
   argMember,
   HANDLER_READ,
+  HANDLER_WRITE,
   hintOfActions,
   isArgList,
+  isWriteAction,
   readDefaultPart,
   readPartsOn,
+  writeTypesOf,
 } from '@mcp-abap-adt/lib/compact-shared';
 import {
   isReadTool,
@@ -100,7 +103,7 @@ export interface ToolFamily {
 }
 
 /** The compact tools split by the object type, although they have an action. */
-const BY_OBJECT_TYPE: readonly string[] = ['HandlerLock'];
+const BY_OBJECT_TYPE: readonly string[] = [];
 
 /** The arguments a compact tool is split by, the first it offers values of. */
 const SPLIT_FIELDS = ['action', 'operation', 'object_type'] as const;
@@ -141,12 +144,51 @@ function pairsOf(view: ProviderView, tool: string): readonly string[] {
   );
 }
 
-/** A tool of `view` as grants name it: whole, or one name per value it is split by and per code it is granted by beside them, and its pairs. */
+/**
+ * The tools whose grants take a second value, an object type per action
+ * (`HandlerWrite.create.CLASS`, spec D7): the types each action takes on
+ * the system of `view`, none for an action that names no object.
+ */
+const PAIRED: ReadonlyMap<
+  string,
+  (action: string, view: ProviderView) => readonly string[]
+> = new Map([
+  [
+    HANDLER_WRITE,
+    (action, view) =>
+      isWriteAction(action)
+        ? writeTypesOf(action, view.systemKind === 'cloud' ? 'cloud' : 'onprem')
+        : [],
+  ],
+]);
+
+/** The second values of `value` of `tool` in `view`: the object types the action takes there, its granted codes beside them. */
+function secondsOf(
+  view: ProviderView,
+  tool: string,
+  value: string,
+): readonly string[] {
+  const takes = PAIRED.get(tool);
+  const listed = view.modelTools.get(tool);
+  if (takes === undefined || listed === undefined) return [];
+  const offered = toolFields(listed).values('object_type');
+  const types = takes(value, view).filter((type) => offered.includes(type));
+  return types.length === 0
+    ? []
+    : [...types, ...grantedCodes(`${tool}.${value}`)];
+}
+
+/** A tool of `view` as grants name it: whole, or one name per value it is split by (and per second value where it takes one) and per code it is granted by beside them, and its pairs. */
 function membersOf(view: ProviderView, tool: string): readonly string[] {
   return (
     splitOf(view, tool)
       ?.values.concat(grantedCodes(tool))
-      .map((value) => `${tool}.${value}`)
+      .flatMap((value) => {
+        const seconds = secondsOf(view, tool, value);
+        return seconds.length === 0
+          ? [`${tool}.${value}`]
+          : seconds.map((second) => `${tool}.${value}.${second}`);
+      })
       .concat(pairsOf(view, tool)) ?? [tool]
   );
 }
@@ -344,13 +386,13 @@ export function checkClusters(
   }
   for (const member of clusters.alone) place(member, 'the tools alone');
   for (const member of family.members) {
-    // A pair is placed with its type: `HandlerRead.CLASS.outline` where
-    // `HandlerRead.CLASS` is.
+    // A pair is placed itself (`HandlerWrite.lock.CLASS`), or with its type:
+    // `HandlerRead.CLASS.outline` where `HandlerRead.CLASS` is.
     const placed =
-      member.split('.').length === 3
-        ? member.slice(0, member.lastIndexOf('.'))
-        : member;
-    if (!places.has(placed)) {
+      places.has(member) ||
+      (member.split('.').length === 3 &&
+        places.has(member.slice(0, member.lastIndexOf('.'))));
+    if (!placed) {
       faults.push(
         `${member} of ${family.name} is in no cluster and not among the tools alone`,
       );
@@ -360,10 +402,11 @@ export function checkClusters(
 }
 
 /** The compact tool that activates: by a list, a code or the name of a kind. */
-const ACTIVATE = 'HandlerActivate';
+const ACTIVATE = 'HandlerWrite';
 
 /** How an activation names its objects, as the tool itself reads the call. */
 function activationOf({ args }: UseCaseCall) {
+  if (args.action !== 'activate') return { by: 'nothing' } as const;
   return activationCallOf({
     objects: isArgList(args.objects) ? args.objects : [],
     object_adt_type: args.object_adt_type,
@@ -372,9 +415,9 @@ function activationOf({ args }: UseCaseCall) {
 }
 
 /**
- * The tools a call may name no value of: an activation's result is read by
- * its run id, a list is activated by the ADT codes of its objects. A profile
- * that holds a value of the tool serves the call.
+ * The tools a call may name no value of: a profile that holds a value of the
+ * tool serves the call. HandlerWrite's activation of a list or by a code
+ * names its action alone (`HandlerWrite.activate`).
  */
 const SERVED_UNNAMED: readonly string[] = ['HandlerRead', ACTIVATE];
 
@@ -394,10 +437,7 @@ export function grantOf(
     );
   }
   if (tool.field === undefined) return call.tool;
-  const value =
-    call.tool === ACTIVATE && activationOf(call).by !== 'name'
-      ? undefined
-      : call.args[tool.field];
+  const value = call.args[tool.field];
   if (value === undefined && SERVED_UNNAMED.includes(call.tool)) {
     return call.tool;
   }
@@ -406,7 +446,16 @@ export function grantOf(
       `the use case ${useCase.name} calls ${call.tool} with ${tool.field} ${JSON.stringify(value) ?? 'missing'}, which ${family.name} has not`,
     );
   }
-  return `${call.tool}.${value}`;
+  const second = PAIRED.has(call.tool) ? call.args.object_type : undefined;
+  // An activation by a list or a code names no object type.
+  const unnamed =
+    call.tool === ACTIVATE &&
+    value === 'activate' &&
+    activationOf(call).by !== 'name';
+  if (typeof second !== 'string' || unnamed) {
+    return `${call.tool}.${value}`;
+  }
+  return `${call.tool}.${value}.${second}`;
 }
 
 /**
@@ -427,7 +476,7 @@ function codesOf(call: UseCaseCall): readonly string[] {
   const named = activationOf(call);
   const codes =
     named.by === 'list'
-      ? named.objects.map((each) => argMember(each, 'type'))
+      ? named.objects.map((each) => argMember(each, 'object_adt_type'))
       : named.by === 'code'
         ? [named.code]
         : [];
@@ -540,7 +589,8 @@ export function checkCalls(
         profile !== undefined &&
         grants !== undefined &&
         without.length === 0 &&
-        family.tools.get(member)?.field !== undefined
+        (family.tools.get(member)?.field !== undefined ||
+          codesOf(call).length > 0)
       ) {
         faults.push(
           ...unnamedFaults(
@@ -629,7 +679,10 @@ export function makeProfile(
   for (const useCase of own) {
     for (const call of useCase[family.name]) {
       const called = grantOf(family, useCase, call);
-      const says = `the use case ${useCase.name} calls ${called}`;
+      // An activation by a list or a code is asked by its codes, as a call
+      // naming no value of its tool: granted nothing of its own.
+      const byCodes = codesOf(call).length > 0;
+      const says = `the use case ${useCase.name} calls ${byCodes ? call.tool : called}`;
       if (call.inScript === true) {
         if (profile !== 'support' && clusters.supportOnly.includes(called)) {
           throw new Error(
@@ -638,7 +691,7 @@ export function makeProfile(
         }
         continue;
       }
-      if (family.tools.get(called)?.field !== undefined) {
+      if (family.tools.get(called)?.field !== undefined || byCodes) {
         unnamed.push({ call, says });
         continue;
       }

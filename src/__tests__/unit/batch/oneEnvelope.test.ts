@@ -60,11 +60,16 @@ function sap(inner: InnerRequest): PartAnswer {
   };
 }
 
-const TOOLS = ['HandlerRead', 'HandlerLock'];
+const TOOLS = ['HandlerRead', 'HandlerWrite'];
 
-const lock = (name: string) => ({ object_type: 'CLASS', object_name: name });
+const lock = (name: string) => ({
+  action: 'lock',
+  object_type: 'CLASS',
+  object_name: name,
+});
 const unlock = (name: string) => ({
   ...lock(name),
+  action: 'unlock',
   lock_handle: LOCK_HANDLE_OF_XML,
 });
 
@@ -115,7 +120,7 @@ for (const set of SETS) {
       });
       await set.begin(s);
       assert.equal(s.owner.kind(), undefined);
-      assert.deepStrictEqual(await s.call('HandlerLock', lock('CLAS_A')), {
+      assert.deepStrictEqual(await s.call('HandlerWrite', lock('CLAS_A')), {
         content: [],
       });
       assert.equal(s.owner.kind(), 'lock');
@@ -129,13 +134,13 @@ for (const set of SETS) {
         'LOCK',
       );
       refusedOtherKind(
-        await s.call('HandlerLock', { action: 'unlock', ...unlock('CLAS_A') }),
-        'HandlerLock',
+        await s.call('HandlerWrite', unlock('CLAS_A')),
+        'HandlerWrite',
         'UNLOCK',
         'LOCK',
       );
       // The refused calls took no number: the next lock is 2.
-      assert.deepStrictEqual(await s.call('HandlerLock', lock('CLAS_B')), {
+      assert.deepStrictEqual(await s.call('HandlerWrite', lock('CLAS_B')), {
         content: [],
       });
       assert.deepStrictEqual(await set.end(s), {
@@ -188,14 +193,14 @@ for (const set of SETS) {
       );
       assert.equal(s.owner.kind(), 'stateless');
       refusedOtherKind(
-        await s.call('HandlerLock', lock('CLAS_A')),
-        'HandlerLock',
+        await s.call('HandlerWrite', lock('CLAS_A')),
+        'HandlerWrite',
         'LOCK',
         'stateless',
       );
       refusedOtherKind(
-        await s.call('HandlerLock', { action: 'unlock', ...unlock('CLAS_A') }),
-        'HandlerLock',
+        await s.call('HandlerWrite', unlock('CLAS_A')),
+        'HandlerWrite',
         'UNLOCK',
         'stateless',
       );
@@ -233,16 +238,13 @@ for (const set of SETS) {
         part: sap,
       });
       await set.begin(s);
-      assert.deepStrictEqual(
-        await s.call('HandlerLock', { action: 'unlock', ...unlock('CLAS_A') }),
-        {
-          content: [],
-        },
-      );
+      assert.deepStrictEqual(await s.call('HandlerWrite', unlock('CLAS_A')), {
+        content: [],
+      });
       assert.equal(s.owner.kind(), 'unlock');
       refusedOtherKind(
-        await s.call('HandlerLock', lock('CLAS_B')),
-        'HandlerLock',
+        await s.call('HandlerWrite', lock('CLAS_B')),
+        'HandlerWrite',
         'LOCK',
         'UNLOCK',
       );
@@ -255,12 +257,9 @@ for (const set of SETS) {
         'stateless',
         'UNLOCK',
       );
-      assert.deepStrictEqual(
-        await s.call('HandlerLock', { action: 'unlock', ...unlock('CLAS_B') }),
-        {
-          content: [],
-        },
-      );
+      assert.deepStrictEqual(await s.call('HandlerWrite', unlock('CLAS_B')), {
+        content: [],
+      });
       assert.deepStrictEqual(await set.end(s), {
         recorded: 2,
         sent: 2,
@@ -286,7 +285,7 @@ for (const set of SETS) {
         part: sap,
       });
       await set.begin(s);
-      await s.call('HandlerLock', lock('CLAS_A'));
+      await s.call('HandlerWrite', lock('CLAS_A'));
       assert.deepStrictEqual(await set.end(s), {
         recorded: 1,
         sent: 1,
@@ -310,12 +309,9 @@ for (const set of SETS) {
         received: 1,
       });
       await set.begin(s);
-      assert.deepStrictEqual(
-        await s.call('HandlerLock', { action: 'unlock', ...unlock('CLAS_A') }),
-        {
-          content: [],
-        },
-      );
+      assert.deepStrictEqual(await s.call('HandlerWrite', unlock('CLAS_A')), {
+        content: [],
+      });
       assert.deepStrictEqual(await set.end(s), {
         recorded: 1,
         sent: 1,

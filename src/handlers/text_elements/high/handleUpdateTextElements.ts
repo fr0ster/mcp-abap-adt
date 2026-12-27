@@ -321,7 +321,7 @@ async function writeParts(
 
 /**
  * The text elements' write under a lock the caller holds (compact
- * HandlerUpdate): one PUT per part given, no lock, unlock or activation of
+ * HandlerWrite update): one PUT per part given, no lock, unlock or activation of
  * its own.
  */
 export function writeTextElementsUnderLock(

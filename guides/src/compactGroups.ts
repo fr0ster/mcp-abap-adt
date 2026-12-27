@@ -22,22 +22,7 @@ export type GroupTool =
     };
 
 /** The tools whose `object_type` picks the object, in the order of the work. */
-const OBJECT_TOOLS = [
-  'HandlerRead',
-  'HandlerValidate',
-  'HandlerCreate',
-  'HandlerLock',
-  'HandlerUpdatePartial',
-  'HandlerUpdate',
-  'HandlerActivate',
-  'HandlerDeletionCheck',
-  'HandlerDelete',
-] as const;
-
-/** The object tools without the partial update, which serves source code only. */
-const WHOLE_TOOLS = OBJECT_TOOLS.filter(
-  (tool) => tool !== 'HandlerUpdatePartial',
-);
+const OBJECT_TOOLS = ['HandlerRead', 'HandlerWrite'] as const;
 
 /** Each of `tools`, restricted to `types`. */
 function objectTools(
@@ -112,7 +97,10 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     CHECKS_AND_TESTS,
   ],
   cds: [
-    ...objectTools(['DDL', 'METADATA_EXTENSION', 'CDS_UNIT_TEST'], WHOLE_TOOLS),
+    ...objectTools(
+      ['DDL', 'METADATA_EXTENSION', 'CDS_UNIT_TEST'],
+      OBJECT_TOOLS,
+    ),
     test(['syntax', 'unit_run', 'cds_status', 'cds_result']),
     { tool: 'HandlerGetData' },
   ],
@@ -130,7 +118,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
         'MESSAGE_CLASS',
         'MESSAGE_CLASS_MESSAGE',
       ],
-      WHOLE_TOOLS,
+      OBJECT_TOOLS,
     ),
     SYNTAX,
     { tool: 'HandlerGetData' },
@@ -141,18 +129,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
       ['HandlerRead'],
     ),
     // An Adobe form: read and written whole, a part at a time.
-    ...objectTools(
-      ['ADOBE_FORM'],
-      [
-        'HandlerRead',
-        'HandlerValidate',
-        'HandlerCreate',
-        'HandlerLock',
-        'HandlerUpdate',
-        'HandlerActivate',
-        'HandlerDelete',
-      ],
-    ),
+    ...objectTools(['ADOBE_FORM'], ['HandlerRead', 'HandlerWrite']),
   ],
   rap: [
     ...objectTools(
@@ -162,14 +139,12 @@ export const COMPACT_GROUP_TOOLS: Readonly<
         'SERVICE_DEFINITION',
         'SERVICE_BINDING',
       ],
-      WHOLE_TOOLS,
+      OBJECT_TOOLS,
     ),
     SYNTAX,
-    { tool: 'HandlerServiceBindingListTypes' },
-    { tool: 'HandlerServiceBindingValidate' },
   ],
   package: [
-    ...objectTools(['PACKAGE'], WHOLE_TOOLS),
+    ...objectTools(['PACKAGE'], OBJECT_TOOLS),
     SYNTAX,
     search(['package_tree', 'object_list', 'browse']),
     { tool: 'HandlerAbapGit' },

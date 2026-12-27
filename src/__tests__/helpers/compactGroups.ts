@@ -50,11 +50,16 @@ import {
   isTransportAction,
   TRANSPORT_CONTRACT,
 } from '../../lib/compact/transportGroup';
+import {
+  handlerWriteDefinitionOf,
+  keptWriteActions,
+  WRITE_CONTRACT,
+} from '../../lib/compact/write/definitions';
 
 /** The 14 compact tools, in the order of the spec's D1. */
 export const COMPACT_GROUPS = [
   'HandlerRead',
-  'HandlerObject',
+  'HandlerWrite',
   'HandlerSearch',
   'HandlerGetData',
   'HandlerFeed',
@@ -119,6 +124,14 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
         onprem: ABAPGIT_CONTRACTS.onprem,
         cloud: ABAPGIT_CONTRACTS.cloud,
       },
+    },
+  ],
+  [
+    'HandlerWrite',
+    {
+      contract: WRITE_CONTRACT,
+      schemaOf: (open) =>
+        handlerWriteDefinitionOf(keptWriteActions(open)).inputSchema,
     },
   ],
   [
@@ -201,7 +214,7 @@ export const GROUP_TASK: Readonly<Record<CompactGroup, string>> = {
   HandlerGetData: 'T18',
   HandlerFeed: 'T18',
   HandlerRead: 'T16',
-  HandlerObject: 'T21',
+  HandlerWrite: 'T21',
   HandlerProfile: 'T20',
   HandlerTest: 'T19',
   HandlerSearch: 'T17',
@@ -249,16 +262,16 @@ export const REGROUPED_INTO: Readonly<
   HandlerGet: 'HandlerRead',
   HandlerGetPartial: 'HandlerRead',
   HandlerVersionHistory: 'HandlerRead',
-  HandlerCreate: 'HandlerObject',
-  HandlerUpdate: 'HandlerObject',
-  HandlerUpdatePartial: 'HandlerObject',
-  HandlerDelete: 'HandlerObject',
-  HandlerDeletionCheck: 'HandlerObject',
-  HandlerLock: 'HandlerObject',
-  HandlerActivate: 'HandlerObject',
-  HandlerValidate: 'HandlerObject',
-  HandlerServiceBindingValidate: 'HandlerObject',
-  HandlerServiceBindingListTypes: 'HandlerObject',
+  HandlerCreate: 'HandlerWrite',
+  HandlerUpdate: 'HandlerWrite',
+  HandlerUpdatePartial: 'HandlerWrite',
+  HandlerDelete: 'HandlerWrite',
+  HandlerDeletionCheck: 'HandlerWrite',
+  HandlerLock: 'HandlerWrite',
+  HandlerActivate: 'HandlerWrite',
+  HandlerValidate: 'HandlerWrite',
+  HandlerServiceBindingValidate: 'HandlerWrite',
+  HandlerServiceBindingListTypes: 'HandlerWrite',
   HandlerCheckRun: 'HandlerTest',
   HandlerUnitTestRun: 'HandlerTest',
   HandlerUnitTestStatus: 'HandlerTest',

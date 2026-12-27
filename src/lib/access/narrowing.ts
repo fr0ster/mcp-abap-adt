@@ -4,7 +4,7 @@
  * ones with a fixed `action` (`HandlerSearch` among them), and
  * `HandlerGetData` (`sql`).
  * Each states its values per variant, its ADT codes where a code argument
- * takes them (HandlerActivate, HandlerRead), and its definition for the
+ * takes them (HandlerWrite's activate, HandlerRead), and its definition for the
  * values and codes left — built by the same builders the tool's own
  * definition is, so with nothing removed it is the tool's definition — and
  * the members left, the names its search texts group their words under
@@ -16,13 +16,7 @@ import {
   COMPACT_ACTIVATE,
   COMPACT_ACTIVATE_ROUTES,
   COMPACT_CHECK,
-  COMPACT_CREATE,
-  COMPACT_DELETE,
-  COMPACT_DELETION_CHECK,
-  COMPACT_LOCK,
   COMPACT_PROFILE,
-  COMPACT_UPDATE,
-  COMPACT_VALIDATE,
   type ProjectionVariant,
   TABLE_CODES,
 } from '../adtProjections';
@@ -37,28 +31,11 @@ import {
   handlerBatchDefinition,
 } from '../compact/batch/handleHandlerBatch';
 import {
-  compactActivateDescription,
-  compactCreateDescription,
-  compactDeleteDescription,
-  compactDeletionCheckDescription,
-  compactLockDescription,
-  compactUpdateDescription,
-  compactValidateDescription,
-} from '../compact/compactDescriptions';
-import {
-  compactActivateSchemaFor,
-  compactCreateSchemaFor,
-  compactDeleteSchemaFor,
-  compactDeletionCheckSchemaFor,
-  compactLockSchemaOf,
-  compactUpdateSchemaFor,
-  compactValidateSchemaFor,
   FEED_ACTIONS,
   handlerFeedDefinition,
   handlerGetDataDefinition,
   handlerGetDataSqlOnlyDefinition,
   handlerTransportDefinition,
-  LOCK_ACTIONS,
   TRANSPORT_ACTIONS,
 } from '../compact/compactSchemas';
 import { DEBUG_ACTIONS } from '../compact/debug/actions';
@@ -90,14 +67,22 @@ import {
   SESSION_ACTIONS,
 } from '../compact/session/handleHandlerSession';
 import {
-  COMPACT_UPDATE_PARTIAL,
-  handlerUpdatePartialDefinitionFor,
-} from '../compact/sourceParts';
-import {
   handlerTestDefinitionFor,
   TEST_ACTIONS,
 } from '../compact/test/definitions';
+import {
+  HANDLER_WRITE,
+  handlerWriteDefinitionFor,
+  isTypedWriteAction,
+  isWriteAction,
+  isWriteRead,
+  keptWriteActions,
+  WRITE_ACTIONS,
+  writeTypesOf,
+  writeTypesOn,
+} from '../compact/write/definitions';
 import { opensWithTag } from '../description/toolDescription';
+import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import type { VariantToolDefinition } from '../handlers/interfaces';
 
 /**
@@ -113,7 +98,7 @@ export type ActionsAxis =
   | {
       /**
        * Its `action` values, where a deny entry narrows them beside the
-       * dispatching argument (HandlerLock's lock and unlock): with none left
+       * dispatching argument (HandlerWrite's actions): with none left
        * the tool is left out.
        */
       readonly actions: readonly string[];
@@ -154,10 +139,16 @@ interface NarrowingBase {
   readonly unnamed?: true;
   /**
    * The ADT code `value` stands for, where a call may name its objects by
-   * code instead (HandlerActivate's list): a profile that holds the value
+   * code instead (HandlerWrite's activate list): a profile that holds the value
    * serves its code.
    */
   codeOf?(variant: ProjectionVariant, value: string): string | undefined;
+  /**
+   * The action its codes are taken by, where the tool has the actions axis
+   * (HandlerWrite's activate): a grant of a code, or of a value its code
+   * stands for, names it with that action.
+   */
+  readonly codeAction?: string;
   /**
    * The parts of `type` a second value may name (`Tool.TYPE.part`), where
    * the tool has them.
@@ -178,6 +169,17 @@ interface NarrowingBase {
     allowsPair?: (first: string, second: string) => boolean,
     original?: { readonly description: string },
   ): VariantToolDefinition;
+  /**
+   * Whether the registration `original` serves an action of `actions` (the
+   * actions a list leaves, `undefined`: every action), where a registration
+   * serves only some of the tool's actions (the read-only half of
+   * HandlerWrite, its reads alone): with none it is left out. Absent: it
+   * serves each action left.
+   */
+  servesActionOf?(
+    original: { readonly description: string },
+    actions: readonly string[] | undefined,
+  ): boolean;
   /**
    * Whether the narrowed tool with `members` left is hinted read-only, where
    * its actions alone do not say it (`hintOfActions`): `original`, the
@@ -238,23 +240,6 @@ function profileValuesOf(
 }
 
 const NARROWING_LIST: readonly Narrowing[] = [
-  {
-    tool: 'HandlerActivate',
-    values: (variant) => COMPACT_ACTIVATE[variant],
-    codes: (variant) => ACTIVATION_CODES[variant],
-    codeOf(variant, value) {
-      const member = acceptedOf(value, COMPACT_ACTIVATE[variant]);
-      return member === undefined ? undefined : COMPACT_ACTIVATE_ROUTES[member];
-    },
-    definition(variant, values, codes) {
-      const members = keptOf(COMPACT_ACTIVATE[variant], values);
-      return {
-        description: compactActivateDescription(variant, members),
-        inputSchema: compactActivateSchemaFor(members, variant, codes),
-        members,
-      };
-    },
-  },
   // HandlerTest's second axis is its action: a type names the syntax check's
   // object type, and every other action takes none, so a type alone opens
   // every action (ruling T19).
@@ -273,42 +258,6 @@ const NARROWING_LIST: readonly Narrowing[] = [
         (action) => action !== 'syntax' || types.length > 0,
       );
       return handlerTestDefinitionFor(variant, left, types);
-    },
-  },
-  {
-    tool: 'HandlerCreate',
-    values: (variant) => COMPACT_CREATE[variant],
-    definition(variant, values) {
-      const members = keptOf(COMPACT_CREATE[variant], values);
-      return {
-        description: compactCreateDescription(variant, members),
-        inputSchema: compactCreateSchemaFor(members, COMPACT_CREATE[variant]),
-        members,
-      };
-    },
-  },
-  {
-    tool: 'HandlerDelete',
-    values: (variant) => COMPACT_DELETE[variant],
-    definition(variant, values) {
-      const members = keptOf(COMPACT_DELETE[variant], values);
-      return {
-        description: compactDeleteDescription(variant, members),
-        inputSchema: compactDeleteSchemaFor(members, COMPACT_DELETE[variant]),
-        members,
-      };
-    },
-  },
-  {
-    tool: 'HandlerDeletionCheck',
-    values: (variant) => COMPACT_DELETION_CHECK[variant],
-    definition(variant, values) {
-      const members = keptOf(COMPACT_DELETION_CHECK[variant], values);
-      return {
-        description: compactDeletionCheckDescription(variant, members),
-        inputSchema: compactDeletionCheckSchemaFor(members),
-        members,
-      };
     },
   },
   // HandlerRead (T16): its types and, as the second axis, the parts each
@@ -334,56 +283,47 @@ const NARROWING_LIST: readonly Narrowing[] = [
       });
     },
   },
+  // Its types per action and variant (spec §12): a type is served by the
+  // actions that take it; the actions that name no object (binding_types,
+  // the activation run's reads) by any type. The read-only set's definition
+  // (tagged, its reads alone) stays reads alone: a narrowing never gives it
+  // a write back.
   {
-    tool: 'HandlerLock',
-    values: (variant) => COMPACT_LOCK[variant],
-    actions: LOCK_ACTIONS,
-    definition(variant, values, _codes, actions) {
-      const members = keptOf(COMPACT_LOCK[variant], values);
-      const left = keptOf(LOCK_ACTIONS, actions ?? LOCK_ACTIONS);
-      return {
-        description: compactLockDescription(variant, members, left),
-        inputSchema: compactLockSchemaOf(members, left),
-        // Its actions are members too: the search texts group lock and
-        // unlock words under them.
-        members: [...members, ...left],
-      };
+    tool: HANDLER_WRITE,
+    values: (variant) => writeTypesOn(variant),
+    actions: WRITE_ACTIONS,
+    servesPair: (variant, type, action) =>
+      !isWriteAction(action) ||
+      !isTypedWriteAction(action) ||
+      writeTypesOf(action, variant).some((each) => each === type),
+    codes: (variant) => ACTIVATION_CODES[variant],
+    codeAction: 'activate',
+    servesActionOf: (original, actions) =>
+      !opensWithTag(original.description, 'read-only') ||
+      keptWriteActions(actions ?? WRITE_ACTIONS).some(isWriteRead),
+    codeOf(variant, value) {
+      const member = acceptedOf(value, COMPACT_ACTIVATE[variant]);
+      return member === undefined ? undefined : COMPACT_ACTIVATE_ROUTES[member];
     },
-  },
-  // Its types per variant: no program or include on the cloud.
-  {
-    tool: 'HandlerUpdatePartial',
-    values: (variant) => COMPACT_UPDATE_PARTIAL[variant],
-    definition: (variant, values) =>
-      handlerUpdatePartialDefinitionFor(
-        keptOf(COMPACT_UPDATE_PARTIAL[variant], values),
-      ),
-  },
-  {
-    tool: 'HandlerUpdate',
-    values: (variant) => COMPACT_UPDATE[variant],
-    definition(variant, values) {
-      const members = keptOf(COMPACT_UPDATE[variant], values);
-      return {
-        description: compactUpdateDescription(variant, members),
-        inputSchema: compactUpdateSchemaFor(members, COMPACT_UPDATE[variant]),
-        members,
-      };
-    },
-  },
-  {
-    tool: 'HandlerValidate',
-    values: (variant) => COMPACT_VALIDATE[variant],
-    definition(variant, values) {
-      const members = keptOf(COMPACT_VALIDATE[variant], values);
-      return {
-        description: compactValidateDescription(variant, members),
-        inputSchema: compactValidateSchemaFor(
-          members,
-          COMPACT_VALIDATE[variant],
-        ),
-        members,
-      };
+    definition: (
+      variant,
+      _values,
+      codes,
+      actions,
+      _unnamed,
+      allowsPair,
+      original,
+    ) => {
+      const kept = keptWriteActions(actions ?? WRITE_ACTIONS);
+      return handlerWriteDefinitionFor(
+        variant,
+        original !== undefined &&
+          opensWithTag(original.description, 'read-only')
+          ? kept.filter(isWriteRead)
+          : kept,
+        allowsPair,
+        codes,
+      );
     },
   },
   // Its actions are the halves' a set joins (the read-only half's list and
@@ -521,3 +461,18 @@ const NARROWING_LIST: readonly Narrowing[] = [
 export const NARROWINGS: ReadonlyMap<string, Narrowing> = new Map(
   NARROWING_LIST.map((narrowing) => [narrowing.tool, narrowing]),
 );
+
+/**
+ * Whether compact `tool` serves the pair `first`.`second` (a type and an
+ * action) on `variant`, by its pair rule; a tool without one serves every
+ * pair of the values it offers. The guides ask it of a `<action>.<type>`
+ * call: the tool's schema lists the types of all its actions together.
+ */
+export function servesPairOn(
+  tool: string,
+  variant: ProjectionVariant,
+  first: string,
+  second: string,
+): boolean {
+  return NARROWINGS.get(tool)?.servesPair?.(variant, first, second) ?? true;
+}

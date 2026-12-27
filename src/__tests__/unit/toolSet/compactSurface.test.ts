@@ -96,7 +96,7 @@ describe('the compact tool surface', () => {
       .sort()
       .join(', '),
   }));
-  // A group served by two halves (HandlerProfile) is one row: its inputs
+  // A group served by two halves (HandlerProfile, HandlerWrite) is one row: its inputs
   // are the halves', each once, in the order they come.
   const current = [...new Set(rows.map((row) => row.name))].map((name) => {
     const halves = rows.filter((row) => row.name === name);
@@ -129,8 +129,9 @@ describe('the compact tool surface', () => {
     // HandlerRepository (22).
     // 26.6.0: HandlerRead in place of HandlerGet, HandlerGetPartial and
     // HandlerVersionHistory (20).
-    assert.equal(frozen.length, 20);
-    assert.equal(current.length, 20);
+    // 26.6.0: HandlerWrite in place of the ten write tools (12).
+    assert.equal(frozen.length, 12);
+    assert.equal(current.length, 12);
   });
 
   it('has the same tools', () => {
@@ -141,17 +142,7 @@ describe('the compact tool surface', () => {
   });
 
   /** The parameters a tool lost by decision, by tool. */
-  const REMOVED: Readonly<Record<string, readonly string[]>> = {
-    // 24.0.0, the owner (D2): SAP ignores the program type on create.
-    // 26.6.0, the owner: a request is created by HandlerTransport alone.
-    HandlerCreate: [
-      'program_type',
-      'transport_type',
-      'target_system',
-      'owner',
-      'task_type',
-    ],
-  };
+  const REMOVED: Readonly<Record<string, readonly string[]>> = {};
 
   /** The parameters that became required by decision, by tool. */
   const TIGHTENED: Readonly<Record<string, readonly string[]>> = {
@@ -160,11 +151,7 @@ describe('the compact tool surface', () => {
   };
 
   /** The parameters no longer required of every call by decision, by tool. */
-  const LOOSENED: Readonly<Record<string, readonly string[]>> = {
-    // 26.6.0: a message class's and a message's update takes its own locks;
-    // every other type's is refused without one.
-    HandlerUpdate: ['lock_handle'],
-  };
+  const LOOSENED: Readonly<Record<string, readonly string[]>> = {};
 
   /**
    * One row per name: a tool with a half on each side (HandlerTest) holds a

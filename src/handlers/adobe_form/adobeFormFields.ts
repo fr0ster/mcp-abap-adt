@@ -1,6 +1,6 @@
 /**
  * The fields an Adobe form's writes name: the core tools' (CreateAdobeForm,
- * UpdateAdobeForm) and compact HandlerCreate's and HandlerUpdate's
+ * UpdateAdobeForm) and compact HandlerWrite create's and HandlerWrite update's
  * ADOBE_FORM fields, apart from any handler so a schema can take them
  * without linking a write.
  */

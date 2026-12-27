@@ -22,7 +22,8 @@
  *    `GET_NEW_PARTS`, `historyTypes`);
  * 3. under `ro`, no write is in any enum, the run halves and what changes
  *    only the server's own state allowed (spec R4, `SERVED_UNDER_RO`), and
- *    neither `HandlerObject` nor `HandlerTransport` is served (D4); every
+ *    `HandlerTransport` is not served (D4), `HandlerWrite` only with its
+ *    reads (SC14); every
  *    action a group of the 14 serves is one its facts know (fail closed);
  * 4. `readOnlyHint` is set exactly where every action left is a read and
  *    none is ordered (M6); `HandlerRead` and `HandlerGetData`, all reads,
@@ -523,9 +524,19 @@ function serves(tools: readonly Frozen[], member: string): boolean {
   const field = family.tools.get(name)?.field;
   if (field === undefined) return true;
   const values = enumOf(tool, field) ?? [];
-  return member === name
-    ? values.length > 0
-    : values.includes(member.slice(name.length + 1));
+  if (member === name) return values.length > 0;
+  const value = member.slice(name.length + 1);
+  const dot = value.indexOf('.');
+  if (dot === -1) return values.includes(value);
+  // A pair (`HandlerWrite.update.CLASS`): the action, and the object type
+  // or a code it takes beside it.
+  const types = enumOf(tool, 'object_type') ?? [];
+  const codes = enumOf(tool, 'object_adt_type') ?? [];
+  const second = value.slice(dot + 1);
+  return (
+    values.includes(value.slice(0, dot)) &&
+    (types.includes(second) || codes.includes(second))
+  );
 }
 
 // ------------------------------------------------------------------ matrix --
@@ -810,8 +821,17 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
           }
         }
         if (start.set !== 'ro') continue;
-        if (group === 'HandlerObject' || group === 'HandlerTransport') {
+        if (group === 'HandlerTransport') {
           faults.push(`${group} is served under ro`);
+        }
+        // HandlerWrite under ro serves its reads alone (SC14).
+        if (group === 'HandlerWrite') {
+          for (const action of actions ?? []) {
+            if (ACTION_FACTS.get(group)?.get(action)?.read !== true) {
+              faults.push(`${group}.${action} is served under ro`);
+            }
+          }
+          continue;
         }
         if (actions === undefined) {
           if (isCompactModify(tool.name) && !servedUnderRo(tool.name)) {

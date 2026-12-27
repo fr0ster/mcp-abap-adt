@@ -229,7 +229,8 @@ it('close runs at once while a batch is open: the batch and its recorded call ar
   });
   assert.equal(begun.isError, false);
   assert.equal(handleOf(begun.text), handle);
-  const recorded = await s.call('HandlerLock', {
+  const recorded = await s.call('HandlerWrite', {
+    action: 'lock',
     ...LOCK,
     state_handle: handle,
   });
@@ -340,7 +341,11 @@ it('an embedder stop awaits a running instance close whose logoff is not answere
 
 it('close while the session holds a lock is refused, naming the lock and how to release it: nothing stopped or logged off; after the unlock it closes', async () => {
   const handle = handleOf((await s.call('SessionOpen', {})).text);
-  const locked = await s.call('HandlerLock', { ...LOCK, state_handle: handle });
+  const locked = await s.call('HandlerWrite', {
+    action: 'lock',
+    ...LOCK,
+    state_handle: handle,
+  });
   assert.equal(locked.isError, false);
   const { lock_handle } = JSON.parse(locked.text) as { lock_handle: string };
   assert.equal(poolSize(), 1);
@@ -365,9 +370,9 @@ it('close while the session holds a lock is refused, naming the lock and how to 
     false,
   );
 
-  const unlocked = await s.call('HandlerLock', {
-    ...LOCK,
+  const unlocked = await s.call('HandlerWrite', {
     action: 'unlock',
+    ...LOCK,
     lock_handle,
     state_handle: handle,
   });
@@ -387,9 +392,10 @@ it('a function include is listed as the unlock takes it: the listed fields, copi
   const include = {
     object_type: 'FUNCTION_INCLUDE',
     object_name: 'LZMCP_FGTOP',
-    function_group_name: 'ZMCP_FG',
+    parent_name: 'ZMCP_FG',
   };
-  const locked = await s.call('HandlerLock', {
+  const locked = await s.call('HandlerWrite', {
+    action: 'lock',
     ...include,
     state_handle: handle,
   });
@@ -403,9 +409,9 @@ it('a function include is listed as the unlock takes it: the listed fields, copi
   const { lock_handle } = JSON.parse(locked.text) as { lock_handle: string };
   assert.deepEqual(entry, { ...include, lock_handle });
 
-  const unlocked = await s.call('HandlerLock', {
-    ...entry,
+  const unlocked = await s.call('HandlerWrite', {
     action: 'unlock',
+    ...entry,
     state_handle: handle,
   });
   assert.equal(unlocked.isError, false, unlocked.text);

@@ -93,7 +93,7 @@ function sap(inner: InnerRequest): PartAnswer {
   };
 }
 
-const TOOLS = ['HandlerRead', 'HandlerLock'];
+const TOOLS = ['HandlerRead', 'HandlerWrite'];
 
 /** The program's source, whose three versions a draft read sends. */
 const DRAFT_SOURCE = '/sap/bc/adt/programs/programs/prog_a/source/main';
@@ -138,6 +138,8 @@ function own(
           name,
           description: name,
           inputSchema: z.object({
+            // A HandlerWrite stand-in is recorded by its action.
+            action: z.string().optional(),
             program_name: z.string().optional(),
             class_name: z.string().optional(),
           }),
@@ -225,11 +227,13 @@ describe('BatchEnd', () => {
       },
     });
     s.begin();
-    await s.call('HandlerLock', {
+    await s.call('HandlerWrite', {
+      action: 'lock',
       object_type: 'CLASS',
       object_name: 'CLAS_A',
     });
-    await s.call('HandlerLock', {
+    await s.call('HandlerWrite', {
+      action: 'lock',
       object_type: 'CLASS',
       object_name: 'CLAS_B',
     });
@@ -265,7 +269,8 @@ describe('BatchEnd', () => {
     const s = await batchStand({ tools: TOOLS, part: sap });
     // The same tools outside batch mode, on the same SAP answers.
     const direct = [
-      await s.call('HandlerLock', {
+      await s.call('HandlerWrite', {
+        action: 'lock',
         object_type: 'CLASS',
         object_name: 'CLAS_A',
       }),
@@ -281,7 +286,8 @@ describe('BatchEnd', () => {
     // The LOCK phase and the read phase, each its own batch.
     s.begin();
     assert.deepStrictEqual(
-      await s.call('HandlerLock', {
+      await s.call('HandlerWrite', {
+        action: 'lock',
         object_type: 'CLASS',
         object_name: 'CLAS_A',
       }),
@@ -549,11 +555,13 @@ describe('BatchEnd', () => {
       },
     });
     s.begin();
-    await s.call('HandlerLock', {
+    await s.call('HandlerWrite', {
+      action: 'lock',
       object_type: 'CLASS',
       object_name: 'CLAS_A',
     });
-    await s.call('HandlerLock', {
+    await s.call('HandlerWrite', {
+      action: 'lock',
       object_type: 'CLASS',
       object_name: 'CLAS_B',
     });
@@ -629,7 +637,7 @@ describe('BatchEnd', () => {
     await on.end();
     const [read] = await on.answers([1]);
     on.begin();
-    await on.call('HandlerLock', {
+    await on.call('HandlerWrite', {
       action: 'unlock',
       object_type: 'CLASS',
       object_name: 'CLAS_A',
@@ -655,7 +663,8 @@ describe('BatchEnd', () => {
   it("LOCK, read, UNLOCK, read as four phases, each its own batch: one envelope each, each number its own call's answer", async () => {
     const s = await batchStand({ tools: TOOLS, part: sap });
     const direct = [
-      await s.call('HandlerLock', {
+      await s.call('HandlerWrite', {
+        action: 'lock',
         object_type: 'CLASS',
         object_name: 'CLAS_A',
       }),
@@ -663,7 +672,7 @@ describe('BatchEnd', () => {
         object_type: 'PROGRAM',
         object_name: 'PROG_A',
       }),
-      await s.call('HandlerLock', {
+      await s.call('HandlerWrite', {
         action: 'unlock',
         object_type: 'CLASS',
         object_name: 'CLAS_A',
@@ -676,10 +685,13 @@ describe('BatchEnd', () => {
     ];
     const entries: unknown[] = [];
     for (const [name, args] of [
-      ['HandlerLock', { object_type: 'CLASS', object_name: 'CLAS_A' }],
+      [
+        'HandlerWrite',
+        { action: 'lock', object_type: 'CLASS', object_name: 'CLAS_A' },
+      ],
       ['HandlerRead', { object_type: 'PROGRAM', object_name: 'PROG_A' }],
       [
-        'HandlerLock',
+        'HandlerWrite',
         {
           action: 'unlock',
           object_type: 'CLASS',
@@ -768,7 +780,7 @@ describe('BatchEnd', () => {
       registerHandlers: () => {},
     } as unknown as IHandlerGroup;
     const s = await batchStand({
-      tools: ['HandlerServiceBindingListTypes'],
+      tools: ['HandlerWrite'],
       part: sap,
       groups: [throwing],
     });
@@ -780,7 +792,7 @@ describe('BatchEnd', () => {
       },
     );
     assert.deepStrictEqual(
-      await s.call('HandlerServiceBindingListTypes', { class_name: 'CL_A' }),
+      await s.call('HandlerWrite', { action: 'binding_types' }),
       {
         content: [],
       },
@@ -876,13 +888,16 @@ describe('BatchEnd splits, the read answers', () => {
       tools: [],
       part: sap,
       groups: [
-        own('HandlerServiceBindingValidate', waitsForTheOther('first')),
-        own('HandlerServiceBindingListTypes', waitsForTheOther('second')),
+        own('HandlerFeed', waitsForTheOther('first')),
+        own('HandlerWrite', waitsForTheOther('second')),
       ],
     });
     s.begin();
-    await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
-    await s.call('HandlerServiceBindingListTypes', { class_name: 'CLAS_B' });
+    await s.call('HandlerFeed', { program_name: 'PROG_A' });
+    await s.call('HandlerWrite', {
+      action: 'binding_types',
+      class_name: 'CLAS_B',
+    });
     await s.end();
     const entries = await withinTurns(s.answers([1, 2]), 500);
     assert.deepStrictEqual(entries.map(asAnswer), [
@@ -1011,13 +1026,16 @@ describe("BatchEnd's error, no map", () => {
       part: sap,
       envelope,
       groups: [
-        own('HandlerServiceBindingValidate', noting('a')),
-        own('HandlerServiceBindingListTypes', noting('b')),
+        own('HandlerFeed', noting('a')),
+        own('HandlerWrite', noting('b')),
       ],
     });
     s.begin();
-    await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
-    await s.call('HandlerServiceBindingListTypes', { class_name: 'CLAS_B' });
+    await s.call('HandlerFeed', { program_name: 'PROG_A' });
+    await s.call('HandlerWrite', {
+      action: 'binding_types',
+      class_name: 'CLAS_B',
+    });
     return { s, ran };
   }
 
@@ -1112,13 +1130,13 @@ describe("BatchEnd's error, no map", () => {
 });
 
 describe('a lock read by number', () => {
-  const LOCK = { object_type: 'CLASS', object_name: 'CLAS_A' };
+  const LOCK = { action: 'lock', object_type: 'CLASS', object_name: 'CLAS_A' };
 
   it("is held by the instance once its number is read, in the session BatchEnd sent it on — also when that session replaced the recording call's", async () => {
     const heldLocks = new HeldLocks();
     const s = await batchStand({ tools: TOOLS, part: sap, heldLocks });
     s.begin();
-    await s.call('HandlerLock', LOCK);
+    await s.call('HandlerWrite', LOCK);
     // SAP ended the recording call's session: BatchEnd sends on a new one.
     s.loseSession();
     await s.end();
@@ -1132,18 +1150,14 @@ describe('a lock read by number', () => {
 
   it("read after the instance's SAP session ended: answers the lock, and the instance holds it no more", async () => {
     const heldLocks = new HeldLocks();
-    const s = await batchStand({
-      tools: [...TOOLS, 'HandlerServiceBindingListTypes'],
-      part: sap,
-      heldLocks,
-    });
+    const s = await batchStand({ tools: TOOLS, part: sap, heldLocks });
     s.begin();
-    await s.call('HandlerLock', LOCK);
+    await s.call('HandlerWrite', LOCK);
     await s.end();
     // SAP ends the session the lock lives in; the next call (a read on the
     // instance's own connection) replaces it.
     s.loseSession();
-    await s.call('HandlerServiceBindingListTypes', {});
+    await s.call('HandlerWrite', { action: 'binding_types' });
     assert.equal(s.built.length, 2);
     const [entry] = await s.answers([1]);
     assert.equal((entry as BatchAnswer).isError, undefined);

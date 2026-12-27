@@ -10,8 +10,10 @@ import {
   offersValue,
   type ProviderView,
   type ResourceProvider,
+  servesPairOn,
   toolFields,
   uriRunnable,
+  type ViewTool,
 } from '@mcp-abap-adt/lib/embeddable';
 import type { ToolGroup } from './groups.js';
 import { SCRIPTS_GUIDE } from './needs.js';
@@ -35,6 +37,35 @@ export interface Links {
   readonly caller?: Caller;
 }
 
+/**
+ * Whether `tool` offers `value` to `who`: the value itself, or a pair
+ * `<action>.<type>` (compact HandlerWrite) whose action and type are both
+ * offered, which the tool's pair rule serves on the system's kind and the
+ * access decision allows — another action may offer the type.
+ */
+function valueOffered(
+  view: ProviderView,
+  who: Caller,
+  tool: ViewTool,
+  value: string,
+): boolean {
+  if (offersValue(tool, value)) return true;
+  const dot = value.indexOf('.');
+  if (dot === -1) return false;
+  const action = value.slice(0, dot);
+  const type = value.slice(dot + 1);
+  const kinds =
+    view.systemKind === undefined
+      ? (['onprem', 'cloud'] as const)
+      : ([view.systemKind === 'cloud' ? 'cloud' : 'onprem'] as const);
+  return (
+    offersValue(tool, action) &&
+    offersValue(tool, type) &&
+    kinds.some((kind) => servesPairOn(tool.name, kind, type, action)) &&
+    view.may(who, tool.name, `${type}.${action}`)
+  );
+}
+
 /** Whether `caller` has the tool `need` asks for, its registered schema offering what the need asks of it. */
 export function toolServed(
   view: ProviderView,
@@ -42,12 +73,22 @@ export function toolServed(
   caller?: Caller,
 ): boolean {
   const { value, property, part } = need;
-  return [
-    caller === 'script' ? undefined : view.modelTools.get(need.tool),
-    caller === 'model' ? undefined : view.scriptTools.get(need.tool),
-  ].some((tool) => {
+  return (
+    [
+      [
+        'model',
+        caller === 'script' ? undefined : view.modelTools.get(need.tool),
+      ],
+      [
+        'script',
+        caller === 'model' ? undefined : view.scriptTools.get(need.tool),
+      ],
+    ] as const
+  ).some(([who, tool]) => {
     if (tool === undefined) return false;
-    if (value !== undefined && !offersValue(tool, value)) return false;
+    if (value !== undefined && !valueOffered(view, who, tool, value)) {
+      return false;
+    }
     if (property === undefined && part === undefined) return true;
     const fields = toolFields(tool);
     return (

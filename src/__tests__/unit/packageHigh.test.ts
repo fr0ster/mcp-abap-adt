@@ -22,6 +22,7 @@ import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
 import { compactReadOnlyEntries } from '@mcp-abap-adt/compact-readonly-entries';
 import { handleDeletePackage } from '../../handlers/package/high/handleDeletePackage';
 import { handleUpdatePackage } from '../../handlers/package/high/handleUpdatePackage';
+import { assembledFromHalves } from '../../lib/compact/group';
 import type {
   HandlerContext,
   HandlerEntry,
@@ -78,10 +79,11 @@ const shape = (requests: { method: string; url: string }[]) =>
 
 function compactTool(connection: unknown, name: string) {
   const context = ctx(connection);
-  const entries: HandlerEntry[] = [
-    ...compactModifyEntries(),
-    ...compactReadOnlyEntries(),
-  ];
+  // The halves joined as the compact binaries serve them: one HandlerWrite.
+  const entries: HandlerEntry[] = assembledFromHalves([
+    compactReadOnlyEntries(),
+    compactModifyEntries(),
+  ]);
   const entry = entries.find((e) => e.toolDefinition.name === name);
   if (!entry) throw new Error(name);
   return (args: ToolArgs) =>
@@ -168,7 +170,7 @@ describe('UpdatePackage (high)', () => {
   });
 });
 
-describe('compact PACKAGE update: HandlerRead part metadata, then HandlerUpdate under lock_handle', () => {
+describe("compact PACKAGE update: HandlerRead part metadata, then HandlerWrite's update under lock_handle", () => {
   it('sends the GET and the PUT the low tool sent, one per call', async () => {
     const low = lowRequestsOf('UpdatePackageLow') as Array<{
       data?: unknown;
@@ -187,10 +189,11 @@ describe('compact PACKAGE update: HandlerRead part metadata, then HandlerUpdate 
     // The caller changes the document it read and passes all of it back.
     const written = (await compactTool(
       connection,
-      'HandlerUpdate',
+      'HandlerWrite',
     )({
+      action: 'update',
       object_type: 'PACKAGE',
-      package_name: 'PKG_A',
+      object_name: 'PKG_A',
       source_code: low[1]?.data,
       lock_handle: 'LOCK_HANDLE_PLACEHOLDER',
       transport_request: 'XXXK900001',
@@ -257,7 +260,7 @@ describe('DeletePackage (high)', () => {
     assert.equal(connection.requests.length, 2);
   });
 
-  it('sends the check, then exactly what compact’s HandlerDelete PACKAGE sends', async () => {
+  it('sends the check, then exactly what compact’s HandlerWrite delete of a PACKAGE sends', async () => {
     const high = parityConnection();
     await handleDeletePackage(ctx(high), {
       package_name: 'PKG_A',
@@ -266,10 +269,11 @@ describe('DeletePackage (high)', () => {
     const compact = parityConnection();
     await compactTool(
       compact,
-      'HandlerDelete',
+      'HandlerWrite',
     )({
+      action: 'delete',
       object_type: 'PACKAGE',
-      package_name: 'PKG_A',
+      object_name: 'PKG_A',
       transport_request: 'XXXK900001',
     });
     assert.equal(high.requests.length, 2);

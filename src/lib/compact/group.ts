@@ -18,6 +18,8 @@ import {
   type HandlerContext,
   type HandlerEntry,
   invalidArgumentsWords,
+  type StateCreatingCalls,
+  type ToolArgs,
   type ToolDefinition,
   type VariantToolDefinition,
 } from '../handlers/interfaces';
@@ -28,6 +30,20 @@ import {
   isProfileAction,
 } from './profileGroup';
 import { HANDLER_TEST, handlerTestToolDefinition } from './test/definitions';
+import {
+  HANDLER_WRITE,
+  handlerWriteToolDefinitionFor,
+  keptWriteActions,
+} from './write/definitions';
+
+/** The entry keys two halves' entries of one tool may carry: the flags are joined per action. */
+const JOINED_KEYS: ReadonlySet<string> = new Set([
+  'toolDefinition',
+  'call',
+  'heldLockOf',
+  'takesLock',
+  'createsState',
+]);
 
 /** A half's entry builder: its tools, each taking the call's context at the call. */
 export type CompactEntryBuilder = () => HandlerEntry[];
@@ -138,6 +154,8 @@ const JOINED_DEFINITIONS: Readonly<
   >
 > = {
   [HANDLER_TEST]: (actions) => handlerTestToolDefinition(actions),
+  [HANDLER_WRITE]: (actions) =>
+    handlerWriteToolDefinitionFor(keptWriteActions(actions)),
   // The first half's own fields (its name, its listing) beside the contract's.
   [HANDLER_PROFILE]: (actions, first) => {
     const {
@@ -166,14 +184,11 @@ function joined(tool: string, halves: readonly HandlerEntry[]): HandlerEntry {
   if (first === undefined) throw new Error(`${tool}: no half declares it`);
   const owner = new Map<string, HandlerEntry>();
   for (const half of halves) {
-    // Only these two are joined, and a half's entry type admits more
-    // (`heldLockOf`, `takesLock`, `createsState`, ...) because the same
-    // builders also return tools no other half shares: a type cannot say which.
-    if (
-      Object.keys(half).some(
-        (key) => key !== 'toolDefinition' && key !== 'call',
-      )
-    ) {
+    // These are joined (the flags per action, by the half that serves it),
+    // and a half's entry type admits more (`connectionless`, ...) because the
+    // same builders also return tools no other half shares: a type cannot
+    // say which.
+    if (Object.keys(half).some((key) => !JOINED_KEYS.has(key))) {
       throw new Error(`${tool}: a half's per-entry flags are not joined`);
     }
     for (const action of actionsOf(tool, half.toolDefinition.inputSchema)) {
@@ -203,7 +218,56 @@ function joined(tool: string, halves: readonly HandlerEntry[]): HandlerEntry {
         throw new Error(`${tool}: no half serves ${action}`);
       return half.call(context, args);
     },
+    ...joinedFlags(halves, owner),
   };
+}
+
+/** The half that serves the call's action. */
+const halfOf = (owner: ReadonlyMap<string, HandlerEntry>, args: ToolArgs) =>
+  owner.get(String(args.action));
+
+/**
+ * The halves' per-entry flags, each answered by the half that serves the
+ * call's action; the state-creating calls are every half's.
+ */
+function joinedFlags(
+  halves: readonly HandlerEntry[],
+  owner: ReadonlyMap<string, HandlerEntry>,
+): Pick<HandlerEntry, 'heldLockOf' | 'takesLock' | 'createsState'> {
+  const creating: StateCreatingCalls[] = [];
+  for (const half of halves) {
+    const state = half.createsState;
+    if (state === undefined) continue;
+    if (state === true) {
+      throw new Error(
+        `${half.toolDefinition.name}: a half's every call creates state`,
+      );
+    }
+    if (isCallList(state)) creating.push(...state);
+    else creating.push(state);
+  }
+  return {
+    ...(halves.some((half) => half.heldLockOf !== undefined)
+      ? {
+          heldLockOf: (args: ToolArgs) =>
+            halfOf(owner, args)?.heldLockOf?.(args),
+        }
+      : {}),
+    ...(halves.some((half) => half.takesLock !== undefined)
+      ? {
+          takesLock: (args: ToolArgs) =>
+            halfOf(owner, args)?.takesLock?.(args) ?? false,
+        }
+      : {}),
+    ...(creating.length === 0 ? {} : { createsState: creating }),
+  };
+}
+
+/** Whether a declaration of state-creating calls is a list of them. */
+function isCallList(
+  state: StateCreatingCalls | readonly StateCreatingCalls[],
+): state is readonly StateCreatingCalls[] {
+  return Array.isArray(state);
 }
 
 /** The halves' definitions joined field by field: the union of their actions and fields. */

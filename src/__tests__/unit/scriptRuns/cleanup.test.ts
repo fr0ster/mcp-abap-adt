@@ -564,7 +564,7 @@ describe("a run's sessions' connections", () => {
  * only then logs that session off.
  */
 describe("a run's cleanup releases the locks a script left", () => {
-  const lock = { object_type: 'CLASS', object_name: 'ZCL_A' };
+  const lock = { action: 'lock', object_type: 'CLASS', object_name: 'ZCL_A' };
 
   async function answerOf(child: FakeChild, id: number) {
     const sent = () =>
@@ -623,7 +623,7 @@ describe("a run's cleanup releases the locks a script left", () => {
     s.gate.resolve();
     await answerOf(child, 1);
     await answerOf(child, 2);
-    child.call(3, 'HandlerLock', lock, [], 1);
+    child.call(3, 'HandlerWrite', lock, [], 1);
     const locked = await answerOf(child, 3);
     assert.notEqual(locked.isError, true, locked.content[0]?.text);
     const locker = s.opened.find((c) =>
@@ -673,8 +673,14 @@ describe("a run's cleanup releases the locks a script left", () => {
     // Two locks, one on each session; the first UNLOCK fails.
     const s = lockStand((count) => count === 1, 2);
     const { handle, child } = await running(s);
-    child.call(1, 'HandlerLock', lock, [], 0);
-    child.call(2, 'HandlerLock', { ...lock, object_name: 'ZCL_B' }, [], 1);
+    child.call(1, 'HandlerWrite', lock, [], 0);
+    child.call(
+      2,
+      'HandlerWrite',
+      { ...lock, action: 'lock', object_name: 'ZCL_B' },
+      [],
+      1,
+    );
     await answerOf(child, 1);
     await answerOf(child, 2);
     assert.equal(s.opened.length, 2);
@@ -693,10 +699,10 @@ describe("a run's cleanup releases the locks a script left", () => {
   it('a lock the script unlocked itself is not released again', async () => {
     const s = lockStand();
     const { handle, child } = await running(s);
-    child.call(1, 'HandlerLock', lock);
+    child.call(1, 'HandlerWrite', lock);
     const locked = await answerOf(child, 1);
     const lockHandle = JSON.parse(locked.content[0]?.text ?? '').lock_handle;
-    child.call(2, 'HandlerLock', {
+    child.call(2, 'HandlerWrite', {
       ...lock,
       action: 'unlock',
       lock_handle: lockHandle,
@@ -749,7 +755,8 @@ describe("a run's cleanup and the locks it cannot or must release elsewhere", ()
   it("the host's shutdown: no UNLOCK is sent, and the lock left is recorded in its fixed words", async () => {
     const s = recordingStand(false);
     const { handle, child } = await running(s);
-    child.call(1, 'HandlerLock', {
+    child.call(1, 'HandlerWrite', {
+      action: 'lock',
       object_type: 'CLASS',
       object_name: 'ZCL_A',
     });
@@ -798,7 +805,8 @@ describe("a run's cleanup and the locks it cannot or must release elsewhere", ()
       },
     });
     const { handle, child } = await running(s);
-    child.call(1, 'HandlerLock', {
+    child.call(1, 'HandlerWrite', {
+      action: 'lock',
       object_type: 'PACKAGE',
       object_name: 'ZPKG',
     });
@@ -822,7 +830,8 @@ describe("a run's cleanup and the locks it cannot or must release elsewhere", ()
   it("a package lock (its own session over RFC), its session's connection replaced: released in the lock's session before that session's logoff", async () => {
     const s = recordingStand(true);
     const { handle, child } = await running(s);
-    child.call(1, 'HandlerLock', {
+    child.call(1, 'HandlerWrite', {
+      action: 'lock',
       object_type: 'PACKAGE',
       object_name: 'ZPKG',
     });
@@ -881,7 +890,8 @@ describe("a run's cleanup ends each session on its own", () => {
       },
     });
     const { handle, child } = await running(s);
-    child.call(1, 'HandlerLock', {
+    child.call(1, 'HandlerWrite', {
+      action: 'lock',
       object_type: 'CLASS',
       object_name: 'ZCL_A',
     });

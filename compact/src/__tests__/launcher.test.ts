@@ -62,8 +62,9 @@ describe('mcp-abap-adt-compact', () => {
         dataTools: false,
       })
       .flatMap((group) => group.getHandlers());
-    // HandlerTest in place of HandlerCheckRun and the five unit-test tools.
-    assert.equal(tools.length, 21);
+    // HandlerTest in place of HandlerCheckRun and the five unit-test tools;
+    // HandlerWrite in place of the object writes and their reads.
+    assert.equal(tools.length, 13);
     assert.deepStrictEqual(
       tools
         .filter((entry) => entry.toolDefinition.name === 'HandlerSession')
@@ -96,12 +97,13 @@ describe('mcp-abap-adt-compact', () => {
     );
     assert.deepStrictEqual(
       modifying.filter((name) => ro.includes(name)).sort(),
-      ['HandlerProfile', 'HandlerTest'],
+      // HandlerWrite's read half is served under ro too.
+      ['HandlerProfile', 'HandlerTest', 'HandlerWrite'],
     );
     const reads = compactReadOnlyEntries().map(
       (entry) => entry.toolDefinition.name,
     );
-    assert.equal(reads.length, 9);
+    assert.equal(reads.length, 6);
     assert.ok(reads.includes('HandlerSearch'));
     assert.ok(reads.includes('HandlerRead'));
     for (const name of reads) assert.ok(ro.includes(name), name);

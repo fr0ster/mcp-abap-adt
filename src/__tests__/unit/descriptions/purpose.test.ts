@@ -173,16 +173,16 @@ describe('the compact rules', () => {
 
   it('refuses an object_type value said as a word, a word run read for its underscores', () => {
     assert.deepStrictEqual(
-      compactFaults('HandlerCreate', 'Creates a class or a program.', TYPES),
+      compactFaults('HandlerWrite', 'Creates a class or a program.', TYPES),
       ['names the type CLASS as a word'],
     );
     assert.deepStrictEqual(
-      compactFaults('HandlerCreate', 'Creates a function group.', TYPES),
+      compactFaults('HandlerWrite', 'Creates a function group.', TYPES),
       ['names the type FUNCTION_GROUP as a word'],
     );
     // A word inside another is no match: classes, subpackage.
     assert.deepStrictEqual(
-      compactFaults('HandlerCreate', 'Creates classes in a subpackage.', TYPES),
+      compactFaults('HandlerWrite', 'Creates classes in a subpackage.', TYPES),
       [],
     );
   });
@@ -200,7 +200,7 @@ describe('the compact rules', () => {
       ['names the type STRUCTURE as a word'],
     );
     assert.deepStrictEqual(
-      compactFaults('HandlerCreate', 'Creates a structure.', TYPES),
+      compactFaults('HandlerWrite', 'Creates a structure.', TYPES),
       ['names the type STRUCTURE as a word'],
     );
   });
@@ -417,6 +417,13 @@ const VERBS: Readonly<Record<string, readonly string[]>> = {
   Schedule: ['Schedules'],
 };
 
+/**
+ * The tools whose name holds an action word and whose purpose names each
+ * of their actions in its own verb (`pairsPurpose`): HandlerWrite's purpose
+ * opens with its first action served ("Creates", or "Checks" for its reads).
+ */
+const PAIRS_PURPOSE: readonly string[] = ['HandlerWrite'];
+
 /** The tools whose name holds no action word: their purpose names the function. */
 const NO_ACTION: readonly string[] = [
   'HandlerAbapGit',
@@ -582,7 +589,7 @@ describe('every served tool is assembled', () => {
           if (!NO_ACTION.includes(tool.name)) {
             faults.push(`${tool.name}: its name states no action`);
           }
-        } else {
+        } else if (!PAIRS_PURPOSE.includes(tool.name)) {
           const first = parts.purpose.text.split(' ')[0] ?? '';
           if (!(VERBS[action] ?? []).includes(first)) {
             faults.push(

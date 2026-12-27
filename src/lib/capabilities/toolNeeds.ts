@@ -33,6 +33,7 @@
 
 import type { COMPACT_DELETE_ROUTES } from '../adtProjections';
 import type { CompactObjectType } from '../compact/compactObjectTypes';
+import { CLASS_INCLUDE_TYPES } from '../compact/write/arguments';
 import type { ToolArgs } from '../handlers/interfaces';
 import type { Capability } from './capabilityMap';
 
@@ -122,7 +123,7 @@ const OBJECT_TYPE_NEEDS: { readonly [T in CompactObjectType]: Needs } = {
 };
 
 /**
- * What `HandlerDelete` needs per object type, keyed by its routes
+ * What `HandlerWrite` delete needs per object type, keyed by its routes
  * (`COMPACT_DELETE_ROUTES`), so a new route does not compile without its
  * row: the deletion framework for every delete but a metadata extension's,
  * a type group's and an Adobe form's, none for those that are an update; a
@@ -199,9 +200,33 @@ function handlerRead(args: ToolArgs): Needs {
     : compactObject(args);
 }
 
-/** `HandlerDelete`: its route's needs. */
-function handlerDelete(args: ToolArgs): Needs {
-  return rowOf(BY_DELETED_TYPE, args.object_type);
+/**
+ * `HandlerWrite`, by its action: a create's or an update's object type
+ * its collection, a delete its route's needs (a class's local include is
+ * an update of it: `CLASS_INCLUDE_TYPES`), a deletion check the deletion
+ * framework; the rest nothing.
+ */
+function handlerWrite(args: ToolArgs): Needs {
+  switch (args.action) {
+    case 'create':
+    case 'update':
+      return compactObject(args);
+    case 'delete': {
+      const include = Object.entries(CLASS_INCLUDE_TYPES).find(
+        ([key]) => key === args.include,
+      )?.[1];
+      return rowOf(
+        BY_DELETED_TYPE,
+        args.object_type === 'CLASS' && include !== undefined
+          ? include
+          : args.object_type,
+      );
+    }
+    case 'delete_check':
+      return DELETION_CHECK;
+    default:
+      return NOTHING;
+  }
 }
 
 /**
@@ -476,27 +501,18 @@ export const SERVED_TOOLS = [
   'GetUnitTestResult',
   'GetWhereUsed',
   'HandlerAbapGit',
-  'HandlerActivate',
   'HandlerBatch',
-  'HandlerCreate',
   'HandlerDebug',
-  'HandlerDelete',
-  'HandlerDeletionCheck',
   'HandlerFeed',
   'HandlerGetData',
-  'HandlerLock',
   'HandlerProfile',
   'HandlerRead',
   'HandlerScript',
-  'HandlerServiceBindingListTypes',
-  'HandlerServiceBindingValidate',
   'HandlerSearch',
   'HandlerSession',
   'HandlerTest',
   'HandlerTransport',
-  'HandlerUpdate',
-  'HandlerUpdatePartial',
-  'HandlerValidate',
+  'HandlerWrite',
   'LinkAbapGitRepo',
   'ListAbapGitRepos',
   'ListATCResults',
@@ -840,27 +856,18 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   GetUnitTestResult: NOTHING,
   GetWhereUsed: NOTHING,
   HandlerAbapGit: ABAPGIT,
-  HandlerActivate: NOTHING,
   HandlerBatch: NOTHING,
-  HandlerCreate: compactObject,
   HandlerDebug: compactDebugger,
-  HandlerDelete: handlerDelete,
-  HandlerDeletionCheck: DELETION_CHECK,
   HandlerFeed: NOTHING,
   HandlerGetData: handlerGetData,
-  HandlerLock: NOTHING,
   HandlerProfile: handlerProfile,
   HandlerRead: handlerRead,
   HandlerScript: NOTHING,
-  HandlerServiceBindingListTypes: NOTHING,
-  HandlerServiceBindingValidate: NOTHING,
   HandlerSearch: NOTHING,
   HandlerSession: NOTHING,
   HandlerTest: NOTHING,
   HandlerTransport: NOTHING,
-  HandlerUpdate: compactObject,
-  HandlerUpdatePartial: NOTHING,
-  HandlerValidate: NOTHING,
+  HandlerWrite: handlerWrite,
   LinkAbapGitRepo: ABAPGIT,
   ListAbapGitRepos: ABAPGIT,
   ListATCResults: NOTHING,

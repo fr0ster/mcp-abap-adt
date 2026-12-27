@@ -545,6 +545,115 @@ export const FIELD_TEXTS = {
     amdp_trace: 'Enable AMDP tracing.',
     max_time_for_tracing: 'Maximum tracing time.',
   },
+  HandlerWrite: {
+    action: 'The operation, required',
+    action_words: {
+      create: 'create (a new object)',
+      update: 'update (write an object under its lock)',
+      delete: 'delete (remove an object)',
+      delete_check: 'delete_check (whether an object can be deleted)',
+      lock: 'lock (lock an object for editing)',
+      unlock: 'unlock (release the lock lock_handle names)',
+      activate: 'activate (activate one object, or several together)',
+      validate: "validate (check a new object's name)",
+      binding_types:
+        'binding_types (the OData binding types the system offers)',
+      activation_status: "activation_status (an activation run's status)",
+      activation_results: "activation_results (an activation run's results)",
+    },
+    pairs: {
+      create: 'creates a repository object',
+      update: 'writes a repository object under its lock',
+      delete: 'deletes a repository object',
+      delete_check: 'checks whether a repository object can be deleted',
+      lock: 'locks a repository object for editing',
+      unlock: 'releases a lock',
+      activate: 'activates repository objects',
+      validate: "validates a new repository object's name",
+      binding_types: 'lists the OData binding types the system offers',
+      activation_status: "reads an activation run's status",
+      activation_results: "reads an activation run's results",
+    },
+    lock_handle:
+      'The handle the lock answered: update sends its write under it (a class include under the lock of its class; a message class and a message take their own locks and need none), delete empties an include or deletes a type group or a form under it, unlock releases it.',
+    transport_request:
+      'The transport request the change is recorded in, not a task. Required for a transportable package.',
+    package_name: 'The package of the new object.',
+    description:
+      "The object's description; of a message class its short text, of a message its long text.",
+    master_language:
+      "Original language of the created object (e.g. EN, DE). Absent, the session language (SAP_LANGUAGE or x-sap-language) is used; with none, SAP's logon language applies.",
+    super_package:
+      "The package a new package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other). lock: accepted for compatibility; the lock uses the package's name.",
+    package_type: 'Package type of a new package.',
+    software_component: 'Software component of a new package.',
+    transport_layer: 'Transport layer of a new package.',
+    record_changes: 'Record changes of a new package.',
+    application_component: 'Application component of a new package.',
+    superclass: 'Superclass of the new class.',
+    final: 'Mark the new class final.',
+    create_protected: 'Protected constructor of the new class.',
+    application: 'Application area of a new program.',
+    abap_language_version:
+      'The form\'s ABAP language version: "cloudDevelopment" for a form printed through the released form API, "standard" otherwise. Absent, SAP\'s default (standard).',
+    service_definition_name: 'The service definition a service binding binds.',
+    service_name:
+      "The binding's service name; at create the binding's name when absent.",
+    service_version: "The binding's service version; 0001 when absent.",
+    service_binding_version: "The binding's version, for its validation.",
+    binding_variant:
+      "The binding's variant; at create ODATA_V4_UI when absent.",
+    desired_publication_state: "The binding's target publication state.",
+    implementation_type: "A behavior definition's implementation type.",
+    behavior_definition:
+      'The behavior definition a behavior implementation is for.',
+    root_entity: 'The CDS root entity of the behavior definition validated.',
+    msgtext: 'Message text. May contain placeholders &1 &2 &3 &4 (or &).',
+    self_explanatory:
+      'Mark the message as self-explanatory (no long text needed).',
+    part: "The part written: source (default) the source; metadata an include's or a form's metadata document (source_code); layout a form's XDP (layout); edits unified diffs of the source a part read gave (source_hash, edits). SAP keeps a form's writes only in this order: metadata, layout, source.",
+    source_code:
+      "The content written: the source, or the whole metadata document for a type written as one, or an include's metadata document with part metadata.",
+    ddl_code: 'Complete DDL source code of the table or structure.',
+    ddl_source: 'Complete DDL source code of the DDL source.',
+    implementation_code:
+      'Behavior implementation methods source code. The main source of the behavior pool is written as its class.',
+    test_class_source: 'ABAP source of the local test classes of a unit test.',
+    data_provider:
+      "The service definition the form reads its data from (its leading entity supports #OUTPUT_FORM_DATA_PROVIDER): a form's part source, set in the inactive source.",
+    layout:
+      "The layout, a whole XDP document (UTF-8): a form's part layout, replacing the form's.",
+    data_class:
+      'Data class. The value help lists APPL0 (master data), APPL1 (transaction data), APPL2 (organization and customizing) and DDIM, DFACT, DODS; SAP checks the value when the table is activated.',
+    size_category: 'Size category, a digit from 0 to 9.',
+    buffering: 'Buffering; each field given replaces the stored one.',
+    storage_type: 'Storage type.',
+    sharing_type: 'Sharing type.',
+    load_unit: 'Load unit.',
+    translation:
+      'Translation value; the translation flags keep their stored values.',
+    logging_enabled: 'Whether changes to the table data are logged.',
+    is_writable_by_amdp:
+      'On the cloud: true allows AMDP writes; activation then needs buffering N, logging off and no replacement object.',
+    symbols: 'The text symbols: the whole list; symbols left out are deleted.',
+    selections:
+      'The selection texts (programs and function groups): the whole list; texts left out are deleted.',
+    headings:
+      'The list header and four column headers (programs and function groups); a heading given empty or left out is deleted.',
+    source_hash:
+      'With part edits: the source_hash of the version the diff rests on, as the part read gave it, or as update gave it after a change not yet activated.',
+    edits:
+      'With part edits: the edits to apply, at least one, each to its own place.',
+    object_adt_type:
+      'The ADT type code of one object to activate, for a type object_type does not name.',
+    objects: 'The objects activated together, each by its ADT type code.',
+    object_adt_type_item: "The object's ADT type code.",
+    uri: "Optional: the object's ADT URI.",
+    preaudit: 'Run pre-audit checks before activation.',
+    response_format: 'The format of the list of binding types.',
+    with_long_polling:
+      'When true, the status read is held by SAP until the activation run ends, and answers its final status.',
+  },
   HandlerAbapGit: {
     object_wbkey: "The object's workbench key.",
     object_version: "The object's version.",

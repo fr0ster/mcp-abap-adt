@@ -202,7 +202,7 @@ describe('BaseMcpServer lists the prompts', () => {
       const source = server.source;
       assert.ok(source);
       assert.ok(source.tools.has('GetClass'), 'the first registration stays');
-      assert.ok(source.tools.has('HandlerCreate'), 'the second one joins');
+      assert.ok(source.tools.has('HandlerWrite'), 'the second one joins');
       // Each prompt serves at least the types the compact set alone serves:
       // a full read the first registration listed hides no compact update.
       const alone = new PromptServer(

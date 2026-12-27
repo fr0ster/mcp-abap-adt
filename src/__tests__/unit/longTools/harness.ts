@@ -116,7 +116,7 @@ function shippedEntry(tool: string): {
     new RuntimeRunHandlersGroup(placeholder),
     new SearchHandlersGroup(placeholder),
     // The halves in one group, as the compact binaries serve them: a
-    // tool both serve (HandlerProfile) is joined into one.
+    // tool both serve (HandlerProfile, HandlerWrite) is joined into one.
     new CompactHandlersGroup(placeholder, [
       compactReadOnlyEntries,
       compactDataEntries,

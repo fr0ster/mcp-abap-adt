@@ -208,13 +208,12 @@ export function batchEntries(): BatchEntry[] {
 /**
  * What an absent argument reads as, per tool — the handler's own default:
  * `HandlerRead` reads `part ?? 'source'` (`metadata` for a type with no
- * source, `absentReadsAs` with the call's arguments), `HandlerLock` `action ?? 'lock'`, `RuntimeListFeeds`
+ * source, `absentReadsAs` with the call's arguments), `RuntimeListFeeds`
  * `feed_type ?? 'descriptors'`, the unit-test start tools `runner ?? 'async'`.
  */
 const ABSENT_READS_AS: Readonly<Record<string, Record<string, string>>> = {
   HandlerRead: { part: 'source' },
   GetFunctionModule: { part: 'source' },
-  HandlerLock: { action: 'lock' },
   HandlerTest: { runner: 'async' },
   RunUnitTest: { runner: 'async' },
   RunProgramUnitTest: { runner: 'async' },
@@ -253,7 +252,7 @@ function compared(value: ToolArgValue): string | undefined {
 /**
  * An argument as the call states it, read from the arguments before the
  * tool's schema. An empty list is no argument: the handlers dispatch on a
- * list only when it holds an entry (`HandlerActivate`'s `objects: []` is its
+ * list only when it holds an entry (`HandlerWrite` activate's `objects: []` is its
  * single form).
  */
 function statedArgument(args: ToolArgs, name: string): ToolArgValue {

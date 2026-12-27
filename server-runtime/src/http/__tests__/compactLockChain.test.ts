@@ -82,7 +82,7 @@ const unlocks = () => requestsOf((r) => isUnlock(r.url));
 const LOCK = { object_type: 'CLASS', object_name: 'ZCL_LOCKED' };
 const UPDATE = {
   object_type: 'CLASS',
-  class_name: 'ZCL_LOCKED',
+  object_name: 'ZCL_LOCKED',
   source_code: 'CLASS zcl_locked DEFINITION. ENDCLASS.',
 };
 
@@ -119,7 +119,11 @@ async function lock(): Promise<{ lockHandle: string; stateHandle: string }> {
   assert.equal(opened.isError, false);
   const session = (JSON.parse(opened.text) as { state_handle: string })
     .state_handle;
-  const locked = await s.call('HandlerLock', LOCK, withHeader(session));
+  const locked = await s.call(
+    'HandlerWrite',
+    { action: 'lock', ...LOCK },
+    withHeader(session),
+  );
   assert.equal(locked.status, 200);
   assert.equal(locked.isError, false);
   const answer = JSON.parse(locked.text) as {
@@ -136,14 +140,14 @@ it('lock, update, unlock over three requests with the header: one SAP session; t
   assert.equal(poolSize(), 1);
 
   const updated = await s.call(
-    'HandlerUpdate',
-    { ...UPDATE, lock_handle: lockHandle },
+    'HandlerWrite',
+    { action: 'update', ...UPDATE, lock_handle: lockHandle },
     withHeader(stateHandle),
   );
   assert.equal(updated.isError, false);
 
   const unlocked = await s.call(
-    'HandlerLock',
+    'HandlerWrite',
     { action: 'unlock', ...LOCK, lock_handle: lockHandle },
     withHeader(stateHandle),
   );
@@ -163,20 +167,21 @@ it('lock, update, unlock over three requests with the header: one SAP session; t
 
 // The spec's words (§1), copied here, never imported: the test is the copy.
 const NOT_HELD_WORDS =
-  'lock_handle is not held by this instance: send the state_handle HandlerLock answered as the state_handle argument (or in the x-mcp-state-handle header)';
+  'lock_handle is not held by this instance: send the state_handle HandlerWrite lock answered as the state_handle argument (or in the x-mcp-state-handle header)';
 
 it('lock, update, unlock over three requests with the state_handle argument alone, no header: one SAP session; the lock ends at the UNLOCK', async () => {
   const { lockHandle, stateHandle } = await lock();
   assert.equal(poolSize(), 1);
 
-  const updated = await s.call('HandlerUpdate', {
+  const updated = await s.call('HandlerWrite', {
+    action: 'update',
     ...UPDATE,
     lock_handle: lockHandle,
     state_handle: stateHandle,
   });
   assert.equal(updated.isError, false);
 
-  const unlocked = await s.call('HandlerLock', {
+  const unlocked = await s.call('HandlerWrite', {
     action: 'unlock',
     ...LOCK,
     lock_handle: lockHandle,
@@ -211,14 +216,15 @@ it('without the header or the argument the write and the unlock are refused, sen
   const { lockHandle } = await lock();
   const before = s.standIn.requests.length;
 
-  const updated = await s.call('HandlerUpdate', {
+  const updated = await s.call('HandlerWrite', {
+    action: 'update',
     ...UPDATE,
     lock_handle: lockHandle,
   });
   assert.equal(updated.isError, true);
   assert.ok(updated.text.includes(NOT_HELD_WORDS));
 
-  const unlocked = await s.call('HandlerLock', {
+  const unlocked = await s.call('HandlerWrite', {
     action: 'unlock',
     ...LOCK,
     lock_handle: lockHandle,
@@ -249,8 +255,8 @@ it('a request with another credential (a renewed token) works on the held connec
     'x-sap-jwt-token': 'renewed-token',
   };
   const updated = await s.call(
-    'HandlerUpdate',
-    { ...UPDATE, lock_handle: lockHandle },
+    'HandlerWrite',
+    { action: 'update', ...UPDATE, lock_handle: lockHandle },
     withHeader(stateHandle, renewed),
   );
   assert.equal(updated.isError, false);
@@ -263,7 +269,7 @@ it('a request with another credential (a renewed token) works on the held connec
   assert.deepStrictEqual(s.standIn.loggedOff(), []);
 
   const unlocked = await s.call(
-    'HandlerLock',
+    'HandlerWrite',
     { action: 'unlock', ...LOCK, lock_handle: lockHandle },
     withHeader(stateHandle, renewed),
   );
@@ -280,8 +286,8 @@ it('a session SAP lost takes its locks with it: the write on the replacement ses
   const lost = await s.call('LoseSession', {}, withHeader(stateHandle));
   assert.equal(lost.isError, false);
   const updated = await s.call(
-    'HandlerUpdate',
-    { ...UPDATE, lock_handle: lockHandle },
+    'HandlerWrite',
+    { action: 'update', ...UPDATE, lock_handle: lockHandle },
     withHeader(stateHandle),
   );
   assert.equal(updated.isError, true);

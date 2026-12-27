@@ -255,6 +255,19 @@ function callOf(row: Row, extra: ToolArgs = {}): ToolArgs {
   };
 }
 
+/** The same edit as HandlerWrite takes it: the class's own source, no link. */
+function writeCallOf(row: Row, extra: ToolArgs = {}): ToolArgs {
+  return {
+    action: 'update',
+    part: 'edits',
+    ...row.args,
+    source_hash: sourceHash(T),
+    edits: [CHANGE_LINE_3],
+    lock_handle: HANDLE,
+    ...extra,
+  };
+}
+
 /** The served entry, its schema parsed for the connection's variant. */
 const entry = defineTool(TOOL_DEFINITION, handleHandlerUpdatePartial);
 
@@ -398,7 +411,7 @@ describe('HandlerUpdatePartial: a handle the instance does not hold', () => {
 
   it('through a server instance: refused before a connection is taken, nothing sent', async () => {
     const server = await instance();
-    const answer = await server.call(TOOL, callOf(CLASS_ROW));
+    const answer = await server.call('HandlerWrite', writeCallOf(CLASS_ROW));
     await server.close();
     assert.equal(answer.isError, true);
     assert.ok(
@@ -412,14 +425,15 @@ describe('HandlerUpdatePartial: a handle the instance does not hold', () => {
 
   it("through a server instance: under the handle the instance's own lock gave, written", async () => {
     const server = await instance();
-    const locked = await server.call('HandlerLock', {
+    const locked = await server.call('HandlerWrite', {
+      action: 'lock',
       object_type: 'CLASS',
       object_name: 'ZCL_A',
     });
     assert.equal(locked.payload.lock_handle, ISSUED);
     const answer = await server.call(
-      TOOL,
-      callOf(CLASS_ROW, { lock_handle: ISSUED }),
+      'HandlerWrite',
+      writeCallOf(CLASS_ROW, { lock_handle: ISSUED }),
     );
     await server.close();
     assert.equal(answer.isError, false, JSON.stringify(answer.payload));
@@ -725,15 +739,23 @@ describe('HandlerUpdatePartial: the schema', () => {
 // ---------------------------------------------------------------------------
 
 describe('HandlerUpdatePartial: the sets', () => {
-  it('in the modify half, with the server-side held-lock reader', () => {
+  it("in the modify half as HandlerWrite's update, with the server-side held-lock reader", () => {
     const found = compactModifyEntries().find(
-      (each) => each.toolDefinition.name === TOOL,
+      (each) => each.toolDefinition.name === 'HandlerWrite',
     );
     assert.ok(found !== undefined);
-    assert.equal(found.heldLockOf?.({ lock_handle: HANDLE }), HANDLE);
+    assert.equal(
+      found.heldLockOf?.({
+        action: 'update',
+        part: 'edits',
+        object_type: 'CLASS',
+        lock_handle: HANDLE,
+      }),
+      HANDLE,
+    );
   });
 
-  it('in every compact write set, on every transport', () => {
+  it('HandlerWrite in every compact write set, on every transport', () => {
     const set = compactToolSetOf({
       readOnly: () => [],
       data: () => [],
@@ -744,7 +766,7 @@ describe('HandlerUpdatePartial: the sets', () => {
         .groups(noConnectionContext(), transport, { dataTools: true })
         .flatMap((group) => group.getHandlers())
         .map((each) => each.toolDefinition.name);
-      assert.ok(names.includes(TOOL), transport);
+      assert.ok(names.includes('HandlerWrite'), transport);
     }
   });
 

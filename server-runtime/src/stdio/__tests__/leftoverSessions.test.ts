@@ -213,7 +213,7 @@ it("a takeover lands in the new process's long session: its own key; the old pro
   // The old process's lock handle: refused, nothing sent.
   const from = standIn.requests.length;
   const unlock = (await client.callTool({
-    name: 'HandlerLock',
+    name: 'HandlerWrite',
     arguments: {
       action: 'unlock',
       object_type: 'CLASS',

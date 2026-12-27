@@ -64,7 +64,7 @@ describe('the compact tools read their needs from the call', () => {
             ? ['oo/interfaces']
             : [];
       assert.deepEqual(
-        needsOf('HandlerDelete', { object_type: member }),
+        needsOf('HandlerWrite', { action: 'delete', object_type: member }),
         framework ? [...own, 'deletion/delete'] : [],
         member,
       );
@@ -85,11 +85,11 @@ describe('the compact tools read their needs from the call', () => {
 
   it('a class and an interface delete need their collection, core and compact alike', () => {
     assert.deepEqual(
-      needsOf('HandlerDelete', { object_type: 'CLASS' }),
+      needsOf('HandlerWrite', { action: 'delete', object_type: 'CLASS' }),
       needsOf('DeleteClass', {}),
     );
     assert.deepEqual(
-      needsOf('HandlerDelete', { object_type: 'INTERFACE' }),
+      needsOf('HandlerWrite', { action: 'delete', object_type: 'INTERFACE' }),
       needsOf('DeleteInterface', {}),
     );
   });
@@ -114,12 +114,16 @@ describe('the compact tools read their needs from the call', () => {
   });
 
   it('the compact reads and writes: a class or an interface its collection, another type nothing', () => {
-    for (const tool of ['HandlerRead', 'HandlerCreate', 'HandlerUpdate']) {
-      assert.deepEqual(needsOf(tool, { object_type: 'CLASS' }), ['oo/classes']);
-      assert.deepEqual(needsOf(tool, { object_type: 'INTERFACE' }), [
-        'oo/interfaces',
-      ]);
-      assert.deepEqual(needsOf(tool, { object_type: 'TABLE' }), []);
+    for (const [tool, action] of [
+      ['HandlerRead', undefined],
+      ['HandlerWrite', 'create'],
+      ['HandlerWrite', 'update'],
+    ] as const) {
+      const of = (object_type: string) =>
+        needsOf(tool, { action, object_type });
+      assert.deepEqual(of('CLASS'), ['oo/classes']);
+      assert.deepEqual(of('INTERFACE'), ['oo/interfaces']);
+      assert.deepEqual(of('TABLE'), []);
     }
   });
 });

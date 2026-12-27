@@ -226,12 +226,13 @@ const HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
  */
 pinCases([
   {
-    tool: 'HandlerCreate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'create',
       object_type: 'ADOBE_FORM',
-      adobe_form_name: 'ZPIN',
+      object_name: 'ZPIN',
       package_name: '$TMP',
       description: 'pin',
     },
@@ -249,10 +250,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerLock',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
-    args: { object_type: 'ADOBE_FORM', object_name: 'ZPIN' },
+    args: { action: 'lock', object_type: 'ADOBE_FORM', object_name: 'ZPIN' },
     expected: [
       {
         method: 'POST',
@@ -266,12 +267,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerUpdate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'update',
       object_type: 'ADOBE_FORM',
-      adobe_form_name: 'ZPIN',
+      object_name: 'ZPIN',
       part: 'metadata',
       source_code: INACTIVE_METADATA,
       lock_handle: HANDLE,
@@ -290,12 +292,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerUpdate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'update',
       object_type: 'ADOBE_FORM',
-      adobe_form_name: 'ZPIN',
+      object_name: 'ZPIN',
       part: 'layout',
       layout: XDP,
       lock_handle: HANDLE,
@@ -336,12 +339,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerUpdate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'update',
       object_type: 'ADOBE_FORM',
-      adobe_form_name: 'ZPIN',
+      object_name: 'ZPIN',
       part: 'source',
       data_provider: 'zpin_sd2',
       lock_handle: HANDLE,
@@ -378,12 +382,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerDelete',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'delete',
       object_type: 'ADOBE_FORM',
-      adobe_form_name: 'ZPIN',
+      object_name: 'ZPIN',
       lock_handle: HANDLE,
     },
     ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
@@ -400,10 +405,14 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerActivate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
-    args: { object_type: 'ADOBE_FORM', object_name: 'ZPIN' },
+    args: {
+      action: 'activate',
+      object_type: 'ADOBE_FORM',
+      object_name: 'ZPIN',
+    },
     answers: runAnswers(),
     expected: [
       {
@@ -418,10 +427,11 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerValidate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'validate',
       object_type: 'ADOBE_FORM',
       object_name: 'ZPIN',
       package_name: '$TMP',

@@ -51,7 +51,7 @@ const UPDATE_SOURCE_PART = 'UpdateSourcePart';
 
 /**
  * `denied` with each entry that names the 23.x unlock tool (`HandlerUnlock`,
- * `HandlerUn*`) read as HandlerLock's action unlock too: denying the old
+ * `HandlerUn*`) read as HandlerWrite's action unlock too: denying the old
  * tool closes the action it became, never leaving it open.
  */
 function withUnlockAction(denied: DeniedActions): DeniedActions {
@@ -64,7 +64,7 @@ function withUnlockAction(denied: DeniedActions): DeniedActions {
     .map(
       (entry): DeniedEntry => ({
         text: entry.text,
-        tool: 'HandlerLock',
+        tool: 'HandlerWrite',
         toolIsPrefix: false,
         value: 'unlock',
         valueIsPrefix: false,
@@ -115,34 +115,6 @@ function partialDenials(
   return inherited;
 }
 
-/**
- * The types written as a class's include have no partial type of their own:
- * a class's local includes, a behaviour pool (BEHAVIOR_IMPLEMENTATION, a
- * CLAS/OC), a class's ABAP Unit tests (UNIT_TEST) and a CDS view's global
- * test class (CDS_UNIT_TEST), both its test classes include, are written as
- * CLASS, so a denial of any of them closes
- * CLASS (coarse, safe).
- */
-const LOCAL_INCLUDES_CLOSE_CLASS: ReadonlyMap<string, string> = new Map([
-  ['LOCAL_TYPES', 'CLASS'],
-  ['LOCAL_DEFINITIONS', 'CLASS'],
-  ['LOCAL_MACROS', 'CLASS'],
-  ['LOCAL_TEST_CLASS', 'CLASS'],
-  ['UNIT_TEST', 'CLASS'],
-  ['BEHAVIOR_IMPLEMENTATION', 'CLASS'],
-  ['CDS_UNIT_TEST', 'CLASS'],
-]);
-
-/** A Compact write denial closes the partial write of the same types too. */
-function partialUpdateDenials(denied: DeniedActions): DeniedActions {
-  return partialDenials(
-    denied,
-    'HandlerUpdate',
-    'HandlerUpdatePartial',
-    LOCAL_INCLUDES_CLOSE_CLASS,
-  );
-}
-
 /** Whether a `Tool` / `Prefix*` entry names the tool `name`. */
 function deniesTool(entry: DeniedEntry, name: string): boolean {
   return (
@@ -181,7 +153,7 @@ interface LeftOn {
   readonly values: readonly string[];
   /** The codes left, `undefined` when none was denied. */
   readonly codes: readonly string[] | undefined;
-  /** The actions left, where the tool's actions are narrowed (HandlerLock). */
+  /** The actions left, where the tool's actions are narrowed (HandlerWrite). */
   readonly actions: readonly string[] | undefined;
   /** Whether a call that names no value is left. */
   readonly unnamed: boolean;
@@ -244,6 +216,9 @@ function allowsCode(
   code: string,
 ): boolean {
   const { within, ...own } = selection;
+  const action = narrowing.codeAction;
+  const named = (value: string) =>
+    action === undefined ? [value] : [value, action];
   const held =
     selection.profile &&
     narrowing
@@ -251,10 +226,10 @@ function allowsCode(
       .some(
         (value) =>
           narrowing.codeOf?.(variant, value) === code &&
-          selects(selection.allowed, [value]),
+          selects(selection.allowed, named(value)),
       );
   return (
-    (held || allows(own, code)) &&
+    (held || allows(own, ...named(code))) &&
     (within === undefined || allowsCode(narrowing, variant, within, code))
   );
 }
@@ -285,7 +260,7 @@ function leftOn(
   const allowsPair = (type: string, action: string) =>
     (narrowing.servesPair?.(variant, type, action) ?? true) &&
     allows(selection, type, action) &&
-    (narrowing.tool !== 'HandlerLock' ||
+    (narrowing.tool !== 'HandlerWrite' ||
       action !== 'lock' ||
       allows(selection, type, 'unlock'));
   const values = all.filter((value) =>
@@ -293,12 +268,16 @@ function leftOn(
       ? allows(selection, value)
       : allActions.some((action) => allowsPair(value, action)),
   );
-  const actions = allActions?.filter((action) =>
-    all.some((value) => allowsPair(value, action)),
-  );
   const allCodes = narrowing.codes?.(variant);
   const codes = allCodes?.filter((code) =>
     allowsCode(narrowing, variant, selection, code),
+  );
+  // The action that takes codes (HandlerWrite's activate) stays while a
+  // code is left, its names all denied: it activates by code alone.
+  const actions = allActions?.filter(
+    (action) =>
+      all.some((value) => allowsPair(value, action)) ||
+      (action === narrowing.codeAction && (codes?.length ?? 0) > 0),
   );
   const unnamed = opensUnnamed(narrowing, variant, selection);
   const keepsUnnamed =
@@ -326,7 +305,7 @@ function leftOnBoth(
 
 /**
  * Whether `left` (of `narrowing`, on one variant) offers `value`: a value of
- * its dispatching argument, an ADT code, an action (HandlerLock's `unlock`),
+ * its dispatching argument, an ADT code, an action (HandlerWrite's `unlock`),
  * or a `TYPE.action` pair the pair rule leaves.
  */
 function offersOn(
@@ -427,6 +406,17 @@ function narrowed(
       : { ...given, values: (variant) => onVariant(given, variant, served) };
   const { onprem, cloud } = leftOnBoth(narrowing, selection);
   if (onprem.empty && cloud.empty) return undefined;
+  // A registration serving only some actions (HandlerWrite's read-only
+  // half) with none of them left is left out.
+  const servesAction = narrowing.servesActionOf;
+  if (
+    servesAction !== undefined &&
+    [onprem, cloud].every(
+      (left) => !servesAction(entry.toolDefinition, left.actions),
+    )
+  ) {
+    return undefined;
+  }
   // A value list that matched nothing narrows nothing: the original entry
   // stays, unmarked, so a registry accepts a wrapper of it as of any tool.
   if (
@@ -610,10 +600,7 @@ export function prepared(
   return {
     ...(within === undefined ? {} : { within }),
     rules,
-    denied: [
-      ...withUnlockAction(rules.denied),
-      ...partialUpdateDenials(rules.denied),
-    ],
+    denied: [...withUnlockAction(rules.denied)],
     // The full set's Update<Type> denials close UpdateSourcePart's rows.
     closed: closedRows(rules.denied),
   };
@@ -851,23 +838,37 @@ function namesPairOf(
   entry: DeniedEntry,
   narrowing: Narrowing,
   variants: readonly ProjectionVariant[],
+  servedActions: readonly string[] | undefined,
 ): boolean {
   const value = entry.value;
   const second = entry.second;
   if (value === undefined || second === undefined) return false;
   const seconds = entry.secondIsPrefix === true;
+  const actions = servedActions ?? narrowing.actions ?? [];
   return variants.some((variant) => {
     const types = narrowing.values(variant);
-    const names = [
-      ...types,
-      ...(narrowing.codes?.(variant) ?? []),
-      ...(narrowing.actions ?? []),
-    ];
+    const names = [...types, ...(narrowing.codes?.(variant) ?? []), ...actions];
+    // A type and an action name a pair only where the tool serves it
+    // (HandlerWrite's create takes no PROGRAM on cloud).
+    const served = (first: string, other: string) => {
+      const servesPair = narrowing.servesPair;
+      if (servesPair === undefined) return true;
+      if (types.includes(first) && actions.includes(other)) {
+        return servesPair(variant, first, other);
+      }
+      if (actions.includes(first) && types.includes(other)) {
+        return servesPair(variant, other, first);
+      }
+      return true;
+    };
     return names.some(
       (first) =>
         namesText(value, false, first) &&
         (names.some(
-          (other) => other !== first && namesText(second, seconds, other),
+          (other) =>
+            other !== first &&
+            namesText(second, seconds, other) &&
+            served(first, other),
         ) ||
           (narrowing.parts?.(variant, first) ?? []).some((part) =>
             namesText(second, seconds, part),
@@ -888,12 +889,13 @@ function matches(
   }
   const narrowing = NARROWINGS.get(entry.tool);
   if (narrowing === undefined || !tools.includes(entry.tool)) return false;
+  const servedActions = served?.actions.get(entry.tool);
   if (entry.second !== undefined)
-    return namesPairOf(entry, narrowing, variants);
-  const actions = narrowing.actions ?? [];
+    return namesPairOf(entry, narrowing, variants, servedActions);
+  const actions = servedActions ?? narrowing.actions ?? [];
   if (leftOf(actions, [entry]).length < actions.length) return true;
   const valuesOn = (variant: ProjectionVariant) => {
-    const launched = served?.get(entry.tool);
+    const launched = served?.values.get(entry.tool);
     return launched === undefined
       ? narrowing.values(variant)
       : onVariant(narrowing, variant, launched);
@@ -906,24 +908,41 @@ function matches(
   );
 }
 
-/**
- * The values a tool of `groups` serves where they depend on its launch
- * (`Narrowing.servedBy`: compact's HandlerSession, by transport), by name.
- */
-export type ServedValues = ReadonlyMap<string, readonly string[]>;
+/** What the tools of a launch serve where it depends on the launch, by name. */
+export interface ServedValues {
+  /**
+   * The values a tool serves where they depend on its launch
+   * (`Narrowing.servedBy`: compact's HandlerSession, by transport).
+   */
+  readonly values: ReadonlyMap<string, readonly string[]>;
+  /**
+   * The actions its registrations serve together, where one serves only
+   * some (`Narrowing.servesActionOf`: HandlerWrite's read-only half).
+   */
+  readonly actions: ReadonlyMap<string, readonly string[]>;
+}
 
 /** {@link ServedValues} of `groups`. */
 export function servedValuesOf(groups: readonly IHandlerGroup[]): ServedValues {
-  const served = new Map<string, readonly string[]>();
+  const values = new Map<string, readonly string[]>();
+  const actions = new Map<string, readonly string[]>();
   for (const group of groups) {
     for (const { toolDefinition } of group.getHandlers()) {
-      const values = NARROWINGS.get(toolDefinition.name)?.servedBy?.(
-        toolDefinition,
-      );
-      if (values !== undefined) served.set(toolDefinition.name, values);
+      const narrowing = NARROWINGS.get(toolDefinition.name);
+      const own = narrowing?.servedBy?.(toolDefinition);
+      if (own !== undefined) values.set(toolDefinition.name, own);
+      const servesActionOf = narrowing?.servesActionOf;
+      if (servesActionOf !== undefined && narrowing?.actions !== undefined) {
+        const before = actions.get(toolDefinition.name) ?? [];
+        const now = narrowing.actions.filter(
+          (action) =>
+            before.includes(action) || servesActionOf(toolDefinition, [action]),
+        );
+        actions.set(toolDefinition.name, now);
+      }
     }
   }
-  return served;
+  return { values, actions };
 }
 
 /** The names of the tools of `groups` listed on `environment`; on none stated, all. */

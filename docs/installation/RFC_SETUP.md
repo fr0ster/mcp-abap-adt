@@ -278,8 +278,8 @@ per ABAP session.
   - With #60, only stateful requests (`LOCK`, `UNLOCK`) carry `x-sap-adt-sessiontype: stateful` and `sap-contextid`. Everything else runs outside the context, as Eclipse ADT does. The `PUT`'s save then ends with its own ABAP session, and one connection can update and delete a package repeatedly.
   - Measured on BASIS 816 and on BASIS 756. Before, the older release answered every package `PUT` on the same connection with `423` "invalid lock handle".
 - **RFC: in this server** (`src/lib/packageSessions.ts`). An RFC connection has no stateless request: every call shares its one ABAP session. So over RFC:
-  - `CreatePackage`, `UpdatePackage` and compact `HandlerCreate` of a `PACKAGE` run on a new connection, closed when they answer.
-  - Compact `HandlerLock` of a `PACKAGE` opens a new connection, locks on it, and keeps it under the lock handle. `HandlerUpdate` with that handle runs on it, and `HandlerLock` `action: unlock` unlocks there and closes it, whatever the unlock answered.
+  - `CreatePackage`, `UpdatePackage` and compact `HandlerWrite` `create` of a `PACKAGE` run on a new connection, closed when they answer.
+  - Compact `HandlerWrite` `lock` of a `PACKAGE` opens a new connection, locks on it, and keeps it under the lock handle. `HandlerWrite` `update` with that handle runs on it, and `HandlerWrite` `action: unlock` unlocks there and closes it, whatever the unlock answered.
 - **`DeletePackage`:** `force_new_connection: true` still deletes from a new session, for a package saved elsewhere through the same connection.
 
 The package integration test (create, two updates through the tools on one connection, delete) passes on RFC and on HTTP.

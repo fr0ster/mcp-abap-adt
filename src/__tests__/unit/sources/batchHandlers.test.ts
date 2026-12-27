@@ -22,6 +22,7 @@ import {
   batchEntries,
   whenHolds,
 } from '../../../lib/batch/eligibility';
+import { HANDLER_WRITE } from '../../../lib/compact/write/definitions';
 import { BackgroundRunHandlersGroup } from '../../../lib/handlers/groups/BackgroundRunHandlersGroup';
 import { DataHandlersGroup } from '../../../lib/handlers/groups/DataHandlersGroup';
 import { DebugHandlersGroup } from '../../../lib/handlers/groups/DebugHandlersGroup';
@@ -154,6 +155,15 @@ function groupRegisters(tool: string, fn: string): boolean {
 /** Whether a handler file names `tool`: as a literal, through the per-type version template, or its group's registration. */
 function namesTool(source: string, tool: string, fn: string): boolean {
   if (source.includes(`name: '${tool}'`)) return true;
+  // HandlerWrite's halves define it through its one builder, which names it.
+  if (
+    tool === HANDLER_WRITE &&
+    source.includes(
+      'export const TOOL_DEFINITION = handlerWriteToolDefinition(',
+    )
+  ) {
+    return true;
+  }
   if (groupRegisters(tool, fn)) return true;
   for (const suffix of ['Versions', 'VersionSource', 'VersionDiff']) {
     if (

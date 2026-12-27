@@ -189,7 +189,7 @@ class StandInGroup extends BaseHandlerGroup {
         entry.toolDefinition,
         async (context, args) => {
           const answer: { lock_handle?: string; state_handle?: string } = {};
-          if (name === 'HandlerLock') {
+          if (name === 'HandlerWrite' && args.action === 'lock') {
             answer.lock_handle = randomBytes(20).toString('hex').toUpperCase();
             context.heldLocks?.hold(answer.lock_handle);
           }
@@ -490,7 +490,9 @@ async function faultsOf(
   );
   /** Takes the lock of the use case's own lock call, whose place in its list is no order. */
   const lock = async (): Promise<void> => {
-    const call = calls.find(({ tool }) => tool === 'HandlerLock');
+    const call = calls.find(
+      ({ tool, args }) => tool === 'HandlerWrite' && args.action === 'lock',
+    );
     assert.ok(call, `${useCase.name} writes under a lock and takes none`);
     const { payload } = await on.client.call(
       call.tool,

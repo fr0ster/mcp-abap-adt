@@ -20,6 +20,7 @@ import * as path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { isWriteRead, WRITE_ACTIONS, writeTypesOf } from '../../../lib/compact';
 import type { ToolSetKind } from '../../../lib/toolSet';
 import {
   type VariantSurface,
@@ -108,11 +109,13 @@ describe('the tool set of each declared variant (WRITE_VARIANT_SURFACE=1 rewrite
         'PROGRAM',
       ),
     );
-    assert.ok(
-      !current.cloud.compact.members['HandlerCreate.object_type'].includes(
-        'PROGRAM',
-      ),
-    );
+    // HandlerWrite's object_type lists the types of all its actions (the
+    // deletion check reads a program on cloud too); its writes take a type
+    // by action, so the table of each write action is what refuses PROGRAM.
+    assert.ok(current.cloud.compact.tools.includes('HandlerWrite'));
+    for (const action of WRITE_ACTIONS.filter((each) => !isWriteRead(each))) {
+      assert.ok(!writeTypesOf(action, 'cloud').includes('PROGRAM'), action);
+    }
   });
 
   it('the surface is not vacuous: every kind lists tools on onprem and cloud', () => {

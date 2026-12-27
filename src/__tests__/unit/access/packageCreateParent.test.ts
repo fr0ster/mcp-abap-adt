@@ -59,7 +59,7 @@ const tree = () =>
     ],
   });
 
-type Tool = 'CreatePackage' | 'HandlerCreate';
+type Tool = 'CreatePackage' | 'HandlerWrite';
 
 function answerOf(result: object): { error?: unknown; message?: unknown } {
   const content =
@@ -181,8 +181,9 @@ const argsOf = (tool: Tool, name: string, parent: string) =>
         transport_request: 'A4HK900123',
       }
     : {
+        action: 'create',
         object_type: 'PACKAGE',
-        package_name: name,
+        object_name: name,
         super_package: parent,
         description: 'D',
         transport_request: 'A4HK900123',
@@ -215,7 +216,7 @@ const writes = (connection: RecordingConnection) =>
     (request) => request.method.toUpperCase() !== 'GET',
   );
 
-for (const tool of ['CreatePackage', 'HandlerCreate'] as const) {
+for (const tool of ['CreatePackage', 'HandlerWrite'] as const) {
   for (const [strategy, checks, name, parent] of [
     // A prefix entry admits both names; the parent does not exist.
     ['prefix', prefix, 'ZTEAM_NEW', 'zteam_nope'],

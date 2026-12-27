@@ -63,10 +63,10 @@ describe('the worked examples', () => {
       [
         'Update the CLASS "SOME_CLASS".',
         '1. Read it: call HandlerGet with object_type: "CLASS", class_name: "SOME_CLASS", background: false.',
-        '2. Lock it: call HandlerLock with object_type: "CLASS", object_name: "SOME_CLASS"; keep the lock_handle and the state_handle it answers.',
-        '3. Write it: call HandlerUpdate with object_type: "CLASS", class_name: "SOME_CLASS", lock_handle: the lock_handle from step 2, source_code: the whole new source, state_handle: the state_handle from step 2.',
-        '4. Unlock it: call HandlerLock with action: "unlock", object_type: "CLASS", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 2, state_handle: the state_handle from step 2 — after step 3, whatever it answered.',
-        'CLASS takes CLASS(class_name*, source_code*, transport_request); * marks a required argument.',
+        '2. Lock it: call HandlerWrite with action: "lock", object_type: "CLASS", object_name: "SOME_CLASS"; keep the lock_handle and the state_handle it answers.',
+        '3. Write it: call HandlerWrite with action: "update", object_type: "CLASS", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 2, source_code: the whole new source, state_handle: the state_handle from step 2.',
+        '4. Unlock it: call HandlerWrite with action: "unlock", object_type: "CLASS", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 2, state_handle: the state_handle from step 2 — after step 3, whatever it answered.',
+        'CLASS takes CLASS(object_name*, source_code*, transport_request); * marks a required argument.',
         'The change: "add a method"',
       ].join('\n'),
     );
@@ -81,13 +81,13 @@ describe('the worked examples', () => {
       [
         'Update the ADOBE_FORM "ZFORM".',
         '1. Read it: call HandlerGet with object_type: "ADOBE_FORM", adobe_form_name: "ZFORM", part: "layout", background: false.',
-        '2. Lock it: call HandlerLock with object_type: "ADOBE_FORM", object_name: "ZFORM"; keep the lock_handle it answers.',
+        '2. Lock it: call HandlerWrite with action: "lock", object_type: "ADOBE_FORM", object_name: "ZFORM"; keep the lock_handle it answers.',
         '3. Read its metadata: call HandlerGet with object_type: "ADOBE_FORM", adobe_form_name: "ZFORM", part: "metadata", background: false.',
-        '4. Write the metadata back as read: call HandlerUpdate with object_type: "ADOBE_FORM", adobe_form_name: "ZFORM", lock_handle: the lock_handle from step 2, source_code: the metadata from step 3, part: "metadata".',
-        '5. Write it: call HandlerUpdate with object_type: "ADOBE_FORM", adobe_form_name: "ZFORM", lock_handle: the lock_handle from step 2, layout: the whole new layout (the XDP), part: "layout".',
-        '6. Unlock it: call HandlerLock with action: "unlock", object_type: "ADOBE_FORM", object_name: "ZFORM", lock_handle: the lock_handle from step 2 — after step 5, whatever it answered.',
-        '7. Activate it: call HandlerActivate with object_type: "ADOBE_FORM", object_name: "ZFORM".',
-        'ADOBE_FORM takes ADOBE_FORM(adobe_form_name*, part*, source_code, layout, data_provider, transport_request); * marks a required argument.',
+        '4. Write the metadata back as read: call HandlerWrite with action: "update", object_type: "ADOBE_FORM", object_name: "ZFORM", lock_handle: the lock_handle from step 2, source_code: the metadata from step 3, part: "metadata".',
+        '5. Write it: call HandlerWrite with action: "update", object_type: "ADOBE_FORM", object_name: "ZFORM", lock_handle: the lock_handle from step 2, layout: the whole new layout (the XDP), part: "layout".',
+        '6. Unlock it: call HandlerWrite with action: "unlock", object_type: "ADOBE_FORM", object_name: "ZFORM", lock_handle: the lock_handle from step 2 — after step 5, whatever it answered.',
+        '7. Activate it: call HandlerWrite with action: "activate", object_type: "ADOBE_FORM", object_name: "ZFORM".',
+        'ADOBE_FORM takes ADOBE_FORM(object_name*, part*, source_code, layout, data_provider, transport_request); * marks a required argument.',
       ].join('\n'),
     );
   });
@@ -115,26 +115,26 @@ describe('the worked examples', () => {
       [
         'Update the CLASS "SOME_CLASS".',
         '1. Read it: call HandlerGet with object_type: "CLASS", class_name: "SOME_CLASS", background: false.',
-        '2. Lock it: call HandlerLock with object_type: "CLASS", object_name: "SOME_CLASS"; keep the lock_handle it answers.',
-        '3. Write it: call HandlerUpdate with object_type: "CLASS", class_name: "SOME_CLASS", lock_handle: the lock_handle from step 2, source_code: the whole new source.',
-        '4. Unlock it: call HandlerLock with action: "unlock", object_type: "CLASS", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 2 — after step 3, whatever it answered.',
-        'CLASS takes CLASS(class_name*, source_code*, transport_request); * marks a required argument.',
+        '2. Lock it: call HandlerWrite with action: "lock", object_type: "CLASS", object_name: "SOME_CLASS"; keep the lock_handle it answers.',
+        '3. Write it: call HandlerWrite with action: "update", object_type: "CLASS", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 2, source_code: the whole new source.',
+        '4. Unlock it: call HandlerWrite with action: "unlock", object_type: "CLASS", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 2 — after step 3, whatever it answered.',
+        'CLASS takes CLASS(object_name*, source_code*, transport_request); * marks a required argument.',
       ].join('\n'),
     );
   });
 });
 
 describe('the read and the lock per type', () => {
-  it('compact /update local_types locks CLASS by object_name', () => {
+  it('compact /update class locks CLASS by object_name, through HandlerWrite', () => {
     const { steps } = promptOf(updatePrompt, compactOnprem).instruction({
-      object_type: 'local_types',
+      object_type: 'class',
       name: 'SOME_CLASS',
     });
     const lock = steps[1];
     assert.ok(lock);
-    assert.equal(lock.tool, 'HandlerLock');
-    assert.equal(lock.lead, 'Lock the class');
+    assert.equal(lock.tool, 'HandlerWrite');
     assert.deepEqual(lock.arguments, [
+      ['action', { from: 'user', value: 'lock' }],
       ['object_type', { from: 'user', value: 'CLASS' }],
       ['object_name', { from: 'user', value: 'SOME_CLASS' }],
     ]);
@@ -219,8 +219,9 @@ describe('served counts (spec §6)', () => {
   for (const [family, set, kind, count] of [
     ['core', fullToolSet, 'onprem', 26],
     ['core', fullToolSet, 'cloud', 22],
-    ['compact', compactToolSet, 'onprem', 26],
-    ['compact', compactToolSet, 'cloud', 22],
+    // The class's local includes left the types (a CLASS write's include).
+    ['compact', compactToolSet, 'onprem', 21],
+    ['compact', compactToolSet, 'cloud', 17],
   ] as const) {
     it(`${family} ${kind}: ${count}`, async () => {
       assert.equal(
@@ -237,7 +238,10 @@ describe('served counts (spec §6)', () => {
 });
 
 describe('the deny list through the lock (test 4)', () => {
-  const denied = sourceOf(compactToolSet, 'onprem', ['HandlerLock.CLASS']);
+  const denied = sourceOf(compactToolSet, 'onprem', [
+    'HandlerWrite.lock.CLASS',
+    'HandlerWrite.unlock.CLASS',
+  ]);
 
   it('compact update serves no class, class include, unit test or behavior implementation', async () => {
     const values = await completionOf(

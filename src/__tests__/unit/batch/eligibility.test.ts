@@ -72,12 +72,12 @@ describe('eligible', () => {
     }
   });
 
-  it('HandlerUpdate needs lock_handle; every type then sends its one write', () => {
-    const write = { class_name: 'CLAS_A', source_code: 'x' };
+  it("HandlerWrite's update needs lock_handle; every type then sends its one write", () => {
+    const write = { object_name: 'CLAS_A', source_code: 'x' };
     assert.deepStrictEqual(
       eligible(
-        'HandlerUpdate',
-        { object_type: 'CLASS', ...write, lock_handle: LOCK },
+        'HandlerWrite',
+        { action: 'update', object_type: 'CLASS', ...write, lock_handle: LOCK },
         'http',
         'compact',
       ),
@@ -85,8 +85,8 @@ describe('eligible', () => {
     );
     assert.deepStrictEqual(
       eligible(
-        'HandlerUpdate',
-        { object_type: 'CLASS', ...write },
+        'HandlerWrite',
+        { action: 'update', object_type: 'CLASS', ...write },
         'http',
         'compact',
       ),
@@ -120,8 +120,14 @@ describe('eligible', () => {
       for (const connection of ['http', 'rfc'] as const) {
         assert.deepStrictEqual(
           eligible(
-            'HandlerUpdate',
-            { object_type, source_code: '<doc/>', lock_handle: LOCK },
+            'HandlerWrite',
+            {
+              action: 'update',
+              object_type,
+              object_name: 'OBJ_A',
+              source_code: '<doc/>',
+              lock_handle: LOCK,
+            },
             connection,
             'compact',
           ),
@@ -131,43 +137,51 @@ describe('eligible', () => {
     }
     // A package's lock over RFC is held in an ABAP session of its own.
     const pkg = {
+      action: 'update',
       object_type: 'PACKAGE',
+      object_name: 'PKG_A',
       source_code: '<doc/>',
       lock_handle: LOCK,
     };
-    assert.deepStrictEqual(eligible('HandlerUpdate', pkg, 'http', 'compact'), {
+    assert.deepStrictEqual(eligible('HandlerWrite', pkg, 'http', 'compact'), {
       ok: true,
     });
-    assert.deepStrictEqual(eligible('HandlerUpdate', pkg, 'rfc', 'compact'), {
+    assert.deepStrictEqual(eligible('HandlerWrite', pkg, 'rfc', 'compact'), {
       ok: false,
       reason: 'connection',
     });
     // Presence, as the rule reads it (`!== undefined`), not truthiness.
     const present = [{ argument: 'lock_handle', present: true }];
     for (const lock_handle of ['', 0, false]) {
-      assert.equal(whenHolds('HandlerUpdate', present, { lock_handle }), true);
+      assert.equal(whenHolds('HandlerWrite', present, { lock_handle }), true);
     }
-    assert.equal(whenHolds('HandlerUpdate', present, {}), false);
+    assert.equal(whenHolds('HandlerWrite', present, {}), false);
   });
 
-  it('HandlerCreate is eligible per type, with no flag', () => {
-    const domain = { object_type: 'DOMAIN', domain_name: 'DOM_A' };
+  it("HandlerWrite's create is eligible per type, with no flag", () => {
+    const domain = {
+      action: 'create',
+      object_type: 'DOMAIN',
+      object_name: 'DOM_A',
+    };
     assert.deepStrictEqual(
-      eligible('HandlerCreate', domain, 'http', 'compact'),
+      eligible('HandlerWrite', domain, 'http', 'compact'),
       {
         ok: true,
       },
     );
-    assert.deepStrictEqual(
-      eligible('HandlerCreate', domain, 'rfc', 'compact'),
-      {
-        ok: true,
-      },
-    );
+    assert.deepStrictEqual(eligible('HandlerWrite', domain, 'rfc', 'compact'), {
+      ok: true,
+    });
     // A type whose create is a chain is refused by the tool and not listed.
-    for (const object_type of ['UNIT_TEST', 'CDS_UNIT_TEST']) {
+    for (const object_type of ['CDS_UNIT_TEST']) {
       assert.deepStrictEqual(
-        eligible('HandlerCreate', { object_type }, 'http', 'compact'),
+        eligible(
+          'HandlerWrite',
+          { action: 'create', object_type },
+          'http',
+          'compact',
+        ),
         {
           ok: false,
           reason: 'arguments',
@@ -177,19 +191,19 @@ describe('eligible', () => {
     // A request is HandlerTransport's, not a type created here.
     assert.deepStrictEqual(
       eligible(
-        'HandlerCreate',
-        { object_type: 'TRANSPORT' },
+        'HandlerWrite',
+        { action: 'create', object_type: 'TRANSPORT' },
         'http',
         'compact',
       ),
       { ok: false, reason: 'arguments' },
     );
     // A package over RFC is created in an ABAP session of its own.
-    const pkg = { object_type: 'PACKAGE' };
-    assert.deepStrictEqual(eligible('HandlerCreate', pkg, 'http', 'compact'), {
+    const pkg = { action: 'create', object_type: 'PACKAGE', object_name: 'P' };
+    assert.deepStrictEqual(eligible('HandlerWrite', pkg, 'http', 'compact'), {
       ok: true,
     });
-    assert.deepStrictEqual(eligible('HandlerCreate', pkg, 'rfc', 'compact'), {
+    assert.deepStrictEqual(eligible('HandlerWrite', pkg, 'rfc', 'compact'), {
       ok: false,
       reason: 'connection',
     });
@@ -293,22 +307,23 @@ describe('eligible', () => {
     }
   });
 
-  it('HandlerLock PACKAGE over rfc is not eligible', () => {
+  it("HandlerWrite's lock of a PACKAGE over rfc is not eligible", () => {
     const pkg = {
+      action: 'lock',
       object_type: 'PACKAGE',
       object_name: 'PKG_A',
       super_package: 'PKG_SUPER',
     };
-    assert.deepStrictEqual(eligible('HandlerLock', pkg, 'http', 'compact'), {
+    assert.deepStrictEqual(eligible('HandlerWrite', pkg, 'http', 'compact'), {
       ok: true,
     });
-    assert.deepStrictEqual(eligible('HandlerLock', pkg, 'rfc', 'compact'), {
+    assert.deepStrictEqual(eligible('HandlerWrite', pkg, 'rfc', 'compact'), {
       ok: false,
       reason: 'connection',
     });
     assert.deepStrictEqual(
       eligible(
-        'HandlerLock',
+        'HandlerWrite',
         {
           action: 'unlock',
           object_type: 'PACKAGE',
@@ -322,8 +337,8 @@ describe('eligible', () => {
     );
     assert.deepStrictEqual(
       eligible(
-        'HandlerLock',
-        { object_type: 'CLASS', object_name: 'CLAS_A' },
+        'HandlerWrite',
+        { action: 'lock', object_type: 'CLASS', object_name: 'CLAS_A' },
         'rfc',
         'compact',
       ),
@@ -335,8 +350,8 @@ describe('eligible', () => {
     for (const object_type of ['domain', 'DOMAIN', 'Domain']) {
       assert.deepStrictEqual(
         eligible(
-          'HandlerLock',
-          { object_type, object_name: 'DOM_A' },
+          'HandlerWrite',
+          { action: 'lock', object_type, object_name: 'DOM_A' },
           'http',
           'compact',
         ),
@@ -344,8 +359,13 @@ describe('eligible', () => {
       );
       assert.deepStrictEqual(
         eligible(
-          'HandlerUpdate',
-          { object_type, source_code: '<doc/>', lock_handle: LOCK },
+          'HandlerWrite',
+          {
+            action: 'update',
+            object_type,
+            source_code: '<doc/>',
+            lock_handle: LOCK,
+          },
           'http',
           'compact',
         ),
@@ -412,8 +432,8 @@ describe('eligible', () => {
             variant,
             member,
             eligible: eligible(
-              'HandlerActivate',
-              { object_type: member, object_name },
+              'HandlerWrite',
+              { action: 'activate', object_type: member, object_name },
               'http',
               'compact',
             ),
@@ -428,8 +448,8 @@ describe('eligible', () => {
     const no = { ok: false, reason: 'arguments' };
     assert.deepStrictEqual(
       eligible(
-        'HandlerActivate',
-        { object_type: 'CLASS', object_name: 'C' },
+        'HandlerWrite',
+        { action: 'activate', object_type: 'CLASS', object_name: 'C' },
         'http',
         'compact',
       ),
@@ -438,15 +458,30 @@ describe('eligible', () => {
     // An activation run is its one POST, answered { run_id }; objects[],
     // object_adt_type and the unmapped single types start one.
     for (const args of [
-      { objects: [{ name: 'C', type: 'CLAS/OC' }] },
-      { object_type: 'CLASS', object_name: 'C', object_adt_type: 'CLAS/OC' },
-      { object_type: 'PACKAGE', object_name: 'P' },
+      {
+        action: 'activate',
+        objects: [{ object_name: 'C', object_adt_type: 'CLAS/OC' }],
+      },
+      {
+        action: 'activate',
+        object_type: 'CLASS',
+        object_name: 'C',
+        object_adt_type: 'CLAS/OC',
+      },
+      { action: 'activate', object_type: 'PACKAGE', object_name: 'P' },
     ]) {
       assert.deepStrictEqual(
-        eligible('HandlerActivate', args, 'http', 'compact'),
+        eligible('HandlerWrite', args, 'http', 'compact'),
         {
           ok: true,
         },
+      );
+    }
+    // The activation run's reads, by run_id.
+    for (const action of ['activation_status', 'activation_results']) {
+      assert.deepStrictEqual(
+        eligible('HandlerWrite', { action, run_id: 'R' }, 'http', 'compact'),
+        { ok: true },
       );
     }
     assert.deepStrictEqual(
@@ -481,8 +516,13 @@ describe('eligible', () => {
     // A package create over RFC opens an ABAP session of its own.
     assert.deepStrictEqual(
       eligible(
-        'HandlerCreate',
-        { object_type: 'PACKAGE', package_name: 'P', super_package: 'S' },
+        'HandlerWrite',
+        {
+          action: 'create',
+          object_type: 'PACKAGE',
+          object_name: 'P',
+          super_package: 'S',
+        },
         'rfc',
         'compact',
       ),
@@ -503,11 +543,16 @@ describe('eligible', () => {
     const no = { ok: false, reason: 'arguments' };
     const listed = (type: string) =>
       eligible(
-        'HandlerActivate',
+        'HandlerWrite',
         {
+          action: 'activate',
           objects: [
-            { name: 'DDL_A', type: 'DDLS/DF' },
-            { name: 'FM_A', type, parentName: 'FUGR_A' },
+            { object_name: 'DDL_A', object_adt_type: 'DDLS/DF' },
+            {
+              object_name: 'FM_A',
+              object_adt_type: type,
+              parent_name: 'FUGR_A',
+            },
           ],
         },
         'http',
@@ -520,8 +565,13 @@ describe('eligible', () => {
         'objects function_module': listed('function_module'),
         'objects without a module': listed('BDEF/BDO'),
         'object_adt_type FUGR/FF': eligible(
-          'HandlerActivate',
-          { object_name: 'FM_A', object_adt_type: 'FUGR/FF', parentName: 'G' },
+          'HandlerWrite',
+          {
+            action: 'activate',
+            object_name: 'FM_A',
+            object_adt_type: 'FUGR/FF',
+            parent_name: 'G',
+          },
           'http',
           'compact',
         ),
@@ -548,8 +598,12 @@ describe('eligible', () => {
           'compact',
         ),
         'HandlerDeletionCheck FUNCTION_MODULE': eligible(
-          'HandlerDeletionCheck',
-          { object_name: 'G|M', object_type: 'FUNCTION_MODULE' },
+          'HandlerWrite',
+          {
+            action: 'delete_check',
+            object_name: 'G|M',
+            object_type: 'FUNCTION_MODULE',
+          },
           'http',
           'compact',
         ),
@@ -684,25 +738,36 @@ describe('eligible', () => {
     assert.deepStrictEqual(
       {
         single: eligible(
-          'HandlerActivate',
-          { objects: [], object_type: 'FUNCTION_MODULE', object_name: 'G|M' },
+          'HandlerWrite',
+          {
+            action: 'activate',
+            objects: [],
+            object_type: 'FUNCTION_MODULE',
+            object_name: 'G|M',
+          },
           'http',
           'compact',
         ),
         code: eligible(
-          'HandlerActivate',
+          'HandlerWrite',
           {
+            action: 'activate',
             objects: [],
             object_name: 'M',
             object_adt_type: 'FUGR/FF',
-            parentName: 'G',
+            parent_name: 'G',
           },
           'http',
           'compact',
         ),
         class: eligible(
-          'HandlerActivate',
-          { objects: [], object_type: 'CLASS', object_name: 'ZCL_A' },
+          'HandlerWrite',
+          {
+            action: 'activate',
+            objects: [],
+            object_type: 'CLASS',
+            object_name: 'ZCL_A',
+          },
           'http',
           'compact',
         ),

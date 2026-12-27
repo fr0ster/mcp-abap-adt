@@ -174,8 +174,8 @@ it('lock batch, write batch, unlock batch: the handles held for the instance, ev
   const locked = await batch(
     await session(),
     OBJECTS.map((name) => [
-      'HandlerLock',
-      { object_type: 'CLASS', object_name: name },
+      'HandlerWrite',
+      { action: 'lock', object_type: 'CLASS', object_name: name },
     ]),
   );
   const handles = OBJECTS.map((name) => `HANDLE_${name}`);
@@ -187,10 +187,11 @@ it('lock batch, write batch, unlock batch: the handles held for the instance, ev
   await batch(
     locked.stateHandle,
     OBJECTS.map((name, i) => [
-      'HandlerUpdate',
+      'HandlerWrite',
       {
+        action: 'update',
         object_type: 'CLASS',
-        class_name: name,
+        object_name: name,
         source_code: `CLASS ${name} DEFINITION. ENDCLASS.`,
         lock_handle: handles[i],
       },
@@ -199,7 +200,7 @@ it('lock batch, write batch, unlock batch: the handles held for the instance, ev
   await batch(
     locked.stateHandle,
     OBJECTS.map((name, i) => [
-      'HandlerLock',
+      'HandlerWrite',
       {
         action: 'unlock',
         object_type: 'CLASS',
@@ -222,12 +223,16 @@ it('lock batch, write batch, unlock batch: the handles held for the instance, ev
 
 it('without the state_handle a write batch on another instance is refused before anything is recorded', async () => {
   const locked = await batch(await session(), [
-    ['HandlerLock', { object_type: 'CLASS', object_name: 'ZCL_B1' }],
+    [
+      'HandlerWrite',
+      { action: 'lock', object_type: 'CLASS', object_name: 'ZCL_B1' },
+    ],
   ]);
   assert.ok(JSON.stringify(locked.answers[0]).includes('HANDLE_ZCL_B1'));
-  const updated = await s.call('HandlerUpdate', {
+  const updated = await s.call('HandlerWrite', {
+    action: 'update',
     object_type: 'CLASS',
-    class_name: 'ZCL_B1',
+    object_name: 'ZCL_B1',
     source_code: 'CLASS ZCL_B1 DEFINITION. ENDCLASS.',
     lock_handle: 'HANDLE_ZCL_B1',
   });

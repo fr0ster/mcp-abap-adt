@@ -54,7 +54,11 @@ import {
 
 /** The handle a lock answers on the stands. */
 const HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
-const CLASS_LOCK = { object_type: 'CLASS', object_name: 'ZCL_A' };
+const CLASS_LOCK = {
+  action: 'lock',
+  object_type: 'CLASS',
+  object_name: 'ZCL_A',
+};
 
 /** What a case holds at SAP, and what it saw. */
 interface Wire {
@@ -328,17 +332,17 @@ const POINTS: ReadonlyArray<
     'a HandlerLock LOCK',
     async (_s, w, child) => {
       w.holdLock = true;
-      child.call(1, 'HandlerLock', CLASS_LOCK);
+      child.call(1, 'HandlerWrite', CLASS_LOCK);
       await until(() => w.locksSeen === 1);
     },
   ],
   [
     'an explicit UNLOCK',
     async (_s, w, child) => {
-      child.call(1, 'HandlerLock', CLASS_LOCK);
+      child.call(1, 'HandlerWrite', CLASS_LOCK);
       await answered(child, 1);
       w.holdUnlock = true;
-      child.call(2, 'HandlerLock', {
+      child.call(2, 'HandlerWrite', {
         ...CLASS_LOCK,
         action: 'unlock',
         lock_handle: HANDLE,
@@ -349,7 +353,7 @@ const POINTS: ReadonlyArray<
   [
     "the cleanup's UNLOCK",
     async (_s, w, child) => {
-      child.call(1, 'HandlerLock', CLASS_LOCK);
+      child.call(1, 'HandlerWrite', CLASS_LOCK);
       await answered(child, 1);
       w.holdUnlock = true;
       child.done('done');
@@ -361,7 +365,8 @@ const POINTS: ReadonlyArray<
     async (_s, w, child) => {
       w.rfc = true;
       w.holdLock = true;
-      child.call(1, 'HandlerLock', {
+      child.call(1, 'HandlerWrite', {
+        action: 'lock',
         object_type: 'PACKAGE',
         object_name: 'ZPKG',
       });
@@ -377,7 +382,8 @@ const POINTS: ReadonlyArray<
     'an RFC PACKAGE lock held on its own session',
     async (_s, w, child) => {
       w.rfc = true;
-      child.call(1, 'HandlerLock', {
+      child.call(1, 'HandlerWrite', {
+        action: 'lock',
         object_type: 'PACKAGE',
         object_name: 'ZPKG',
       });
@@ -397,7 +403,7 @@ const POINTS: ReadonlyArray<
   [
     'the script returned, a lock left',
     async (_s, _w, child) => {
-      child.call(1, 'HandlerLock', CLASS_LOCK);
+      child.call(1, 'HandlerWrite', CLASS_LOCK);
       await answered(child, 1);
       child.done('done');
     },

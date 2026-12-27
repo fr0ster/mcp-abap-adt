@@ -175,8 +175,7 @@ describe('no handle', () => {
   });
 
   it('a lock is refused long_session_required: nothing sent, no instance kept', async () => {
-    assertRequired(await s.call('HandlerLock', LOCK));
-    assertRequired(await s.call('HandlerLock', { ...LOCK, action: 'lock' }));
+    assertRequired(await s.call('HandlerWrite', { action: 'lock', ...LOCK }));
     assert.deepStrictEqual(sent(), []);
     await turns(10);
     assert.equal(pool().size(), 0);
@@ -194,9 +193,9 @@ describe('no handle', () => {
   });
 
   it("a compact tool's unlock is not refused for the session: it meets its own check (the lock is not held)", async () => {
-    const unlocked = await s.call('HandlerLock', {
-      ...LOCK,
+    const unlocked = await s.call('HandlerWrite', {
       action: 'unlock',
+      ...LOCK,
       lock_handle: 'L1',
     });
     assert.equal(unlocked.isError, true);
@@ -226,7 +225,13 @@ describe('an empty state_handle is no handle', () => {
     const probed = await s.call('ProbeAdt', { id: 'e1', state_handle: '' });
     assert.equal(probed.isError, false, probed.text);
     assert.equal(probed.text, 'e1');
-    assertRequired(await s.call('HandlerLock', { ...LOCK, state_handle: '' }));
+    assertRequired(
+      await s.call('HandlerWrite', {
+        action: 'lock',
+        ...LOCK,
+        state_handle: '',
+      }),
+    );
     await turns(10);
     assert.equal(pool().size(), 0);
   });
@@ -252,7 +257,10 @@ for (const form of ['argument', 'header'] as const) {
         await callWith(form, 'ProbeAdt', 'F'.repeat(32), { id: 'x' }),
       );
       assertUnavailable(
-        await callWith(form, 'HandlerLock', 'F'.repeat(32), LOCK),
+        await callWith(form, 'HandlerWrite', 'F'.repeat(32), {
+          action: 'lock',
+          ...LOCK,
+        }),
       );
       assertUnavailable(
         await callWith(form, 'SessionOpen', 'F'.repeat(32), {}),
@@ -266,13 +274,21 @@ for (const form of ['argument', 'header'] as const) {
       assert.equal(closed.isError, false);
       await turns(10);
       assertUnavailable(await callWith(form, 'ProbeAdt', handle, { id: 'y' }));
-      assertUnavailable(await callWith(form, 'HandlerLock', handle, LOCK));
+      assertUnavailable(
+        await callWith(form, 'HandlerWrite', handle, {
+          action: 'lock',
+          ...LOCK,
+        }),
+      );
       assert.deepStrictEqual(sent(), []);
     });
 
     it('an instance whose long session ended while it still holds a lock (kept for a retry): unavailable, never run without a handle', async () => {
       const handle = await open();
-      const locked = await callWith(form, 'HandlerLock', handle, LOCK);
+      const locked = await callWith(form, 'HandlerWrite', handle, {
+        action: 'lock',
+        ...LOCK,
+      });
       assert.equal(locked.isError, false, locked.text);
       const instance = pool().index.get(handle)?.instance as {
         longSession: { dispose(): Promise<void> };
@@ -286,7 +302,7 @@ for (const form of ['argument', 'header'] as const) {
       const before = sent().length;
       assertUnavailable(await callWith(form, 'ProbeAdt', handle, { id: 'z' }));
       assertUnavailable(
-        await callWith(form, 'HandlerLock', handle, {
+        await callWith(form, 'HandlerWrite', handle, {
           ...LOCK,
           action: 'unlock',
           lock_handle: 'L',
@@ -298,14 +314,17 @@ for (const form of ['argument', 'header'] as const) {
 
     it('a handle of an open long session: a lock and the calls under it run inside it, on one SAP session', async () => {
       const handle = await open();
-      const locked = await callWith(form, 'HandlerLock', handle, LOCK);
+      const locked = await callWith(form, 'HandlerWrite', handle, {
+        action: 'lock',
+        ...LOCK,
+      });
       assert.equal(locked.isError, false, locked.text);
       const { lock_handle } = JSON.parse(locked.text) as {
         lock_handle: string;
       };
       const probed = await callWith(form, 'ProbeAdt', handle, { id: 'in' });
       assert.equal(probed.isError, false);
-      const unlocked = await callWith(form, 'HandlerLock', handle, {
+      const unlocked = await callWith(form, 'HandlerWrite', handle, {
         ...LOCK,
         action: 'unlock',
         lock_handle,

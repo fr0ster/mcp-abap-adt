@@ -108,6 +108,11 @@ import {
   SESSION_ACTIONS_ON,
   sessionReadOnly,
 } from './compact/session/handleHandlerSession';
+import {
+  HANDLER_WRITE,
+  isWriteAction,
+  isWriteRead,
+} from './compact/write/definitions';
 import type { RemovedParameter } from './config/authParameters';
 import {
   BINARIES,
@@ -780,7 +785,7 @@ const COMPACT_DEBUG_LINE =
 
 /** What compact's `rw` set serves on `transport`, a line a group. */
 const compactLines = (transport: ServedTransport): readonly string[] => [
-  'the compact tools, one per operation with the object in object_type: HandlerRead, HandlerCreate, HandlerUpdate, HandlerDelete, HandlerActivate, HandlerLock, ...',
+  'the compact tools, by domain with the object in object_type: HandlerRead, HandlerWrite (create, update, delete, lock, activate, ...), ...',
   COMPACT_DEBUG_LINE,
   COMPACT_DEBUG_BATCH_LINE,
   ...leftoverLine(
@@ -798,7 +803,7 @@ const compactLines = (transport: ServedTransport): readonly string[] => [
 const compactReadOnlyLines = (
   transport: ServedTransport,
 ): readonly string[] => [
-  'the compact reads, one per operation with the object in object_type: HandlerRead, HandlerValidate, HandlerDeletionCheck, ..., HandlerSearch, the searches and repository reads by action, and HandlerTest, the checks, ATC and unit tests by action; no create, update, delete, activate, lock or unlock',
+  'the compact reads, with the object in object_type: HandlerRead, HandlerWrite (its reads: validate, delete_check, ...), ..., HandlerSearch, the searches and repository reads by action, and HandlerTest, the checks, ATC and unit tests by action; no create, update, delete, activate, lock or unlock',
   "the runs: HandlerTest (action 'unit_run'), HandlerProfile schedule and run",
   COMPACT_DEBUG_LINE,
   COMPACT_DEBUG_BATCH_LINE,
@@ -904,9 +909,11 @@ export function compactReadOnlyToolSetOf(half: CompactReadOnlyHalf): ToolSet {
           temporaryObjectGroups: (context: HandlerContext) =>
             temporaryObjectGroupsOf(
               [
+                // Both halves: HandlerWrite's writes joined to its reads,
+                // so a script's map keeps the reads the set serves.
                 new CompactHandlersGroup(
                   context,
-                  [modify],
+                  [half.readOnly, modify],
                   'CompactTemporaryObjectHandlers',
                 ),
               ],
@@ -959,8 +966,9 @@ export function readOnlyToolNames(): ReadonlySet<string> {
     data: () => [],
   };
   return new Set([
-    // A tool both halves serve (HandlerTest, its unit-test run beside its
-    // reads) is no read as a whole: its run's arguments are checked.
+    // A tool both halves serve (HandlerTest's unit-test run beside its
+    // reads, HandlerWrite's writes beside its reads) is no read as a whole:
+    // its package and request arguments are checked.
     ...COMPACT_READ_ONLY_TOOL_NAMES.filter(
       (name) => !COMPACT_MODIFY_TOOL_NAMES.includes(name),
     ),
@@ -975,8 +983,9 @@ export function readOnlyToolNames(): ReadonlySet<string> {
         ...namesIn(compactReadGroups(compactReads, context, transport, served)),
       ].filter(
         (name) =>
-          name !== HANDLER_SESSION ||
-          sessionReadOnly(SESSION_ACTIONS_ON[transport]),
+          name !== HANDLER_WRITE &&
+          (name !== HANDLER_SESSION ||
+            sessionReadOnly(SESSION_ACTIONS_ON[transport])),
       ),
     ]),
   ]);
@@ -1263,13 +1272,13 @@ export function servableTools(
 
 /** One line of the config file's action catalogue: an entry an action list takes, and what it is. */
 export interface CatalogueEntry {
-  /** The entry as a list states it: `GetClass`, `HandlerDelete.CLASS`. */
+  /** The entry as a list states it: `GetClass`, `HandlerWrite.delete.CLASS`. */
   readonly text: string;
   /** Whether its tool changes the ABAP system: a value takes its tool's mark. */
   readonly writes: boolean;
   /** What it is, in a few words: the tool's purpose sentence, or the value's tool and kind. */
   readonly words: string;
-  /** A tool whose list entries may also name a value by its ADT code (HandlerActivate's). */
+  /** A tool whose list entries may also name a value by its ADT code (HandlerWrite's activate). */
   readonly takesAdtCode?: true;
 }
 
@@ -1317,17 +1326,21 @@ function valuesOnBoth(
  * the action-list check accepts for this family. A tool writes where its
  * definition is neither tagged `[read-only]` nor marked `readOnlyHint`; a
  * name with no definition writes where it is of the compact modify half.
+ * HandlerWrite writes, its read actions (`isWriteRead`) aside.
  */
 export function actionCatalogue(
   tools: ToolSets,
   transport?: ServedTransport | undefined,
 ): readonly CatalogueEntry[] {
   return servableTools(tools, transport).flatMap((tool) => {
+    // HandlerWrite's halves are one tool: it writes, its reads aside (by
+    // action, below), whichever half's definition is read.
     const writes =
-      tool.description === undefined
+      tool.name === HANDLER_WRITE ||
+      (tool.description === undefined
         ? tool.modifyHalf === true
         : tool.readOnlyHint !== true &&
-          !opensWithTag(tool.description, 'read-only');
+          !opensWithTag(tool.description, 'read-only'));
     const head: CatalogueEntry = {
       text: tool.name,
       writes,
@@ -1361,7 +1374,13 @@ export function actionCatalogue(
       .map(
         (action): CatalogueEntry => ({
           text: `${tool.name}.${action}`,
-          writes,
+          writes:
+            writes &&
+            !(
+              tool.name === HANDLER_WRITE &&
+              isWriteAction(action) &&
+              isWriteRead(action)
+            ),
           words: `${tool.name}, action ${action}`,
         }),
       );
@@ -1679,7 +1698,7 @@ export function nothingServedWords(
   // A lock is listed only where its unlock is allowed too, so one named
   // alone serves nothing although its tool is here.
   const locksAlone = (entry: ToolProfile['allowed'][number]) =>
-    entry.text === 'HandlerLock.lock' && servedNames.has(entry.tool);
+    entry.text === 'HandlerWrite.lock' && servedNames.has(entry.tool);
   const others = entries.filter(
     (entry) => entry.text !== USE_PROFILE && !locksAlone(entry),
   );
@@ -1690,7 +1709,7 @@ export function nothingServedWords(
           `this launch does not serve ${others.map((entry) => entry.text).join(', ')}`,
         ]),
     ...(entries.some(locksAlone)
-      ? ['HandlerLock.lock is served only together with HandlerLock.unlock']
+      ? ['HandlerWrite.lock is served only together with HandlerWrite.unlock']
       : []),
   ];
   return ['it leaves this tool set no tool', reasons.join('; ')]

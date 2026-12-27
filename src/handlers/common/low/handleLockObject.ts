@@ -137,7 +137,7 @@ export async function handleLockObject(
 /**
  * The lock request for `args`, as its object's API sends it, answering the
  * lock handle typed — or the words refusing the arguments before anything is
- * sent. `lockObject` answers it; compact `HandlerLock` answers it with the
+ * sent. `lockObject` answers it; compact `HandlerWrite` lock answers it with the
  * instance's `state_handle`.
  */
 export function lockRequest(

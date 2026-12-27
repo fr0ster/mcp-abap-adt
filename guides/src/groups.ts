@@ -187,8 +187,10 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
         needs: [
           {
             core: 'UpdateAdobeForm',
-            compact: 'HandlerUpdate',
-            compactValue: 'ADOBE_FORM',
+            compact: 'HandlerWrite',
+            compactValue: 'update',
+            compactPart: 'ADOBE_FORM',
+            compactField: 'object_type',
           },
         ],
       },

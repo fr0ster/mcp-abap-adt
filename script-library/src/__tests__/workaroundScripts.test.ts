@@ -199,13 +199,38 @@ const STEP = {
   },
   compact: {
     sql: 'HandlerGetData',
-    create: 'HandlerCreate',
-    update: 'HandlerUpdate',
-    activate: 'HandlerActivate',
+    create: 'HandlerWrite.create',
+    update: 'HandlerWrite.update',
+    activate: 'HandlerWrite.activate',
     run: 'HandlerProfile',
-    delete: 'HandlerDelete',
+    delete: 'HandlerWrite.delete',
   },
 } as const;
+
+/**
+ * A call by its step: compact's HandlerWrite by its action
+ * (`HandlerWrite.create`), any other tool by its name.
+ */
+function stepName(name: string, args: JsonValue): string {
+  return name === 'HandlerWrite'
+    ? `HandlerWrite.${field(args, 'action') ?? ''}`
+    : name;
+}
+
+/** The tool a step's error names: a script names the tool, not HandlerWrite's action. */
+const toolOf = (step: string): string => step.split('.')[0] ?? step;
+
+/** A recorded call by its step (see {@link stepName}). */
+const callName = (call: { readonly name: string; readonly args: JsonValue }) =>
+  stepName(call.name, call.args);
+
+/** The class a create or delete names: core's class_name, compact HandlerWrite's object_name. */
+const classOf = (args: JsonValue): string | undefined =>
+  field(args, 'class_name') ?? field(args, 'object_name');
+
+/** Compact's lock and unlock, which every write of the helper class sits between. */
+const isLock = (name: string): boolean =>
+  name === 'HandlerWrite.lock' || name === 'HandlerWrite.unlock';
 
 /** The helper class's tools: each step answers, or fails where told to. */
 class ClassRunServer extends FixtureServer {
@@ -218,11 +243,20 @@ class ClassRunServer extends FixtureServer {
     super();
   }
 
+  /** Each call answered by its step: HandlerWrite by its action. */
+  override async served(
+    name: string,
+    args: JsonValue,
+    session: number,
+  ): Promise<McpResult> {
+    return super.served(stepName(name, args), args, session);
+  }
+
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
     const step = STEP[this.set];
     if (name === step.create) return ok({ success: true });
-    if (name === 'HandlerLock') {
-      return field(args, 'action') === 'lock'
+    if (isLock(name)) {
+      return name === 'HandlerWrite.lock'
         ? ok({ success: true, lock_handle: 'LOCK-1' })
         : ok({ success: true });
     }
@@ -343,15 +377,13 @@ for (const set of SETS) {
       // No class lookup for a given enhancement, and no SQL read.
       assert.equal(source.includes('FROM enhobj'), false, source);
       assert.equal(
-        server.calls.some((call) => call.name === SQL_TOOL[set]),
+        server.calls.some((call) => callName(call) === SQL_TOOL[set]),
         false,
       );
       // Every source line fits ABAP's 255 characters.
       for (const line of source.split('\n')) assert.ok(line.length <= 255);
       const step = STEP[set];
-      const order = server.calls
-        .map((call) => call.name)
-        .filter((name) => name !== 'HandlerLock');
+      const order = server.calls.map(callName).filter((name) => !isLock(name));
       assert.deepEqual(order, [
         step.create,
         step.update,
@@ -364,17 +396,18 @@ for (const set of SETS) {
         'WriteResource',
         'WriteResource',
       ]);
-      const deleted = server.calls.find((call) => call.name === step.delete);
-      assert.equal(field(deleted?.args ?? null, 'class_name'), className);
+      const deleted = server.calls.find(
+        (call) => callName(call) === step.delete,
+      );
+      assert.equal(classOf(deleted?.args ?? null), className);
       if (set === 'compact') {
-        const locks = server.calls
-          .filter((call) => call.name === 'HandlerLock')
-          .map((call) => field(call.args, 'action'));
-        assert.deepEqual(locks, ['lock', 'unlock']);
+        const locks = server.calls.map(callName).filter(isLock);
+        assert.deepEqual(locks, ['HandlerWrite.lock', 'HandlerWrite.unlock']);
         // Unlocked before the activation.
-        const names = server.calls.map((call) => call.name);
+        const names = server.calls.map(callName);
         assert.ok(
-          names.lastIndexOf('HandlerLock') < names.indexOf(step.activate),
+          names.lastIndexOf('HandlerWrite.unlock') <
+            names.indexOf(step.activate),
         );
       }
     });
@@ -396,9 +429,11 @@ for (const set of SETS) {
           return true;
         },
       );
-      assert.ok(server.calls.some((call) => call.name === STEP[set].delete));
+      assert.ok(
+        server.calls.some((call) => callName(call) === STEP[set].delete),
+      );
       assert.equal(
-        server.calls.some((call) => call.name === STEP[set].run),
+        server.calls.some((call) => callName(call) === STEP[set].run),
         false,
       );
     });
@@ -599,8 +634,8 @@ for (const set of SETS) {
       // The version directory is tried by SQL first; an ENHO version needs the class.
       assert.equal(server.calls[0]?.name, step.sql);
       const order = server.calls
-        .map((call) => call.name)
-        .filter((name) => name !== 'HandlerLock' && name !== step.sql);
+        .map(callName)
+        .filter((name) => !isLock(name) && name !== step.sql);
       assert.deepEqual(order.slice(0, 5), [
         step.create,
         step.update,
@@ -1016,9 +1051,7 @@ for (const set of SETS) {
       assert.equal(source.includes('SVRS_GET_REPS_FROM_OBJECT'), false);
       assert.equal(source.includes('cl_enh_factory'), false);
       assert.deepEqual(
-        server.calls
-          .map((call) => call.name)
-          .filter((name) => name !== 'HandlerLock'),
+        server.calls.map(callName).filter((name) => !isLock(name)),
         [
           // The version directory by SQL first; a DTED version needs the class.
           step.sql,
@@ -1220,9 +1253,9 @@ for (const set of SETS) {
         runStored(code(), { name: ENH, type: 'ENHO' }, server),
         /syntax error.*the helper class ZCL_TMP_RVH_[0-9A-F]{8} was deleted/,
       );
-      assert.ok(server.calls.some((call) => call.name === step.delete));
+      assert.ok(server.calls.some((call) => callName(call) === step.delete));
       assert.equal(
-        server.calls.some((call) => call.name === step.run),
+        server.calls.some((call) => callName(call) === step.run),
         false,
       );
     });
@@ -1431,9 +1464,7 @@ function classSteps(server: WorkaroundServer): string[] {
   const steps: readonly string[] = Object.entries(STEP[server.setName])
     .filter(([step]) => step !== 'sql')
     .map(([, tool]) => tool);
-  return server.calls
-    .map((call) => call.name)
-    .filter((name) => steps.includes(name));
+  return server.calls.map(callName).filter((name) => steps.includes(name));
 }
 
 /** Every line of every source written is at most 255 characters. */
@@ -1567,7 +1598,7 @@ for (const set of SETS) {
       const counted = server.calls
         .filter(
           (call) =>
-            call.name === SQL_TOOL[set] &&
+            callName(call) === SQL_TOOL[set] &&
             (field(call.args, 'sql_query') ?? '').includes(
               'dokstate FROM dokhl',
             ),
@@ -1849,7 +1880,7 @@ for (const set of SETS) {
 
     /** Every tool the run called: the SQL read alone, where it reads. */
     function calledTools(server: WorkaroundServer): string[] {
-      return [...new Set(server.calls.map((call) => call.name))];
+      return [...new Set(server.calls.map(callName))];
     }
 
     /** The run's answer, exactly { summary, data }: the summary and the data, asserted. */
@@ -4441,7 +4472,7 @@ for (const set of SETS) {
       assert.deepEqual(answer.data, DATA_WITH_OFFSETS);
       // One read per object by ADT, two SQL reads for every object together, one RFC call per object: ZNONE's NOT_FOUND proves it absent, so no class is made.
       assert.equal(
-        fake.calls.filter((each) => each.name === FIELDS_TOOL[set]).length,
+        fake.calls.filter((each) => callName(each) === FIELDS_TOOL[set]).length,
         3,
       );
       assert.equal(fake.statements.length, 2);
@@ -4487,7 +4518,7 @@ for (const set of SETS) {
       ]);
       assert.deepEqual(classSteps(fake), []);
       assert.equal(
-        fake.calls.some((each) => each.name === 'WriteResource'),
+        fake.calls.some((each) => callName(each) === 'WriteResource'),
         false,
       );
     });
@@ -4662,7 +4693,7 @@ for (const set of SETS) {
         await runScript(code(), { objects: ['T1', 'S2', 'ZNONE'] }, fake),
       );
       const summary = objectOf(answer.summary);
-      const notServed = `${step.sql}: ${step.sql}: not served`;
+      const notServed = `${toolOf(step.sql)}: ${toolOf(step.sql)}: not served`;
       assert.deepEqual(summary.unread, [
         UNREAD_KIND,
         {
@@ -4903,7 +4934,7 @@ for (const set of SETS) {
       assert.equal(offsets?.what, 'the offsets');
       assert.equal(
         offsets?.why,
-        `no table holds them; DDIF_FIELDINFO_GET over RFC failed (NOT_FOUND): rfc_call_failed: NOT_FOUND; the helper class failed: ${step.activate}: syntax error; the helper class ${className} was deleted`,
+        `no table holds them; DDIF_FIELDINFO_GET over RFC failed (NOT_FOUND): rfc_call_failed: NOT_FOUND; the helper class failed: ${toolOf(step.activate)}: syntax error; the helper class ${className} was deleted`,
       );
       assert.equal(offsets?.how, undefined);
       assert.equal(summary.deleted, true);
@@ -4931,13 +4962,10 @@ for (const set of SETS) {
       assert.equal(summary.deleted, false);
       assert.equal(
         summary.delete_failed,
-        `${step.delete}: locked by another user`,
+        `${toolOf(step.delete)}: locked by another user`,
       );
-      const created = fake.calls.find((each) => each.name === step.create);
-      assert.equal(
-        summary.class_name,
-        field(created?.args ?? null, 'class_name'),
-      );
+      const created = fake.calls.find((each) => callName(each) === step.create);
+      assert.equal(summary.class_name, classOf(created?.args ?? null));
       assert.deepEqual(answer.data, DATA_WITH_OFFSETS);
     });
 
@@ -4967,7 +4995,7 @@ for (const set of SETS) {
       const [offsets] = objectsOf(summary.unread);
       assert.equal(
         offsets?.why,
-        `no table holds them; DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; the helper class failed: ${step.create}: timeout after the write; the helper class ${className} was deleted`,
+        `no table holds them; DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; the helper class failed: ${toolOf(step.create)}: timeout after the write; the helper class ${className} was deleted`,
       );
     });
 
@@ -5300,7 +5328,7 @@ for (const set of SETS) {
     /** No call writes a resource of the script's own: the run's handler places the answer. */
     function storesNothing(server: WorkaroundServer): void {
       assert.equal(
-        server.calls.some((each) => each.name === 'WriteResource'),
+        server.calls.some((each) => callName(each) === 'WriteResource'),
         false,
       );
     }
@@ -5476,8 +5504,10 @@ for (const set of SETS) {
         { ...A1_HEAD, lines: ['*  line one', '/'] },
         { ...A2_HEAD, lines: ['*  two'] },
       ]);
-      const created = server.calls.find((each) => each.name === step.create);
-      const name = field(created?.args ?? null, 'class_name') ?? '';
+      const created = server.calls.find(
+        (each) => callName(each) === step.create,
+      );
+      const name = classOf(created?.args ?? null) ?? '';
       assert.ok(name.startsWith('ZCL_TMP_RST_'), name);
       assert.deepEqual(summary, {
         texts: 2,
@@ -6095,7 +6125,7 @@ for (const set of SETS) {
       );
       for (const entry of unread) {
         assert.ok(
-          String(entry.why).includes(`${step.activate}: syntax error`),
+          String(entry.why).includes(`${toolOf(step.activate)}: syntax error`),
           JSON.stringify(entry),
         );
         assert.equal(
@@ -6108,7 +6138,7 @@ for (const set of SETS) {
         { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 1 },
       ]);
       assert.equal(
-        server.calls.filter((each) => each.name === step.create).length,
+        server.calls.filter((each) => callName(each) === step.create).length,
         1,
       );
     });
@@ -6201,7 +6231,7 @@ for (const set of SETS) {
       );
       assert.equal(summary.class_name, undefined);
       assert.equal(
-        server.calls.filter((each) => each.name === step.create).length,
+        server.calls.filter((each) => callName(each) === step.create).length,
         1,
       );
     });
@@ -6246,9 +6276,11 @@ for (const set of SETS) {
         { texts: [TEXTS[0] ?? {}] },
         server,
       );
-      const created = server.calls.find((each) => each.name === step.create);
-      const name = field(created?.args ?? null, 'class_name') ?? '';
-      const why = `the temporary class failed: ${step.activate}: syntax error; the temporary class ${name} was deleted`;
+      const created = server.calls.find(
+        (each) => callName(each) === step.create,
+      );
+      const name = classOf(created?.args ?? null) ?? '';
+      const why = `the temporary class failed: ${toolOf(step.activate)}: syntax error; the temporary class ${name} was deleted`;
       assert.deepEqual(data, [
         {
           ...A1_HEAD,
@@ -6280,7 +6312,7 @@ for (const set of SETS) {
       assert.equal(left.summary.deleted, false);
       assert.equal(
         left.summary.delete_failed,
-        `${step.delete}: locked by another user`,
+        `${toolOf(step.delete)}: locked by another user`,
       );
       assert.equal(fine.summary.deleted, true);
     });
@@ -6315,10 +6347,7 @@ for (const set of SETS) {
           error.message.includes('--allow-temporary-objects') &&
           error.message.includes('nothing was created'),
       );
-      assert.deepEqual(
-        server.calls.map((each) => each.name),
-        [SQL_TOOL[set]],
-      );
+      assert.deepEqual(server.calls.map(callName), [SQL_TOOL[set]]);
     });
   });
 }
@@ -6401,7 +6430,7 @@ for (const set of SETS) {
       assert.equal(answer.found_by, 'sql');
       assert.equal(answer.class_name, undefined);
       assert.equal(
-        server.calls.some((call) => call.name === STEP[set].create),
+        server.calls.some((call) => callName(call) === STEP[set].create),
         false,
       );
     });
@@ -6502,12 +6531,12 @@ for (const set of SETS) {
         assert.equal(deleted, false);
         assert.equal(
           delete_failed,
-          `${STEP[set].delete}: locked by another user`,
+          `${toolOf(STEP[set].delete)}: locked by another user`,
         );
         const created = server.calls.find(
-          (call) => call.name === STEP[set].create,
+          (call) => callName(call) === STEP[set].create,
         );
-        assert.equal(class_name, field(created?.args ?? null, 'class_name'));
+        assert.equal(class_name, classOf(created?.args ?? null));
         assert.notEqual(class_name, gone);
       });
     }
@@ -6664,7 +6693,7 @@ for (const set of SETS) {
         server.calls
           .filter(
             (call) =>
-              call.name === SQL_TOOL[set] &&
+              callName(call) === SQL_TOOL[set] &&
               (field(call.args, 'sql_query') ?? '').startsWith('SELECT h~id'),
           )
           .map((call) =>
@@ -7328,7 +7357,7 @@ for (const set of SETS) {
         );
         await failed;
         assert.equal(
-          server.calls.some((call) => call.name === step.create),
+          server.calls.some((call) => callName(call) === step.create),
           false,
         );
       });
@@ -7930,7 +7959,7 @@ for (const set of SETS) {
       const [first] = objectsOf(objectOf(answer.summary).unread);
       assert.deepEqual(first, {
         what: 'the field texts of every screen',
-        why: `${step.sql}: field texts: not authorized`,
+        why: `${toolOf(step.sql)}: field texts: not authorized`,
         how: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow D020S, D020T and D021T)',
       });
     });
@@ -7962,7 +7991,7 @@ for (const set of SETS) {
           /(syntax error|no end mark).*the temporary class ZCL_TMP_RSC_[0-9A-F]{8} was deleted/,
         );
         assert.equal(objectsOf(answer.data).length, 2);
-        assert.ok(server.calls.some((call) => call.name === step.delete));
+        assert.ok(server.calls.some((call) => callName(call) === step.delete));
       }
       const refusals: Array<[JsonObject, RegExp]> = [
         [{ action: 'read', programs: [] }, /at least one/],
@@ -8106,10 +8135,10 @@ for (const set of SETS) {
           ),
       );
       assert.equal(
-        server.calls.filter((call) => call.name === step.run).length,
+        server.calls.filter((call) => callName(call) === step.run).length,
         1,
       );
-      assert.ok(server.calls.some((call) => call.name === step.delete));
+      assert.ok(server.calls.some((call) => callName(call) === step.delete));
     });
 
     it('write: a component none of SAP’s structures has writes nothing and names it', async () => {
@@ -8746,10 +8775,7 @@ for (const set of SETS) {
           error.message.includes('--enable-data-tools') &&
           error.message.includes('nothing was created'),
       );
-      assert.deepEqual(
-        server.calls.map((call) => call.name),
-        [SQL_TOOL[set]],
-      );
+      assert.deepEqual(server.calls.map(callName), [SQL_TOOL[set]]);
       const refusals: Array<[JsonObject, RegExp]> = [
         [{}, /give one of objects, packages or requests/],
         [{ objects: ['A'], requests: ['K1'] }, /give one of/],
@@ -8940,10 +8966,7 @@ for (const set of SETS) {
           error.message.includes('--enable-data-tools') &&
           error.message.includes('nothing was created'),
       );
-      assert.deepEqual(
-        server.calls.map((call) => call.name),
-        [SQL_TOOL[set]],
-      );
+      assert.deepEqual(server.calls.map(callName), [SQL_TOOL[set]]);
       const refusals: Array<[JsonObject, RegExp]> = [
         [{}, /give modules or messages/],
         [{ modules: [] }, /give modules or messages/],

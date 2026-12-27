@@ -36,6 +36,8 @@ import {
   UPDATE_PARTS,
 } from '../../../handlers/common/low/handleUpdateUnderLock';
 import { isMessageClassType } from '../../../lib/compact/compactObjectTypes';
+import { writeTypesOf } from '../../../lib/compact/write/definitions';
+import { HeldLocks } from '../../../lib/state/heldLocks';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { listedJson } from '../../helpers/listedJson';
 import { recordingConnection } from '../../helpers/recordingConnection';
@@ -272,16 +274,24 @@ describe('the declared key tables', () => {
     );
   }
 
-  it('every HandlerUpdate combination outside the table is refused', async () => {
+  it('every HandlerWrite update combination outside the table is refused', async () => {
     const entry = compactModifyEntries().find(
-      (each) => each.toolDefinition.name === 'HandlerUpdate',
+      (each) => each.toolDefinition.name === 'HandlerWrite',
     );
-    if (entry === undefined) throw new Error('HandlerUpdate is not served');
-    const enums = onpremEnums('HandlerUpdate');
-    const types = enums.get('object_type') ?? [];
-    const parts = enums.get('part') ?? [];
+    if (entry === undefined) throw new Error('HandlerWrite is not served');
+    const enums = onpremEnums('HandlerWrite');
+    // The types update takes: a type of another action alone is refused as
+    // a type, whatever its part.
+    const updated = writeTypesOf('update', 'onprem');
+    const types = (enums.get('object_type') ?? []).filter((type) =>
+      updated.some((each) => each === type),
+    );
+    // part edits is the partial update: it writes the edits given, of any
+    // type with a source, not a part of `UPDATE_PARTS`.
+    const parts = (enums.get('part') ?? []).filter((part) => part !== 'edits');
     assert.ok(types.length > 10);
     assertEquals([...parts].sort(), [...UPDATE_PART_NAMES].sort());
+    // The ledger still keys the update rows `HandlerUpdate#<type>[#<part>]`.
     const keys = requiredKeys([
       {
         name: 'HandlerUpdate',
@@ -294,16 +304,28 @@ describe('the declared key tables', () => {
       },
     ]);
     let refused = 0;
+    let defaulted = 0;
     for (const type of types) {
       for (const part of parts) {
         if (keys.has(`HandlerUpdate#${type}#${part}`)) continue;
+        // part source is every type's default: a type of one content takes
+        // it as given none.
+        if (part === 'source' && !PART_TYPES.some((each) => each === type)) {
+          defaulted += 1;
+          continue;
+        }
         const connection = recordingConnection();
         declareSystemKind(connection, 'onprem');
+        // The handle is held here, so the refusal is the part's.
+        const heldLocks = new HeldLocks();
+        heldLocks.hold('LOCK_HANDLE');
         const call = async () =>
           entry.call(
-            { connection },
+            { connection, heldLocks },
             {
+              action: 'update',
               object_type: type,
+              object_name: 'OBJ_A',
               part,
               ...(!isMessageClassType(type) && {
                 lock_handle: 'LOCK_HANDLE',
@@ -314,9 +336,16 @@ describe('the declared key tables', () => {
         // own words; any other type's schema refuses the argument.
         const taker = PART_TYPES.find((each) => each === type);
         if (taker === undefined) {
-          await assert.rejects(call, ({ message }: Error) =>
-            message.includes(`part is not an argument of object_type ${type}`),
+          // Refused by the schema or answered refused: either way it names
+          // part, and nothing is sent.
+          const said = await call().then(
+            (answer) => {
+              assert.equal(answer.isError, true, JSON.stringify(answer));
+              return JSON.stringify(answer);
+            },
+            (error: Error) => error.message,
           );
+          assert.ok(said.includes('part'), `${type}: ${said}`);
         } else {
           const answer = JSON.stringify(await call());
           assert.ok(
@@ -334,6 +363,6 @@ describe('the declared key tables', () => {
       (sum, type) => sum + UPDATE_PARTS[type].length,
       0,
     );
-    assert.equal(refused, types.length * parts.length - written);
+    assert.equal(refused, types.length * parts.length - written - defaulted);
   });
 });

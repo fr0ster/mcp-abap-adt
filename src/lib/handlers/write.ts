@@ -152,7 +152,7 @@ export {
 } from '../../handlers/unit_test/shared/startRun.js';
 export { withCriticalSection } from '../criticalSection.js';
 export { packageLockSession } from '../packageSessions.js';
-// The partial update under the caller's lock, for compact `HandlerUpdatePartial`.
+// The partial update under the caller's lock, for compact `HandlerWrite` update with part edits.
 export {
   type EditArg,
   parsedEditsOf,

@@ -111,7 +111,7 @@ export async function handleHandlerActivate(
   const member = acceptedOf(called.name, COMPACT_ACTIVATE[variant]);
   if (member === undefined) {
     throw new Error(
-      `HandlerActivate cannot turn object_type "${called.name}" into an ADT type code — pass object_adt_type instead (e.g. "CLAS/OC"). Known without it: ${compactActivatableTypes(context.connection).join(', ')}.`,
+      `HandlerWrite activate cannot turn object_type "${called.name}" into an ADT type code — pass object_adt_type instead (e.g. "CLAS/OC"). Known without it: ${compactActivatableTypes(context.connection).join(', ')}.`,
     );
   }
   const legacy = subResourceRefusal(context, member);

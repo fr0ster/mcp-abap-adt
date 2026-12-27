@@ -5,8 +5,8 @@
  * request names one by its `state_handle`. A lock taken in an instance's SAP
  * session lives in that session until its UNLOCK or the session's logoff, so
  * the write and the unlock under it must reach the same instance: compact
- * `HandlerLock` keeps the handle it answered here (the instance then holds
- * state and answers its `state_handle`), and `HandlerUpdate` / `HandlerLock` unlock
+ * `HandlerWrite` lock keeps the handle it answered here (the instance then holds
+ * state and answers its `state_handle`), and `HandlerWrite` update / unlock
  * write and unlock only under a handle kept here. The state ends at the
  * UNLOCK; the instance's logoff (its end, the idle bound's terminal close)
  * ends it in SAP. No clock of its own.
@@ -26,7 +26,7 @@ import type { StatePart } from './InstanceState';
  * same words.
  */
 export const LOCK_NOT_HELD_WORDS =
-  'lock_handle is not held by this instance: send the state_handle HandlerLock answered as the state_handle argument (or in the x-mcp-state-handle header)';
+  'lock_handle is not held by this instance: send the state_handle HandlerWrite lock answered as the state_handle argument (or in the x-mcp-state-handle header)';
 
 /**
  * The same refusal where the host routes nothing by a `state_handle` (stdio,
@@ -34,7 +34,7 @@ export const LOCK_NOT_HELD_WORDS =
  * that issued it.
  */
 export const LOCK_NOT_HELD_HERE_WORDS =
-  'lock_handle is not held by this instance: a lock handle works only in the server instance whose HandlerLock issued it';
+  'lock_handle is not held by this instance: a lock handle works only in the server instance whose HandlerWrite lock issued it';
 
 /**
  * Where a lock lives: the instance's own SAP session (`main`), or a session
@@ -57,8 +57,8 @@ export type LockRelease = (signal: AbortSignal) => Promise<boolean>;
 export interface LockedObject {
   readonly object_type: string;
   readonly object_name: string;
-  /** A function include's group, as the unlock takes it beside `object_name`. */
-  readonly function_group_name?: string | undefined;
+  /** A function include's group, as HandlerWrite's unlock takes it beside `object_name`. */
+  readonly parent_name?: string | undefined;
 }
 
 /** One held lock: its handle and, where its tool named it, its object. */

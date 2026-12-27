@@ -139,7 +139,7 @@ describe('use-case routes under their shipped profiles', () => {
         ['BehaviorDefinition', 'BEHAVIOR_DEFINITION'],
       ]) {
         const create = compact
-          ? `HandlerCreate.${compactType}`
+          ? `HandlerWrite.create.${compactType}`
           : `Create${coreType}`;
         // Compact grants HandlerTest's syntax check by its action: every
         // type the check takes.
@@ -149,19 +149,14 @@ describe('use-case routes under their shipped profiles', () => {
       }
       for (const grant of compact
         ? [
-            'HandlerCreate.INCLUDE',
+            'HandlerWrite.create.INCLUDE',
             'HandlerTest.syntax',
-            'HandlerUpdate.LOCAL_TEST_CLASS',
+            'HandlerWrite.update.CLASS',
           ]
         : ['CreateInclude', 'CheckFunctionGroup', 'UpdateLocalTestClass']) {
         assert.ok(profile.allow.includes(grant), grant);
       }
-      for (const grant of [
-        'HandlerCreate',
-        'HandlerTest',
-        'HandlerUpdate',
-        'HandlerLock',
-      ]) {
+      for (const grant of ['HandlerWrite', 'HandlerTest']) {
         assert.equal(profile.allow.includes(grant), false, grant);
       }
     }
@@ -290,7 +285,7 @@ describe('the shipped tool profiles', () => {
         compactSet,
         compactReadOnlySet,
         ['HandlerProfile.run'],
-        'HandlerCreate.CLASS',
+        'HandlerWrite.create.CLASS',
       ],
     ] as const) {
       const ro = await viewOf(reading, { backgroundRuns: true });

@@ -73,7 +73,7 @@ of your own: [Your own profiles, prompts and guides](OWN_PROFILES_PROMPTS_GUIDES
   only a script reaches (under the profile `tiny`, every SAP tool) is shown with its call: `mcp.call('GetClass', { class_name })`. On compact a group lists the
   `Handler*` tools with that group's values of their dispatch field — `HandlerGet` in
   `program-include` with `PROGRAM`, `INCLUDE` and `PROGRAM_TEXT_ELEMENTS` —, their other dispatch
-  fields whole (`HandlerLock`'s `lock` and `unlock`), and an example of the arguments: the least
+  fields whole (`HandlerWrite` `lock`'s `lock` and `unlock`), and an example of the arguments: the least
   arguments of one route, from a table of examples checked against each tool's handler and schema,
   the first whose route the registered schema still offers. A tool or route with none shows no
   example. `HandlerGetPartial` also shows its reads of one unit by name and its lists of names
@@ -236,7 +236,7 @@ the tags in [the library's README](../../script-library/README.md#the-header)):
   ADT but synchronous ABAP Unit, which no run path here uses), so a legacy server shows no library
   script and no prompt that launches one;
 - every tool it calls is a tool scripts may call on this server, and every dispatch value its header
-  names (`@calls HandlerCreate CLASS`) is offered by that tool's schema — a value the access lists
+  names (`@calls HandlerWrite create CLASS`) is offered by that tool's schema — a value the access lists
   deny is not;
 - a script marked `@kind onprem` (every workaround script: their function modules are checked on
   premise only) is shown only where the system type the server states (`SAP_SYSTEM_TYPE`, or an
@@ -1105,7 +1105,7 @@ serves it); `read-version-history`, the executable form of the version-history w
 `read-sapscript-texts` (`workaround/texts`), `read-field-catalog` (`workaround/field-catalog`) and
 `read-transport-keys` (`workaround/transport-keys`), each named by its workaround where the library
 serves it; `screens`, which reads the screens of programs and writes one; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; and `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
-(`[CreateClass]` …, compact `[HandlerCreate]` …), a script that reads table rows uses the SQL read
+(`[CreateClass]` …, compact `[HandlerWrite create]` …), a script that reads table rows uses the SQL read
 where it is served (`[GetSqlQuery]`, compact `[HandlerGetData]`), one that needs a function module
 calls it over RFC where the operator allows it (`@rfc [MODULE]`), and a helper class is created only
 where the server was started with `--allow-temporary-objects`

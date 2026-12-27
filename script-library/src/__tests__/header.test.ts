@@ -70,8 +70,8 @@ describe('parseHeader', () => {
       FULL.replace(
         ' * @calls GetClass\n',
         [
-          ' * @calls HandlerCreate CLASS',
-          ' * @calls HandlerObject create CLASS',
+          ' * @calls HandlerGet CLASS',
+          ' * @calls HandlerWrite create CLASS',
           ' * @calls HandlerScript run',
           ' * @calls GetClass',
           ' * @runs analysis/corpus',
@@ -83,8 +83,8 @@ describe('parseHeader', () => {
     );
     assert.ok(!('problems' in header), JSON.stringify(header));
     assert.deepEqual(header.calls, [
-      { tool: 'HandlerCreate', value: 'CLASS' },
-      { tool: 'HandlerObject', value: 'create', type: 'CLASS' },
+      { tool: 'HandlerGet', value: 'CLASS' },
+      { tool: 'HandlerWrite', value: 'create', type: 'CLASS' },
       { tool: 'HandlerScript', value: 'run' },
       { tool: 'GetClass' },
       { tool: 'GetPackageContents' },

@@ -199,7 +199,7 @@ const CASES: ReadonlyArray<
           new CompactModifyHandlersGroup(noConnectionContext()),
         ]),
     ),
-    'HandlerLock',
+    'HandlerWrite',
     {
       action: 'unlock',
       object_type: 'CLASS',

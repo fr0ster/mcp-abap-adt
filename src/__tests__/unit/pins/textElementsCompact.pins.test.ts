@@ -24,10 +24,11 @@ const runAnswers = () => [
 describe('onprem', () => {
   pinCases([
     {
-      tool: 'HandlerActivate',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'activate',
         object_type: 'PROGRAM_TEXT_ELEMENTS',
         object_name: 'ZMCP_PIN_TP',
       },
@@ -45,10 +46,11 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerActivate',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'activate',
         object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
         object_name: 'ZMCP_PIN_TG',
       },
@@ -66,10 +68,11 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerActivate',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'activate',
         object_type: 'CLASS_TEXT_ELEMENTS',
         object_name: 'ZCL_MCP_PIN_TC',
       },
@@ -94,10 +97,11 @@ describe('cloud', () => {
     {
       // The cloud offers no activation of a program's text elements: nothing
       // writes them there. Refused at the boundary, nothing sent.
-      tool: 'HandlerActivate',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
+        action: 'activate',
         object_type: 'PROGRAM_TEXT_ELEMENTS',
         object_name: 'ZMCP_PIN_TP',
       },
@@ -105,10 +109,11 @@ describe('cloud', () => {
       expected: 'nothing-sent',
     },
     {
-      tool: 'HandlerActivate',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
+        action: 'activate',
         object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
         object_name: 'ZMCP_PIN_TG',
       },
@@ -126,10 +131,11 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerActivate',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
+        action: 'activate',
         object_type: 'CLASS_TEXT_ELEMENTS',
         object_name: 'ZCL_MCP_PIN_TC',
       },

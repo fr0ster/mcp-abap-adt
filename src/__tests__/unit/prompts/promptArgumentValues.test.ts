@@ -249,7 +249,7 @@ describe('a closed prompt argument lists its completion values in its descriptio
     [
       compactToolSet,
       'compact',
-      'HandlerCreate.CLASS',
+      'HandlerWrite.create.CLASS',
       'create',
       'object_type',
       'class',

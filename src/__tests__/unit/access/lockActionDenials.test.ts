@@ -1,7 +1,8 @@
 /**
- * An edit lock needs a way to release it. Denying unlock, including with
- * the older HandlerUnlock spelling, leaves neither action available.
- * An explicit denial of lock still allows releasing a held lock.
+ * An edit lock needs a way to release it. Denying HandlerWrite's unlock,
+ * including with the older HandlerUnlock spelling, leaves neither lock
+ * action available, the other actions kept. An explicit denial of lock
+ * still allows releasing a held lock.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -32,10 +33,10 @@ const groups = (): IHandlerGroup[] =>
 const compact = (...entries: string[]) =>
   withoutDenied(groups(), denied(...entries));
 
-function lockOf(narrowed: readonly IHandlerGroup[]): HandlerEntry | undefined {
+function writeOf(narrowed: readonly IHandlerGroup[]): HandlerEntry | undefined {
   return narrowed
     .flatMap((group) => group.getHandlers())
-    .find((entry) => entry.toolDefinition.name === 'HandlerLock');
+    .find((entry) => entry.toolDefinition.name === 'HandlerWrite');
 }
 
 function actionsOf(entry: HandlerEntry): string[] {
@@ -63,47 +64,58 @@ const UNLOCK = {
   object_name: 'ZCL_A',
   lock_handle: 'H',
 };
-const LOCK = { object_type: 'CLASS', object_name: 'ZCL_A' };
+const LOCK = { action: 'lock', object_type: 'CLASS', object_name: 'ZCL_A' };
+const ON_PROGRAM = { object_type: 'PROGRAM', object_name: 'ZPROG' };
 
-describe('the deny list on HandlerLock’s actions', () => {
-  for (const entry of ['HandlerLock.unlock', 'HandlerUnlock', 'HandlerUn*']) {
-    it(`${entry}: without unlock, no lock action is offered`, () => {
-      assert.equal(lockOf(compact(entry)), undefined);
+/** Whether the narrowed schema takes `args`. */
+const takes = (entry: HandlerEntry, args: Record<string, unknown>) =>
+  entry.toolDefinition.inputSchema.safeParse(args).success;
+
+/** HandlerWrite's actions but `gone`, in their order. */
+const actionsBut = (...gone: string[]) =>
+  actionsOf(writeOf(groups()) ?? assert.fail('HandlerWrite is served')).filter(
+    (action) => !gone.includes(action),
+  );
+
+describe("the deny list on HandlerWrite's lock actions", () => {
+  for (const entry of ['HandlerWrite.unlock', 'HandlerUnlock', 'HandlerUn*']) {
+    it(`${entry}: without unlock, no lock action is offered; the other actions stay`, async () => {
+      const write = writeOf(compact(entry));
+      assert.ok(write !== undefined);
+      assert.deepEqual(actionsOf(write), actionsBut('lock', 'unlock'));
+      await refuses(write, LOCK);
+      await refuses(write, UNLOCK);
       assert.deepEqual(unmatchedEntries(groups(), denied(entry)), []);
     });
   }
 
-  it('HandlerLock.lock: the lock refused, stated or by default; the unlock kept', async () => {
-    const lock = lockOf(compact('HandlerLock.lock'));
-    assert.ok(lock !== undefined);
-    assert.deepEqual(actionsOf(lock), ['unlock']);
-    await refuses(lock, LOCK);
-    await refuses(lock, { ...LOCK, action: 'lock' });
-    assert.equal(
-      lock.toolDefinition.inputSchema.safeParse(UNLOCK).success,
-      true,
-    );
+  it('HandlerWrite.lock: the lock refused; the unlock kept', async () => {
+    const write = writeOf(compact('HandlerWrite.lock'));
+    assert.ok(write !== undefined);
+    assert.deepEqual(actionsOf(write), actionsBut('lock'));
+    await refuses(write, LOCK);
+    assert.equal(takes(write, UNLOCK), true);
   });
 
-  it('both actions denied leave HandlerLock out', () => {
-    assert.equal(
-      lockOf(compact('HandlerLock.lock', 'HandlerUnlock')),
-      undefined,
-    );
-    assert.equal(
-      lockOf(compact('HandlerLock.lock', 'HandlerLock.unlock')),
-      undefined,
-    );
+  it('both actions denied leave neither, the other actions kept', () => {
+    for (const entries of [
+      ['HandlerWrite.lock', 'HandlerUnlock'],
+      ['HandlerWrite.lock', 'HandlerWrite.unlock'],
+    ]) {
+      const write = writeOf(compact(...entries));
+      assert.ok(write !== undefined);
+      assert.deepEqual(actionsOf(write), actionsBut('lock', 'unlock'));
+    }
   });
 
-  it('a value entry on HandlerUnlock stops the start, naming HandlerLock', () => {
+  it('a value entry on HandlerUnlock stops the start, naming HandlerWrite.unlock', () => {
     for (const text of ['HandlerUnlock.CLASS', 'HandlerUnlock.CL*']) {
       assert.throws(
         () => parseDeniedEntry(text, 'MCP_DENY_ACTIONS'),
         (error: unknown) =>
           error instanceof ParameterRefusal &&
-          error.message.includes('HandlerLock.unlock') &&
-          error.message.includes('HandlerLock.<TYPE>'),
+          error.message.includes('HandlerWrite.unlock') &&
+          error.message.includes('HandlerWrite.unlock.<TYPE>'),
       );
     }
   });
@@ -116,33 +128,46 @@ function typesOf(entry: HandlerEntry): string[] {
   return (node.enum ?? []).map(String);
 }
 
-describe('a denial naming an action and a type (two values)', () => {
-  it('HandlerLock.unlock.CLASS: CLASS leaves, every other type keeps both actions', async () => {
-    const entry = 'HandlerLock.unlock.CLASS';
-    const lock = lockOf(compact(entry));
-    assert.ok(lock !== undefined);
-    assert.equal(typesOf(lock).includes('CLASS'), false);
-    assert.equal(typesOf(lock).includes('PROGRAM'), true);
-    assert.deepEqual([...actionsOf(lock)].sort(), ['lock', 'unlock']);
+describe('a denial naming an action and a type (a pair)', () => {
+  it('HandlerWrite.unlock.CLASS: no lock action on CLASS; CLASS kept for the other actions, every other type keeps both', async () => {
+    const entry = 'HandlerWrite.unlock.CLASS';
+    const write = writeOf(compact(entry));
+    assert.ok(write !== undefined);
+    assert.equal(typesOf(write).includes('CLASS'), true);
+    assert.deepEqual(actionsOf(write), actionsBut());
     assert.deepEqual(unmatchedEntries(groups(), denied(entry)), []);
-    await refuses(lock, LOCK);
+    await refuses(write, LOCK);
+    await refuses(write, UNLOCK);
+    assert.equal(takes(write, { action: 'lock', ...ON_PROGRAM }), true);
+    assert.equal(
+      takes(write, { action: 'unlock', ...ON_PROGRAM, lock_handle: 'H' }),
+      true,
+    );
   });
 
-  it('HandlerLock.unlock.*: the same as HandlerLock.unlock', () => {
-    assert.equal(lockOf(compact('HandlerLock.unlock.*')), undefined);
+  it('HandlerWrite.unlock.*: the same as HandlerWrite.unlock', () => {
+    const write = writeOf(compact('HandlerWrite.unlock.*'));
+    assert.ok(write !== undefined);
+    assert.deepEqual(actionsOf(write), actionsBut('lock', 'unlock'));
   });
 
-  it('a one-value HandlerLock.CLASS covers both actions on the type', () => {
-    const lock = lockOf(compact('HandlerLock.CLASS'));
-    assert.ok(lock !== undefined);
-    assert.equal(typesOf(lock).includes('CLASS'), false);
-    assert.deepEqual([...actionsOf(lock)].sort(), ['lock', 'unlock']);
+  it('both pairs on CLASS close both actions on the type alone', async () => {
+    const write = writeOf(
+      compact('HandlerWrite.lock.CLASS', 'HandlerWrite.unlock.CLASS'),
+    );
+    assert.ok(write !== undefined);
+    assert.equal(typesOf(write).includes('CLASS'), true);
+    assert.deepEqual(actionsOf(write), actionsBut());
+    await refuses(write, LOCK);
+    await refuses(write, UNLOCK);
+    assert.equal(takes(write, { action: 'lock', ...ON_PROGRAM }), true);
   });
 
   it('a pair naming nothing of the tool is reported unmatched', () => {
     for (const entry of [
-      'HandlerLock.nothing.CLASS',
-      'HandlerLock.unlock.NOPE',
+      'HandlerWrite.lock.nothing',
+      'HandlerWrite.unlock.nothing',
+      'HandlerWrite.unlock.NOPE',
     ]) {
       assert.deepEqual(unmatchedEntries(groups(), denied(entry)), [entry]);
     }

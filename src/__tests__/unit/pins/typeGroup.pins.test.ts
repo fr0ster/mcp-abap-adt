@@ -183,10 +183,11 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerValidate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'validate',
       object_type: 'TYPE_GROUP',
       object_name: 'ZPIN',
     },
@@ -437,10 +438,11 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerValidate',
+    tool: 'HandlerWrite',
     variant: 'cloud',
     stand: 'recording',
     args: {
+      action: 'validate',
       object_type: 'TYPE_GROUP',
       object_name: 'ZPIN',
     },
@@ -714,12 +716,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerCreate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'create',
       object_type: 'TYPE_GROUP',
-      type_group_name: 'ZPIN',
+      object_name: 'ZPIN',
       package_name: '$TMP',
       description: 'pin',
     },
@@ -736,13 +739,10 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerLock',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
-    args: {
-      object_type: 'TYPE_GROUP',
-      object_name: 'ZPIN',
-    },
+    args: { action: 'lock', object_type: 'TYPE_GROUP', object_name: 'ZPIN' },
     expected: [
       {
         method: 'POST',
@@ -756,12 +756,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerUpdate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'update',
       object_type: 'TYPE_GROUP',
-      type_group_name: 'ZPIN',
+      object_name: 'ZPIN',
       source_code: 'TYPE-POOL zpin.',
       lock_handle: 'B92E65858E83454C783181344F429D4BFD8E395D',
     },
@@ -778,12 +779,13 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerDelete',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'delete',
       object_type: 'TYPE_GROUP',
-      type_group_name: 'ZPIN',
+      object_name: 'ZPIN',
       lock_handle: 'B92E65858E83454C783181344F429D4BFD8E395D',
     },
     expected: [
@@ -799,10 +801,11 @@ pinCases([
     ],
   },
   {
-    tool: 'HandlerActivate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'activate',
       object_type: 'TYPE_GROUP',
       object_name: 'ZPIN',
     },

@@ -432,10 +432,11 @@ describe('no request of a started tool carries a signal', () => {
     try {
       await client.callTool({
         // Over RFC a package is created in an ABAP session of its own.
-        name: 'HandlerCreate',
+        name: 'HandlerWrite',
         arguments: {
+          action: 'create',
           object_type: 'PACKAGE',
-          package_name: 'ZFRESH',
+          object_name: 'ZFRESH',
           super_package: 'ZROOT',
           description: 'd',
         },

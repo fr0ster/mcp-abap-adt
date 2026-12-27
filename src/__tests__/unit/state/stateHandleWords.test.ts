@@ -18,14 +18,12 @@ import { compactToolSetOf, fullToolSet } from '../../../lib/toolSet';
 
 // The spec's words, copied here, never imported: the test is the copy.
 const NOT_HELD_WORDS =
-  'lock_handle is not held by this instance: send the state_handle HandlerLock answered as the state_handle argument (or in the x-mcp-state-handle header)';
+  'lock_handle is not held by this instance: send the state_handle HandlerWrite lock answered as the state_handle argument (or in the x-mcp-state-handle header)';
 const ARGUMENT = 'send it as the state_handle argument of every call';
 const HEADER = '(or in the x-mcp-state-handle header)';
 
 const TOOLS = [
-  'HandlerLock',
-  'HandlerUpdate',
-  'HandlerDelete',
+  'HandlerWrite',
   'HandlerBatch',
   'DebugBatchBegin',
   'HandlerDebug',

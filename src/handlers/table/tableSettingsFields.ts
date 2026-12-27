@@ -1,6 +1,6 @@
 /**
  * The settings a technical settings write names: UpdateTableSettings' and
- * compact HandlerUpdate's TABLE_SETTINGS fields, apart from either handler so
+ * compact HandlerWrite update's TABLE_SETTINGS fields, apart from either handler so
  * a schema can take them without linking a write.
  */
 import * as z from 'zod';
@@ -9,7 +9,7 @@ import { requiredText } from '../../lib/handlers/argumentRules';
 /** The settings an update may name, on every system kind. */
 /**
  * The one buffering constraint of both boundaries (UpdateTableSettings and
- * compact HandlerUpdate): `area_key_fields` goes beside type `G` or with no
+ * compact HandlerWrite update): `area_key_fields` goes beside type `G` or with no
  * type given (the library's `ITableBufferingChange`; SAP reads the count
  * only for a generic area, Code: `move_adt_to_ddv`, `schfeldanz` only `IF
  * … pufferung = 'G'`).

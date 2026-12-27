@@ -36,12 +36,8 @@
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancements"]
  * }
  * @purpose Reads the code of class enhancements, every include of each, by enhancement or by the class they enhance.
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfile]
- * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls HandlerSearch where_used
  * @calls WriteResource
@@ -555,24 +551,26 @@ let failure;
 let read;
 let lockHandle;
 try {
-  await call('HandlerCreate', {
+  await call('HandlerWrite', {
+    action: 'create',
     object_type: 'CLASS',
-    class_name: className,
+    object_name: className,
     package_name: temporary.package,
     description: 'Temporary: reads class enhancements',
   });
   created = true;
-  const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
+  const locked = await call('HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className });
   lockHandle = locked.lock_handle;
-  await call('HandlerUpdate', {
+  await call('HandlerWrite', {
+    action: 'update',
     object_type: 'CLASS',
-    class_name: className,
+    object_name: className,
     source_code: classSource(names),
     lock_handle: lockHandle,
   });
-  await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+  await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
   lockHandle = undefined;
-  await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
+  await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
   const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
   read = readOutput(ran.output ?? '');
   if (given !== undefined && read.includes.length === 0) {
@@ -585,7 +583,7 @@ try {
 // A lock still held is released before the class is deleted.
 if (lockHandle !== undefined) {
   try {
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
   } catch {
     // The delete below says whether the class could go.
   }
@@ -595,7 +593,7 @@ if (lockHandle !== undefined) {
 let deleteFailure;
 if (created) {
   try {
-    await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
+    await call('HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className });
   } catch (error) {
     deleteFailure = error;
   }

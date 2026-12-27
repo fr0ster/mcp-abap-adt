@@ -807,7 +807,7 @@ export async function updateUnderHandle(
 ): Promise<McpResult> {
   const before = beforeAnyRequest(context, input);
   if ('refused' in before) return before.refused;
-  return answered('HandlerUpdatePartial', input, async (keep) => {
+  return answered('HandlerWrite', input, async (keep) => {
     const { checkAfterWrite: _check, ...calls } = rowCalls(
       context,
       before.writable,

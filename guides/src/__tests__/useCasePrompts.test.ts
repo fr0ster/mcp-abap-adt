@@ -382,11 +382,9 @@ describe('a use case’s prompt', () => {
         CORE,
         ['UpdateLocalTestClass', 'UpdateInclude', 'UpdateFunctionInclude'],
       ],
-      [
-        compactReadOnlySet,
-        compactSet,
-        ['HandlerUpdate', 'HandlerUpdatePartial'],
-      ],
+      // Compact: HandlerWrite's update, every part of it; nothing left
+      // to deny after it.
+      [compactReadOnlySet, compactSet, ['HandlerWrite.update']],
     ] as const) {
       const said = async (...args: Parameters<typeof promptsOf>) => {
         const prompt = await promptNamed(name, ...args);
@@ -404,7 +402,13 @@ describe('a use case’s prompt', () => {
           rw,
           switching(
             'analysis',
-            (_profile, tool) => !changes.some((change) => change === tool),
+            (_profile, tool, value) =>
+              !changes.some(
+                (change) =>
+                  change === tool ||
+                  (value !== undefined &&
+                    `${tool}.${value}.`.startsWith(`${change}.`)),
+              ),
           ),
           { scriptOnly: [], denied: changes },
         ),
@@ -483,7 +487,11 @@ describe('a use case’s prompt', () => {
       ['development-test-code', 'RunAbapUnit', 'GetClass'],
       ['development-test-code', 'HandlerTest.unit_run', 'HandlerRead.CLASS'],
       ['development-write-code', 'UpdateClass', 'GetClass'],
-      ['development-write-code', 'HandlerUpdate.CLASS', 'HandlerUpdate.DDL'],
+      [
+        'development-write-code',
+        'HandlerWrite.update.CLASS',
+        'HandlerWrite.update.DDL',
+      ],
       ['support-analyze-dump', 'RuntimeGetDumpById', 'RuntimeListFeeds'],
       ['support-analyze-dump', 'HandlerFeed.view', 'HandlerFeed.list'],
       ['support-analyze-execution', 'DebugStartListener', 'RuntimeRunClass'],
@@ -518,7 +526,7 @@ describe('a use case’s prompt', () => {
       [
         compactSet,
         'HandlerScript.run',
-        'HandlerDelete.CLASS',
+        'HandlerWrite.delete.CLASS',
         'HandlerAbapGit.pull',
       ],
     ] as const) {

@@ -83,6 +83,17 @@ export function membersOn(
   return (stated ?? tool.definition).members;
 }
 
+/** Whether the listed schema of `tool` takes `value` for its property `key`. */
+export function takesValue(
+  tool: ListedPromptTool,
+  key: string,
+  value: unknown,
+): boolean {
+  const shape: z.ZodRawShape = tool.inputSchema.shape;
+  const field = shape[key];
+  return field !== undefined && z.safeParse(field, value).success;
+}
+
 /** Whether the listed schema of `tool` has the property `key`. */
 export function hasProperty(tool: ListedPromptTool, key: string): boolean {
   return Object.hasOwn(tool.inputSchema.shape, key);

@@ -35,7 +35,13 @@ import {
 } from './objectRows.js';
 import { promptRefusal, requiredWords } from './refusals.js';
 import { matchServed, requiredArgument } from './served.js';
-import { hasProperty, longToolStep, membersOn, toolStep } from './source.js';
+import {
+  hasProperty,
+  longToolStep,
+  membersOn,
+  takesValue,
+  toolStep,
+} from './source.js';
 import type {
   AbapPrompt,
   ArgumentValue,
@@ -136,7 +142,7 @@ function compactRowOf<M extends PromptObjectType>(
   const typed = include === undefined ? member : 'CLASS';
   const takesInclude =
     include === undefined ||
-    tool?.inputSchema.shape.include?.safeParse(include).success === true;
+    (tool !== undefined && takesValue(tool, 'include', include));
   // A group's action takes its own types: of those the group offers, the
   // action's (and, narrowed, the pair a profile leaves).
   const allowsAction =
@@ -152,12 +158,13 @@ function compactRowOf<M extends PromptObjectType>(
   // HandlerWrite serves its reads alone): the listed action enum decides.
   const servesAction =
     action === undefined ||
-    tool?.inputSchema.shape.action?.safeParse(action).success === true;
+    (tool !== undefined && takesValue(tool, 'action', action));
   // A tool whose members are its actions (HandlerTest) offers a type its
   // listed object_type takes.
   const typesTaken =
     action !== undefined &&
-    tool?.inputSchema.shape.object_type?.safeParse(typed).success === true;
+    tool !== undefined &&
+    takesValue(tool, 'object_type', typed);
   const offered = typesTaken || offers(source, tool, typed);
   return offered && takesInclude && servesAction && takes && alsoNeeds(member)
     ? {

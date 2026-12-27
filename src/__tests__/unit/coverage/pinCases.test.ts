@@ -188,6 +188,33 @@ describe('pinCases', () => {
     );
   });
 
+  it('an own-session case whose call is refused before it connects fails at once, it does not wait for a logoff', async () => {
+    // HandlerRead refuses a per-type name argument before it connects: no
+    // session of its own opens, so no logoff comes. The case compares what
+    // was sent at once and fails on the difference.
+    await assertRejects(
+      runPinCase({
+        tool: 'HandlerRead',
+        variant: 'onprem',
+        stand: 'server',
+        settle: 'own-session',
+        args: {
+          object_type: 'ENHANCEMENT_IMPLEMENTATION',
+          part: 'metadata',
+          enhancement_name: 'ZPIN_REFUSED',
+        },
+        expected: [
+          {
+            method: 'GET',
+            url: '/sap/bc/adt/enhancements/enhoxhb/zpin_refused',
+            headers: {},
+            body: undefined,
+          },
+        ],
+      }),
+    );
+  });
+
   it('the fakes are installed before the server is built', async () => {
     const begin: PinCase = {
       tool: 'HandlerBatch',

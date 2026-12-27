@@ -118,6 +118,11 @@ function documentOf(result: Record<string, unknown>): Record<string, unknown> {
 }
 
 /** A run started with `wait: false` in the long session `handle`: its handle and child. */
+/** Stops `run` of the long session `handle`; a run already stopped is answered as such. */
+async function stopRun(handle: string, run: string): Promise<void> {
+  await s.call('StopScript', { handle: run, state_handle: handle });
+}
+
 async function startInBackground(
   handle: string,
 ): Promise<{ run: string; child: FakeChild }> {
@@ -201,85 +206,103 @@ describe('a background run and the close of its long session', () => {
   it('a lock a running script holds refuses SessionClose: the object and the run named, nothing stopped; once the run is stopped (its cleanup unlocks) the close goes through', async () => {
     const handle = await open();
     const { run, child } = await startInBackground(handle);
-    child.call(1, 'HandlerLock', {
-      object_type: 'CLASS',
-      object_name: 'ZCL_LOCKED',
-    });
-    await until(() =>
-      child.sent.some((sent) => sent.type === 'answer' && sent.id === 1),
-    );
-    const refused = await s.call('SessionClose', { state_handle: handle });
-    assert.equal(refused.isError, true, refused.text);
-    const answer = JSON.parse(refused.text);
-    assert.equal(answer.error, 'long_session_locked');
-    assert.equal(answer.message, LONG_SESSION_LOCKED_WORDS);
-    assert.deepEqual(answer.locks, [
-      { object_type: 'CLASS', object_name: 'ZCL_LOCKED', run },
-    ]);
-    await turns(20);
-    assert.equal(child.kills.length, 0);
-    assert.equal(s.standIn.logoffs(), 0);
+    // A failed assertion cannot leave the run going: it is stopped here.
+    try {
+      child.call(1, 'HandlerWrite', {
+        action: 'lock',
+        object_type: 'CLASS',
+        object_name: 'ZCL_LOCKED',
+      });
+      await until(() =>
+        child.sent.some((sent) => sent.type === 'answer' && sent.id === 1),
+      );
+      const refused = await s.call('SessionClose', { state_handle: handle });
+      assert.equal(refused.isError, true, refused.text);
+      const answer = JSON.parse(refused.text);
+      assert.equal(answer.error, 'long_session_locked');
+      assert.equal(answer.message, LONG_SESSION_LOCKED_WORDS);
+      assert.deepEqual(answer.locks, [
+        { object_type: 'CLASS', object_name: 'ZCL_LOCKED', run },
+      ]);
+      await turns(20);
+      assert.equal(child.kills.length, 0);
+      assert.equal(s.standIn.logoffs(), 0);
 
-    const stopped = await s.call('StopScript', {
-      handle: run,
-      state_handle: handle,
-    });
-    assert.equal(stopped.isError, false, stopped.text);
-    await until(() =>
-      s.standIn.requests.some((r) => r.url.includes('_action=UNLOCK')),
-    );
-    await turns(40);
-    const closed = await s.call('SessionClose', { state_handle: handle });
-    assert.equal(closed.isError, false, closed.text);
+      const stopped = await s.call('StopScript', {
+        handle: run,
+        state_handle: handle,
+      });
+      assert.equal(stopped.isError, false, stopped.text);
+      await until(() =>
+        s.standIn.requests.some((r) => r.url.includes('_action=UNLOCK')),
+      );
+      await turns(40);
+      const closed = await s.call('SessionClose', { state_handle: handle });
+      assert.equal(closed.isError, false, closed.text);
+    } finally {
+      await stopRun(handle, run);
+    }
   });
 
   it('a script lock call still in flight refuses SessionClose: listed as the run, in_flight; once it answered, the run holds the lock', async () => {
     const handle = await open();
     const { run, child } = await startInBackground(handle);
-    const lock = s.standIn.hold((r) => r.url.includes('_action=LOCK'));
-    child.call(1, 'HandlerLock', {
-      object_type: 'CLASS',
-      object_name: 'ZCL_LOCKED',
-    });
-    await lock.arrived;
-    const refused = await s.call('SessionClose', { state_handle: handle });
-    assert.equal(refused.isError, true, refused.text);
-    assert.deepEqual(JSON.parse(refused.text).locks, [
-      { run, in_flight: true },
-    ]);
-    lock.release();
-    await until(() =>
-      child.sent.some((sent) => sent.type === 'answer' && sent.id === 1),
-    );
-    const held = await s.call('SessionClose', { state_handle: handle });
-    assert.deepEqual(JSON.parse(held.text).locks, [
-      { object_type: 'CLASS', object_name: 'ZCL_LOCKED', run },
-    ]);
+    // A failed assertion cannot leave the run going: it is stopped here.
+    try {
+      const lock = s.standIn.hold((r) => r.url.includes('_action=LOCK'));
+      child.call(1, 'HandlerWrite', {
+        action: 'lock',
+        object_type: 'CLASS',
+        object_name: 'ZCL_LOCKED',
+      });
+      await lock.arrived;
+      const refused = await s.call('SessionClose', { state_handle: handle });
+      assert.equal(refused.isError, true, refused.text);
+      assert.deepEqual(JSON.parse(refused.text).locks, [
+        { run, in_flight: true },
+      ]);
+      lock.release();
+      await until(() =>
+        child.sent.some((sent) => sent.type === 'answer' && sent.id === 1),
+      );
+      const held = await s.call('SessionClose', { state_handle: handle });
+      assert.deepEqual(JSON.parse(held.text).locks, [
+        { object_type: 'CLASS', object_name: 'ZCL_LOCKED', run },
+      ]);
+    } finally {
+      await stopRun(handle, run);
+    }
   });
 
   it("a nested sub-run's lock refuses SessionClose too, named by the sub-run", async () => {
     const handle = await open();
     const { run, child } = await startInBackground(handle);
-    const index = runner.children.length;
-    // A script's own RunScript waits for its sub-run (the only form a script may start).
-    child.call(1, 'RunScript', { script: 'return 2' });
-    const sub = await ready(index);
-    sub.call(1, 'HandlerLock', {
-      object_type: 'CLASS',
-      object_name: 'ZCL_NESTED',
-    });
-    await until(() =>
-      sub.sent.some((sent) => sent.type === 'answer' && sent.id === 1),
-    );
-    const refused = await s.call('SessionClose', { state_handle: handle });
-    assert.equal(refused.isError, true, refused.text);
-    const locks = JSON.parse(refused.text).locks as Array<
-      Record<string, unknown>
-    >;
-    assert.equal(locks.length, 1, refused.text);
-    assert.equal(locks[0]?.object_name, 'ZCL_NESTED');
-    assert.notEqual(locks[0]?.run, run);
-    assert.equal(typeof locks[0]?.run, 'string');
+    // A failed assertion cannot leave the run going: it is stopped here.
+    try {
+      const index = runner.children.length;
+      // A script's own RunScript waits for its sub-run (the only form a script may start).
+      child.call(1, 'RunScript', { script: 'return 2' });
+      const sub = await ready(index);
+      sub.call(1, 'HandlerWrite', {
+        action: 'lock',
+        object_type: 'CLASS',
+        object_name: 'ZCL_NESTED',
+      });
+      await until(() =>
+        sub.sent.some((sent) => sent.type === 'answer' && sent.id === 1),
+      );
+      const refused = await s.call('SessionClose', { state_handle: handle });
+      assert.equal(refused.isError, true, refused.text);
+      const locks = JSON.parse(refused.text).locks as Array<
+        Record<string, unknown>
+      >;
+      assert.equal(locks.length, 1, refused.text);
+      assert.equal(locks[0]?.object_name, 'ZCL_NESTED');
+      assert.notEqual(locks[0]?.run, run);
+      assert.equal(typeof locks[0]?.run, 'string');
+    } finally {
+      await stopRun(handle, run);
+    }
   });
 
   it('SessionClose with no lock held while a run runs: the run stopped (its process killed, its records ended with the session), every SAP session logged off', async () => {

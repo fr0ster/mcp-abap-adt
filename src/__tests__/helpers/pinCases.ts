@@ -753,7 +753,11 @@ export async function recordCase(
         mark,
         between,
       );
-      if (own.logoff !== undefined) await own.logoff;
+      // A call refused before it connects opened no session of its own: its
+      // logoff never comes, and the pin compares what was sent at once.
+      if (own.logoff !== undefined && answer?.isError !== true) {
+        await own.logoff;
+      }
       const requests = inOrder(stand.requests.slice(mark.from).map(pinned));
       return { requests, answer, thrown: undefined };
     } catch (thrown) {

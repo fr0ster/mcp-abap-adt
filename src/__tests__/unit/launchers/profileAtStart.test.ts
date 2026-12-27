@@ -1059,9 +1059,43 @@ for (const [label, start] of [
         );
         for (const name of names) anywhere.add(name);
       }
+      // The core tools compact serves as group actions name nothing on a
+      // compact start (spec §7, G4): a list both families read names
+      // compact's actions for them.
+      const replaced = [
+        'FindScript',
+        'ReadResource',
+        'ListResources',
+        'WriteResource',
+        'DiscardResource',
+        'WriteScript',
+        'FindTool',
+        'FindGuide',
+        'ReadGuide',
+        'UseProfile',
+      ];
+      assert.ok(replaced.every((name) => anywhere.has(name)));
+      for (const name of replaced) {
+        const refused = stopped(
+          await start(COMPACT, [], {
+            restrictions: { 'deny-actions': [name] },
+          }),
+        );
+        assert.ok(
+          refused.lines.some((line) =>
+            line.includes(
+              `names nothing among the core or compact tools: "${name}"`,
+            ),
+          ),
+          `${name}: ${refused.lines.join('\n')}`,
+        );
+      }
       for (const served of [CORE, COMPACT]) {
-        // The three restriction lists: every name of both, on either family.
-        const list = [...anywhere];
+        // The three restriction lists: every name of both, on either family
+        // (on compact without the core names it serves as actions).
+        const list = [...anywhere].filter(
+          (name) => served === CORE || !replaced.includes(name),
+        );
         const runs = ['RunScript', 'StopScript', 'GetScriptRun', 'Script'];
         const scriptOnly = list.filter(
           (name) => !runs.some((run) => name.includes(run)),
@@ -1313,10 +1347,30 @@ for (const [label, start] of [
           }
         }
         // An allow list shared by both opens on each what it names there.
+        // Core's FindGuide is compact's HandlerHelp find_guide, and names
+        // nothing on a compact start (spec §7, G4): such a list names each
+        // family's entry, and compact's start stops on core's.
+        const shared4 =
+          'GetClass,HandlerRead.CLASS,FindGuide,HandlerHelp.find_guide';
+        if (served === COMPACT) {
+          const refused = stopped(
+            await start(served, [WHOLE, `--allow-actions=${shared4}`]),
+          );
+          assert.ok(
+            refused.lines.some((line) =>
+              line.includes(
+                '--allow-actions names nothing among the core or compact tools: "FindGuide"',
+              ),
+            ),
+            refused.lines.join('\n'),
+          );
+        }
         const allowed = surface(
           await start(served, [
             WHOLE,
-            '--allow-actions=GetClass,HandlerRead.CLASS,FindGuide,HandlerHelp.find_guide',
+            served === CORE
+              ? `--allow-actions=${shared4}`
+              : '--allow-actions=GetClass,HandlerRead.CLASS,HandlerHelp.find_guide',
           ]),
         );
         // Compact's FindGuide is HandlerHelp's find_guide (spec §7).
@@ -1328,12 +1382,10 @@ for (const [label, start] of [
         );
         const other =
           served === CORE
-            ? 'HandlerRead.CLASS, HandlerHelp.find_guide'
-            : 'GetClass, FindGuide';
+            ? 'allow-actions 4 (matching nothing here: HandlerRead.CLASS, HandlerHelp.find_guide)'
+            : 'allow-actions 3 (matching nothing here: GetClass)';
         assert.ok(
-          allowed.lines.some((line) =>
-            line.includes(`allow-actions 4 (matching nothing here: ${other})`),
-          ),
+          allowed.lines.some((line) => line.includes(other)),
           allowed.lines.join('\n'),
         );
       }

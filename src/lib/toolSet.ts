@@ -1428,16 +1428,34 @@ const compactNameSets = (): ToolSets =>
   });
 
 /**
+ * The core tools a server adds beside its set — the resource tools, the
+ * guide tools, `FindScript` and `UseProfile` — which compact serves as
+ * actions of its groups (HandlerResource, HandlerHelp, HandlerScript find).
+ */
+function coreNamesCompactReplaced(): readonly string[] {
+  return [
+    ...toolNamesOf([resourceHandlersGroupOf('core', noConnectionContext())]),
+    ...GUIDE_TOOL_NAMES,
+    USE_PROFILE,
+  ];
+}
+
+/**
  * The names of the family `tools` is, and of both families. A tool only this
  * start leaves out is one of them. The compact halves' names come from
  * constants: lib does not import the packages that build them.
  */
 export function familyNames(tools: ToolSets): FamilyNames {
   const own = servableNames(tools);
+  const compact = familyOf(tools.rw) === 'compact';
+  // On compact, the core tools it serves as group actions name nothing:
+  // they were compact's own names before the regroup, and no alias reads
+  // them (spec §7, G4), so a list naming one stops the start.
+  const replaced = compact ? coreNamesCompactReplaced() : [];
   const both = [
     ...new Set([
       ...own,
-      ...servableNames(coreToolSets),
+      ...servableNames(coreToolSets).filter((name) => !replaced.includes(name)),
       ...servableNames(compactNameSets()),
     ]),
   ];
@@ -1838,24 +1856,27 @@ function refusingSource(store: IResourceStore): ProfileSource {
 }
 
 /**
- * Whether a list takes `UseProfile` from the model: the deny list or the
- * script-only one, by its name or a prefix of it. `*` alone names every tool
- * and leaves it, as it leaves the tools of `tiny`; an allow list never takes
- * it.
+ * Whether a list takes the switch from the model: the deny list or the
+ * script-only one. Core's `UseProfile` by its name or a prefix of it;
+ * compact's `HandlerHelp` whole or its `use_profile` (a core name is no
+ * compact one: G4, no alias). `*` alone names every tool and leaves it, as it
+ * leaves the tools of `tiny`; an allow list never takes it.
  */
-const switchDenied = (restrictions: AccessRestrictions): boolean =>
+const switchDenied = (
+  family: BinaryFamily,
+  restrictions: AccessRestrictions,
+): boolean =>
   [
     ...restrictions.deniedActions,
     ...(restrictions.scriptOnlyActions ?? []),
-  ].some(
-    (entry) =>
-      (entry.value === undefined &&
-        entry.tool !== '' &&
-        namesText(entry.tool, entry.toolIsPrefix, USE_PROFILE)) ||
-      // Compact's switch: HandlerHelp whole, or its use_profile.
-      (entry.tool === HANDLER_HELP &&
+  ].some((entry) =>
+    family === 'compact'
+      ? entry.tool === HANDLER_HELP &&
         !entry.toolIsPrefix &&
-        (entry.value === undefined || entry.value === 'use_profile')),
+        (entry.value === undefined || entry.value === 'use_profile')
+      : entry.value === undefined &&
+        entry.tool !== '' &&
+        namesText(entry.tool, entry.toolIsPrefix, USE_PROFILE),
   );
 
 /**
@@ -1898,7 +1919,7 @@ export function profileSwitchOf(
   },
   stored?: StoredProfiles | undefined,
 ): ToolProfileSwitch | undefined {
-  if (switchDenied(restrictions)) return undefined;
+  if (switchDenied(familyOf(toolSet), restrictions)) return undefined;
   const toolsOf = (options: ToolAccessOptions) =>
     profileTools(toolSet, transport, served, beside, options, restrictions);
   const targetOf = (

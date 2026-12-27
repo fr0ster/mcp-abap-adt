@@ -1124,6 +1124,67 @@ for (const transport of TRANSPORTS) {
       );
     });
 
+    it('compact: a core name compact replaced by a group action stops the start in every list and form; core takes it', () => {
+      const now = 'names nothing among the core or compact tools';
+      const read = (
+        argv: readonly string[],
+        env: NodeJS.ProcessEnv,
+        yaml: YamlConfig | null,
+        tools: ToolSets,
+      ) =>
+        transport === 'stdio'
+          ? readCoreConfig(argv, env, yaml, tools)
+          : readHttpConfig(argv, env, yaml, tools);
+      const lists = [
+        ['--allow-actions', 'MCP_ALLOW_ACTIONS', 'allow-actions'],
+        ['--deny-actions', 'MCP_DENY_ACTIONS', 'deny-actions'],
+        [
+          '--script-only-actions',
+          'MCP_SCRIPT_ONLY_ACTIONS',
+          'script-only-actions',
+        ],
+      ] as const;
+      for (const old of [
+        ...COMPACT_HELP_FORMER,
+        ...COMPACT_RESOURCE_FORMER,
+        'FindScript',
+        // A pattern that names only such names names nothing on compact
+        // (an allow list takes exact names alone).
+        'FindT*',
+        'UseP*',
+        'ListRes*',
+      ]) {
+        for (const [cli, env, key] of lists.filter(
+          ([cli]) => !old.endsWith('*') || cli !== '--allow-actions',
+        )) {
+          const forms: readonly (readonly [
+            string,
+            readonly string[],
+            NodeJS.ProcessEnv,
+            YamlConfig | null,
+          ])[] = [
+            [cli, [`${cli}=${old}`], {}, null],
+            [env, [], { [env]: old }, null],
+            [key, [], {}, { restrictions: { [key]: [old] } }],
+          ];
+          for (const [form, argv, environment, yaml] of forms) {
+            assert.throws(
+              () => read(argv, environment, yaml, compactToolSets),
+              (error: unknown) =>
+                error instanceof ParameterRefusal &&
+                error.words.includes(now) &&
+                error.words.includes(`"${old}"`),
+              `compact ${form} ${old}`,
+            );
+            assert.doesNotThrow(
+              () => read(argv, environment, yaml, coreToolSets),
+              `core ${form} ${old}`,
+            );
+          }
+        }
+      }
+    });
+
     it('an unknown profile stops the start, naming it', async () => {
       const started = await at(['--profile=nothing']);
       assert.deepEqual(started.exits, [1]);

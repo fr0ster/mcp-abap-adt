@@ -129,6 +129,10 @@ YAML key alike. One message names every fault of all three lists and of the conf
   on a core binary, `UpdateClass` under `--set ro`, `SessionOpen` over stdio, `RuntimeRunProgram` on
   ABAP Cloud. The entry changes nothing here, and [the start line](#the-start-line) names it. Read that line where a list
   seems to have no effect: a name of the other family shows there.
+- One exception: on a compact start, the core tools compact serves as actions of its groups — `FindScript`,
+  `ReadResource`, `ListResources`, `WriteResource`, `DiscardResource`, `WriteScript`, `FindTool`, `FindGuide`,
+  `ReadGuide`, `UseProfile` — name nothing, and a pattern that names only them neither: the start stops. Name compact's
+  action instead (`HandlerResource.read`, `HandlerHelp.find_tool`, …); a core start takes the core names.
 - The config file's own profiles are judged by the binary's own family ([Tool profiles](#tool-profiles)).
 - A list without a value (`--deny-actions` alone) and an unknown key of the config file outside its profiles
   stop the start first, each in words of its own, before the entries are read.
@@ -1042,7 +1046,7 @@ actions `find_tool`, `find_guide` and `read_guide` — compact's `FindTool`, `Fi
 takes `task` where `FindTool` takes `action`. Everything below holds for it as for `UseProfile`: no allow list takes
 it, `--deny-actions=HandlerHelp.use_profile` (or `HandlerHelp` whole, its guide actions too) or the same entry in the
 script-only list takes it away, and a compact config naming `UseProfile`, `FindTool`, `FindGuide` or `ReadGuide`
-stops the start. `HandlerHelp` is tagged `[read-only]` only where `use_profile` is not served.
+in any list or profile stops the start (`UseProfile` is not read as `HandlerHelp.use_profile`). `HandlerHelp` is tagged `[read-only]` only where `use_profile` is not served.
 
 - **`--profile` is only the start; the set and the restrictions are the bound.** A switch never changes the set. A
   profile is offered (in the description of `UseProfile`'s `name` and in `choose-profile`) where the

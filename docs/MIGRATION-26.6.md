@@ -322,7 +322,12 @@ What to correct in your lists:
 - **A config file whose list a flag or a variable overrides.** The file is checked whole, so correct that list too.
 
 **One list for core and compact keeps working.** An entry is a mistake only where it names nothing in either family, so
-one config file or one `MCP_DENY_ACTIONS` with `Delete*` and `HandlerDelete` still starts all four binaries.
+one config file or one `MCP_DENY_ACTIONS` with `Delete*` and `HandlerDelete` still starts all four binaries. One
+exception: on a compact start, the core tools compact serves as actions of its groups — `FindScript`, `ReadResource`,
+`ListResources`, `WriteResource`, `DiscardResource`, `WriteScript`, `FindTool`, `FindGuide`, `ReadGuide` and
+`UseProfile` — name nothing, as every former compact name does, and a pattern that names only them (`FindT*`) neither;
+a core start takes them as before. A list both families read names each family's entries: `ReadResource` for core,
+`HandlerResource.read` for compact, and so on.
 
 A real tool that only this start does not serve is no mistake either and the start goes on: a writing tool under
 `--set ro`, a data tool without `--enable-data-tools`, the long session over stdio, a tool the
@@ -544,8 +549,10 @@ The answer is unchanged: the scripts best first, each with what it does and its 
 answering it whole; its notes name `HandlerScript find` and `max_results`. `find` is served where `FindScript` was
 (the model is served `run`, and a provider serves scripts or the store keeps the user's own), and it is the model's
 alone: a script's `mcp.call('HandlerScript', { action: 'find' })` is refused, as `FindScript` was not callable from a
-script. A profile of your own grants `HandlerScript.find` where it granted `FindScript`. An access entry or profile
-naming `FindScript` stops the start: it names nothing among the compact tools; write the new entry from the table.
+script. A profile of your own grants `HandlerScript.find` where it granted `FindScript`. On a compact start, an entry
+naming `FindScript` in `--deny-actions`, `--allow-actions` or `--script-only-actions` (any form) stops the start: it
+names nothing among the core or the compact tools there, although core still serves `FindScript`; in a profile it
+names nothing among the compact tools. Write the new entry from the table. A core start takes `FindScript` as before.
 
 A library script names a compact tool with its action in its header, `@calls <tool> [<action> [<TYPE>]]`
 (`@calls HandlerResource write`, `@calls HandlerRead CLASS`); every library script calls only the fifteen compact
@@ -677,8 +684,10 @@ A script of your own calls `mcp.call('HandlerResource', { action: 'read', uri })
 `mcp.call('ReadResource', { uri })`; the answers are unchanged. The provider's guide pages are read with `HandlerHelp`
 `read_guide` alone: `HandlerResource` neither lists nor reads an address under `mcp-abap://guide/`, so a deny of
 `HandlerHelp.read_guide` leaves no way to a guide page. `HandlerResource` is tagged `[read-only]`, since it changes no
-SAP object; it is hinted read-only where only `read` and `list` are served. An access entry or profile with an old
-name stops the start: it names nothing among the compact tools; write the new entry from the table.
+SAP object; it is hinted read-only where only `read` and `list` are served. On a compact start, an entry naming one of
+the five old names in `--deny-actions`, `--allow-actions` or `--script-only-actions` (any form) stops the start: it
+names nothing among the core or the compact tools there, although core still serves them; in a profile it names
+nothing among the compact tools. Write the new entry from the table. A core start takes the old names as before.
 
 ## Compact guide tools and the profile switch under HandlerHelp
 
@@ -694,8 +703,11 @@ The compact binaries serve `FindTool`, `FindGuide`, `ReadGuide` and `UseProfile`
 
 `use_profile` is served beside every profile but `full`, as `UseProfile` was: no allow list takes it, and a deny or
 script-only entry `HandlerHelp.use_profile` (or `HandlerHelp` whole) takes it away. Where it is served `HandlerHelp`
-is not tagged `[read-only]`, since it changes the tool list. An access entry or profile with an old name stops the
-start: it names nothing among the compact tools; write the new entry from the table. A prompt that asks for a switch
+is not tagged `[read-only]`, since it changes the tool list. On a compact start, an entry naming `FindTool`,
+`FindGuide`, `ReadGuide` or `UseProfile` in `--deny-actions`, `--allow-actions` or `--script-only-actions` (any form)
+stops the start: it names nothing among the core or the compact tools there, although core still serves them; in a
+profile it names nothing among the compact tools. `UseProfile` is not read as `HandlerHelp.use_profile`: write the new
+entry from the table. A core start takes the old names as before. A prompt that asks for a switch
 on compact says `First call HandlerHelp use_profile with the profile in <profile>`.
 
 ## Compact searches and repository reads under one name

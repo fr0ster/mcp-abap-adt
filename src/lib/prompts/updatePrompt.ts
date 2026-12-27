@@ -27,6 +27,7 @@ import {
 } from './objectPrompts.js';
 import {
   COMPACT_ROWS,
+  CORE_ORDER,
   FULL_ROWS,
   READ_PART,
   readTypeOf,
@@ -77,7 +78,12 @@ export function updatePrompt(source: PromptSource): AbapPrompt | undefined {
     const readType = readTypeOf(row.type);
     return reads[row.family].find((read) => read.type === readType);
   };
-  const rows = servedRows(source, FULL_ROWS.update, COMPACT_ROWS.update).filter(
+  const rows = servedRows(
+    source,
+    FULL_ROWS.update,
+    COMPACT_ROWS.update,
+    CORE_ORDER.update,
+  ).filter(
     (row) =>
       readOf(row) !== undefined &&
       (row.family === 'full' || lockToolsFor(source, row.type) !== undefined),

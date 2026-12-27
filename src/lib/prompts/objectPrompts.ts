@@ -23,6 +23,7 @@ import {
 import { jsonLiteral } from './instruction.js';
 import {
   COMPACT_ROWS,
+  CORE_ORDER,
   type CompactRow,
   classIncludeOf,
   FULL_ROWS,
@@ -186,13 +187,16 @@ function compactRowOf<M extends PromptObjectType>(
 /**
  * The types an operation serves, each with its row: the full row where its
  * tool is listed, else the compact row where its tool offers the type and
- * `alsoNeeds` holds. Ordered by the compact tool's members, then the full
- * set's other types in vocabulary order.
+ * `alsoNeeds` holds. Where a compact row is served, ordered by the compact
+ * tool's members, then the full set's other types in vocabulary order; where
+ * none is (core alone), in core's own order (`coreOrder`), so core's order
+ * never depends on a compact tool's members.
  */
 export function servedRows<M extends PromptObjectType>(
   source: PromptSource,
   full: Partial<Record<PromptObjectType, FullRow>>,
   compact: CompactRow<M>,
+  coreOrder: readonly PromptObjectType[],
   alsoNeeds: (type: M) => boolean = () => true,
 ): readonly ServedRow[] {
   const served = new Map<PromptObjectType, ServedRow>();
@@ -202,7 +206,14 @@ export function servedRows<M extends PromptObjectType>(
       compactRowOf(source, compact, member, alsoNeeds);
     if (row !== undefined) served.set(member, row);
   }
-  for (const type of PROMPT_OBJECT_TYPES) {
+  const compactServed = [...served.values()].some(
+    (row) => row.family === 'compact',
+  );
+  if (!compactServed) served.clear();
+  const rest = compactServed
+    ? PROMPT_OBJECT_TYPES
+    : [...coreOrder, ...PROMPT_OBJECT_TYPES];
+  for (const type of rest) {
     const row = served.has(type) ? undefined : fullRowOf(source, full, type);
     if (row !== undefined) served.set(type, row);
   }
@@ -528,7 +539,12 @@ function parentArgument(row: ServedRow, args: PromptArguments): StepArguments {
 
 /** `create`: the type's create call. */
 export function createPrompt(source: PromptSource): AbapPrompt | undefined {
-  const rows = servedRows(source, FULL_ROWS.create, COMPACT_ROWS.create);
+  const rows = servedRows(
+    source,
+    FULL_ROWS.create,
+    COMPACT_ROWS.create,
+    CORE_ORDER.create,
+  );
   return objectPrompt(
     'create',
     'Creates an ABAP object of object_type named name in package_name.',
@@ -611,7 +627,12 @@ function historyNote(
 
 /** `get`: the type's read. */
 export function getPrompt(source: PromptSource): AbapPrompt | undefined {
-  const rows = servedRows(source, FULL_ROWS.get, COMPACT_ROWS.get);
+  const rows = servedRows(
+    source,
+    FULL_ROWS.get,
+    COMPACT_ROWS.get,
+    CORE_ORDER.get,
+  );
   return objectPrompt(
     'get',
     'Reads an ABAP object of object_type named name.',
@@ -645,6 +666,7 @@ export function deletePrompt(source: PromptSource): AbapPrompt | undefined {
     source,
     FULL_ROWS.delete,
     COMPACT_ROWS.delete,
+    CORE_ORDER.delete,
     (member) =>
       !deletedUnderLock(member) || lockToolsFor(source, member) !== undefined,
   );
@@ -706,7 +728,12 @@ function activationLine(type: PromptObjectType, token: string): string {
 
 /** `activate`: the type's activation. */
 export function activatePrompt(source: PromptSource): AbapPrompt | undefined {
-  const rows = servedRows(source, FULL_ROWS.activate, COMPACT_ROWS.activate);
+  const rows = servedRows(
+    source,
+    FULL_ROWS.activate,
+    COMPACT_ROWS.activate,
+    CORE_ORDER.activate,
+  );
   return objectPrompt(
     'activate',
     'Activates an ABAP object of object_type named name.',
@@ -723,7 +750,12 @@ export function activatePrompt(source: PromptSource): AbapPrompt | undefined {
 
 /** `check`: the type's syntax check. */
 export function checkPrompt(source: PromptSource): AbapPrompt | undefined {
-  const rows = servedRows(source, FULL_ROWS.check, COMPACT_ROWS.check);
+  const rows = servedRows(
+    source,
+    FULL_ROWS.check,
+    COMPACT_ROWS.check,
+    CORE_ORDER.check,
+  );
   return objectPrompt(
     'check',
     'Runs a syntax check of an ABAP object of object_type named name.',

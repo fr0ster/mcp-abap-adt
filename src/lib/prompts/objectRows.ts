@@ -498,6 +498,161 @@ export const FULL_ROWS: {
   },
 };
 
+/**
+ * The order core's operation prompts list their types in, per operation: the
+ * release's order (v26.5.14), each type added since in its place. It is
+ * core's own and never follows a compact tool's members (`servedRows`); it
+ * holds every type of the operation's `FULL_ROWS`.
+ */
+export const CORE_ORDER: {
+  readonly [O in ObjectOperation]: readonly PromptObjectType[];
+} = {
+  create: [
+    'PACKAGE',
+    'DOMAIN',
+    'DATA_ELEMENT',
+    'TABLE',
+    'STRUCTURE',
+    'TABLE_TYPE',
+    'DDL',
+    'SERVICE_DEFINITION',
+    'SERVICE_BINDING',
+    'CLASS',
+    'PROGRAM',
+    'INCLUDE',
+    'TYPE_GROUP',
+    'ADOBE_FORM',
+    'INTERFACE',
+    'FUNCTION_GROUP',
+    'FUNCTION_MODULE',
+    'BEHAVIOR_DEFINITION',
+    'BEHAVIOR_IMPLEMENTATION',
+    'METADATA_EXTENSION',
+    'UNIT_TEST',
+    'CDS_UNIT_TEST',
+  ],
+  get: [
+    'PACKAGE',
+    'DOMAIN',
+    'DATA_ELEMENT',
+    'TABLE',
+    'STRUCTURE',
+    'TABLE_TYPE',
+    'DDL',
+    'SERVICE_DEFINITION',
+    'SERVICE_BINDING',
+    'CLASS',
+    'LOCAL_TEST_CLASS',
+    'LOCAL_TYPES',
+    'LOCAL_DEFINITIONS',
+    'LOCAL_MACROS',
+    'PROGRAM',
+    'INCLUDE',
+    'TYPE_GROUP',
+    'ADOBE_FORM',
+    'INTERFACE',
+    'FUNCTION_GROUP',
+    'FUNCTION_MODULE',
+    'BEHAVIOR_DEFINITION',
+    'BEHAVIOR_IMPLEMENTATION',
+    'METADATA_EXTENSION',
+    'ENHANCEMENT_IMPLEMENTATION',
+    'ENHANCEMENT_SPOT',
+  ],
+  update: [
+    'PACKAGE',
+    'DOMAIN',
+    'DATA_ELEMENT',
+    'TABLE_TYPE',
+    'FUNCTION_GROUP',
+    'TABLE',
+    'STRUCTURE',
+    'DDL',
+    'SERVICE_DEFINITION',
+    'CLASS',
+    'LOCAL_TEST_CLASS',
+    'LOCAL_TYPES',
+    'LOCAL_DEFINITIONS',
+    'LOCAL_MACROS',
+    'UNIT_TEST',
+    'CDS_UNIT_TEST',
+    'PROGRAM',
+    'INCLUDE',
+    'TYPE_GROUP',
+    'ADOBE_FORM',
+    'INTERFACE',
+    'FUNCTION_MODULE',
+    'BEHAVIOR_DEFINITION',
+    'BEHAVIOR_IMPLEMENTATION',
+    'METADATA_EXTENSION',
+    'SERVICE_BINDING',
+  ],
+  delete: [
+    'PACKAGE',
+    'DOMAIN',
+    'DATA_ELEMENT',
+    'TABLE',
+    'STRUCTURE',
+    'TABLE_TYPE',
+    'DDL',
+    'SERVICE_DEFINITION',
+    'SERVICE_BINDING',
+    'CLASS',
+    'CDS_UNIT_TEST',
+    'PROGRAM',
+    'INCLUDE',
+    'TYPE_GROUP',
+    'ADOBE_FORM',
+    'INTERFACE',
+    'FUNCTION_GROUP',
+    'FUNCTION_MODULE',
+    'BEHAVIOR_DEFINITION',
+    'BEHAVIOR_IMPLEMENTATION',
+    'METADATA_EXTENSION',
+    'LOCAL_TEST_CLASS',
+    'LOCAL_TYPES',
+    'LOCAL_DEFINITIONS',
+    'LOCAL_MACROS',
+    'UNIT_TEST',
+  ],
+  activate: [
+    'CLASS',
+    'PROGRAM',
+    'INCLUDE',
+    'TYPE_GROUP',
+    'ADOBE_FORM',
+    'INTERFACE',
+    'FUNCTION_GROUP',
+    'TABLE',
+    'STRUCTURE',
+    'TABLE_TYPE',
+    'DDL',
+    'DOMAIN',
+    'DATA_ELEMENT',
+    'BEHAVIOR_DEFINITION',
+    'METADATA_EXTENSION',
+    'SERVICE_DEFINITION',
+    'SERVICE_BINDING',
+    'FUNCTION_MODULE',
+  ],
+  check: [
+    'CLASS',
+    'PROGRAM',
+    'INTERFACE',
+    'FUNCTION_GROUP',
+    'FUNCTION_MODULE',
+    'TABLE',
+    'STRUCTURE',
+    'TABLE_TYPE',
+    'DDL',
+    'DOMAIN',
+    'DATA_ELEMENT',
+    'PACKAGE',
+    'BEHAVIOR_DEFINITION',
+    'METADATA_EXTENSION',
+  ],
+};
+
 /** The properties a compact tool's takes `T` give member `M`: `every`'s and the member's own. */
 export type CompactNameKey<T, M extends string> = T extends {
   readonly every: readonly (infer E)[];
@@ -635,18 +790,6 @@ export const CLASS_INCLUDE_OF: Partial<Record<PromptObjectType, ClassInclude>> =
     UNIT_TEST: 'testclasses',
   };
 
-/**
- * `members` with `UNIT_TEST` last: the served rows take the compact row's
- * order first (`servedRows`), and core's operation prompts list it last, as
- * they did before the compact row offered it (core unchanged, 2026-12-27).
- */
-function unitTestLast<T extends string>(members: readonly T[]): T[] {
-  return [
-    ...members.filter((member) => member !== 'UNIT_TEST'),
-    ...members.filter((member) => member === 'UNIT_TEST'),
-  ];
-}
-
 /** The class include `member` stands for, where it is one. */
 export function classIncludeOf(
   member: PromptObjectType,
@@ -732,7 +875,7 @@ export const COMPACT_ROWS = {
   }),
   update: writeRow({
     action: 'update',
-    members: unitTestLast(COMPACT_UPDATE.onprem.filter(inVocabulary)),
+    members: COMPACT_UPDATE.onprem.filter(inVocabulary),
     content: {
       PACKAGE: 'source_code',
       DOMAIN: 'source_code',
@@ -770,7 +913,7 @@ export const COMPACT_ROWS = {
   }),
   delete: writeRow({
     action: 'delete',
-    members: unitTestLast(COMPACT_DELETE.onprem.filter(inVocabulary)),
+    members: COMPACT_DELETE.onprem.filter(inVocabulary),
     token: (member) =>
       includeToken(member, ['object_name*', 'transport_request']) ??
       deleteToken(member),
